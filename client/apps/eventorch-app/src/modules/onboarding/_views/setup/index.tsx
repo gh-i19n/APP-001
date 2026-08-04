@@ -66,10 +66,10 @@ export function OnboardingSetup() {
     return (
       <div className="space-y-8 text-center">
         <div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink m-0 mb-3">
+          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground m-0 mb-3">
             Redirecting to your portal
           </h1>
-          <p className="text-ink-4 text-sm leading-relaxed max-w-sm mx-auto m-0">
+          <p className="text-foreground-muted text-sm leading-relaxed max-w-sm mx-auto m-0">
             {userType === "CLIENT"
               ? "Taking you to the client portal."
               : "Taking you to the vendor portal."}
@@ -96,7 +96,7 @@ export function OnboardingSetup() {
       />
 
       <MainButton
-        className="mx-auto block text-xs text-ink-4 underline underline-offset-2 hover:text-ink"
+        className="mx-auto block text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
         isDisabled={completeOnboarding.isPending}
         onClick={handleSkip}
         type="button"

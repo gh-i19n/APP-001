@@ -114,7 +114,7 @@ export function buildConceptWorkflowModel(
       id: "internal-review",
       label: "Internal review",
       description: "Have an assigned reviewer approve the Concept.",
-      href: `${base}/commercial`,
+      href: `${base}/approval`,
       status: input.review?.status === "APPROVED" && input.review.current
         ? "complete"
         : input.guardrailConfirmed
@@ -219,7 +219,7 @@ function resolveNextAction(
       eyebrow: "Next step",
       title: "Set the commercial boundary",
       detail: "Confirm the ceiling that Coordination will plan against.",
-      href: `${base}/approval`,
+      href: `${base}/commercial`,
       waiting: false,
     };
   }

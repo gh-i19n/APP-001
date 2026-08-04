@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Progress } from "@eventorch/ui/components/progress";
 import Link from "next/link";
@@ -24,33 +26,33 @@ export function CompletionChecklistView() {
   return (
     <DesignShell active="closeout">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-ink">
+        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
             Completion Checklist
           </h1>
-          <p className="max-w-2xl text-sm text-ink-4">
+          <p className="max-w-2xl text-sm text-foreground-muted">
             Everything that must be true before this event can be closed.
           </p>
         </div>
         <div className="mx-auto w-full max-w-4xl px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           {checklist.isLoading ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Evaluating completion…
             </div>
           ) : checklist.isError ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-risk">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-danger">
               Unable to load the checklist. Refresh to retry.
             </div>
           ) : (
             <>
-              <div className="mb-6 rounded-xl border border-rule bg-eo-card p-5">
+              <div className="mb-6 rounded-xl border border-border bg-surface p-5">
                 <div className="mb-2 flex items-baseline justify-between">
-                  <p className="m-0 text-sm font-semibold text-ink">
+                  <p className="m-0 text-sm font-semibold text-foreground">
                     {completed === total
                       ? "Ready to close"
                       : `${completed} of ${total} complete`}
                   </p>
-                  <span className="font-mono text-xs text-ink-5">
+                  <span className="font-mono text-xs text-foreground-muted">
                     {total > 0 ? Math.round((completed / total) * 100) : 0}%
                   </span>
                 </div>
@@ -60,38 +62,34 @@ export function CompletionChecklistView() {
                 {items.map((item) => (
                   <li key={item.id}>
                     <Link
-                      className="flex items-start gap-3 rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:bg-paper-2"
+                      className="flex items-start gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:bg-surface-subtle"
                       href={item.route ?? "#"}
                     >
                       <span
                         aria-hidden
-                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${
-                          item.complete
-                            ? "bg-ok text-paper"
-                            : "border border-rule-2 text-transparent"
-                        }`}
+                        className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", item.complete
+                            ? "bg-success text-surface"
+                            : "border border-border-strong text-transparent")}
                       >
                         <Icon name="Check" size={11} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`block text-sm font-semibold ${
-                            item.complete
-                              ? "text-ink-4 line-through"
-                              : "text-ink"
-                          }`}
+                          className={cn("block text-sm font-semibold", item.complete
+                              ? "text-foreground-muted line-through"
+                              : "text-foreground")}
                         >
                           {item.label}
                         </span>
                         {item.detail ? (
-                          <span className="mt-0.5 block text-xs leading-relaxed text-ink-4">
+                          <span className="mt-0.5 block text-xs leading-relaxed text-foreground-muted">
                             {item.detail}
                           </span>
                         ) : null}
                       </span>
                       {!item.complete ? (
                         <Icon
-                          className="mt-1 shrink-0 text-ink-5"
+                          className="mt-1 shrink-0 text-foreground-muted"
                           name="ChevronRight"
                           size={14}
                         />

@@ -96,18 +96,18 @@ export function ServiceBudgetLinkPanel({
   const error = link.error ?? unlink.error;
 
   return (
-    <div className="rounded-xl border border-rule bg-eo-card p-4">
+    <div className="rounded-xl border border-border bg-surface p-4">
       <div className="flex items-center gap-2">
-        <Icon className="text-ink-4" name="Wallet" size={14} />
-        <h3 className="text-sm font-semibold text-ink">Budget line</h3>
+        <Icon className="text-foreground-muted" name="Wallet" size={14} />
+        <h3 className="text-sm font-semibold text-foreground">Budget line</h3>
       </div>
-      <p className="mt-1 text-xs text-ink-4">
+      <p className="mt-1 text-xs text-foreground-muted">
         {linkedLine
           ? "Commitments and invoices for this service roll up into this line."
           : "Not linked — accepted quotes will create an unallocated line."}
       </p>
       {serviceCapability ? (
-        <p className="mt-1 text-xs text-ink-5">
+        <p className="mt-1 text-xs text-foreground-muted">
           Reports under {CAPABILITY_LABELS[serviceCapability]} — it can only be
           funded from a line budgeted to the same capability.
         </p>

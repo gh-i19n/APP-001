@@ -1,7 +1,16 @@
 "use client";
 
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import Link from "next/link";
 import {
   useMyIssuesAcrossOrg,
@@ -21,22 +30,30 @@ interface OpenItemRow {
   readonly overdue: boolean;
 }
 
+/** Normalises draft placeholder names for planner-facing rows. */
 function eventDisplayName(name: string | null): string {
   return name && name !== "Drafting event…" ? name : "Untitled event";
 }
 
+/** Returns whether an unfinished work item has passed its due date. */
 function isWorkItemOverdue(item: OrgWorkItemDto): boolean {
   if (!item.dueDate || item.status === "DONE") return false;
   return new Date(item.dueDate) < new Date(new Date().toDateString());
 }
 
+/** Returns whether an unresolved planning issue has passed its due date. */
 function isIssueOverdue(issue: OrgPlanningIssueDto): boolean {
-  if (!issue.dueDate || issue.status === "RESOLVED" || issue.status === "DISMISSED") {
+  if (
+    !issue.dueDate ||
+    issue.status === "RESOLVED" ||
+    issue.status === "DISMISSED"
+  ) {
     return false;
   }
   return new Date(issue.dueDate) < new Date(new Date().toDateString());
 }
 
+/** Adapts cross-event work into the shared compact row model. */
 function workItemToRow(item: OrgWorkItemDto): OpenItemRow {
   return {
     key: `work-${item.id}`,
@@ -48,6 +65,7 @@ function workItemToRow(item: OrgWorkItemDto): OpenItemRow {
   };
 }
 
+/** Adapts a planning question into the shared compact row model. */
 function issueToRow(issue: OrgPlanningIssueDto): OpenItemRow {
   return {
     key: `issue-${issue.id}`,
@@ -59,16 +77,20 @@ function issueToRow(issue: OrgPlanningIssueDto): OpenItemRow {
   };
 }
 
+/** Renders a single assigned item with event and due-date context. */
 function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
   return (
     <li>
       <Link
-        className="flex items-start gap-3 rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:bg-paper-2"
+        className="flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle"
         href={row.href}
       >
         <span
           aria-hidden
-          className={`mt-1.5 size-2 shrink-0 rounded-full ${row.overdue ? "bg-risk" : "bg-rule"}`}
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            row.overdue ? "bg-danger" : "bg-border",
+          )}
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
@@ -78,17 +100,17 @@ function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
             {row.overdue ? (
               <Badge variant="danger">Overdue</Badge>
             ) : row.dueDate ? (
-              <span className="font-mono text-xs text-ink-5">
+              <span className="font-mono text-xs text-foreground-muted">
                 Due {row.dueDate}
               </span>
             ) : null}
           </span>
-          <span className="mt-1.5 block text-sm font-semibold text-ink">
+          <span className="mt-1.5 block text-sm font-semibold text-foreground">
             {row.title}
           </span>
         </span>
         <Icon
-          className="mt-1 shrink-0 text-ink-5"
+          className="mt-1 shrink-0 text-foreground-muted"
           name="ChevronRight"
           size={14}
         />
@@ -104,6 +126,7 @@ function sortForDisplay(rows: readonly OpenItemRow[]): readonly OpenItemRow[] {
   return [...overdue, ...rest];
 }
 
+/** Combines the planner's tasks and questions into one cross-event work queue. */
 export function OpenItemsWidget() {
   const myWork = useMyWorkAcrossOrg();
   const myIssues = useMyIssuesAcrossOrg();
@@ -113,15 +136,17 @@ export function OpenItemsWidget() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
-        Loading your open items…
+      <div className="min-h-48 space-y-3 rounded-xl bg-surface p-6 shadow-xs">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-4/5" />
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-risk">
+      <div className="min-h-48 rounded-xl bg-surface p-6 text-sm text-danger shadow-xs">
         Unable to load your open items. Refresh to retry.
       </div>
     );
@@ -134,15 +159,17 @@ export function OpenItemsWidget() {
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
-        <Icon className="mx-auto text-ok" name="Check" size={22} />
-        <p className="m-0 mt-3 text-sm font-semibold text-ink">
-          You are clear for now
-        </p>
-        <p className="m-0 mt-1 text-sm text-ink-4">
-          No open items assigned to you across any event.
-        </p>
-      </div>
+      <Empty className="min-h-48 bg-surface p-6 shadow-xs">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Icon className="text-success" name="Check" />
+          </EmptyMedia>
+          <EmptyTitle>Your queue is clear</EmptyTitle>
+          <EmptyDescription>
+            No open work is assigned to you across the portfolio.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 

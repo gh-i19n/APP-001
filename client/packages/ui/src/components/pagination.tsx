@@ -75,8 +75,8 @@ function PaginationPrevious({
       className={cn('gap-1 border px-2.5 sm:pl-2.5', className)}
       {...properties}
     >
-      <ChevronLeftIcon className="text-gray-400" />
-      <span className="hidden text-gray-400 sm:block">Previous</span>
+      <ChevronLeftIcon className="text-foreground-muted" />
+      <span className="hidden text-foreground-muted sm:block">Previous</span>
     </PaginationLink>
   );
 }
@@ -92,8 +92,8 @@ function PaginationNext({
       className={cn('gap-1 border px-2.5 sm:pr-2.5', className)}
       {...properties}
     >
-      <span className="hidden text-gray-400 sm:block">Next</span>
-      <ChevronRightIcon className="text-gray-400" />
+      <span className="hidden text-foreground-muted sm:block">Next</span>
+      <ChevronRightIcon className="text-foreground-muted" />
     </PaginationLink>
   );
 }

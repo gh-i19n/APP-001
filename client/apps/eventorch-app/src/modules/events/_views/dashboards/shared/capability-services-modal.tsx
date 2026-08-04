@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -28,10 +30,10 @@ interface CapabilityServicesModalProperties {
 }
 
 function priorityDot(priority: string) {
-  if (priority === "CRITICAL") return "bg-risk";
-  if (priority === "HIGH") return "bg-warn";
-  if (priority === "MEDIUM") return "bg-accent";
-  return "bg-ink-4";
+  if (priority === "CRITICAL") return "bg-danger";
+  if (priority === "HIGH") return "bg-warning";
+  if (priority === "MEDIUM") return "bg-primary";
+  return "bg-foreground-muted";
 }
 
 function priorityLabel(priority: string) {
@@ -132,24 +134,24 @@ function ServiceTile({
       onClick={() => onToggle?.(service.slug, active)}
       title={clickLabel}
       aria-pressed={active}
-      className={[
+      className={cn(
         "group relative flex flex-col p-4 text-left aspect-square transition-all duration-150 h-auto",
         "border-r border-b focus:outline-none focus-visible:ring-2 focus-visible:ring-inset",
         "disabled:cursor-wait",
         active
-          ? "bg-accent-tint/20 border-r-accent/20 hover:bg-risk-tint/20 hover:border-r-risk/20 focus-visible:ring-accent/50"
-          : "bg-eo-card border-r-rule hover:bg-rule/40 focus-visible:ring-accent/40",
-      ].join(" ")}
+          ? "border-r-primary/20 bg-primary-subtle/20 hover:border-r-danger/20 hover:bg-danger-subtle/20 focus-visible:ring-primary/50"
+          : "border-r-border bg-surface hover:bg-surface-hover focus-visible:ring-primary/40",
+      )}
     >
       {/* Priority bar top edge */}
       <span
-        className={`absolute top-0 left-0 right-0 h-0.5 ${priorityDot(service.priority)} ${active ? "opacity-80" : "opacity-30 group-hover:opacity-60"} transition-opacity`}
+        className={cn("absolute top-0 left-0 right-0 h-0.5", priorityDot(service.priority), active ? "opacity-80" : "opacity-30 group-hover:opacity-60", "transition-opacity")}
       />
 
       {/* Loading overlay */}
       {isToggling ? (
-        <span className="absolute inset-0 grid place-items-center bg-paper/70 z-10">
-          <span className="w-5 h-5 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+        <span className="absolute inset-0 grid place-items-center bg-surface/70 z-10">
+          <span className="w-5 h-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
         </span>
       ) : null}
 
@@ -158,8 +160,8 @@ function ServiceTile({
         className={[
           "absolute top-2 right-2 flex items-center justify-center w-5 h-5 rounded-full border transition-all",
           active
-            ? "bg-ok/10 border-ok/40 text-ok group-hover:bg-risk/10 group-hover:border-risk/40 group-hover:text-risk"
-            : "bg-paper border-rule text-ink-5 group-hover:border-accent/50 group-hover:text-accent",
+            ? "bg-success/10 border-success/40 text-success group-hover:bg-danger/10 group-hover:border-danger/40 group-hover:text-danger"
+            : "bg-surface border-border text-foreground-muted group-hover:border-primary/50 group-hover:text-primary",
         ].join(" ")}
       >
         <Icon name={active ? "Check" : "Plus"} size={10} />
@@ -171,8 +173,8 @@ function ServiceTile({
         className={[
           "shrink-0 grid place-items-center w-8 h-8 rounded-md border transition-colors mb-3",
           active
-            ? "bg-accent-tint/30 border-accent/30 text-accent"
-            : "bg-paper border-rule text-ink-4 group-hover:text-accent group-hover:border-accent/30",
+            ? "bg-primary-subtle/30 border-primary/30 text-primary"
+            : "bg-surface border-border text-foreground-muted group-hover:text-primary group-hover:border-primary/30",
         ].join(" ")}
       >
         <Icon name={categoryIcon(service.category) as AnyIconName} size={15} />
@@ -180,28 +182,26 @@ function ServiceTile({
 
       {/* Service name */}
       <span
-        className={`text-xs font-semibold leading-snug line-clamp-2 flex-1 ${active ? "text-ink" : "text-ink-3"}`}
+        className={cn("text-xs font-semibold leading-snug line-clamp-2 flex-1", active ? "text-foreground" : "text-foreground-muted")}
       >
         {service.name}
       </span>
 
       {/* Category + priority */}
       <div className="mt-2.5 flex flex-col gap-1">
-        <span className="text-xs text-ink-4 leading-none truncate">
+        <span className="text-xs text-foreground-muted leading-none truncate">
           {humanizeCategory(service.category)}
         </span>
         <span className="flex items-center gap-1">
           <span
-            className={`inline-block w-1.25 h-1.25 rounded-full shrink-0 ${priorityDot(service.priority)}`}
+            className={cn("inline-block w-1.25 h-1.25 rounded-full shrink-0", priorityDot(service.priority))}
           />
           <span
-            className={`text-xs font-medium leading-none ${
-              service.priority === "CRITICAL"
-                ? "text-risk"
+            className={cn("text-xs font-medium leading-none", service.priority === "CRITICAL"
+                ? "text-danger"
                 : service.priority === "HIGH"
-                  ? "text-warn"
-                  : "text-ink-4"
-            }`}
+                  ? "text-warning"
+                  : "text-foreground-muted")}
           >
             {priorityLabel(service.priority)}
           </span>
@@ -210,7 +210,7 @@ function ServiceTile({
 
       {/* Owner role */}
       {service.ownerRole ? (
-        <span className="mt-1.5 text-xs text-ink-5 truncate">
+        <span className="mt-1.5 text-xs text-foreground-muted truncate">
           {service.ownerRole}
         </span>
       ) : null}
@@ -221,8 +221,8 @@ function ServiceTile({
           className={[
             "absolute bottom-2 right-2 text-xs font-semibold transition-colors",
             custom
-              ? "text-accent/60 group-hover:text-risk/60"
-              : "text-ok/70 group-hover:text-risk/60",
+              ? "text-primary/60 group-hover:text-danger/60"
+              : "text-success/70 group-hover:text-danger/60",
           ].join(" ")}
         >
           {custom ? "Custom" : "Active"}
@@ -253,7 +253,7 @@ export function CapabilityServicesModal({
       className="max-w-5xl!"
       footer={
         <div className="flex items-center justify-between">
-          <span className="text-xs text-ink-4">
+          <span className="text-xs text-foreground-muted">
             {isLoading
               ? "Loading…"
               : total > 0
@@ -289,36 +289,36 @@ export function CapabilityServicesModal({
     >
       {/* Subtitle */}
       {!isLoading && total > 0 ? (
-        <p className="text-xs text-ink-4 m-0 mb-3">
-          <span className="text-ok font-medium">{activeCount}</span>
+        <p className="text-xs text-foreground-muted m-0 mb-3">
+          <span className="text-success font-medium">{activeCount}</span>
           {` active · ${total} total — click to toggle`}
         </p>
       ) : null}
 
       {/* Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 border-l border-t border-border sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-square p-4 border-r border-b border-rule flex flex-col gap-3"
+              className="aspect-square p-4 border-r border-b border-border flex flex-col gap-3"
             >
-              <span className="w-8 h-8 rounded-md bg-rule animate-pulse" />
-              <span className="h-3.5 w-3/4 rounded bg-rule animate-pulse" />
-              <span className="h-3 w-1/2 rounded bg-rule animate-pulse mt-auto" />
+              <span className="w-8 h-8 rounded-md bg-border animate-pulse" />
+              <span className="h-3.5 w-3/4 rounded bg-border animate-pulse" />
+              <span className="h-3 w-1/2 rounded bg-border animate-pulse mt-auto" />
             </div>
           ))}
         </div>
       ) : total === 0 ? (
         <div className="flex flex-col items-center justify-center py-14 px-8 text-center gap-4">
-          <span className="grid place-items-center w-10 h-10 rounded-full bg-eo-card border border-rule text-ink-4">
+          <span className="grid place-items-center w-10 h-10 rounded-full bg-surface border border-border text-foreground-muted">
             <Icon name="Search" size={18} />
           </span>
           <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-ink m-0">
+            <p className="text-xs font-medium text-foreground m-0">
               No catalog services for this capability
             </p>
-            <p className="text-xs text-ink-4 m-0">
+            <p className="text-xs text-foreground-muted m-0">
               Create a custom service and file it under this capability.
             </p>
           </div>
@@ -337,7 +337,7 @@ export function CapabilityServicesModal({
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 border-l border-t border-border sm:grid-cols-3 lg:grid-cols-4">
           {services.map((service) => (
             <ServiceTile
               key={service.slug}

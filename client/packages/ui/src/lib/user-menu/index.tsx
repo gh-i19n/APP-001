@@ -58,7 +58,7 @@ export function UserMenu({
         <button
           aria-label="User menu"
           className={cn(
-            "grid size-8 place-items-center rounded-full border border-rule bg-accent-tint text-xs font-semibold text-accent-ink shadow-sm transition-[background,border-color] duration-160 hover:border-accent/30 hover:bg-accent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+            "grid size-8 place-items-center rounded-full border border-border bg-primary-subtle text-xs font-semibold text-primary shadow-sm transition-[background,border-color] duration-160 hover:border-primary/30 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             className,
           )}
           title={name}
@@ -70,9 +70,9 @@ export function UserMenu({
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel>
           <div className="flex flex-col gap-0.5">
-            <span className="text-xs font-medium text-ink">{name}</span>
+            <span className="text-xs font-medium text-foreground">{name}</span>
             {email ? (
-              <span className="text-xs text-ink-4 font-normal">{email}</span>
+              <span className="text-xs text-foreground-muted font-normal">{email}</span>
             ) : null}
           </div>
         </DropdownMenuLabel>
@@ -114,7 +114,7 @@ export function UserMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="min-h-10 cursor-pointer rounded-md px-3 text-risk"
+          className="min-h-10 cursor-pointer rounded-md px-3 text-danger"
           onSelect={() => onLogout()}
         >
           <Icon name="LogoutCurve" size={15} />

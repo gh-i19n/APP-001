@@ -123,13 +123,13 @@ export function RemoveDeliveryPackageDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-lg border border-rule-2 bg-paper-2/40 p-3">
+        <div className="flex items-start gap-3 rounded-lg border border-border-strong bg-surface-subtle/40 p-3">
           <Icon
             className="mt-0.5 shrink-0 text-danger"
             name="AlertTriangle"
             size={16}
           />
-          <p className="text-sm leading-relaxed text-ink-3">
+          <p className="text-sm leading-relaxed text-foreground-muted">
             {permanentDelete
               ? "Only an unused draft can be deleted. This permanently removes the package and its owner assignment."
               : "Unused allocation and active estimates will be released. Commitments, invoices, payments, tasks, deliverables, dependencies, and audit activity remain available. Restoring the package will require a new allocation."}

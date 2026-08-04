@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -25,13 +27,11 @@ function LiveTaskRow({
     <li className="flex items-center gap-3 px-4 py-2.5">
       <span
         aria-hidden
-        className={`size-1.5 shrink-0 rounded-full ${
-          blocked ? "bg-risk" : "bg-warn"
-        }`}
+        className={cn("size-1.5 shrink-0 rounded-full", blocked ? "bg-danger" : "bg-warning")}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-ink">{item.title}</span>
-        <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-5">
+        <span className="block truncate text-sm text-foreground">{item.title}</span>
+        <span className="mt-0.5 flex items-center gap-2 text-xs text-foreground-muted">
           {blocked ? (
             <Badge className="px-1.5 py-0" variant="dangerOutline">
               blocked
@@ -83,13 +83,13 @@ export function LiveTasksPanel({
   const open = (workItems.data ?? []).filter((item) => item.status !== "DONE");
 
   return (
-    <section className="mb-8 overflow-hidden rounded-xl border border-rule bg-eo-card">
-      <div className="flex items-center justify-between border-b border-rule px-4 py-3">
-        <p className="m-0 text-sm font-semibold text-ink">Live tasks</p>
-        <span className="font-mono text-xs text-ink-5">{open.length} open</span>
+    <section className="mb-8 overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <p className="m-0 text-sm font-semibold text-foreground">Live tasks</p>
+        <span className="font-mono text-xs text-foreground-muted">{open.length} open</span>
       </div>
       {open.length === 0 ? (
-        <p className="m-0 px-4 py-5 text-center text-sm text-ink-4">
+        <p className="m-0 px-4 py-5 text-center text-sm text-foreground-muted">
           No open delivery tasks — add event-day work from My Work with the
           Culmination stage.
         </p>

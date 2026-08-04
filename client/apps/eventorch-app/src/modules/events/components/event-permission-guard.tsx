@@ -38,7 +38,7 @@ interface ReadOnlyNoticeProps {
 /** Explains why a visible workspace is read-only for the current planner. */
 export function ReadOnlyNotice({ children = 'You can view this event, but your role does not allow editing it.' }: ReadOnlyNoticeProps) {
   return (
-    <p className='rounded-md border border-rule bg-eo-card px-3 py-2 text-xs text-ink-4'>
+    <p className='rounded-md border border-border bg-surface px-3 py-2 text-xs text-foreground-muted'>
       {children}
     </p>
   )

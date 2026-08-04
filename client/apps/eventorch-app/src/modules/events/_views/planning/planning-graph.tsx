@@ -522,7 +522,7 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
   const isVertical = data.orientation === "TB";
   return (
     <div
-      className="pointer-events-none rounded-lg border border-dashed border-rule bg-eo-card/70"
+      className="pointer-events-none rounded-lg border border-dashed border-border bg-surface/70"
       style={{ width: data.width, height: data.height }}
     >
       <div
@@ -536,13 +536,13 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
             : { width: LANE_LABEL_W, height: "100%" }
         }
       >
-        <p className="text-ink-4 text-xs font-medium">
+        <p className="text-foreground-muted text-xs font-medium">
           {data.name}
         </p>
         {data.ownerRole ? (
-          <p className="text-xs text-ink-5">{data.ownerRole}</p>
+          <p className="text-xs text-foreground-muted">{data.ownerRole}</p>
         ) : null}
-        <p className={cn("text-xs text-ink-5", isVertical ? "" : "mt-auto")}>
+        <p className={cn("text-xs text-foreground-muted", isVertical ? "" : "mt-auto")}>
           {data.serviceCount} service{data.serviceCount === 1 ? "" : "s"}
         </p>
       </div>
@@ -582,8 +582,8 @@ function buildOverlayLayer(
   const dy = kind === "risk" ? -170 : 170;
   const color =
     kind === "risk"
-      ? "var(--color-danger, #d24a4a)"
-      : "var(--color-warning, #b07a28)";
+      ? "var(--danger)"
+      : "var(--warning)";
 
   for (const group of groups) {
     const positions = group.linkedServiceIds
@@ -701,13 +701,13 @@ function ServiceInspector({
   useEffect(() => setEditing(false), [selectedServiceId]);
 
   return (
-    <aside className="flex h-full w-96 shrink-0 flex-col border-l border-rule bg-eo-card">
-      <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
+    <aside className="flex h-full w-96 shrink-0 flex-col border-l border-border bg-surface">
+      <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <p className="text-ink-4 text-xs font-medium">
+          <p className="text-foreground-muted text-xs font-medium">
             Service insight
           </p>
-          <p className="mt-1 truncate text-sm font-semibold text-ink">
+          <p className="mt-1 truncate text-sm font-semibold text-foreground">
             {service.label}
           </p>
         </div>
@@ -803,7 +803,7 @@ function ServiceInspector({
           />
         ) : (
           <>
-            <dl className="space-y-3 text-ink-3">
+            <dl className="space-y-3 text-foreground-muted">
               {service.serviceCode && (
                 <InspectorRow label="Code" value={service.serviceCode} mono />
               )}
@@ -840,10 +840,10 @@ function ServiceInspector({
               />
               {riskNames.length > 0 && (
                 <div>
-                  <dt className="text-ink-4 text-xs font-medium">
+                  <dt className="text-foreground-muted text-xs font-medium">
                     Risks
                   </dt>
-                  <dd className="mt-1 space-y-1 text-ink">
+                  <dd className="mt-1 space-y-1 text-foreground">
                     {riskNames.map((name) => (
                       <p key={name}>{name}</p>
                     ))}
@@ -854,8 +854,8 @@ function ServiceInspector({
                 <InspectorRow label="Description" value={service.description} />
               )}
             </dl>
-            <div className="mt-5 border-t border-rule pt-4">
-              <p className="text-ink-4 text-xs font-medium">
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="text-foreground-muted text-xs font-medium">
                 Dependencies
               </p>
               {inboundDependencies.length > 0 ? (
@@ -863,14 +863,14 @@ function ServiceInspector({
                   {inboundDependencies.map((edge) => (
                     <div
                       key={edge.id}
-                      className="rounded-md border border-rule bg-paper-2 p-2"
+                      className="rounded-md border border-border bg-surface-subtle p-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-ink">
+                          <p className="truncate text-xs font-medium text-foreground">
                             Depends on {edge.fromNode}
                           </p>
-                          <p className="mt-0.5 text-xs text-ink-4">
+                          <p className="mt-0.5 text-xs text-foreground-muted">
                             {edge.dependencyType} · {humanize(edge.criticality)}
                           </p>
                         </div>
@@ -893,7 +893,7 @@ function ServiceInspector({
                         ) : null}
                       </div>
                       {edge.reason ? (
-                        <p className="mt-1 text-xs leading-snug text-ink-3">
+                        <p className="mt-1 text-xs leading-snug text-foreground-muted">
                           {edge.reason}
                         </p>
                       ) : null}
@@ -901,7 +901,7 @@ function ServiceInspector({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-ink-4">
+                <p className="mt-1 text-xs text-foreground-muted">
                   No service dependencies are connected yet.
                 </p>
               )}
@@ -936,12 +936,12 @@ function InspectorRow({
 }) {
   return (
     <div>
-      <dt className="text-ink-4 text-xs font-medium">
+      <dt className="text-foreground-muted text-xs font-medium">
         {label}
       </dt>
       <dd
         className={
-          mono ? "mt-1 font-mono tabular-nums text-ink" : "mt-1 text-ink"
+          mono ? "mt-1 font-mono tabular-nums text-foreground" : "mt-1 text-foreground"
         }
       >
         {value}
@@ -1154,10 +1154,10 @@ export function PlanningGraph({
         (!!selectedServiceId && !selectionHit) ||
         (!selectedServiceId && hasPathEmphasis && !onPath);
       const stroke = isHighlighted
-        ? "var(--accent)"
+        ? "var(--primary)"
         : isCritical
-          ? "var(--danger, #d24a4a)"
-          : "var(--ink-5, #8e929b)";
+          ? "var(--danger)"
+          : "var(--foreground-muted)";
       return {
         id: edge.id,
         source: edge.source,
@@ -1287,7 +1287,7 @@ export function PlanningGraph({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1">
-      <div className="relative min-h-0 flex-1 bg-paper">
+      <div className="relative min-h-0 flex-1 bg-surface">
         <ReactFlow
           edges={reactFlowEdges}
           fitView
@@ -1316,8 +1316,8 @@ export function PlanningGraph({
           <Controls position="bottom-right" showInteractive={false} />
           {arrangement === "critical-path" && (
             <Panel position="top-left">
-              <div className="flex items-center gap-2 rounded-md border border-rule bg-eo-card/90 px-3 py-1.5 text-xs text-ink-3 backdrop-blur">
-                <span className="inline-block h-0.5 w-5 rounded-full bg-accent" />
+              <div className="flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-1.5 text-xs text-foreground-muted backdrop-blur">
+                <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
                 {hasCriticalPath
                   ? "Longest critical dependency chain"
                   : "No dependency chain to highlight"}
@@ -1358,9 +1358,9 @@ export function PlanningGraph({
 
 function LoadingPanel() {
   return (
-    <div className="flex flex-1 flex-col gap-3 bg-paper p-6">
-      <div className="flex items-center gap-3 text-xs text-ink-3">
-        <span className="inline-block size-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+    <div className="flex flex-1 flex-col gap-3 bg-surface p-6">
+      <div className="flex items-center gap-3 text-xs text-foreground-muted">
+        <span className="inline-block size-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         Loading planning snapshot…
       </div>
       <Skeleton className="h-8 w-72" />
@@ -1371,8 +1371,8 @@ function LoadingPanel() {
 
 function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-paper p-8">
-      <Empty className="max-w-md border border-dashed border-rule bg-eo-card">
+    <div className="flex flex-1 items-center justify-center bg-surface p-8">
+      <Empty className="max-w-md border border-dashed border-border bg-surface">
         <EmptyHeader>
           <EmptyTitle>Planning snapshot unavailable</EmptyTitle>
           <EmptyDescription>
@@ -1390,8 +1390,8 @@ function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
 
 function EmptyPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-paper p-8">
-      <Empty className="max-w-lg border border-dashed border-rule bg-eo-card">
+    <div className="flex flex-1 items-center justify-center bg-surface p-8">
+      <Empty className="max-w-lg border border-dashed border-border bg-surface">
         <EmptyHeader>
           <EmptyTitle>No services in this plan yet</EmptyTitle>
           <EmptyDescription>

@@ -54,7 +54,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   return (
     <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-        <p className="flex-1 text-sm leading-relaxed text-ink-4">
+        <p className="flex-1 text-sm leading-relaxed text-foreground-muted">
           Client-side contacts for this event. These are stakeholders who need
           visibility into planning progress.
         </p>
@@ -72,25 +72,25 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       {availableSavedContacts.length > 0 ? (
         <div className="mb-6">
           <div className="mb-2">
-            <div className="text-xs font-semibold text-ink">
+            <div className="text-xs font-semibold text-foreground">
               Saved contacts
             </div>
-            <div className="text-xs text-ink-4">
+            <div className="text-xs text-foreground-muted">
               Contacts from your organization directory. Add them to make them
               visible to this event.
             </div>
           </div>
-          <div className="bg-eo-card border border-dashed border-accent/40 rounded-lg overflow-hidden divide-y divide-rule">
+          <div className="bg-surface border border-dashed border-primary/40 rounded-lg overflow-hidden divide-y divide-rule">
             {availableSavedContacts.map((contact) => (
               <div
                 key={contact.id}
                 className="flex items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-ink">
+                  <div className="text-sm font-medium text-foreground">
                     {contact.name}
                   </div>
-                  <div className="text-xs text-ink-4">
+                  <div className="text-xs text-foreground-muted">
                     {contact.email}
                     {contact.role ? ` · ${contact.role}` : ""}
                   </div>
@@ -128,13 +128,13 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       ) : null}
 
       {isLoading ? (
-        <div className="text-ink-4 text-sm py-8 text-center">
+        <div className="text-foreground-muted text-sm py-8 text-center">
           Loading contacts…
         </div>
       ) : (
         <>
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
-            <Empty className="bg-eo-card border border-rule">
+            <Empty className="bg-surface border border-border">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Icon name="Users" size={20} />
@@ -148,7 +148,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
             </Empty>
           ) : null}
           {contacts.length > 0 ? (
-            <div className="bg-eo-card border border-rule rounded-lg overflow-hidden divide-y divide-rule">
+            <div className="bg-surface border border-border rounded-lg overflow-hidden divide-y divide-rule">
               {contacts.map((contact) => (
                 <ClientContactRow
                   key={contact.id}

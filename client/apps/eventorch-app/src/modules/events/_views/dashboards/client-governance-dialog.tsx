@@ -76,13 +76,13 @@ export function ClientGovernanceDialog({
       <div className="space-y-3 py-1">
         <div className="space-y-1.5">
           <label
-            className="text-xs font-medium text-ink-4"
+            className="text-xs font-medium text-foreground-muted"
             htmlFor="governance-title"
           >
             Request title
           </label>
           {fixedTitle ? (
-            <p className="m-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink">
+            <p className="m-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground">
               {fixedTitle}
             </p>
           ) : (
@@ -96,21 +96,21 @@ export function ClientGovernanceDialog({
         </div>
         <div className="space-y-1.5">
           <label
-            className="text-xs font-medium text-ink-4"
+            className="text-xs font-medium text-foreground-muted"
             htmlFor="governance-description"
           >
             Context
           </label>
           <Textarea
             id="governance-description"
-            className="min-h-24 resize-none border-rule bg-eo-card text-ink placeholder:text-ink-5"
+            className="min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
             placeholder="Describe the decision or approval you need from this stakeholder…"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-ink-4">
+          <label className="text-xs font-medium text-foreground-muted">
             Due date
           </label>
           <DatePicker

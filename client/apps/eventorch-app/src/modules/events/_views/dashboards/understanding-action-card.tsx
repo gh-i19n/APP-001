@@ -1,6 +1,10 @@
 "use client";
 
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { cn } from "@eventorch/ui/lib/utils";
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+} from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
@@ -100,19 +104,25 @@ export function UnderstandingActionCard({
   if (allClear) {
     if (dismissed !== false) return null;
     return (
-      <InlineNotice className="mb-10 flex items-start gap-3" tone="ok">
-        <Icon className="mt-0.5 shrink-0 text-ok" name="CheckCircle2" size={16} />
-        <div className="min-w-0 flex-1">
-          <p className="m-0 text-sm font-semibold text-ok">
+      <InlineNotice className={cn("mb-10 flex items-start gap-3")} tone="ok">
+        <Icon
+          className={cn("mt-0.5 shrink-0 text-success")}
+          name="CheckCircle2"
+          size={16}
+        />
+        <div className={cn("min-w-0 flex-1")}>
+          <p className={cn("m-0 text-sm font-semibold text-success")}>
             Brief review complete
           </p>
-          <p className="m-0 mt-1 text-sm text-ink-3">
+          <p className={cn("m-0 mt-1 text-sm text-foreground-muted")}>
             No outstanding assumptions or contradictions.
           </p>
         </div>
         <MainButton
           ariaLabel="Dismiss review complete notice"
-          className="shrink-0 p-1 text-ink-4 transition-colors hover:text-ink"
+          className={cn(
+            "shrink-0 p-1 text-foreground-muted transition-colors hover:text-foreground",
+          )}
           onClick={dismissCompletionNote}
           size="icon"
           type="button"
@@ -124,19 +134,21 @@ export function UnderstandingActionCard({
     );
   }
 
+  const briefQuestions = contradictions.filter(isBriefDriftContradiction);
   const rows: ActionRow[] = [
-    ...contradictions.map((entry, index) => ({
-      key: `contradiction-${index}`,
-      title: contradictionSummary(entry),
-      detail: null,
-      action:
-        !isBriefDriftContradiction(entry) && onDismissContradiction
+    ...contradictions
+      .filter((entry) => !isBriefDriftContradiction(entry))
+      .map((entry, index) => ({
+        key: `contradiction-${index}`,
+        title: contradictionSummary(entry),
+        detail: null,
+        action: onDismissContradiction
           ? {
               label: "Resolved",
               onClick: () => onDismissContradiction(entry),
             }
           : null,
-    })),
+      })),
     ...assumptionsNeedingReview.map((entry, index) => ({
       key: `assumption-${index}`,
       title: entry.assumption,
@@ -151,65 +163,80 @@ export function UnderstandingActionCard({
   ];
 
   return (
-    <InlineNotice className="mb-10 py-4" tone="warn">
-      <div className="mb-2 flex items-start gap-3">
-        <Icon
-          className="mt-0.5 shrink-0 text-warn"
-          name="AlertTriangle"
-          size={16}
-        />
-        <h3 className="m-0 text-sm font-semibold text-ink">
-          Needs your confirmation before this can move to Big Idea
-        </h3>
-      </div>
-      <div>
-        {rows.map((row, index) => (
-          <div
-            className={`flex items-center justify-between gap-4 py-2.5 pl-7 ${
-              index > 0 ? "border-t border-warn/25" : ""
-            }`}
-            key={row.key}
-          >
-            <div className="min-w-0 text-sm text-ink">
-              {row.title}
-              {row.detail ? (
-                <span className="block text-xs text-ink-4">
-                  {row.detail}
-                </span>
-              ) : null}
-            </div>
-            {row.action ? (
-              <MainButton
-                className="shrink-0"
-                isDisabled={dismissingContradiction || acknowledgingAssumption}
-                onClick={row.action.onClick}
-                size="default"
-                type="button"
-                variant="primary"
-              >
-                {row.action.label}
-              </MainButton>
-            ) : null}
+    <div className={cn("mb-10 space-y-4")}>
+      {eventId &&
+      hasRemainingBriefDriftContradiction &&
+      briefQuestions.length > 0 ? (
+        <InlineNotice
+          icon={<Icon name="User" size={14} />}
+          title={`${briefQuestions.length} brief question${briefQuestions.length === 1 ? "" : "s"} need attention`}
+          tone="warn"
+        >
+          <InlineNoticeDescription className={cn("mt-1")}>
+            Resolve and assign these questions in{" "}
+            <Link
+              className={cn(
+                "font-medium text-warning underline-offset-4 hover:underline",
+              )}
+              href={`/events/${eventId}/concept/open-questions`}
+            >
+              Open Questions
+            </Link>{" "}
+            before the Brief can move to Big Idea.
+          </InlineNoticeDescription>
+        </InlineNotice>
+      ) : null}
+
+      {rows.length > 0 ? (
+        <InlineNotice className={cn("py-4")} tone="warn">
+          <div className={cn("mb-2 flex items-start gap-3")}>
+            <Icon
+              className={cn("mt-0.5 shrink-0 text-warning")}
+              name="AlertTriangle"
+              size={16}
+            />
+            <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
+              Needs your confirmation before this can move to Big Idea
+            </h3>
           </div>
-        ))}
-      </div>
-      {eventId && hasRemainingBriefDriftContradiction ? (
-        <p className="m-0 mt-2 text-sm text-ink-4">
-          Contradictions tied to a brief change are resolved in{" "}
-          <Link
-            className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
-            href={`/events/${eventId}/concept/open-questions`}
-          >
-            Open Questions
-            <Icon name="ChevronRight" size={12} />
-          </Link>
-        </p>
+          <div>
+            {rows.map((row, index) => (
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-4 py-2.5 pl-7",
+                  index > 0 && "border-t border-warning/25",
+                )}
+                key={row.key}
+              >
+                <div className={cn("min-w-0 text-sm text-foreground")}>
+                  {row.title}
+                  {row.detail ? (
+                    <span className={cn("block text-xs text-foreground-muted")}>
+                      {row.detail}
+                    </span>
+                  ) : null}
+                </div>
+                {row.action ? (
+                  <MainButton
+                    className={cn("shrink-0")}
+                    isDisabled={
+                      dismissingContradiction || acknowledgingAssumption
+                    }
+                    onClick={row.action.onClick}
+                    size="default"
+                    type="button"
+                    variant="primary"
+                  >
+                    {row.action.label}
+                  </MainButton>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </InlineNotice>
       ) : null}
-      {clarificationQuestionsContent ? (
-        <div className="mt-4 border-t border-warn/25 pt-4">
-          {clarificationQuestionsContent}
-        </div>
-      ) : null}
-    </InlineNotice>
+
+      {clarificationQuestionsContent ? clarificationQuestionsContent : null}
+    </div>
   );
 }

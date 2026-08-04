@@ -1,3 +1,111 @@
+## 2026-08-04 — Big Idea modernized as a strategy dossier
+
+Migrated Big Idea generation to the standard shared Empty component and removed
+the oversized amber background. Prerequisites remain explicit without making
+the entire surface look like an error.
+
+Promoted the empty-state `Add an objective manually` action to the primary CTA.
+
+Hidden `Current objectives` when the event has no saved objectives, including
+removing the otherwise-empty toolbar row and its spacing.
+
+Repaired the empty-objectives flow: it no longer leaks Add/Save/Cancel before
+editing starts. Empty, populated, and editing states now each expose only their
+relevant controls.
+
+Removed the `Planning foundation` eyebrow, restored the `Current objectives`
+list label, and suppressed Edit for an empty list while preserving the
+manual-add empty state and edit-mode controls.
+
+Polished the review action bar: approved and awaiting-review states are now
+compact metadata rather than tinted alerts. Alerts remain reserved for client
+change requests that genuinely need attention.
+
+Owner follow-up applied: Big Idea now uses the real shared Radix Accordion
+structure from UOB instead of a fixed-height `MainButton` imitation. The
+triggers use the same `py-5` rhythm, measured content animation, keyboard
+semantics, and exclusive-open behavior.
+
+Reworked the Big Idea page around one creative north star rather than a bordered
+mega-card. Strategic objectives now read as the measurable foundation; the
+proposition receives one decisive high-contrast surface; supporting strategy,
+audience transformation, experience principles, application guidance, visual
+direction, and AI provenance sit in quiet `shadow-xs` disclosure sections.
+Removed decorative status pills, mini principle cards, keyword chips, and the
+raw inline confidence width while preserving generation prerequisites, editing,
+section regeneration, client approval, export, authorization, and Concept lock.
+Full workspace lint, typecheck, production build, and diff checks pass. Shared
+UI has 19 passing tests; the app has 83 passing tests and the same two existing
+Concept navigation/breadcrumb failures. Authenticated live-page verification is
+still unavailable in the current browser context.
+
+## 2026-08-04 — Brief modernized as a document workspace
+
+Reworked the Brief page around one primary working artifact and a quieter
+evidence trail. It now presents concise document status, chapter progress,
+Brief Understanding and Source history tabs, a sticky outline, and calm
+exclusive-open chapter cards using the agreed `shadow-xs` elevation. Source
+versions remain auditable and linked without competing with the working
+document. The dormant inline budget editor was removed; its chapter remains a
+read-only projection of the canonical event budget. Full workspace lint,
+typecheck, production build, and diff checks pass. Shared UI has 19 passing
+tests; the app has 83 passing tests and the same two pre-existing Concept
+navigation/breadcrumb failures. Desktop light/dark composition was inspected
+with compiled styles, while live-data browser verification remains blocked by
+the unauthenticated browser context.
+
+## 2026-08-04 — Concept Overview modernized
+
+Owner follow-up applied: renamed the page heading to `Event Concept Overview`
+and strengthened the next-step surface shadow.
+
+Reworked the Concept-stage landing page as an approval dossier rather than a
+generic dashboard. It now prioritizes one current decision, derived readiness,
+a calm sequential evidence path, and the governance state that unlocks
+Coordination. The old bordered checkpoint grid and explanatory side card are
+removed. Commercial-boundary and internal-review navigation now point at their
+correct owning pages. Full workspace lint, typecheck, production build, and
+diff checks pass. Shared UI has 19 passing tests; the app has 83 passing tests
+and the same two pre-existing Concept IA/breadcrumb failures. The available
+browser remains unauthenticated, so the desktop composition was inspected
+against compiled styles without claiming live Access Bank data verification.
+
+## 2026-08-04 — Dashboard shell and Overview modernised
+
+Delivered the first navigation checklist item: the shared event shell and
+Overview. The shell now has one utility bar, one source of event identity, a
+compact lifecycle menu, a narrower grouped sidebar, and softer active states.
+Overview now reads as a B2B operational briefing: one next decision, a distinct
+Concept handover surface, and concise event/accountability context. Structural
+lines, duplicate labels, the date/countdown chrome, and ledger-like fact rows
+were removed.
+
+Full workspace lint, typecheck, build, and diff checks pass. Tests remain at
+19/19 for shared UI and 83/85 for the app; the two failures are the pre-existing
+Concept navigation/breadcrumb expectations and were not rewritten without
+owner approval. Browser inspection covered the desktop composition with the
+compiled styles, but the browser context lacked an authenticated Eventorch
+session, so the real-data route still needs an owner-session visual review.
+The next page-by-page item is My Work after this result is approved.
+
+## 2026-08-04 — Canonical OKLCH palette implemented
+
+Implemented the researched color direction across the active frontend. The
+source of truth is now 26 role-based OKLCH tokens plus overlay, down from 84
+light roles, 78 dark roles, and 89 Tailwind aliases. Cool neutrals carry the
+interface, cobalt-indigo owns brand/action/information, and green, amber, and
+red are used only for semantic status. Removed the redundant runtime theme
+layer, migrated 260 active color consumers, and made shared default actions use
+the primary role.
+
+Static audits report no legacy color roles or named Tailwind ramps. Audited
+contrast pairs range from 6.00:1 to 16.39:1 in light mode and 6.03:1 to 16.29:1
+in dark mode. Chrome verified the login surface in both themes with correct
+computed role values and no horizontal overflow. Workspace lint, typecheck,
+production build, and diff checks pass. Tests report 19/19 shared-UI and 83/85
+app tests passing; the two failures are the existing Concept navigation and
+breadcrumb expectations and were not rewritten without owner approval.
+
 ## 2026-07-30 — Brief and event sidebar commercial redesign
 
 Reworked the canonical Brief as an event dossier and simplified the shared
@@ -3337,3 +3445,109 @@ Changed Brief chapter state to exclusive expansion. Opening another chapter,
 including through a subsection link in the document outline, now closes the
 previous chapter. Chrome verified both paths leave exactly one expanded
 chapter. Targeted ESLint, app TypeScript, and `git diff --check` pass.
+
+Redesigned Open Questions as the Brief's dedicated decision workspace. The
+page now has decision progress, ownership and client-waiting signals, a compact
+filterable queue, complete loading/error/empty states, and a guided client
+escalation journey that offers the missing-contact prerequisite and returns to
+confirmation. Replaced the UOB's duplicated contradiction list with a concise
+standard notice linking to Open Questions. Authenticated Chrome verified the
+real workflow in desktop, mobile, light, and dark modes and verified the Brief
+link end to end with no console errors. Targeted lint, application TypeScript,
+the existing planning queue tests, and the production build pass; the broader
+suite retains two unrelated stale Concept-navigation assertions.
+
+Normalized the UOB warning description through the shared
+`InlineNoticeDescription`, so its linked rich text now matches the Open
+Questions notice at the same `text-xs` size and line height. Chrome confirmed
+both descriptions compute identically; targeted ESLint and TypeScript pass.
+
+Redesigned Concept Budget Estimate around one commercial-authority decision
+instead of a generic approval accordion. The page now shows Brief-derived
+currency and target, an approved ceiling field, assumptions, and live headroom;
+confirmed estimates become a quiet auditable record with a governed amendment
+dialog. Added loading/error/prerequisite/read-only/locked states and corrected
+below-target validation to match the backend contract. Chrome verified Alibaba
+first use and Access Bank confirmed data on desktop/mobile and light/dark, plus
+both confirmation dialogs and no console issues. Net-new tests were logged in
+`awaiting-tests.md` rather than authored.
+
+Final validation: repository-wide frontend lint and typecheck pass, the full
+production build passes, and Vitest passes 83/85 tests. The unchanged two
+failures are stale `event-navigation.test.ts` expectations for the older
+four-section Concept IA and the older Concept-index breadcrumb.
+
+Redesigned Concept Approval as a complete governance dossier rather than a
+generic stage checklist with hidden accordion content. The new page keeps one
+preparation record, two persistent sign-off workspaces, recipient-level client
+decisions, frozen-package previews, guided dispatch, withdrawal, locked
+handover, and impact-aware reopening in one journey. Live Chrome verification
+covered Access Bank's not-started state and Northwind's approved/locked state,
+including mobile, light/dark, preview and reopen dialogs. The audit also fixed
+the no-review API envelope being incorrectly treated as a frontend error and
+resolved the contradictory stale-review display on an already locked baseline.
+Repository-wide frontend lint, typecheck, production build, and
+`git diff --check` pass. Vitest passes 83/85 tests; the unchanged failures are the two
+stale Concept-navigation assertions for the older four-section IA and
+breadcrumb.
+
+Rebuilt the frozen Concept preview as a readable decision document instead of
+a cramped bordered-card grid. Real Access Bank content now presents the event,
+creative direction, commercial authority, objectives, strategic rationale,
+audience, success, experience principles, scope, controls, assumptions, and
+resolved questions in a responsive hierarchy. Compact desktop and mobile
+measurements confirm no horizontal overflow. The Assign reviewer hero action
+now opens the actual selector directly.
+Repository-wide frontend lint, typecheck, production build, and
+`git diff --check` pass. Vitest passes 83/85 tests; the only failures remain the
+two stale Concept-navigation assertions for the older IA and breadcrumb.
+
+Repaired the approved Concept handoff as a backend lifecycle use case rather
+than restoring UI-only stage buttons. Client approval now completes Concept,
+starts Coordination, and establishes the empty package portfolio and authorised
+commercial budget from the confirmed ceiling. V133 repaired the live Access
+Bank event: the workspace and lifecycle switcher now show Coordination 2/5,
+Overview shows a 100% approved Concept handover, and Master Plan plus Budget
+show NGN 600,000,000 of authority. Current-stage readiness now drives the next
+action and every readiness route keeps its event context. Frontend lint,
+typecheck, and build pass; focused backend lifecycle tests pass. Known unrelated
+suite failures remain two stale frontend navigation expectations and one
+backend work-item permission expectation.
+
+Redesigned `/events` as a B2B portfolio workspace. The event directory is now
+the page's primary decision surface, supported by a compact lifecycle summary
+and a planning pulse for dates, risks, and assigned work. Removed the duplicate
+donut/card/table hierarchy and added complete loading, error/retry, true-empty,
+filtered-empty, and all-clear states. Authenticated Chrome verified the real
+portfolio at desktop and mobile widths in light and dark themes; lifecycle
+filtering works and the console is clean.
+
+Redesigned Coordination Master Plan around the delivery-package operating
+model. The page now leads with the approved commercial authority, one delivery
+portfolio, guided package starting points, persistent package workspaces,
+baseline approval, and a compact audit trail. Removed the duplicate CTA,
+four-card financial dashboard, dashed empty panels, template card grid,
+decorative Suggested badges, and service pills. Chrome verified the real
+Access Bank empty state plus template and blueprint-review journeys across
+desktop/mobile and light/dark with a clean console.
+
+Repaired the delivery package create/review modal overlap at compact desktop
+widths. The form now remains single-column until a genuinely wide viewport,
+selects are width-contained, repeated child records are visually grouped, and
+remove controls stay aligned. Chrome reproduced the owner's 815×768 case and
+verified Overview plus Budget & delivery without collisions.
+Wide-screen form rows now use deliberate 12-column proportions across every
+tab, so descriptive inputs fill available space while numeric and destructive
+controls remain compact.
+
+## 2026-08-04 — Color-system research handoff
+
+Completed a repository-backed color audit and professional design-system
+research pass. Recommended replacing the current overlapping coral/gold token
+families with a single cobalt-indigo brand family over cool neutrals, expressed
+in OKLCH for both light and dark modes. Success, warning, and danger remain
+semantic exceptions rather than additional brand colors. The proposed source of
+truth is 17 semantic color tokens; shadcn/Tailwind names should map directly to
+those roles instead of defining a second palette. Flagged the current light
+primary button pair as inaccessible at 2.67:1 and documented a phased migration
+that preserves the active dirty worktree. No application files were changed.

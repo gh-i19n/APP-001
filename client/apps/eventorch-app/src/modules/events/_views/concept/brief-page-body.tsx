@@ -1,108 +1,75 @@
 "use client";
 
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
+import { cn } from "@eventorch/ui/lib/utils";
 import type { BriefDocumentVersion } from "../../types/corporate-planning";
+import { BriefSourceVersionRow } from "./brief-source-version-row";
 
 interface BriefPageBodyProps {
   readonly eventId: string | undefined;
   readonly versions: readonly BriefDocumentVersion[];
 }
 
-/** Formats source-version timestamps for the evidence ledger. */
-function formatVersionDate(createdAt: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(createdAt));
-}
-
-const sourceLabel: Record<BriefDocumentVersion["source"], string> = {
-  PASTED: "Pasted text",
-  UPLOADED: "Uploaded file",
-};
-
 /**
- * Source material panel for the Brief page. The Brief Understanding remains
- * the primary working artifact; source versions stay here as linked evidence.
+ * Presents source uploads as the evidence trail behind the interpreted Brief.
+ * The newest source receives visual priority while older versions remain
+ * available for audit without competing with the working document.
  */
 export function BriefPageBody({
   eventId,
   versions,
 }: BriefPageBodyProps) {
+  const orderedVersions = [...versions].sort(
+    (left, right) => right.versionNumber - left.versionNumber,
+  );
+
   return (
-    <section className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-ink-4">
-          Source material
+    <section className={cn("py-8 sm:py-10")}>
+      <div className={cn("max-w-2xl")}>
+        <p className={cn("text-xs font-semibold uppercase tracking-widest text-foreground-muted")}>
+          Evidence trail
         </p>
-        <h2 className="mt-2 font-serif text-2xl font-medium text-ink">
-          Source history
+        <h2 className={cn("mt-2 text-2xl font-semibold text-foreground")}>
+          Client source history
         </h2>
+        <p className={cn("mt-2 text-sm leading-relaxed text-foreground-muted")}>
+          Every uploaded brief remains attached to the interpretation it
+          informed, so revisions can be traced without replacing the record.
+        </p>
       </div>
 
-      <div className="mt-7 border-y border-rule">
-        {versions.length > 0 ? (
-          versions.map((version) => {
-            const content = (
-              <>
-                <span className="flex items-start gap-3">
-                  <Icon
-                    className="mt-1 shrink-0 text-accent"
-                    name="FileText"
-                    size={16}
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold text-ink">
-                      Version {version.versionNumber}
-                    </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-ink-5">
-                      {sourceLabel[version.source]}
-                      <span aria-hidden className="mx-2 text-rule">
-                        /
-                      </span>
-                      {formatVersionDate(version.createdAt)}
-                    </span>
-                  </span>
-                </span>
-                <span className="min-w-0 text-sm leading-relaxed text-ink-3 sm:col-span-3">
-                  {version.preview}
-                </span>
-                {version.documentId ? (
-                  <Icon
-                    className="absolute right-0 top-5 text-ink-5 transition-colors group-hover:text-accent"
-                    name="ChevronRight"
-                    size={16}
-                  />
-                ) : null}
-              </>
-            );
-
-            return version.documentId && eventId ? (
-              <Link
-                className="group relative grid gap-4 border-b border-rule py-5 pr-8 last:border-b-0 sm:grid-cols-4"
-                href={`/events/${eventId}/documents/${version.documentId}`}
-                key={version.id}
-              >
-                {content}
-              </Link>
-            ) : (
-              <div
-                className="relative grid gap-4 border-b border-rule py-5 pr-8 last:border-b-0 sm:grid-cols-4"
-                key={version.id}
-              >
-                {content}
-              </div>
-            );
-          })
-        ) : (
-          <p className="m-0 py-6 text-sm text-ink-4">
-            Upload or paste the client&apos;s brief to generate the Brief
-            Understanding, the shared document this event is planned from.
-          </p>
-        )}
-      </div>
+      {orderedVersions.length > 0 ? (
+        <div className={cn("mt-7 space-y-2")}>
+          {orderedVersions.map((version, index) => (
+            <BriefSourceVersionRow
+              current={index === 0}
+              eventId={eventId}
+              key={version.id}
+              version={version}
+            />
+          ))}
+        </div>
+      ) : (
+        <Empty className={cn("mt-8 bg-surface-subtle shadow-xs")}>
+          <EmptyMedia variant="icon">
+            <Icon name="FileText" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>No source brief yet</EmptyTitle>
+            <EmptyDescription>
+              Upload or paste the client brief to generate the planning
+              baseline.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
     </section>
   );
 }

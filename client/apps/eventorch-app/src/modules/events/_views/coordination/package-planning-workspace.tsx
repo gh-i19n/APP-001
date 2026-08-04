@@ -473,10 +473,10 @@ function PackagePlanningCanvas({
         const dimmed = !!selectedPackageId && !selectionHit;
         const showAsBlocker = overlays.includes("blockers") && blocker;
         const color = showAsBlocker
-          ? "var(--error)"
+          ? "var(--danger)"
           : item.status === "SATISFIED"
-            ? "var(--ink-5)"
-            : "var(--accent)";
+            ? "var(--foreground-muted)"
+            : "var(--primary)";
         const lagDescription = item.lagDays
           ? `, with a ${item.lagDays}-day delay`
           : "";
@@ -521,10 +521,10 @@ function PackagePlanningCanvas({
             },
             markerEnd: {
               type: MarkerType.ArrowClosed,
-              color: "var(--info)",
+              color: "var(--primary)",
             },
             style: {
-              stroke: "var(--info)",
+              stroke: "var(--primary)",
               strokeDasharray: "6 6",
               strokeWidth: 1.25,
               opacity: dimmed
@@ -545,7 +545,7 @@ function PackagePlanningCanvas({
             target: item.id,
             type: "smoothstep",
             style: {
-              stroke: "var(--error)",
+              stroke: "var(--danger)",
               strokeWidth: 1.25,
               opacity:
                 selectedPackageId && !relatedPackageIds.has(item.id)
@@ -554,7 +554,7 @@ function PackagePlanningCanvas({
             },
             markerEnd: {
               type: MarkerType.ArrowClosed,
-              color: "var(--error)",
+              color: "var(--danger)",
             },
           }))
       : [];
@@ -568,7 +568,7 @@ function PackagePlanningCanvas({
             target: `service-${service.id}`,
             type: "smoothstep",
             style: {
-              stroke: "var(--info-100)",
+              stroke: "var(--primary-subtle)",
               strokeWidth: 0.75,
               opacity:
                 selectedPackageId && !relatedPackageIds.has(item.id)
@@ -628,7 +628,7 @@ function PackagePlanningCanvas({
 
   if (isLoading) {
     return (
-      <div className="flex min-h-96 flex-1 items-center justify-center text-sm text-ink-4">
+      <div className="flex min-h-96 flex-1 items-center justify-center text-sm text-foreground-muted">
         Loading timeline…
       </div>
     );
@@ -637,14 +637,14 @@ function PackagePlanningCanvas({
   return (
     <main
       className={cn(
-        "flex min-h-0 w-full flex-col overflow-hidden bg-paper text-ink",
+        "flex min-h-0 w-full flex-col overflow-hidden bg-surface text-foreground",
         // The application shell uses 25 spacing units for its header and
         // breadcrumb bar. Subtracting that token-backed height keeps the
         // canvas controls inside the visible viewport.
         fullscreen ? "h-svh" : "h-[calc(100svh-var(--spacing)*25)]",
       )}
     >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <MainButton
             href={`/events/${eventId}/coordination/master-plan`}
@@ -659,7 +659,7 @@ function PackagePlanningCanvas({
             <h1 className="truncate font-serif text-xl font-semibold">
               Timeline & dependencies
             </h1>
-            <p className="text-xs text-ink-4">
+            <p className="text-xs text-foreground-muted">
               Sequence outcomes, expose blockers, and protect the event date.
             </p>
           </div>
@@ -731,11 +731,11 @@ function PackagePlanningCanvas({
       {packages.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-6 text-center">
           <div>
-            <Icon className="mx-auto text-ink-5" name="Diagram" size={32} />
+            <Icon className="mx-auto text-foreground-muted" name="Diagram" size={32} />
             <h2 className="mt-3 text-sm font-semibold">
               No packages to schedule
             </h2>
-            <p className="mt-1 text-sm text-ink-4">
+            <p className="mt-1 text-sm text-foreground-muted">
               Create delivery packages before building their dependency plan.
             </p>
           </div>
@@ -795,14 +795,14 @@ function PackagePlanningCanvas({
                 />
                 <Controls position="bottom-right" showInteractive={false} />
                 <Panel position="top-left">
-                  <div className="space-y-1.5 rounded-md border border-rule bg-eo-card/90 px-3 py-2 text-xs text-ink-3 backdrop-blur">
+                  <div className="space-y-1.5 rounded-md border border-border bg-surface/90 px-3 py-2 text-xs text-foreground-muted backdrop-blur">
                     <div className="flex items-center gap-2">
                       <span className="inline-block h-0.5 w-5 rounded-full bg-danger" />
                       Active blocker
                     </div>
                     {showSuggestions ? (
                       <div className="flex items-center gap-2">
-                        <span className="inline-block h-0.5 w-5 border-t border-dashed border-info-100" />
+                        <span className="inline-block h-0.5 w-5 border-t border-dashed border-primary-subtle" />
                         Suggested dependency
                       </div>
                     ) : null}
@@ -812,7 +812,7 @@ function PackagePlanningCanvas({
                   <Panel position="bottom-left">
                     <div
                       aria-live="polite"
-                      className="max-w-sm rounded-md border border-danger/40 bg-eo-card px-3 py-2 text-xs leading-relaxed text-danger shadow-sm"
+                      className="max-w-sm rounded-md border border-danger/40 bg-surface px-3 py-2 text-xs leading-relaxed text-danger shadow-sm"
                       role="alert"
                     >
                       {connectionError}
@@ -915,7 +915,7 @@ function PackageInspector({
 
   if (!selectedPackage) {
     return (
-      <aside className="relative z-20 hidden h-full min-h-0 w-80 shrink-0 overflow-hidden border-l border-rule bg-eo-card xl:block">
+      <aside className="relative z-20 hidden h-full min-h-0 w-80 shrink-0 overflow-hidden border-l border-border bg-surface xl:block">
         <ScrollArea className="h-full">
           <div className="p-4">
             {selectedDependency ? (
@@ -939,7 +939,7 @@ function PackageInspector({
             ) : (
               <>
                 <h2 className="text-xs font-semibold">Package inspector</h2>
-                <p className="mt-2 text-xs leading-relaxed text-ink-4">
+                <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
                   Select a package to edit it, or select a connector to inspect
                   the dependency relationship.
                 </p>
@@ -962,12 +962,12 @@ function PackageInspector({
       item.successorPackageId === selectedPackage.id,
   );
   return (
-    <aside className="absolute inset-0 z-20 h-full min-h-0 overflow-hidden border-l border-rule bg-eo-card sm:relative sm:w-80 sm:shrink-0">
+    <aside className="absolute inset-0 z-20 h-full min-h-0 overflow-hidden border-l border-border bg-surface sm:relative sm:w-80 sm:shrink-0">
       <ScrollArea className="h-full">
         <div className="p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate font-mono text-xs text-ink-5">
+              <p className="truncate font-mono text-xs text-foreground-muted">
                 {selectedPackage.packageCode}
               </p>
               <h2 className="mt-1 line-clamp-3 text-sm font-semibold">
@@ -1002,7 +1002,7 @@ function PackageInspector({
                     key={service.id}
                   >
                     <span className="truncate">{service.name}</span>
-                    <span className="shrink-0 text-ink-5">
+                    <span className="shrink-0 text-foreground-muted">
                       {service.lifecycleStatus
                         .replaceAll("_", " ")
                         .toLowerCase()}
@@ -1010,13 +1010,13 @@ function PackageInspector({
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-ink-5">No services added.</p>
+                <p className="text-xs text-foreground-muted">No services added.</p>
               )}
             </div>
           ) : null}
 
           <InspectorSection title="Add blocker">
-            <p className="text-xs leading-relaxed text-ink-4">
+            <p className="text-xs leading-relaxed text-foreground-muted">
               This package must finish before the selected package can begin.
             </p>
             <Select value={successorId} onValueChange={setSuccessorId}>
@@ -1082,7 +1082,7 @@ function PackageInspector({
                 : dependency.predecessorPackageId;
               return (
                 <div
-                  className="rounded-md border border-rule bg-surface p-2.5"
+                  className="rounded-md border border-border bg-surface p-2.5"
                   key={dependency.id}
                 >
                   <p className="text-xs font-medium">
@@ -1142,7 +1142,7 @@ function PackageInspector({
                           {outgoing ? "May block" : "May be blocked by"}{" "}
                           {packageName(otherId)}
                         </p>
-                        <p className="mt-1 text-xs leading-relaxed text-ink-4">
+                        <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
                           {suggestion.reason}
                         </p>
                       </div>
@@ -1198,7 +1198,7 @@ function PackageInspector({
                 );
               })
             ) : (
-              <p className="text-xs leading-relaxed text-ink-4">
+              <p className="text-xs leading-relaxed text-foreground-muted">
                 No automatic suggestions for this package yet.
               </p>
             )}
@@ -1226,12 +1226,12 @@ function DependencyInspectorSummary({
 }) {
   return (
     <div>
-      <p className="font-mono text-xs text-ink-5">Dependency</p>
+      <p className="font-mono text-xs text-foreground-muted">Dependency</p>
       <h2 className="mt-1 text-sm font-semibold">
         {from} → {to}
       </h2>
-      <p className="mt-3 text-xs leading-relaxed text-ink-3">{description}</p>
-      <p className="mt-3 text-xs capitalize text-ink-5">{status}</p>
+      <p className="mt-3 text-xs leading-relaxed text-foreground-muted">{description}</p>
+      <p className="mt-3 text-xs capitalize text-foreground-muted">{status}</p>
     </div>
   );
 }
@@ -1245,8 +1245,8 @@ function InspectorSection({
   readonly children: ReactNode;
 }) {
   return (
-    <section className="mt-6 space-y-2.5 border-t border-rule pt-3">
-      <h3 className="text-xs font-semibold text-ink-4">
+    <section className="mt-6 space-y-2.5 border-t border-border pt-3">
+      <h3 className="text-xs font-semibold text-foreground-muted">
         {title}
       </h3>
       {children}

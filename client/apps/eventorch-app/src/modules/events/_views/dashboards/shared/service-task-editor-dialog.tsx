@@ -136,7 +136,7 @@ export function ServiceTaskEditorDialog({
           }
           value={status}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -160,7 +160,7 @@ export function ServiceTaskEditorDialog({
           }
           value={priority}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -177,7 +177,7 @@ export function ServiceTaskEditorDialog({
           }
           value={assignedTo ?? "__none__"}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue placeholder="Assign to" />
           </SelectTrigger>
           <SelectContent>

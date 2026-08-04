@@ -104,10 +104,10 @@ export function BriefEngine({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
         <Textarea
           ref={textareaRef}
-          className="block max-h-48 w-full resize-none border-0 bg-transparent px-4 pt-4 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus-visible:ring-0"
+          className="block max-h-48 w-full resize-none border-0 bg-transparent px-4 pt-4 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:ring-0"
           disabled={isSubmitting}
           onChange={(e) => setBrief(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -115,10 +115,10 @@ export function BriefEngine({
           rows={8}
           value={brief}
         />
-        <div className="flex items-center justify-between border-t border-rule px-4 py-2">
+        <div className="flex items-center justify-between border-t border-border px-4 py-2">
           <div className="flex items-center gap-2">
               <MainButton
-              className="size-7 p-0 text-ink-4 hover:bg-paper-2 hover:text-ink"
+              className="size-7 p-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
               disabled={isSubmitting || isReadingFile}
               onClick={() =>
                 document.getElementById("brief-engine-file-input")?.click()
@@ -140,12 +140,12 @@ export function BriefEngine({
               type="file"
             />
             {uploadedFile ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
+              <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
                 <Icon name="FileText" size={12} />
                 {uploadedFile.name}
                 <MainButton
                   aria-label="Remove uploaded brief"
-                  className="ml-0.5 size-4 p-0 text-accent-ink/60 hover:text-risk"
+                  className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
                   onClick={() => setUploadedFile(null)}
                   size="icon"
                   type="button"
@@ -155,7 +155,7 @@ export function BriefEngine({
                 </MainButton>
               </span>
             ) : null}
-            <span className="text-xs text-ink-4">
+            <span className="text-xs text-foreground-muted">
               {isSubmitting
                 ? "Generating\u2026"
                 : isReadingFile

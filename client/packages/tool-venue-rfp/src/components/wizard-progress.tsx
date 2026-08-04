@@ -43,21 +43,21 @@ export function WizardProgress() {
               }
               className={cn(
                 "flex flex-col items-center gap-1 flex-1 h-auto py-2 px-1 rounded-md shadow-none transition-colors",
-                isActive && "text-ink",
-                isDone && "text-ok",
+                isActive && "text-foreground",
+                isDone && "text-success",
                 !isActive &&
                   !isDone &&
                   isReachable &&
-                  "text-ink-4 hover:text-ink-2",
-                !isReachable && "text-ink-6 cursor-not-allowed",
+                  "text-foreground-muted hover:text-foreground",
+                !isReachable && "text-foreground-muted cursor-not-allowed",
               )}
             >
               <span
                 className={cn(
                   "flex items-center justify-center size-7 rounded-full border transition-colors text-sm font-medium",
-                  isActive && "bg-accent text-paper border-accent",
-                  isDone && "bg-ok text-paper border-ok",
-                  !isActive && !isDone && "border-rule bg-paper-2",
+                  isActive && "bg-accent text-surface border-accent",
+                  isDone && "bg-success text-surface border-success",
+                  !isActive && !isDone && "border-border bg-surface-subtle",
                 )}
               >
                 {isDone ? (
@@ -78,7 +78,7 @@ export function WizardProgress() {
               <div
                 className={cn(
                   "h-px flex-shrink-0 w-4 mx-1",
-                  idx < currentIdx ? "bg-ok" : "bg-rule",
+                  idx < currentIdx ? "bg-success" : "bg-border",
                 )}
               />
             )}

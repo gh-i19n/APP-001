@@ -16,7 +16,7 @@ function Switch({
           "focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 " +
           "inline-flex w-10 shrink-0 items-center rounded-full border border-transparent p-0.5 " +
           "shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
-        `data-[state=checked]:bg-primary-75 data-[state=checked]:border-primary`,
+        `data-[state=checked]:bg-primary-hover data-[state=checked]:border-primary`,
         className,
       )}
       {...properties}

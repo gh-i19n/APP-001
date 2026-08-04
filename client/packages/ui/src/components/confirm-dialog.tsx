@@ -90,7 +90,7 @@ export function ConfirmDialog({
           <AlertDialogAction
             className={cn(
               destructive &&
-                'bg-destructive text-destructive-foreground hover:bg-destructive-hover'
+                'bg-danger text-danger-foreground hover:bg-danger-hover'
             )}
             disabled={isPending}
             onClick={(event) => {

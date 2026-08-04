@@ -59,18 +59,18 @@ export function Register() {
     <AuthShell>
       <div className='space-y-6'>
         <div>
-          <div className='text-ink-4 text-xs font-medium mb-2'>
+          <div className='text-foreground-muted text-xs font-medium mb-2'>
             Organization setup
           </div>
-          <h1 className='font-serif text-2xl font-medium tracking-tight text-ink m-0'>
+          <h1 className='font-serif text-2xl font-medium tracking-tight text-foreground m-0'>
             Create your organization
           </h1>
-          <p className='text-ink-4 text-sm mt-1.5 m-0'>
+          <p className='text-foreground-muted text-sm mt-1.5 m-0'>
             Set up an event orchestration workspace for your team.
           </p>
         </div>
 
-        <Card className='border border-rule-2 rounded-lg bg-eo-card'>
+        <Card className='border border-border-strong rounded-lg bg-surface'>
           <CardContent className='p-6'>
             <FormProvider {...form}>
               <form onSubmit={submitRegistration} className='space-y-5'>
@@ -106,14 +106,14 @@ export function Register() {
                   <div className='col-span-full'>
                     <MainButton
                       size='lg'
-                      variant='default'
+                      variant='primary'
                       type='submit'
                       disabled={registerOrganization.isPending}
-                      className='bg-ink border-ink text-paper w-full h-11 text-sm'
+                      className='h-11 w-full text-sm'
                     >
                       {registerOrganization.isPending ? (
                         <span className='inline-flex items-center gap-2'>
-                          <span className='inline-block w-4 h-4 rounded-full border-2 border-paper/30 border-t-paper animate-spin' />
+                          <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground' />
                           Creating organization...
                         </span>
                       ) : (
@@ -127,11 +127,11 @@ export function Register() {
           </CardContent>
         </Card>
 
-        <p className='text-center text-xs text-ink-4 m-0'>
+        <p className='text-center text-xs text-foreground-muted m-0'>
           Already have an account?{' '}
           <Link
             href='/login'
-            className='text-accent font-semibold underline-offset-4 hover:underline'
+            className='text-primary font-semibold underline-offset-4 hover:underline'
           >
             Sign in
           </Link>

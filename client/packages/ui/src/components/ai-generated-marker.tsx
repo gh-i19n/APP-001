@@ -15,12 +15,12 @@ function AiGeneratedMarker({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium text-ink-4",
+        "inline-flex items-center gap-1.5 text-xs font-medium text-foreground-muted",
         className,
       )}
       title="AI generated from the event brief and editable by the planning team"
     >
-      <Icon className="shrink-0 text-accent" name="LucideSparkles" size={14} />
+      <Icon className="shrink-0 text-primary" name="LucideSparkles" size={14} />
       {iconOnly ? <span className="sr-only">{label}</span> : label}
     </span>
   );

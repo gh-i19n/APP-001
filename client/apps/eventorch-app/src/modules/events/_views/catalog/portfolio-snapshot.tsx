@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { DonutChart } from "@eventorch/ui/lib/donut-chart";
 import type { EventApiListItem } from "../../types/orchestration";
 import {
@@ -31,20 +33,20 @@ const stageLabel: Record<LifecycleStatus, string> = {
 
 const stageColor: Record<LifecycleStatus, string> = {
   CONCEPT: "var(--primary)",
-  COORDINATION: "var(--info)",
-  CONTROL: "var(--risk)",
-  CULMINATION: "var(--accent)",
-  CLOSEOUT: "var(--ok)",
-  CANCELLED: "var(--ink-6)",
+  COORDINATION: "var(--primary)",
+  CONTROL: "var(--danger)",
+  CULMINATION: "var(--primary)",
+  CLOSEOUT: "var(--success)",
+  CANCELLED: "var(--foreground-muted)",
 };
 
 const legendDotColor: Record<LifecycleStatus, string> = {
   CONCEPT: "bg-primary",
-  COORDINATION: "bg-info",
+  COORDINATION: "bg-primary",
   CONTROL: "bg-danger",
-  CULMINATION: "bg-accent",
-  CLOSEOUT: "bg-ok",
-  CANCELLED: "bg-ink-6",
+  CULMINATION: "bg-primary",
+  CLOSEOUT: "bg-success",
+  CANCELLED: "bg-foreground-muted",
 };
 
 export function PortfolioSnapshot({ items }: PortfolioSnapshotProps) {
@@ -61,14 +63,14 @@ export function PortfolioSnapshot({ items }: PortfolioSnapshotProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-10 rounded-lg border border-rule bg-eo-card p-7">
+    <div className="flex flex-wrap items-center gap-10 rounded-lg border border-border bg-surface p-7">
       <DonutChart
         center={
           <div>
-            <div className="text-2xl font-semibold leading-none text-ink">
+            <div className="text-2xl font-semibold leading-none text-foreground">
               {total}
             </div>
-            <div className="mt-1 text-xs text-ink-4">
+            <div className="mt-1 text-xs text-foreground-muted">
               events
             </div>
           </div>
@@ -83,11 +85,11 @@ export function PortfolioSnapshot({ items }: PortfolioSnapshotProps) {
       <div className="grid grid-cols-2 gap-x-7 gap-y-2">
         {counts.map((entry) => (
           <div
-            className="flex items-center gap-2 text-sm text-ink"
+            className="flex items-center gap-2 text-sm text-foreground"
             key={entry.status}
           >
             <span
-              className={`size-2.5 shrink-0 rounded-full ${legendDotColor[entry.status]}`}
+              className={cn("size-2.5 shrink-0 rounded-full", legendDotColor[entry.status])}
             />
             {entry.label} ({entry.value})
           </div>

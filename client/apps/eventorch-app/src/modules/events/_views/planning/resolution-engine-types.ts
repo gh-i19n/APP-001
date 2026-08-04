@@ -62,6 +62,10 @@ export type ResolvableOpenItem = Exclude<
 export interface ResolutionEngineProps {
   readonly items: readonly OpenItem[];
   readonly saving: boolean;
+  /** Event context used by external-request journeys such as client escalation. */
+  readonly eventId?: string;
+  /** Groups rows into one quiet workspace surface instead of separate cards. */
+  readonly appearance?: "cards" | "workspace";
   /** The event's planning currency, used to format MONEY-valueType fields. */
   readonly currency?: string | null;
   readonly layout?: "list" | "grid";
@@ -84,8 +88,12 @@ export interface ResolutionEngineProps {
     issueId: string;
     answer: Record<string, unknown>;
   }) => void | Promise<unknown>;
-  readonly onApproveAnswer?: (input: { issueId: string }) => void | Promise<unknown>;
-  readonly onRejectAnswer?: (input: { issueId: string }) => void | Promise<unknown>;
+  readonly onApproveAnswer?: (input: {
+    issueId: string;
+  }) => void | Promise<unknown>;
+  readonly onRejectAnswer?: (input: {
+    issueId: string;
+  }) => void | Promise<unknown>;
   readonly onAddService: (input: { workstreamId: string }) => void;
   readonly onEscalateIssue?: (input: {
     issueId: string;
@@ -94,6 +102,12 @@ export interface ResolutionEngineProps {
     clientName: string;
     answerSchemaJson?: string | null;
   }) => void | Promise<unknown>;
+  readonly addingClientContact?: boolean;
+  readonly onAddClientContact?: (input: {
+    name: string;
+    email: string;
+    role: string;
+  }) => Promise<ClientContact>;
   readonly onAssignIssue?: (input: {
     issueId: string;
     kind: "issue";
@@ -110,5 +124,7 @@ export interface ResolutionEngineProps {
 }
 
 export function isResolvedItem(item: OpenItem): boolean {
-  return !["OPEN", "ANSWERED", "REOPENED", "ESCALATED"].includes(item.status ?? "OPEN");
+  return !["OPEN", "ANSWERED", "REOPENED", "ESCALATED"].includes(
+    item.status ?? "OPEN",
+  );
 }

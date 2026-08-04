@@ -80,7 +80,7 @@ export function SearchInput({
       )}
     >
       <Icon
-        className="pointer-events-none absolute left-3 top-1/2 text-muted-foreground -translate-y-1/2"
+        className="pointer-events-none absolute left-3 top-1/2 text-foreground-muted -translate-y-1/2"
         name="SearchNormal1"
         size={16}
         variant="Outline"
@@ -208,7 +208,7 @@ export function GlobalSearchInput({
           )}
         >
           <Icon
-            className="text-muted-foreground"
+            className="text-foreground-muted"
             name="SearchNormal1"
             size={16}
             variant="Outline"
@@ -231,7 +231,7 @@ export function GlobalSearchInput({
           />
           {isLoading && (
             <Icon
-              className="text-muted-foreground animate-spin"
+              className="text-foreground-muted animate-spin"
               name="Loader2"
               size={16}
             />
@@ -247,7 +247,7 @@ export function GlobalSearchInput({
         <ScrollArea className="max-h-80">
           {showRecentSearches ? (
             <div className="space-y-1 p-1">
-              <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-muted-foreground">
+              <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-foreground-muted">
                 <span>Recent searches</span>
                 {onClearRecent ? (
                   <MainButton
@@ -269,7 +269,7 @@ export function GlobalSearchInput({
                   type="button"
                 >
                   <Icon
-                    className="text-muted-foreground"
+                    className="text-foreground-muted"
                     name="Clock"
                     size={16}
                   />
@@ -282,13 +282,13 @@ export function GlobalSearchInput({
           {showEmptyState ? (
             <div className="px-3 py-6 text-center">
               <Icon
-                className="mx-auto text-muted-foreground"
+                className="mx-auto text-foreground-muted"
                 name="SearchStatus"
                 size={24}
                 variant="Outline"
               />
               <p className="mt-2 text-sm font-medium">No results found</p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-foreground-muted">
                 {emptyMessage}
               </p>
             </div>
@@ -307,7 +307,7 @@ export function GlobalSearchInput({
                   onClick={() => handleResultSelect(result)}
                   type="button"
                 >
-                  <span className="mt-0.5 text-muted-foreground">
+                  <span className="mt-0.5 text-foreground-muted">
                     {result.icon ?? <Icon name="TrendingUp" size={16} />}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -315,13 +315,13 @@ export function GlobalSearchInput({
                       {result.title}
                     </span>
                     {result.description ? (
-                      <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
+                      <span className="mt-0.5 line-clamp-2 block text-xs text-foreground-muted">
                         {result.description}
                       </span>
                     ) : null}
                   </span>
                   {result.category ? (
-                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    <span className="rounded-sm bg-surface-subtle px-1.5 py-0.5 text-xs text-foreground-muted">
                       {result.category}
                     </span>
                   ) : null}

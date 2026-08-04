@@ -18,7 +18,7 @@ function WordCounter({
       data-slot="word-counter"
       className={cn(
         'text-xs tabular-nums',
-        isOver ? 'text-danger' : 'text-muted-foreground',
+        isOver ? 'text-danger' : 'text-foreground-muted',
         className
       )}
       aria-live="polite"

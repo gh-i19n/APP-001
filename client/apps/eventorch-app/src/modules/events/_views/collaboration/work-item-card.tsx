@@ -34,8 +34,8 @@ export function WorkItemCard({
       className={cn(
         "h-auto w-full items-start whitespace-normal rounded-xl border p-4 text-left",
         selected
-          ? "border-accent bg-accent-tint text-ink"
-          : "border-rule bg-eo-card text-ink hover:bg-paper-2",
+          ? "border-primary bg-primary-subtle text-foreground"
+          : "border-border bg-surface text-foreground hover:bg-surface-subtle",
       )}
       onClick={() => onSelect(item)}
       type="button"
@@ -49,11 +49,11 @@ export function WorkItemCard({
           >
             {statusLabel(item.status)}
           </Badge>
-          <span className="text-xs font-medium text-ink-5">
+          <span className="text-xs font-medium text-foreground-muted">
             {item.priority}
           </span>
           {item.stage ? (
-            <span className="text-xs font-medium capitalize text-ink-5">
+            <span className="text-xs font-medium capitalize text-foreground-muted">
               {item.stage.toLowerCase()}
             </span>
           ) : null}
@@ -62,11 +62,11 @@ export function WorkItemCard({
           {item.title}
         </span>
         {item.description ? (
-          <span className="mt-1 line-clamp-2 block text-xs font-normal leading-relaxed text-ink-4">
+          <span className="mt-1 line-clamp-2 block text-xs font-normal leading-relaxed text-foreground-muted">
             {item.description}
           </span>
         ) : null}
-        <span className="mt-3 flex items-center gap-1.5 text-xs font-normal text-ink-5">
+        <span className="mt-3 flex items-center gap-1.5 text-xs font-normal text-foreground-muted">
           <Icon name="Calendar" size={12} />
           {item.dueDate
             ? `Due ${new Intl.DateTimeFormat(undefined, {
@@ -76,7 +76,7 @@ export function WorkItemCard({
         </span>
       </span>
       <Icon
-        className="mt-1 shrink-0 text-ink-5"
+        className="mt-1 shrink-0 text-foreground-muted"
         name="ChevronRight"
         size={14}
       />

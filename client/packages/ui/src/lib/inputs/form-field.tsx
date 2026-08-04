@@ -89,7 +89,7 @@ export function FormField({
   const [showPassword, setShowPassword] = useState(false);
 
   const errorCls = error
-    ? "border-destructive"
+    ? "border-danger"
     : "placeholder:text-xs! text-xs!";
 
   return (
@@ -99,11 +99,11 @@ export function FormField({
           <Label htmlFor={name}>
             {label}
             {required && !hideRequiredIndicator && (
-              <span className="text-destructive ml-0.5">*</span>
+              <span className="text-danger ml-0.5">*</span>
             )}
           </Label>
           {labelNode && (
-            <div className="text-muted-foreground text-xs">{labelNode}</div>
+            <div className="text-foreground-muted text-xs">{labelNode}</div>
           )}
         </div>
       )}
@@ -209,7 +209,7 @@ export function FormField({
                         variant="ghost"
                         size="icon"
                         onClick={() => setShowPassword((p) => !p)}
-                        className="absolute top-1/2 right-3 h-auto w-auto -translate-y-1/2 p-0 text-muted-foreground hover:text-foreground hover:bg-transparent"
+                        className="absolute top-1/2 right-3 h-auto w-auto -translate-y-1/2 p-0 text-foreground-muted hover:text-foreground hover:bg-transparent"
                         ariaLabel={
                           showPassword ? "Hide password" : "Show password"
                         }
@@ -222,11 +222,11 @@ export function FormField({
                     </div>
                     <div
                       hidden={!showForgotPasswordLink}
-                      className={`text-end`}
+                      className="text-end"
                     >
                       <Link
                         href={`/forgot-password`}
-                        className={`hover:underline text-xs text-destructive font-medium`}
+                        className="hover:underline text-xs text-danger font-medium"
                       >
                         Forgot password?
                       </Link>
@@ -285,7 +285,7 @@ export function FormField({
       />
 
       {error && (
-        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm">{error.message?.toString()}</p>
       )}
     </div>
   );

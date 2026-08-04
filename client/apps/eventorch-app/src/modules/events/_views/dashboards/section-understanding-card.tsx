@@ -154,12 +154,12 @@ function RequirementRow({
   return (
     <li className='flex items-center gap-2.5'>
       <Icon
-        className={cn('shrink-0', met ? 'text-accent' : 'text-ink-5')}
+        className={cn('shrink-0', met ? 'text-primary' : 'text-foreground-muted')}
         name={met ? 'CheckCircle2' : 'Circle'}
         provider='lucide'
         size={14}
       />
-      <span className={cn('text-sm', met ? 'text-ink' : 'text-ink-4')}>
+      <span className={cn('text-sm', met ? 'text-foreground' : 'text-foreground-muted')}>
         {label}
       </span>
     </li>
@@ -190,7 +190,7 @@ export function SectionUnderstandingCard({
   )
 
   if (entries.length === 0) {
-    return <p className='text-sm text-ink-4'>Not captured in the brief.</p>
+    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
   }
 
   /*
@@ -265,7 +265,7 @@ export function SectionUnderstandingCard({
     <div className='space-y-4'>
         {requirements.length > 0 ? (
           <Card className='gap-0 px-4 py-3.5'>
-            <p className='mb-2.5 text-xs font-medium text-ink-4'>
+            <p className='mb-2.5 text-xs font-medium text-foreground-muted'>
               {requirementsLabel(requirements.map(([key]) => key))}
             </p>
             <ul className='m-0 grid gap-2 p-0 sm:grid-cols-2'>
@@ -285,7 +285,7 @@ export function SectionUnderstandingCard({
           const ordered = ORDERED_LIST_KEYS.has(key)
           return (
             <div key={key}>
-              <p className='mb-2.5 text-xs font-medium text-ink-4'>
+              <p className='mb-2.5 text-xs font-medium text-foreground-muted'>
                 {fieldLabel(key)} ({items.length})
               </p>
               {/*
@@ -303,16 +303,16 @@ export function SectionUnderstandingCard({
                     role='listitem'
                   >
                     {ordered ? (
-                      <span className='shrink-0 text-xs font-medium tabular-nums text-accent'>
+                      <span className='shrink-0 text-xs font-medium tabular-nums text-primary'>
                         {String(index + 1).padStart(2, '0')}
                       </span>
                     ) : (
                       <span
                         aria-hidden='true'
-                        className='mt-2 size-1.5 shrink-0 rounded-full bg-accent'
+                        className='mt-2 size-1.5 shrink-0 rounded-full bg-primary'
                       />
                     )}
-                    <span className='text-sm leading-relaxed text-ink'>
+                    <span className='text-sm leading-relaxed text-foreground'>
                       {item}
                     </span>
                   </Card>
@@ -332,10 +332,10 @@ export function SectionUnderstandingCard({
           <dl className='m-0 grid gap-3 sm:grid-cols-2'>
             {facts.map(([key, fieldValue]) => (
               <Card className='gap-0 px-4 py-3.5' key={key}>
-                <dt className='mb-0.5 text-xs font-medium text-ink-4'>
+                <dt className='mb-0.5 text-xs font-medium text-foreground-muted'>
                   {fieldLabel(key)}
                 </dt>
-                <dd className='m-0 text-sm leading-relaxed text-ink'>
+                <dd className='m-0 text-sm leading-relaxed text-foreground'>
                   {fieldValue as string}
                 </dd>
               </Card>
@@ -345,10 +345,10 @@ export function SectionUnderstandingCard({
 
         {prose.map(([key, fieldValue]) => (
           <Card className='gap-0 px-4 py-3.5' key={key}>
-            <p className='mb-1.5 text-xs font-medium text-ink-4'>
+            <p className='mb-1.5 text-xs font-medium text-foreground-muted'>
               {fieldLabel(key)}
             </p>
-            <p className='m-0 text-sm leading-relaxed text-ink'>
+            <p className='m-0 text-sm leading-relaxed text-foreground'>
               {fieldValue as string}
             </p>
           </Card>

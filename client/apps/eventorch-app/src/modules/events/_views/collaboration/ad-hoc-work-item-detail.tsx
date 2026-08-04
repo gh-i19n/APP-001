@@ -42,13 +42,13 @@ export function AdHocWorkItemDetail({
   }
 
   return (
-    <section className="rounded-xl border border-rule bg-eo-card p-4">
+    <section className="rounded-xl border border-border bg-surface p-4">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="m-0 text-xs font-semibold uppercase tracking-widest text-ink-5">
+          <p className="m-0 text-xs font-semibold text-foreground-muted">
             Work item · {stageLabel(item.stage)}
           </p>
-          <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+          <h2 className="mt-1 text-lg font-semibold text-foreground">
             {item.title}
           </h2>
         </div>
@@ -57,11 +57,11 @@ export function AdHocWorkItemDetail({
         </Badge>
       </div>
       {item.description ? (
-        <p className="m-0 mb-4 text-sm leading-relaxed text-ink-3">
+        <p className="m-0 mb-4 text-sm leading-relaxed text-foreground-muted">
           {item.description}
         </p>
       ) : null}
-      <div className="mb-4 flex flex-wrap gap-4 text-xs text-ink-4">
+      <div className="mb-4 flex flex-wrap gap-4 text-xs text-foreground-muted">
         {item.dueDate ? (
           <span className="inline-flex items-center gap-1.5">
             <Icon name="Calendar" size={12} />

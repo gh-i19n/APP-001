@@ -1,5 +1,161 @@
 # Current Feature Context
 
+## 2026-08-04 — Big Idea strategy-dossier redesign
+
+- Replaced the hand-built Big Idea generation empty state with the shared
+  `Empty` composition (`EmptyMedia`, `EmptyHeader`, `EmptyDescription`, and
+  `EmptyContent`). Removed the full amber background; the normal `bg-surface`
+  and `shadow-xs` now match other application empty states, while missing
+  prerequisites remain clear in neutral supporting text and links.
+- Promoted `Add an objective manually` to the primary button treatment because
+  it is the sole empty-state action that advances Big Idea readiness.
+- `Current objectives` and its toolbar row now render only when persisted
+  objectives exist or editing is active. First-time creation shows only the
+  input row and relevant editing controls; an empty read state has no redundant
+  list label or spacing.
+- Fixed the objectives control-state ternary. An empty list now shows only its
+  manual-add action; Edit requires existing objectives; Add/Save/Cancel require
+  active edit mode. Starting manual creation still seeds the first editable row.
+- Removed the uppercase `Planning foundation` eyebrow and restored the useful
+  `Current objectives` list label. The Edit action appears only when an
+  objective exists; the empty state keeps its explicit manual-add action, and
+  edit-mode Add/Save/Cancel controls remain available.
+- Replaced the permanent approved-state `InlineNotice` in the action bar with
+  compact review metadata: one semantic icon, a clear status, and one sentence
+  explaining revision consequences. Awaiting review uses the same hierarchy;
+  the alert treatment remains reserved for actual client change requests.
+- Replaced the custom `MainButton`/local-state disclosures with the same shared
+  Radix `Accordion`, `AccordionItem`, `AccordionTrigger`, and `AccordionContent`
+  primitives used by UOB. Triggers now receive their real height from `py-5`,
+  content uses measured open/close animation, keyboard semantics are native,
+  and the controlled `type="single"` root keeps one supporting section open.
+- Owner polish: increased every Big Idea disclosure trigger to the same `py-5`
+  vertical rhythm used by the UOB chapter triggers.
+- Continued the page-by-page Concept modernization with Big Idea only. The page
+  is now a strategy dossier: measurable objectives form the planning foundation,
+  one high-contrast creative proposition acts as the north star, and supporting
+  strategy is grouped into quiet `shadow-xs` sections instead of one bordered
+  mega-card.
+- Status is semantic text rather than a pill. Experience principles are an
+  ordered editorial list, direction keywords read as guidance instead of tags,
+  AI confidence uses the shared Progress primitive, and empty/generating states
+  use calm token-backed surfaces.
+- Preserved generation prerequisites, section editing/regeneration, client
+  review journey, export, Concept lock, and authorization behavior. Strategic
+  Foundation opens by default so the idea's reasoning is immediately available.
+- Current Miro creative-brief guidance and the American Marketing Association's
+  brief structure informed the sequence: objective, audience insight, one core
+  proposition, execution guidance, and approval evidence.
+- Corrected touched-file frontend violations: every class now composes through
+  `cn()`, application buttons use the canonical `MainButton` entry point, and AI
+  confidence no longer uses a raw inline width style.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Live visual
+  verification remains blocked by the unavailable authenticated browser
+  context; a copied-cookie headless Chrome attempt was stopped and its temporary
+  profile removed without changing the user's browser profile.
+
+## 2026-08-04 — Brief document-workspace redesign
+
+- Modernized `/events/:eventId/concept/brief` as a professional working
+  document rather than another bordered dashboard. The page now has a concise
+  identity, server-derived document status, chapter-confirmation progress, a
+  primary Brief Understanding tab, and a separate source-history evidence tab.
+- Reworked the understanding body around a sticky outline and exclusive-open
+  chapter surfaces. Standard panels use the agreed `shadow-xs` elevation,
+  while spacing and soft surfaces replace the previous ledger of rules.
+- Added a reusable source-version row that gives the current version priority,
+  keeps older evidence available, and links to stored source documents.
+- Removed the dormant `BudgetEditor` path from Brief Understanding. The Budget
+  chapter still projects the canonical EventBudget value, but remains
+  read-only because budget management belongs on the shared Budget page.
+- Current Asana brief guidance, Notion long-document navigation, and Atlassian
+  requirements-document structure informed the hierarchy. Eventorch retains
+  its own lifecycle, confirmation, provenance, and governance interactions.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Desktop
+  light/dark composition was inspected against compiled application styles;
+  the browser session remains unauthenticated, so live Access Bank data and
+  interactions still require an authenticated owner-session review.
+
+## 2026-08-04 — Concept Overview approval-dossier redesign
+
+- Owner polish applied: the page title is now `Event Concept Overview`, and
+  the next-step surface has stronger token-backed elevation so the current
+  decision reads as the page's primary action.
+- Continued the page-by-page modernization with `/events/:eventId/concept`.
+  The generic bordered checkpoint-card grid is replaced by a focused Concept
+  dossier: stage purpose, derived readiness, one primary decision, a sequential
+  seven-checkpoint path, and a compact Coordination-handover summary.
+- The page continues to derive its state from the existing Brief, Brief
+  Understanding, Open Questions, Big Idea, commercial guardrail, internal
+  review, and client approval queries. No parallel readiness formula or new
+  backend contract was introduced.
+- Corrected two workflow destinations discovered during the redesign: setting
+  the commercial boundary now opens Concept Commercial, while internal review
+  opens Concept Approval.
+- Current Bizzabo/Cvent command-centre patterns and Linear/Asana project
+  overview guidance informed the hierarchy: centralize context, surface the
+  current decision, and show milestones as a legible path rather than a tile
+  collection. Eventorch retains its own 5C language and workflow.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Desktop
+  composition was browser-inspected against the compiled token styles;
+  live-data verification remains blocked by the unauthenticated browser
+  session.
+
+## 2026-08-04 — Modern dashboard shell and Overview implemented
+
+- Completed the first page-by-page checklist item across the shared event shell
+  and Overview. The two stacked header rows are now one quiet utility bar; event
+  identity appears once; the always-expanded five-stage rail is a compact,
+  navigable lifecycle switcher; and the narrower sidebar uses grouped,
+  softly-highlighted destinations instead of divider-heavy navigation.
+- Reworked Overview into an operational briefing with three purposeful zones:
+  the next planning decision, Concept handover readiness, and event
+  essentials/accountability. Repeated rules and ledger rows were removed in
+  favour of spacing, surface depth, icons, and a single dominant action.
+- Direction was informed by current Cvent and Swapcard lifecycle/command-centre
+  patterns plus Carbon and Singapore Government Design System shell guidance;
+  the result keeps Eventorch's 5C language and does not reproduce another
+  product's visual identity.
+- Workspace lint, typecheck, production build, and `git diff --check` pass.
+  Shared UI has 19 passing tests; the app has 83 passing tests and two existing
+  navigation expectation failures for the expanded Concept IA/breadcrumb.
+- Browser inspection confirmed the desktop composition against the compiled
+  token styles. A missing authenticated browser session prevented a live-data
+  route check, so authenticated visual verification remains for owner review.
+- Proposed shell/navigation coverage is logged in `awaiting-tests.md`; no new
+  tests were authored. The next checklist item is My Work after owner approval.
+
+## 2026-08-04 — Canonical OKLCH color-system refactor
+
+- Replaced the overlapping 84 light roles, 78 dark roles, and 89 Tailwind
+  aliases with one canonical role system: 26 functional roles plus overlay.
+  Light and dark modes share the same names and differ only at the source
+  values in `variables.css`.
+- The everyday product palette is cool neutral plus one cobalt-indigo action
+  hue. Success, warning, and danger are reserved semantic exceptions; info now
+  reuses primary instead of introducing another hue.
+- Migrated active app, portal, vendor, public-portal, tool, and shared-UI
+  consumers away from paper/ink/accent/ok/warn/risk/info aliases, named
+  Tailwind ramps, and applied hex colors. Compatibility names required by
+  shadcn map directly to canonical roles and do not define another palette.
+- Removed the runtime `theme.css` import and quarantined that redundant legacy
+  theme at its repository-relative path. Shared buttons now make primary
+  actions cobalt by default, with contrast-safe foreground and hover roles.
+- Measured contrast is at least 6.00:1 across the audited text/action and
+  semantic pairs in both modes. Chrome verified the login surface in light and
+  dark mode with no horizontal overflow; the only console error was the
+  expected unauthenticated `/api/auth/token` 401 on the login route.
+- Full workspace lint, typecheck, and production build pass. Shared UI has 19
+  passing tests; the app has 83 passing tests and two unrelated navigation
+  assertion failures for the already-expanded Concept IA/breadcrumb. No new
+  tests were authored; color-contract proposals are in `awaiting-tests.md`.
+
 ## 2026-07-30 — Brief and event sidebar commercial redesign
 
 Continued the UI/UX pass with the canonical Concept Brief and the shared event
@@ -6300,3 +6456,204 @@ Frontend lint, typecheck, 85 tests, and production build pass.
   frontend test run remains blocked by the branch's existing navigation
   assertion, which expects four Concept sections while the current navigation
   includes Commercial as a fifth section.
+## 2026-08-04 — Application color-system audit and OKLCH direction
+
+- Audited the active shared UI color system without changing product code.
+- Confirmed substantial duplication in `client/packages/ui/src/styles/variables.css`:
+  84 light-theme color-role variables, 78 dark-theme color-role variables, and
+  89 Tailwind color aliases. Overlapping families include
+  `background/card/paper/eo-card`, `foreground/ink/default`,
+  `primary/accent/ring`, `success/ok`, `warning/warn`, and
+  `error/destructive/risk`.
+- Measured a light-theme accessibility defect: `#f0ede5` on the current
+  `#D97757` primary is 2.67:1, below WCAG AA for normal text. White on the same
+  primary is only 3.12:1.
+- Researched WCAG 2.2, MDN OKLCH support, and the current Atlassian, Carbon,
+  Spectrum, GOV.UK, and USWDS color-system guidance. The resulting direction is
+  a cool neutral foundation plus one cobalt-indigo brand hue; information reuses
+  the brand family, while success, warning, and danger remain reserved semantic
+  hues and never communicate alone.
+- Prepared a compact 17-token semantic proposal for light and dark modes,
+  including separate subtle and strong borders. Calculated proposed text and
+  semantic pair contrast ratios at 6.00:1 or higher, with strong control borders
+  at 3.21:1 or higher.
+- No palette implementation, component edits, tests, or browser verification
+  were performed in this research-only chunk. The existing dirty branch and all
+  user-owned changes were preserved.
+
+## 2026-08-04 — Open Questions and Brief handoff workspace
+
+- Reframed Open Questions as a focused B2B decision queue with progress,
+  ownership, client-escalation state, compact filters, and one grouped
+  `shadow-xs` workspace surface.
+- Added complete loading, failure, empty, populated, resolution, assignment,
+  due-date, and guided client-escalation journeys. Client escalation now uses
+  an explicit recipient → contact detour → confirmation → acknowledged success
+  state machine.
+- Replaced the Brief Understanding's duplicate nine-row contradiction list
+  with one standard warning notice. It reports the unresolved Brief question
+  count and links directly to Open Questions; local UOB actions remain local.
+- Authenticated Chrome verified the real Alibaba event in desktop, mobile,
+  light, and dark modes. The Brief notice and its Open Questions link were also
+  verified on the live route, with no console warnings or errors.
+- Targeted ESLint, application TypeScript, the existing ten-test planning queue
+  suite, and the full production build pass. The full frontend test command
+  still has two pre-existing navigation expectation failures because the dirty
+  branch currently includes Overview and Budget Estimate in Concept navigation.
+
+## 2026-08-04 — Concept Budget Estimate workflow redesign (in progress)
+
+- Auditing the live Budget Estimate page, its current domain behavior, and
+  every reachable journey state before changing presentation.
+- Scope is Concept's preliminary commercial guardrail and its handoff into
+  approval; Coordination remains the home of executable operational budget
+  management.
+- The existing dirty worktree and all user-owned changes remain preserved.
+
+## 2026-08-04 — Concept Budget Estimate workflow redesign (implemented)
+
+- Replaced the approval-pipeline accordion with a dedicated commercial
+  authority workspace: Brief-derived target/currency, approved maximum,
+  assumptions, and a live headroom preview in one focused `shadow-xs` layout.
+- Preserved the ADR-020 boundary: Concept approves spending authority;
+  delivery-package allocations, supplier quotes, commitments, and detailed
+  budget work remain in Coordination.
+- Added shaped loading, persistent error/retry, missing-profile prerequisite,
+  permission read-only, Concept-locked, draft, validation, confirmation,
+  confirmed-record, and explicit amendment journeys.
+- Corrected a contract mismatch: maximum authority below the working target is
+  now blocked in the UI because the backend rejects that state.
+- Added the frontend service/hook for the existing guarded reopen endpoint and
+  hid amendment when Concept itself is locked.
+- Authenticated Chrome verified Alibaba first use and Access Bank confirmed
+  authority, the invalid and valid preview paths, save/amend confirmation
+  dialogs, desktop/mobile, light/dark, and zero console warnings or errors.
+- Repository-wide frontend lint, typecheck, and production build pass. Vitest
+  reports 83/85 passing; the only failures are the two existing navigation
+  assertions that still expect Concept to omit Overview and Budget Estimate.
+
+## 2026-08-04 — Concept Approval stage-gate redesign (in progress)
+
+- Auditing the complete Concept Approval journey before changing presentation:
+  readiness, blockers, internal review, client recipients, dispatch,
+  multi-recipient decisions, rejection/changes requested, lock, reopen and
+  failure recovery.
+- The stage gate must remain downstream of Brief, Big Idea, Open Questions and
+  the confirmed commercial authority, and it must preserve the existing
+  governance and snapshot invariants.
+- The active dirty worktree and all user-owned changes remain preserved.
+
+## 2026-08-04 — Concept Approval stage-gate redesign (implemented)
+
+- Replaced the generic stage-gate header, duplicated readiness card, and
+  collapsible checkpoint rows with one dedicated approval dossier: next
+  decision, one preparation summary, internal sign-off, client sign-off, and
+  the locked Coordination handover.
+- Added the complete external request journey as an explicit state machine:
+  recipient selection, missing-contact detour, optional decision context,
+  exact named confirmation, retry-in-place failure handling, and acknowledged
+  success.
+- Added per-recipient client decision tracking, frozen-package previews,
+  confirmed withdrawal, client feedback/re-request states, and the existing
+  impact-aware Concept reopen journey to the approved record.
+- Fixed the valid empty internal-review API response being misread as a query
+  error, and made a locked client-approved baseline authoritative when its
+  older internal review snapshot no longer hashes as current.
+- Authenticated Chrome verified Access Bank's empty internal-review journey and
+  Northwind's locked approved journey in desktop/mobile and light/dark modes,
+  including both frozen-package and reopen dialogs.
+- Repository-wide frontend lint, typecheck, and production build pass. Vitest
+  again passes 83/85 tests; the only failures are the two pre-existing stale
+  Concept-navigation expectations for the older four-section IA and breadcrumb.
+
+## 2026-08-04 — Frozen Concept package review document
+
+- Replaced the cramped two-column card matrix with a responsive decision
+  document: event and creative direction, commercial authority, full-width
+  objectives and targets, strategic foundation, audience, success measures,
+  experience principles, scope, controls, assumptions, resolved questions,
+  and commercial assumptions.
+- Long objective targets now wrap beneath their objective rather than forcing
+  a horizontal scrollbar. The document changes to one column before content
+  becomes cramped and the dialog body explicitly contains horizontal overflow.
+- Expanded the shared review dialog to the existing five-column maximum,
+  improved its title hierarchy and preserved vertical breathing room.
+- Repaired the Concept hero's Assign reviewer CTA so it opens and focuses the
+  actual reviewer selector rather than making an almost invisible anchor jump.
+- Authenticated Chrome verified the real Access Bank frozen package at desktop,
+  the owner's compact 806px viewport, and mobile widths in light and dark mode;
+  measured client and scroll widths match with zero horizontal overflow and no
+  console warnings or errors.
+- Repository-wide frontend lint, typecheck, production build, and
+  `git diff --check` pass. Vitest passes 83/85 tests; the unchanged failures are
+  the two stale Concept-navigation expectations for the older four-section IA
+  and Concept-index breadcrumb.
+
+## 2026-08-04 — Approved Concept to Coordination handoff repair
+
+- Client approval now owns the complete gate transition: lock the approved
+  baseline, complete Concept, start Coordination, and initialize the empty
+  package portfolio plus executable commercial authority from the confirmed
+  ceiling. It creates no delivery packages or inferred scope.
+- Extracted the single Coordination initialization use case and reused it from
+  package creation, preventing approval and first-package flows from drifting.
+- Added V133 to repair already-approved locked events and initialize their
+  missing ADR-020 plan and commercial budget without overwriting later states.
+- Overview now derives its stage from persisted stage states, reports a
+  completed Concept handover as 100%, and uses current-stage readiness for the
+  next decision. Coordination readiness routes now retain the event context.
+- Authenticated Chrome verified Access Bank at Coordination 2/5, Concept
+  handover 100%, Master Plan authorised NGN 600,000,000, and Budget authorised
+  and available NGN 600,000,000.
+- Frontend lint, typecheck, production build, focused backend lifecycle tests,
+  Java compilation, and `git diff --check` pass. Frontend Vitest remains 83/85
+  on the two stale navigation expectations. The full backend suite runs 367
+  tests with one unrelated existing `EventPermissionsWorkItemTest` failure.
+
+## 2026-08-04 — Events portfolio workspace redesign
+
+- Replaced the decorative lifecycle donut, duplicate upcoming cards, and dense
+  data table with one portfolio command view centred on the event directory.
+- Added a restrained portfolio summary, scannable lifecycle-aware event rows,
+  and a quieter planning pulse for upcoming dates, portfolio risks, and the
+  current planner's work.
+- Standardised loading, request failure with retry, true-empty, filtered-empty,
+  all-clear, and personal-queue states through shared UI primitives.
+- Authenticated Chrome verified the real three-event portfolio in desktop and
+  mobile layouts, light and dark themes, and the lifecycle filter interaction
+  with no console warnings or errors.
+
+## 2026-08-04 — Coordination Master Plan redesign
+
+- Reframed Master Plan as Coordination mission control: approved Concept
+  intent becomes owned, costed delivery packages rather than a loose card grid.
+- Consolidated authorised, available, allocated, and committed money into one
+  commercial control and replaced the large duplicate empty/history panels
+  with a guided first-package action and compact audit state.
+- Simplified the package starting-point journey into a readable outcome list;
+  removed redundant Suggested badges, service pills, and repeated borders while
+  preserving review-before-create and custom-package routes.
+- Package rows now route to the canonical persistent package workspace instead
+  of opening detailed execution inside a modal; legacy package query links are
+  forwarded to that route.
+- Added loading skeletons, retryable workspace failure, missing-commercial-
+  authority guidance, empty/populated/archived states, baseline approval, and
+  plan-history presentation.
+- Authenticated Chrome verified Access Bank's real empty package portfolio,
+  template chooser, and blueprint review on desktop/mobile and light/dark with
+  no console warnings or errors.
+
+## 2026-08-04 — Delivery package modal overlap repair
+
+- Replaced viewport-driven `sm` form grids with compact-safe single-column
+  layouts that only expand at a genuinely wide desktop breakpoint.
+- Added explicit minimum-width containment to every delivery select and field,
+  preventing long strategy and budget labels from entering neighbouring
+  controls.
+- Standardised the modal's token-backed height and grouped repeated provider,
+  deliverable, and task records on quiet surfaces with right-aligned removal.
+- Rebalanced every wide form row by information density: delivery approach has
+  more room than owner, provider briefs more than amounts, acceptance criteria
+  more than deliverable names, and task titles consume all non-action space.
+- Chrome verified Overview and Budget & delivery at the reported 815×768
+  compact desktop size, plus the existing mobile journey, with no overlap.

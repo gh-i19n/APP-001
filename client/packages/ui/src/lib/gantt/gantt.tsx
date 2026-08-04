@@ -327,9 +327,9 @@ export function Gantt({
 
   if (lanes.length === 0 || items.length === 0) {
     return (
-      <div className="p-4 rounded-lg bg-eo-card border border-rule">
+      <div className="p-4 rounded-lg bg-surface border border-border">
         {emptyState ?? (
-          <p className="text-ink-4 text-xs leading-normal m-0">
+          <p className="text-foreground-muted text-xs leading-normal m-0">
             No schedule data to display.
           </p>
         )}
@@ -340,7 +340,7 @@ export function Gantt({
   return (
     <div
       className={cn(
-        "eo-dhtmlx-gantt bg-eo-card border border-rule rounded-lg",
+        "eo-dhtmlx-gantt bg-surface border border-border rounded-lg",
         className,
       )}
     >

@@ -42,7 +42,7 @@ export function DataTablePagination<TData>({
   return (
     <div className="flex flex-col gap-4 px-2 sm:flex-row sm:items-center sm:justify-between">
       {showSelectionCount ? (
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-foreground-muted">
           {selectedCount} of {filteredCount} row(s) selected.
         </div>
       ) : (

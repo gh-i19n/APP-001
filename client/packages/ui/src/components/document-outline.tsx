@@ -134,10 +134,10 @@ export function DocumentOutline({
                   "flex items-center pr-2 transition-colors",
                   depth === 0 ? "py-1.5 pl-3 text-sm" : "py-1 pl-3 text-xs",
                   isActive
-                    ? "font-medium text-accent"
+                    ? "font-medium text-primary"
                     : isOnActivePath
-                      ? "text-accent"
-                      : "text-ink-4 hover:text-ink",
+                      ? "text-primary"
+                      : "text-foreground-muted hover:text-foreground",
                 )}
                 href={`#${item.id}`}
                 onClick={onNavigate ? () => onNavigate(item.id) : undefined}
@@ -152,7 +152,7 @@ export function DocumentOutline({
                 ) : null}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.count != null && item.count > 0 ? (
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-ink-5">
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-foreground-muted">
                     {item.count}
                   </span>
                 ) : null}
@@ -169,7 +169,7 @@ export function DocumentOutline({
 
   return (
     <nav aria-label={title} className={cn("min-w-0", className)}>
-      <p className="m-0 mb-3 text-xs font-semibold text-ink-5">
+      <p className="m-0 mb-3 text-xs font-semibold text-foreground-muted">
         {title}
       </p>
       {renderList(items, 0)}

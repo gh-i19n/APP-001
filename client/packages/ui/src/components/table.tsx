@@ -32,7 +32,7 @@ function TableHeader({
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b bg-paper", className)}
+      className={cn("[&_tr]:border-b bg-surface", className)}
       {...properties}
     />
   );
@@ -59,7 +59,7 @@ function TableFooter({
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "bg-muted/50 border-t font-medium [&>tr]:last:border-b-0",
+        "bg-surface-subtle/50 border-t font-medium [&>tr]:last:border-b-0",
         className,
       )}
       {...properties}
@@ -72,7 +72,7 @@ function TableRow({ className, ...properties }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "hover:bg-paper-2 data-[state=selected]:bg-muted border-b transition-colors",
+        "hover:bg-surface-subtle data-[state=selected]:bg-surface-subtle border-b transition-colors",
         className,
       )}
       {...properties}
@@ -85,7 +85,7 @@ function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "text-ink-4 h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "text-foreground-muted h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...properties}
@@ -116,7 +116,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("text-muted-foreground mt-4 text-sm", className)}
+      className={cn("text-foreground-muted mt-4 text-sm", className)}
       {...properties}
     />
   );

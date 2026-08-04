@@ -47,13 +47,13 @@ export function WorkspaceShell({
 
   return (
     <>
-      <header className="sticky top-0 z-50 grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-4">
+      <header className="sticky top-0 z-50 grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-surface/90 px-4 backdrop-blur-sm sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             className="inline-flex items-center gap-2.5 shrink-0"
             href="/events"
           >
-            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
+            <span className="grid place-items-center w-7 h-7 rounded-md bg-foreground text-surface font-serif text-base italic">
               e
             </span>
           </Link>
@@ -72,7 +72,7 @@ export function WorkspaceShell({
         <div className="hidden lg:block" />
 
         <div className="flex items-center gap-2.5">
-          <span className="hidden items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-accent-tint border border-transparent text-accent-ink shrink-0 sm:inline-flex">
+          <span className="hidden items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium bg-primary-subtle border border-transparent text-primary shrink-0 sm:inline-flex">
             <Icon name="Briefcase" size={11} />
             Planner workspace
           </span>
@@ -94,28 +94,28 @@ export function WorkspaceShell({
         </div>
       </header>
 
-      <div className="sticky top-16 z-40 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-rule bg-paper px-4 text-xs sm:px-6">
-        <span className="text-ink-4 font-medium">
+      <div className="sticky top-16 z-40 flex h-10 items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-border bg-surface px-4 text-xs sm:px-6">
+        <span className="text-foreground-muted font-medium">
           {categoryLabel(service.category)}
         </span>
         {capability && (
           <>
-            <span className="text-ink-6">·</span>
-            <span className="text-ink-4">{capability.name}</span>
+            <span className="text-foreground-muted">·</span>
+            <span className="text-foreground-muted">{capability.name}</span>
           </>
         )}
-        <span className="text-ink-6">·</span>
-        <span className="text-ink-4">{statusLabel(service.status)}</span>
+        <span className="text-foreground-muted">·</span>
+        <span className="text-foreground-muted">{statusLabel(service.status)}</span>
         {service.progressPercent !== null && (
           <>
-            <span className="text-ink-6">·</span>
-            <span className="text-ink-4">{service.progressPercent}% ready</span>
+            <span className="text-foreground-muted">·</span>
+            <span className="text-foreground-muted">{service.progressPercent}% ready</span>
           </>
         )}
         <span className="ml-auto flex items-center gap-3">{actions}</span>
       </div>
 
-      <main className="min-h-screen bg-paper">
+      <main className="min-h-screen bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           {children}
         </div>

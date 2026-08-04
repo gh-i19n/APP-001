@@ -3,7 +3,6 @@
 @import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
 @import "./utilities.css";
 @import "./animations.css";
-@import "./theme.css";
 
 @plugin "tailwindcss-animate";
 

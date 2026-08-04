@@ -90,7 +90,7 @@ export function EventEmailEntry() {
 
   return (
     <AuthShell>
-      <Card className="border border-rule-2 bg-eo-card">
+      <Card className="border border-border-strong bg-surface">
         <CardContent className="space-y-4 p-6">
           {error ? (
             <>
@@ -109,8 +109,8 @@ export function EventEmailEntry() {
               </MainButton>
             </>
           ) : (
-            <div className="flex items-center justify-center gap-3 py-8 text-sm text-ink-4">
-              <span className="size-5 animate-spin rounded-full border-2 border-rule border-t-accent" />
+            <div className="flex items-center justify-center gap-3 py-8 text-sm text-foreground-muted">
+              <span className="size-5 animate-spin rounded-full border-2 border-border border-t-accent" />
               Opening your event workspace...
             </div>
           )}

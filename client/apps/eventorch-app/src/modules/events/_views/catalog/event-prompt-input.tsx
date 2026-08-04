@@ -147,11 +147,11 @@ export function EventPromptInput({
   return (
     <div
       data-tour="event-prompt"
-      className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
+      className="overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
     >
       <textarea
         ref={textareaRef}
-        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-ink placeholder:text-ink-5 focus:outline-none"
+        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none"
         disabled={isGenerating}
         onChange={handleBriefChange}
         onKeyDown={handleKeyDown}
@@ -159,10 +159,10 @@ export function EventPromptInput({
         rows={1}
         value={brief}
       />
-      <div className="flex items-center justify-between border-t border-rule px-4 py-2">
+      <div className="flex items-center justify-between border-t border-border px-4 py-2">
         <div className="flex items-center gap-2">
           <Button
-            className="size-7 p-0 text-ink-4 hover:bg-paper-2 hover:text-ink"
+            className="size-7 p-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
             disabled={isGenerating || isReadingFile}
             onClick={() => document.getElementById("brief-file-input")?.click()}
             size="icon"
@@ -182,12 +182,12 @@ export function EventPromptInput({
             type="file"
           />
           {uploadedFile ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
+            <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
               <Icon name="FileText" size={12} />
               {uploadedFile.name}
               <Button
                 aria-label="Remove uploaded brief"
-                className="ml-0.5 size-4 p-0 text-accent-ink/60 hover:text-risk"
+                className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
                 onClick={() => setUploadedFile(null)}
                 size="icon"
                 type="button"
@@ -197,7 +197,7 @@ export function EventPromptInput({
               </Button>
             </span>
           ) : null}
-          <span className="text-xs text-ink-4">
+          <span className="text-xs text-foreground-muted">
             {isGenerating
               ? "Generating \u2026"
               : isReadingFile
@@ -217,7 +217,7 @@ export function EventPromptInput({
         </Button>
       </div>
       {error ? (
-        <p className="border-t border-rule px-4 pb-3 pt-2 text-sm text-risk bg-risk-tint/30">
+        <p className="border-t border-border px-4 pb-3 pt-2 text-sm text-danger bg-danger-subtle/30">
           {error}
         </p>
       ) : null}

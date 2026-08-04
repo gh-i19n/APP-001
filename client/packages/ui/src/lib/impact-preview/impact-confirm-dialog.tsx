@@ -52,16 +52,16 @@ function ServiceRow({ entry }: { readonly entry: ImpactServiceEntry }) {
       </Badge>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium text-ink">
+          <span className="truncate text-sm font-medium text-foreground">
             {entry.serviceName}
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 text-xs text-foreground-muted">
             {entry.serviceCategory}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">{entry.whatChanges}</p>
+        <p className="text-xs text-foreground-muted">{entry.whatChanges}</p>
         {entry.costDelta != null && (
-          <p className="font-mono text-xs text-destructive">
+          <p className="font-mono text-xs text-danger">
             +{formatNgn(entry.costDelta)}
           </p>
         )}
@@ -123,7 +123,7 @@ export function ImpactConfirmDialog({
       }
     >
       {error ? (
-        <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+        <div className="flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
           <Icon name="AlertTriangle" size={16} />
           {error}
         </div>
@@ -134,20 +134,20 @@ export function ImpactConfirmDialog({
               name={highCount > 0 ? "AlertTriangle" : "Info"}
               className={cn(
                 "mt-0.5 size-4 shrink-0",
-                highCount > 0 ? "text-destructive" : "text-amber-500",
+                highCount > 0 ? "text-danger" : "text-warning",
               )}
             />
             <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-ink">
+              <p className="text-sm font-semibold text-foreground">
                 This change affects {count} service{count !== 1 ? "s" : ""}
                 {highCount > 0 && (
-                  <span className="ml-1 font-normal text-destructive">
+                  <span className="ml-1 font-normal text-danger">
                     ({highCount} high impact)
                   </span>
                 )}
               </p>
               {changedFieldLabel && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-foreground-muted">
                   Changing{" "}
                   <span className="font-medium text-foreground">
                     {changedFieldLabel}
@@ -159,23 +159,23 @@ export function ImpactConfirmDialog({
           </div>
 
           {(budgetDelta || readinessDelta) && (
-            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+            <div className="space-y-2 rounded-lg border bg-surface-subtle/30 p-3">
               {budgetDelta && (
                 <div className="flex items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">Budget impact:</span>
+                  <span className="text-foreground-muted">Budget impact:</span>
                   <span
                     className={cn(
                       "font-semibold",
                       budgetDelta.estimatedDelta > 0
-                        ? "text-destructive"
-                        : "text-emerald-600",
+                        ? "text-danger"
+                        : "text-success",
                     )}
                   >
                     {budgetDelta.estimatedDelta > 0 ? "+" : ""}
                     {formatNgn(budgetDelta.estimatedDelta)}
                   </span>
                   {budgetDelta.notes && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-foreground-muted">
                       ({budgetDelta.notes})
                     </span>
                   )}
@@ -184,14 +184,14 @@ export function ImpactConfirmDialog({
               {readinessDelta && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Readiness</span>
+                    <span className="text-foreground-muted">Readiness</span>
                     <span className="font-mono text-xs">
                       {readinessDelta.before}% →{" "}
                       <span
                         className={
                           readinessDelta.after < readinessDelta.before
-                            ? "text-destructive"
-                            : "text-emerald-600"
+                            ? "text-danger"
+                            : "text-success"
                         }
                       >
                         {readinessDelta.after}%

@@ -4,30 +4,33 @@ import { ButtonHTMLAttributes, forwardRef } from 'react';
 import { cn } from '@eventorch/ui/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center rounded-md justify-center gap-2 whitespace-nowrap shadow text-sm cursor-pointer text-foreground ' +
-    'font-medium transition-colors focus-visible:outline-none focus-visible:ring-1' +
-    ' focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:border-muted disabled:text-gray disabled:shadow-none',
+  cn(
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium',
+    'cursor-pointer shadow transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+    'disabled:pointer-events-none disabled:border-surface-subtle disabled:bg-surface-subtle disabled:text-foreground-muted disabled:shadow-none',
+  ),
   {
     variants: {
       variant: {
-        default: 'bg-default text-default-foreground shadow-none',
+        default:
+          'bg-primary text-primary-foreground shadow-none hover:bg-primary-hover hover:text-primary-foreground',
         primary:
-          'bg-primary text-primary-foreground hover:bg-primary-75 hover:text-primary',
+          'bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground',
         primaryOutline:
-          'border border-primary hover:bg-primary-50 text-primary bg-background shadow-none',
+          'border border-primary hover:bg-primary-subtle text-primary bg-background shadow-none',
         accentOutline:
-          'border border-border hover:bg-primary-50 text-primary bg-background shadow-none',
+          'border border-border hover:bg-primary-subtle text-primary bg-background shadow-none',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
+          'bg-danger text-danger-foreground hover:bg-danger-hover',
         destructiveOutline:
-          'border border-danger-75 hover:bg-danger-50 text-danger bg-background shadow-none',
-        subtle: 'bg-subtle text-subtle-foreground hover:bg-subtle-hover',
+          'border border-danger hover:bg-danger-subtle text-danger bg-background shadow-none',
+        subtle: 'bg-surface-subtle text-foreground hover:bg-surface-hover',
         loading:
-          'bg-loading text-loading-foreground hover:bg-loading-hover opacity-50 hover:opacity-100 transition-opacity duration-500 ease-out',
-        outline: 'border border-border shadow-none hover:bg-paper-2',
+          'bg-surface-subtle text-foreground-muted hover:bg-surface-hover opacity-50 hover:opacity-100 transition-opacity duration-500 ease-out',
+        outline: 'border border-border shadow-none hover:bg-surface-subtle',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'shadow-none',
+          'bg-surface-subtle text-foreground hover:bg-surface-hover',
+        ghost: 'shadow-none hover:bg-surface-hover',
         link: 'text-link underline-offset-4 hover:underline shadow-none',
       },
       size: {

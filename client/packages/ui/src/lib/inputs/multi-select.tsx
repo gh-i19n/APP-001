@@ -60,7 +60,7 @@ export function MultiSelect({
         <Label className="text-sm font-medium">
           {label}
           {required && !hideRequiredIndicator && (
-            <span className="text-destructive ml-0.5">*</span>
+            <span className="text-danger ml-0.5">*</span>
           )}
         </Label>
       )}
@@ -89,8 +89,8 @@ export function MultiSelect({
                     aria-label={triggerText}
                     aria-invalid={Boolean(error)}
                     className={cn(
-                      "min-w-md justify-between bg-card text-left font-normal",
-                      error && "border-destructive",
+                      "min-w-md justify-between bg-surface text-left font-normal",
+                      error && "border-danger",
                       className,
                     )}
                     disabled={disabled || readOnly}
@@ -114,7 +114,7 @@ export function MultiSelect({
                           type="button"
                           variant="ghost"
                           aria-pressed={checked}
-                          className="h-auto w-full min-w-0 flex-row items-start justify-between gap-2 rounded-sm px-2 py-2 text-left font-normal shadow-none hover:bg-muted focus:bg-muted focus:outline-none"
+                          className="h-auto w-full min-w-0 flex-row items-start justify-between gap-2 rounded-sm px-2 py-2 text-left font-normal shadow-none hover:bg-surface-subtle focus:bg-surface-subtle focus:outline-none"
                           onClick={() => toggle(option.value)}
                         >
                           <span className="flex min-w-0 items-start gap-2 break-words text-sm">
@@ -182,7 +182,7 @@ export function MultiSelect({
       />
 
       {error && (
-        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm">{error.message?.toString()}</p>
       )}
     </div>
   );

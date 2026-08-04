@@ -1,6 +1,8 @@
 "use client";
 
-import { MainButton } from "@eventorch/ui/lib/button";
+
+import { cn } from "@eventorch/ui/lib/utils";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Empty,
   EmptyContent,
@@ -107,12 +109,12 @@ export function BriefUnderstandingMenu({
   if (!planId) return null;
 
   return (
-    <div className="relative">
+    <div className={cn("relative")}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <MainButton
             ariaLabel="Share and download"
-            className="size-9"
+            className={cn("size-9")}
             isDisabled={exportMutation.isPending}
             size="icon"
             title="Share and download"
@@ -170,35 +172,39 @@ export function UnderstandingContent({
 
   return (
     <article
-      className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 ${
-        embedded ? "pb-8 pt-8" : "pb-16 pt-8 lg:pb-24 lg:pt-12"
-      }`}
+      className={cn(
+        "mx-auto w-full max-w-6xl",
+        embedded
+          ? "pb-8 pt-8"
+          : "px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12",
+      )}
       id="brief-understanding"
     >
       <div
-        className={
+        className={cn(
           embedded
             ? "hidden"
-            : "mb-8 flex flex-wrap items-start justify-between gap-4"
-        }
+            : "mb-8 flex flex-wrap items-start justify-between gap-4",
+        )}
       >
         {!embedded ? (
           <div>
             <>
-              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+              <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
                 Concept
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <h1 className="font-serif text-3xl font-semibold text-ink">
+              <div className={cn("mt-1 flex flex-wrap items-center gap-2.5")}>
+                <h1 className={cn("font-serif text-3xl font-semibold text-foreground")}>
                   Brief Understanding
                 </h1>
                 {understandingQuery.data ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-tint px-2.5 py-1 text-xs font-medium text-ok">
+                  <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold text-success")}>
+                    <Icon name="CheckCircle2" size={13} />
                     {understandingStatusLabel[understandingQuery.data.status]}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+              <p className={cn("mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
                 Derive event decisions from the source brief, resolve open
                 questions, and confirm this baseline before the Big Idea is
                 generated.
@@ -211,10 +217,10 @@ export function UnderstandingContent({
         ) : null}
       </div>
       {conceptLocked && hasUnderstanding ? (
-        <div className="mb-8 flex flex-wrap items-center gap-3 border-y border-rule py-4">
-          <Icon className="shrink-0 text-ink-4" name="FileCheck" size={15} />
-          <p className="m-0 flex-1 text-sm text-ink-3">
-            <span className="font-medium text-ink">
+        <div className={cn("mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs")}>
+          <Icon className={cn("shrink-0 text-foreground-muted")} name="FileCheck" size={15} />
+          <p className={cn("m-0 flex-1 text-sm text-foreground-muted")}>
+            <span className={cn("font-medium text-foreground")}>
               Concept approved &amp; locked.
             </span>{" "}
             This is the baseline the client signed off on — it can&rsquo;t be
@@ -260,7 +266,7 @@ export function UnderstandingContent({
         <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
       ) : null}
       {planId && understandingQuery.data ? (
-        <div className="mb-8">
+        <div className={cn("mb-8")}>
           <EventActionGuard
             eventId={eventId}
             action="EDIT_CONCEPT"
@@ -286,7 +292,7 @@ export function UnderstandingContent({
         </div>
       ) : null}
       {understandingQuery.isLoading || snapshotQuery.isLoading ? (
-        <Skeleton className="h-64 w-full rounded-lg" />
+        <Skeleton className={cn("h-64 w-full rounded-lg")} />
       ) : understandingQuery.isError ? (
         <Empty>
           <EmptyMedia variant="icon">
@@ -329,7 +335,7 @@ export function UnderstandingContent({
               size="sm"
               variant="outline"
             >
-              <Icon className="mr-2 size-4" name="Upload" />
+              <Icon className={cn("mr-2 size-4")} name="Upload" />
               Go to the Brief
             </MainButton>
           </EmptyContent>

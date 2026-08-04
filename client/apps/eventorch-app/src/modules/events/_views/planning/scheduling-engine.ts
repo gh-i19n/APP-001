@@ -25,7 +25,7 @@ const BUCKET_DURATION_DAYS: Record<ServiceTiming, number> = {
   EVENT_DAY: 1,
   POST_EVENT: 3,
 };
-const LANE_ACCENTS = ['bg-ok', 'bg-accent', 'bg-info', 'bg-[var(--stream-copper)]', 'bg-risk'] as const;
+const LANE_ACCENTS = ['bg-success', 'bg-primary', 'bg-primary', 'bg-[var(--primary)]', 'bg-danger'] as const;
 const SCOPED_STATUSES: ReadonlySet<string> = new Set([
   'SCOPED',
   'VALIDATED',
@@ -124,7 +124,7 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
   const lanes: GanttLane[] = groups.map((group, index) => ({
     id: group.id,
     label: group.name,
-    accent: group.id === UNASSIGNED_LANE_ID ? 'bg-ink-3' : LANE_ACCENTS[index % LANE_ACCENTS.length],
+    accent: group.id === UNASSIGNED_LANE_ID ? 'bg-foreground-muted' : LANE_ACCENTS[index % LANE_ACCENTS.length],
     meta: `${group.serviceIds.length} service${group.serviceIds.length === 1 ? '' : 's'}`,
     progress: group.progress ?? undefined,
   }));

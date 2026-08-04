@@ -22,11 +22,11 @@ import * as React from 'react';
 const inlineNoticeVariants = cva('border-l-2 px-4 py-3', {
   variants: {
     tone: {
-      ok: 'border-ok bg-ok-tint/40',
-      warn: 'border-warn bg-warn-tint/40',
-      risk: 'border-risk bg-risk-tint/40',
-      info: 'border-info bg-info-tint/40',
-      neutral: 'border-rule bg-paper-2',
+      ok: 'border-success bg-success-subtle/40',
+      warn: 'border-warning bg-warning-subtle/40',
+      risk: 'border-danger bg-danger-subtle/40',
+      info: 'border-primary bg-primary-subtle/40',
+      neutral: 'border-border bg-surface-subtle',
     },
   },
   defaultVariants: {
@@ -40,11 +40,11 @@ const inlineNoticeTitleVariants = cva(
   {
     variants: {
       tone: {
-        ok: 'text-ok',
-        warn: 'text-warn',
-        risk: 'text-risk',
-        info: 'text-info',
-        neutral: 'text-ink',
+        ok: 'text-success',
+        warn: 'text-warning',
+        risk: 'text-danger',
+        info: 'text-primary',
+        neutral: 'text-foreground',
       },
     },
     defaultVariants: {
@@ -107,7 +107,7 @@ function InlineNoticeDescription({
   return (
     <p
       data-slot="inline-notice-description"
-      className={cn('m-0 text-xs leading-relaxed text-ink-5', className)}
+      className={cn('m-0 text-xs leading-relaxed text-foreground-muted', className)}
       {...properties}
     />
   );

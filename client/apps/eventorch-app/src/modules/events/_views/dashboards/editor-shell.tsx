@@ -1,6 +1,5 @@
 "use client";
 
-
 export interface EditorShellProps {
   readonly label: string;
   readonly editing: boolean;
@@ -15,15 +14,7 @@ export interface EditorShellProps {
  * Places a section's edit controls beside its heading while keeping the
  * editor form in the document flow directly below the section content.
  */
-export function EditorShell({
-  label,
-  editing,
-  isPending,
-  onEdit,
-  onSave,
-  onCancel,
-  children,
-}: EditorShellProps) {
+export function EditorShell({ children }: EditorShellProps) {
   return (
     <div
       className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm **:data-[slot=select-trigger]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
@@ -33,7 +24,7 @@ export function EditorShell({
         {!editing ? (
           <MainButton
             ariaLabel={`Edit ${label}`}
-            className="bg-paper-2 text-ink-4 hover:text-ink"
+            className="bg-surface-subtle text-foreground-muted hover:text-foreground"
             onClick={onEdit}
             size="icon"
             title={`Edit ${label}`}
@@ -46,7 +37,7 @@ export function EditorShell({
           <>
             <MainButton
               ariaLabel={`Save ${label}`}
-              className="bg-paper-2 text-accent hover:text-accent-ink"
+              className="bg-surface-subtle text-primary hover:text-primary"
               isDisabled={isPending}
               onClick={onSave}
               size="icon"
@@ -63,7 +54,7 @@ export function EditorShell({
             </MainButton>
             <MainButton
               ariaLabel={`Cancel editing ${label}`}
-              className="bg-paper-2 text-ink-4 hover:text-ink"
+              className="bg-surface-subtle text-foreground-muted hover:text-foreground"
               onClick={onCancel}
               size="icon"
               title={`Cancel editing ${label}`}

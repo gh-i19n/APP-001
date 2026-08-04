@@ -1,9 +1,25 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import { MainButton } from "@eventorch/ui/lib/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@eventorch/ui/components/accordion";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { cn } from "@eventorch/ui/lib/utils";
+import { Progress } from "@eventorch/ui/components/progress";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
@@ -45,14 +61,16 @@ import { canEventAction } from "../../lib/event-authorization";
 
 // ---- shared primitives ----
 
+/** Labels one supporting idea field without competing with its content. */
 function SectionLabel({ children }: { readonly children: React.ReactNode }) {
   return (
-    <div className="text-xs font-medium text-ink-4 mb-1.5">
+    <div className={cn("text-xs font-medium text-foreground-muted mb-1.5")}>
       {children}
     </div>
   );
 }
 
+/** Renders narrative strategy copy with the dossier's shared reading style. */
 function BodyText({
   children,
   className,
@@ -61,12 +79,13 @@ function BodyText({
   readonly className?: string;
 }) {
   return (
-    <p className={`text-sm leading-relaxed text-ink-2 m-0 ${className ?? ""}`}>
+    <p className={cn("text-sm leading-relaxed text-foreground m-0", className ?? "")}>
       {children}
     </p>
   );
 }
 
+/** Presents one label-value pair in a scannable strategy definition list. */
 function FieldRow({
   label,
   text,
@@ -76,47 +95,82 @@ function FieldRow({
 }) {
   if (!text) return null;
   return (
-    <div className="grid grid-cols-1 gap-1.5 border-t border-rule py-3 first:border-t-0 sm:grid-cols-3 sm:gap-4">
-      <span className="pt-0.5 text-xs font-medium text-ink-4 sm:col-span-1">
+    <div className={cn("grid grid-cols-1 gap-1.5 border-t border-border py-3 first:border-t-0 sm:grid-cols-3 sm:gap-4")}>
+      <span className={cn("pt-0.5 text-xs font-medium text-foreground-muted sm:col-span-1")}>
         {label}
       </span>
-      <span className="text-sm leading-normal text-ink-2 sm:col-span-2">
+      <span className={cn("text-sm leading-normal text-foreground sm:col-span-2")}>
         {text}
       </span>
     </div>
   );
 }
 
+/** Converts the Big Idea lifecycle state into quiet semantic status text. */
 function StatusBadge({ status }: { readonly status: BigIdeaStatus | null }) {
   if (!status) return null;
-  const map: Record<BigIdeaStatus, { label: string; cls: string }> = {
-    GENERATED: { label: "Generated", cls: "bg-accent-tint text-accent" },
+  const map: Record<BigIdeaStatus, { label: string; cls: string; icon: AnyIconName }> = {
+    GENERATED: { label: "Generated", cls: "text-primary", icon: "LucideSparkles" },
     UNDER_REVIEW: {
       label: "Under Review",
-      cls: "bg-warn-tint text-warn",
+      cls: "text-warning",
+      icon: "Clock",
     },
     APPROVED: {
       label: "Approved",
-      cls: "bg-ok-tint text-ok",
+      cls: "text-success",
+      icon: "CheckCircle2",
     },
     CHANGES_REQUESTED: {
       label: "Changes Requested",
-      cls: "bg-warn-tint text-warn",
+      cls: "text-warning",
+      icon: "AlertTriangle",
     },
   };
-  const { label, cls } = map[status] ?? {
-    label: status,
-    cls: "bg-paper-3 text-ink-3",
-  };
+  const { label, cls, icon } = map[status];
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}
+      className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", cls)}
     >
+      <Icon name={icon} size={13} />
       {label}
     </span>
   );
 }
 
+/** Presents persistent review state as toolbar metadata rather than an alert. */
+function ReviewStateSummary({
+  description,
+  icon,
+  title,
+  tone,
+}: {
+  readonly description: string;
+  readonly icon: AnyIconName;
+  readonly title: string;
+  readonly tone: "success" | "warning";
+}) {
+  return (
+    <div className={cn("flex min-w-0 items-start gap-3")}>
+      <Icon
+        className={cn("mt-0.5", tone === "success" ? "text-success" : "text-warning")}
+        name={icon}
+        size={16}
+      />
+      <div className={cn("min-w-0")}>
+        <p className={cn("m-0 text-sm font-semibold text-foreground")}>{title}</p>
+        <p className={cn("m-0 mt-1 text-xs leading-relaxed text-foreground-muted")}>
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Owns the client-approval area, including current review evidence and the
+ * repository-standard guided dispatch journey for sending the idea externally.
+ */
 function BigIdeaReviewPanel({
   planId,
   bigIdeaStatus,
@@ -145,29 +199,22 @@ function BigIdeaReviewPanel({
 
   if (readOnly || bigIdeaStatus === "APPROVED") {
     return (
-      <div className="space-y-2">
-        <InlineNotice
-          icon={<Icon name="CheckCircle2" size={14} />}
-          title={readOnly ? "Concept approved and locked" : "Big Idea approved"}
-          tone="ok"
-        >
-          {readOnly
-            ? "This Big Idea is part of the signed baseline."
-            : 'The "Event vision approved" readiness check is satisfied.'}
-        </InlineNotice>
-        {!readOnly ? (
-          <p className="text-xs text-ink-4 m-0">
-            To revise, regenerate any section above. This will start a new
-            revision cycle for re-approval.
-          </p>
-        ) : null}
-      </div>
+      <ReviewStateSummary
+        description={
+          readOnly
+            ? "This direction is part of the signed Concept baseline."
+            : "Client-approved direction. Regenerating starts a new approval cycle."
+        }
+        icon="CheckCircle2"
+        title={readOnly ? "Concept approved and locked" : "Big Idea approved"}
+        tone="success"
+      />
     );
   }
 
   if (reviewQuery.isLoading) {
     return (
-      <div className="px-4 py-3 rounded-lg border border-rule text-xs text-ink-4">
+      <div className={cn("px-4 py-3 rounded-lg border border-border text-xs text-foreground-muted")}>
         Loading review status...
       </div>
     );
@@ -175,32 +222,31 @@ function BigIdeaReviewPanel({
 
   if (pendingRecipients.length > 0 && changeRequests.length === 0) {
     return (
-      <InlineNotice
-        icon={<Icon name="Clock" size={14} />}
+      <ReviewStateSummary
+        description={`Sent to ${formatRecipientNames(pendingRecipients)}.`}
+        icon="Clock"
         title="Awaiting client review"
-        tone="warn"
-      >
-        {`Sent to ${formatRecipientNames(pendingRecipients)}.`}
-      </InlineNotice>
+        tone="warning"
+      />
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className={cn("space-y-3")}>
       {changeRequests.length > 0 ? (
         <InlineNotice
           icon={<Icon name="AlertTriangle" size={14} />}
           title="Client changes requested"
           tone="warn"
         >
-          <div className="mt-2 space-y-2">
+          <div className={cn("mt-2 space-y-2")}>
             {changeRequests.map((recipient) => (
               <div key={recipient.clientEmail ?? recipient.clientName}>
-                <div className="text-xs font-medium text-ink">
+                <div className={cn("text-xs font-medium text-foreground")}>
                   {recipient.clientName || recipient.clientEmail}
                 </div>
                 {recipient.clientComment ? (
-                  <p className="text-xs leading-normal text-ink-3 m-0 mt-0.5">
+                  <p className={cn("text-xs leading-normal text-foreground-muted m-0 mt-0.5")}>
                     {recipient.clientComment}
                   </p>
                 ) : null}
@@ -219,7 +265,7 @@ function BigIdeaReviewPanel({
         stands alone here rather than repeating it as a panel title.
         See ShareForReviewFlow for the step contract.
       */}
-      <div className="flex justify-end">
+      <div className={cn("flex justify-end")}>
         <ShareForReviewFlow
           clientContacts={contacts}
           disabled={!planId}
@@ -239,6 +285,7 @@ function BigIdeaReviewPanel({
   );
 }
 
+/** Formats review recipients into concise human-readable approval evidence. */
 function formatRecipientNames(
   recipients: readonly {
     clientName: string | null;
@@ -262,70 +309,70 @@ function formatRecipientNames(
  */
 function CollapsibleSection({
   title,
+  value,
   sectionKey,
   children,
   planId,
   regenerationDisabled = false,
   readOnly = false,
-  defaultOpen = false,
 }: {
   readonly title: string;
+  readonly value: string;
   readonly sectionKey?: string;
   readonly children: React.ReactNode;
   readonly planId?: string;
   readonly regenerationDisabled?: boolean;
   readonly readOnly?: boolean;
-  readonly defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const regenMutation = useRegenerateBigIdeaSectionMutation(planId);
   const isPending = regenMutation.isPending;
   const isError = regenMutation.isError;
 
   return (
-    <div className="border-t border-rule">
-      {/* header row */}
-      <MainButton
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        variant="ghost"
-        className="flex w-full items-center justify-between rounded-none px-4 py-3.5 text-left font-normal normal-case tracking-normal shadow-none hover:bg-paper-2 sm:px-6"
+    <AccordionItem
+      className={cn("overflow-hidden rounded-xl border-0 bg-surface shadow-xs")}
+      value={value}
+    >
+      <AccordionTrigger
+        bare
+        className={cn(
+          "w-full items-center justify-between px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 sm:px-6",
+          "[&[data-state=open]_[data-section-chevron]]:rotate-90",
+        )}
       >
-        <span className="text-xs font-medium text-ink-4">
+        <span className={cn("text-sm font-semibold text-foreground")}>
           {title}
         </span>
         <Icon
-          name={open ? "ChevronUp" : "ChevronRight"}
+          name="ChevronRight"
           size={14}
-          className="text-ink-4"
+          className={cn("text-foreground-muted transition-transform duration-300 ease-in-out")}
+          data-section-chevron=""
         />
-      </MainButton>
+      </AccordionTrigger>
 
-      {/* body */}
-      {open && (
-        <div
-          className={`px-4 pb-5 sm:px-6 ${isPending ? "opacity-50 pointer-events-none" : ""}`}
-        >
+      <AccordionContent className={cn("px-5 pb-6 pt-2 sm:px-6")}>
+        <div className={cn(isPending && "pointer-events-none opacity-50")}>
           {children}
           {sectionKey && planId && !readOnly && (
-            <div className="mt-4 pt-3.5 border-t border-rule">
+            <div className={cn("mt-5 flex justify-end")}>
               <MainButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 isDisabled={isPending || regenerationDisabled}
                 onClick={() => regenMutation.mutate(sectionKey)}
-                className={[
+                className={cn(
                   "rounded-md text-xs font-medium shadow-none",
                   isPending || regenerationDisabled
-                    ? "text-ink-4 cursor-not-allowed"
+                    ? "cursor-not-allowed text-foreground-muted"
                     : isError
                       ? "text-danger hover:bg-danger/8"
-                      : "text-ink-4 hover:text-ink hover:bg-paper-3",
-                ].join(" ")}
+                      : "text-foreground-muted hover:bg-surface-hover hover:text-foreground",
+                )}
               >
                 {isPending ? (
-                  <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                  <span className={cn("inline-block w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin")} />
                 ) : isError ? (
                   <Icon name="AlertTriangle" size={12} />
                 ) : (
@@ -340,13 +387,17 @@ function CollapsibleSection({
             </div>
           )}
         </div>
-      )}
-    </div>
+      </AccordionContent>
+    </AccordionItem>
   );
 }
 
 // ---- executive summary ----
 
+/**
+ * Gives the creative proposition one dominant north-star surface, with its
+ * business objective, theme, message, rationale, and optional edit controls.
+ */
 function ExecutiveSummaryCard({
   bigIdea,
   planId,
@@ -357,79 +408,80 @@ function ExecutiveSummaryCard({
   readonly readOnly?: boolean;
 }) {
   return (
-    <>
-      {/* Dark header – business objective + big idea */}
-      <div className="bg-inverse-surface px-4 pb-5 pt-5 text-inverse-ink sm:px-6 sm:pt-6">
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="text-xs font-medium text-inverse-muted">
+    <section className={cn("overflow-hidden rounded-2xl bg-surface shadow-xs")}>
+      {/* The dark north-star field gives the proposition one unmistakable focal point. */}
+      <div className={cn("bg-inverse-surface px-5 pb-7 pt-6 text-inverse-foreground sm:px-8 sm:pb-9 sm:pt-8")}>
+        <div className={cn("mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3")}>
+          <div className={cn("text-xs font-medium text-inverse-muted")}>
             Business Objective
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={cn("flex flex-wrap items-center gap-2")}>
             <StatusBadge status={bigIdea.status} />
             {bigIdea.version != null && (
-              <span className="text-xs text-inverse-muted">
+              <span className={cn("text-xs text-inverse-muted")}>
                 v{bigIdea.version}
               </span>
             )}
           </div>
         </div>
-        <p className="m-0 text-sm leading-relaxed text-inverse-muted sm:text-sm">
+        <p className={cn("m-0 max-w-3xl text-sm leading-relaxed text-inverse-muted")}>
           {bigIdea.businessObjective}
         </p>
 
         {bigIdea.singleMindedProposition && (
-          <div className="mt-4 mb-1">
-            <div className="text-xs font-medium text-inverse-muted mb-1.5">
+          <div className={cn("mt-4 mb-1")}>
+            <div className={cn("text-xs font-medium text-inverse-muted mb-1.5")}>
               Strategic Proposition
             </div>
-            <p className="text-sm leading-normal text-inverse-muted/80 italic m-0">
+            <p className={cn("text-sm leading-normal text-inverse-muted/80 italic m-0")}>
               {bigIdea.singleMindedProposition}
             </p>
           </div>
         )}
 
-        <div className="mt-5 mb-1 text-xs font-medium text-inverse-muted">
-          The Big Idea
+        <div className={cn("mb-2 mt-8 text-xs font-semibold uppercase tracking-widest text-inverse-muted")}>
+          Creative proposition
         </div>
-        <p className="m-0 text-balance text-lg leading-snug text-inverse-ink sm:text-xl sm:leading-snug">
+        <p className={cn("m-0 max-w-4xl text-balance font-serif text-3xl leading-tight text-inverse-foreground sm:text-4xl")}>
           {bigIdea.bigIdea}
         </p>
       </div>
 
       {/* Theme / tagline / rationale */}
-      <div className="border-t border-rule bg-eo-card px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8">
-          <div className="min-w-0">
+      <div className={cn("bg-surface px-5 py-6 sm:px-8 sm:py-8")}>
+        <div className={cn("grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8")}>
+          <div className={cn("min-w-0")}>
             <SectionLabel>Theme</SectionLabel>
-            <div className="break-words text-xl font-medium leading-tight tracking-tight text-ink sm:text-2xl">
+            <div className={cn("break-words text-xl font-medium leading-tight tracking-tight text-foreground sm:text-2xl")}>
               {bigIdea.theme}
             </div>
-            <div className="text-xs text-accent mt-1 font-medium italic">
+            <div className={cn("text-xs text-primary mt-1 font-medium italic")}>
               {bigIdea.tagline}
             </div>
             {bigIdea.keyMessage && (
-              <div className="mt-3 max-w-xl text-xs leading-normal text-ink-3 md:max-w-60">
+              <div className={cn("mt-3 max-w-xl text-xs leading-normal text-foreground-muted md:max-w-60")}>
                 {bigIdea.keyMessage}
               </div>
             )}
           </div>
-          <div className="border-t border-rule pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+          <div className={cn("rounded-xl bg-surface-subtle p-4 md:p-5")}>
             <SectionLabel>Rationale</SectionLabel>
             <BodyText>{bigIdea.rationale}</BodyText>
           </div>
         </div>
       </div>
       {planId && !readOnly ? (
-        <div className="border-t border-rule px-4 py-4 sm:px-6">
+        <div className={cn("px-5 pb-6 sm:px-8 sm:pb-8")}>
           <BigIdeaSummaryEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
-    </>
+    </section>
   );
 }
 
 // ---- strategic foundation ----
 
+/** Connects the creative proposition back to its business and audience logic. */
 function StrategicFoundationSection({
   bigIdea,
   planId,
@@ -452,12 +504,13 @@ function StrategicFoundationSection({
   return (
     <CollapsibleSection
       title="Strategic Foundation"
+      value="strategic-foundation"
       sectionKey="strategic-foundation"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className="mt-1">
+      <div className={cn("mt-1")}>
         <FieldRow label="Business Context" text={bigIdea.businessContext} />
         <FieldRow label="Strategic Priority" text={bigIdea.strategicPriority} />
         <FieldRow label="Strategic Tension" text={bigIdea.strategicTension} />
@@ -473,7 +526,7 @@ function StrategicFoundationSection({
         )}
       </div>
       {planId && !readOnly ? (
-        <div className="mt-4 border-t border-rule pt-4">
+        <div className={cn("mt-4 border-t border-border pt-4")}>
           <BigIdeaStrategicFoundationEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -483,6 +536,7 @@ function StrategicFoundationSection({
 
 // ---- audience section ----
 
+/** Shows the audience and the intended think-feel-do transformation. */
 function AudienceSection({
   bigIdea,
   planId,
@@ -507,21 +561,22 @@ function AudienceSection({
   return (
     <CollapsibleSection
       title="Audience"
+      value="audience"
       sectionKey="audience"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className="mt-1">
+      <div className={cn("mt-1")}>
         <FieldRow label="Primary Audience" text={bigIdea.primaryAudience} />
         <FieldRow label="Current State" text={bigIdea.currentAudienceState} />
         <FieldRow label="Desired State" text={bigIdea.desiredAudienceState} />
       </div>
       {t && (
-        <div className="mt-4">
+        <div className={cn("mt-4")}>
           <SectionLabel>Audience Transformation</SectionLabel>
-          <div className="overflow-hidden rounded-lg border border-rule">
-            <div className="hidden grid-cols-3 bg-paper-2 px-4 py-2.5 text-xs font-medium text-ink-4 sm:grid">
+          <div className={cn("overflow-hidden rounded-xl bg-surface-subtle")}>
+            <div className={cn("hidden grid-cols-3 bg-surface-subtle px-4 py-2.5 text-xs font-medium text-foreground-muted sm:grid")}>
               <span>Dimension</span>
               <span>Before</span>
               <span>After</span>
@@ -535,19 +590,19 @@ function AudienceSection({
               .map((row) => (
                 <div
                   key={row.dim}
-                  className="grid grid-cols-1 gap-2 border-t border-rule px-3 py-3 text-xs leading-normal first:border-t-0 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:first:border-t"
+                  className={cn("grid grid-cols-1 gap-2 border-t border-border px-3 py-3 text-xs leading-normal first:border-t-0 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:first:border-t")}
                 >
-                  <span className="font-medium text-ink-3 text-xs pt-0.5">
+                  <span className={cn("font-medium text-foreground-muted text-xs pt-0.5")}>
                     {row.dim}
                   </span>
-                  <span className="text-ink-3">
-                    <span className="mb-0.5 block text-xs font-medium text-ink-5 sm:hidden">
+                  <span className={cn("text-foreground-muted")}>
+                    <span className={cn("mb-0.5 block text-xs font-medium text-foreground-muted sm:hidden")}>
                       Before
                     </span>
                     {row.before ?? "—"}
                   </span>
-                  <span className="text-ink-2">
-                    <span className="mb-0.5 block text-xs font-medium text-ink-5 sm:hidden">
+                  <span className={cn("text-foreground")}>
+                    <span className={cn("mb-0.5 block text-xs font-medium text-foreground-muted sm:hidden")}>
                       After
                     </span>
                     {row.after ?? "—"}
@@ -558,7 +613,7 @@ function AudienceSection({
         </div>
       )}
       {planId && !readOnly ? (
-        <div className="mt-4 border-t border-rule pt-4">
+        <div className={cn("mt-4 border-t border-border pt-4")}>
           <BigIdeaAudienceEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -568,35 +623,37 @@ function AudienceSection({
 
 // ---- experience principles ----
 
+/** Renders one numbered experience principle as editorial guidance. */
 function PrincipleCard({
   principle,
+  index,
 }: {
   readonly principle: EventBigIdeaExperiencePrinciple;
+  readonly index: number;
 }) {
   return (
-    <div className="rounded-lg border border-rule p-4 flex flex-col gap-1.5">
-      <div className="text-xs font-semibold text-ink">{principle.title}</div>
-      {principle.description && (
-        <p className="text-xs leading-normal text-ink-3 m-0">
-          {principle.description}
-        </p>
-      )}
-      {principle.planningImplication && (
-        <div className="mt-1 flex items-start gap-1.5">
-          <Icon
-            name="ChevronRight"
-            size={11}
-            className="text-accent mt-0.5 shrink-0"
-          />
-          <span className="text-xs text-accent">
-            {principle.planningImplication}
-          </span>
-        </div>
-      )}
+    <div className={cn("grid gap-3 py-4 first:pt-1 sm:grid-cols-12")}>
+      <span className={cn("text-xs font-semibold text-primary sm:col-span-1")}>
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <div className={cn("sm:col-span-11")}>
+        <div className={cn("text-sm font-semibold text-foreground")}>{principle.title}</div>
+        {principle.description ? (
+          <p className={cn("m-0 mt-1 text-sm leading-relaxed text-foreground-muted")}>
+            {principle.description}
+          </p>
+        ) : null}
+        {principle.planningImplication ? (
+          <p className={cn("m-0 mt-2 text-xs font-medium text-primary")}>
+            Planning implication: {principle.planningImplication}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
 
+/** Lists the repeatable principles that translate strategy into event choices. */
 function ExperiencePrinciplesSection({
   bigIdea,
   planId,
@@ -613,14 +670,15 @@ function ExperiencePrinciplesSection({
   return (
     <CollapsibleSection
       title="Experience Principles"
+      value="experience-principles"
       sectionKey="experience-principles"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className="mt-2 grid gap-2.5">
-        {bigIdea.experiencePrinciples.map((p) => (
-          <PrincipleCard key={p.title} principle={p} />
+      <div className={cn("divide-y divide-border")}>
+        {bigIdea.experiencePrinciples.map((p, index) => (
+          <PrincipleCard index={index} key={p.title} principle={p} />
         ))}
       </div>
     </CollapsibleSection>
@@ -649,6 +707,7 @@ const APP_CATEGORIES: readonly ApplicationCategory[] = [
   { label: "Post-event Activation", key: "postEvent" },
 ];
 
+/** Shows where the idea should appear across the full event journey. */
 function ApplicationGuideSection({
   bigIdea,
   planId,
@@ -669,18 +728,19 @@ function ApplicationGuideSection({
   return (
     <CollapsibleSection
       title="Application Guide"
+      value="application-guide"
       sectionKey="application-guide"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className="mt-1">
+      <div className={cn("mt-1")}>
         {populated.map((c) => (
           <FieldRow key={c.key} label={c.label} text={guide[c.key] as string} />
         ))}
       </div>
       {planId && !readOnly ? (
-        <div className="mt-4 border-t border-rule pt-4">
+        <div className={cn("mt-4 border-t border-border pt-4")}>
           <BigIdeaApplicationGuideEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -690,6 +750,7 @@ function ApplicationGuideSection({
 
 // ---- visual direction ----
 
+/** Renders short direction terms as prose rather than decorative pills. */
 function TagList({
   items,
   className,
@@ -699,28 +760,23 @@ function TagList({
 }) {
   if (!items?.length) return null;
   return (
-    <div className={`flex flex-wrap gap-1.5 ${className ?? ""}`}>
-      {items.map((item) => (
-        <span
-          key={item}
-          className="inline-flex items-center px-2 py-0.5 rounded-md bg-paper-3 text-xs text-ink-2"
-        >
-          {item}
-        </span>
-      ))}
-    </div>
+    <p className={cn("m-0 text-sm leading-relaxed text-foreground", className)}>
+      {items.join(" · ")}
+    </p>
   );
 }
 
+/** Marks one explicit creative guardrail the delivery team should avoid. */
 function AvoidTag({ text }: { readonly text: string }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-danger/8 text-xs text-danger">
+    <span className={cn("inline-flex items-center gap-1 text-xs font-medium text-danger")}>
       <Icon name="X" size={10} />
       {text}
     </span>
   );
 }
 
+/** Presents verbal, spatial, brand, and visual direction for execution teams. */
 function VisualDirectionSection({
   bigIdea,
   planId,
@@ -738,37 +794,38 @@ function VisualDirectionSection({
   return (
     <CollapsibleSection
       title="Visual & Verbal Direction"
+      value="visual-direction"
       sectionKey="visual-direction"
       planId={planId}
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className="mt-1">
+      <div className={cn("mt-1")}>
         <FieldRow label="Tone of Voice" text={vd.toneOfVoice} />
         <FieldRow label="Stage Direction" text={vd.stageDirection} />
         <FieldRow label="Brand Guardrails" text={vd.brandGuardrails} />
         {vd.keyWords?.length > 0 && (
-          <div className="py-3 border-t border-rule first:border-t-0">
-            <span className="block text-xs font-medium text-ink-4 mb-2">
+          <div className={cn("py-3 border-t border-border first:border-t-0")}>
+            <span className={cn("block text-xs font-medium text-foreground-muted mb-2")}>
               Key Words
             </span>
             <TagList items={vd.keyWords} />
           </div>
         )}
         {vd.visualMetaphors?.length > 0 && (
-          <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium text-ink-4 mb-2">
+          <div className={cn("py-3 border-t border-border")}>
+            <span className={cn("block text-xs font-medium text-foreground-muted mb-2")}>
               Visual Metaphors
             </span>
             <TagList items={vd.visualMetaphors} />
           </div>
         )}
         {vd.thingsToAvoid?.length > 0 && (
-          <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium text-ink-4 mb-2">
+          <div className={cn("py-3 border-t border-border")}>
+            <span className={cn("block text-xs font-medium text-foreground-muted mb-2")}>
               Things to Avoid
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className={cn("flex flex-wrap gap-1.5")}>
               {vd.thingsToAvoid.map((item) => (
                 <AvoidTag key={item} text={item} />
               ))}
@@ -777,7 +834,7 @@ function VisualDirectionSection({
         )}
       </div>
       {planId && !readOnly ? (
-        <div className="mt-4 border-t border-rule pt-4">
+        <div className={cn("mt-4 border-t border-border pt-4")}>
           <BigIdeaVisualDirectionEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -787,6 +844,7 @@ function VisualDirectionSection({
 
 // ---- ai metadata ----
 
+/** Keeps AI confidence and caveats available as secondary provenance. */
 function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
   const meta = bigIdea.aiMetadata;
   if (!meta) return null;
@@ -800,38 +858,38 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
   if (!hasContent) return null;
 
   return (
-    <CollapsibleSection title="AI Metadata">
-      <div className="mt-1">
+    <CollapsibleSection title="AI Metadata" value="ai-metadata">
+      <div className={cn("mt-1")}>
         {meta.confidenceScore != null && (
-          <div className="py-3 border-t border-rule first:border-t-0">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-medium text-ink-4">
+          <div className={cn("py-3 border-t border-border first:border-t-0")}>
+            <div className={cn("flex items-center justify-between mb-1.5")}>
+              <span className={cn("text-xs font-medium text-foreground-muted")}>
                 Confidence
               </span>
-              <span className="text-xs font-medium text-ink-2">
+              <span className={cn("text-xs font-medium text-foreground")}>
                 {meta.confidenceScore}%
               </span>
             </div>
-            <div className="h-1.5 bg-paper-3 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-accent rounded-full transition-all"
-                style={{ width: `${meta.confidenceScore}%` }}
-              />
-            </div>
+            <Progress
+              aria-label={`AI confidence ${meta.confidenceScore}%`}
+              className={cn("h-1.5 bg-surface-hover")}
+              indicatorClassName={cn("bg-primary")}
+              value={meta.confidenceScore}
+            />
           </div>
         )}
         {meta.assumptions?.length > 0 && (
-          <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium text-ink-4 mb-2">
+          <div className={cn("py-3 border-t border-border")}>
+            <span className={cn("block text-xs font-medium text-foreground-muted mb-2")}>
               Assumptions
             </span>
-            <ul className="space-y-1">
+            <ul className={cn("space-y-1")}>
               {meta.assumptions.map((a) => (
                 <li
                   key={a}
-                  className="flex gap-2 text-xs text-ink-3 leading-normal"
+                  className={cn("flex gap-2 text-xs text-foreground-muted leading-normal")}
                 >
-                  <span className="text-accent mt-0.5 shrink-0">·</span>
+                  <span className={cn("text-primary mt-0.5 shrink-0")}>·</span>
                   {a}
                 </li>
               ))}
@@ -839,20 +897,20 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.warnings?.length > 0 && (
-          <div className="py-3 border-t border-rule">
-            <span className="mb-2 block text-xs font-medium text-warn">
+          <div className={cn("py-3 border-t border-border")}>
+            <span className={cn("mb-2 block text-xs font-medium text-warning")}>
               Warnings
             </span>
-            <ul className="space-y-1">
+            <ul className={cn("space-y-1")}>
               {meta.warnings.map((w) => (
                 <li
                   key={w}
-                  className="flex gap-2 text-xs leading-normal text-warn"
+                  className={cn("flex gap-2 text-xs leading-normal text-warning")}
                 >
                   <Icon
                     name="AlertTriangle"
                     size={13}
-                    className="shrink-0 mt-0.5"
+                    className={cn("shrink-0 mt-0.5")}
                   />
                   {w}
                 </li>
@@ -861,20 +919,20 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.missingInputs?.length > 0 && (
-          <div className="py-3 border-t border-rule">
-            <span className="block text-xs font-medium text-ink-4 mb-2">
+          <div className={cn("py-3 border-t border-border")}>
+            <span className={cn("block text-xs font-medium text-foreground-muted mb-2")}>
               Missing Inputs
             </span>
-            <ul className="space-y-1">
+            <ul className={cn("space-y-1")}>
               {meta.missingInputs.map((m) => (
                 <li
                   key={m}
-                  className="flex gap-2 text-xs text-ink-3 leading-normal"
+                  className={cn("flex gap-2 text-xs text-foreground-muted leading-normal")}
                 >
                   <Icon
                     name="InfoCircle"
                     size={13}
-                    className="text-ink-4 shrink-0 mt-0.5"
+                    className={cn("text-foreground-muted shrink-0 mt-0.5")}
                   />
                   {m}
                 </li>
@@ -916,66 +974,76 @@ export function BigIdeaBlueprintCard({
   readonly actions?: React.ReactNode;
 }) {
   const regenerationDisabled = readOnly;
+  const [openSection, setOpenSection] = useState("strategic-foundation");
 
   return (
     <div className={cn("mt-4 sm:mt-5", className)}>
       {/*
-        The toolbar sits above the bordered surface rather than inside it, so
-        it needs neither a dividing rule nor inset padding — it aligns to the
-        card's outer edge and the card below carries all the chrome.
+        The action bar is a sibling of the strategy surfaces, so client review
+        remains visible without crowding the proposition or its evidence.
       */}
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2 pb-3">{actions}</div>
+        <div className={cn("mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between")}>
+          {actions}
+        </div>
       ) : null}
-      <div className="overflow-hidden rounded-xl border border-rule">
-      <ExecutiveSummaryCard
-        bigIdea={bigIdea}
-        planId={planId}
-        readOnly={readOnly}
-      />
-      <StrategicFoundationSection
-        bigIdea={bigIdea}
-        planId={planId}
-        regenerationDisabled={regenerationDisabled}
-        readOnly={readOnly}
-      />
-      <AudienceSection
-        bigIdea={bigIdea}
-        planId={planId}
-        regenerationDisabled={regenerationDisabled}
-        readOnly={readOnly}
-      />
-      <ExperiencePrinciplesSection
-        bigIdea={bigIdea}
-        planId={planId}
-        regenerationDisabled={regenerationDisabled}
-        readOnly={readOnly}
-      />
-      <ApplicationGuideSection
-        bigIdea={bigIdea}
-        planId={planId}
-        regenerationDisabled={regenerationDisabled}
-        readOnly={readOnly}
-      />
-      <VisualDirectionSection
-        bigIdea={bigIdea}
-        planId={planId}
-        regenerationDisabled={regenerationDisabled}
-        readOnly={readOnly}
-      />
-      <AiMetadataSection bigIdea={bigIdea} />
-      {onRegenerate || onExport ? (
-        <div className="flex flex-col gap-2 border-t border-rule bg-paper-2 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
+      <div className={cn("space-y-3")}>
+        <ExecutiveSummaryCard
+          bigIdea={bigIdea}
+          planId={planId}
+          readOnly={readOnly}
+        />
+        <Accordion
+          className={cn("space-y-3")}
+          collapsible
+          onValueChange={setOpenSection}
+          type="single"
+          value={openSection}
+        >
+          <StrategicFoundationSection
+            bigIdea={bigIdea}
+            planId={planId}
+            regenerationDisabled={regenerationDisabled}
+            readOnly={readOnly}
+          />
+          <AudienceSection
+            bigIdea={bigIdea}
+            planId={planId}
+            regenerationDisabled={regenerationDisabled}
+            readOnly={readOnly}
+          />
+          <ExperiencePrinciplesSection
+            bigIdea={bigIdea}
+            planId={planId}
+            regenerationDisabled={regenerationDisabled}
+            readOnly={readOnly}
+          />
+          <ApplicationGuideSection
+            bigIdea={bigIdea}
+            planId={planId}
+            regenerationDisabled={regenerationDisabled}
+            readOnly={readOnly}
+          />
+          <VisualDirectionSection
+            bigIdea={bigIdea}
+            planId={planId}
+            regenerationDisabled={regenerationDisabled}
+            readOnly={readOnly}
+          />
+          <AiMetadataSection bigIdea={bigIdea} />
+        </Accordion>
+        {onRegenerate || onExport ? (
+          <div className={cn("flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-xs sm:flex-row sm:items-center")}>
           {onRegenerate && !readOnly ? (
             <MainButton
               type="button"
               variant="ghost"
               isDisabled={!planId || isRegenerating}
               onClick={onRegenerate}
-              className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
+              className={cn("min-h-10 w-full rounded-md text-xs font-medium text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground sm:min-h-0 sm:w-auto")}
             >
               {isRegenerating ? (
-                <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                <span className={cn("inline-block w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin")} />
               ) : (
                 <Icon name="RefreshCw" size={12} />
               )}
@@ -984,16 +1052,16 @@ export function BigIdeaBlueprintCard({
           ) : null}
           {onExport ? (
             <>
-              <div className="hidden flex-1 sm:block" />
+              <div className={cn("hidden flex-1 sm:block")} />
               <MainButton
                 type="button"
                 variant="ghost"
                 isDisabled={isExporting}
                 onClick={() => onExport("pdf")}
-                className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
+                className={cn("min-h-10 w-full rounded-md text-xs font-medium text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground sm:min-h-0 sm:w-auto")}
               >
                 {isExporting ? (
-                  <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                  <span className={cn("inline-block w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin")} />
                 ) : (
                   <Icon name="Download" size={12} />
                 )}
@@ -1004,7 +1072,7 @@ export function BigIdeaBlueprintCard({
                 variant="ghost"
                 isDisabled={isExporting}
                 onClick={() => onExport("docx")}
-                className="min-h-10 w-full rounded-md text-xs font-medium text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink sm:min-h-0 sm:w-auto"
+                className={cn("min-h-10 w-full rounded-md text-xs font-medium text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground sm:min-h-0 sm:w-auto")}
                 icon={<Icon name="FileText" size={12} />}
                 isLeftIconVisible
               >
@@ -1012,8 +1080,8 @@ export function BigIdeaBlueprintCard({
               </MainButton>
             </>
           ) : null}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -1097,20 +1165,20 @@ export function BigIdeaSection({
 
   if (isLoading) {
     return (
-      <div className="h-10 flex items-center">
-        <span className="text-xs text-ink-4">Loading…</span>
+      <div className={cn("h-10 flex items-center")}>
+        <span className={cn("text-xs text-foreground-muted")}>Loading…</span>
       </div>
     );
   }
 
   if (isGenerating) {
     return (
-      <div className="mt-4 rounded-xl border border-rule bg-eo-card px-4 py-7 text-center sm:px-6 sm:py-8">
-        <div className="inline-flex items-center gap-2 text-ink-4 text-sm">
-          <span className="inline-block w-3.5 h-3.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+      <div className={cn("mt-4 rounded-2xl bg-surface px-5 py-8 text-center shadow-xs sm:px-8 sm:py-10")}>
+        <div className={cn("inline-flex items-center gap-2 text-foreground-muted text-sm")}>
+          <span className={cn("inline-block w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin")} />
           Crafting your Big Idea…
         </div>
-        <p className="text-xs text-ink-5 mt-2 m-0">
+        <p className={cn("text-xs text-foreground-muted mt-2 m-0")}>
           The strategy engine is analysing your brief. This takes 15–45 seconds.
         </p>
       </div>
@@ -1128,66 +1196,55 @@ export function BigIdeaSection({
     const blocked = readOnly || !understandingConfirmed || !hasObjectives;
 
     return (
-      <div className="mt-4 flex flex-col gap-3">
-        <div
-          className={`rounded-lg border px-7 py-8 text-center ${
-            blocked || hasStaleBlueprintAttempt
-              ? "border-warn bg-warn-tint"
-              : "border-rule bg-card"
-          }`}
+      <Empty className={cn("mt-4 rounded-2xl bg-surface shadow-xs")}>
+        <EmptyMedia
+          className={cn(hasStaleBlueprintAttempt ? "text-warning" : "text-primary")}
+          variant="icon"
         >
-          <div
-            className={`mx-auto mb-3.5 grid size-11 shrink-0 place-items-center rounded-full ${
-              hasStaleBlueprintAttempt
-                ? "bg-card text-warn"
-                : "bg-accent-tint text-accent"
-            }`}
-          >
-            <Icon
-              name={hasStaleBlueprintAttempt ? "AlertTriangle" : "LucideSparkles"}
-              size={20}
-            />
-          </div>
-          <h2 className="text-xl font-semibold text-ink">
+          <Icon
+            name={hasStaleBlueprintAttempt ? "AlertTriangle" : "LucideSparkles"}
+            size={20}
+          />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>
             {hasStaleBlueprintAttempt
               ? "Generation incomplete — regenerate to try again"
               : "Generate the Big Idea"}
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-4">
+          </EmptyTitle>
+          <EmptyDescription>
             {hasStaleBlueprintAttempt
               ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
               : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."}
-          </p>
-          <div className="mt-5 flex items-center justify-center gap-3">
-            <MainButton
-              className="w-full justify-center sm:w-auto"
-              type="button"
-              variant="primary"
-              size="sm"
-              icon={<Icon name="LucideSparkles" size={14} />}
-              isLeftIconVisible
-              isDisabled={!planId || blocked}
-              onClick={handleGenerate}
-            >
-              {hasStaleBlueprintAttempt
-                ? "Regenerate"
-                : "Generate the Big Idea"}
-            </MainButton>
-          </div>
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <MainButton
+            className={cn("w-full justify-center sm:w-auto")}
+            type="button"
+            variant="primary"
+            size="sm"
+            icon={<Icon name="LucideSparkles" size={14} />}
+            isLeftIconVisible
+            isDisabled={!planId || blocked}
+            onClick={handleGenerate}
+          >
+            {hasStaleBlueprintAttempt ? "Regenerate" : "Generate the Big Idea"}
+          </MainButton>
           {conceptLocked ? (
-            <p className="mt-3.5 text-xs text-warn">
+            <p className={cn("m-0 text-xs text-foreground-muted")}>
               Concept is approved and locked. Reopen Concept Approval before
               changing the Big Idea.
             </p>
           ) : !canEditConcept ? (
-            <p className="mt-3.5 text-xs text-warn">
+            <p className={cn("m-0 text-xs text-foreground-muted")}>
               You have read-only access to the Big Idea. Concept governance must make changes.
             </p>
           ) : !understandingConfirmed ? (
-            <p className="mt-3.5 text-xs text-warn">
+            <p className={cn("m-0 text-xs text-foreground-muted")}>
               Needs the Brief Understanding confirmed first —{" "}
               <Link
-                className="underline"
+                className={cn("font-medium text-link underline underline-offset-4")}
                 href={`/events/${eventId}/concept/brief#brief-understanding`}
               >
                 review it here
@@ -1195,10 +1252,10 @@ export function BigIdeaSection({
               .
             </p>
           ) : !hasObjectives ? (
-            <p className="mt-3.5 text-xs text-warn">
+            <p className={cn("m-0 text-xs text-foreground-muted")}>
               Add at least one planning objective first —{" "}
               <Link
-                className="underline"
+                className={cn("font-medium text-link underline underline-offset-4")}
                 href={`/events/${eventId}/concept/big-idea#objectives`}
               >
                 add one now
@@ -1206,17 +1263,11 @@ export function BigIdeaSection({
               .
             </p>
           ) : null}
-        </div>
-      </div>
+        </EmptyContent>
+      </Empty>
     );
   }
 
-  /*
-   * The blueprint's own actions — regenerate, export, and the client approval
-   * CTA — collected so the page can host them in its header. They were
-   * previously stranded at the foot of a long document, which meant scrolling
-   * past every section to reach the primary action of the view.
-   */
   /*
    * The blueprint's actions, sat above the document rather than at its foot.
    * Regenerate and the approval CTA stay visible because they are the two
@@ -1240,7 +1291,7 @@ export function BigIdeaSection({
         planId={planId}
         readOnly={readOnly}
       />
-      <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+      <span className={cn("flex flex-wrap items-center gap-2 sm:ml-auto")}>
       {!readOnly ? (
         <MainButton
           isDisabled={isGenerating}
@@ -1261,7 +1312,7 @@ export function BigIdeaSection({
         <DropdownMenuTrigger asChild>
           <MainButton
             ariaLabel="Download"
-            className="size-9"
+            className={cn("size-9")}
             isDisabled={exportMutation.isPending}
             size="icon"
             title="Download"
@@ -1289,7 +1340,7 @@ export function BigIdeaSection({
   if (actionsOnly) return documentActions;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3")}>
       {/*
         Actions live in the blueprint's own header bar rather than a free
         floating row between cards — a toolbar belongs on the surface it acts
@@ -1307,6 +1358,7 @@ export function BigIdeaSection({
 
 // ---- full-screen blueprint modal ----
 
+/** Opens the complete dossier from compact contexts without duplicating data. */
 function BigIdeaModal({
   open,
   onOpenChange,
@@ -1346,12 +1398,12 @@ function BigIdeaModal({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className={cn("fixed inset-0 z-50")}>
       {/* blur backdrop — purely visual */}
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-md pointer-events-none" />
+      <div className={cn("absolute inset-0 bg-overlay/20 backdrop-blur-md pointer-events-none")} />
       {/* click-to-close layer + panel centering */}
       <div
-        className="absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:p-6 lg:p-10"
+        className={cn("absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:p-6 lg:p-10")}
         onClick={() => onOpenChange(false)}
       >
         {/* panel — scrolls natively; no Radix scroll-lock interference */}
@@ -1359,23 +1411,23 @@ function BigIdeaModal({
           role="dialog"
           aria-modal="true"
           aria-label="Big Idea"
-          className="hide-scrollbar relative max-h-full w-full overflow-y-auto rounded-2xl border border-rule bg-paper pb-6 sm:max-w-4xl sm:pb-8"
+          className={cn("hide-scrollbar relative max-h-full w-full overflow-y-auto rounded-2xl border border-border bg-surface pb-6 sm:max-w-4xl sm:pb-8")}
           onClick={(e) => e.stopPropagation()}
         >
           {/* sticky header — sticks inside the panel's own scroll container */}
-          <div className="sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-rule bg-paper px-4 py-3 sm:gap-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
+          <div className={cn("sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-border bg-surface px-4 py-3 sm:gap-3 sm:rounded-t-2xl sm:px-6 sm:py-4")}>
             <Icon
               name="LucideSparkles"
               size={14}
-              className="text-accent shrink-0"
+              className={cn("text-primary shrink-0")}
             />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+            <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold text-foreground")}>
               The Big Idea
             </span>
-            <div className="hidden sm:block">
+            <div className={cn("hidden sm:block")}>
               <StatusBadge status={bigIdea.status} />
             </div>
-            <div className="flex items-center gap-2">
+            <div className={cn("flex items-center gap-2")}>
               <MainButton
                 type="button"
                 variant="ghost"
@@ -1384,13 +1436,13 @@ function BigIdeaModal({
                 ariaLabel="Close"
                 icon={<Icon name="X" size={15} />}
                 onClick={() => onOpenChange(false)}
-                className="rounded-md p-1.5 text-ink-4 shadow-none hover:bg-paper-3 hover:text-ink"
+                className={cn("rounded-md p-1.5 text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground")}
               />
             </div>
           </div>
 
           <BigIdeaBlueprintCard
-            className="mt-0 rounded-none border-x-0 border-t-0 sm:mx-5 sm:mt-5 sm:rounded-xl sm:border"
+            className={cn("mt-0 rounded-none border-x-0 border-t-0 sm:mx-5 sm:mt-5 sm:rounded-xl sm:border")}
             bigIdea={bigIdea}
             planId={planId}
             readOnly={readOnly}
@@ -1399,7 +1451,7 @@ function BigIdeaModal({
             onExport={onExport}
             isExporting={isExporting}
           />
-          <div className="px-4 pt-4 sm:px-5">
+          <div className={cn("px-4 pt-4 sm:px-5")}>
             <BigIdeaReviewPanel
               planId={planId}
               bigIdeaStatus={bigIdea.status}
@@ -1418,6 +1470,10 @@ function BigIdeaModal({
 
 // ---- sidebar entry card ----
 
+/**
+ * Provides the compact legacy/sidebar entry point while reusing the canonical
+ * blueprint, generation prerequisites, review journey, and export behavior.
+ */
 export function BigIdeaSidebarCard() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -1475,12 +1531,12 @@ export function BigIdeaSidebarCard() {
 
   return (
     <>
-      <div className="bg-inverse-surface border border-inverse-muted/20 rounded-lg overflow-hidden">
+      <div className={cn("bg-inverse-surface border border-inverse-muted/20 rounded-lg overflow-hidden")}>
         {/* header row */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-inverse-muted/20">
-          <div className="flex items-center gap-2">
-            <Icon name="LucideSparkles" size={13} className="text-accent" />
-            <span className="text-xs font-semibold text-inverse-ink tracking-wider">
+        <div className={cn("flex items-center justify-between px-4 py-3 border-b border-inverse-muted/20")}>
+          <div className={cn("flex items-center gap-2")}>
+            <Icon name="LucideSparkles" size={13} className={cn("text-primary")} />
+            <span className={cn("text-xs font-semibold text-inverse-foreground tracking-wider")}>
               The Big Idea
             </span>
           </div>
@@ -1491,35 +1547,35 @@ export function BigIdeaSidebarCard() {
 
         {/* body */}
         {isLoading ? (
-          <div className="px-4 py-3 text-xs text-inverse-muted">Loading…</div>
+          <div className={cn("px-4 py-3 text-xs text-inverse-muted")}>Loading…</div>
         ) : isGenerating ? (
-          <div className="px-4 py-3 flex items-center gap-2 text-xs text-inverse-muted">
-            <span className="inline-block w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+          <div className={cn("px-4 py-3 flex items-center gap-2 text-xs text-inverse-muted")}>
+            <span className={cn("inline-block w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin")} />
             Generating…
           </div>
         ) : bigIdea && hasBlueprintContent ? (
-          <div className="px-4 py-3.5">
-            <p className="text-sm leading-snug text-inverse-ink mb-3 line-clamp-3">
+          <div className={cn("px-4 py-3.5")}>
+            <p className={cn("text-sm leading-snug text-inverse-foreground mb-3 line-clamp-3")}>
               {bigIdea.bigIdea}
             </p>
             <MainButton
               type="button"
               onClick={() => setModalOpen(true)}
-              className="w-full justify-center rounded-md bg-accent py-1.5 text-xs font-medium text-white shadow-none hover:bg-accent/85"
+              className={cn("w-full justify-center rounded-md bg-primary py-1.5 text-xs font-medium text-primary-foreground shadow-none hover:bg-primary-hover")}
             >
               View Big Idea
             </MainButton>
           </div>
         ) : (
-          <div className="px-4 py-3.5">
-            <p className="text-xs text-inverse-muted leading-normal mb-3">
+          <div className={cn("px-4 py-3.5")}>
+            <p className={cn("text-xs text-inverse-muted leading-normal mb-3")}>
               Generate the strategic concept for this event.
             </p>
             <MainButton
               type="button"
               variant="primary"
               size="sm"
-              className="w-full justify-center"
+              className={cn("w-full justify-center")}
               icon={<Icon name="LucideSparkles" size={13} />}
               isLeftIconVisible
               isDisabled={
@@ -1530,15 +1586,15 @@ export function BigIdeaSidebarCard() {
               Generate Big Idea
             </MainButton>
             {conceptLocked ? (
-              <p className="text-xs text-inverse-muted mt-2 m-0">
+              <p className={cn("text-xs text-inverse-muted mt-2 m-0")}>
                 Concept is approved and locked.
               </p>
             ) : !understandingConfirmed ? (
-              <p className="text-xs text-inverse-muted mt-2 m-0">
+              <p className={cn("text-xs text-inverse-muted mt-2 m-0")}>
                 Confirm the Brief Understanding first.
               </p>
             ) : !hasObjectives ? (
-              <p className="text-xs text-inverse-muted mt-2 m-0">
+              <p className={cn("text-xs text-inverse-muted mt-2 m-0")}>
                 Add a planning objective first.
               </p>
             ) : null}

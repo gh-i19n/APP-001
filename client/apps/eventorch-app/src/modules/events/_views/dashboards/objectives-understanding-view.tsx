@@ -56,7 +56,7 @@ function ObjectiveBlock({
 }) {
   return (
     <div className={cn(className)}>
-      <p className='mb-2 text-xs font-medium text-ink-4'>
+      <p className='mb-2 text-xs font-medium text-foreground-muted'>
         {label}
       </p>
       {children}
@@ -78,7 +78,7 @@ export function ObjectivesUnderstandingView({
   objectives,
 }: ObjectivesUnderstandingViewProperties) {
   if (!objectives || !hasValue(objectives)) {
-    return <p className='text-sm text-ink-4'>Not captured in the brief.</p>
+    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
   }
 
   const primary = narrative(objectives[PRIMARY_KEY])
@@ -94,11 +94,11 @@ export function ObjectivesUnderstandingView({
 
   return (
     <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-col gap-1 border-b border-rule px-5 py-4'>
-        <p className='m-0 text-xs font-medium text-ink-4'>
+      <CardHeader className='flex! flex-col gap-1 border-b border-border px-5 py-4'>
+        <p className='m-0 text-xs font-medium text-foreground-muted'>
           Primary objective
         </p>
-        <p className='m-0 text-sm leading-relaxed text-ink'>
+        <p className='m-0 text-sm leading-relaxed text-foreground'>
           {primary ?? 'Not captured in the brief.'}
         </p>
       </CardHeader>
@@ -108,9 +108,9 @@ export function ObjectivesUnderstandingView({
           <ObjectiveBlock label='Supporting objectives'>
             <ul className='m-0 space-y-2 p-0'>
               {secondary.map((objective) => (
-                <li className='flex gap-2.5 text-sm text-ink' key={objective}>
+                <li className='flex gap-2.5 text-sm text-foreground' key={objective}>
                   <Icon
-                    className='mt-1 shrink-0 text-ink-5'
+                    className='mt-1 shrink-0 text-foreground-muted'
                     name='ChevronRight'
                     provider='lucide'
                     size={12}
@@ -142,10 +142,10 @@ export function ObjectivesUnderstandingView({
                   key={kpi}
                   role='listitem'
                 >
-                  <span className='shrink-0 text-xs font-medium tabular-nums text-accent'>
+                  <span className='shrink-0 text-xs font-medium tabular-nums text-primary'>
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <span className='text-sm leading-relaxed text-ink'>
+                  <span className='text-sm leading-relaxed text-foreground'>
                     {kpi}
                   </span>
                 </Card>
@@ -156,7 +156,7 @@ export function ObjectivesUnderstandingView({
 
         {success ? (
           <ObjectiveBlock label='Success criteria'>
-            <p className='m-0 text-sm leading-relaxed text-ink'>{success}</p>
+            <p className='m-0 text-sm leading-relaxed text-foreground'>{success}</p>
           </ObjectiveBlock>
         ) : null}
 

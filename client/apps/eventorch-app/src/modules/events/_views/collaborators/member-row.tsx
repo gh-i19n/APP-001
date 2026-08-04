@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +24,8 @@ const ORG_ROLE_LABELS: Record<string, string> = {
 };
 
 const ORG_ROLE_BADGE_CLASS: Record<string, string> = {
-  ORG_ADMIN: "bg-accent-tint border border-transparent text-accent-ink",
-  ORG_MEMBER: "bg-paper-2 border border-rule text-ink-4",
+  ORG_ADMIN: "bg-primary-subtle border border-transparent text-primary",
+  ORG_MEMBER: "bg-surface-subtle border border-border text-foreground-muted",
 };
 
 export function MemberRow({
@@ -44,18 +46,18 @@ export function MemberRow({
   const initials = formatInitials(`${member.firstName} ${member.lastName}`);
 
   return (
-    <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4">
-      <span className="grid place-items-center w-9 h-9 rounded-full bg-accent-tint border border-rule text-accent-ink text-sm font-semibold shrink-0">
+    <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:px-4">
+      <span className="grid place-items-center w-9 h-9 rounded-full bg-primary-subtle border border-border text-primary text-sm font-semibold shrink-0">
         {initials}
       </span>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-ink truncate">
+        <div className="text-sm font-medium text-foreground truncate">
           {member.firstName} {member.lastName}
         </div>
-        <div className="text-xs text-ink-4 truncate">{member.email}</div>
+        <div className="text-xs text-foreground-muted truncate">{member.email}</div>
       </div>
       <span
-        className={`inline-flex items-center h-5 px-2 rounded-full text-xs font-medium shrink-0 ${ORG_ROLE_BADGE_CLASS[member.role] ?? "bg-paper-2 border border-rule text-ink-4"}`}
+        className={cn("inline-flex items-center h-5 px-2 rounded-full text-xs font-medium shrink-0", ORG_ROLE_BADGE_CLASS[member.role] ?? "bg-surface-subtle border border-border text-foreground-muted")}
       >
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>
@@ -65,7 +67,7 @@ export function MemberRow({
             <button
               type="button"
               aria-label="Member actions"
-              className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
@@ -93,7 +95,7 @@ export function MemberRow({
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
+              className="text-danger focus:text-danger"
               disabled={remove.isPending || isAdmin}
               onClick={() => {
                 if (!isAdmin) remove.mutate(member.id);

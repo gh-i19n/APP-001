@@ -78,10 +78,8 @@ export function useCreateProcurementRfpMutation(eventId?: string) {
 /** Adds a provider-directory company to an RFP shortlist. */
 export function useShortlistRfpVendorMutation(eventId?: string) {
   return useServiceMutation(
-    (
-      service,
-      input: { readonly rfpId: string; readonly providerId: string },
-    ) => service.shortlistRfpVendor(eventId!, input.rfpId, input.providerId),
+    (service, input: { readonly rfpId: string; readonly providerId: string }) =>
+      service.shortlistRfpVendor(eventId!, input.rfpId, input.providerId),
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
@@ -131,10 +129,8 @@ export function useRecordRfpProposalMutation(eventId?: string) {
 /** Marks one vendor proposal as the planner's recommendation. */
 export function useRecommendRfpProposalMutation(eventId?: string) {
   return useServiceMutation(
-    (
-      service,
-      input: { readonly rfpId: string; readonly proposalId: string },
-    ) => service.recommendRfpProposal(eventId!, input.rfpId, input.proposalId),
+    (service, input: { readonly rfpId: string; readonly proposalId: string }) =>
+      service.recommendRfpProposal(eventId!, input.rfpId, input.proposalId),
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
@@ -145,16 +141,16 @@ export function useRecommendRfpProposalMutation(eventId?: string) {
 /** Awards the recommended proposal and refreshes procurement and package views. */
 export function useAwardRfpProposalMutation(eventId?: string) {
   return useServiceMutation(
-    (
-      service,
-      input: { readonly rfpId: string; readonly proposalId: string },
-    ) => service.awardRfpProposal(eventId!, input.rfpId, input.proposalId),
+    (service, input: { readonly rfpId: string; readonly proposalId: string }) =>
+      service.awardRfpProposal(eventId!, input.rfpId, input.proposalId),
     {
       invalidateQueries: () =>
         eventId
           ? [
               queryKeyRegistry.planning.procurement(eventId),
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
             ]
           : [],
     },
@@ -192,6 +188,25 @@ export function useSaveCommercialGuardrailMutation(eventId?: string) {
 export function useConfirmCommercialGuardrailMutation(eventId?: string) {
   return useServiceMutation(
     (service) => service.confirmCommercialGuardrail(eventId!),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
+              queryKeyRegistry.planning.commercialGuardrail(eventId),
+              queryKeyRegistry.events.stageReadiness(eventId, "CONCEPT"),
+            ]
+          : [],
+    },
+  );
+}
+
+/** Reopens confirmed spending authority for a deliberate Concept amendment. */
+export function useReopenCommercialGuardrailMutation(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.reopenCommercialGuardrail(eventId!),
     {
       invalidateQueries: () =>
         eventId
@@ -274,7 +289,9 @@ export function useAssignDeliveryPackageMutation(eventId?: string) {
       invalidateQueries: () =>
         eventId
           ? [
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
               queryKeyRegistry.collaboration.activity(eventId),
             ]
           : [],
@@ -301,7 +318,9 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
       invalidateQueries: () =>
         eventId
           ? [
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
               queryKeyRegistry.collaboration.activity(eventId),
             ]
           : [],
@@ -318,13 +337,14 @@ export function useCancelDeliveryPackageMutation(eventId?: string) {
         readonly packageId: string;
         readonly reason: string;
       },
-    ) =>
-      service.cancelDeliveryPackage(eventId!, input.packageId, input.reason),
+    ) => service.cancelDeliveryPackage(eventId!, input.packageId, input.reason),
     {
       invalidateQueries: () =>
         eventId
           ? [
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
               queryKeyRegistry.collaboration.activity(eventId),
             ]
           : [],
@@ -1341,18 +1361,44 @@ export function useResolvePlanningIssueMutation(
 }
 
 /** Creates the mutation used by governance reviewers to approve an answer. */
-export function useApprovePlanningIssueMutation(eventId?: string, planId?: string) {
+export function useApprovePlanningIssueMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
-    (service, input: { readonly issueId: string }) => service.approvePlanningIssueAnswer({ eventId: eventId!, issueId: input.issueId }),
-    { invalidateQueries: () => [eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null, planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null].filter((key): key is NonNullable<typeof key> => key !== null) },
+    (service, input: { readonly issueId: string }) =>
+      service.approvePlanningIssueAnswer({
+        eventId: eventId!,
+        issueId: input.issueId,
+      }),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
   );
 }
 
 /** Creates the mutation used by governance reviewers to reject an answer. */
-export function useRejectPlanningIssueMutation(eventId?: string, planId?: string) {
+export function useRejectPlanningIssueMutation(
+  eventId?: string,
+  planId?: string,
+) {
   return useServiceMutation(
-    (service, input: { readonly issueId: string }) => service.rejectPlanningIssueAnswer({ eventId: eventId!, issueId: input.issueId }),
-    { invalidateQueries: () => [eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null, planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null].filter((key): key is NonNullable<typeof key> => key !== null) },
+    (service, input: { readonly issueId: string }) =>
+      service.rejectPlanningIssueAnswer({
+        eventId: eventId!,
+        issueId: input.issueId,
+      }),
+    {
+      invalidateQueries: () =>
+        [
+          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
   );
 }
 

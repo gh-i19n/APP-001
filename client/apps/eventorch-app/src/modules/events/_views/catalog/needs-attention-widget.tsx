@@ -1,59 +1,67 @@
-'use client'
+"use client";
 
-import { Badge } from '@eventorch/ui/components/badge'
-import { Icon } from '@eventorch/ui/lib/icons/icon'
-import Link from 'next/link'
-import { useUnassignedIssuesAcrossOrg } from '../../hooks/use-collaboration'
-import type { OrgPlanningIssueDto } from '../../types/collaboration'
-import type { EventApiListItem } from '../../types/orchestration'
+import { cn } from "@eventorch/ui/lib/utils";
+import { Badge } from "@eventorch/ui/components/badge";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@eventorch/ui/components/empty";
+import Link from "next/link";
+import { useUnassignedIssuesAcrossOrg } from "../../hooks/use-collaboration";
+import type { OrgPlanningIssueDto } from "../../types/collaboration";
+import type { EventApiListItem } from "../../types/orchestration";
 import {
   EVENT_LIFECYCLE_NAVIGATION,
   deriveCurrentStage,
   resolveStageStates,
   stageEntryHref,
   stageStatusFor,
-} from '../../lib/event-navigation'
+} from "../../lib/event-navigation";
 
 interface EventSignal {
-  readonly label: string
-  readonly href: string
+  readonly label: string;
+  readonly href: string;
   /** Higher wins when picking the row's single click-through destination. */
-  readonly priority: number
-  readonly critical: boolean
+  readonly priority: number;
+  readonly critical: boolean;
 }
 
 interface EventAttention {
-  readonly eventId: string
-  readonly eventName: string
-  readonly signals: readonly EventSignal[]
+  readonly eventId: string;
+  readonly eventName: string;
+  readonly signals: readonly EventSignal[];
 }
 
 /** Raw per-event tallies, kept as numbers/refs rather than formatted strings so nothing has to be re-parsed later. */
 interface EventAccumulator {
-  readonly eventId: string
-  readonly eventName: string
-  readonly routeEventId: string
-  readonly gateSignals: EventSignal[]
-  blockedServices: number
-  unresolvedConflicts: number
-  conflictHasHighSeverity: boolean
-  dateRiskSignal: EventSignal | null
+  readonly eventId: string;
+  readonly eventName: string;
+  readonly routeEventId: string;
+  readonly gateSignals: EventSignal[];
+  blockedServices: number;
+  unresolvedConflicts: number;
+  conflictHasHighSeverity: boolean;
+  dateRiskSignal: EventSignal | null;
 }
 
 /** Days out at which an approaching event with an unready plan starts surfacing here. */
-const DATE_RISK_WINDOW_DAYS = 14
+const DATE_RISK_WINDOW_DAYS = 14;
 
 function daysUntil(dateString: string): number {
-  const msPerDay = 1000 * 60 * 60 * 24
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(dateString)
-  target.setHours(0, 0, 0, 0)
-  return Math.round((target.getTime() - today.getTime()) / msPerDay)
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(dateString);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / msPerDay);
 }
 
 function eventDisplayName(name: string | null): string {
-  return name && name !== 'Drafting event…' ? name : 'Untitled event'
+  return name && name !== "Drafting event…" ? name : "Untitled event";
 }
 
 function getOrCreate(
@@ -62,8 +70,8 @@ function getOrCreate(
   eventName: string,
   routeEventId: string,
 ): EventAccumulator {
-  const existing = byEvent.get(eventId)
-  if (existing) return existing
+  const existing = byEvent.get(eventId);
+  if (existing) return existing;
   const created: EventAccumulator = {
     eventId,
     eventName,
@@ -73,9 +81,9 @@ function getOrCreate(
     unresolvedConflicts: 0,
     conflictHasHighSeverity: false,
     dateRiskSignal: null,
-  }
-  byEvent.set(eventId, created)
-  return created
+  };
+  byEvent.set(eventId, created);
+  return created;
 }
 
 /**
@@ -89,18 +97,18 @@ function buildEventAttention(
   items: readonly EventApiListItem[],
   unassignedIssues: readonly OrgPlanningIssueDto[],
 ): EventAttention[] {
-  const byEvent = new Map<string, EventAccumulator>()
+  const byEvent = new Map<string, EventAccumulator>();
 
   for (const item of items) {
-    if (item.status === 'COMPLETED' || item.status === 'CANCELLED') continue
+    if (item.status === "COMPLETED" || item.status === "CANCELLED") continue;
 
-    const eventName = eventDisplayName(item.name)
-    const routeEventId = item.slug ?? item.id
-    const states = resolveStageStates(item.stageStates, item.status)
-    const acc = getOrCreate(byEvent, item.id, eventName, routeEventId)
+    const eventName = eventDisplayName(item.name);
+    const routeEventId = item.slug ?? item.id;
+    const states = resolveStageStates(item.stageStates, item.status);
+    const acc = getOrCreate(byEvent, item.id, eventName, routeEventId);
 
     for (const stage of EVENT_LIFECYCLE_NAVIGATION) {
-      if (stageStatusFor(states, stage.id) !== 'READY_FOR_GATE') continue
+      if (stageStatusFor(states, stage.id) !== "READY_FOR_GATE") continue;
       acc.gateSignals.push({
         label: `${stage.label} ready for its gate`,
         href:
@@ -108,136 +116,143 @@ function buildEventAttention(
           `/events/${routeEventId}/overview`,
         priority: 3,
         critical: true,
-      })
+      });
     }
 
-    acc.blockedServices += item.blockedServices
+    acc.blockedServices += item.blockedServices;
 
     if (item.startDate) {
-      const days = daysUntil(item.startDate)
-      const currentStage = deriveCurrentStage(states)
+      const days = daysUntil(item.startDate);
+      const currentStage = deriveCurrentStage(states);
       const planNotReady =
-        currentStage !== 'culmination' && currentStage !== 'closeout'
+        currentStage !== "culmination" && currentStage !== "closeout";
       if (days >= 0 && days <= DATE_RISK_WINDOW_DAYS && planNotReady) {
         acc.dateRiskSignal = {
           label:
             days === 0
               ? "starts today, plan isn't finished"
-              : `starts in ${days} day${days === 1 ? '' : 's'}, plan isn't finished`,
+              : `starts in ${days} day${days === 1 ? "" : "s"}, plan isn't finished`,
           href:
             stageEntryHref(currentStage, routeEventId) ??
             `/events/${routeEventId}/overview`,
           priority: 0,
           critical: false,
-        }
+        };
       }
     }
   }
 
   for (const issue of unassignedIssues) {
-    const eventName = eventDisplayName(issue.eventName)
-    const routeEventId = issue.eventSlug ?? issue.eventId
-    const acc = getOrCreate(byEvent, issue.eventId, eventName, routeEventId)
-    acc.unresolvedConflicts += 1
-    if (issue.severity === 'HIGH' || issue.severity === 'CRITICAL') {
-      acc.conflictHasHighSeverity = true
+    const eventName = eventDisplayName(issue.eventName);
+    const routeEventId = issue.eventSlug ?? issue.eventId;
+    const acc = getOrCreate(byEvent, issue.eventId, eventName, routeEventId);
+    acc.unresolvedConflicts += 1;
+    if (issue.severity === "HIGH" || issue.severity === "CRITICAL") {
+      acc.conflictHasHighSeverity = true;
     }
   }
 
   return [...byEvent.values()]
     .map((acc): EventAttention => {
-      const signals: EventSignal[] = [...acc.gateSignals]
+      const signals: EventSignal[] = [...acc.gateSignals];
 
       if (acc.blockedServices > 0) {
         signals.push({
-          label: `${acc.blockedServices} blocked service${acc.blockedServices === 1 ? '' : 's'}`,
+          label: `${acc.blockedServices} blocked service${acc.blockedServices === 1 ? "" : "s"}`,
           href: `/events/${acc.routeEventId}/coordination/services`,
           priority: 1,
           critical: true,
-        })
+        });
       }
 
       if (acc.unresolvedConflicts > 0) {
         signals.push({
-          label: `${acc.unresolvedConflicts} unresolved conflict${acc.unresolvedConflicts === 1 ? '' : 's'}`,
+          label: `${acc.unresolvedConflicts} unresolved conflict${acc.unresolvedConflicts === 1 ? "" : "s"}`,
           href: `/events/${acc.routeEventId}/concept/open-questions`,
           priority: 2,
           critical: acc.conflictHasHighSeverity,
-        })
+        });
       }
 
-      if (acc.dateRiskSignal) signals.push(acc.dateRiskSignal)
+      if (acc.dateRiskSignal) signals.push(acc.dateRiskSignal);
 
-      return { eventId: acc.eventId, eventName: acc.eventName, signals }
+      return { eventId: acc.eventId, eventName: acc.eventName, signals };
     })
-    .filter((event) => event.signals.length > 0)
+    .filter((event) => event.signals.length > 0);
 }
 
 function EventAttentionRow({ event }: { readonly event: EventAttention }) {
-  const primary = [...event.signals].sort((a, b) => b.priority - a.priority)[0]!
-  const critical = event.signals.some((s) => s.critical)
+  const primary = [...event.signals].sort(
+    (a, b) => b.priority - a.priority,
+  )[0]!;
+  const critical = event.signals.some((s) => s.critical);
 
   return (
     <li>
       <Link
-        className='flex items-start gap-3 shadow rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:bg-paper-2'
+        className="flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle"
         href={primary.href}
       >
         <span
           aria-hidden
-          className={`mt-1.5 size-2 shrink-0 rounded-full ${critical ? 'bg-risk' : 'bg-warn'}`}
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            critical ? "bg-danger" : "bg-warning",
+          )}
         />
-        <span className='min-w-0 flex-1'>
-          <span className='flex flex-wrap items-center gap-2'>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
             <Badge
-              className='px-2 py-0.5'
-              variant={critical ? 'dangerOutline' : 'warningOutline'}
+              className="px-2 py-0.5"
+              variant={critical ? "dangerOutline" : "warningOutline"}
             >
               {event.eventName}
             </Badge>
           </span>
-          <span className='mt-1.5 block text-sm font-semibold text-ink'>
-            {event.signals.map((s) => s.label).join(' · ')}
+          <span className="mt-1.5 block text-sm font-semibold text-foreground">
+            {event.signals.map((s) => s.label).join(" · ")}
           </span>
         </span>
         <Icon
-          className='mt-1 shrink-0 text-ink-5'
-          name='ChevronRight'
+          className="mt-1 shrink-0 text-foreground-muted"
+          name="ChevronRight"
           size={14}
         />
       </Link>
     </li>
-  )
+  );
 }
 
+/** Surfaces portfolio risks as actionable event-level signals, with a calm all-clear state. */
 export function NeedsAttentionWidget({
   items,
 }: {
-  readonly items: readonly EventApiListItem[]
+  readonly items: readonly EventApiListItem[];
 }) {
-  const unassignedIssues = useUnassignedIssuesAcrossOrg()
-  const events = buildEventAttention(items, unassignedIssues.data ?? [])
+  const unassignedIssues = useUnassignedIssuesAcrossOrg();
+  const events = buildEventAttention(items, unassignedIssues.data ?? []);
 
   if (events.length === 0) {
     return (
-      <div className='rounded-xl border border-rule bg-eo-card p-8 text-center'>
-        <Icon className='mx-auto text-ok' name='Check' size={22} />
-        <p className='m-0 mt-3 text-sm font-semibold text-ink'>
-          Nothing needs attention
-        </p>
-        <p className='m-0 mt-1 text-sm text-ink-4'>
-          No stalled gates, blocked services, unresolved conflicts, or
-          approaching dates with unfinished plans.
-        </p>
-      </div>
-    )
+      <Empty className="min-h-48 bg-surface p-6 shadow-xs">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Icon className="text-success" name="Check" />
+          </EmptyMedia>
+          <EmptyTitle>Portfolio is on track</EmptyTitle>
+          <EmptyDescription>
+            No stalled gates, blocked services, or unresolved conflicts.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
 
   return (
-    <ul className='m-0 grid list-none gap-2.5 p-0'>
+    <ul className="m-0 grid list-none gap-2.5 p-0">
       {events.map((event) => (
         <EventAttentionRow event={event} key={event.eventId} />
       ))}
     </ul>
-  )
+  );
 }

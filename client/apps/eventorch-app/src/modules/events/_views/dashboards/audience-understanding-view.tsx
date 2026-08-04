@@ -62,7 +62,7 @@ export function AudienceUnderstandingView({
   audience,
 }: AudienceUnderstandingViewProperties) {
   if (!audience) {
-    return <p className="text-sm text-ink-4">Not captured in the brief.</p>;
+    return <p className="text-sm text-foreground-muted">Not captured in the brief.</p>;
   }
 
   const breakdown = audience.breakdown ?? [];
@@ -85,10 +85,10 @@ export function AudienceUnderstandingView({
       <CardContent className="space-y-4 px-5 py-5">
       {audience.audienceProfile ? (
         <div>
-          <p className="mb-1 text-xs font-medium text-ink-4">
+          <p className="mb-1 text-xs font-medium text-foreground-muted">
             Audience profile
           </p>
-          <p className="m-0 text-sm leading-relaxed text-ink">
+          <p className="m-0 text-sm leading-relaxed text-foreground">
             {audience.audienceProfile}
           </p>
         </div>
@@ -104,11 +104,11 @@ export function AudienceUnderstandingView({
       <dl className="grid gap-3 sm:grid-cols-3">
         {summaryItems(audience).map((item) => (
           <Card className="gap-0 px-4 py-3" key={item.label}>
-            <dt className="m-0 text-xs text-ink-4">{item.label}</dt>
+            <dt className="m-0 text-xs text-foreground-muted">{item.label}</dt>
             <dd
               className={cn(
                 "m-0 mt-0.5 font-medium tabular-nums",
-                item.unset ? "text-ink-4" : "text-ink",
+                item.unset ? "text-foreground-muted" : "text-foreground",
               )}
             >
               {item.value}
@@ -119,7 +119,7 @@ export function AudienceUnderstandingView({
 
       <Table
         className="text-sm"
-        containerClassName="rounded-md border border-rule"
+        containerClassName="rounded-md border border-border"
       >
         <TableHeader>
           <TableRow>
@@ -132,7 +132,7 @@ export function AudienceUnderstandingView({
         <TableBody>
           {breakdown.map((item, index) => (
             <TableRow key={`${item.label ?? "segment"}-${index}`}>
-              <TableCell className="whitespace-normal font-medium text-ink">
+              <TableCell className="whitespace-normal font-medium text-foreground">
                 {item.label ?? "Audience segment"}
               </TableCell>
               <TableCell>{formatCount(item.count)}</TableCell>
@@ -147,7 +147,7 @@ export function AudienceUnderstandingView({
                   {modeLabel(item.mode)}
                 </Badge>
               </TableCell>
-              <TableCell className="whitespace-normal text-ink-4">
+              <TableCell className="whitespace-normal text-foreground-muted">
                 {item.planningUses.length > 0
                   ? item.planningUses.join(", ")
                   : "General planning"}
@@ -159,7 +159,7 @@ export function AudienceUnderstandingView({
 
       {audience.audienceSegments.length > 0 ? (
         <div>
-          <p className="mb-2 text-xs font-medium text-ink-4">
+          <p className="mb-2 text-xs font-medium text-foreground-muted">
             Audience segments
           </p>
           <div className="flex flex-wrap gap-2">

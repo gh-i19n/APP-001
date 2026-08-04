@@ -1,9 +1,10 @@
+import { cn } from "@eventorch/ui/lib/utils";
 const PRIORITY_TONE: Record<number, string> = {
-  1: "bg-accent-tint text-accent-ink",
-  2: "bg-accent-tint/70 text-accent-ink",
-  3: "bg-rule text-ink-4",
-  4: "bg-rule text-ink-5",
-  5: "bg-rule/50 text-ink-5",
+  1: "bg-primary-subtle text-primary",
+  2: "bg-primary-subtle/70 text-primary",
+  3: "bg-border text-foreground-muted",
+  4: "bg-border text-foreground-muted",
+  5: "bg-border/50 text-foreground-muted",
 };
 
 interface ConceptApprovalObjective {
@@ -113,45 +114,45 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+      <p className="text-xs font-semibold text-foreground-muted">
         Event concept
       </p>
 
       {(snapshot.eventName || eventLine) && (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3">
           {snapshot.eventName ? (
-            <p className="m-0 font-serif text-lg font-medium text-ink">
+            <p className="m-0 text-lg font-medium text-foreground">
               {snapshot.eventName}
             </p>
           ) : null}
           {eventLine ? (
-            <p className="m-0 mt-1 text-xs text-ink-4">{eventLine}</p>
+            <p className="m-0 mt-1 text-xs text-foreground-muted">{eventLine}</p>
           ) : null}
         </div>
       )}
 
       {hasBigIdea ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 text-xs font-semibold text-foreground-muted">
             Big idea
           </p>
           {snapshot.bigIdeaTheme ? (
-            <p className="m-0 mt-2 text-sm font-medium text-ink">
+            <p className="m-0 mt-2 text-sm font-medium text-foreground">
               {snapshot.bigIdeaTheme}
             </p>
           ) : null}
           {snapshot.bigIdeaTagline ? (
-            <p className="m-0 mt-1 text-sm italic text-ink-3">
+            <p className="m-0 mt-1 text-sm italic text-foreground-muted">
               {snapshot.bigIdeaTagline}
             </p>
           ) : null}
           {snapshot.bigIdeaKeyMessage ? (
-            <p className="m-0 mt-2 text-xs leading-relaxed text-ink-4">
+            <p className="m-0 mt-2 text-xs leading-relaxed text-foreground-muted">
               {snapshot.bigIdeaKeyMessage}
             </p>
           ) : null}
           {!snapshot.bigIdeaTheme && snapshot.businessObjective ? (
-            <p className="m-0 mt-2 text-xs leading-relaxed text-ink-4">
+            <p className="m-0 mt-2 text-xs leading-relaxed text-foreground-muted">
               {snapshot.businessObjective}
             </p>
           ) : null}
@@ -159,23 +160,23 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {hasObjectives ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Planning objectives
           </p>
           <ul className="m-0 list-none space-y-1.5 p-0">
             {snapshot.objectives.map((objective, index) => (
               <li key={index} className="flex items-center gap-2.5">
                 <span
-                  className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-sm text-xs font-mono font-medium ${PRIORITY_TONE[objective.priority] ?? "bg-rule text-ink-5"}`}
+                  className={cn("shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-sm text-xs font-mono font-medium", PRIORITY_TONE[objective.priority] ?? "bg-border text-foreground-muted")}
                 >
                   P{objective.priority}
                 </span>
-                <span className="flex-1 text-xs text-ink-2">
+                <span className="flex-1 text-xs text-foreground">
                   {objective.text}
                 </span>
                 {objective.target ? (
-                  <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-sm text-xs font-mono text-accent-ink bg-accent-tint">
+                  <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-sm text-xs font-mono text-primary bg-primary-subtle">
                     {objective.target}
                   </span>
                 ) : null}
@@ -186,21 +187,21 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {snapshot.audience ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Audience
           </p>
           {snapshot.audience.profile ? (
-            <p className="m-0 text-sm font-medium text-ink">
+            <p className="m-0 text-sm font-medium text-foreground">
               {snapshot.audience.profile}
             </p>
           ) : null}
           {snapshot.audience.segments.length > 0 ? (
-            <p className="m-0 mt-1 text-xs text-ink-4">
+            <p className="m-0 mt-1 text-xs text-foreground-muted">
               {snapshot.audience.segments.join(" · ")}
             </p>
           ) : null}
-          <p className="m-0 mt-2 text-xs text-ink-4">
+          <p className="m-0 mt-2 text-xs text-foreground-muted">
             {[
               snapshot.audience.onsiteCount != null
                 ? `${snapshot.audience.onsiteCount} onsite`
@@ -221,19 +222,19 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       {snapshot.successMeasures &&
       (snapshot.successMeasures.kpis.length > 0 ||
         snapshot.successMeasures.successCriteria) ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Success measures
           </p>
           {snapshot.successMeasures.kpis.length > 0 ? (
-            <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-ink-2">
+            <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-foreground">
               {snapshot.successMeasures.kpis.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
           ) : null}
           {snapshot.successMeasures.successCriteria ? (
-            <p className="m-0 mt-2 text-xs text-ink-4">
+            <p className="m-0 mt-2 text-xs text-foreground-muted">
               {snapshot.successMeasures.successCriteria}
             </p>
           ) : null}
@@ -241,14 +242,14 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {hasScope ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Scope
           </p>
           {snapshot.scopeInclusions.length > 0 ? (
             <div className="mb-2">
-              <p className="m-0 text-xs font-medium text-ink-4">In scope</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
+              <p className="m-0 text-xs font-medium text-foreground-muted">In scope</p>
+              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-foreground">
                 {snapshot.scopeInclusions.map((item, index) => (
                   <li key={index}>{item}</li>
                 ))}
@@ -257,8 +258,8 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
           ) : null}
           {snapshot.scopeExclusions.length > 0 ? (
             <div className="mb-2">
-              <p className="m-0 text-xs font-medium text-ink-4">Out of scope</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
+              <p className="m-0 text-xs font-medium text-foreground-muted">Out of scope</p>
+              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-foreground">
                 {snapshot.scopeExclusions.map((item, index) => (
                   <li key={index}>{item}</li>
                 ))}
@@ -267,8 +268,8 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
           ) : null}
           {snapshot.scopeDeliverables.length > 0 ? (
             <div>
-              <p className="m-0 text-xs font-medium text-ink-4">Deliverables</p>
-              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2">
+              <p className="m-0 text-xs font-medium text-foreground-muted">Deliverables</p>
+              <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-foreground">
                 {snapshot.scopeDeliverables.map((item, index) => (
                   <li key={index}>{item}</li>
                 ))}
@@ -279,11 +280,11 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {(snapshot.constraints?.length ?? 0) > 0 ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Constraints and controls
           </p>
-          <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-ink-2">
+          <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-foreground">
             {snapshot.constraints!.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -292,11 +293,11 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {(snapshot.assumptions?.length ?? 0) > 0 ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Assumptions
           </p>
-          <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-ink-2">
+          <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-foreground">
             {snapshot.assumptions!.map((item) => (
               <li key={`${item.assumption}-${item.basis ?? ""}`}>
                 {item.assumption}
@@ -308,20 +309,20 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {(snapshot.openQuestionDecisions?.length ?? 0) > 0 ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3.5">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3.5">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Open-question decisions
           </p>
           <div className="space-y-2">
             {snapshot.openQuestionDecisions!.map((item) => (
               <div
-                className="border-b border-rule pb-2 last:border-0 last:pb-0"
+                className="border-b border-border pb-2 last:border-0 last:pb-0"
                 key={item.id}
               >
-                <p className="m-0 text-xs font-medium text-ink-2">
+                <p className="m-0 text-xs font-medium text-foreground">
                   {item.question}
                 </p>
-                <p className="m-0 mt-1 text-xs text-ink-4">
+                <p className="m-0 mt-1 text-xs text-foreground-muted">
                   {formatDecision(item.answerJson, item.status)}
                 </p>
               </div>
@@ -331,15 +332,15 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
       ) : null}
 
       {snapshot.commercialGuardrail ? (
-        <div className="rounded-xl border border-rule bg-eo-card px-4 py-3">
-          <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5">
+        <div className="rounded-xl border border-border bg-surface px-4 py-3">
+          <p className="m-0 mb-2 text-xs font-semibold text-foreground-muted">
             Commercial guardrail
           </p>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             {snapshot.commercialGuardrail.targetAmount != null ? (
-              <span className="text-xs text-ink-4">
+              <span className="text-xs text-foreground-muted">
                 Working target:{" "}
-                <span className="font-medium text-ink-2">
+                <span className="font-medium text-foreground">
                   {formatMoney(
                     snapshot.commercialGuardrail.targetAmount,
                     snapshot.commercialGuardrail.currency,
@@ -347,9 +348,9 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
                 </span>
               </span>
             ) : null}
-            <span className="text-xs text-ink-4">
+            <span className="text-xs text-foreground-muted">
               Approved ceiling:{" "}
-              <span className="font-medium text-ink-2">
+              <span className="font-medium text-foreground">
                 {formatMoney(
                   snapshot.commercialGuardrail.ceilingAmount,
                   snapshot.commercialGuardrail.currency,
@@ -358,7 +359,7 @@ export function ConceptApprovalSummary({ json }: { readonly json: string }) {
             </span>
           </div>
           {snapshot.commercialGuardrail.assumptions ? (
-            <p className="m-0 mt-2 text-xs text-ink-5">
+            <p className="m-0 mt-2 text-xs text-foreground-muted">
               {snapshot.commercialGuardrail.assumptions}
             </p>
           ) : null}

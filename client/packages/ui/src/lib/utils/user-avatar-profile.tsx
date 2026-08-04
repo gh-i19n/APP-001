@@ -42,7 +42,7 @@ function UserAvatarProfile({
           {name}
         </span>
         {email && (
-          <span className={cn('truncate text-muted-foreground', s.text)}>
+          <span className={cn('truncate text-foreground-muted', s.text)}>
             {email}
           </span>
         )}

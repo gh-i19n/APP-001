@@ -72,7 +72,9 @@ export class CorporateEventPlanService {
   }
 
   /** Loads RFPs, vendor shortlists, and proposal decisions for the event. */
-  async getProcurementWorkspace(eventId: string): Promise<ProcurementWorkspace> {
+  async getProcurementWorkspace(
+    eventId: string,
+  ): Promise<ProcurementWorkspace> {
     const response = await this.http.get<ApiResponse<ProcurementWorkspace>>(
       `/api/v1/events/${eventId}/coordination/procurement`,
     );
@@ -149,7 +151,9 @@ export class CorporateEventPlanService {
     rfpId: string,
     proposalId: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/recommend`,
       {},
     );
@@ -162,7 +166,9 @@ export class CorporateEventPlanService {
     rfpId: string,
     proposalId: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/award`,
       {},
     );
@@ -271,7 +277,9 @@ export class CorporateEventPlanService {
       readonly scheduleWindow: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/schedule`,
       input,
     );
@@ -304,7 +312,9 @@ export class CorporateEventPlanService {
     dependencyId: string,
     status: PackageDependencyStatus,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/package-dependencies/${dependencyId}/status`,
       { status },
     );
@@ -508,6 +518,17 @@ export class CorporateEventPlanService {
       response?.data,
       "Unable to confirm the commercial guardrail.",
     );
+  }
+
+  /** Reopens a confirmed Concept authority so an authorized planner can amend it explicitly. */
+  async reopenCommercialGuardrail(
+    eventId: string,
+  ): Promise<CommercialGuardrail> {
+    const response = await this.http.post<ApiResponse<CommercialGuardrail>>(
+      `/api/v1/events/${eventId}/commercial-guardrail/reopen`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to reopen the commercial guardrail.");
   }
 
   async getFieldMetadata(eventId: string): Promise<FieldProvenance[]> {
@@ -940,19 +961,35 @@ export class CorporateEventPlanService {
   }
 
   /** Approves an answered clarification and applies its proposed plan changes. */
-  async approvePlanningIssueAnswer(input: { readonly eventId: string; readonly issueId: string }): Promise<ResolvePlanningIssueResult> {
-    const response = await this.http.post<ApiResponse<ResolvePlanningIssueResult>>(
-      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer`, {},
+  async approvePlanningIssueAnswer(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<ResolvePlanningIssueResult> {
+    const response = await this.http.post<
+      ApiResponse<ResolvePlanningIssueResult>
+    >(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer`,
+      {},
     );
-    return unwrap(response?.data, "Unable to approve the planning issue answer.");
+    return unwrap(
+      response?.data,
+      "Unable to approve the planning issue answer.",
+    );
   }
 
   /** Rejects an answered clarification and reopens it without changing the plan. */
-  async rejectPlanningIssueAnswer(input: { readonly eventId: string; readonly issueId: string }): Promise<PlanningIssue> {
+  async rejectPlanningIssueAnswer(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<PlanningIssue> {
     const response = await this.http.post<ApiResponse<PlanningIssue>>(
-      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/reject-answer`, {},
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/reject-answer`,
+      {},
     );
-    return unwrap(response?.data, "Unable to reject the planning issue answer.");
+    return unwrap(
+      response?.data,
+      "Unable to reject the planning issue answer.",
+    );
   }
 
   async dismissPlanningIssue(input: {

@@ -48,7 +48,7 @@ export function IssueAssigneeControl({
         {selected ? (
           <Badge variant="outline" className="gap-1 px-2 py-1 text-xs">
             <Avatar className="size-5">
-              <AvatarFallback className="bg-accent-tint text-accent text-xs">
+              <AvatarFallback className="bg-primary-subtle text-primary text-xs">
                 {formatInitials(`${selected.firstName} ${selected.lastName}`)}
               </AvatarFallback>
             </Avatar>
@@ -67,7 +67,7 @@ export function IssueAssigneeControl({
         >
           <SelectTrigger
             aria-label="Assign internally"
-            className="h-8 min-w-0 flex-1 border-rule bg-paper text-xs shadow-none"
+            className="h-8 min-w-0 flex-1 border-border bg-surface text-xs shadow-none"
           >
             <SelectValue placeholder="Assign internally" />
           </SelectTrigger>
@@ -88,7 +88,7 @@ export function IssueAssigneeControl({
           ariaLabel="Close assignment"
           icon={<Icon name="X" size={14} />}
           onClick={onClose}
-          className="size-8 shrink-0 rounded-md text-ink-4 shadow-none hover:bg-paper-2 hover:text-ink"
+          className="size-8 shrink-0 rounded-md text-foreground-muted shadow-none hover:bg-surface-subtle hover:text-foreground"
         />
       </div>
     </div>

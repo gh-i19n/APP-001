@@ -46,7 +46,6 @@ import {
   EventIdentityEditor,
   UobObjectivesEditor,
   UobAudienceEditor,
-  BudgetEditor,
   UobScopeEditor,
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
@@ -237,18 +236,18 @@ function InlineContradictionChips({
   readonly entries: readonly ContradictionEntry[]
 }) {
   return (
-    <div className='mb-4 space-y-2'>
+    <div className={cn('mb-4 space-y-2')}>
       {entries.map((entry, index) => (
         <div
-          className='flex items-start gap-2 border-l-2 border-warn/50 py-1 pl-3'
+          className={cn('flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3')}
           key={index}
         >
           <Icon
-            className='mt-0.5 shrink-0 text-warn'
+            className={cn('mt-0.5 shrink-0 text-warning')}
             name='AlertTriangle'
             size={13}
           />
-          <span className='min-w-0 text-xs leading-relaxed text-ink'>
+          <span className={cn('min-w-0 text-xs leading-relaxed text-foreground')}>
             {contradictionSummary(entry)}
           </span>
         </div>
@@ -291,7 +290,6 @@ const EDITABLE_SECTIONS = new Set([
   'eventIdentity',
   'objectives',
   'audience',
-  'budget',
   'scope',
 ])
 
@@ -315,9 +313,6 @@ function SectionEditor({
   if (sectionKey === 'audience') {
     return <UobAudienceEditor content={content.audience} planId={planId} />
   }
-  if (sectionKey === 'budget') {
-    return <BudgetEditor />
-  }
   if (sectionKey === 'scope') {
     return <UobScopeEditor content={content.scope} planId={planId} />
   }
@@ -340,11 +335,10 @@ export function BriefUnderstandingDocument({
   const params = useParams<{ readonly eventId?: string }>()
   const budgetIdentifier =
     typeof params.eventId === 'string' ? params.eventId : undefined
-  // The Budget understanding total/currency reflect the canonical EventBudget
-  // (the same record the Planning budget editor writes), so editing the budget
-  // updates the section total live — the two share one query cache and the
-  // upsert invalidates it. Other budget fields (notes, VAT, source) stay as the
-  // brief-derived understanding values.
+  // The Budget understanding is a read-only projection of the canonical
+  // EventBudget. Budget management belongs on the shared Budget surface; this
+  // document only explains the current ceiling in its planning context. Other
+  // budget fields (notes, VAT, source) remain brief-derived evidence.
   const { data: canonicalBudget } = useBudget(budgetIdentifier)
   const budgetSectionValue = useMemo(() => {
     const base = sectionValue(understanding.content, 'budget')
@@ -436,7 +430,7 @@ export function BriefUnderstandingDocument({
   )
 
   return (
-    <section className='space-y-6'>
+    <section className={cn('space-y-6')}>
       <UnderstandingActionCard
         acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
         alreadyConfirmed={confirmedChapters.has(
@@ -480,18 +474,18 @@ export function BriefUnderstandingDocument({
         }
       />
 
-      <div className='lg:grid lg:grid-cols-3 lg:gap-8 xl:grid-cols-4'>
+      <div className={cn('lg:grid lg:grid-cols-3 lg:gap-8 xl:grid-cols-4')}>
         {/* The wrapper stretches to the full row height so the sticky
             outline has room to travel while the chapters scroll. */}
-        <div className='hidden lg:block'>
+        <div className={cn('hidden lg:block')}>
           <DocumentOutline
-            className='sticky top-28 max-h-screen overflow-y-auto'
+            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 shadow-xs')}
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
         </div>
 
-        <div className='min-w-0 lg:col-span-2 xl:col-span-3'>
+        <div className={cn('min-w-0 lg:col-span-2 xl:col-span-3')}>
           {/*
             `type='single' collapsible` gives the one-chapter-at-a-time rule
             natively, and drives the open/close animation off the accordion
@@ -500,6 +494,7 @@ export function BriefUnderstandingDocument({
             height interpolation depends on.
           */}
           <Accordion
+            className={cn('space-y-3')}
             collapsible
             onValueChange={setOpenChapterId}
             type='single'
@@ -509,28 +504,28 @@ export function BriefUnderstandingDocument({
               const fill = chapterFillCount(chapter, understanding.content)
               return (
                 <AccordionItem
-                  className='scroll-mt-28 border-b-0 border-t border-rule'
+                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border-0 bg-surface shadow-xs')}
                   id={chapter.id}
                   key={chapter.id}
                   value={chapter.id}
                 >
                   <AccordionTrigger
                     bare
-                    className='w-full items-center justify-between gap-4 text-sm bg-paper-2 px-4 py-5 text-left [&[data-state=open]_[data-chapter-chevron]]:rotate-90'
+                    className={cn('w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90')}
                   >
-                    <span className='flex items-center gap-3'>
+                    <span className={cn('flex items-center gap-3')}>
                       <Icon
-                        className='shrink-0 text-ink-5'
+                        className={cn('shrink-0 text-foreground-muted')}
                         name={chapter.icon}
                         provider='lucide'
                         size={14}
                       />
-                      <span className='font-medium text-ink'>
+                      <span className={cn('font-medium text-foreground')}>
                         {chapter.title}
                       </span>
                     </span>
-                    <span className='flex shrink-0 items-center gap-3'>
-                      <span className='text-xs text-ink-4'>
+                    <span className={cn('flex shrink-0 items-center gap-3')}>
+                      <span className={cn('hidden text-xs text-foreground-muted sm:inline')}>
                         {fill.filled} of {fill.total} captured
                       </span>
                       {/*
@@ -540,14 +535,14 @@ export function BriefUnderstandingDocument({
                       panel rather than on a separate render.
                     */}
                       <Icon
-                        className='text-ink-4 transition-transform duration-300 ease-in-out'
+                        className={cn('text-foreground-muted transition-transform duration-300 ease-in-out')}
                         data-chapter-chevron=''
                         name='ChevronRight'
                         size={14}
                       />
                     </span>
                   </AccordionTrigger>
-                  <AccordionContent className='pb-8 pt-6'>
+                  <AccordionContent className={cn('px-5 pb-7 pt-6 sm:px-6')}>
                     <div>
                       {chapter.sections.map((section, sectionIndex) => {
                         const inlineContradictions =
@@ -560,11 +555,11 @@ export function BriefUnderstandingDocument({
                           EDITABLE_SECTIONS.has(section.key)
                         return (
                           <section
-                            className='relative scroll-mt-28 border-rule py-10 first:pt-0'
+                            className={cn('relative scroll-mt-24 py-8 first:pt-0')}
                             id={sectionAnchorId(chapter.id, section.key)}
                             key={section.key}
                           >
-                            <div className='group/editor relative mb-5'>
+                            <div className={cn('group/editor relative mb-5')}>
                               {!readOnly && planId && sectionIndex === 0 ? (
                                 <MainButton
                                   ariaLabel={
@@ -576,8 +571,8 @@ export function BriefUnderstandingDocument({
                                     'absolute top-0 group-has-data-[section-editor-state=editing]/editor:hidden',
                                     editable ? 'right-0' : 'right-10',
                                     confirmedChapters.has(chapter.id)
-                                      ? 'text-ok'
-                                      : 'text-accent',
+                                      ? 'text-success'
+                                      : 'text-primary',
                                   )}
                                   isDisabled={chapterMutation.isPending}
                                   onClick={() =>
@@ -612,7 +607,7 @@ export function BriefUnderstandingDocument({
                                 </MainButton>
                               ) : null}
                               <div
-                                className={
+                                className={cn(
                                   editable &&
                                   !readOnly &&
                                   planId &&
@@ -623,16 +618,14 @@ export function BriefUnderstandingDocument({
                                           planId &&
                                           sectionIndex === 0)
                                       ? 'pr-40'
-                                      : ''
-                                }
+                                      : undefined,
+                                )}
                               >
-                                <h4 className='m-0 font-serif text-xl font-medium text-ink'>
+                                <h4 className={cn('m-0 text-xl font-medium text-foreground')}>
                                   {section.title}
                                 </h4>
                               </div>
-                              {editable &&
-                              planId &&
-                              section.key !== 'budget' ? (
+                              {editable && planId ? (
                                 <SectionEditor
                                   content={understanding.content}
                                   planId={planId}
@@ -771,13 +764,13 @@ export function BriefUnderstandingReviewPanel({
         <div>
           {changes.map((recipient) => (
             <div
-              className='mt-2'
+              className={cn('mt-2')}
               key={recipient.clientEmail ?? recipient.clientName}
             >
-              <div className='text-xs font-medium text-ink'>
+              <div className={cn('text-xs font-medium text-foreground')}>
                 {recipient.clientName || recipient.clientEmail}
               </div>
-              <p className='m-0 mt-0.5 text-xs text-ink-3'>
+              <p className={cn('m-0 mt-0.5 text-xs text-foreground-muted')}>
                 {recipient.clientComment}
               </p>
             </div>
@@ -796,22 +789,14 @@ export function BriefUnderstandingReviewPanel({
     : 'Confirm all chapters first'
 
   /*
-   * The confirmed-and-unchanged case is the only genuinely *successful*
-   * terminal state here — the client has signed off and nothing is
-   * outstanding — so it renders as a self-contained tinted alert rather than
-   * as another row in the neutral action strip, and returns early: there is
-   * nothing left to share. It deliberately reuses the same shape as the other
-   * inline notices in this view (the "Client changes requested" banner above
-   * and ProvenanceChips' "Source trail"):
-   * `border-l-2 border-<tone> bg-<tone>-tint/40 px-4 py-3`, swapping in the
-   * success tone. There is no shared primitive for this pattern — the `Alert`
-   * component in @eventorch/ui is a rounded bordered card with only
-   * default/destructive variants — so the local convention is what keeps
-   * these notices visually consistent.
+   * The confirmed-and-unchanged case is the only genuinely successful
+   * terminal state here. It returns early through the shared InlineNotice
+   * treatment because there is nothing left to share until the document is
+   * edited and a new review cycle begins.
    */
   if (confirmedUnedited) {
     return (
-      <div className='space-y-3'>
+      <div className={cn('space-y-3')}>
         {changesNotice}
         <InlineNotice
           icon={<Icon name='CheckCircle2' size={14} />}
@@ -825,12 +810,12 @@ export function BriefUnderstandingReviewPanel({
   }
 
   return (
-    <div className='space-y-3'>
+    <div className={cn('space-y-3')}>
       {changesNotice}
-      <div className='flex flex-col gap-3 border-y border-rule py-4 sm:flex-row sm:items-center sm:justify-between'>
+      <div className={cn('flex flex-col gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between')}>
         <div>
-          <div className='text-sm font-medium text-ink'>Client confirmation</div>
-          <p className='m-0 mt-0.5 text-xs text-ink-3'>
+          <div className={cn('text-sm font-medium text-foreground')}>Client confirmation</div>
+          <p className={cn('m-0 mt-0.5 text-xs text-foreground-muted')}>
             {blockedReason === 'Confirm all chapters first'
               ? 'Confirm every chapter before sharing this brief with the client.'
               : latestVersionNumber > 0

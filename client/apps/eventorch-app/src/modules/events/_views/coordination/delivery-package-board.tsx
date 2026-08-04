@@ -1,13 +1,6 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { MainButton } from "@eventorch/ui/lib/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/components/card";
 import {
   Empty,
   EmptyContent,
@@ -16,11 +9,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@eventorch/ui/components/empty";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
-import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
 import {
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
@@ -41,7 +36,7 @@ interface DeliveryPackageBoardProps {
   readonly archived?: boolean;
 }
 
-/** Converts package health into the shared badge variants. */
+/** Converts package health into the shared semantic status variants. */
 function healthVariant(
   health: DeliveryPackage["health"],
 ): "success" | "warning" | "danger" {
@@ -50,9 +45,55 @@ function healthVariant(
   return "success";
 }
 
+/** Resolves the accountable planner without leaking assignment identifiers into the UI. */
+function accountableOwner(
+  deliveryPackage: DeliveryPackage,
+  teamMembers: readonly EventTeamMemberResponse[],
+): string {
+  const assignment = deliveryPackage.assignments.find(
+    (item) => item.role === "ACCOUNTABLE",
+  );
+  return (
+    teamMembers.find((member) => member.id === assignment?.teamMemberId)
+      ?.name ?? "Owner needed"
+  );
+}
+
+/** Calculates the latest controlled allocation represented by the package. */
+function allocatedAmount(deliveryPackage: DeliveryPackage): number {
+  return deliveryPackage.allocations.reduce(
+    (total, allocation) => total + allocation.amount,
+    0,
+  );
+}
+
+/** Keeps the package portfolio stable while Coordination data is loading. */
+function PackageBoardSkeleton() {
+  return (
+    <div
+      aria-label="Loading delivery packages"
+      className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs"
+    >
+      {[0, 1, 2].map((row) => (
+        <div
+          className="grid gap-4 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_auto]"
+          key={row}
+        >
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+          <Skeleton className="h-9 w-28" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Renders the event's real units of Coordination, with money, people,
- * provider work, actions, and outputs visible on the same card.
+ * Presents delivery packages as a portfolio list. Master Plan stays the
+ * coordination control surface; detailed execution opens in the persistent
+ * package workspace rather than an oversized modal.
  */
 export function DeliveryPackageBoard({
   eventId,
@@ -61,41 +102,46 @@ export function DeliveryPackageBoard({
   teamMembers,
   isLoading,
   onCreate,
-  onPackageRemoved,
   canCreate = true,
   archived = false,
 }: DeliveryPackageBoardProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = packages.find((item) => item.id === selectedId) ?? null;
+  const router = useRouter();
 
-  /** Opens the package requested by a My Work deep link once data is loaded. */
+  /** Preserves older package query links by forwarding them to the canonical workspace route. */
   useEffect(() => {
     if (
+      eventId &&
       initialPackageId &&
-      packages.some(
-        (deliveryPackage) => deliveryPackage.id === initialPackageId,
-      )
+      packages.some((item) => item.id === initialPackageId)
     ) {
-      setSelectedId(initialPackageId);
+      router.replace(
+        `/events/${eventId}/coordination/packages/${initialPackageId}`,
+      );
     }
-  }, [initialPackageId, packages]);
+  }, [eventId, initialPackageId, packages, router]);
 
-  if (!isLoading && packages.length === 0 && !archived) {
+  if (isLoading) return <PackageBoardSkeleton />;
+
+  if (packages.length === 0 && !archived) {
     return (
-      <Empty className="mt-6 border border-rule-2 bg-eo-card">
+      <Empty className="mt-5 min-h-72 bg-surface shadow-xs">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Icon name="Briefcase" size={20} />
           </EmptyMedia>
-          <EmptyTitle>No delivery packages yet</EmptyTitle>
+          <EmptyTitle>Build the first delivery package</EmptyTitle>
           <EmptyDescription>
-            Start with an outcome from the approved Concept. Choose how it will
-            be delivered, who owns it, and how its cost will be treated.
+            Start with one approved outcome. Give it an owner, a commercial
+            allowance, provider needs, and the evidence required for approval.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <MainButton isDisabled={!canCreate} onClick={onCreate}>
-            Create the first package
+          <MainButton
+            isDisabled={!canCreate}
+            onClick={onCreate}
+            variant="primary"
+          >
+            Choose a starting point
           </MainButton>
         </EmptyContent>
       </Empty>
@@ -103,108 +149,75 @@ export function DeliveryPackageBoard({
   }
 
   return (
-    <>
-      <div className={archived ? "mt-4 grid gap-3 lg:grid-cols-2" : "mt-6 grid gap-4 lg:grid-cols-2"}>
-        {packages.map((deliveryPackage) => {
-          const owner = deliveryPackage.assignments.find(
-            (assignment) => assignment.role === "ACCOUNTABLE",
-          );
-          const ownerName = teamMembers.find(
-            (member) => member.id === owner?.teamMemberId,
-          )?.name;
-          const allocated = deliveryPackage.allocations.reduce(
-            (total, allocation) => total + allocation.amount,
-            0,
-          );
-          return (
-            <Card
-              className="border border-rule-2 bg-eo-card py-0"
-              key={deliveryPackage.id}
+    <div className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs">
+      {packages.map((deliveryPackage) => {
+        const packageHref = eventId
+          ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
+          : undefined;
+        return (
+          <article
+            className="grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+            key={deliveryPackage.id}
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-foreground-muted">
+                  {deliveryPackage.packageCode}
+                </span>
+                <Badge variant={healthVariant(deliveryPackage.health)}>
+                  {archived
+                    ? "Archived"
+                    : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                </Badge>
+              </div>
+              <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
+                {deliveryPackage.name}
+              </h3>
+              <p className="m-0 mt-1 line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+                {deliveryPackage.outcome}
+              </p>
+            </div>
+            <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4 lg:grid-cols-2">
+              <div>
+                <dt className="text-foreground-muted">Owner</dt>
+                <dd className="m-0 mt-1 font-medium text-foreground">
+                  {accountableOwner(deliveryPackage, teamMembers)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-foreground-muted">Delivery</dt>
+                <dd className="m-0 mt-1 font-medium text-foreground">
+                  {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-foreground-muted">Planned</dt>
+                <dd className="m-0 mt-1 font-medium text-foreground">
+                  {allocatedAmount(deliveryPackage).toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-foreground-muted">Plan evidence</dt>
+                <dd className="m-0 mt-1 font-medium text-foreground">
+                  {deliveryPackage.tasks.length} tasks ·{" "}
+                  {deliveryPackage.deliverables.length} outputs ·{" "}
+                  {deliveryPackage.serviceEngagements.length} services
+                </dd>
+              </div>
+            </dl>
+            <MainButton
+              href={packageHref}
+              icon={<Icon name="ArrowRight" size={14} />}
+              isDisabled={!packageHref}
+              isRightIconVisible
+              size="sm"
+              variant="outline"
             >
-              <CardHeader className="border-b border-rule px-4 py-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-ink-4">
-                      {deliveryPackage.packageCode}
-                    </p>
-                    <CardTitle className="mt-1 font-serif text-lg text-ink">
-                      {deliveryPackage.name}
-                    </CardTitle>
-                  </div>
-                  <Badge variant={healthVariant(deliveryPackage.health)}>
-                    {archived
-                      ? "Archived"
-                      : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4 px-4 py-4">
-                <p className="line-clamp-2 text-sm leading-relaxed text-ink-4">
-                  {deliveryPackage.outcome}
-                </p>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <p className="text-ink-4">Owner</p>
-                    <p className="mt-1 font-medium text-ink">
-                      {ownerName ?? "Unassigned"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-ink-4">Delivery</p>
-                    <p className="mt-1 font-medium text-ink">
-                      {DELIVERY_STRATEGY_LABELS[
-                        deliveryPackage.deliveryStrategy
-                      ]}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-ink-4">Planned budget</p>
-                    <p className="mt-1 font-medium text-ink">
-                      {allocated.toLocaleString()}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-ink-4">Progress evidence</p>
-                    <p className="mt-1 font-medium text-ink">
-                      {deliveryPackage.tasks.length} tasks ·{" "}
-                      {deliveryPackage.deliverables.length} outputs
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between border-t border-rule pt-3">
-                  <span className="text-xs text-ink-4">
-                    {deliveryPackage.serviceEngagements.length} provider
-                    service
-                    {deliveryPackage.serviceEngagements.length === 1 ? "" : "s"}
-                  </span>
-                  <MainButton
-                    icon={<Icon name="ArrowRight" size={12} />}
-                    isRightIconVisible
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setSelectedId(deliveryPackage.id)}
-                  >
-                    Open package
-                  </MainButton>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {eventId && selected ? (
-        <DeliveryPackageWorkspaceDialog
-          eventId={eventId}
-          open
-          deliveryPackage={selected}
-          teamMembers={teamMembers}
-          onPackageRemoved={onPackageRemoved}
-          onOpenChange={(next) => {
-            if (!next) setSelectedId(null);
-          }}
-        />
-      ) : null}
-    </>
+              Open workspace
+            </MainButton>
+          </article>
+        );
+      })}
+    </div>
   );
 }

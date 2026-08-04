@@ -6,6 +6,7 @@ import type {
   RequestConceptReviewPayload,
 } from "../types/approval";
 
+/** Unwraps a required API payload and reports a domain-friendly failure. */
 const unwrap = <T>(
   response: ApiResponse<T> | undefined,
   fallback: string,
@@ -14,18 +15,23 @@ const unwrap = <T>(
   throw new Error(response?.message ?? fallback);
 };
 
+/** Provides the HttpAdapter-backed client for the internal Concept review. */
 export class ConceptReviewService {
   constructor(private readonly http: HttpAdapter) {}
 
+  /** Loads the newest review, returning null for the valid not-started state. */
   async getLatest(
     eventId: string,
   ): Promise<ConceptInternalReviewResponse | null> {
     const response = await this.http.get<
       ApiResponse<ConceptInternalReviewResponse | null>
     >(`/api/v1/planning/events/${eventId}/concept-review`);
-    return unwrap(response?.data, "Unable to load the concept review.");
+    const envelope = response?.data;
+    if (envelope?.status === "success") return envelope.data ?? null;
+    throw new Error(envelope?.message ?? "Unable to load the concept review.");
   }
 
+  /** Freezes the current Concept package and assigns it to one reviewer. */
   async request(
     eventId: string,
     payload: RequestConceptReviewPayload,
@@ -36,6 +42,7 @@ export class ConceptReviewService {
     return unwrap(response?.data, "Unable to request a concept review.");
   }
 
+  /** Records the assigned reviewer's approval or requested changes. */
   async decide(
     eventId: string,
     reviewId: string,

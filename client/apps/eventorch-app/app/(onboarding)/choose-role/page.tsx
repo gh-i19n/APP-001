@@ -66,13 +66,13 @@ export default function ChooseRolePage() {
   return (
     <div className="space-y-8">
       <div>
-        <div className="text-ink-4 text-xs font-medium mb-2">
+        <div className="text-foreground-muted text-xs font-medium mb-2">
           Organization created
         </div>
-        <h1 className="font-serif text-3xl font-medium tracking-tight text-ink m-0">
+        <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground m-0">
           What best describes you?
         </h1>
-        <p className="text-ink-4 text-sm mt-1.5 m-0">
+        <p className="text-foreground-muted text-sm mt-1.5 m-0">
           We will set up your Eventorch experience based on your role.
         </p>
       </div>
@@ -84,8 +84,8 @@ export default function ChooseRolePage() {
         onClick={handleContinue}
         isDisabled={setUserType.isPending}
         isLoading={setUserType.isPending}
-        className="h-11 w-full rounded-lg bg-ink text-sm font-medium text-paper shadow-none hover:bg-ink/90"
-        variant="ghost"
+        className="h-11 w-full rounded-lg text-sm font-medium shadow-none"
+        variant="primary"
       >
         Continue
       </MainButton>

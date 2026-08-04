@@ -27,13 +27,13 @@ export function ServiceVendorDeliveryPanel({
   const rfpHref = `/events/${eventId}/coordination/vendors?serviceId=${workspace.serviceId}`;
 
   return (
-    <section className="rounded-xl border border-rule bg-eo-card p-5">
+    <section className="rounded-xl border border-border bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Vendor delivery
           </p>
-          <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+          <h2 className="mt-1 text-lg font-semibold text-foreground">
             Quotes, invitations, and award state
           </h2>
         </div>
@@ -44,21 +44,21 @@ export function ServiceVendorDeliveryPanel({
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <article className="rounded-lg border border-rule bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-5">
+        <article className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs font-semibold text-foreground-muted">
             Current award
           </p>
           {latestAssignment ? (
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">
+                <p className="text-sm font-semibold text-foreground">
                   {latestAssignment.providerName}
                 </p>
                 <Badge variant={assignmentVariant(latestAssignment.status)}>
                   {formatLabel(latestAssignment.status)}
                 </Badge>
               </div>
-              <p className="text-xs text-ink-4">
+              <p className="text-xs text-foreground-muted">
                 {latestAssignment.agreedCost != null
                   ? formatCurrency(
                       latestAssignment.agreedCost,
@@ -69,7 +69,7 @@ export function ServiceVendorDeliveryPanel({
                     )
                   : "No agreed cost yet"}
               </p>
-              <p className="text-xs text-ink-5">
+              <p className="text-xs text-foreground-muted">
                 {latestAssignment.startDate
                   ? `Starts ${formatDate(latestAssignment.startDate)}`
                   : "Start date not set"}
@@ -80,25 +80,25 @@ export function ServiceVendorDeliveryPanel({
           )}
         </article>
 
-        <article className="rounded-lg border border-rule bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-5">
+        <article className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs font-semibold text-foreground-muted">
             Latest invitation
           </p>
           {latestInvitation ? (
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">
+                <p className="text-sm font-semibold text-foreground">
                   {latestInvitation.providerName}
                 </p>
                 <Badge variant={invitationVariant(latestInvitation.status)}>
                   {formatLabel(latestInvitation.status)}
                 </Badge>
               </div>
-              <p className="text-xs text-ink-4">
+              <p className="text-xs text-foreground-muted">
                 Sent via {latestInvitation.channel.toLowerCase()} to{" "}
                 {latestInvitation.phoneSnapshot}
               </p>
-              <p className="text-xs text-ink-5">
+              <p className="text-xs text-foreground-muted">
                 {latestInvitation.respondedAt
                   ? `Responded ${formatDateTime(latestInvitation.respondedAt)}`
                   : `Sent ${formatDateTime(latestInvitation.sentAt)}`}
@@ -109,27 +109,27 @@ export function ServiceVendorDeliveryPanel({
           )}
         </article>
 
-        <article className="rounded-lg border border-rule bg-paper p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-5">
+        <article className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs font-semibold text-foreground-muted">
             Recent quotes
           </p>
           {latestProposals.length > 0 ? (
             <div className="mt-3 space-y-3">
               {latestProposals.map((proposal) => (
                 <div
-                  className="rounded-md border border-rule/80 bg-eo-card px-3 py-2"
+                  className="rounded-md border border-border/80 bg-surface px-3 py-2"
                   key={proposal.id}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-ink">
+                    <p className="text-xs font-semibold text-foreground">
                       {proposal.providerName}
                     </p>
                     <Badge variant={proposalVariant(proposal.status)}>
                       {formatLabel(proposal.status)}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-xs text-ink-4">{proposal.title}</p>
-                  <p className="mt-1 text-xs text-ink-5">
+                  <p className="mt-1 text-xs text-foreground-muted">{proposal.title}</p>
+                  <p className="mt-1 text-xs text-foreground-muted">
                     {proposal.proposedAmount != null
                       ? formatCurrency(
                           proposal.proposedAmount,

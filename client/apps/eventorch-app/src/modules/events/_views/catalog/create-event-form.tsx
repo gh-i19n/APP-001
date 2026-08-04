@@ -105,7 +105,7 @@ export function CreateEventForm({
   return (
     <div className="space-y-5">
       {rootError ? (
-        <div className="flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+        <div className="flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
           <Icon name="AlertTriangle" size={16} />
           {rootError}
         </div>

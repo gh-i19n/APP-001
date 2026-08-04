@@ -103,16 +103,16 @@ function SnapshotSection({ json }: { readonly json: string }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+      <p className="text-xs font-semibold text-foreground-muted">
         Snapshot
       </p>
-      <div className="divide-y divide-rule rounded-xl border border-rule bg-eo-card">
+      <div className="divide-y divide-rule rounded-xl border border-border bg-surface">
         {entries.map(([key, value]) => (
           <div key={key} className="flex gap-3 px-4 py-2.5">
-            <span className="w-32 shrink-0 text-xs text-ink-5">
+            <span className="w-32 shrink-0 text-xs text-foreground-muted">
               {key.replace(/_/g, " ")}
             </span>
-            <span className="min-w-0 flex-1 text-xs text-ink">
+            <span className="min-w-0 flex-1 text-xs text-foreground">
               {typeof value === "string" || typeof value === "number"
                 ? String(value)
                 : JSON.stringify(value)}
@@ -173,17 +173,17 @@ export function ClientPortal({ token }: { readonly token: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="border-b border-rule bg-paper/95 backdrop-blur-md">
+    <div className="min-h-screen bg-surface">
+      <header className="border-b border-border bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-4xl items-center px-4 sm:px-6">
-          <span className="grid size-7 place-items-center rounded-md bg-ink font-serif text-sm italic text-paper">
+          <span className="grid size-7 place-items-center rounded-md bg-foreground font-serif text-sm italic text-surface">
             e
           </span>
-          <span className="ml-2 font-serif text-base font-medium italic tracking-tight text-ink">
+          <span className="ml-2 font-serif text-base font-medium italic tracking-tight text-foreground">
             Event
-            <span className="not-italic font-normal text-accent">orch</span>
+            <span className="not-italic font-normal text-primary">orch</span>
           </span>
-          <span className="ml-3 text-xs text-ink-5">· Client Portal</span>
+          <span className="ml-3 text-xs text-foreground-muted">· Client Portal</span>
         </div>
       </header>
 
@@ -198,16 +198,16 @@ export function ClientPortal({ token }: { readonly token: string }) {
         ) : null}
 
         {isError && !isLoading ? (
-          <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
+          <div className="rounded-xl border border-border bg-surface p-8 text-center">
             <Icon
-              className="mx-auto mb-3 text-ink-5"
+              className="mx-auto mb-3 text-foreground-muted"
               name="AlertCircle"
               size={32}
             />
-            <h1 className="font-serif text-lg font-semibold text-ink">
+            <h1 className="font-serif text-lg font-semibold text-foreground">
               Portal not found
             </h1>
-            <p className="mt-1 text-sm text-ink-4">
+            <p className="mt-1 text-sm text-foreground-muted">
               This stakeholder link may be invalid or has been revoked.
             </p>
           </div>
@@ -215,16 +215,16 @@ export function ClientPortal({ token }: { readonly token: string }) {
 
         {!isLoading && !isError && portal ? (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-rule bg-paper p-6">
+            <section className="rounded-2xl border border-border bg-surface p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                  <p className="text-xs font-semibold text-foreground-muted">
                     Stakeholder workspace
                   </p>
-                  <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+                  <h1 className="mt-1 font-serif text-2xl font-semibold text-foreground">
                     {portal.eventName}
                   </h1>
-                  <p className="mt-2 text-sm text-ink-4">
+                  <p className="mt-2 text-sm text-foreground-muted">
                     {portal.stakeholderName
                       ? `${portal.stakeholderName}, review and respond to the planner's requests here.`
                       : "Review and respond to the planner's requests here."}
@@ -246,26 +246,26 @@ export function ClientPortal({ token }: { readonly token: string }) {
             <section className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                  <p className="text-xs font-semibold text-foreground-muted">
                     Review loops
                   </p>
-                  <h2 className="mt-1 font-serif text-xl font-semibold text-ink">
+                  <h2 className="mt-1 text-xl font-semibold text-foreground">
                     Brief and concept reviews
                   </h2>
                 </div>
               </div>
 
               {portal.reviews.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-rule bg-eo-card p-8 text-center">
+                <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
                   <Icon
-                    className="mx-auto mb-3 text-ink-5"
+                    className="mx-auto mb-3 text-foreground-muted"
                     name="ClipboardList"
                     size={28}
                   />
-                  <h3 className="text-lg font-semibold text-ink">
+                  <h3 className="text-lg font-semibold text-foreground">
                     No active review loops
                   </h3>
-                  <p className="mt-1 text-sm text-ink-4">
+                  <p className="mt-1 text-sm text-foreground-muted">
                     Understanding and big idea reviews will appear here when
                     sent.
                   </p>
@@ -281,20 +281,20 @@ export function ClientPortal({ token }: { readonly token: string }) {
                     return (
                       <section
                         key={review.reviewToken}
-                        className="rounded-2xl border border-rule bg-paper p-6"
+                        className="rounded-2xl border border-border bg-surface p-6"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-xl font-semibold text-ink">
+                            <h3 className="text-xl font-semibold text-foreground">
                               {review.title}
                             </h3>
-                            <p className="mt-2 text-sm text-ink-4">
+                            <p className="mt-2 text-sm text-foreground-muted">
                               Complete this review inside the client portal.
                             </p>
                           </div>
                           <Badge variant={badge.variant}>{badge.label}</Badge>
                         </div>
-                        <div className="mt-4 flex flex-wrap gap-3 text-xs text-ink-5">
+                        <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
                           {review.expiresAt ? (
                             <span>
                               Expires {formatDate(review.expiresAt) ?? "soon"}
@@ -303,11 +303,11 @@ export function ClientPortal({ token }: { readonly token: string }) {
                           {review.expired ? <span>Expired</span> : null}
                         </div>
                         {review.clientComment ? (
-                          <div className="mt-4 rounded-xl border border-rule bg-eo-card p-4">
-                            <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                          <div className="mt-4 rounded-xl border border-border bg-surface p-4">
+                            <p className="text-xs font-semibold text-foreground-muted">
                               Latest feedback
                             </p>
-                            <p className="mt-1 text-sm leading-relaxed text-ink-3">
+                            <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
                               {review.clientComment}
                             </p>
                           </div>
@@ -327,16 +327,16 @@ export function ClientPortal({ token }: { readonly token: string }) {
             </section>
 
             {portal.approvals.length === 0 ? (
-              <section className="rounded-2xl border border-dashed border-rule bg-eo-card p-10 text-center">
+              <section className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
                 <Icon
-                  className="mx-auto mb-3 text-ink-5"
+                  className="mx-auto mb-3 text-foreground-muted"
                   name="ClipboardList"
                   size={28}
                 />
-                <h2 className="font-serif text-lg font-semibold text-ink">
+                <h2 className="text-lg font-semibold text-foreground">
                   No active requests
                 </h2>
-                <p className="mt-1 text-sm text-ink-4">
+                <p className="mt-1 text-sm text-foreground-muted">
                   New approvals and stakeholder decisions will appear here.
                 </p>
               </section>
@@ -350,15 +350,15 @@ export function ClientPortal({ token }: { readonly token: string }) {
                   return (
                     <section
                       key={approval.id}
-                      className="rounded-2xl border border-rule bg-paper p-6"
+                      className="rounded-2xl border border-border bg-surface p-6"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-2">
-                          <h2 className="font-serif text-xl font-semibold text-ink">
+                          <h2 className="text-xl font-semibold text-foreground">
                             {approval.title}
                           </h2>
                           {approval.description ? (
-                            <p className="max-w-3xl text-sm leading-relaxed text-ink-4">
+                            <p className="max-w-3xl text-sm leading-relaxed text-foreground-muted">
                               {approval.description}
                             </p>
                           ) : null}
@@ -373,7 +373,7 @@ export function ClientPortal({ token }: { readonly token: string }) {
                         ) : null}
                       </div>
 
-                      <div className="mt-4 flex flex-wrap gap-3 text-xs text-ink-5">
+                      <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
                         {approval.dueDate ? (
                           <span>Due {formatDate(approval.dueDate)}</span>
                         ) : null}
@@ -403,11 +403,11 @@ export function ClientPortal({ token }: { readonly token: string }) {
                       ) : null}
 
                       {!isPending && approval.decisionComment ? (
-                        <div className="mt-5 rounded-xl border border-rule bg-eo-card p-4">
-                          <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                        <div className="mt-5 rounded-xl border border-border bg-surface p-4">
+                          <p className="text-xs font-semibold text-foreground-muted">
                             Response note
                           </p>
-                          <p className="mt-2 text-sm leading-relaxed text-ink-4">
+                          <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
                             {approval.decisionComment}
                           </p>
                         </div>
@@ -437,9 +437,9 @@ export function ClientPortal({ token }: { readonly token: string }) {
                           </div>
 
                           {isEditing && selectedDecision ? (
-                            <div className="space-y-3 rounded-xl border border-rule bg-eo-card p-4">
+                            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                               <Textarea
-                                className="min-h-28 resize-none border-rule bg-paper text-ink placeholder:text-ink-5"
+                                className="min-h-28 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                 placeholder={
                                   DECISION_CONFIG[selectedDecision].placeholder
                                 }

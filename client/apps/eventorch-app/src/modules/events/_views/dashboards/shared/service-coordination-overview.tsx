@@ -25,15 +25,15 @@ export function ServiceCoordinationOverview({
   onAssignOwner,
 }: ServiceCoordinationOverviewProps) {
   return (
-    <section className="grid gap-4 rounded-xl border border-rule bg-eo-card p-5 md:grid-cols-[minmax(0,1fr)_auto]">
+    <section className="grid gap-4 rounded-xl border border-border bg-surface p-5 md:grid-cols-[minmax(0,1fr)_auto]">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Service coordination
         </p>
-        <h1 className="mt-1 font-serif text-xl font-semibold text-ink">
+        <h1 className="mt-1 font-serif text-xl font-semibold text-foreground">
           {workspace.serviceName}
         </h1>
-        <div className="mt-4 flex flex-wrap gap-4 text-sm text-ink-4">
+        <div className="mt-4 flex flex-wrap gap-4 text-sm text-foreground-muted">
           <span className="flex items-center gap-1.5">
             <Icon name="CheckCircle" size={14} />
             {workspace.taskProgressPercent}% task completion
@@ -49,7 +49,7 @@ export function ServiceCoordinationOverview({
       </div>
 
       <div className="min-w-56">
-        <label className="mb-2 block text-xs font-semibold text-ink-5">
+        <label className="mb-2 block text-xs font-semibold text-foreground-muted">
           Service owner
         </label>
         <Select
@@ -59,7 +59,7 @@ export function ServiceCoordinationOverview({
           }
           value={workspace.assignedTeamMemberId ?? "__none__"}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue placeholder="Assign an owner" />
           </SelectTrigger>
           <SelectContent>

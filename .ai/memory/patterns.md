@@ -104,3 +104,17 @@ Flag any deviation to the Architect.
   **Applies To**: Any new AI-backed planning engine.
   **Rule**: Define a port interface in `application/port/`, provide implementations in `infrastructure/`. See `CorporateEventAIPort` in `modules/event/intake/` as the canonical example. Never wire AI clients directly into application services.
   **Date**: 2026-06-13
+
+- **Pattern**: A page or view redesign covers the complete user journey.
+  **Applies To**: Every Eventorch UI/UX refactor of a page, view, workspace,
+  modal journey, or major component.
+  **Rule**: Do not treat the populated happy path as the whole design. Audit and
+  deliberately refactor every reachable state and transition in scope,
+  including prerequisites and first use, empty, loading, generating, success,
+  error and retry, permissions/read-only, locked/approved, review outcomes,
+  responsive behavior, and the actions that move the user between states. Use
+  the standard shared state components where available and verify that controls
+  appear only when they are relevant to the current state.
+  **Source**: User directive during the 2026-08-04 page-by-page Concept UI/UX
+  refactor.
+  **Date**: 2026-08-04T11:45:48+01:00

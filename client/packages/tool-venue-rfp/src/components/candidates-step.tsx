@@ -99,15 +99,15 @@ export function CandidatesStep() {
   return (
     <div className="flex flex-col gap-5">
       {state.candidates.length === 0 && !adding ? (
-        <div className="flex flex-col items-center gap-3 py-8 text-center border border-dashed border-rule rounded-lg">
-          <div className="flex items-center justify-center size-10 rounded-full bg-paper-2">
-            <Icon name="Building2" size={18} className="text-ink-4" />
+        <div className="flex flex-col items-center gap-3 py-8 text-center border border-dashed border-border rounded-lg">
+          <div className="flex items-center justify-center size-10 rounded-full bg-surface-subtle">
+            <Icon name="Building2" size={18} className="text-foreground-muted" />
           </div>
           <div>
-            <p className="text-sm font-medium text-ink-2">
+            <p className="text-sm font-medium text-foreground">
               No venues added yet
             </p>
-            <p className="text-xs text-ink-4 mt-0.5">
+            <p className="text-xs text-foreground-muted mt-0.5">
               Add venues you want to send an RFP to
             </p>
           </div>
@@ -117,29 +117,29 @@ export function CandidatesStep() {
           {state.candidates.map((c) => (
             <div
               key={c.id}
-              className="flex items-start justify-between p-3 rounded-lg border border-rule bg-paper gap-3"
+              className="flex items-start justify-between p-3 rounded-lg border border-border bg-surface gap-3"
             >
               <div className="flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium text-ink">{c.name}</span>
+                  <span className="text-sm font-medium text-foreground">{c.name}</span>
                   <VenueTypeChip type={c.type} />
                   {c.rfpSentAt && (
                     <Badge
                       variant="outline"
-                      className="text-xs text-ok border-ok/30"
+                      className="text-xs text-success border-success/30"
                     >
                       RFP sent
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-ink-4 flex items-center gap-1">
+                <p className="text-xs text-foreground-muted flex items-center gap-1">
                   <Icon name="MapPin" size={11} />
                   {c.location}
                   {c.capacityMax > 0 &&
                     ` · Up to ${c.capacityMax.toLocaleString()} delegates`}
                 </p>
                 {c.contactName && (
-                  <p className="text-xs text-ink-4">
+                  <p className="text-xs text-foreground-muted">
                     Contact: {c.contactName}
                     {c.contactEmail && ` · ${c.contactEmail}`}
                   </p>
@@ -163,7 +163,7 @@ export function CandidatesStep() {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="text-xs h-7 px-2 text-risk hover:text-risk"
+                  className="text-xs h-7 px-2 text-danger hover:text-danger"
                   icon={<Icon name="Trash2" size={11} />}
                   isIconOnly
                   ariaLabel="Remove candidate"
@@ -181,9 +181,9 @@ export function CandidatesStep() {
         <FormProvider {...form}>
           <form
             onSubmit={form.handleSubmit(onAdd)}
-            className="flex flex-col gap-4 p-4 rounded-lg border border-accent/30 bg-paper"
+            className="flex flex-col gap-4 p-4 rounded-lg border border-accent/30 bg-surface"
           >
-            <p className="text-sm font-medium text-ink">Add venue</p>
+            <p className="text-sm font-medium text-foreground">Add venue</p>
 
             <div className="grid grid-cols-2 gap-3">
               <FormField

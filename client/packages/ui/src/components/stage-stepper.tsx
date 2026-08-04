@@ -23,17 +23,17 @@ interface StageStepperProperties {
 }
 
 const markerClassByStatus: Record<StageStepperStatus, string> = {
-  complete: "border-ink bg-ink text-paper",
-  current: "border-accent bg-accent text-paper",
-  ready: "border-accent bg-accent-tint text-accent",
-  upcoming: "border-rule bg-eo-card text-ink-5",
+  complete: "border-foreground bg-foreground text-background",
+  current: "border-primary bg-primary text-primary-foreground",
+  ready: "border-primary bg-primary-subtle text-primary",
+  upcoming: "border-border bg-surface text-foreground-muted",
 };
 
 const labelClassByStatus: Record<StageStepperStatus, string> = {
-  complete: "text-ink-3",
-  current: "font-semibold text-ink",
-  ready: "font-medium text-accent",
-  upcoming: "text-ink-5",
+  complete: "text-foreground-muted",
+  current: "font-semibold text-foreground",
+  ready: "font-medium text-primary",
+  upcoming: "text-foreground-muted",
 };
 
 function StepContent({ item }: { readonly item: StageStepperItem }) {
@@ -80,13 +80,13 @@ export function StageStepper({
         {items.map((item, index) => (
           <Fragment key={item.id}>
             {index > 0 ? (
-              <li aria-hidden className="h-px w-3 shrink-0 bg-rule" />
+              <li aria-hidden className="h-px w-3 shrink-0 bg-border" />
             ) : null}
             <li className="min-w-0">
               {item.href ? (
                 <Link
                   aria-current={item.status === "current" ? "step" : undefined}
-                  className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-eo-card"
+                  className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-surface"
                   href={item.href}
                   title={item.label}
                 >

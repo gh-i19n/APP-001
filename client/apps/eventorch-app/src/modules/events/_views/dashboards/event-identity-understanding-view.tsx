@@ -54,7 +54,7 @@ export function EventIdentityUnderstandingView({
   identity,
 }: EventIdentityUnderstandingViewProperties) {
   if (!identity) {
-    return <p className='text-sm text-ink-4'>Not captured in the brief.</p>
+    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
   }
 
   /*
@@ -74,13 +74,13 @@ export function EventIdentityUnderstandingView({
 
   return (
     <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-rule px-5 py-4'>
+      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-4'>
         <div className='min-w-0'>
-          <p className='m-0 font-serif text-lg font-medium leading-snug text-ink'>
+          <p className='m-0 text-lg font-medium leading-snug text-foreground'>
             {identity.eventName ?? 'Event name not captured'}
           </p>
           {identity.hostOrganisation ? (
-            <p className='m-0 mt-0.5 text-xs text-ink-4'>
+            <p className='m-0 mt-0.5 text-xs text-foreground-muted'>
               Hosted by {identity.hostOrganisation}
             </p>
           ) : null}
@@ -95,13 +95,13 @@ export function EventIdentityUnderstandingView({
         <dl className='grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4'>
           {facts.map((fact) => (
             <div key={fact.label}>
-              <dt className='mb-1 text-xs font-medium uppercase tracking-widest text-ink-4'>
+              <dt className='mb-1 text-xs font-medium text-foreground-muted'>
                 {fact.label}
               </dt>
               <dd
                 className={
                   fact.value
-                    ? 'm-0 text-sm font-medium text-ink'
+                    ? 'm-0 text-sm font-medium text-foreground'
                     : 'm-0 text-sm text-warning'
                 }
               >

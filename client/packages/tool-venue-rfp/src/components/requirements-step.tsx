@@ -159,7 +159,7 @@ export function RequirementsStep() {
             {ALL_VENUE_TYPES.map(([key, label]) => (
               <label
                 key={key}
-                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper hover:bg-paper-2 cursor-pointer text-sm text-ink-2"
+                className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface hover:bg-surface-subtle cursor-pointer text-sm text-foreground"
               >
                 <Checkbox
                   checked={venueTypes.includes(key)}
@@ -175,7 +175,7 @@ export function RequirementsStep() {
             ))}
           </div>
           {form.formState.errors.venueTypes && (
-            <p className="text-xs text-risk">
+            <p className="text-xs text-danger">
               {form.formState.errors.venueTypes.message}
             </p>
           )}
@@ -188,7 +188,7 @@ export function RequirementsStep() {
             {FACILITY_FIELDS.map(({ name, label }) => (
               <label
                 key={name}
-                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper cursor-pointer text-sm text-ink-2"
+                className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface cursor-pointer text-sm text-foreground"
               >
                 <Checkbox
                   checked={form.watch(name)}
@@ -232,7 +232,7 @@ export function RequirementsStep() {
           placeholder="Anything else venues should know about this event…"
         />
 
-        <div className="flex justify-end pt-2 border-t border-rule">
+        <div className="flex justify-end pt-2 border-t border-border">
           <MainButton
             type="submit"
             icon={<Icon name="ArrowRight" size={14} />}

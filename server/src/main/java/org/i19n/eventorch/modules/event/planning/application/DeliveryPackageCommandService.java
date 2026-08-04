@@ -6,15 +6,10 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.PackageD
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
-import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialBudgetStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialGuardrailStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
@@ -54,6 +49,7 @@ public class DeliveryPackageCommandService {
     private final PackageDependencyGraphValidator packageDependencyGraphValidator;
     private final PackageCommercialService packageCommercialService;
     private final PackageDeliveryService packageDeliveryService;
+    private final CoordinationInitializationService initializationService;
     private final TenantContext tenantContext;
 
     /**
@@ -65,8 +61,7 @@ public class DeliveryPackageCommandService {
     public DeliveryPackage create(String eventIdOrSlug, CreatePackageCommand command) {
         Event event = requireEvent(eventIdOrSlug);
         validateCreate(command);
-        CoordinationPlan plan = ensurePlan(event);
-        ensureBudget(event);
+        CoordinationPlan plan = initializationService.initialize(event).plan();
 
         UUID packageId = UUID.randomUUID();
         DeliveryPackage deliveryPackage = new DeliveryPackage();
@@ -513,46 +508,6 @@ public class DeliveryPackageCommandService {
             null
         );
         return saved;
-    }
-
-    /** Initializes the event's Coordination portfolio only after Concept authority exists. */
-    private CoordinationPlan ensurePlan(Event event) {
-        return commercialPort.findPlanByEventId(event.getId()).orElseGet(() -> {
-            CommercialGuardrail guardrail = requireConfirmedGuardrail(event.getId());
-            CoordinationPlan plan = new CoordinationPlan();
-            plan.setEventId(event.getId());
-            plan.setStatus(CoordinationPlanStatus.IN_PLANNING);
-            CoordinationPlan saved = commercialPort.savePlan(plan);
-            ensureBudget(event, guardrail);
-            return saved;
-        });
-    }
-
-    /** Initializes the executable budget from the approved ceiling, never from AI lines. */
-    private CommercialBudget ensureBudget(Event event) {
-        CommercialGuardrail guardrail = requireConfirmedGuardrail(event.getId());
-        return ensureBudget(event, guardrail);
-    }
-
-    /** Creates the replacement budget exactly once for the event. */
-    private CommercialBudget ensureBudget(Event event, CommercialGuardrail guardrail) {
-        return commercialPort.findBudgetByEventId(event.getId()).orElseGet(() -> {
-            CommercialBudget budget = new CommercialBudget();
-            budget.setEventId(event.getId());
-            budget.setCurrency(guardrail.getCurrency());
-            budget.setAuthorisedAmount(guardrail.getCeilingAmount());
-            budget.setContingencyAmount(BigDecimal.ZERO);
-            budget.setStatus(CommercialBudgetStatus.DRAFT);
-            return commercialPort.saveBudget(budget);
-        });
-    }
-
-    /** Requires Concept's confirmed commercial authority before Coordination starts. */
-    private CommercialGuardrail requireConfirmedGuardrail(UUID eventId) {
-        return commercialPort.findGuardrailByEventId(eventId)
-            .filter(item -> item.getStatus() == CommercialGuardrailStatus.CONFIRMED)
-            .orElseThrow(() -> new IllegalStateException(
-                "Confirm the Concept commercial guardrail before creating delivery packages."));
     }
 
     /** Applies an assignment and ends a previous accountable owner when necessary. */

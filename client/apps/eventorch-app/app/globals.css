@@ -22,11 +22,11 @@ body {
  * tokens (which are themselves theme-aware) so the control follows light/dark.
  */
 .react-flow__controls {
-  --xy-controls-button-background-color: var(--eo-card);
+  --xy-controls-button-background-color: var(--surface);
   --xy-controls-button-background-color-hover: var(--muted);
-  --xy-controls-button-color: var(--ink-3);
-  --xy-controls-button-color-hover: var(--ink);
-  --xy-controls-button-border-color: var(--rule);
+  --xy-controls-button-color: var(--foreground-muted);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border-subtle);
 }
 
 @keyframes eo-fade-in {

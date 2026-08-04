@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BigIdeaSection } from '../planning/big-idea-section'
@@ -9,6 +10,11 @@ import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-p
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
 
+/**
+ * Hosts the Concept-stage creative direction as one strategy dossier. The
+ * objectives remain the measurable foundation, while BigIdeaSection owns the
+ * generated proposition, supporting guidance, review, and export workflow.
+ */
 export function BigIdeaView() {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
@@ -27,42 +33,60 @@ export function BigIdeaView() {
 
   return (
     <DesignShell active='concept'>
-      <section className='mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10'>
-        <div>
-          <p className='text-xs font-semibold uppercase tracking-widest text-accent'>
-            Concept
+      <section className={cn('mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-10')}>
+        <header className={cn('max-w-3xl')}>
+          <p className={cn('text-xs font-semibold uppercase tracking-widest text-primary')}>
+            Concept · Creative direction
           </p>
-          <h1 className='mt-2 font-serif text-3xl font-semibold text-ink'>
-            Big Idea
+          <h1 className={cn('mt-3 font-serif text-4xl font-semibold tracking-tight text-foreground sm:text-5xl')}>
+            Event Big Idea
           </h1>
-          <p className='mt-2 max-w-2xl text-sm leading-relaxed text-ink-4'>
-            Turn the confirmed brief into a reviewable event strategy and client
-            concept.
+          <p className={cn('mt-4 text-base leading-relaxed text-foreground-muted')}>
+            Distil the confirmed brief into one memorable proposition, then
+            translate it into the audience experience, message, and creative
+            guardrails the delivery team can act on.
           </p>
-          {planId ? (
-            <>
-              <ObjectivesDraftBanner
-                className='mt-7'
-                eventId={eventId}
-                planId={planId}
-                canEdit={!readOnly}
-              />
-              <div
-                className='mt-7 rounded-lg border border-rule bg-card p-5'
-                id='objectives'
-              >
-                <ObjectivesEditor
-                  planId={planId}
-                  eventId={eventId}
-                  readOnly={readOnly}
-                />
-              </div>
-            </>
-          ) : null}
-          <div className='mt-5'>
-            <BigIdeaSection />
+        </header>
+
+        {planId ? (
+          <section
+            className={cn('mt-10 rounded-2xl bg-surface p-5 shadow-xs sm:p-6')}
+            id='objectives'
+          >
+            <div className={cn('mb-5 max-w-2xl')}>
+              <h2 className={cn('text-xl font-semibold text-foreground')}>
+                Strategic objectives
+              </h2>
+              <p className={cn('mt-2 text-sm leading-relaxed text-foreground-muted')}>
+                These measurable outcomes are the test the creative direction
+                must pass—not another list competing with the idea itself.
+              </p>
+            </div>
+            <ObjectivesDraftBanner
+              className={cn('mb-5')}
+              eventId={eventId}
+              planId={planId}
+              canEdit={!readOnly}
+            />
+            <ObjectivesEditor
+              planId={planId}
+              eventId={eventId}
+              readOnly={readOnly}
+            />
+          </section>
+        ) : null}
+
+        <section className={cn('mt-10')}>
+          <div className={cn('mb-5 max-w-2xl')}>
+            <p className={cn('text-xs font-semibold uppercase tracking-widest text-foreground-muted')}>
+              Creative north star
+            </p>
+            <h2 className={cn('mt-2 text-xl font-semibold text-foreground')}>
+              The direction every event decision should reinforce
+            </h2>
           </div>
-        </div>
+          <BigIdeaSection />
+        </section>
       </section>
     </DesignShell>
   )

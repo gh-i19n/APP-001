@@ -76,7 +76,7 @@ export function StakeholdersUnderstandingView({
   const entries = stakeholders.filter((stakeholder) => hasValue(stakeholder))
 
   if (entries.length === 0) {
-    return <p className='text-sm text-ink-4'>Not captured in the brief.</p>
+    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
   }
 
   return (
@@ -121,13 +121,13 @@ export function StakeholdersUnderstandingView({
               under the role — `!flex` overrides that so identity and status
               sit on one row, with the badge pushed to the trailing edge.
             */}
-            <CardHeader className='flex! flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule px-5 py-4'>
+            <CardHeader className='flex! flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-4'>
               <div className='min-w-0'>
-                <p className='m-0 text-sm font-semibold text-ink'>
+                <p className='m-0 text-sm font-semibold text-foreground'>
                   {role ?? `Stakeholder ${index + 1}`}
                 </p>
                 {organisation ? (
-                  <p className='m-0 text-xs text-ink-4'>{organisation}</p>
+                  <p className='m-0 text-xs text-foreground-muted'>{organisation}</p>
                 ) : null}
               </div>
               {decides ? (

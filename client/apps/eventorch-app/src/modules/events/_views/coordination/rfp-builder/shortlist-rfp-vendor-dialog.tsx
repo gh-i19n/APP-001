@@ -55,7 +55,7 @@ export function ShortlistRfpVendorDialog({
             <Skeleton className="h-16 rounded-lg" />
           </div>
         ) : (
-          <div className="divide-y divide-rule rounded-lg border border-rule">
+          <div className="divide-y divide-rule rounded-lg border border-border">
             {providers.map((provider) => {
               const shortlisted = shortlistedProviderIds.includes(provider.id);
               return (
@@ -64,12 +64,12 @@ export function ShortlistRfpVendorDialog({
                   key={provider.id}
                 >
                   <div>
-                    <p className="text-sm font-medium text-ink">
+                    <p className="text-sm font-medium text-foreground">
                       {provider.name}
                     </p>
                     <div className="mt-1 flex items-center gap-2">
                       <Badge variant="secondary">{provider.category}</Badge>
-                      <span className="text-xs text-ink-4">
+                      <span className="text-xs text-foreground-muted">
                         {provider.location}
                       </span>
                     </div>

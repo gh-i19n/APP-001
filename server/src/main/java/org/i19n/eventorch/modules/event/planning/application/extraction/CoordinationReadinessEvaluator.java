@@ -38,7 +38,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.isEmpty()
                 ? "Decompose approved scope into at least one delivery package."
                 : activePackages.size() + " delivery package(s) defined.",
-            "/coordination/master-plan"
+            eventRoute(workspace, "/coordination/master-plan")
         ));
         checks.add(check(
             "PACKAGE_ACCOUNTABILITY_COMPLETE",
@@ -46,7 +46,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.stream().allMatch(this::hasAccountableOwner),
             incompleteNames(activePackages, item -> !hasAccountableOwner(item),
                 "package(s) need an accountable owner"),
-            "/coordination/master-plan"
+            eventRoute(workspace, "/coordination/master-plan")
         ));
         checks.add(check(
             "PACKAGE_DEFINITION_COMPLETE",
@@ -54,7 +54,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.stream().allMatch(this::hasCompleteDefinition),
             incompleteNames(activePackages, item -> !hasCompleteDefinition(item),
                 "package(s) need strategy, target date, or budget treatment"),
-            "/coordination/master-plan"
+            eventRoute(workspace, "/coordination/master-plan")
         ));
         checks.add(check(
             "PACKAGE_OUTPUTS_DEFINED",
@@ -62,7 +62,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.stream().allMatch(item -> !item.deliverables().isEmpty()),
             incompleteNames(activePackages, item -> item.deliverables().isEmpty(),
                 "package(s) need deliverables and acceptance criteria"),
-            "/coordination/master-plan"
+            eventRoute(workspace, "/coordination/master-plan")
         ));
         checks.add(check(
             "EXTERNAL_ENGAGEMENTS_DEFINED",
@@ -70,7 +70,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.stream().allMatch(this::hasRequiredEngagement),
             incompleteNames(activePackages, item -> !hasRequiredEngagement(item),
                 "external or hybrid package(s) need a service engagement"),
-            "/coordination/services"
+            eventRoute(workspace, "/coordination/services")
         ));
         checks.add(check(
             "PACKAGE_FUNDING_DEFINED",
@@ -78,7 +78,7 @@ public class CoordinationReadinessEvaluator {
             activePackages.stream().allMatch(this::hasRequiredAllocation),
             incompleteNames(activePackages, item -> !hasRequiredAllocation(item),
                 "controlled-budget package(s) need allocations"),
-            "/budget"
+            eventRoute(workspace, "/budget")
         ));
         checks.add(check(
             "COMMERCIAL_BASELINE_WITHIN_AUTHORITY",
@@ -88,7 +88,7 @@ public class CoordinationReadinessEvaluator {
                     workspace.commercialPosition().authorised()
                         .subtract(workspace.commercialPosition().contingency())) <= 0,
             commercialDetail(workspace),
-            "/budget"
+            eventRoute(workspace, "/budget")
         ));
         checks.add(check(
             "NO_BLOCKED_PACKAGES",
@@ -98,7 +98,7 @@ public class CoordinationReadinessEvaluator {
             incompleteNames(activePackages,
                 item -> item.deliveryPackage().getHealth() == PackageHealth.BLOCKED,
                 "package(s) are blocked"),
-            "/coordination/master-plan"
+            eventRoute(workspace, "/coordination/master-plan")
         ));
         checks.add(check(
             "COORDINATION_TASKS_OWNED",
@@ -107,7 +107,7 @@ public class CoordinationReadinessEvaluator {
                 .flatMap(item -> item.tasks().stream())
                 .allMatch(task -> task.getAssignedTo() != null && task.getDueDate() != null),
             "Every package task must identify who acts and by when.",
-            "/my-work"
+            eventRoute(workspace, "/my-work")
         ));
 
         List<PlanningDashboardSnapshotResponse.ReadinessGroup> groups = List.of(
@@ -178,6 +178,14 @@ public class CoordinationReadinessEvaluator {
         var position = workspace.commercialPosition();
         return "Forecast " + position.forecast() + " against authorised "
             + position.authorised() + " with " + position.contingency() + " reserved.";
+    }
+
+    /** Keeps every readiness action inside the event whose workspace was evaluated. */
+    private String eventRoute(
+        CoordinationCommercialQueryService.Workspace workspace,
+        String suffix
+    ) {
+        return "/events/" + workspace.eventId() + suffix;
     }
 
     /** Builds one blocker check in the existing lifecycle-readiness API shape. */

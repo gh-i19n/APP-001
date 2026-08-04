@@ -25,13 +25,13 @@ export function AuthorizationAuditPanel({ eventId }: AuthorizationAuditPanelProp
   if (!canReview) return null
 
   return (
-    <Card className='mt-6 border border-rule-2 bg-eo-card'>
-      <CardHeader className='border-b border-rule'>
-        <CardTitle className='font-serif text-lg text-ink'>Authorization activity</CardTitle>
-        <p className='text-sm text-ink-4'>Recent access decisions for this event.</p>
+    <Card className='mt-6 border border-border-strong bg-surface'>
+      <CardHeader className='border-b border-border'>
+        <CardTitle className='text-lg text-foreground'>Authorization activity</CardTitle>
+        <p className='text-sm text-foreground-muted'>Recent access decisions for this event.</p>
       </CardHeader>
       <CardContent className='p-0'>
-        {audit.isLoading ? <p className='p-4 text-sm text-ink-4'>Loading authorization activity…</p> : null}
+        {audit.isLoading ? <p className='p-4 text-sm text-foreground-muted'>Loading authorization activity…</p> : null}
         {audit.isError ? <p className='p-4 text-sm text-danger'>Authorization activity could not be loaded.</p> : null}
         {!audit.isLoading && !audit.isError && audit.data?.length === 0 ? (
           <Empty>
@@ -51,8 +51,8 @@ export function AuthorizationAuditPanel({ eventId }: AuthorizationAuditPanelProp
           {audit.data?.slice(0, 12).map((item) => (
             <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3' key={item.id}>
               <div className='min-w-0'>
-                <p className='text-sm font-medium text-ink'>{item.action.replaceAll('_', ' ')}</p>
-                <p className='text-xs text-ink-4'>
+                <p className='text-sm font-medium text-foreground'>{item.action.replaceAll('_', ' ')}</p>
+                <p className='text-xs text-foreground-muted'>
                   {item.role?.replaceAll('_', ' ') ?? 'No event role'} · {item.reason?.replaceAll('_', ' ') ?? 'Policy evaluation'}
                 </p>
               </div>

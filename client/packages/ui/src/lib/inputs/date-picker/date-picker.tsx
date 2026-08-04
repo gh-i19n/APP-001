@@ -53,15 +53,15 @@ export function DatePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-9 w-full items-center gap-2 rounded-lg border border-rule-2 bg-paper-2/40',
+            'flex h-9 w-full items-center gap-2 rounded-lg border border-border-strong bg-surface-subtle/40',
             'px-3.5 py-1.5 text-sm transition-colors outline-none',
-            'hover:border-accent/50 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/15',
-            'disabled:cursor-not-allowed disabled:bg-paper-2 disabled:opacity-60',
-            'data-[empty=true]:text-ink-5',
+            'hover:border-primary/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15',
+            'disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60',
+            'data-[empty=true]:text-foreground-muted',
             className,
           )}
         >
-          <Icon name={CALENDAR_ICON} size={16} className="shrink-0 text-muted-foreground" />
+          <Icon name={CALENDAR_ICON} size={16} className="shrink-0 text-foreground-muted" />
           <span className="truncate">
             {selected ? format(selected, DISPLAY_FORMAT) : placeholder}
           </span>

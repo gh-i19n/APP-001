@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useSession } from "@/lib/session";
 import { bffClient } from "@/lib/http/bff-client";
@@ -60,7 +61,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
   if (memberships.length <= 1) {
     if (isSidebar) {
       return (
-        <div className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left">
+        <div className="flex h-8 w-full items-center gap-2.5 px-2 text-left">
           <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
             {orgInitials}
           </span>
@@ -71,13 +72,14 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       );
     }
     return (
-      <span className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-rule bg-eo-card px-2.5 py-1.5 text-xs font-medium text-ink-4">
+      <span className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground-muted">
         <Icon name="Building2" size={14} className="shrink-0" />
         <span className="truncate">{activeName}</span>
       </span>
     );
   }
 
+  /** Changes tenant context, then clears data cached for the previous tenant. */
   async function switchTo(organizationId: string) {
     if (organizationId === activeOrgId || switching) return;
     setSwitching(true);
@@ -96,10 +98,12 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {isSidebar ? (
-          <button
+          <MainButton
             type="button"
             disabled={switching}
-            className="flex w-full items-center gap-2.5 rounded-lg border border-sidebar-foreground/10 bg-sidebar-foreground/5 px-2 py-1.5 text-left transition-colors hover:border-sidebar-foreground/20 hover:bg-sidebar-foreground/10"
+            className="h-8 w-full justify-start gap-2.5 px-2 text-left text-sidebar-foreground shadow-none hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
+            size="sm"
+            variant="ghost"
           >
             <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
               {orgInitials}
@@ -112,21 +116,23 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
               size={12}
               className="shrink-0 text-sidebar-foreground/45"
             />
-          </button>
+          </MainButton>
         ) : (
-          <button
+          <MainButton
             type="button"
             disabled={switching}
-            className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-rule bg-eo-card px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-paper"
+            className="max-w-40 gap-1.5 bg-surface-subtle px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-surface-hover"
+            size="sm"
+            variant="ghost"
           >
-            <Icon name="Building2" size={14} className="shrink-0 text-ink-4" />
+            <Icon name="Building2" size={14} className="shrink-0 text-foreground-muted" />
             <span className="truncate">{activeName}</span>
             <Icon
               name="ChevronsUpDown"
               size={14}
-              className="shrink-0 text-ink-4"
+              className="shrink-0 text-foreground-muted"
             />
-          </button>
+          </MainButton>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -143,7 +149,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
               {membership.name ?? membership.organizationId}
             </span>
             {membership.organizationId === activeOrgId ? (
-              <Icon name="Check" size={14} className="text-accent" />
+              <Icon name="Check" size={14} className="text-primary" />
             ) : null}
           </DropdownMenuItem>
         ))}

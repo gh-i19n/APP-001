@@ -12,7 +12,7 @@ export interface GanttRange {
 export interface GanttLane {
   readonly id: string;
   readonly label: string;
-  /** Tailwind background class for the lane dot (e.g. "bg-ok"). */
+  /** Tailwind background class for the lane dot (e.g. "bg-success"). */
   readonly accent?: string;
   readonly meta?: ReactNode;
   readonly progress?: number;

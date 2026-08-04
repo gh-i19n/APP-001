@@ -25,21 +25,21 @@ export function ActivityView() {
     <DesignShell active="activity">
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
         <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Shared event history
           </p>
-          <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+          <h1 className="mt-1 font-serif text-2xl font-semibold text-foreground">
             Activity
           </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
             Package lifecycle, assignments, discussions, commercial decisions,
             and resolutions recorded across this event.
           </p>
         </div>
 
-        <div className="max-w-3xl rounded-xl border border-rule-2 bg-eo-card">
+        <div className="max-w-3xl rounded-xl border border-border-strong bg-surface">
           {activity.isLoading ? (
-            <p className="p-6 text-sm text-ink-4">Loading event activity...</p>
+            <p className="p-6 text-sm text-foreground-muted">Loading event activity...</p>
           ) : activity.isError ? (
             <p className="p-6 text-sm text-danger">
               Event activity could not be loaded.
@@ -69,14 +69,14 @@ export function ActivityView() {
                 );
                 return (
                   <li className="flex gap-3 p-4" key={entry.id}>
-                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-primary">
                       <Icon name="Check" size={13} />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">
+                      <p className="text-sm font-medium text-foreground">
                         {entry.summary}
                       </p>
-                      <p className="mt-1 text-xs text-ink-5">
+                      <p className="mt-1 text-xs text-foreground-muted">
                         {actor
                           ? `${actor.firstName} ${actor.lastName}`.trim()
                           : "Event collaborator"}

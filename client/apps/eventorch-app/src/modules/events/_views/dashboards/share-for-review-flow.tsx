@@ -215,7 +215,7 @@ export function ShareForReviewFlow({
       >
         {hasContacts ? (
           <div className="space-y-2">
-            <p className="m-0 text-xs font-medium text-ink-4">
+            <p className="m-0 text-xs font-medium text-foreground-muted">
               Select recipients
             </p>
             {clientContacts.map((contact) => {
@@ -224,7 +224,7 @@ export function ShareForReviewFlow({
                 <Card
                   className={cn(
                     'cursor-pointer flex-row items-center gap-3 px-3 py-2.5',
-                    checked && 'border-accent',
+                    checked && 'border-primary',
                   )}
                   key={contact.email}
                   onClick={() => toggle(contact.email)}
@@ -235,10 +235,10 @@ export function ShareForReviewFlow({
                     onCheckedChange={() => toggle(contact.email)}
                   />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm text-ink">
+                    <span className="block truncate text-sm text-foreground">
                       {contact.name}
                     </span>
-                    <span className="block truncate text-xs text-ink-4">
+                    <span className="block truncate text-xs text-foreground-muted">
                       {contact.email}
                       {contact.role ? ` · ${contact.role}` : ''}
                     </span>
@@ -265,15 +265,15 @@ export function ShareForReviewFlow({
           */
           <div className="py-2 text-center">
             <Icon
-              className="mx-auto mb-3 text-ink-5"
+              className="mx-auto mb-3 text-foreground-muted"
               name="Users"
               provider="lucide"
               size={28}
             />
-            <p className="m-0 text-sm font-medium text-ink">
+            <p className="m-0 text-sm font-medium text-foreground">
               No client contacts on this event yet
             </p>
-            <p className="mx-auto m-0 mt-1 max-w-sm text-sm text-ink-4">
+            <p className="mx-auto m-0 mt-1 max-w-sm text-sm text-foreground-muted">
               Add the client stakeholder responsible for confirming this{' '}
               {subjectNoun}. You can add more before sending.
             </p>
@@ -324,15 +324,15 @@ export function ShareForReviewFlow({
       >
         <div className="py-2 text-center">
           <Icon
-            className="mx-auto mb-3 text-ok"
+            className="mx-auto mb-3 text-success"
             name="CheckCircle2"
             provider="lucide"
             size={32}
           />
-          <p className="m-0 text-sm text-ink">
+          <p className="m-0 text-sm text-foreground">
             The {subjectNoun} was sent to {sentTo.join(', ')}.
           </p>
-          <p className="m-0 mt-1 text-sm text-ink-4">
+          <p className="m-0 mt-1 text-sm text-foreground-muted">
             You will see their response here once they confirm or request
             changes.
           </p>

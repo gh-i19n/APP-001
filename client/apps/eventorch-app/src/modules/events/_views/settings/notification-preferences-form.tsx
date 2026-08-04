@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { Switch } from "@eventorch/ui/components/switch";
 import { Button } from "@eventorch/ui/components/button";
@@ -32,14 +34,14 @@ function PreferenceRow({
   return (
     <div>
       <div className="flex items-start gap-4 py-4">
-        <div className="shrink-0 grid place-items-center w-8 h-8 rounded-lg bg-eo-card border border-rule text-ink-3 mt-0.5">
+        <div className="shrink-0 grid place-items-center w-8 h-8 rounded-lg bg-surface border border-border text-foreground-muted mt-0.5">
           <Icon name={icon} size={15} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-4">
             <label
               htmlFor={id}
-              className="text-sm font-medium text-ink cursor-pointer select-none"
+              className="text-sm font-medium text-foreground cursor-pointer select-none"
             >
               {label}
             </label>
@@ -49,7 +51,7 @@ function PreferenceRow({
               onCheckedChange={onCheckedChange}
             />
           </div>
-          <p className="mt-0.5 text-xs text-ink-4 leading-relaxed">
+          <p className="mt-0.5 text-xs text-foreground-muted leading-relaxed">
             {description}
           </p>
           {children}
@@ -69,12 +71,12 @@ function Section({ title, description, children }: SectionProps) {
   return (
     <div className="mb-8">
       <div className="mb-3">
-        <h2 className="text-xs font-semibold text-ink-4">
+        <h2 className="text-xs font-semibold text-foreground-muted">
           {title}
         </h2>
-        <p className="mt-0.5 text-xs text-ink-5">{description}</p>
+        <p className="mt-0.5 text-xs text-foreground-muted">{description}</p>
       </div>
-      <div className="rounded-xl border border-rule bg-paper divide-y divide-rule overflow-hidden px-4">
+      <div className="rounded-xl border border-border bg-surface divide-y divide-rule overflow-hidden px-4">
         {children}
       </div>
     </div>
@@ -118,7 +120,7 @@ export function NotificationPreferencesForm() {
     return (
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-16 rounded-xl bg-eo-card animate-pulse" />
+          <div key={i} className="h-16 rounded-xl bg-surface animate-pulse" />
         ))}
       </div>
     );
@@ -161,9 +163,9 @@ export function NotificationPreferencesForm() {
           onCheckedChange={(v) => set({ notifyOnApproachingDeadline: v })}
         >
           <div
-            className={`mt-3 flex items-center gap-3 transition-opacity duration-160 ${prefs.notifyOnApproachingDeadline ? "opacity-100" : "opacity-40 pointer-events-none"}`}
+            className={cn("mt-3 flex items-center gap-3 transition-opacity duration-160", prefs.notifyOnApproachingDeadline ? "opacity-100" : "opacity-40 pointer-events-none")}
           >
-            <span className="text-xs text-ink-4">Send</span>
+            <span className="text-xs text-foreground-muted">Send</span>
             <input
               id="deadline-days"
               type="number"
@@ -179,9 +181,9 @@ export function NotificationPreferencesForm() {
                   ),
                 })
               }
-              className="w-12 rounded-md border border-rule bg-eo-card px-2 py-1 text-center text-sm tabular-nums text-ink focus:outline-none focus:ring-1 focus:ring-ink disabled:opacity-40"
+              className="w-12 rounded-md border border-border bg-surface px-2 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-foreground disabled:opacity-40"
             />
-            <span className="text-xs text-ink-4">days before the due date</span>
+            <span className="text-xs text-foreground-muted">days before the due date</span>
           </div>
         </PreferenceRow>
         <PreferenceRow
@@ -196,7 +198,7 @@ export function NotificationPreferencesForm() {
 
       <div className="flex items-center justify-between pt-2">
         {saved && !dirty ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-ok">
+          <span className="inline-flex items-center gap-1.5 text-xs text-success">
             <Icon name="Check" size={13} />
             Preferences saved
           </span>

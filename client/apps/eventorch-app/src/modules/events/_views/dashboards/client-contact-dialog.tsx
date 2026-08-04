@@ -1,6 +1,7 @@
 "use client";
 
 import { MainButton } from "@eventorch/ui/lib/button/index";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
@@ -82,7 +83,7 @@ export function ClientContactDialog({
       onOpenChange={onOpenChange}
       title={isEdit ? "Edit contact" : "Add client contact"}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={cn("flex justify-end gap-2")}>
           <MainButton
             type="button"
             variant="outline"
@@ -101,20 +102,22 @@ export function ClientContactDialog({
         </div>
       }
     >
-      <div className="grid gap-3.5 py-1">
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4">
+      <div className={cn("grid gap-3.5 py-1")}>
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Name *
           </label>
           <Input
             value={values.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder="Full name"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            className={cn(
+              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+            )}
           />
         </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4">
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Email *
           </label>
           <Input
@@ -122,15 +125,19 @@ export function ClientContactDialog({
             value={values.email}
             onChange={(e) => set({ email: e.target.value })}
             placeholder="email@example.com"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            className={cn(
+              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+            )}
           />
         </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4">
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Role
           </label>
           <Select value={values.role} onValueChange={(v) => set({ role: v })}>
-            <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+            <SelectTrigger
+              className={cn("w-full bg-surface border-border text-foreground")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -148,7 +155,7 @@ export function ClientContactDialog({
           is now reported by the caller through the toast channel.
         */}
         {localError ? (
-          <p className="text-xs text-danger">{localError}</p>
+          <p className={cn("text-xs text-danger")}>{localError}</p>
         ) : null}
       </div>
     </AppDialog>

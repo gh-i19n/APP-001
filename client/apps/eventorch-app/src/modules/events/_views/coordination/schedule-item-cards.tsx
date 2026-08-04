@@ -45,24 +45,24 @@ export function ScheduleItemCard({
   readonly item: ScheduleCardItem;
 }) {
   return (
-    <Card className="border border-rule-2 bg-eo-card py-4">
+    <Card className="border border-border-strong bg-surface py-4">
       <CardContent className="px-4">
         <div className="flex items-start gap-3">
-          <span className="mt-1 size-2 shrink-0 rounded-full bg-accent" />
+          <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">{item.label}</p>
-            <p className="mt-1 text-xs text-ink-5">
+            <p className="text-sm font-semibold text-foreground">{item.label}</p>
+            <p className="mt-1 text-xs text-foreground-muted">
               {formatScheduleDateRange(item.start, item.end)}
               {item.critical ? " · Critical path" : ""}
             </p>
-            <p className="mt-2 text-xs text-ink-4">
+            <p className="mt-2 text-xs text-foreground-muted">
               {Math.round(item.progress ?? 0)}% complete
             </p>
           </div>
         </div>
         {eventId ? (
           <MainButton
-            className="mt-4 w-full border-rule text-accent"
+            className="mt-4 w-full border-border text-primary"
             href={`/events/${eventId}/services/${item.id}`}
             icon={<Icon name="ChevronRight" size={13} />}
             isRightIconVisible

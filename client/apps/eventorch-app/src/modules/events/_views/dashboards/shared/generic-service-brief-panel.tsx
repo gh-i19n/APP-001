@@ -58,25 +58,25 @@ export function GenericServiceBriefPanel({
   }
 
   return (
-    <section className="rounded-xl border border-rule bg-eo-card p-5">
+    <section className="rounded-xl border border-border bg-surface p-5">
       <div className="mb-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Service brief
         </p>
-        <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+        <h2 className="mt-1 text-lg font-semibold text-foreground">
           Scope and requirements
         </h2>
       </div>
 
-      <div className="mb-5 flex items-start gap-3 rounded-lg border border-rule bg-paper p-4">
-        <Icon className="mt-0.5 shrink-0 text-ink-4" name="Info" size={15} />
-        <p className="m-0 text-sm leading-relaxed text-ink-3">
+      <div className="mb-5 flex items-start gap-3 rounded-lg border border-border bg-surface p-4">
+        <Icon className="mt-0.5 shrink-0 text-foreground-muted" name="Info" size={15} />
+        <p className="m-0 text-sm leading-relaxed text-foreground-muted">
           Capture the working service brief here. Specialist tools can replace
           this form while preserving the same saved output.
         </p>
       </div>
 
-      <label className="text-sm font-medium text-ink" htmlFor="brief-scope">
+      <label className="text-sm font-medium text-foreground" htmlFor="brief-scope">
         Service scope and brief
       </label>
       <Textarea
@@ -91,8 +91,8 @@ export function GenericServiceBriefPanel({
         value={scope}
       />
 
-      <div className="mt-4 flex items-center justify-between border-t border-rule pt-4">
-        <span className="text-sm text-ok">
+      <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+        <span className="text-sm text-success">
           {saved ? "Brief saved to this service" : ""}
         </span>
         <MainButton

@@ -1,8 +1,18 @@
 "use client";
 
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { Progress } from "@eventorch/ui/components/progress";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@eventorch/ui/components/tabs";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useParams } from "next/navigation";
-import { DesignShell } from "../dashboards/shared/design-shell";
 import { useState } from "react";
 import {
   useBriefUnderstanding,
@@ -10,22 +20,27 @@ import {
   usePlanningDashboardSnapshotByEvent,
 } from "../../hooks/use-corporate-plan";
 import { EditEventForm } from "../catalog/edit-event-form";
-
-import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { MainButton } from "@eventorch/ui/lib/button/index";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { BriefEngine } from "../brief/brief-engine";
-import { BriefPageBody } from "./brief-page-body";
 import {
   BriefUnderstandingMenu,
   UnderstandingContent,
 } from "./understanding-view";
+import { UNDERSTANDING_CHAPTER_COUNT } from "../dashboards/brief-understanding-document";
+import { DesignShell } from "../dashboards/shared/design-shell";
+import { BriefPageBody } from "./brief-page-body";
+
+const understandingStatusLabel: Record<string, string> = {
+  DRAFT: "Draft",
+  UNDER_REVIEW: "Under review",
+  CHANGES_REQUESTED: "Changes requested",
+  CONFIRMED: "Client confirmed",
+};
 
 /**
- * The Brief page owns source material and intake: event facts, brief
- * upload, analysis status, and the Brief Understanding document as one
- * composite canonical section. Generating workstreams and services remains a
- * Coordination-stage action on the Services page.
+ * The canonical Brief workspace keeps the interpreted planning document in
+ * focus and moves uploaded source history into a supporting evidence tab.
+ * This preserves one page for intake, review, editing, and client confirmation
+ * without forcing every layer of that workflow into one continuous scroll.
  */
 export function BriefView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -39,6 +54,16 @@ export function BriefView() {
   const [briefFeedback, setBriefFeedback] = useState<string | null>(null);
   const hasUnderstanding = understandingQuery.data != null;
   const briefVersions = useBriefVersions(eventId).data ?? [];
+  const confirmedChapterCount =
+    understandingQuery.data?.confirmedChapters?.length ?? 0;
+  const chapterProgress = Math.min(
+    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
+    100,
+  );
+  const status = understandingQuery.data
+    ? understandingStatusLabel[understandingQuery.data.status] ??
+      understandingQuery.data.status
+    : "Awaiting source";
 
   return (
     <DesignShell active="concept">
@@ -48,11 +73,6 @@ export function BriefView() {
           <>
             {overview && eventId ? (
               <EditEventForm
-                open={editOpen}
-                onOpenChange={setEditOpen}
-                eventId={overview.eventId ?? eventId}
-                planActive={data.capabilities.length > 0}
-                hasUnderstanding={hasUnderstanding}
                 defaults={{
                   name: overview.eventName ?? "",
                   eventType: overview.category ?? null,
@@ -73,18 +93,26 @@ export function BriefView() {
                   planningDeadline: overview.planningDeadline,
                   planningCurrency: overview.planningCurrency,
                 }}
+                eventId={overview.eventId ?? eventId}
+                hasUnderstanding={hasUnderstanding}
+                onOpenChange={setEditOpen}
+                open={editOpen}
+                planActive={data.capabilities.length > 0}
               />
             ) : null}
+
             {eventId ? (
               <AppDialog
-                className="sm:max-w-4xl"
-                open={briefDialogOpen}
+                className={cn("sm:max-w-4xl")}
+                description="Add the client source material used to build the Brief Understanding."
                 onOpenChange={setBriefDialogOpen}
+                open={briefDialogOpen}
                 title="Upload event brief"
               >
-                <p className="text-sm text-ink-4 mb-4">
-                  Paste your event brief below. The Brief Engine will extract
-                  event details, objectives, audience, and requirements.
+                <p className={cn("mb-4 text-sm leading-relaxed text-foreground-muted")}>
+                  Paste the client brief below. Eventorch will extract the
+                  event context, objectives, audience, requirements, and
+                  constraints into a reviewable planning baseline.
                 </p>
                 <BriefEngine
                   eventId={eventId}
@@ -98,46 +126,116 @@ export function BriefView() {
                 />
               </AppDialog>
             ) : null}
-            {briefFeedback ? (
-              <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
-                <InlineNotice title="Brief saved" tone="ok">
+
+            <div className={cn("mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-10")}>
+              {briefFeedback ? (
+                <InlineNotice
+                  className={cn("mb-7")}
+                  title="Brief saved"
+                  tone="ok"
+                >
                   {briefFeedback}
                 </InlineNotice>
-              </div>
-            ) : null}
-            <header className="mx-auto grid max-w-7xl gap-7 px-4 pb-2 pt-10 sm:px-6 lg:grid-cols-3 lg:items-end lg:px-10">
-              <div className="lg:col-span-2">
-                <p className="text-xs font-semibold text-ink-4">
-                  Concept brief
-                </p>
-                <h1 className="mt-3 font-serif text-4xl font-normal tracking-tight text-ink lg:text-5xl">
-                  Understanding of the brief
-                </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-4">
-                  The agreed facts, requirements and constraints shaping the
-                  event.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 lg:justify-end">
-                <MainButton
-                  onClick={() => setBriefDialogOpen(true)}
-                  size="default"
-                  type="button"
-                  variant={hasUnderstanding ? "outline" : "primary"}
-                >
-                  <Icon className="mr-2 size-4" name="Upload" />
-                  {hasUnderstanding ? "Upload new source" : "Upload brief"}
-                </MainButton>
-                {hasUnderstanding ? (
-                  <BriefUnderstandingMenu planId={planId} />
-                ) : null}
-              </div>
-            </header>
-            <UnderstandingContent embedded />
-            <BriefPageBody eventId={eventId} versions={briefVersions} />
+              ) : null}
+
+              <header className={cn("grid gap-7 lg:grid-cols-3 lg:items-end")}>
+                <div className={cn("lg:col-span-2")}>
+                  <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
+                    Concept · Brief
+                  </p>
+                  <h1 className={cn("mt-3 font-serif text-4xl font-semibold tracking-tight text-foreground sm:text-5xl")}>
+                    Event Brief
+                  </h1>
+                  <p className={cn("mt-4 max-w-2xl text-base leading-relaxed text-foreground-muted")}>
+                    The shared planning baseline for what the event must
+                    achieve, who it serves, and the boundaries the team must
+                    respect.
+                  </p>
+                </div>
+
+                <div className={cn("flex flex-wrap items-center gap-2 lg:justify-end")}>
+                  <MainButton
+                    onClick={() => setBriefDialogOpen(true)}
+                    size="sm"
+                    type="button"
+                    variant={hasUnderstanding ? "outline" : "primary"}
+                  >
+                    <Icon className={cn("mr-2 size-4")} name="Upload" />
+                    {hasUnderstanding ? "Add new source" : "Upload brief"}
+                  </MainButton>
+                  {hasUnderstanding ? (
+                    <BriefUnderstandingMenu planId={planId} />
+                  ) : null}
+                </div>
+              </header>
+
+              <section
+                aria-label="Brief status"
+                className={cn("mt-9 grid gap-5 rounded-2xl bg-surface-subtle p-5 shadow-xs sm:grid-cols-3 sm:items-center")}
+              >
+                <BriefStatusFact label="Document status" value={status} />
+                <BriefStatusFact
+                  label="Current version"
+                  value={
+                    understandingQuery.data
+                      ? `Version ${understandingQuery.data.latestVersionNumber}`
+                      : "Not generated"
+                  }
+                />
+                <div>
+                  <div className={cn("mb-2 flex items-baseline justify-between gap-3")}>
+                    <span className={cn("text-xs font-medium text-foreground-muted")}>
+                      Chapter confirmation
+                    </span>
+                    <span className={cn("text-sm font-semibold text-foreground")}>
+                      {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT}
+                    </span>
+                  </div>
+                  <Progress
+                    aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
+                    className={cn("h-1.5 bg-surface")}
+                    indicatorClassName={cn("bg-primary")}
+                    value={chapterProgress}
+                  />
+                </div>
+              </section>
+
+              <Tabs className={cn("mt-10 gap-0")} defaultValue="understanding">
+                <TabsList className={cn("w-full justify-start overflow-x-auto")}>
+                  <TabsTrigger value="understanding">
+                    Brief Understanding
+                  </TabsTrigger>
+                  <TabsTrigger value="sources">
+                    Source history&nbsp; {briefVersions.length}
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent className={cn("mt-0")} value="understanding">
+                  <UnderstandingContent embedded />
+                </TabsContent>
+                <TabsContent className={cn("mt-0")} value="sources">
+                  <BriefPageBody eventId={eventId} versions={briefVersions} />
+                </TabsContent>
+              </Tabs>
+            </div>
           </>
         );
       }}
     </DesignShell>
+  );
+}
+
+/** Displays one compact piece of document metadata in the shared status band. */
+function BriefStatusFact({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string;
+}) {
+  return (
+    <div>
+      <p className={cn("text-xs font-medium text-foreground-muted")}>{label}</p>
+      <p className={cn("mt-1 text-sm font-semibold text-foreground")}>{value}</p>
+    </div>
   );
 }

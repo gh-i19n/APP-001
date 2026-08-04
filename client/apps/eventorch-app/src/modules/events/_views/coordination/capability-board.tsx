@@ -57,23 +57,23 @@ export function CapabilityBoard({
 
   return (
     <div
-      className='mt-4 rounded-lg border border-rule bg-eo-card'
+      className='mt-4 rounded-lg border border-border bg-surface'
       data-tour='capabilities'
     >
-      <div className='flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-3'>
-        <div className='flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-4'>
+      <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3'>
+        <div className='flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-foreground-muted'>
           <span>
-            <strong className='font-semibold text-ink'>
+            <strong className='font-semibold text-foreground'>
               {capabilities.length}
             </strong>{' '}
             capabilities
           </span>
           <span>
-            <strong className='font-semibold text-ink'>{serviceCount}</strong>{' '}
+            <strong className='font-semibold text-foreground'>{serviceCount}</strong>{' '}
             external services
           </span>
           <span>
-            <strong className='font-semibold text-ink'>{taskCount}</strong>{' '}
+            <strong className='font-semibold text-foreground'>{taskCount}</strong>{' '}
             internal tasks
           </span>
         </div>
@@ -81,8 +81,8 @@ export function CapabilityBoard({
 
       {capabilities.length === 0 ? (
         <div className='px-4 py-12 text-center'>
-          <p className='text-sm font-medium text-ink'>Nothing planned yet</p>
-          <p className='mt-1 text-sm text-ink-4'>
+          <p className='text-sm font-medium text-foreground'>Nothing planned yet</p>
+          <p className='mt-1 text-sm text-foreground-muted'>
             Generate the Master Plan from the approved Concept and its imported
             budget.
           </p>
@@ -100,33 +100,33 @@ export function CapabilityBoard({
 
             return (
               <AccordionItem
-                className='overflow-hidden rounded-lg border border-rule bg-eo-card shadow-xs last:border-rule'
+                className='overflow-hidden rounded-lg border border-border bg-surface shadow-xs last:border-border'
                 key={capability.id}
                 value={capability.id}
               >
                 <AccordionTrigger className='px-4 hover:no-underline'>
                   <div className='min-w-0 flex-1'>
                     <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
-                      <span className='font-serif text-base font-semibold text-ink'>
+                      <span className='text-base font-semibold text-foreground'>
                         {capability.name}
                       </span>
-                      <span className='text-xs font-normal text-ink-4'>
+                      <span className='text-xs font-normal text-foreground-muted'>
                         {capability.services} external service
                         {capability.services === 1 ? '' : 's'}
                       </span>
-                      <span className='text-xs font-normal text-ink-4'>
+                      <span className='text-xs font-normal text-foreground-muted'>
                         {capability.tasks.length} internal task
                         {capability.tasks.length === 1 ? '' : 's'}
                       </span>
                     </div>
                     {capability.description ? (
-                      <p className='mt-1 line-clamp-2 max-w-4xl whitespace-normal text-xs font-normal leading-relaxed text-ink-4'>
+                      <p className='mt-1 line-clamp-2 max-w-4xl whitespace-normal text-xs font-normal leading-relaxed text-foreground-muted'>
                         {capability.description}
                       </p>
                     ) : null}
                   </div>
                   <div className='hidden shrink-0 text-right md:block'>
-                    <p className='text-xs font-medium text-ink'>
+                    <p className='text-xs font-medium text-foreground'>
                       {capability.services > 0
                         ? `${capability.progress}% ready`
                         : 'Task-only'}
@@ -134,38 +134,38 @@ export function CapabilityBoard({
                   </div>
                 </AccordionTrigger>
 
-                <AccordionContent className='bg-paper-2 px-4 pb-4'>
+                <AccordionContent className='bg-surface-subtle px-4 pb-4'>
                   {/* Two independent lists, side by side on wide screens. The
                       layout is the sibling rule made visible: neither column
                       contains the other. */}
                   <div className='grid gap-6 pt-3 lg:grid-cols-2'>
                     <section>
-                      <h4 className='m-0 text-xs font-semibold uppercase tracking-wide text-ink-5'>
+                      <h4 className='m-0 text-xs font-semibold text-foreground-muted'>
                         Services
                       </h4>
                       {capabilityServices.length > 0 ? (
                         <ul className='mt-2 list-none space-y-2 p-0'>
                           {capabilityServices.map((service) => (
                             <li
-                              className='rounded-md border border-rule-2 bg-eo-card px-3 py-2'
+                              className='rounded-md border border-border-strong bg-surface px-3 py-2'
                               key={service.id}
                             >
                               <div className='flex flex-wrap items-center justify-between gap-2'>
-                                <p className='m-0 text-sm font-medium text-ink'>
+                                <p className='m-0 text-sm font-medium text-foreground'>
                                   {service.name}
                                 </p>
-                                <span className='text-xs text-ink-5'>
+                                <span className='text-xs text-foreground-muted'>
                                   {service.readiness}% ready
                                 </span>
                               </div>
-                              <p className='mt-0.5 text-xs text-ink-4'>
+                              <p className='mt-0.5 text-xs text-foreground-muted'>
                                 {service.provider}
                               </p>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className='mt-2 text-sm text-ink-4'>
+                        <p className='mt-2 text-sm text-foreground-muted'>
                           {/* Not an error state: this is the whole shape of
                               Team & Delivery, whose work is the team's own. */}
                           Nothing is bought under this capability.
@@ -174,7 +174,7 @@ export function CapabilityBoard({
                       {servicesHref && capability.services > 0 ? (
                         <div className='mt-3'>
                           <Link
-                            className='inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline'
+                            className='inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline'
                             href={`${servicesHref}?capability=${encodeURIComponent(capability.capability)}`}
                           >
                             View in Services
@@ -185,28 +185,28 @@ export function CapabilityBoard({
                     </section>
 
                     <section>
-                      <h4 className='m-0 text-xs font-semibold uppercase tracking-wide text-ink-5'>
+                      <h4 className='m-0 text-xs font-semibold text-foreground-muted'>
                         Tasks
                       </h4>
                       {capability.tasks.length > 0 ? (
                         <ul className='mt-2 list-none space-y-2 p-0'>
                           {capability.tasks.map((task) => (
                             <li
-                              className='rounded-md border border-rule-2 bg-eo-card px-3 py-2'
+                              className='rounded-md border border-border-strong bg-surface px-3 py-2'
                               key={task.id}
                             >
                               <div className='flex flex-wrap items-center gap-2'>
-                                <p className='m-0 text-sm font-medium text-ink'>
+                                <p className='m-0 text-sm font-medium text-foreground'>
                                   {task.title}
                                 </p>
-                                <span className='rounded-full border border-rule-2 px-2 py-0.5 text-xs text-ink-4'>
+                                <span className='rounded-full border border-border-strong px-2 py-0.5 text-xs text-foreground-muted'>
                                   {task.status.toLowerCase()}
                                 </span>
-                                <span className='text-xs text-ink-5'>
+                                <span className='text-xs text-foreground-muted'>
                                   {taskSourceLabel(task.sourceType)}
                                 </span>
                               </div>
-                              <p className='mt-0.5 text-xs text-ink-5'>
+                              <p className='mt-0.5 text-xs text-foreground-muted'>
                                 {task.assignedMember?.name ??
                                   task.suggestedOwnerRole ??
                                   'Not assigned'}
@@ -215,7 +215,7 @@ export function CapabilityBoard({
                           ))}
                         </ul>
                       ) : (
-                        <p className='mt-2 text-sm text-ink-4'>
+                        <p className='mt-2 text-sm text-foreground-muted'>
                           No internal tasks under this capability.
                         </p>
                       )}

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
@@ -291,13 +293,13 @@ export function DeliveryPackageWorkspaceDialog({
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
                 Outcome
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-ink">
+              <p className="mt-2 text-sm leading-relaxed text-foreground">
                 {deliveryPackage.outcome}
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-ink-4">
+              <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
                 {deliveryPackage.scope}
               </p>
             </div>
@@ -326,9 +328,9 @@ export function DeliveryPackageWorkspaceDialog({
             </div>
           </div>
 
-          <div className="grid gap-4 border-y border-rule py-3 sm:grid-cols-3">
+          <div className="grid gap-4 border-y border-border py-3 sm:grid-cols-3">
             <div className="space-y-2">
-              <p className="text-xs text-ink-4">Package owner</p>
+              <p className="text-xs text-foreground-muted">Package owner</p>
               <Select
                 disabled={!canGovernPackageLifecycle}
                 value={accountable?.teamMemberId}
@@ -353,7 +355,7 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <p className="text-xs text-ink-4">Current stage</p>
+              <p className="text-xs text-foreground-muted">Current stage</p>
               {canGovernPackageLifecycle ? (
                 <Select
                   value={deliveryPackage.lifecycleStatus}
@@ -398,13 +400,13 @@ export function DeliveryPackageWorkspaceDialog({
                   </SelectContent>
                 </Select>
               ) : (
-                <p className="text-sm font-medium text-ink">
+                <p className="text-sm font-medium text-foreground">
                   {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
                 </p>
               )}
             </div>
             <div className="space-y-2">
-              <p className="text-xs text-ink-4">Delivery confidence</p>
+              <p className="text-xs text-foreground-muted">Delivery confidence</p>
               <Select
                 disabled={!canManagePackage}
                 value={deliveryPackage.health}
@@ -448,11 +450,11 @@ export function DeliveryPackageWorkspaceDialog({
               className="mt-3 h-full overflow-y-auto pr-1"
               value="overview"
             >
-              <div className="flex flex-col gap-3 border-b border-rule pb-4 sm:flex-row sm:items-end">
+              <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
                 <div className="space-y-1.5">
-                  <p className="text-xs text-ink-4">Target start date</p>
+                  <p className="text-xs text-foreground-muted">Target start date</p>
                   <DatePicker
-                    className="h-8 w-44 border-rule bg-paper px-2.5 text-xs"
+                    className="h-8 w-44 border-border bg-surface px-2.5 text-xs"
                     disabled={!canManagePackage}
                     onChange={setTargetStartDate}
                     placeholder="Select start date"
@@ -460,9 +462,9 @@ export function DeliveryPackageWorkspaceDialog({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-xs text-ink-4">Target end date</p>
+                  <p className="text-xs text-foreground-muted">Target end date</p>
                   <DatePicker
-                    className="h-8 w-44 border-rule bg-paper px-2.5 text-xs"
+                    className="h-8 w-44 border-border bg-surface px-2.5 text-xs"
                     disabled={!canManagePackage}
                     onChange={setTargetEndDate}
                     placeholder="Select end date"
@@ -500,10 +502,10 @@ export function DeliveryPackageWorkspaceDialog({
               <section className="pt-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Package readiness
                     </h3>
-                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-4">
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-foreground-muted">
                       Complete these decisions before the package owner moves it
                       from planning into delivery.
                     </p>
@@ -516,29 +518,29 @@ export function DeliveryPackageWorkspaceDialog({
                 <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
                   {readinessChecks.map((check) => (
                     <div
-                      className="flex min-h-0 items-center gap-2 border-b border-rule px-1 py-2"
+                      className="flex min-h-0 items-center gap-2 border-b border-border px-1 py-2"
                       key={check.label}
                     >
                       <Icon
                         className={
-                          check.complete ? "text-success" : "text-ink-5"
+                          check.complete ? "text-success" : "text-foreground-muted"
                         }
                         name={check.complete ? "CheckCircle" : "Circle"}
                         size={15}
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-ink">
+                        <p className="text-xs font-medium text-foreground">
                           {check.label}
                         </p>
-                        <p className="mt-0.5 line-clamp-1 text-xs leading-relaxed text-ink-4">
+                        <p className="mt-0.5 line-clamp-1 text-xs leading-relaxed text-foreground-muted">
                           {check.detail}
                         </p>
                       </div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 border-l-2 border-accent px-3 py-1.5 text-xs leading-relaxed text-ink-3">
-                  <span className="font-semibold text-ink">Next action: </span>
+                <p className="mt-3 border-l-2 border-primary px-3 py-1.5 text-xs leading-relaxed text-foreground-muted">
+                  <span className="font-semibold text-foreground">Next action: </span>
                   {nextAction}
                 </p>
                 {canEnterReadyStage ? (
@@ -574,7 +576,7 @@ export function DeliveryPackageWorkspaceDialog({
                     </Button>
                   </div>
                 ) : (
-                  <p className="mt-4 text-xs text-ink-4">
+                  <p className="mt-4 text-xs text-foreground-muted">
                     {deliveryPackage.lifecycleStatus === "DRAFT"
                       ? "Move this package to Plan details in progress before marking it ready."
                       : deliveryPackage.lifecycleStatus === "CANCELLED"
@@ -592,10 +594,10 @@ export function DeliveryPackageWorkspaceDialog({
               <section>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Package budget
                     </h3>
-                    <p className="mt-1 text-xs text-ink-4">
+                    <p className="mt-1 text-xs text-foreground-muted">
                       {allocated.toLocaleString()} planned ·{" "}
                       {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
                     </p>
@@ -622,7 +624,7 @@ export function DeliveryPackageWorkspaceDialog({
                   ) : null}
                 </div>
                 {!canManageCommercials ? (
-                  <p className="mt-3 rounded-md border border-rule-2 bg-paper-2/40 px-3 py-2 text-xs text-ink-4">
+                  <p className="mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs text-foreground-muted">
                     You can review this package budget. Allocation and cost
                     changes require Lead Planner or organization commercial
                     authority.
@@ -630,33 +632,33 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
                 <div className="mt-3 space-y-2">
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
-                      <p className="text-xs text-ink-4">Package allocation</p>
-                      <p className="text-sm font-medium text-ink">
+                    <div className="rounded-md border border-border bg-surface px-3 py-2">
+                      <p className="text-xs text-foreground-muted">Package allocation</p>
+                      <p className="text-sm font-medium text-foreground">
                         {packageAllocationAmount.toLocaleString()}
                       </p>
                     </div>
-                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
-                      <p className="text-xs text-ink-4">Provider estimates</p>
-                      <p className="text-sm font-medium text-ink">
+                    <div className="rounded-md border border-border bg-surface px-3 py-2">
+                      <p className="text-xs text-foreground-muted">Provider estimates</p>
+                      <p className="text-sm font-medium text-foreground">
                         {serviceEstimateTotal.toLocaleString()}
                       </p>
                     </div>
-                    <div className="rounded-md border border-rule bg-paper px-3 py-2">
-                      <p className="text-xs text-ink-4">Unallocated headroom</p>
-                      <p className={`text-sm font-medium ${packageBudgetHeadroom < 0 ? "text-danger" : "text-ink"}`}>
+                    <div className="rounded-md border border-border bg-surface px-3 py-2">
+                      <p className="text-xs text-foreground-muted">Unallocated headroom</p>
+                      <p className={cn("text-sm font-medium", packageBudgetHeadroom < 0 ? "text-danger" : "text-foreground")}>
                         {packageBudgetHeadroom.toLocaleString()}
                       </p>
                     </div>
                   </div>
                   {deliveryPackage.allocations.map((item) => (
                     <div
-                      className="flex items-center justify-between rounded-md border border-rule px-3 py-2 text-sm"
+                      className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
                       key={item.id}
                     >
-                      <span className="text-ink">{item.label}</span>
+                      <span className="text-foreground">{item.label}</span>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-ink">
+                        <span className="font-medium text-foreground">
                           {item.amount.toLocaleString()}
                         </span>
                         {canManageCommercials ? (
@@ -684,10 +686,10 @@ export function DeliveryPackageWorkspaceDialog({
               <section>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Provider services
                     </h3>
-                    <p className="mt-1 text-xs text-ink-4">
+                    <p className="mt-1 text-xs text-foreground-muted">
                       Add the outside services this package needs, then procure
                       a vendor from the Vendors page.
                     </p>
@@ -705,21 +707,21 @@ export function DeliveryPackageWorkspaceDialog({
                 <div className="mt-3 space-y-2">
                   {deliveryPackage.serviceEngagements.map((item) => (
                     <div
-                      className="rounded-md border border-rule px-3 py-2"
+                      className="rounded-md border border-border px-3 py-2"
                       key={item.id}
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-ink">
+                        <p className="text-sm font-medium text-foreground">
                           {item.name}
                         </p>
                         <Badge variant="outline">
                           {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
                         </Badge>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-ink-4">
+                      <p className="mt-1 line-clamp-2 text-xs text-foreground-muted">
                         {item.brief}
                       </p>
-                      <p className="mt-2 text-xs text-ink-4">
+                      <p className="mt-2 text-xs text-foreground-muted">
                         Estimated service cost: {item.estimatedAmount?.toLocaleString() ?? "Not estimated"}
                       </p>
                       {item.lifecycleStatus !== "CLOSED" &&
@@ -747,7 +749,7 @@ export function DeliveryPackageWorkspaceDialog({
               <div className="grid gap-6 lg:grid-cols-2">
                 <section>
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-ink">Tasks</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Tasks</h3>
                     <Button
                       size="sm"
                       variant="outline"
@@ -761,13 +763,13 @@ export function DeliveryPackageWorkspaceDialog({
                   <div className="mt-3 space-y-2">
                     {deliveryPackage.tasks.map((task) => (
                       <div
-                        className="rounded-md border border-rule px-3 py-2"
+                        className="rounded-md border border-border px-3 py-2"
                         key={task.id}
                       >
-                        <p className="text-sm font-medium text-ink">
+                        <p className="text-sm font-medium text-foreground">
                           {task.title}
                         </p>
-                        <p className="mt-1 text-xs text-ink-4">
+                        <p className="mt-1 text-xs text-foreground-muted">
                           {memberName(teamMembers, task.assignedTo)}
                           {task.dueDate
                             ? ` · due ${task.dueDate}`
@@ -780,7 +782,7 @@ export function DeliveryPackageWorkspaceDialog({
 
                 <section>
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Expected deliverables
                     </h3>
                     <Button
@@ -796,11 +798,11 @@ export function DeliveryPackageWorkspaceDialog({
                   <div className="mt-3 space-y-2">
                     {deliveryPackage.deliverables.map((deliverable) => (
                       <div
-                        className="rounded-md border border-rule px-3 py-2"
+                        className="rounded-md border border-border px-3 py-2"
                         key={deliverable.id}
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <p className="text-sm font-medium text-ink">
+                          <p className="text-sm font-medium text-foreground">
                             {deliverable.name}
                           </p>
                           <Badge variant="outline">
@@ -810,7 +812,7 @@ export function DeliveryPackageWorkspaceDialog({
                             )}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-ink-4">
+                        <p className="mt-1 text-xs text-foreground-muted">
                           Approval requirement: {deliverable.acceptanceCriteria}
                         </p>
                         {deliverable.status !== "ACCEPTED" &&

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useParams } from "next/navigation";
 import {
@@ -65,14 +67,14 @@ export function ConceptWorkflowContext({
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
-      <div className="rounded-lg bg-eo-card px-4 py-3">
+      <div className="rounded-lg bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-            <a className="font-semibold text-accent hover:underline" href={`/events/${eventId}/concept`}>
+            <a className="font-semibold text-primary hover:underline" href={`/events/${eventId}/concept`}>
               Concept
             </a>
-            <span className="text-ink-5">/</span>
-            <span className="truncate font-semibold text-ink-3">{model.steps[currentIndex]?.label ?? "Workspace"}</span>
+            <span className="text-foreground-muted">/</span>
+            <span className="truncate font-semibold text-foreground-muted">{model.steps[currentIndex]?.label ?? "Workspace"}</span>
           </div>
           <MainButton href={model.nextAction.href} size="sm" variant="outline">
             {model.nextAction.stepId === currentStep ? "Continue here" : "Next action"}
@@ -82,13 +84,11 @@ export function ConceptWorkflowContext({
           {model.steps.map((step, index) => (
             <a
               aria-current={step.id === currentStep ? "step" : undefined}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${
-                step.id === currentStep
-                  ? "bg-accent text-paper"
+              className={cn("whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold", step.id === currentStep
+                  ? "bg-primary text-surface"
                   : step.status === "complete"
-                    ? "bg-accent-tint text-accent"
-                    : "text-ink-5 hover:bg-paper hover:text-ink-3"
-              }`}
+                    ? "bg-primary-subtle text-primary"
+                    : "text-foreground-muted hover:bg-surface hover:text-foreground-muted")}
               href={step.href}
               key={step.id}
             >

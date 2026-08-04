@@ -584,12 +584,12 @@ function RepeatableInputList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold text-ink-4">
+      <h4 className="text-xs font-semibold text-foreground-muted">
         {label}
       </h4>
       <div className="flex flex-col gap-1.5">
         {fields.length === 0 ? (
-          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+          <p className="m-0 text-xs text-foreground-muted italic">None yet.</p>
         ) : (
           fields.map((field, index) => (
             <div key={field.id} className="flex items-center gap-2">
@@ -610,7 +610,7 @@ function RepeatableInputList({
                 ariaLabel="Remove"
                 isIconOnly
                 icon={<Icon name="X" size={12} />}
-                className="w-6 h-6 rounded text-ink-4 shadow-none hover:text-risk hover:bg-risk/10 shrink-0"
+                className="w-6 h-6 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
               />
             </div>
           ))
@@ -621,7 +621,7 @@ function RepeatableInputList({
         variant="ghost"
         onClick={() => append({ value: "" })}
         isDisabled={disabled}
-        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-accent shadow-none hover:bg-transparent hover:text-accent/80"
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
         icon={<Icon name="Plus" size={11} />}
         isLeftIconVisible
       >
@@ -650,17 +650,17 @@ function RepeatableConstraintList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold text-ink-4">
+      <h4 className="text-xs font-semibold text-foreground-muted">
         Constraints
       </h4>
       <div className="flex flex-col gap-2">
         {fields.length === 0 ? (
-          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+          <p className="m-0 text-xs text-foreground-muted italic">None yet.</p>
         ) : (
           fields.map((field, index) => (
             <div
               key={field.id}
-              className="flex flex-col gap-1.5 p-3 rounded-lg border border-rule bg-eo-card"
+              className="flex flex-col gap-1.5 p-3 rounded-lg border border-border bg-surface"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1">
@@ -680,7 +680,7 @@ function RepeatableConstraintList({
                   ariaLabel="Remove constraint"
                   isIconOnly
                   icon={<Icon name="X" size={12} />}
-                  className="w-6 h-6 mt-1 rounded text-ink-4 shadow-none hover:text-risk hover:bg-risk/10 shrink-0"
+                  className="w-6 h-6 mt-1 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -714,7 +714,7 @@ function RepeatableConstraintList({
           append({ description: "", type: "OTHER", severity: "MEDIUM" })
         }
         isDisabled={disabled}
-        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-accent shadow-none hover:bg-transparent hover:text-accent/80"
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
         icon={<Icon name="Plus" size={11} />}
         isLeftIconVisible
       >
@@ -768,7 +768,7 @@ export function ServiceEditForm({
           {/* Left column — decision metadata */}
           <div className="pr-6 flex flex-col gap-5">
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold text-ink-4">
+              <h4 className="text-xs font-semibold text-foreground-muted">
                 Decision
               </h4>
               <FormField
@@ -782,7 +782,7 @@ export function ServiceEditForm({
                 disabled={saving}
               />
               {selectedStatus ? (
-                <p className="m-0 -mt-1.5 text-xs leading-snug text-ink-4">
+                <p className="m-0 -mt-1.5 text-xs leading-snug text-foreground-muted">
                   {PLANNER_STATUS_HELP[selectedStatus]}
                 </p>
               ) : null}
@@ -805,7 +805,7 @@ export function ServiceEditForm({
             </section>
 
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold text-ink-4">
+              <h4 className="text-xs font-semibold text-foreground-muted">
                 Assignment
               </h4>
               <FormField
@@ -826,7 +826,7 @@ export function ServiceEditForm({
           </div>
 
           {/* Right column — repeatable content */}
-          <div className="pl-6 border-l border-rule flex flex-col gap-5">
+          <div className="pl-6 border-l border-border flex flex-col gap-5">
             <RepeatableInputList
               control={methods.control}
               name="requirements"
@@ -859,7 +859,7 @@ export function ServiceEditForm({
         </div>
 
         {hideActions ? null : (
-          <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-rule">
+          <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-border">
             <MainButton
               type="button"
               variant="outline"

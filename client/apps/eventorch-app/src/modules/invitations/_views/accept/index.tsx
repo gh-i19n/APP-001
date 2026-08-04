@@ -36,20 +36,20 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-8 animate-spin rounded-full border-4 border-ink/20 border-t-ink" />
+        <div className="size-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
       </div>
     );
   }
 
   if (isError || !invite) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-8 sm:p-6">
+      <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-8 sm:p-6">
         <div className="w-full max-w-sm text-center space-y-4">
           <div className="text-3xl">🔗</div>
-          <h1 className="font-serif text-2xl font-medium text-ink">
+          <h1 className="font-serif text-2xl font-medium text-foreground">
             Invitation not found
           </h1>
-          <p className="text-ink-4 text-sm leading-relaxed">
+          <p className="text-foreground-muted text-sm leading-relaxed">
             This link may have expired or already been used.
           </p>
           <MainButton variant="outline" onClick={() => router.push("/login")}>
@@ -80,62 +80,62 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-8 sm:p-6">
+    <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-8 sm:p-6">
       <div className="w-full max-w-sm space-y-8">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-tint border border-rule mb-2">
-            <Icon name="Users" size={20} className="text-accent-ink" />
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary-subtle border border-border mb-2">
+            <Icon name="Users" size={20} className="text-primary" />
           </div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink">
+          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground">
             You&apos;re invited
           </h1>
-          <p className="text-ink-4 text-sm leading-relaxed">
-            <span className="font-medium text-ink">{invite.invitedByName}</span>{" "}
+          <p className="text-foreground-muted text-sm leading-relaxed">
+            <span className="font-medium text-foreground">{invite.invitedByName}</span>{" "}
             invited you to collaborate on{" "}
-            <span className="font-medium text-ink">{invite.eventName}</span> as{" "}
-            <span className="font-medium text-ink">{roleName}</span>.
+            <span className="font-medium text-foreground">{invite.eventName}</span> as{" "}
+            <span className="font-medium text-foreground">{roleName}</span>.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4">
+              <label className="text-xs font-medium text-foreground-muted">
                 First name
               </label>
               <Input
                 placeholder="First"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+                className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
             </div>
             <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-ink-4">
+              <label className="text-xs font-medium text-foreground-muted">
                 Last name
               </label>
               <Input
                 placeholder="Last"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+                className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
             </div>
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4">
+            <label className="text-xs font-medium text-foreground-muted">
               Email
             </label>
             <Input
               value={invite.email}
               disabled
-              className="bg-eo-card border-rule text-ink-3"
+              className="bg-surface border-border text-foreground-muted"
             />
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4">
+            <label className="text-xs font-medium text-foreground-muted">
               Password
             </label>
             <Input
@@ -144,14 +144,14 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
             />
-            <p className="text-xs text-ink-5">
+            <p className="text-xs text-foreground-muted">
               If you already have an account, enter your existing password.
             </p>
           </div>
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
 
           <MainButton
             type="submit"

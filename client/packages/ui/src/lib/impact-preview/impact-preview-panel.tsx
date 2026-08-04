@@ -90,18 +90,18 @@ function BudgetDeltaDisplay({ delta }: { delta: ImpactBudgetDelta }) {
   const isPositive = delta.estimatedDelta > 0;
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Budget impact:</span>
+      <span className="text-foreground-muted">Budget impact:</span>
       <span
         className={cn(
           "font-semibold",
-          isPositive ? "text-destructive" : "text-emerald-600",
+          isPositive ? "text-danger" : "text-success",
         )}
       >
         {isPositive ? "+" : ""}
         {formatCurrency(delta.estimatedDelta)}
       </span>
       {delta.notes && (
-        <span className="text-xs text-muted-foreground">({delta.notes})</span>
+        <span className="text-xs text-foreground-muted">({delta.notes})</span>
       )}
     </div>
   );
@@ -112,11 +112,11 @@ function ReadinessDeltaDisplay({ delta }: { delta: ImpactReadinessDelta }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Readiness</span>
+        <span className="text-foreground-muted">Readiness</span>
         <span className="font-mono text-xs">
           {delta.before}% →{" "}
           <span
-            className={change < 0 ? "text-destructive" : "text-emerald-600"}
+            className={change < 0 ? "text-danger" : "text-success"}
           >
             {delta.after}%
           </span>
@@ -141,13 +141,13 @@ function ServiceImpactRow({ entry }: { entry: ImpactServiceEntry }) {
           <span className="truncate text-sm font-medium">
             {entry.serviceName}
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 text-xs text-foreground-muted">
             {entry.serviceCategory}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">{entry.whatChanges}</p>
+        <p className="text-xs text-foreground-muted">{entry.whatChanges}</p>
         {entry.costDelta != null && (
-          <p className="text-xs font-mono text-destructive">
+          <p className="text-xs font-mono text-danger">
             +{formatCurrency(entry.costDelta)}
           </p>
         )}
@@ -169,9 +169,9 @@ export function ImpactPreviewPanel({
 }: ImpactPreviewPanelProps) {
   if (error) {
     return (
-      <Card className={cn("border-destructive/50", className)}>
+      <Card className={cn("border-danger/50", className)}>
         <CardContent className="pt-6">
-          <div className="flex items-center gap-2 text-sm text-destructive">
+          <div className="flex items-center gap-2 text-sm text-danger">
             <Icon name="AlertTriangle" className="size-4" />
             {error}
           </div>
@@ -201,9 +201,9 @@ export function ImpactPreviewPanel({
 
   if (count === 0) {
     return (
-      <Card className={cn("border-emerald-200 bg-emerald-50/50", className)}>
+      <Card className={cn("border-success bg-success-subtle/50", className)}>
         <CardContent className="pt-6">
-          <div className="flex items-center gap-2 text-sm text-emerald-700">
+          <div className="flex items-center gap-2 text-sm text-success">
             <Icon name="CheckCircle" className="size-4" />
             No downstream services are affected by this change.
           </div>
@@ -217,7 +217,7 @@ export function ImpactPreviewPanel({
   return (
     <Card
       className={cn(
-        highCount > 0 ? "border-destructive/30" : "border-amber-200",
+        highCount > 0 ? "border-danger/30" : "border-warning",
         className,
       )}
     >
@@ -227,13 +227,13 @@ export function ImpactPreviewPanel({
             name={highCount > 0 ? "AlertTriangle" : "Info"}
             className={cn(
               "size-4",
-              highCount > 0 ? "text-destructive" : "text-amber-600",
+              highCount > 0 ? "text-danger" : "text-warning",
             )}
           />
           <CardTitle className="text-sm font-semibold">
             This change affects {count} service{count !== 1 ? "s" : ""}
             {highCount > 0 && (
-              <span className="ml-1 font-normal text-destructive">
+              <span className="ml-1 font-normal text-danger">
                 ({highCount} high impact)
               </span>
             )}
@@ -248,7 +248,7 @@ export function ImpactPreviewPanel({
       </CardHeader>
       <CardContent className="space-y-3">
         {(budgetDelta || readinessDelta) && (
-          <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+          <div className="space-y-2 rounded-md border bg-surface-subtle/30 p-3">
             {budgetDelta && <BudgetDeltaDisplay delta={budgetDelta} />}
             {readinessDelta && <ReadinessDeltaDisplay delta={readinessDelta} />}
           </div>

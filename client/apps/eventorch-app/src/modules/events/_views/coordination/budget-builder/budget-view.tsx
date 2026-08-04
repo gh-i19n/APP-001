@@ -111,15 +111,15 @@ export function BudgetView() {
   return (
     <DesignShell active="budget">
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Event budget
         </p>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
+            <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
               Budget overview
             </h1>
-            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-4">
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-foreground-muted">
               See how much is available, what each package plans to spend, and
               the estimates, quotes, invoices, and payments recorded so far.
             </p>
@@ -166,14 +166,14 @@ export function BudgetView() {
             ["Paid", data?.position?.paid],
             ["Outstanding", data?.position?.outstanding],
           ].map(([label, amount]) => (
-            <Card className="border border-rule-2 bg-eo-card py-4" key={label}>
+            <Card className="border border-border-strong bg-surface py-4" key={label}>
               <CardHeader className="px-4">
-                <CardTitle className="text-xs font-medium text-ink-4">
+                <CardTitle className="text-xs font-medium text-foreground-muted">
                   {label}
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
-                <p className="font-serif text-2xl font-semibold text-ink">
+                <p className="text-2xl font-semibold text-foreground">
                   {formatMoney(amount as number | undefined, currency)}
                 </p>
               </CardContent>
@@ -181,9 +181,9 @@ export function BudgetView() {
           ))}
         </div>
 
-        <Card className="mt-6 border border-rule-2 bg-eo-card">
+        <Card className="mt-6 border border-border-strong bg-surface">
           <CardHeader>
-            <CardTitle className="text-base text-ink">
+            <CardTitle className="text-base text-foreground">
               Planned budget by package
             </CardTitle>
           </CardHeader>
@@ -200,10 +200,10 @@ export function BudgetView() {
                 {activePackages.map((deliveryPackage) => (
                   <TableRow key={deliveryPackage.id}>
                     <TableCell>
-                      <p className="font-medium text-ink">
+                      <p className="font-medium text-foreground">
                         {deliveryPackage.name}
                       </p>
-                      <p className="text-xs text-ink-4">
+                      <p className="text-xs text-foreground-muted">
                         {deliveryPackage.packageCode}
                       </p>
                     </TableCell>
@@ -227,12 +227,12 @@ export function BudgetView() {
         </Card>
 
         {cancelledPackages.length ? (
-          <Card className="mt-6 border border-rule-2 bg-eo-card">
+          <Card className="mt-6 border border-border-strong bg-surface">
             <CardHeader>
-              <CardTitle className="text-base text-ink">
+              <CardTitle className="text-base text-foreground">
                 Cancelled package records
               </CardTitle>
-              <p className="text-sm text-ink-4">
+              <p className="text-sm text-foreground-muted">
                 Planned allocations have been released. Commitments, invoices,
                 payments, and credits remain available for settlement and audit.
               </p>
@@ -252,10 +252,10 @@ export function BudgetView() {
                   {cancelledPackages.map((deliveryPackage) => (
                     <TableRow key={deliveryPackage.id}>
                       <TableCell>
-                        <p className="font-medium text-ink">
+                        <p className="font-medium text-foreground">
                           {deliveryPackage.name}
                         </p>
-                        <p className="text-xs text-ink-4">
+                        <p className="text-xs text-foreground-muted">
                           {deliveryPackage.packageCode}
                         </p>
                       </TableCell>
@@ -278,9 +278,9 @@ export function BudgetView() {
           </Card>
         ) : null}
 
-        <Card className="mt-6 border border-rule-2 bg-eo-card">
+        <Card className="mt-6 border border-border-strong bg-surface">
           <CardHeader>
-            <CardTitle className="text-base text-ink">
+            <CardTitle className="text-base text-foreground">
               Estimates and payments
             </CardTitle>
           </CardHeader>

@@ -41,19 +41,19 @@ export function ServicesView() {
     <DesignShell active="coordination">
       {() => (
         <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Services
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
+          <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
             Provider services
           </h1>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-4">
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-foreground-muted">
             See every service that needs an external provider, where it sits in
             procurement, and the work it supports.
           </p>
 
           {!workspace.isLoading && engagements.length === 0 ? (
-            <Empty className="mt-6 border border-rule-2 bg-eo-card">
+            <Empty className="mt-6 border border-border-strong bg-surface">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Icon name="Briefcase" size={20} />
@@ -69,16 +69,16 @@ export function ServicesView() {
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
               {engagements.map(({ engagement, deliveryPackage }) => (
                 <Card
-                  className="border border-rule-2 bg-eo-card"
+                  className="border border-border-strong bg-surface"
                   key={engagement.id}
                 >
                   <CardHeader>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-medium text-accent">
+                        <p className="text-xs font-medium text-primary">
                           {deliveryPackage.packageCode} · {deliveryPackage.name}
                         </p>
-                        <CardTitle className="mt-1 text-base text-ink">
+                        <CardTitle className="mt-1 text-base text-foreground">
                           {engagement.name}
                         </CardTitle>
                       </div>
@@ -88,10 +88,10 @@ export function ServicesView() {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm leading-relaxed text-ink-4">
+                    <p className="text-sm leading-relaxed text-foreground-muted">
                       {engagement.brief}
                     </p>
-                    <div className="mt-4 flex flex-wrap gap-2 text-xs text-ink-4">
+                    <div className="mt-4 flex flex-wrap gap-2 text-xs text-foreground-muted">
                       <span>
                         Package:{" "}
                         {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}

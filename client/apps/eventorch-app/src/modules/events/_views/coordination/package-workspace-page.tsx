@@ -25,7 +25,7 @@ export function PackageWorkspacePage() {
   if (workspace.isLoading || team.isLoading) {
     return (
       <DesignShell active="coordination">
-        <div className="flex min-h-screen items-center justify-center text-sm text-ink-4">
+        <div className="flex min-h-screen items-center justify-center text-sm text-foreground-muted">
           Loading package workspace…
         </div>
       </DesignShell>
@@ -36,10 +36,10 @@ export function PackageWorkspacePage() {
     return (
       <DesignShell active="coordination">
         <div className="mx-auto max-w-2xl px-5 py-12">
-          <h1 className="font-serif text-2xl font-semibold text-ink">
+          <h1 className="font-serif text-2xl font-semibold text-foreground">
             Package not found
           </h1>
-          <p className="mt-2 text-sm text-ink-4">
+          <p className="mt-2 text-sm text-foreground-muted">
             This package may have been removed or is not part of this event.
           </p>
         </div>

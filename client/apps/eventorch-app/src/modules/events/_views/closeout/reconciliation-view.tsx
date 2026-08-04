@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import {
   Empty,
@@ -38,14 +40,12 @@ function StatTile({
   readonly tone?: "risk" | "ok";
 }) {
   return (
-    <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-      <p className="m-0 text-xs text-ink-5">
+    <div className="rounded-lg border border-border bg-surface px-4 py-3">
+      <p className="m-0 text-xs text-foreground-muted">
         {label}
       </p>
       <p
-        className={`m-0 mt-1 font-mono text-lg ${
-          tone === "risk" ? "text-risk" : tone === "ok" ? "text-ok" : "text-ink"
-        }`}
+        className={cn("m-0 mt-1 font-mono text-lg", tone === "risk" ? "text-danger" : tone === "ok" ? "text-success" : "text-foreground")}
       >
         {value}
       </p>
@@ -73,22 +73,22 @@ export function ReconciliationView() {
   return (
     <DesignShell active="closeout">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-ink">
+        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
             Reconciliation
           </h1>
-          <p className="max-w-2xl text-sm text-ink-4">
+          <p className="max-w-2xl text-sm text-foreground-muted">
             The event&apos;s closing financial statement — what was allocated,
             committed, invoiced, and paid.
           </p>
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           {financial.isLoading ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Loading the financial snapshot…
             </div>
           ) : !snapshot ? (
-            <Empty className="border border-rule bg-eo-card">
+            <Empty className="border border-border bg-surface">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <Icon name="Wallet" size={20} />
@@ -131,17 +131,17 @@ export function ReconciliationView() {
                 />
               </div>
               {records.length === 0 ? (
-                <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
-                  <p className="m-0 text-sm font-semibold text-ink">
+                <div className="rounded-xl border border-border bg-surface p-8 text-center">
+                  <p className="m-0 text-sm font-semibold text-foreground">
                     No commitments, invoices, or payments recorded
                   </p>
-                  <p className="m-0 mt-1 text-sm text-ink-4">
+                  <p className="m-0 mt-1 text-sm text-foreground-muted">
                     Financial records appear here as they are entered in the
                     Budget workspace.
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-rule bg-eo-card">
+                <div className="overflow-x-auto rounded-xl border border-border bg-surface">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -154,10 +154,10 @@ export function ReconciliationView() {
                     <TableBody>
                       {records.map((record: FinancialRecordDto) => (
                         <TableRow key={record.id}>
-                          <TableCell className="text-xs font-medium capitalize text-ink-3">
+                          <TableCell className="text-xs font-medium capitalize text-foreground-muted">
                             {record.recordType.toLowerCase()}
                           </TableCell>
-                          <TableCell className="text-xs text-ink-4">
+                          <TableCell className="text-xs text-foreground-muted">
                             {record.reference ?? "—"}
                           </TableCell>
                           <TableCell>
@@ -176,7 +176,7 @@ export function ReconciliationView() {
                               {record.status.replaceAll("_", " ").toLowerCase()}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs text-ink">
+                          <TableCell className="text-right font-mono text-xs text-foreground">
                             {money(currency, record.amount)}
                           </TableCell>
                         </TableRow>

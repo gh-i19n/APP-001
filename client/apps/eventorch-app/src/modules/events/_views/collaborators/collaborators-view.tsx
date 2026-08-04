@@ -11,24 +11,24 @@ export function CollaboratorsView() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <div className="mb-8 border-b border-rule pb-6">
-        <div className="mb-2 text-xs font-medium text-ink-4">Organization workspace</div>
-        <h1 className="m-0 mb-1 font-serif text-3xl font-normal tracking-tight text-ink">
+      <div className="mb-8 border-b border-border pb-6">
+        <div className="mb-2 text-xs font-medium text-foreground-muted">Organization workspace</div>
+        <h1 className="m-0 mb-1 font-serif text-3xl font-normal tracking-tight text-foreground">
         Collaborators
         </h1>
-        <p className="m-0 max-w-2xl text-sm text-ink-4">
+        <p className="m-0 max-w-2xl text-sm text-foreground-muted">
           Manage organization members and their organization-level access. Event roles are managed from each event&rsquo;s People page.
         </p>
       </div>
 
-      <div className="bg-eo-card border border-rule rounded-lg overflow-hidden">
+      <div className="bg-surface border border-border rounded-lg overflow-hidden">
         {isLoading ? (
-          <div className="py-10 text-center text-ink-4 text-sm">
+          <div className="py-10 text-center text-foreground-muted text-sm">
             Loading members…
           </div>
         ) : members.length === 0 ? (
           <div className="py-10 text-center">
-            <div className="text-ink-4 text-sm">No members found.</div>
+            <div className="text-foreground-muted text-sm">No members found.</div>
           </div>
         ) : (
           <div className="divide-y divide-rule">

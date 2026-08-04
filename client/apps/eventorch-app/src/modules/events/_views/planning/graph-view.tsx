@@ -46,8 +46,8 @@ export function GraphView() {
   );
 
   return (
-    <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+    <main className="flex h-svh flex-col overflow-hidden bg-surface text-foreground md:h-screen">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
           <MainButton
             size="sm"
@@ -60,7 +60,7 @@ export function GraphView() {
           </MainButton>
           <div className="min-w-0">
             <AiGeneratedMarker label="Service dependency graph" />
-            <h1 className="truncate font-serif text-lg font-medium tracking-tight text-ink">
+            <h1 className="truncate font-serif text-lg font-medium tracking-tight text-foreground">
               {snapshot?.overview.eventName ?? "Planning graph"}
             </h1>
           </div>
@@ -127,8 +127,8 @@ export function GraphView() {
           />
         ) : viewMode === "gantt" ? (
           <div className="flex w-full items-center justify-center p-6">
-            <div className="p-4 rounded-lg bg-eo-card border border-rule text-center">
-              <p className="text-ink-4 text-xs leading-normal m-0">
+            <div className="p-4 rounded-lg bg-surface border border-border text-center">
+              <p className="text-foreground-muted text-xs leading-normal m-0">
                 {!snapshot
                   ? "Planning snapshot unavailable."
                   : "Event dates not set — set the event start and end dates to view the timeline."}

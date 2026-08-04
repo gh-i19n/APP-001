@@ -17,13 +17,13 @@ export function ServiceVendorActivityPanel({
   activity,
 }: ServiceVendorActivityPanelProps) {
   return (
-    <article className="rounded-lg border border-rule bg-paper p-4 lg:col-span-3">
+    <article className="rounded-lg border border-border bg-surface p-4 lg:col-span-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-ink-5">
+          <p className="text-xs font-semibold text-foreground-muted">
             Recent vendor activity
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-4">
+          <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
             Proposal and invitation updates attached to this service.
           </p>
         </div>
@@ -36,12 +36,12 @@ export function ServiceVendorActivityPanel({
         <ol className="mt-4 divide-y divide-rule">
           {activity.map((entry) => (
             <li className="flex gap-3 py-3 first:pt-0 last:pb-0" key={entry.id}>
-              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-accent">
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-primary">
                 <Icon name={iconFor(entry.activityType)} size={13} />
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-ink">{entry.summary}</p>
-                <p className="mt-1 text-xs text-ink-5">
+                <p className="text-sm font-medium text-foreground">{entry.summary}</p>
+                <p className="mt-1 text-xs text-foreground-muted">
                   {labelFor(entry.activityType)}
                   {" · "}
                   {new Intl.DateTimeFormat(undefined, {

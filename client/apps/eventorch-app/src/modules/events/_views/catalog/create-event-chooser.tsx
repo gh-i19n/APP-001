@@ -51,20 +51,20 @@ export function CreateEventChooserView({
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-10">
       {showBreadcrumb ? (
-        <nav className="flex items-center gap-2 text-sm text-ink-4">
-          <Link className="hover:text-ink" href="/events">
+        <nav className="flex items-center gap-2 text-sm text-foreground-muted">
+          <Link className="hover:text-foreground" href="/events">
             Events
           </Link>
           <Icon name="ChevronRight" size={14} />
-          <span className="text-ink">New event</span>
+          <span className="text-foreground">New event</span>
         </nav>
       ) : null}
 
       <div>
-        <h1 className="font-serif text-3xl font-semibold text-ink">
+        <h1 className="font-serif text-3xl font-semibold text-foreground">
           {heading}
         </h1>
-        <p className="mt-1 text-sm text-ink-4">
+        <p className="mt-1 text-sm text-foreground-muted">
           {description ??
             (mode === "choose"
               ? "Start from a client brief, or enter the event details yourself."
@@ -125,17 +125,17 @@ function ChoiceCard({
 }) {
   return (
     <MainButton
-      className="group h-full min-h-52 whitespace-normal flex-col items-start justify-start gap-3 rounded-xl border border-rule bg-eo-card p-6 text-left shadow-none hover:border-accent hover:bg-paper-2"
+      className="group h-full min-h-52 whitespace-normal flex-col items-start justify-start gap-3 rounded-xl border border-border bg-surface p-6 text-left shadow-none hover:border-primary hover:bg-surface-subtle"
       onClick={onClick}
       type="button"
       variant="ghost"
     >
-      <span className="grid size-10 place-items-center rounded-lg bg-accent-tint text-accent">
+      <span className="grid size-10 place-items-center rounded-lg bg-primary-subtle text-primary">
         <Icon name={icon} size={18} />
       </span>
-      <span className="text-base font-semibold text-ink">{title}</span>
-      <span className="max-w-prose whitespace-normal text-sm leading-relaxed text-ink-4">{description}</span>
-      <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-accent">
+      <span className="text-base font-semibold text-foreground">{title}</span>
+      <span className="max-w-prose whitespace-normal text-sm leading-relaxed text-foreground-muted">{description}</span>
+      <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-primary">
         Continue
         <Icon
           className="transition-transform group-hover:translate-x-0.5"
@@ -151,7 +151,7 @@ function ChoiceCard({
 function BackButton({ onClick }: { readonly onClick: () => void }) {
   return (
     <MainButton
-      className="h-auto gap-1 p-0 text-xs font-medium text-ink-4 shadow-none hover:bg-transparent hover:text-ink"
+      className="h-auto gap-1 p-0 text-xs font-medium text-foreground-muted shadow-none hover:bg-transparent hover:text-foreground"
       onClick={onClick}
       type="button"
       variant="ghost"

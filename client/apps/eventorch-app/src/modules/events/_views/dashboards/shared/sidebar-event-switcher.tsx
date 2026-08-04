@@ -1,6 +1,7 @@
 "use client";
 
 import { EventSwitcher } from "@eventorch/ui/lib/event-switcher";
+import { cn } from "@eventorch/ui/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { useEventList } from "../../../hooks/use-planner-event";
 import { mapPathToEvent } from "../../../lib/event-routing";
@@ -27,7 +28,7 @@ export function SidebarEventSwitcher() {
   return (
     <EventSwitcher
       badge={eventClient.slice(0, 2).toUpperCase()}
-      className="h-auto w-full max-w-none border-sidebar-foreground/15 bg-sidebar-foreground/6 px-2 py-2 hover:border-sidebar-foreground/25 hover:bg-sidebar-foreground/10 [&_.text-ink]:text-sidebar-foreground [&_.text-ink-4]:text-sidebar-foreground/55 [&>svg]:text-sidebar-foreground/45"
+      className={cn("h-12 w-full max-w-none rounded-xl border-transparent bg-sidebar-foreground/6 px-2.5 py-2 hover:border-transparent hover:bg-sidebar-foreground/10 [&_.text-foreground-muted]:text-sidebar-foreground/55 [&_.text-foreground]:text-sidebar-foreground [&>svg]:text-sidebar-foreground/45")}
       items={(eventList?.content ?? []).map((ev) => ({
         id: ev.id,
         name: ev.name ?? "Untitled event",

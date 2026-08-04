@@ -90,19 +90,19 @@ export function ComboBox({
             "min-h-12",
           )}
           // className={cn(
-          //   `bg-background dark:bg-primary-50 text-muted-foreground ring-offset-background
+          //   `bg-background dark:bg-primary-subtle text-foreground-muted ring-offset-background
           //   focus-visible:ring-ring h-10
           //   hover:text-primary hover:border-primary focus:text-primary focus:border-primary
           //    active:text-primary active:border-primary transition-colors flex w-full rounded-md px-3 py-2 text-sm
           //     shadow-none file:border-0 file:bg-transparent file:text-sm file:font-medium
-          //      placeholder:text-gray-200 focus:ring-1
+          //      placeholder:text-foreground-muted focus:ring-1
           //       focus:outline-none disabled:cursor-not-allowed disabled:opacity-50`,
-          //   "border border-border justify-between hover:border-primary-75 hover:text-primary",
+          //   "border border-border justify-between hover:border-primary-hover hover:text-primary",
           //   readOnly && "pointer-events-none cursor-default",
           //   triggerClassName,
           // )}
         >
-          {/*<span className={cn(!selectedOption && 'text-gray-200')}>*/}
+          {/*<span className={cn(!selectedOption && 'text-foreground-muted')}>*/}
           <span>{selectedOption ? selectedOption.label : placeholder}</span>
           <Icon name={`ChevronsUpDown`} className="ml-2 size-3 shrink-0" />
         </Button>
@@ -115,7 +115,7 @@ export function ComboBox({
         <Command className="w-full">
           <CommandInput
             placeholder={searchPlaceholder}
-            className={`placeholder:text-primary-75`}
+            className="placeholder:text-primary-hover"
           />
           <CommandList className="max-h-50">
             <CommandEmpty className="py-6 text-center text-sm text-primary">
@@ -128,7 +128,7 @@ export function ComboBox({
                   value={option.label} // Use label for search instead of value
                   disabled={option.disabled}
                   onSelect={() => handleSelect(option.value)}
-                  className="data-[selected=true]:bg-primary-50 cursor-pointer"
+                  className="data-[selected=true]:bg-primary-subtle cursor-pointer"
                 >
                   <CheckIcon
                     className={cn(

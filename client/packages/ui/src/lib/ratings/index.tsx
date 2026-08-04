@@ -78,8 +78,8 @@ export const Ratings: React.FC<RatingsProperties> = ({
             size={size}
             className={cn(
               index < displayRating
-                ? 'fill-yellow-400 text-yellow-400'
-                : 'fill-gray-400 text-gray-400'
+                ? 'fill-warning text-warning'
+                : 'fill-foreground-muted text-foreground-muted'
             )}
           />
         </MainButton>

@@ -81,12 +81,12 @@ export function ServiceTaskPanel({
   }
 
   return (
-    <section className="rounded-xl border border-rule bg-eo-card p-5">
+    <section className="rounded-xl border border-border bg-surface p-5">
       <div className="mb-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Assigned work
         </p>
-        <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+        <h2 className="mt-1 text-lg font-semibold text-foreground">
           Service tasks
         </h2>
       </div>
@@ -94,12 +94,12 @@ export function ServiceTaskPanel({
       <div className="space-y-3">
         {workspace.tasks.map((task) => (
           <div
-            className="grid gap-3 rounded-lg border border-rule bg-paper p-4 sm:grid-cols-3"
+            className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-3"
             key={task.id}
           >
             <div className="sm:col-span-2">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-ink">{task.title}</p>
+                <p className="text-sm font-semibold text-foreground">{task.title}</p>
                 <Badge variant={badgeVariant(task.status)}>
                   {task.status.replaceAll("_", " ").toLowerCase()}
                 </Badge>
@@ -108,7 +108,7 @@ export function ServiceTaskPanel({
                 ) : null}
               </div>
               {task.description ? (
-                <p className="mt-1 text-xs leading-relaxed text-ink-4">
+                <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
                   {task.description}
                 </p>
               ) : null}
@@ -117,7 +117,7 @@ export function ServiceTaskPanel({
                   {task.blockedReason}
                 </p>
               ) : null}
-              <p className="mt-2 text-xs text-ink-5">
+              <p className="mt-2 text-xs text-foreground-muted">
                 {task.dueDate ? `Due ${task.dueDate}` : "No due date"} ·{" "}
                 {task.priority.toLowerCase()} priority
               </p>
@@ -150,8 +150,8 @@ export function ServiceTaskPanel({
         ))}
       </div>
 
-      <div className="mt-5 border-t border-rule pt-5">
-        <h3 className="text-sm font-semibold text-ink">Add a task</h3>
+      <div className="mt-5 border-t border-border pt-5">
+        <h3 className="text-sm font-semibold text-foreground">Add a task</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Input
             className="sm:col-span-2"
@@ -167,7 +167,7 @@ export function ServiceTaskPanel({
             value={description}
           />
           <Select onValueChange={setPriority} value={priority}>
-            <SelectTrigger className="w-full bg-paper">
+            <SelectTrigger className="w-full bg-surface">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -184,7 +184,7 @@ export function ServiceTaskPanel({
             }
             value={assignedTo ?? "__none__"}
           >
-            <SelectTrigger className="w-full bg-paper">
+            <SelectTrigger className="w-full bg-surface">
               <SelectValue placeholder="Assign to" />
             </SelectTrigger>
             <SelectContent>

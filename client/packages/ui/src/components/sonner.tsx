@@ -12,7 +12,7 @@ import { CheckCircle2, Info, TriangleAlert, XCircle } from 'lucide-react';
  *
  * - `richColors` is deliberately OFF. It paints the entire toast in a saturated
  *   status colour, which shouts on a document-led interface. Instead every
- *   toast shares the same calm card surface (`bg-eo-card`, `border-rule`) and
+ *   toast shares the same calm card surface (`bg-surface`, `border-border`) and
  *   only the icon carries the status colour — the same restraint the rest of
  *   the app uses.
  * - Widths are bounded rather than fixed. The previous `min-w-md` was not a
@@ -31,26 +31,26 @@ const Toaster = ({ ...properties }: ToasterProps) => {
       offset={20}
       gap={10}
       icons={{
-        success: <CheckCircle2 className="text-ok" size={18} />,
+        success: <CheckCircle2 className="text-success" size={18} />,
         error: <XCircle className="text-danger" size={18} />,
         warning: <TriangleAlert className="text-warning" size={18} />,
-        info: <Info className="text-info" size={18} />,
+        info: <Info className="text-primary" size={18} />,
       }}
       toastOptions={{
         classNames: {
           toast:
-            'group w-full sm:w-[380px] items-start gap-3 rounded-lg border border-rule bg-eo-card p-4 shadow-lg',
+            'group w-full sm:w-[380px] items-start gap-3 rounded-lg border border-border bg-surface p-4 shadow-lg',
           // The icon is the only status-coloured element, aligned to the first
           // line of the title rather than centred against a two-line block.
           icon: 'mt-0.5 shrink-0',
-          title: 'text-sm font-medium leading-snug text-ink',
-          description: 'mt-1 text-sm leading-relaxed text-ink-4',
+          title: 'text-sm font-medium leading-snug text-foreground',
+          description: 'mt-1 text-sm leading-relaxed text-foreground-muted',
           actionButton:
-            'rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper',
+            'rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary-hover',
           cancelButton:
-            'rounded-md bg-paper-2 px-2.5 py-1 text-xs font-medium text-ink-4',
+            'rounded-md bg-surface-subtle px-2.5 py-1 text-xs font-medium text-foreground-muted',
           closeButton:
-            'border-rule bg-eo-card text-ink-4 hover:bg-paper-2 hover:text-ink',
+            'border-border bg-surface text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
         },
       }}
       {...properties}

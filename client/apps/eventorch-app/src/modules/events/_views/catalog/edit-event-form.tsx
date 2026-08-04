@@ -379,20 +379,20 @@ export function EditEventForm({
         title="Edit event"
       >
         {rootError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
             <Icon name="AlertTriangle" size={16} />
             {rootError}
           </div>
         ) : null}
 
         {hasUnderstanding ? (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rule bg-paper-2 px-4 py-2.5 text-sm text-ink-4">
-            <Icon className="mt-0.5 shrink-0 text-accent" name="FileText" size={15} />
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-sm text-foreground-muted">
+            <Icon className="mt-0.5 shrink-0 text-primary" name="FileText" size={15} />
             <p className="m-0">
               Brief details are managed in the Brief Understanding — the source
               of truth for this event.{" "}
               <Link
-                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 href={`/events/${params.eventId ?? eventId}/concept/understanding`}
               >
                 Edit in Brief Understanding

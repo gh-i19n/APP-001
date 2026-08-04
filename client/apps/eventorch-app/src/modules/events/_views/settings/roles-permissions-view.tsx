@@ -219,7 +219,7 @@ function Cell({ granted }: { readonly granted: boolean }) {
   return granted ? (
     <Icon name="Check" size={15} className="mx-auto block text-success" />
   ) : (
-    <span className="mx-auto block text-center text-ink-5">—</span>
+    <span className="mx-auto block text-center text-foreground-muted">—</span>
   );
 }
 
@@ -231,17 +231,17 @@ export function RolesPermissionsView() {
   return (
     <div className="space-y-8">
       {/* Your access (live) */}
-      <section className="rounded-lg border border-rule bg-eo-card p-4 sm:p-6">
+      <section className="rounded-lg border border-border bg-surface p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink">
+          <h2 className="text-sm font-semibold text-foreground">
             Your access in this organization
           </h2>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-tint px-2.5 py-0.5 text-xs font-medium text-accent-ink">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary">
             <Icon name="Shield" size={12} />
             {myRoleLabel}
           </span>
         </div>
-        <p className="mt-1 text-xs text-ink-4">
+        <p className="mt-1 text-xs text-foreground-muted">
           Your role and capabilities apply to <strong>this</strong> organization
           only. In another organization you may have a different role.
         </p>
@@ -250,37 +250,37 @@ export function RolesPermissionsView() {
             {claims.map((claim) => (
               <span
                 key={claim}
-                className="inline-flex items-center rounded-md border border-rule bg-paper px-2 py-0.5 font-mono text-xs text-ink-4"
+                className="inline-flex items-center rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs text-foreground-muted"
               >
                 {claim}
               </span>
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-xs text-ink-5">No claims resolved.</p>
+          <p className="mt-3 text-xs text-foreground-muted">No claims resolved.</p>
         )}
       </section>
 
       {/* Organization roles matrix */}
       <section>
-        <h2 className="mb-1 text-sm font-semibold text-ink">
+        <h2 className="mb-1 text-sm font-semibold text-foreground">
           Organization roles
         </h2>
-        <p className="mb-3 text-xs text-ink-4">
+        <p className="mb-3 text-xs text-foreground-muted">
           Set per member on the Collaborators page. Every organization keeps at
           least one Admin.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-rule">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-rule bg-paper">
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">
+              <tr className="border-b border-border bg-surface">
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">
                   Capability
                 </th>
                 {ORG_ROLES.map((role) => (
                   <th
                     key={role}
-                    className="w-28 px-3 py-2.5 text-center font-medium text-ink-4"
+                    className="w-28 px-3 py-2.5 text-center font-medium text-foreground-muted"
                   >
                     {role}
                   </th>
@@ -289,10 +289,10 @@ export function RolesPermissionsView() {
             </thead>
             <tbody>
               {ORG_CAPABILITIES.map((cap) => (
-                <tr key={cap.claim} className="border-b border-rule last:border-0">
-                  <td className="px-4 py-2.5 text-ink">
+                <tr key={cap.claim} className="border-b border-border last:border-0">
+                  <td className="px-4 py-2.5 text-foreground">
                     {cap.label}
-                    <span className="ml-2 font-mono text-xs text-ink-5">
+                    <span className="ml-2 font-mono text-xs text-foreground-muted">
                       {cap.claim}
                     </span>
                   </td>
@@ -310,24 +310,24 @@ export function RolesPermissionsView() {
 
       {/* Event roles matrix */}
       <section>
-        <h2 className="mb-1 text-sm font-semibold text-ink">Event roles</h2>
-        <p className="mb-3 text-xs text-ink-4">
+        <h2 className="mb-1 text-sm font-semibold text-foreground">Event roles</h2>
+        <p className="mb-3 text-xs text-foreground-muted">
           Event roles are assigned on each event&rsquo;s People page. Organization
           Admin access is managed separately through organization membership and
           grants full event access; package and service assignments further scope
           what collaborators can edit.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-rule">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-rule bg-paper">
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">
+              <tr className="border-b border-border bg-surface">
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">
                   Permission
                 </th>
                 {EVENT_ROLES.map((role) => (
                   <th
                     key={role}
-                    className="w-24 px-2 py-2.5 text-center text-xs font-medium text-ink-4"
+                    className="w-24 px-2 py-2.5 text-center text-xs font-medium text-foreground-muted"
                   >
                     {role}
                   </th>
@@ -336,10 +336,10 @@ export function RolesPermissionsView() {
             </thead>
             <tbody>
               {EVENT_CAPABILITIES.map((cap) => (
-                <tr key={cap.permission} className="border-b border-rule last:border-0">
-                  <td className="px-4 py-2.5 text-ink">
+                <tr key={cap.permission} className="border-b border-border last:border-0">
+                  <td className="px-4 py-2.5 text-foreground">
                     {cap.label}
-                    <span className="ml-2 font-mono text-xs text-ink-5">
+                    <span className="ml-2 font-mono text-xs text-foreground-muted">
                       {cap.permission}
                     </span>
                   </td>
@@ -357,29 +357,29 @@ export function RolesPermissionsView() {
 
       {/* Assignment-scoped access matrix */}
       <section>
-        <h2 className="mb-1 text-sm font-semibold text-ink">Assignment-scoped access</h2>
-        <p className="mb-3 text-xs text-ink-4">
+        <h2 className="mb-1 text-sm font-semibold text-foreground">Assignment-scoped access</h2>
+        <p className="mb-3 text-xs text-foreground-muted">
           These controls apply to a specific package, service, work item, issue,
           or review. An assignment narrows access to that record; it does not
           grant broad event editing rights.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-rule">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-rule bg-paper">
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Area</th>
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Actor / assignment</th>
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Access or action</th>
-                <th className="px-4 py-2.5 text-left font-medium text-ink-4">Control condition</th>
+              <tr className="border-b border-border bg-surface">
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">Area</th>
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">Actor / assignment</th>
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">Access or action</th>
+                <th className="px-4 py-2.5 text-left font-medium text-foreground-muted">Control condition</th>
               </tr>
             </thead>
             <tbody>
               {ASSIGNMENT_ACCESS_RULES.map((rule) => (
-                <tr key={`${rule.area}-${rule.actor}`} className="border-b border-rule last:border-0">
-                  <td className="px-4 py-2.5 text-ink">{rule.area}</td>
-                  <td className="px-4 py-2.5 text-ink">{rule.actor}</td>
-                  <td className="px-4 py-2.5 text-ink">{rule.access}</td>
-                  <td className="px-4 py-2.5 text-ink-4">{rule.condition}</td>
+                <tr key={`${rule.area}-${rule.actor}`} className="border-b border-border last:border-0">
+                  <td className="px-4 py-2.5 text-foreground">{rule.area}</td>
+                  <td className="px-4 py-2.5 text-foreground">{rule.actor}</td>
+                  <td className="px-4 py-2.5 text-foreground">{rule.access}</td>
+                  <td className="px-4 py-2.5 text-foreground-muted">{rule.condition}</td>
                 </tr>
               ))}
             </tbody>

@@ -21,8 +21,8 @@ function PopoverTrigger({
     <PopoverPrimitive.Trigger
       data-slot="popover-trigger"
       className={cn(
-        "text-muted-foreground border-input transition-colors " +
-          // 'hover:text-primary hover:border-primary-75 focus:text-primary focus:border-primary active:text-primary active:border-primary',
+        "text-foreground-muted border-input transition-colors " +
+          // 'hover:text-primary hover:border-primary-hover focus:text-primary focus:border-primary active:text-primary active:border-primary',
           className,
       )}
       {...properties}
@@ -43,7 +43,7 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in " +
+          "bg-surface text-foreground data-[state=open]:animate-in " +
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 " +
             "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 " +
             "data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 " +

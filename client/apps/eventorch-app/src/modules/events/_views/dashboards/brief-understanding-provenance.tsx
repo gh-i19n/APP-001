@@ -1,4 +1,6 @@
 "use client";
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { useState } from "react";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -145,12 +147,12 @@ export function ProvenanceChips({
   if (!chips || chips.length === 0) return null;
   return (
     <InlineNotice
-      className="mb-5 text-xs leading-relaxed text-ink-5"
+      className="mb-5 text-xs leading-relaxed text-foreground-muted"
       tone="info"
     >
       <MainButton
         aria-expanded={visible}
-        className="h-auto w-full justify-start px-0 py-0 text-sm font-semibold text-info hover:text-ink"
+        className="h-auto w-full justify-start px-0 py-0 text-sm font-semibold text-primary hover:text-foreground"
         onClick={() => setVisible((current) => !current)}
         size="link"
         type="button"
@@ -159,9 +161,7 @@ export function ProvenanceChips({
         <Icon name="Info" provider="lucide" size={14} />
         Source trail
         <Icon
-          className={`ml-auto transition-transform ${
-            visible ? "rotate-90" : ""
-          }`}
+          className={cn("ml-auto transition-transform", visible ? "rotate-90" : "")}
           name="ChevronRight"
           provider="lucide"
           size={13}
@@ -179,12 +179,12 @@ export function ProvenanceChips({
                   : `${chip.label}: no source excerpt recorded`
               }
             >
-              <span className="font-medium text-ink-3">{chip.label}</span>
-              <span aria-hidden className="mx-2 text-rule">
+              <span className="font-medium text-foreground-muted">{chip.label}</span>
+              <span aria-hidden className="mx-2 text-border">
                 /
               </span>
               {SOURCE_LABELS[chip.source]}
-              <span aria-hidden className="mx-2 text-rule">
+              <span aria-hidden className="mx-2 text-border">
                 /
               </span>
               {statusHint(chip.status)}

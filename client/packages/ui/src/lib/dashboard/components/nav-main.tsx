@@ -130,7 +130,7 @@ export function NavMain({
                           className={cn(
                             'w-full transition-colors',
                             subItem.isActive &&
-                              'bg-accent font-medium text-accent-foreground'
+                              'bg-primary-subtle font-medium text-primary'
                           )}
                           isActive={subItem.isActive}
                         >

@@ -22,21 +22,21 @@ export function ServiceWorkspacePage() {
 
   if (snapshot.isFetching && !snapshot.data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <div className="size-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+      <div className="flex min-h-screen items-center justify-center bg-surface">
+        <div className="size-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
   }
 
   if (!snapshot.data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper text-center px-6">
-        <p className="text-sm text-ink-4">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-center px-6">
+        <p className="text-sm text-foreground-muted">
           No planning snapshot available for this event.
         </p>
         <Link
           href={servicesHref}
-          className="text-sm text-accent underline underline-offset-2"
+          className="text-sm text-primary underline underline-offset-2"
         >
           Back to services
         </Link>
@@ -50,11 +50,11 @@ export function ServiceWorkspacePage() {
 
   if (!service) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper text-center px-6">
-        <p className="text-sm text-ink-4">Service not found.</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-center px-6">
+        <p className="text-sm text-foreground-muted">Service not found.</p>
         <Link
           href={servicesHref}
-          className="text-sm text-accent underline underline-offset-2"
+          className="text-sm text-primary underline underline-offset-2"
         >
           Back to services
         </Link>

@@ -75,20 +75,20 @@ export function ClientContactRow({
 
   return (
     <>
-      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4 sm:py-2.5">
-        <span className="grid place-items-center w-8 h-8 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:px-4 sm:py-2.5">
+        <span className="grid place-items-center w-8 h-8 rounded-full bg-primary-subtle border border-border text-primary text-xs font-semibold shrink-0">
           {initials}
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-ink truncate">
+          <div className="text-sm font-medium text-foreground truncate">
             {contact.name}
           </div>
           {contact.email ? (
-            <div className="text-xs text-ink-4 truncate">{contact.email}</div>
+            <div className="text-xs text-foreground-muted truncate">{contact.email}</div>
           ) : null}
         </div>
         {contact.role ? (
-          <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
+          <span className="text-xs text-foreground-muted bg-surface-subtle border border-border rounded px-1.5 py-0.5 shrink-0">
             {contact.role}
           </span>
         ) : null}
@@ -98,14 +98,14 @@ export function ClientContactRow({
           </Badge>
         ) : null}
         {grantPortalAccess.isPending ? (
-          <span className="text-xs text-ink-4">Sending invitation…</span>
+          <span className="text-xs text-foreground-muted">Sending invitation…</span>
         ) : null}
         {canManageTeam ? <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label="Contact actions"
-              className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
@@ -152,7 +152,7 @@ export function ClientContactRow({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
+              className="text-danger focus:text-danger"
               disabled={remove.isPending}
               onClick={() => {
                 setActionsOpen(false);

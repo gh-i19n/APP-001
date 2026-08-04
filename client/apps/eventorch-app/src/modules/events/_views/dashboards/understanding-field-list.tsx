@@ -110,7 +110,7 @@ export function UnderstandingFieldList({
     );
 
   if (entries.length === 0) {
-    return <p className="text-sm text-ink-4">Not captured in the brief.</p>;
+    return <p className="text-sm text-foreground-muted">Not captured in the brief.</p>;
   }
 
   return (
@@ -124,7 +124,7 @@ export function UnderstandingFieldList({
       {entries.map(([key, fieldValue], index) => (
         <div
           className={cn(
-            layout === "two-column" && "border-b border-rule pb-5",
+            layout === "two-column" && "border-b border-border pb-5",
             layout === "two-column" &&
               spansFullGridWidth(key, fieldValue) &&
               "sm:col-span-2",
@@ -135,11 +135,11 @@ export function UnderstandingFieldList({
             <Separator className="mb-4" />
           ) : null}
           {!isOnlyObjectCollection ? (
-            <dt className="mb-1 text-xs font-medium text-ink-4">
+            <dt className="mb-1 text-xs font-medium text-foreground-muted">
               {fieldLabel(key)}
             </dt>
           ) : null}
-          <dd className="m-0 text-sm leading-relaxed text-ink">
+          <dd className="m-0 text-sm leading-relaxed text-foreground">
             {key === "total" &&
             typeof fieldValue === "number" &&
             typeof value.currency === "string" ? (
@@ -149,7 +149,7 @@ export function UnderstandingFieldList({
                 {fieldValue.filter(hasValue).map((item, itemIndex) =>
                   typeof item === "object" && item !== null ? (
                     <div
-                      className="border-l border-rule pl-4"
+                      className="border-l border-border pl-4"
                       key={`${key}-${itemIndex}`}
                     >
                       <UnderstandingFieldList

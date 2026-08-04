@@ -12,7 +12,7 @@ export function DataTableDragHandle({ id }: { readonly id: string }) {
       {...attributes}
       {...listeners}
       aria-label="Drag to reorder"
-      className="size-7 cursor-grab text-muted-foreground hover:bg-transparent active:cursor-grabbing"
+      className="size-7 cursor-grab text-foreground-muted hover:bg-transparent active:cursor-grabbing"
       size="icon"
       type="button"
       variant="ghost"

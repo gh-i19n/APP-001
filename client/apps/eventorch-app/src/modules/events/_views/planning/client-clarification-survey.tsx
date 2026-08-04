@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -57,7 +59,7 @@ function ClientQuestionInput({
   ) {
     return (
       <Select onValueChange={onChange} value={value}>
-        <SelectTrigger className="w-full border-rule bg-white">
+        <SelectTrigger className="w-full border-border bg-surface">
           <SelectValue placeholder="Select an option" />
         </SelectTrigger>
         <SelectContent>
@@ -82,7 +84,7 @@ function ClientQuestionInput({
                 value={optionValue}
               />
               <Label
-                className="text-sm font-normal text-ink-3"
+                className="text-sm font-normal text-foreground-muted"
                 htmlFor={`${field.key}-${optionValue}`}
               >
                 {option.label}
@@ -96,7 +98,7 @@ function ClientQuestionInput({
   if (field.control === "TEXTAREA") {
     return (
       <Textarea
-        className="h-28 resize-none border-rule bg-white"
+        className="h-28 resize-none border-border bg-surface"
         onChange={(event) => onChange(event.target.value)}
         placeholder={field.placeholder ?? ""}
         value={value}
@@ -105,7 +107,7 @@ function ClientQuestionInput({
   }
   return (
     <Input
-      className="border-rule bg-white"
+      className="border-border bg-surface"
       onChange={(event) => onChange(event.target.value)}
       placeholder={field.placeholder ?? ""}
       type={
@@ -128,16 +130,16 @@ export function ClientClarificationSurvey({
   return (
     <section>
       <div className="mb-4">
-        <h2 className="m-0 font-serif text-2xl font-medium text-ink">
+        <h2 className="m-0 text-2xl font-medium text-foreground">
           Clarification questions
         </h2>
-        <p className="m-0 mt-1 text-sm text-ink-4">
+        <p className="m-0 mt-1 text-sm text-foreground-muted">
           Review answers already provided by the planning team and complete any
           remaining questions before confirming the brief.
         </p>
       </div>
       {questions.length === 0 ? (
-        <div className="rounded-xl border border-rule bg-white p-5 text-sm text-ink-4">
+        <div className="rounded-xl border border-border bg-surface p-5 text-sm text-foreground-muted">
           No clarification questions remain.
         </div>
       ) : (
@@ -152,32 +154,30 @@ export function ClientClarificationSurvey({
               : null;
             return (
               <article
-                className="rounded-xl border border-rule bg-paper-2 p-5"
+                className="rounded-xl border border-border bg-surface-subtle p-5"
                 key={question.id}
               >
                 <div className="flex items-start gap-3">
                   <span
-                    className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                      resolved ? "bg-green-600" : "bg-amber-500"
-                    }`}
+                    className={cn("mt-1.5 size-2 shrink-0 rounded-full", resolved ? "bg-success" : "bg-warning")}
                   />
                   <div className="min-w-0 flex-1">
-                    <h3 className="m-0 text-sm font-semibold leading-snug text-ink">
+                    <h3 className="m-0 text-sm font-semibold leading-snug text-foreground">
                       {question.question}
                     </h3>
                     {question.reason ? (
-                      <p className="m-0 mt-1 text-xs leading-relaxed text-ink-4">
+                      <p className="m-0 mt-1 text-xs leading-relaxed text-foreground-muted">
                         {question.reason}
                       </p>
                     ) : null}
                   </div>
                 </div>
                 {resolved ? (
-                  <div className="mt-4 rounded-lg bg-paper p-3">
-                    <div className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                  <div className="mt-4 rounded-lg bg-surface p-3">
+                    <div className="text-xs font-semibold text-foreground-muted">
                       Answer
                     </div>
-                    <p className="m-0 mt-1 text-sm text-ink-2">
+                    <p className="m-0 mt-1 text-sm text-foreground">
                       {Array.isArray(resolvedValue)
                         ? resolvedValue.join(", ")
                         : String(resolvedValue ?? "Resolved")}
@@ -185,7 +185,7 @@ export function ClientClarificationSurvey({
                   </div>
                 ) : (
                   <div className="mt-4">
-                    <Label className="mb-2 block text-xs font-semibold text-ink-3">
+                    <Label className="mb-2 block text-xs font-semibold text-foreground-muted">
                       {field.label}
                     </Label>
                     <ClientQuestionInput

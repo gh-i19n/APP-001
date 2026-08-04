@@ -19,13 +19,16 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class ConceptLockOnApprovalListener {
 
     private final ConceptAmendmentService conceptAmendmentService;
+    private final ConceptCoordinationHandoverService handoverService;
 
+    /** Locks the approved baseline, closes Concept, and opens its Coordination workspace. */
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (event.subjectType() == ApprovalSubjectType.EVENT_PLAN
             && "APPROVED".equals(event.decision())) {
             conceptAmendmentService.lockOnApproval(event.eventId());
+            handoverService.handOffApprovedConcept(event.eventId());
         }
     }
 }

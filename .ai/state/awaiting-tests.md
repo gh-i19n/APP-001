@@ -8,6 +8,89 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+### Big Idea strategy-dossier hierarchy
+- **Where:** `big-idea-view.tsx`, `big-idea-section.tsx`, and
+  `objectives-editor.tsx`.
+- **Behavior to cover:** strategic objectives remain the generation foundation,
+  the creative proposition is the dominant north-star surface, Strategic
+  Foundation opens by default, the shared Accordion keeps at most one supporting
+  section open, sections retain their content and regeneration actions, and
+  status/review/export controls preserve the current server-derived workflow.
+  An empty objectives list shows only the manual-add entry point; Edit appears
+  for persisted objectives, while Add/Save/Cancel appear only in edit mode.
+- **Why it matters:** the presentation changed substantially, but generation,
+  edit, review, and export behavior must remain one coherent Concept artifact.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Big Idea generation prerequisites
+- **Where:** `big-idea-section.tsx`.
+- **Behavior to cover:** generation remains blocked for read-only users, locked
+  Concept, unconfirmed Brief Understanding, or missing objectives, and every
+  blocked state continues to explain and link to its missing prerequisite. The
+  state uses the shared Empty composition without changing the generation gate.
+- **Why it matters:** a modern empty state must not weaken the guided Concept
+  workflow or hide why generation cannot proceed.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Brief document workspace hierarchy
+- **Where:** `brief-view.tsx`, `brief-page-body.tsx`, and
+  `brief-source-version-row.tsx`.
+- **Behavior to cover:** Brief Understanding opens as the primary tab, the
+  status band reports the latest version and confirmed-chapter progress, and
+  source history sorts newest first while linking stored documents and using
+  the shared empty state when no source exists.
+- **Why it matters:** the modern document hierarchy must preserve the Brief's
+  audit trail and truthful server-derived status while reducing visual noise.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Brief budget remains contextual and read-only
+- **Where:** `brief-understanding-document.tsx`.
+- **Behavior to cover:** the Budget chapter projects the canonical EventBudget
+  value but never exposes `BudgetEditor` or another budget-management action.
+- **Why it matters:** the Brief explains the approved planning boundary;
+  authoritative budget changes belong on the shared Budget surface.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Dashboard shell lifecycle navigation
+- **Where:** `design-shell.tsx`, `event-sidebar.tsx`, and
+  `lifecycle-switcher.tsx`.
+- **Behavior to cover:** the shell renders one global header, the lifecycle
+  switcher identifies the derived current stage and links to all built stages,
+  the viewed stage owns the expanded sidebar section, and mobile navigation
+  closes after a destination is selected.
+- **Why it matters:** the compact shell must preserve the full 5C mental model
+  and keyboard-accessible navigation after removing the permanent stepper and
+  second breadcrumb bar.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Overview command-centre hierarchy
+- **Where:** `event-overview-page-body.tsx`.
+- **Behavior to cover:** the highest-priority readiness blocker remains the
+  primary action, handover metrics retain their server-derived values, missing
+  facts use warning semantics, and the invitation prompt appears only during
+  the onboarding condition.
+- **Why it matters:** the visual redesign must not weaken the Overview's role
+  as a truthful operational command centre.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Canonical color-role contract
+- **Where:** `client/packages/ui/src/styles/variables.css` and the shared UI
+  Tailwind theme bridge.
+- **Behavior to cover:** both modes define every canonical role, legacy color
+  variables remain absent, and the documented foreground/background pairs meet
+  their WCAG contrast targets.
+- **Why it matters:** a future one-off token or mode override could silently
+  recreate the duplicate palette or make a shared component unreadable.
+- **Added:** 2026-08-04, during `refactor/oklch-color-system`.
+
+### Shared button semantic colors
+- **Where:** `client/packages/ui/src/components/button.tsx`.
+- **Behavior to cover:** primary and danger button states resolve exclusively
+  through the canonical role tokens in light and dark mode.
+- **Why it matters:** the shared button is the application action standard, so
+  a local shade regression would spread across every workflow.
+- **Added:** 2026-08-04, during `refactor/oklch-color-system`.
+
 ### Assigned packages in My Work
 - **Where:** `client/apps/eventorch-app/src/modules/events/_views/collaboration/my-work-view.tsx`;
   event-level personal work queue.
@@ -1260,3 +1343,162 @@ once the owner decides it's not worth covering.
   after login and the refresh token was never spent. It is invisible in tests
   that only exercise the happy path with all cookies present.
 - **Added:** 2026-08-03, during `feature/concept-guided-workflow`.
+## 2026-08-04 — Concept Overview approval dossier
+
+- `concept-workflow-view.tsx`: verify the page renders one primary next action,
+  the seven ordered checkpoint rows, derived readiness progress, governance
+  statuses, and the blocker/aligned notice from the existing Concept queries.
+  This protects the new approval-dossier hierarchy without duplicating the
+  detail-page forms on the Overview.
+- `concept-workflow-model.ts`: verify the commercial-boundary checkpoint routes
+  to `/concept/commercial` and internal review routes to `/concept/approval`.
+  This matters because the Overview's primary action must land on the domain
+  surface that actually owns the decision.
+- These are net-new presentation and routing expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+## 2026-08-04 — Open Questions decision workspace
+
+- `open-questions-view.tsx`: verify loading, query failure, no-questions, and
+  populated states preserve the Brief connection and expose one clear next
+  action. This protects the complete page journey rather than only its happy
+  path.
+- `open-items-panel.tsx`: verify the workspace appearance defaults to the
+  needs-action queue, filters all and resolved decisions correctly, and keeps
+  the questions in one grouped surface. This protects the queue hierarchy and
+  prevents the previous stack of competing cards from returning.
+- `planning-issue-escalation-flow.tsx`: verify a missing client contact opens
+  the contact detour and returns with the new contact selected; confirmation
+  names the recipient; dispatch failure stays on confirmation; and success
+  ends in a dismissible acknowledgement. This protects the full external
+  request lifecycle.
+- `understanding-action-card.tsx`: verify Brief drift contradictions collapse
+  into one count notice with a working Open Questions link while local
+  assumptions and intra-document contradictions retain their direct actions.
+  This prevents the Brief from duplicating the decision queue.
+- These are net-new workflow and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+## 2026-08-04 — Concept Budget Estimate authority workflow
+
+- `concept-commercial-guardrail.tsx`: verify the loading, read failure/retry,
+  missing-currency prerequisite, read-only permission, Concept-locked, draft,
+  and confirmed states. This protects the entire authority journey instead of
+  only the editable happy path.
+- `concept-commercial-guardrail.tsx`: verify a maximum below the Brief's
+  working target is rejected before submission, valid values calculate
+  headroom, and saving persists before confirming. This matters because the
+  backend rejects target-above-ceiling records and the UI previously described
+  that invalid state as acceptable.
+- `concept-commercial-guardrail.tsx`: verify save or confirm failures leave the
+  confirmation dialog open with the entered values intact. This protects retry
+  without forcing the planner to reconstruct the commercial decision.
+- `commercial-authority-summary.tsx`: verify confirmed target, ceiling,
+  headroom, assumptions, and confirmation time render as one record; amendment
+  is available only with commercial authority and disappears when Concept is
+  locked.
+- `useReopenCommercialGuardrailMutation`: verify reopening invalidates the
+  commercial workspace, guardrail, and Concept-readiness queries so every
+  projection returns to draft together.
+- These are net-new workflow and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+## 2026-08-04 — Concept Approval governance journey
+
+- `concept-approval-pipeline.tsx`: verify incomplete, internally pending,
+  client pending, client changes-requested/rejected, reopened, and locked
+  states derive one consistent next decision and never repeat client approval
+  inside the preparation checklist. This protects the new single-dossier
+  hierarchy.
+- `concept-review.service.ts` and `internal-review-step.tsx`: verify a successful
+  response with no review data becomes the valid not-requested state, only the
+  assigned reviewer can decide, changed snapshots require a fresh review, and
+  a locked client baseline presents the earlier internal sign-off as audit
+  evidence instead of an active blocker.
+- `client-approval-request-flow.tsx`: verify the recipient, missing-contact
+  detour, optional request details, exact-recipient confirmation, failure retry,
+  and acknowledged success steps. This protects the full external request
+  lifecycle and its explicit state machine.
+- `client-approval-gate.tsx`: verify all selected recipients are shown
+  individually while pending, any rejection/change request settles visibly,
+  approved packages use the frozen snapshot, withdrawal requires confirmation,
+  and reopening exposes Coordination impact before unlocking Concept.
+- These are net-new workflow and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+### Frozen Concept package review document
+
+- `concept-summary-preview.tsx`: verify long objective text and targets wrap
+  without horizontal overflow; strategic foundation, experience principles,
+  audience, success, scope, controls, assumptions, resolved questions, and
+  commercial authority render only when present. This protects the complete
+  frozen decision record across old and newly generated snapshots.
+- `concept-summary-preview.tsx` and `AppDialog`: verify the document remains
+  readable without horizontal scrolling at desktop, compact desktop, and
+  mobile widths in both themes. This prevents the cramped card matrix and
+  viewport-width overflow from returning.
+- `concept-approval-pipeline.tsx`: verify the hero's Assign reviewer action
+  scrolls to, focuses, and opens the real reviewer selector while other hero
+  actions retain their destination links.
+- These are net-new interaction and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+### Approved Concept to Coordination handoff
+
+- `ConceptCoordinationHandoverService` and `ConceptLockOnApprovalListener`:
+  verify client approval locks and completes Concept, starts Coordination, and
+  initializes exactly one Coordination plan and commercial budget from the
+  confirmed guardrail ceiling. Repeat delivery of the approval event must stay
+  idempotent and must not create delivery packages.
+- `V133__repair_approved_concept_handoffs.sql`: verify previously locked events
+  are advanced without overwriting later lifecycle states, and missing
+  Coordination roots are created only for confirmed guardrails.
+- `event-overview-view.tsx`: verify a completed Concept reports a 100% handover,
+  the current stage follows persisted stage states, and the next action uses
+  the current stage's canonical readiness checks with an event-scoped route.
+- These are net-new lifecycle and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+### Events portfolio workspace
+
+- `event-list.tsx`: verify active, Concept, Coordination, next-event, and
+  cancelled summaries derive from the portfolio without counting cancelled
+  work as active. This protects the executive orientation strip.
+- `event-list.tsx`: verify search and lifecycle filtering produce the correct
+  event rows, filtered-empty offers Clear filters, true-empty offers Create
+  event, and request failure keeps a working retry action.
+- `event-list.tsx`, `upcoming-events.tsx`, `needs-attention-widget.tsx`, and
+  `open-items-widget.tsx`: verify the loading, populated, and all-clear states
+  keep their hierarchy at desktop and mobile widths.
+- These are net-new workflow and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+### Coordination Master Plan portfolio and entry journey
+
+- `master-plan-view.tsx`: verify authorised, available, allocated, and
+  committed values render from the ADR-020 position, loading does not show
+  false zeroes, request failure retries, and missing Concept authority offers
+  the Budget Estimate prerequisite.
+- `delivery-package-board.tsx`: verify empty, loading, populated, and archived
+  portfolios; owner, health, delivery, allocation and evidence rollups; and
+  direct routing into the persistent package workspace. Legacy `packageId`
+  query links should forward to the same route.
+- `delivery-package-blueprint-panel.tsx` and
+  `create-delivery-package-dialog.tsx`: verify templates remain review-first,
+  existing templates show Added or Complete setup correctly, custom creation
+  remains available, validation preserves the draft on failure, and successful
+  creation refreshes the package portfolio and commercial position.
+- `master-plan-view.tsx`: verify baseline approval only appears after packages
+  exist, respects permission/readiness, and activity changes from the compact
+  empty state to the five most recent package audit entries.
+- These are net-new workflow and presentation expectations. Per repository
+  policy, they remain unwritten until the owner reviews this list.
+
+### Delivery package modal responsive containment
+
+- `create-delivery-package-dialog.tsx`: verify Overview, Budget & delivery, and
+  Tasks & outputs stay inside the dialog without horizontal overlap at compact
+  desktop and mobile widths; long delivery-strategy and budget-treatment values
+  should truncate or wrap within their own controls rather than collide.
+- These are net-new responsive expectations. Per repository policy, they remain
+  unwritten until the owner reviews this list.

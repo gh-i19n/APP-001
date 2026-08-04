@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Empty,
@@ -29,6 +30,8 @@ export type { OpenItem } from "./resolution-engine-types";
 export function ResolutionEngine({
   items,
   saving,
+  eventId,
+  appearance = "cards",
   currency,
   layout = "list",
   showHeader = true,
@@ -43,6 +46,8 @@ export function ResolutionEngine({
   onResolveIssue,
   onAddService,
   onEscalateIssue,
+  addingClientContact,
+  onAddClientContact,
   internalAssignees,
   onAssignIssue,
   onConvertToService,
@@ -53,7 +58,9 @@ export function ResolutionEngine({
   onApproveAnswer,
   onRejectAnswer,
 }: ResolutionEngineProps) {
-  const [filter, setFilter] = useState<ResolutionQueueStatus>("ALL");
+  const [filter, setFilter] = useState<ResolutionQueueStatus>(
+    appearance === "workspace" ? "OPEN" : "ALL",
+  );
   const [resolvedOverrides, setResolvedOverrides] = useState<
     Readonly<Record<string, { answerJson: string; resolvedAt: string }>>
   >({});
@@ -88,7 +95,10 @@ export function ResolutionEngine({
   );
   const readiness =
     totalWeight === 0 ? 100 : Math.round((resolvedWeight / totalWeight) * 100);
+  const openCount = queue.filter((item) => !isResolvedItem(item)).length;
+  const resolvedCount = queue.length - openCount;
 
+  /** Shows a submitted answer as resolved immediately while the query refreshes. */
   const markResolved = (
     item: OpenItem,
     answer: Readonly<Record<string, unknown>>,
@@ -101,23 +111,36 @@ export function ResolutionEngine({
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Resolution queue">
+    <section
+      className={cn("flex flex-col gap-3")}
+      aria-label="Resolution queue"
+    >
       {showHeader ? (
-        <div className="flex gap-3 rounded-lg border border-rule bg-eo-card p-3">
-          <div className="grid size-10 shrink-0 place-items-center self-start rounded-full bg-ok-tint">
-            <span className="text-sm font-medium text-ok">{readiness}%</span>
+        <div
+          className={cn(
+            "flex gap-3 rounded-lg border border-border bg-surface p-3",
+          )}
+        >
+          <div
+            className={cn(
+              "grid size-10 shrink-0 place-items-center self-start rounded-full bg-success-subtle",
+            )}
+          >
+            <span className={cn("text-sm font-medium text-success")}>
+              {readiness}%
+            </span>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold text-ink">
+          <div className={cn("min-w-0 flex-1")}>
+            <div className={cn("text-sm font-semibold text-foreground")}>
               {readiness === 100
                 ? "All items resolved"
                 : "Resolution readiness"}
             </div>
-            <div className="mt-0.5 text-xs text-ink-4">
+            <div className={cn("mt-0.5 text-xs text-foreground-muted")}>
               {resolvedWeight} of {totalWeight} weighted points
             </div>
             {showFilters ? (
-              <div className="flex gap-1 mt-2.5">
+              <div className={cn("mt-2.5 flex gap-1")}>
                 {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
                   <MainButton
                     key={status}
@@ -126,17 +149,60 @@ export function ResolutionEngine({
                     size="sm"
                     aria-pressed={filter === status}
                     onClick={() => setFilter(status)}
-                    className={`h-auto rounded-full px-2 py-0.5 text-xs font-semibold capitalize shadow-none ${
+                    className={cn(
+                      "h-auto rounded-full px-2 py-0.5 text-xs font-semibold capitalize shadow-none",
                       filter === status
-                        ? "bg-accent text-paper hover:bg-accent hover:text-paper"
-                        : "text-ink-4 hover:text-ink"
-                    }`}
+                        ? "bg-primary text-surface hover:bg-primary hover:text-surface"
+                        : "text-foreground-muted hover:text-foreground",
+                    )}
                   >
                     {status}
                   </MainButton>
                 ))}
               </div>
             ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {!showHeader && showFilters && queue.length > 0 ? (
+        <div
+          className={cn(
+            "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+          )}
+        >
+          <p className={cn("m-0 text-xs text-foreground-muted")}>
+            Showing {visibleItems.length} of {queue.length} decisions
+          </p>
+          <div
+            className={cn("flex items-center gap-5")}
+            role="group"
+            aria-label="Filter decisions"
+          >
+            {(
+              [
+                ["OPEN", "Needs action", openCount],
+                ["ALL", "All", queue.length],
+                ["RESOLVED", "Resolved", resolvedCount],
+              ] as const
+            ).map(([status, label, count]) => (
+              <MainButton
+                aria-pressed={filter === status}
+                className={cn(
+                  "h-8 rounded-none border-b-2 px-0 text-xs font-semibold shadow-none hover:bg-transparent",
+                  filter === status
+                    ? "border-primary text-primary"
+                    : "border-transparent text-foreground-muted hover:text-foreground",
+                )}
+                key={status}
+                onClick={() => setFilter(status)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {label} {count}
+              </MainButton>
+            ))}
           </div>
         </div>
       ) : null}
@@ -150,7 +216,12 @@ export function ResolutionEngine({
          * differently from the active queue — falling back to a filter-aware
          * default.
          */
-        <Empty className="border border-rule-2 bg-eo-card">
+        <Empty
+          className={cn(
+            "border border-border-strong bg-surface",
+            appearance === "workspace" && "shadow-xs",
+          )}
+        >
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Icon name="ClipboardList" size={20} />
@@ -163,15 +234,20 @@ export function ResolutionEngine({
         </Empty>
       ) : (
         <ul
-          className={
+          className={cn(
             layout === "grid"
               ? "m-0 grid list-none gap-3 p-0 pb-6 md:grid-cols-2"
-              : "m-0 flex list-none flex-col gap-1.5 p-0 pb-6"
-          }
+              : "m-0 flex list-none flex-col p-0",
+            appearance === "cards" && layout === "list" && "gap-1.5 pb-6",
+            appearance === "workspace" &&
+              "overflow-hidden rounded-xl bg-surface shadow-xs [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
+          )}
         >
           {visibleItems.map((item) => (
             <ResolutionItemCard
               key={item.id}
+              appearance={appearance}
+              eventId={eventId}
               item={item}
               saving={saving}
               currency={currency}
@@ -184,6 +260,8 @@ export function ResolutionEngine({
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
               onEscalateIssue={onEscalateIssue}
+              addingClientContact={addingClientContact}
+              onAddClientContact={onAddClientContact}
               internalAssignees={internalAssignees}
               onAssignIssue={onAssignIssue}
               onConvertToService={onConvertToService}

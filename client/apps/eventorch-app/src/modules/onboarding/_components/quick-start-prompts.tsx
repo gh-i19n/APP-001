@@ -27,7 +27,7 @@ interface QuickStartPromptsProps {
 export function QuickStartPrompts({ onSelect }: QuickStartPromptsProps) {
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-ink-4">
+      <p className="mb-2 text-xs font-medium text-foreground-muted">
         Quick start
       </p>
       <div className="flex flex-wrap gap-2">

@@ -155,13 +155,13 @@ export function MyWorkView() {
       <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
               Personal workspace
             </p>
-            <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+            <h1 className="mt-1 font-serif text-2xl font-semibold text-foreground">
               My Work
             </h1>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-4">
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
               Clarifications and event work assigned to you, with the discussion
               and resolution context kept together.
             </p>
@@ -185,31 +185,31 @@ export function MyWorkView() {
         />
 
         {packages.length ? (
-          <section className="mb-6 rounded-xl border border-accent/25 bg-accent/5 p-4">
+          <section className="mb-6 rounded-xl border border-primary/25 bg-primary/5 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+                <p className="text-xs font-semibold uppercase tracking-widest text-primary">
                   Coordination ownership
                 </p>
-                <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+                <h2 className="mt-1 text-lg font-semibold text-foreground">
                   Packages assigned to you
                 </h2>
               </div>
-              <span className="text-xs text-ink-5">
+              <span className="text-xs text-foreground-muted">
                 {packages.length} package{packages.length === 1 ? "" : "s"}
               </span>
             </div>
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
               {packages.map((deliveryPackage) => (
                 <div
-                  className="flex items-center justify-between gap-3 rounded-lg border border-rule bg-eo-card px-3 py-3"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-3"
                   key={deliveryPackage.id}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">
+                    <p className="truncate text-sm font-medium text-foreground">
                       {deliveryPackage.name}
                     </p>
-                    <p className="mt-1 text-xs text-ink-4">
+                    <p className="mt-1 text-xs text-foreground-muted">
                       {deliveryPackage.lifecycleStatus
                         .replaceAll("_", " ")
                         .toLowerCase()}{" "}·{" "}
@@ -238,7 +238,7 @@ export function MyWorkView() {
         ) : null}
 
         {myWork.isLoading ? (
-          <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
+          <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
             Loading your assigned work...
           </div>
         ) : myWork.isError ? (
@@ -247,7 +247,7 @@ export function MyWorkView() {
             the collaboration service is available.
           </div>
         ) : !myWork.data?.length ? (
-          <Empty className="border border-rule bg-eo-card">
+          <Empty className="border border-border bg-surface">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <Icon name="Check" size={20} />
@@ -262,10 +262,10 @@ export function MyWorkView() {
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
             <aside className="space-y-2" aria-label="Assigned work">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-serif text-lg font-semibold text-ink">
+                <h2 className="text-lg font-semibold text-foreground">
                   Assigned to me
                 </h2>
-                <span className="text-xs text-ink-5">
+                <span className="text-xs text-foreground-muted">
                   {myWork.data.length} item
                   {myWork.data.length === 1 ? "" : "s"}
                 </span>
@@ -285,12 +285,12 @@ export function MyWorkView() {
                 {selectedItem.contextType === "AD_HOC" ? (
                   <AdHocWorkItemDetail eventId={eventId!} item={selectedItem} />
                 ) : selectedItem.itemType === "CLARIFICATION" ? (
-                  <section className="rounded-xl border border-rule bg-eo-card p-4">
+                  <section className="rounded-xl border border-border bg-surface p-4">
                     <div className="mb-4">
-                      <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                      <p className="text-xs font-semibold text-foreground-muted">
                         Resolve
                       </p>
-                      <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+                      <h2 className="mt-1 text-lg font-semibold text-foreground">
                         Clarification answer
                       </h2>
                     </div>

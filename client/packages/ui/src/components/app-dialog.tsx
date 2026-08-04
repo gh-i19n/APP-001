@@ -34,13 +34,19 @@ export function AppDialog({
 }: AppDialogProps) {
   if (presentation === "page") {
     return (
-      <main className={cn("min-h-screen bg-paper text-ink", className)}>
-        <header className="border-b border-rule bg-eo-card px-5 py-4">
-          <h1 className="text-sm font-semibold text-ink">{title}</h1>
+      <main
+        className={cn("min-h-screen bg-surface text-foreground", className)}
+      >
+        <header className={cn("border-b border-border bg-surface px-5 py-4")}>
+          <h1 className={cn("text-sm font-semibold text-foreground")}>
+            {title}
+          </h1>
         </header>
-        <div className="mx-auto w-full max-w-6xl px-5 py-6">{children}</div>
+        <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+          {children}
+        </div>
         {footer ? (
-          <div className="border-t border-rule bg-eo-card px-5 py-4">
+          <div className={cn("border-t border-border bg-surface px-5 py-4")}>
             {footer}
           </div>
         ) : null}
@@ -52,23 +58,35 @@ export function AppDialog({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         className={cn(
-          "bg-paper border-rule p-0 gap-0 overflow-hidden flex flex-col max-h-screen",
+          "flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0",
           className,
         )}
       >
-        <DialogHeader className="shrink-0 px-5 py-4 border-b border-rule bg-eo-card">
-          <DialogTitle className="text-xs font-semibold text-ink leading-none">
+        <DialogHeader
+          className={cn("shrink-0 border-b border-border bg-surface px-5 py-4")}
+        >
+          <DialogTitle
+            className={cn("text-sm font-semibold leading-none text-foreground")}
+          >
             {title}
           </DialogTitle>
-          <DialogDescription className="sr-only">
+          <DialogDescription className={cn("sr-only")}>
             {description ?? title}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex-1 overflow-y-auto min-h-0 px-5 py-4">
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+          )}
+        >
           {children}
         </div>
         {footer ? (
-          <div className="shrink-0 px-5 py-4 bg-eo-card border-t border-rule">
+          <div
+            className={cn(
+              "shrink-0 border-t border-border bg-surface px-5 py-4",
+            )}
+          >
             {footer}
           </div>
         ) : null}

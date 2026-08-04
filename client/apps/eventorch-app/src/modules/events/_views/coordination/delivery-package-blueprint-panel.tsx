@@ -301,17 +301,17 @@ export function DeliveryPackageBlueprintPanel({
   return (
     <AppDialog
       className="sm:max-w-4xl"
-      description="Choose a recommended package to review before adding it to the plan."
+      description="Start from a proven event outcome or define a package from scratch."
       open={open}
-      title="Choose a delivery package template"
+      title="Choose a package starting point"
       onOpenChange={onOpenChange}
     >
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 border-b border-rule pb-4 sm:flex-row sm:items-start sm:justify-between">
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-4">
-            Choose a starting point to prefill the outcome, included work,
-            required services, delivery approach, and payment source. You can
-            review every detail before adding it.
+      <div className="space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <p className="max-w-2xl text-sm leading-relaxed text-foreground-muted">
+            Each starting point prefills the outcome, scope, provider needs,
+            tasks, outputs, delivery approach, and budget treatment. Nothing is
+            added until you review it.
           </p>
           <MainButton
             icon={<Icon name="Plus" size={14} />}
@@ -322,7 +322,7 @@ export function DeliveryPackageBlueprintPanel({
             Create custom package
           </MainButton>
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="divide-y divide-border rounded-xl bg-surface px-5 shadow-xs">
           {BLUEPRINTS.map((blueprint) => {
             const acceptedPackage = packageByBlueprint.get(blueprint.id);
             const accepted = Boolean(acceptedPackage);
@@ -333,35 +333,31 @@ export function DeliveryPackageBlueprintPanel({
                 acceptedPackage.deliverables.length === 0 ||
                 acceptedPackage.tasks.length === 0);
             return (
-              <div
-                className="rounded-lg border border-rule bg-paper p-4"
+              <article
+                className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 key={blueprint.id}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="m-0 text-sm font-semibold text-foreground">
                       {blueprint.name}
                     </h3>
-                    <p className="mt-1 text-xs text-ink-4">
-                      {blueprint.reportingCategory}
-                    </p>
+                    {accepted ? <Badge variant="success">Added</Badge> : null}
                   </div>
-                  <Badge variant={accepted ? "success" : "secondary"}>
-                    {accepted ? "Added" : "Suggested"}
-                  </Badge>
-                </div>
-                <p className="mt-3 text-sm leading-relaxed text-ink-4">
-                  {blueprint.whyItExists}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {blueprint.recommendedServices.map((service) => (
-                    <Badge key={service} variant="outline">
-                      {service}
-                    </Badge>
-                  ))}
+                  <p className="m-0 mt-1 text-xs font-medium text-primary">
+                    {blueprint.reportingCategory}
+                  </p>
+                  <p className="m-0 mt-2 text-sm leading-relaxed text-foreground-muted">
+                    {blueprint.whyItExists}
+                  </p>
+                  <p className="m-0 mt-2 text-xs text-foreground-muted">
+                    <span className="font-medium text-foreground">
+                      Includes:
+                    </span>{" "}
+                    {blueprint.recommendedServices.join(" · ")}
+                  </p>
                 </div>
                 <MainButton
-                  className="mt-4"
                   isDisabled={accepted && !incomplete}
                   size="sm"
                   variant={accepted ? "outline" : "primary"}
@@ -379,7 +375,7 @@ export function DeliveryPackageBlueprintPanel({
                       ? "Already in plan"
                       : "Review and add"}
                 </MainButton>
-              </div>
+              </article>
             );
           })}
         </div>

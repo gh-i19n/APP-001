@@ -114,20 +114,20 @@ export function InviteTeamModal({
       {sent ? (
         <div className="py-6 text-center space-y-2">
           <div className="text-3xl">{directlyAdded ? "✅" : "✉️"}</div>
-          <p className="text-sm font-medium text-ink">
+          <p className="text-sm font-medium text-foreground">
             {directlyAdded ? "Added to this event" : "Invitation sent"}
           </p>
-          <p className="text-sm text-ink-4">
+          <p className="text-sm text-foreground-muted">
             {directlyAdded ? (
               <>
-                <span className="text-ink">{email}</span> already has an account
+                <span className="text-foreground">{email}</span> already has an account
                 and was added to this event&rsquo;s team. An in-app notification and
                 email were sent.
               </>
             ) : (
               <>
                 An invite link has been sent to{" "}
-                <span className="text-ink">{email}</span>.
+                <span className="text-foreground">{email}</span>.
               </>
             )}
           </p>
@@ -135,7 +135,7 @@ export function InviteTeamModal({
       ) : (
         <div className="grid gap-3.5 py-1">
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4">
+            <label className="text-xs font-medium text-foreground-muted">
               Email *
             </label>
             <Input
@@ -143,29 +143,29 @@ export function InviteTeamModal({
               placeholder="colleague@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
             />
           </div>
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4">
+            <label className="text-xs font-medium text-foreground-muted">
               Name (optional)
             </label>
             <Input
               placeholder="Display name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+              className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
             />
           </div>
           <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-ink-4">
+            <label className="text-xs font-medium text-foreground-muted">
               Access role
             </label>
             <Select
               value={eventRole}
               onValueChange={(v) => setEventRole(v as EventRole)}
             >
-              <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+              <SelectTrigger className="w-full bg-surface border-border text-foreground">
                 <SelectValue>
                   {
                     INVITE_ROLE_OPTIONS.find((o) => o.value === eventRole)
@@ -177,8 +177,8 @@ export function InviteTeamModal({
                 {INVITE_ROLE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     <div className="flex flex-col items-start gap-0.5">
-                      <span className="text-sm text-ink">{option.label}</span>
-                      <span className="text-xs text-ink-4">
+                      <span className="text-sm text-foreground">{option.label}</span>
+                      <span className="text-xs text-foreground-muted">
                         {option.description}
                       </span>
                     </div>
@@ -187,7 +187,7 @@ export function InviteTeamModal({
               </SelectContent>
             </Select>
           </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
         </div>
       )}
     </AppDialog>

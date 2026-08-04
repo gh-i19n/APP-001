@@ -1,4 +1,4 @@
-import { formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
+import { cn, formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
 import type { PlanningSnapshotOverview } from "../../types/corporate-planning";
 
 /**
@@ -19,8 +19,8 @@ interface UnderstandingFactStripProps {
 
 /**
  * The glanceable facts a planner needs before reading the interpreted brief.
- * A ruled definition list keeps these facts together without turning each
- * value into a dashboard card.
+ * One quiet metadata band keeps the facts together without turning each value
+ * into a card or dividing the document with a stack of ledger rules.
  */
 export function UnderstandingFactStrip({
   overview,
@@ -65,21 +65,21 @@ export function UnderstandingFactStrip({
   ];
 
   return (
-    <dl className="mb-10 grid border-y border-rule sm:grid-cols-2 lg:grid-cols-5">
+    <dl className={cn("mb-8 grid gap-3 rounded-2xl bg-surface-subtle p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-5")}>
       {facts.map((fact) => (
         <div
-          className="border-b border-rule py-4 sm:odd:pr-6 sm:even:pl-6 sm:last:col-span-2 lg:col-span-1 lg:border-b-0 lg:border-l lg:px-5 lg:first:border-l-0 lg:first:pl-0 lg:last:col-span-1"
+          className={cn("min-w-0 px-2 py-1")}
           key={fact.label}
         >
-          <dt className="mb-1 text-xs font-semibold text-ink-4">
+          <dt className={cn("mb-1 text-xs font-medium text-foreground-muted")}>
             {fact.label}
           </dt>
           <dd
-            className={
+            className={cn(
               fact.unset
                 ? "m-0 text-sm text-warning"
-                : "m-0 text-base font-medium text-ink"
-            }
+                : "m-0 truncate text-sm font-semibold text-foreground",
+            )}
           >
             {fact.value}
           </dd>

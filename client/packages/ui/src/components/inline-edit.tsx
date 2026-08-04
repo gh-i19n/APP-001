@@ -89,8 +89,8 @@ export function InlineEdit({
         className={cn(
           "h-auto justify-start shadow-none",
           isTextarea
-            ? "group w-full min-h-6 cursor-pointer rounded px-1 text-left text-sm leading-relaxed transition-colors hover:bg-muted/50"
-            : "group inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors hover:bg-muted/50",
+            ? "group w-full min-h-6 cursor-pointer rounded px-1 text-left text-sm leading-relaxed transition-colors hover:bg-surface-subtle/50"
+            : "group inline-flex cursor-pointer items-center gap-1 rounded px-1 -mx-1 transition-colors hover:bg-surface-subtle/50",
           saving && "pointer-events-none opacity-50",
           className,
         )}
@@ -102,20 +102,20 @@ export function InlineEdit({
       >
         <span className={cn(isTextarea ? "" : "truncate")}>
           {value || (
-            <span className="italic text-muted-foreground">
+            <span className="italic text-foreground-muted">
               {placeholder ?? "Click to edit"}
             </span>
           )}
         </span>
         {saving ? (
           <Icon
-            className="shrink-0 animate-spin text-muted-foreground"
+            className="shrink-0 animate-spin text-foreground-muted"
             name="Loader2"
             size={12}
           />
         ) : (
           <Icon
-            className="shrink-0 opacity-0 text-muted-foreground group-hover:opacity-100"
+            className="shrink-0 opacity-0 text-foreground-muted group-hover:opacity-100"
             name="Pencil"
             size={12}
           />

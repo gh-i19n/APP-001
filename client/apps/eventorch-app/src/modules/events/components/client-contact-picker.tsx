@@ -141,14 +141,14 @@ export function ClientContactPicker({
         <div className="flex flex-wrap gap-1.5">
           {value.map((contact, index) => (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs"
               key={contact.email}
             >
-              <span className="font-medium text-ink">{contact.name}</span>
-              <span className="text-ink-4 text-xs">{contact.role}</span>
+              <span className="font-medium text-foreground">{contact.name}</span>
+              <span className="text-foreground-muted text-xs">{contact.role}</span>
               <MainButton
                 ariaLabel={`Remove ${contact.name}`}
-                className="ml-0.5 size-4 rounded-full p-0 text-ink-4 shadow-none hover:bg-rule hover:text-ink"
+                className="ml-0.5 size-4 rounded-full p-0 text-foreground-muted shadow-none hover:bg-border hover:text-foreground"
                 icon={<Icon name="CloseCircle" size={10} />}
                 isIconOnly
                 onClick={() => removeContact(index)}
@@ -159,7 +159,7 @@ export function ClientContactPicker({
           ))}
         </div>
       ) : (
-        <p className="text-ink-4 text-xs">No client contacts added yet.</p>
+        <p className="text-foreground-muted text-xs">No client contacts added yet.</p>
       )}
     </div>
   );

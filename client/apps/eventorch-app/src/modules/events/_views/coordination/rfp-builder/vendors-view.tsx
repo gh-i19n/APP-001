@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { MainButton } from "@eventorch/ui/lib/button";
 import {
@@ -106,11 +108,11 @@ export function VendorsView() {
   return (
     <DesignShell active="coordination">
       <section className="flex w-full flex-col">
-        <div className="border-b border-rule px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-          <h1 className="font-serif text-xl font-semibold text-ink">
+        <div className="border-b border-border px-4 pb-4 pt-6 sm:px-6 lg:px-8">
+          <h1 className="font-serif text-xl font-semibold text-foreground">
             Vendor sourcing
           </h1>
-          <p className="mt-1 text-sm text-ink-4">
+          <p className="mt-1 text-sm text-foreground-muted">
             Prepare RFPs from package service needs, shortlist vendors, compare
             proposals, and record the award decision.
           </p>
@@ -118,8 +120,8 @@ export function VendorsView() {
 
         <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-4">
           <aside className="overflow-y-auto lg:col-span-1">
-            <div className="sticky top-0 z-10 border-b border-rule bg-paper px-3 py-2">
-              <span className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+            <div className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-2">
+              <span className="text-xs font-semibold text-foreground-muted">
                 Services requiring vendors
               </span>
             </div>
@@ -129,7 +131,7 @@ export function VendorsView() {
                 <Skeleton className="h-16 rounded-lg" />
               </div>
             ) : needs.length === 0 ? (
-              <p className="px-4 py-8 text-sm leading-relaxed text-ink-4">
+              <p className="px-4 py-8 text-sm leading-relaxed text-foreground-muted">
                 No package has an external service need yet. Define provider
                 work in a delivery package before starting procurement.
               </p>
@@ -143,11 +145,9 @@ export function VendorsView() {
                   );
                   return (
                     <MainButton
-                      className={`h-auto w-full !flex-col !items-start !justify-start rounded-lg px-3 py-3 text-left shadow-none transition-colors ${
-                        active
-                          ? "bg-ink text-paper hover:bg-ink"
-                          : "bg-transparent text-ink hover:bg-eo-card"
-                      }`}
+                      className={cn("h-auto w-full !flex-col !items-start !justify-start rounded-lg px-3 py-3 text-left shadow-none transition-colors", active
+                          ? "bg-foreground text-surface hover:bg-foreground"
+                          : "bg-transparent text-foreground hover:bg-surface")}
                       key={engagement.id}
                       variant="ghost"
                       onClick={() => setSelectedNeedId(engagement.id)}
@@ -156,9 +156,7 @@ export function VendorsView() {
                         {engagement.name}
                       </span>
                       <span
-                        className={`mt-1 block text-xs ${
-                          active ? "text-paper/70" : "text-ink-5"
-                        }`}
+                        className={cn("mt-1 block text-xs", active ? "text-surface/70" : "text-foreground-muted")}
                       >
                         {deliveryPackage.name} ·{" "}
                         {rfp ? rfpStatusLabel(rfp.status) : "No RFP prepared"}
@@ -185,20 +183,20 @@ export function VendorsView() {
               </Empty>
             ) : !selectedRfp ? (
               <div className="max-w-2xl">
-                <p className="text-xs font-medium text-accent">
+                <p className="text-xs font-medium text-primary">
                   {selectedNeed.deliveryPackage.name}
                 </p>
-                <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+                <h2 className="mt-1 text-2xl font-semibold text-foreground">
                   {selectedNeed.engagement.name}
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-ink-4">
+                <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
                   {selectedNeed.engagement.brief}
                 </p>
-                <div className="mt-6 rounded-lg border border-rule bg-eo-card p-4">
-                  <h3 className="text-sm font-semibold text-ink">
+                <div className="mt-6 rounded-lg border border-border bg-surface p-4">
+                  <h3 className="text-sm font-semibold text-foreground">
                     Start with the service brief
                   </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-4">
+                  <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
                     Prepare the requested scope, proposal deadline, and
                     evaluation criteria. Vendors are shortlisted only after the
                     RFP has been reviewed.
@@ -218,10 +216,10 @@ export function VendorsView() {
                     <Badge variant="outline">
                       {rfpStatusLabel(selectedRfp.status)}
                     </Badge>
-                    <h2 className="mt-2 font-serif text-2xl font-semibold text-ink">
+                    <h2 className="mt-2 text-2xl font-semibold text-foreground">
                       {selectedRfp.title}
                     </h2>
-                    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-4">
+                    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-foreground-muted">
                       {selectedRfp.scope}
                     </p>
                   </div>
@@ -264,24 +262,24 @@ export function VendorsView() {
 
                 <section>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Vendor shortlist
                     </h3>
-                    <span className="text-xs text-ink-5">
+                    <span className="text-xs text-foreground-muted">
                       {selectedRfp.candidates.length}
                     </span>
                   </div>
                   <div className="mt-3 space-y-2">
                     {selectedRfp.candidates.map((candidate) => (
                       <div
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rule px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
                         key={candidate.id}
                       >
                         <div>
-                          <p className="text-sm font-medium text-ink">
+                          <p className="text-sm font-medium text-foreground">
                             {candidate.providerName}
                           </p>
-                          <p className="mt-1 text-xs text-ink-4">
+                          <p className="mt-1 text-xs text-foreground-muted">
                             {candidate.status === "SHORTLISTED"
                               ? "Ready to receive the RFP"
                               : candidate.status === "INVITED"
@@ -307,10 +305,10 @@ export function VendorsView() {
 
                 <section>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-ink">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Proposal comparison
                     </h3>
-                    <span className="text-xs text-ink-5">
+                    <span className="text-xs text-foreground-muted">
                       {selectedRfp.proposals.length}
                     </span>
                   </div>
@@ -319,15 +317,15 @@ export function VendorsView() {
                       const vendor = candidateById.get(proposal.candidateId);
                       return (
                         <div
-                          className="rounded-lg border border-rule p-4"
+                          className="rounded-lg border border-border p-4"
                           key={proposal.id}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <p className="text-sm font-semibold text-ink">
+                              <p className="text-sm font-semibold text-foreground">
                                 {vendor?.providerName ?? "Vendor proposal"}
                               </p>
-                              <p className="mt-1 text-lg font-semibold text-ink">
+                              <p className="mt-1 text-lg font-semibold text-foreground">
                                 {proposal.currency}{" "}
                                 {proposal.proposedAmount.toLocaleString()}
                               </p>
@@ -344,7 +342,7 @@ export function VendorsView() {
                                       : "Not selected"}
                             </Badge>
                           </div>
-                          <p className="mt-3 text-sm leading-relaxed text-ink-4">
+                          <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
                             {proposal.deliverySummary}
                           </p>
                           <div className="mt-4 flex justify-end gap-2">

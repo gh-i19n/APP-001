@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
@@ -45,12 +47,12 @@ function ExceptionRow({
   return (
     <li>
       <Link
-        className="flex items-start gap-3 rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:bg-paper-2"
+        className="flex items-start gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:bg-surface-subtle"
         href={exceptionHref(eventId, exception)}
       >
         <span
           aria-hidden
-          className={`mt-1.5 size-2 shrink-0 rounded-full ${critical ? "bg-risk" : "bg-warn"}`}
+          className={cn("mt-1.5 size-2 shrink-0 rounded-full", critical ? "bg-danger" : "bg-warning")}
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
@@ -61,22 +63,22 @@ function ExceptionRow({
               {TYPE_LABELS[exception.type] ?? exception.type}
             </Badge>
             {exception.dueDate ? (
-              <span className="font-mono text-xs text-ink-5">
+              <span className="font-mono text-xs text-foreground-muted">
                 due {exception.dueDate}
               </span>
             ) : null}
           </span>
-          <span className="mt-1.5 block text-sm font-semibold text-ink">
+          <span className="mt-1.5 block text-sm font-semibold text-foreground">
             {exception.title}
           </span>
           {exception.detail ? (
-            <span className="mt-0.5 block text-xs leading-relaxed text-ink-4">
+            <span className="mt-0.5 block text-xs leading-relaxed text-foreground-muted">
               {exception.detail}
             </span>
           ) : null}
         </span>
         <Icon
-          className="mt-1 shrink-0 text-ink-5"
+          className="mt-1 shrink-0 text-foreground-muted"
           name="ChevronRight"
           size={14}
         />
@@ -101,39 +103,39 @@ export function ControlCentreView() {
   return (
     <DesignShell active="control">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-ink">
+        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
             Control Centre
           </h1>
-          <p className="max-w-2xl text-sm text-ink-4">
+          <p className="max-w-2xl text-sm text-foreground-muted">
             Exceptions only. Anything on baseline stays out of this list.
           </p>
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">
-            <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-              <p className="m-0 text-xs text-ink-5">
+            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+              <p className="m-0 text-xs text-foreground-muted">
                 Critical
               </p>
-              <p className="m-0 mt-1 font-mono text-2xl text-ink">
+              <p className="m-0 mt-1 font-mono text-2xl text-foreground">
                 {centre.data?.criticalCount ?? "—"}
               </p>
             </div>
-            <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-              <p className="m-0 text-xs text-ink-5">
+            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+              <p className="m-0 text-xs text-foreground-muted">
                 Warnings
               </p>
-              <p className="m-0 mt-1 font-mono text-2xl text-ink">
+              <p className="m-0 mt-1 font-mono text-2xl text-foreground">
                 {centre.data?.warningCount ?? "—"}
               </p>
             </div>
             {financials?.variance != null ? (
-              <div className="rounded-lg border border-rule bg-eo-card px-4 py-3">
-                <p className="m-0 text-xs text-ink-5">
+              <div className="rounded-lg border border-border bg-surface px-4 py-3">
+                <p className="m-0 text-xs text-foreground-muted">
                   Budget variance
                 </p>
                 <p
-                  className={`m-0 mt-1 font-mono text-2xl ${Number(financials.variance) > 0 ? "text-risk" : "text-ink"}`}
+                  className={cn("m-0 mt-1 font-mono text-2xl", Number(financials.variance) > 0 ? "text-danger" : "text-foreground")}
                 >
                   {formatCurrency(
                     Number(financials.variance),
@@ -145,20 +147,20 @@ export function ControlCentreView() {
           </div>
 
           {centre.isLoading ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Evaluating exceptions…
             </div>
           ) : centre.isError ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-risk">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-danger">
               Unable to load the control centre. Refresh to retry.
             </div>
           ) : exceptions.length === 0 ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
-              <Icon className="mx-auto text-ok" name="Check" size={22} />
-              <p className="m-0 mt-3 text-sm font-semibold text-ink">
+            <div className="rounded-xl border border-border bg-surface p-8 text-center">
+              <Icon className="mx-auto text-success" name="Check" size={22} />
+              <p className="m-0 mt-3 text-sm font-semibold text-foreground">
                 No exceptions
               </p>
-              <p className="m-0 mt-1 text-sm text-ink-4">
+              <p className="m-0 mt-1 text-sm text-foreground-muted">
                 Work is on schedule, nothing is blocked, and spending is within
                 the baseline.
               </p>

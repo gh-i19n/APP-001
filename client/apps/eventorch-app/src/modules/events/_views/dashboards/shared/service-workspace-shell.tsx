@@ -28,9 +28,9 @@ import { ServiceVendorDeliveryPanel } from "./service-vendor-delivery-panel";
 function WorkspaceToolSkeleton() {
   return (
     <div className="flex flex-col gap-4 animate-pulse">
-      <div className="h-10 rounded-lg bg-paper-2" />
-      <div className="h-32 rounded-lg bg-paper-2" />
-      <div className="h-10 rounded-lg bg-paper-2" />
+      <div className="h-10 rounded-lg bg-surface-subtle" />
+      <div className="h-32 rounded-lg bg-surface-subtle" />
+      <div className="h-10 rounded-lg bg-surface-subtle" />
     </div>
   );
 }
