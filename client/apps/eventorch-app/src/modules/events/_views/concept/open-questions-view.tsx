@@ -1,17 +1,13 @@
 'use client'
 
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert'
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '@eventorch/ui/components/empty'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useParams } from 'next/navigation'
 import { usePlanningIssues } from '../../hooks/use-corporate-plan'
@@ -49,7 +45,7 @@ function OpenQuestionStatus({ eventId }: { readonly eventId: string }) {
    * Nothing to clarify is an *absence of work*, not a status alert — so it
    * uses the shared Empty primitive (the same treatment as the other "nothing
    * here yet" states across Concept and Coordination) rather than a coloured
-   * Alert. The Alert form is reserved for the branch below, where open
+   * notice. The notice form is reserved for the branch below, where open
    * questions genuinely demand attention.
    */
   if (openQuestions.length === 0) {
@@ -70,18 +66,17 @@ function OpenQuestionStatus({ eventId }: { readonly eventId: string }) {
   }
 
   return (
-    <Alert className='border-warning/30 bg-warning-tint text-warning'>
-      <Icon name='AlertCircle' size={16} />
-      <AlertTitle>
-        {openQuestions.length} clarification question
-        {openQuestions.length === 1 ? '' : 's'} need attention
-      </AlertTitle>
-      <AlertDescription className='text-warning'>
-        {unassignedCount > 0
-          ? `${unassignedCount} still need${unassignedCount === 1 ? 's' : ''} an owner. Assign or resolve each question below before moving on to Direction.`
-          : 'Each question has an owner. Resolve the answers below before moving on to Direction.'}
-      </AlertDescription>
-    </Alert>
+    <InlineNotice
+      icon={<Icon name='AlertCircle' size={14} />}
+      title={`${openQuestions.length} clarification question${
+        openQuestions.length === 1 ? '' : 's'
+      } need attention`}
+      tone='warn'
+    >
+      {unassignedCount > 0
+        ? `${unassignedCount} still need${unassignedCount === 1 ? 's' : ''} an owner. Assign or resolve each question below before moving on to Direction.`
+        : 'Each question has an owner. Resolve the answers below before moving on to Direction.'}
+    </InlineNotice>
   )
 }
 

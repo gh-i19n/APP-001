@@ -99,7 +99,7 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
       },
       {
         id: 'commercial',
-        label: 'Commercial',
+        label: 'Budget Estimate',
         href: (id) => `/events/${id}/concept/commercial`,
       },
       {

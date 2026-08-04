@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { useParams } from "next/navigation";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { useState } from "react";
@@ -11,7 +12,6 @@ import {
 import { EditEventForm } from "../catalog/edit-event-form";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { BriefEngine } from "../brief/brief-engine";
@@ -100,14 +100,9 @@ export function BriefView() {
             ) : null}
             {briefFeedback ? (
               <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
-                <Alert className="rounded-none border-0 border-l-2 border-success bg-success-tint px-4 py-3 text-success">
-                  <AlertTitle className="text-sm font-semibold">
-                    Brief saved
-                  </AlertTitle>
-                  <AlertDescription className="mt-1 text-sm text-ink-3">
-                    {briefFeedback}
-                  </AlertDescription>
-                </Alert>
+                <InlineNotice title="Brief saved" tone="ok">
+                  {briefFeedback}
+                </InlineNotice>
               </div>
             ) : null}
             <header className="mx-auto grid max-w-7xl gap-7 px-4 pb-2 pt-10 sm:px-6 lg:grid-cols-3 lg:items-end lg:px-10">

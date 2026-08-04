@@ -24,7 +24,7 @@ const buttonVariants = cva(
         subtle: 'bg-subtle text-subtle-foreground hover:bg-subtle-hover',
         loading:
           'bg-loading text-loading-foreground hover:bg-loading-hover opacity-50 hover:opacity-100 transition-opacity duration-500 ease-out',
-        outline: 'border border-border shadow-none',
+        outline: 'border border-border shadow-none hover:bg-paper-2',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'shadow-none',

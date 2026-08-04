@@ -157,7 +157,41 @@ independent booleans — the flow must only ever be in one valid state.
 
 3. **Domain-specific composition only in feature modules.** Feature views may own components that wire domain data to `@eventorch/ui` primitives. They may not reinvent base UI from scratch.
 
-4. **Flag violations.** If any existing view breaks rules 1–3, flag it to the user before proceeding with unrelated work.
+4. **Never duplicate markup across call sites — extract a global component
+   (LAW).** If a piece of UI is needed in more than one location, it MUST be a
+   single component in `packages/ui/src/components` that every site imports.
+   Copy-pasting the same class string or JSX block into a second view is a
+   violation, even when the copies are identical and even when it is only two
+   sites. The moment a pattern needs to exist twice, stop and extract it —
+   before writing the second copy, not after.
+
+   This is not a style preference. Duplicated markup means a single visual
+   change has to be found and repeated in every copy, and the copies silently
+   drift apart (different tones, different padding, different tint alpha)
+   until there is no single source of truth left. The owner must be able to
+   change one file, not hunt through 5 or 50.
+
+   Applies to primitives too: reaching for a raw `<div>` with tone/spacing
+   classes, or re-styling a shadcn primitive inline at each site, is the same
+   violation as copy-pasting a component.
+
+5. **Known global components — use these, do not re-implement:**
+   - `InlineNotice` (`@eventorch/ui/components/inline-notice`) — the standard
+     inline status notice: left accent bar over a tinted background, with
+     `tone` of `ok` / `warn` / `risk` / `info` / `neutral`. Use for status
+     shown in place within a page or panel (confirmed, changes requested,
+     awaiting review, source trail). Never hand-roll
+     `border-l-2 border-<tone> bg-<tone>-tint/40 px-4 py-3`.
+   - `Empty` (`@eventorch/ui/components/empty`) — every "nothing here yet"
+     state. Never hand-roll a centred icon + heading + description block.
+   - `Alert` (`@eventorch/ui/components/alert`) — boxed, rounded,
+     fully-bordered message (default/destructive only). Not the same thing as
+     `InlineNotice`; do not substitute one for the other.
+   - `MainButton` (`@eventorch/ui/lib/button/index`) — see the button standard
+     above.
+
+6. **Flag violations.** If any existing view breaks rules 1–5, flag it to the
+   user before proceeding with unrelated work.
 
 ---
 

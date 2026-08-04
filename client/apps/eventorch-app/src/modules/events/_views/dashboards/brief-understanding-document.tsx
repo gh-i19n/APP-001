@@ -5,6 +5,7 @@ import {
   type DocumentOutlineItem,
   type DocumentOutlineTone,
 } from '@eventorch/ui/components/document-outline'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
   Accordion,
@@ -745,48 +746,44 @@ export function BriefUnderstandingReviewPanel({
 
   if (pending.length > 0 && changes.length === 0) {
     return (
-      <div className='flex items-start gap-3 border-l-2 border-warning bg-warning-tint px-4 py-3'>
-        <Icon className='mt-0.5 shrink-0 text-warning' name='Clock' size={14} />
-        <div>
-          <div className='text-xs font-medium text-ink'>
-            Awaiting client confirmation
-          </div>
-          <p className='m-0 mt-0.5 text-xs text-ink-3'>
-            Sent to{' '}
-            {pending
-              .map(
-                (recipient) =>
-                  recipient.clientName || recipient.clientEmail || 'client',
-              )
-              .join(', ')}
-            .
-          </p>
-        </div>
-      </div>
+      <InlineNotice
+        icon={<Icon name='Clock' size={14} />}
+        title='Awaiting client confirmation'
+        tone='warn'
+      >
+        {`Sent to ${pending
+          .map(
+            (recipient) =>
+              recipient.clientName || recipient.clientEmail || 'client',
+          )
+          .join(', ')}.`}
+      </InlineNotice>
     )
   }
 
   const changesNotice =
     changes.length > 0 ? (
-      <div className='border-l-2 border-warning bg-warn-tint px-4 py-3'>
-        <div className='flex items-center gap-2 text-sm font-semibold text-warning'>
-          <Icon name='AlertTriangle' size={14} />
-          Client changes requested
-        </div>
-        {changes.map((recipient) => (
-          <div
-            className='mt-2'
-            key={recipient.clientEmail ?? recipient.clientName}
-          >
-            <div className='text-xs font-medium text-ink'>
-              {recipient.clientName || recipient.clientEmail}
+      <InlineNotice
+        icon={<Icon name='AlertTriangle' size={14} />}
+        title='Client changes requested'
+        tone='warn'
+      >
+        <div>
+          {changes.map((recipient) => (
+            <div
+              className='mt-2'
+              key={recipient.clientEmail ?? recipient.clientName}
+            >
+              <div className='text-xs font-medium text-ink'>
+                {recipient.clientName || recipient.clientEmail}
+              </div>
+              <p className='m-0 mt-0.5 text-xs text-ink-3'>
+                {recipient.clientComment}
+              </p>
             </div>
-            <p className='m-0 mt-0.5 text-xs text-ink-3'>
-              {recipient.clientComment}
-            </p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </InlineNotice>
     ) : null
 
   /*
@@ -816,15 +813,13 @@ export function BriefUnderstandingReviewPanel({
     return (
       <div className='space-y-3'>
         {changesNotice}
-        <div className='border-l-2 border-ok bg-ok-tint/40 px-4 py-3'>
-          <div className='flex items-center gap-2 text-sm font-semibold text-ok'>
-            <Icon name='CheckCircle2' size={14} />
-            Client confirmed
-          </div>
-          <p className='m-0 mt-1 text-xs leading-relaxed text-ink-5'>
-            {`Version ${latestVersionNumber} is signed off with no outstanding changes. Edit a section whenever you need to start a new review cycle.`}
-          </p>
-        </div>
+        <InlineNotice
+          icon={<Icon name='CheckCircle2' size={14} />}
+          title='Client confirmed'
+          tone='ok'
+        >
+          {`Version ${latestVersionNumber} is signed off with no outstanding changes. Edit a section whenever you need to start a new review cycle.`}
+        </InlineNotice>
       </div>
     )
   }

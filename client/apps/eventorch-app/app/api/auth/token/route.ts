@@ -7,6 +7,7 @@ import {
 } from '@/lib/session/cookie-names'
 import { verifyMeta } from '@/lib/session/session-manager'
 import { requiredServerEnv } from '@/lib/server-env'
+import { runRefresh } from '../refresh/route'
 
 function getSecret(): string {
   return requiredServerEnv('SESSION_SECRET', process.env.SESSION_SECRET)
@@ -49,6 +50,21 @@ export async function runGET(): Promise<NextResponse> {
   const cookieStore = await cookies()
   const accessToken = cookieStore.get(COOKIE_ACCESS_TOKEN)?.value
   const metaCookie = cookieStore.get(COOKIE_SESSION_META)?.value
+  const refreshToken = cookieStore.get(COOKIE_REFRESH_TOKEN)?.value
+
+  /*
+   * The access token and meta cookies carry a max-age equal to the token's TTL,
+   * so the browser drops them the moment it expires — while the refresh token
+   * cookie lives for 30 days. A missing access token therefore means "expired",
+   * NOT "logged out", and the correct response is to spend the refresh token.
+   *
+   * Without this the route returned 401 and cleared the refresh cookie on the
+   * way out, so reloading the page any time after the access token expired
+   * destroyed a still-valid session and bounced the planner to /login.
+   */
+  if ((!accessToken || !metaCookie) && refreshToken) {
+    return await runRefresh()
+  }
 
   if (!accessToken || !metaCookie) {
     return unauthenticatedResponse()
@@ -56,7 +72,9 @@ export async function runGET(): Promise<NextResponse> {
 
   const meta = await verifyMeta(metaCookie, getSecret())
   if (!meta) {
-    return unauthenticatedResponse()
+    // A meta cookie we cannot verify is corrupt or signed with an old secret;
+    // the refresh token is still the authority on whether the session lives.
+    return refreshToken ? await runRefresh() : unauthenticatedResponse()
   }
 
   return NextResponse.json({

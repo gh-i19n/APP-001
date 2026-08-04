@@ -1,15 +1,21 @@
 "use client";
 
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { MultiSelect } from "@eventorch/ui/lib/inputs/multi-select";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { FormProvider, useForm } from "react-hook-form";
 import { feedback } from "@/lib/tools/feedback";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@eventorch/ui/components/dropdown-menu";
+import { ShareForReviewFlow } from "../dashboards/share-for-review-flow";
 import type {
   EventBigIdea,
   EventBigIdeaExperiencePrinciple,
@@ -126,10 +132,6 @@ function BigIdeaReviewPanel({
 }) {
   const reviewQuery = useBigIdeaReviewStatus(planId);
   const createReviewMutation = useCreateBigIdeaReviewLinkMutation(planId);
-  const recipientForm = useForm<{ recipients: string[] }>({
-    defaultValues: { recipients: [] },
-  });
-  const selectedEmails = recipientForm.watch("recipients");
   const review = reviewQuery.data;
   const contacts = clientContacts ?? [];
   const pendingRecipients =
@@ -144,12 +146,15 @@ function BigIdeaReviewPanel({
   if (readOnly || bigIdeaStatus === "APPROVED") {
     return (
       <div className="space-y-2">
-        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-ok-tint border border-ok/20 text-ok text-xs">
-          <Icon name="Check" size={14} />
+        <InlineNotice
+          icon={<Icon name="CheckCircle2" size={14} />}
+          title={readOnly ? "Concept approved and locked" : "Big Idea approved"}
+          tone="ok"
+        >
           {readOnly
-            ? "Concept approved and locked. This Big Idea is part of the signed baseline."
-            : "Big Idea approved — the \"Event vision approved\" readiness check is satisfied."}
-        </div>
+            ? "This Big Idea is part of the signed baseline."
+            : 'The "Event vision approved" readiness check is satisfied.'}
+        </InlineNotice>
         {!readOnly ? (
           <p className="text-xs text-ink-4 m-0">
             To revise, regenerate any section above. This will start a new
@@ -170,43 +175,24 @@ function BigIdeaReviewPanel({
 
   if (pendingRecipients.length > 0 && changeRequests.length === 0) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-warn/20 bg-warn-tint px-4 py-3">
-        <Icon name="Clock" size={14} className="mt-0.5 shrink-0 text-warn" />
-        <div>
-          <div className="text-xs font-medium text-ink">
-            Awaiting client review
-          </div>
-          <p className="text-xs text-ink-3 m-0 mt-0.5">
-            Sent to {formatRecipientNames(pendingRecipients)}.
-          </p>
-        </div>
-      </div>
+      <InlineNotice
+        icon={<Icon name="Clock" size={14} />}
+        title="Awaiting client review"
+        tone="warn"
+      >
+        {`Sent to ${formatRecipientNames(pendingRecipients)}.`}
+      </InlineNotice>
     );
-  }
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    createReviewMutation.mutate(selectedEmails, {
-      onSuccess: () => {
-        recipientForm.reset({ recipients: [] });
-        feedback.success("Review request sent");
-      },
-      onError: (mutationError) =>
-        feedback.error(
-          mutationError,
-          "Failed to send the review request. Try again.",
-        ),
-    });
   }
 
   return (
     <div className="space-y-3">
       {changeRequests.length > 0 ? (
-        <div className="rounded-lg border border-warn/20 bg-warn-tint px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-warn">
-            <Icon name="AlertTriangle" size={14} />
-            Client changes requested
-          </div>
+        <InlineNotice
+          icon={<Icon name="AlertTriangle" size={14} />}
+          title="Client changes requested"
+          tone="warn"
+        >
           <div className="mt-2 space-y-2">
             {changeRequests.map((recipient) => (
               <div key={recipient.clientEmail ?? recipient.clientName}>
@@ -221,75 +207,34 @@ function BigIdeaReviewPanel({
               </div>
             ))}
           </div>
-        </div>
+        </InlineNotice>
       ) : null}
 
-      <form
-        onSubmit={handleSubmit}
-        className="p-4 rounded-lg bg-accent-tint border border-accent/20"
-      >
-        <div className="text-xs font-medium text-ink">
-          {changeRequests.length > 0
-            ? "Re-send for approval"
-            : "Send for client approval"}
-        </div>
-        <p className="text-xs text-ink-3 m-0 mt-0.5">
-          Select one or more saved client contacts. Each recipient receives a
-          secure review link.
-        </p>
-        {contacts.length > 0 ? (
-          <FormProvider {...recipientForm}>
-            <div className="mt-3">
-              <MultiSelect
-                name="recipients"
-                options={contacts.map((contact) => ({
-                  value: contact.email,
-                  label: `${contact.name} · ${contact.email} · ${contact.role}`,
-                }))}
-                placeholder="Select client contacts"
-                className="min-h-10 bg-eo-card w-full"
-              />
-            </div>
-          </FormProvider>
-        ) : (
-          <p className="text-xs text-danger m-0 mt-3">
-            No client contacts are saved for this event.{" "}
-            {eventId ? (
-              <Link
-                className="underline underline-offset-2 hover:text-danger/80"
-                href={`/events/${eventId}/people`}
-              >
-                Add contacts in the People page
-              </Link>
-            ) : (
-              <span>Add contacts in the People page</span>
-            )}
-            .
-          </p>
-        )}
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Spacer that used to hold the inline error, kept so the button
-              stays right-aligned now that failures report via toast. */}
-          <span className="hidden sm:block" />
-          <MainButton
-            className="w-full justify-center sm:w-auto"
-            type="submit"
-            variant="primary"
-            size="sm"
-            icon={<Icon name="ExternalLink" size={13} />}
-            isLeftIconVisible
-            isDisabled={
-              !planId ||
-              selectedEmails.length === 0 ||
-              createReviewMutation.isPending
-            }
-          >
-            {createReviewMutation.isPending
-              ? "Sending..."
-              : `Send to ${selectedEmails.length || 0} client${selectedEmails.length === 1 ? "" : "s"}`}
-          </MainButton>
-        </div>
-      </form>
+      {/*
+        Sending the Big Idea for client approval is a major request lifecycle,
+        so it runs through the same guided journey as the Brief Understanding
+        rather than an inline recipient picker. The flow owns recipient
+        selection, the add-a-contact detour, confirmation and the terminal
+        acknowledgement — including the explanatory copy — so the trigger
+        stands alone here rather than repeating it as a panel title.
+        See ShareForReviewFlow for the step contract.
+      */}
+      <div className="flex justify-end">
+        <ShareForReviewFlow
+          clientContacts={contacts}
+          disabled={!planId}
+          eventId={eventId}
+          isSending={createReviewMutation.isPending}
+          onSend={(emails) => createReviewMutation.mutateAsync([...emails])}
+          subjectDescription="Share the Big Idea with the client stakeholders responsible for approving the creative direction."
+          subjectNoun="Big Idea"
+          triggerLabel={
+            changeRequests.length > 0
+              ? "Re-send for client approval"
+              : "Share with client for approval"
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -886,7 +831,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                   key={a}
                   className="flex gap-2 text-xs text-ink-3 leading-normal"
                 >
-                  <span className="text-accent mt-0.5 flex-shrink-0">·</span>
+                  <span className="text-accent mt-0.5 shrink-0">·</span>
                   {a}
                 </li>
               ))}
@@ -907,7 +852,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                   <Icon
                     name="AlertTriangle"
                     size={13}
-                    className="flex-shrink-0 mt-0.5"
+                    className="shrink-0 mt-0.5"
                   />
                   {w}
                 </li>
@@ -929,7 +874,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                   <Icon
                     name="InfoCircle"
                     size={13}
-                    className="text-ink-4 flex-shrink-0 mt-0.5"
+                    className="text-ink-4 shrink-0 mt-0.5"
                   />
                   {m}
                 </li>
@@ -953,6 +898,7 @@ export function BigIdeaBlueprintCard({
   onExport,
   isExporting,
   className,
+  actions,
 }: {
   readonly bigIdea: EventBigIdea;
   readonly planId?: string;
@@ -962,16 +908,26 @@ export function BigIdeaBlueprintCard({
   readonly onExport?: (format: "pdf" | "docx") => void;
   readonly isExporting?: boolean;
   readonly className?: string;
+  /**
+   * Actions rendered in the card's own header bar. They belong to the document
+   * rather than the page, so anchoring them here keeps them attached to what
+   * they act on instead of floating in the gap between cards.
+   */
+  readonly actions?: React.ReactNode;
 }) {
   const regenerationDisabled = readOnly;
 
   return (
-    <div
-      className={cn(
-        "mt-4 overflow-hidden rounded-xl border border-rule sm:mt-5",
-        className,
-      )}
-    >
+    <div className={cn("mt-4 sm:mt-5", className)}>
+      {/*
+        The toolbar sits above the bordered surface rather than inside it, so
+        it needs neither a dividing rule nor inset padding — it aligns to the
+        card's outer edge and the card below carries all the chrome.
+      */}
+      {actions ? (
+        <div className="flex flex-wrap items-center gap-2 pb-3">{actions}</div>
+      ) : null}
+      <div className="overflow-hidden rounded-xl border border-rule">
       <ExecutiveSummaryCard
         bigIdea={bigIdea}
         planId={planId}
@@ -1058,6 +1014,7 @@ export function BigIdeaBlueprintCard({
           ) : null}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }
@@ -1066,7 +1023,20 @@ export function BigIdeaBlueprintCard({
  * Presents the Direction checkpoint and keeps generation behind its real
  * prerequisites: a confirmed Brief Understanding and at least one objective.
  */
-export function BigIdeaSection() {
+interface BigIdeaSectionProperties {
+  /**
+   * Renders ONLY the Big Idea's primary actions (regenerate, export, share for
+   * approval), so a page can host them in its own header instead of at the
+   * foot of the blueprint. The section is mounted twice in that case — once
+   * here for the actions and once for the document — which is safe because all
+   * of its state comes from shared queries rather than local component state.
+   */
+  readonly actionsOnly?: boolean;
+}
+
+export function BigIdeaSection({
+  actionsOnly = false,
+}: BigIdeaSectionProperties = {}) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -1241,22 +1211,94 @@ export function BigIdeaSection() {
     );
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      <BigIdeaBlueprintCard
-        bigIdea={bigIdea}
-        planId={planId}
-        readOnly={readOnly}
-        onRegenerate={handleGenerate}
-        isRegenerating={isGenerating}
-        onExport={handleExport}
-        isExporting={exportMutation.isPending}
-      />
+  /*
+   * The blueprint's own actions — regenerate, export, and the client approval
+   * CTA — collected so the page can host them in its header. They were
+   * previously stranded at the foot of a long document, which meant scrolling
+   * past every section to reach the primary action of the view.
+   */
+  /*
+   * The blueprint's actions, sat above the document rather than at its foot.
+   * Regenerate and the approval CTA stay visible because they are the two
+   * things a planner comes here to do; the exports collapse into a quiet
+   * overflow menu, matching BriefUnderstandingMenu on the UOB — four
+   * side-by-side buttons crowded the row and gave file downloads the same
+   * weight as sending for approval.
+   */
+  const documentActions = (
+    <>
+      {/*
+        The approval CTA leads the row, with the document's own maintenance
+        actions trailing on the right. Reading order puts the thing the planner
+        came to do first, rather than making them scan past regenerate/export
+        to find it.
+      */}
       <BigIdeaReviewPanel
-        planId={planId}
         bigIdeaStatus={bigIdea.status}
         clientContacts={snapshotQuery.data?.overview.clientContacts}
         eventId={eventId}
+        planId={planId}
+        readOnly={readOnly}
+      />
+      <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+      {!readOnly ? (
+        <MainButton
+          isDisabled={isGenerating}
+          onClick={handleGenerate}
+          size="default"
+          type="button"
+          variant="outline"
+        >
+          <Icon
+            className={cn("mr-1.5", isGenerating && "animate-spin")}
+            name={isGenerating ? "Loader2" : "RefreshCw"}
+            size={15}
+          />
+          {isGenerating ? "Regenerating…" : "Regenerate"}
+        </MainButton>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MainButton
+            ariaLabel="Download"
+            className="size-9"
+            isDisabled={exportMutation.isPending}
+            size="icon"
+            title="Download"
+            type="button"
+            variant="outline"
+          >
+            <Icon name="MoreHorizontal" provider="lucide" size={16} />
+          </MainButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => handleExport("pdf")}>
+            <Icon name="Download" provider="lucide" size={14} />
+            Download as PDF
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => handleExport("docx")}>
+            <Icon name="Download" provider="lucide" size={14} />
+            Download as DOCX
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      </span>
+    </>
+  );
+
+  if (actionsOnly) return documentActions;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/*
+        Actions live in the blueprint's own header bar rather than a free
+        floating row between cards — a toolbar belongs on the surface it acts
+        on, and the gap between two siblings belongs to neither.
+      */}
+      <BigIdeaBlueprintCard
+        actions={documentActions}
+        bigIdea={bigIdea}
+        planId={planId}
         readOnly={readOnly}
       />
     </div>

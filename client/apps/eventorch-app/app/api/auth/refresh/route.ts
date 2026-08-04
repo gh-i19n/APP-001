@@ -33,6 +33,20 @@ function cookieOptions(): {
 }
 
 export async function POST(): Promise<NextResponse> {
+  return await runRefresh();
+}
+
+/**
+ * Exchanges the stored refresh token for a fresh access token and rotates the
+ * cookies, returning the same payload shape as GET /api/auth/token.
+ *
+ * Exported so the token route can attempt a silent refresh when the access
+ * token cookie has expired, instead of treating that as "logged out". The
+ * access cookie's max-age matches the token TTL, so the browser drops it every
+ * hour — without this, a page reload after that point destroyed a perfectly
+ * valid session.
+ */
+export async function runRefresh(): Promise<NextResponse> {
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get(COOKIE_REFRESH_TOKEN)?.value;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
@@ -99,7 +100,7 @@ export function UnderstandingActionCard({
   if (allClear) {
     if (dismissed !== false) return null;
     return (
-      <section className="mb-10 flex items-start gap-3 border-l-2 border-ok bg-ok-tint px-4 py-3">
+      <InlineNotice className="mb-10 flex items-start gap-3" tone="ok">
         <Icon className="mt-0.5 shrink-0 text-ok" name="CheckCircle2" size={16} />
         <div className="min-w-0 flex-1">
           <p className="m-0 text-sm font-semibold text-ok">
@@ -119,7 +120,7 @@ export function UnderstandingActionCard({
         >
           <Icon name="X" size={14} />
         </MainButton>
-      </section>
+      </InlineNotice>
     );
   }
 
@@ -150,7 +151,7 @@ export function UnderstandingActionCard({
   ];
 
   return (
-    <section className="mb-10 border-l-2 border-warn bg-warn-tint px-4 py-4">
+    <InlineNotice className="mb-10 py-4" tone="warn">
       <div className="mb-2 flex items-start gap-3">
         <Icon
           className="mt-0.5 shrink-0 text-warn"
@@ -209,6 +210,6 @@ export function UnderstandingActionCard({
           {clarificationQuestionsContent}
         </div>
       ) : null}
-    </section>
+    </InlineNotice>
   );
 }

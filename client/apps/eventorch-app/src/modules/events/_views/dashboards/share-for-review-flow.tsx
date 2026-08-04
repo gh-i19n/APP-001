@@ -41,13 +41,19 @@ type Step =
 interface ShareForReviewFlowProperties {
   readonly eventId?: string
   readonly clientContacts: readonly ClientContact[]
-  /** Sends the brief to the chosen contact emails. Rejects on failure. */
+  /** Sends the subject to the chosen contact emails. Rejects on failure. */
   readonly onSend: (emails: readonly string[]) => Promise<unknown>
   readonly isSending: boolean
   /** Label for the trigger — varies for a first send vs. a revised version. */
   readonly triggerLabel: string
   /** Explains what the client is being asked to confirm. */
   readonly subjectDescription: string
+  /**
+   * What is being shared, in lower case, used mid-sentence throughout the
+   * journey ("…review this brief", "The brief was sent to…"). Keeps the flow
+   * reusable across every artefact that goes out for client approval.
+   */
+  readonly subjectNoun?: string
   readonly disabled?: boolean
 }
 
@@ -80,6 +86,7 @@ export function ShareForReviewFlow({
   isSending,
   triggerLabel,
   subjectDescription,
+  subjectNoun = 'brief',
   disabled = false,
 }: ShareForReviewFlowProperties) {
   const [step, setStep] = useState<Step>('closed')
@@ -148,7 +155,10 @@ export function ShareForReviewFlow({
     } catch (error) {
       // Stay on the confirmation step so the planner can retry without
       // rebuilding their recipient selection.
-      feedback.error(error, 'Unable to send the brief for client review.')
+      feedback.error(
+        error,
+        `Unable to send the ${subjectNoun} for client review.`,
+      )
     } finally {
       setSending(false)
     }
@@ -264,8 +274,8 @@ export function ShareForReviewFlow({
               No client contacts on this event yet
             </p>
             <p className="mx-auto m-0 mt-1 max-w-sm text-sm text-ink-4">
-              Add the client stakeholder responsible for confirming this brief.
-              You can add more before sending.
+              Add the client stakeholder responsible for confirming this{' '}
+              {subjectNoun}. You can add more before sending.
             </p>
           </div>
         )}
@@ -287,8 +297,7 @@ export function ShareForReviewFlow({
         }`}
         description={`${selectedContacts
           .map((contact) => contact.name)
-          .join(', ')} will receive a secure link to review this brief and
-          confirm it has been understood correctly.`}
+          .join(', ')} will receive a secure link to review this ${subjectNoun}.`}
         isPending={sending || isSending}
         onConfirm={send}
         // Dismissal is ignored while sending so the planner cannot escape the
@@ -321,7 +330,7 @@ export function ShareForReviewFlow({
             size={32}
           />
           <p className="m-0 text-sm text-ink">
-            The brief was sent to {sentTo.join(', ')}.
+            The {subjectNoun} was sent to {sentTo.join(', ')}.
           </p>
           <p className="m-0 mt-1 text-sm text-ink-4">
             You will see their response here once they confirm or request

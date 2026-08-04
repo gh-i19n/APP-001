@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type {
@@ -143,7 +144,10 @@ export function ProvenanceChips({
   const [visible, setVisible] = useState(false);
   if (!chips || chips.length === 0) return null;
   return (
-    <div className="mb-5 border-l-2 border-info bg-info-tint/40 px-4 py-3 text-xs leading-relaxed text-ink-5">
+    <InlineNotice
+      className="mb-5 text-xs leading-relaxed text-ink-5"
+      tone="info"
+    >
       <MainButton
         aria-expanded={visible}
         className="h-auto w-full justify-start px-0 py-0 text-sm font-semibold text-info hover:text-ink"
@@ -188,6 +192,6 @@ export function ProvenanceChips({
           ))}
         </div>
       ) : null}
-    </div>
+    </InlineNotice>
   );
 }

@@ -9,7 +9,11 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET}
-  access-token-duration: ${JWT_ACCESS_TOKEN_DURATION:PT15M}
+  # One hour, overridable per environment. Access tokens are bearer credentials
+  # that cannot be revoked before they expire, so this window is the blast
+  # radius of a leak — the refresh token (revocable, stored hashed) is what
+  # keeps a session alive beyond it.
+  access-token-duration: ${JWT_ACCESS_TOKEN_DURATION:PT1H}
   refresh-token-duration: ${JWT_REFRESH_TOKEN_DURATION:P7D}
 
 cors:

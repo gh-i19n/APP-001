@@ -21,7 +21,7 @@ export function ConceptCommercialView() {
     <DesignShell active="concept">
       <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">Concept</p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">Commercial boundary</h1>
+        <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">Budget estimate</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
           Set the client-approved spending authority that Coordination will plan within.
         </p>

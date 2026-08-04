@@ -1,8 +1,9 @@
 'use client'
 
 import { MainButton } from '@eventorch/ui/lib/button/index'
-
-
+import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { Input } from '@eventorch/ui/components/input'
 import { Label } from '@eventorch/ui/components/label'
 import { Textarea } from '@eventorch/ui/components/textarea'
@@ -78,6 +79,7 @@ export function ConceptCommercialGuardrail({
   const overview = snapshotQuery.data?.overview
   const [ceiling, setCeiling] = useState('')
   const [assumptions, setAssumptions] = useState('')
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   // The event profile wins over a previously-saved guardrail so that editing
   // the profile propagates here; the saved guardrail is only a fallback for
@@ -94,7 +96,11 @@ export function ConceptCommercialGuardrail({
     setAssumptions(guardrail.assumptions ?? '')
   }, [guardrail])
 
-  /** Saves the boundary without confirming it for client approval yet. */
+  /**
+   * Saves the boundary without confirming it, so a half-finished estimate
+   * survives navigating away. This is now an explicit "keep working on it"
+   * escape hatch, not a step the planner has to complete before confirming.
+   */
   function saveDraft() {
     save.mutate(
       {
@@ -106,35 +112,69 @@ export function ConceptCommercialGuardrail({
       {
         onSuccess: () =>
           feedback.success(
-            'Commercial guardrail draft saved',
-            'Confirm it when the ceiling and assumptions are final.',
+            'Budget estimate saved',
+            'Come back and confirm it when the ceiling and assumptions are final.',
           ),
         onError: (requestError) =>
-          feedback.error(
-            requestError,
-            'Unable to save the commercial guardrail.',
-          ),
+          feedback.error(requestError, 'Unable to save the budget estimate.'),
       },
     )
   }
 
-  /** Confirms the already-saved boundary for the immutable Concept package. */
+  /**
+   * Confirms the boundary in one action.
+   *
+   * The backend's confirm endpoint takes no payload — it loads the stored
+   * guardrail and flips its status — so whatever is on screen must be
+   * persisted first or the confirm fails with "Define the commercial
+   * guardrail before confirming it." Rather than exposing that sequencing to
+   * the planner as two buttons they must press in the right order, this saves
+   * the current values and confirms them as a single journey.
+   */
   function confirmBoundary() {
-    confirm.mutate(undefined, {
-      onSuccess: () =>
-        feedback.success(
-          'Commercial guardrail confirmed',
-          'Coordination can now plan within this authority.',
-        ),
-      onError: (requestError) =>
-        feedback.error(
-          requestError,
-          'Unable to confirm the commercial guardrail.',
-        ),
-    })
+    save.mutate(
+      {
+        currency,
+        targetAmount: targetAmount ?? undefined,
+        ceilingAmount: Number(ceiling),
+        assumptions: assumptions || undefined,
+      },
+      {
+        onSuccess: () =>
+          confirm.mutate(undefined, {
+            onSuccess: () => {
+              setConfirmOpen(false)
+              feedback.success(
+                'Budget estimate confirmed',
+                'Coordination can now plan within this authority.',
+              )
+            },
+            onError: (requestError) => {
+              setConfirmOpen(false)
+              feedback.error(
+                requestError,
+                'Unable to confirm the budget estimate.',
+              )
+            },
+          }),
+        onError: (requestError) => {
+          setConfirmOpen(false)
+          feedback.error(
+            requestError,
+            'Unable to save the budget estimate before confirming it.',
+          )
+        },
+      },
+    )
   }
 
   const confirmed = guardrail?.status === 'CONFIRMED'
+  const ceilingIsValid = Boolean(ceiling) && Number(ceiling) > 0
+  // Warn rather than block: a ceiling under the working target is unusual but
+  // legitimate (a client may cut the budget), and the planner should see it
+  // stated plainly at the point of confirming rather than be stopped.
+  const ceilingBelowTarget =
+    ceilingIsValid && targetAmount != null && Number(ceiling) < targetAmount
   return (
     <ApprovalPipelineStep
       state={state}
@@ -143,7 +183,7 @@ export function ConceptCommercialGuardrail({
       }
       stepNumber={stepNumber}
       subtitle="The client's target and maximum commercial authority. Detailed package costing belongs to Coordination."
-      title='Commercial guardrail'
+      title='Budget estimate'
     >
       {confirmed ? (
         <div className='grid gap-3 sm:grid-cols-2'>
@@ -208,38 +248,106 @@ export function ConceptCommercialGuardrail({
               onChange={(event) => setAssumptions(event.target.value)}
             />
           </div>
-          <div className='flex flex-wrap justify-end gap-2 sm:col-span-2'>
-            <MainButton
-              disabled={
-                !canEditConcept ||
-                save.isPending ||
-                !ceiling ||
-                Number(ceiling) <= 0
-              }
-              variant='outline'
-              onClick={saveDraft}
-            >
-              {save.isPending ? 'Saving…' : 'Save draft'}
-            </MainButton>
-            <MainButton
-              disabled={
-                !canEditConcept ||
-                !guardrail ||
-                confirm.isPending ||
-                save.isPending
-              }
-              onClick={confirmBoundary}
-            >
-              {confirm.isPending ? 'Confirming…' : 'Confirm guardrail'}
-            </MainButton>
+          <div className='sm:col-span-2'>
+            {/*
+             * The ceiling is the only required input, so the primary action is
+             * enabled as soon as it is valid — the planner no longer has to
+             * save a draft first to unlock confirming. "Save for later" stays
+             * as a secondary escape hatch for a half-finished estimate.
+             */}
+            <div className='flex flex-wrap items-center justify-end gap-2'>
+              <MainButton
+                disabled={
+                  !canEditConcept ||
+                  save.isPending ||
+                  confirm.isPending ||
+                  !ceilingIsValid
+                }
+                variant='outline'
+                onClick={saveDraft}
+              >
+                {save.isPending && !confirmOpen ? 'Saving…' : 'Save for later'}
+              </MainButton>
+              <MainButton
+                disabled={
+                  !canEditConcept ||
+                  save.isPending ||
+                  confirm.isPending ||
+                  !ceilingIsValid
+                }
+                onClick={() => setConfirmOpen(true)}
+              >
+                Confirm budget estimate
+              </MainButton>
+            </div>
+            {!ceilingIsValid ? (
+              <p className='m-0 mt-2 text-right text-xs text-ink-4'>
+                Enter an approved maximum ceiling to continue.
+              </p>
+            ) : null}
           </div>
         </div>
       )}
       {!canEditConcept && !confirmed ? (
         <p className='mt-3 text-xs text-ink-4'>
-          Only Concept governance can save or confirm the commercial guardrail.
+          Only Concept governance can save or confirm the budget estimate.
         </p>
       ) : null}
+      {/*
+       * Confirming writes the immutable Concept baseline that Coordination
+       * plans against, so it gets an explicit confirmation showing the exact
+       * numbers being committed — the planner sees what they are approving
+       * before it becomes a record, not after.
+       */}
+      <ConfirmDialog
+        confirmLabel='Confirm budget estimate'
+        description='Coordination will plan delivery packages against this authority. Confirming records it on the Concept baseline.'
+        isPending={save.isPending || confirm.isPending}
+        onConfirm={confirmBoundary}
+        onOpenChange={setConfirmOpen}
+        open={confirmOpen}
+        pendingLabel='Confirming…'
+        title='Confirm this budget estimate?'
+      >
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <div className='rounded-lg border border-rule bg-paper-2 p-3'>
+            <p className='m-0 text-xs text-ink-4'>Working target</p>
+            <p className='m-0 mt-1 font-serif text-lg font-semibold text-ink'>
+              {targetAmount == null
+                ? 'Not set'
+                : formatMoney(targetAmount, currency)}
+            </p>
+          </div>
+          <div className='rounded-lg border border-rule bg-paper-2 p-3'>
+            <p className='m-0 text-xs text-ink-4'>Approved ceiling</p>
+            <p className='m-0 mt-1 font-serif text-lg font-semibold text-ink'>
+              {ceilingIsValid ? formatMoney(Number(ceiling), currency) : '—'}
+            </p>
+          </div>
+        </div>
+        {ceilingBelowTarget ? (
+          <InlineNotice
+            className='mt-3'
+            icon={<Icon name='AlertTriangle' size={14} />}
+            title='Ceiling is below the working target'
+            tone='warn'
+          >
+            The approved maximum is lower than the target from the event
+            profile. Confirm only if the client has reduced the budget.
+          </InlineNotice>
+        ) : null}
+        {!assumptions.trim() ? (
+          <InlineNotice
+            className='mt-3'
+            icon={<Icon name='Info' size={14} />}
+            title='No commercial assumptions recorded'
+            tone='info'
+          >
+            Assumptions are what you point back to when scope is disputed later.
+            You can still confirm without them.
+          </InlineNotice>
+        ) : null}
+      </ConfirmDialog>
     </ApprovalPipelineStep>
   )
 }

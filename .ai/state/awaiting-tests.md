@@ -1223,3 +1223,40 @@ once the owner decides it's not worth covering.
   (must persist while the user retypes), field validation, query-failure empty
   states, and explanatory `<Alert>` guidance in the convert-open-item modals.
 - **Added:** 2026-08-03, during `feature/concept-guided-workflow`.
+
+### Access token TTL and refresh rotation
+- **Where:** `server/src/main/resources/application-local.yml`,
+  `application-prod.yml`, `JsonWebTokenService`, and the existing
+  `AuthenticationTokenService.refresh` / `/authentication/refresh` endpoint.
+- **Behavior to cover:**
+  - A freshly minted access token reports `expiresIn == 3600`.
+  - `refresh` returns a NEW refresh token (rotation), and replaying the old one
+    is rejected with 401 — verified manually, but nothing pins it.
+  - The frontend derives cookie `maxAge` from the backend's `expiresIn` rather
+    than a hardcoded constant, so a TTL change needs no frontend edit.
+- **Why it matters:** the access token is a bearer credential that cannot be
+  revoked before expiry, so its TTL is the blast radius of a leak. Rotation
+  plus old-token rejection is what limits refresh-token replay; a regression
+  there would be silent.
+- **Added:** 2026-08-03, during `feature/concept-guided-workflow`.
+
+### Silent session refresh on page reload after access-token expiry
+- **Where:** `apps/eventorch-app/app/api/auth/token/route.ts` (now attempts
+  `runRefresh()` before declaring the session dead) and
+  `app/api/auth/refresh/route.ts` (refresh logic extracted into an exported
+  `runRefresh()` so the token route can reuse it).
+- **Behavior to cover:**
+  - With ONLY the refresh cookie present (access + meta cookies expired and
+    dropped by the browser), `GET /api/auth/token` returns 200 with a fresh
+    access token and re-sets all three cookies — it must NOT return 401.
+  - With no refresh cookie at all, it still returns 401 and clears cookies.
+  - A meta cookie that fails signature verification falls back to refresh when
+    a refresh cookie exists, rather than logging the user out.
+  - End-to-end: reloading an authenticated page after the access token expires
+    stays on that page instead of redirecting to /login.
+- **Why it matters:** this was a real logout-on-reload bug. The route treated a
+  missing access token as "logged out" and, worse, actively cleared the
+  still-valid refresh cookie on its way out — so every session died one hour
+  after login and the refresh token was never spent. It is invisible in tests
+  that only exercise the happy path with all cookies present.
+- **Added:** 2026-08-03, during `feature/concept-guided-workflow`.
