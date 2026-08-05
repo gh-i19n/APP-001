@@ -1672,3 +1672,50 @@ once the owner decides it's not worth covering.
   a scripted sweep. A regression would most likely reappear one file at a time,
   and the wordmark is the one place where `font-serif` is still correct.
 - **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Client-approval concept lock persists independently of the Coordination hand-off
+- **Where:** `ConceptLockOnApprovalListener`, `ConceptCoordinationHandoverListener`,
+  `ConceptCoordinationHandoverService`, `TenantContext.runAsOrganization`.
+- **Behavior to cover:**
+  1. On an EVENT_PLAN approval decided through the **client portal** (no tenant
+     in the request), the concept is locked (`concept_locked_at` set, a
+     `CONCEPT_LOCKED` activity recorded) **and** Coordination is initialised
+     (plan + budget created) — end to end.
+  2. If the hand-off step throws, the **lock still persists** (separate
+     transactions / separate listeners): the concept is locked even though
+     Coordination did not open, and only the hand-off publication is left
+     incomplete for retry.
+  3. `TenantContext.runAsOrganization` sets the org for the duration of the
+     action and restores the previous value afterwards, including when the
+     action throws.
+- **Why it matters:** this is the root-cause fix for approved-but-unlocked
+  concepts. The old single-listener design ran lock + hand-off in one
+  `AFTER_COMMIT` transaction, and the hand-off's tenant-scoped lookup threw
+  "Tenant context not resolved" on every client-portal approval, silently
+  rolling back the lock. Regressions here reintroduce the exact production bug.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell`.
+
+### Brief-confirmation budget seed runs under the event's organization
+- **Where:** `BudgetSeedOnConfirmListener`.
+- **Behavior to cover:** on `UnderstandingConfirmedEvent` triggered by a
+  **client** confirming the brief through a tokenised link (no tenant in the
+  request), `BudgetService.syncFromEventPlanningFields` runs under the event's
+  own organization (resolved tenant-free) rather than throwing "Tenant context
+  not resolved".
+- **Why it matters:** identical root cause to the concept lock; this listener
+  failed the same way on every client-driven confirmation.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell`.
+
+### A Delivery Lead governs work items but never the Concept
+- **Where:** `EventPermissions.canUpdateWorkItem` / `grantsEventAction`.
+- **Behavior to cover:** `DELIVERY_LEAD` may update **any** work item
+  (`canUpdateWorkItem` true, gated on MANAGE_ASSIGNED_DELIVERY), a COLLABORATOR
+  only their own, **and** `DELIVERY_LEAD` is still denied `EDIT_CONCEPT`
+  (guards against re-granting concept authority). The first two are covered by
+  the existing `EventPermissionsWorkItemTest`; the EDIT_CONCEPT-denied guard is
+  the net-new one.
+- **Why it matters:** the work-item gate was moved off concept-editing
+  authority onto delivery authority to resolve a half-migrated RBAC
+  contradiction. A regression could silently re-couple the two, granting
+  Delivery Leads concept-editing rights.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell`.

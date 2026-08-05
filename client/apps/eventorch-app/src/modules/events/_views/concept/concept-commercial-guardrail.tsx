@@ -13,6 +13,7 @@ import {
   InlineNoticeDescription,
 } from "@eventorch/ui/components/inline-notice";
 import { Input } from "@eventorch/ui/components/input";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -222,15 +223,19 @@ export function ConceptCommercialGuardrail({
           )}
         >
           <header className={cn("max-w-2xl")}>
+            {/* Section eyebrow: capitalize, not all-caps — all-caps is reserved
+                for the page eyebrow above the h1 (see typography.tsx). */}
             <p
               className={cn(
-                "text-xs font-semibold uppercase tracking-widest text-primary",
+                "text-xs font-semibold capitalize tracking-widest text-primary",
               )}
             >
               {guardrail ? "Draft authority" : "Commercial boundary"}
             </p>
+            {/* Section heading sits at text-xl; text-2xl is reserved for a
+                page's single focal hero title, which this working form is not. */}
             <h2
-              className={cn("mt-2 text-2xl font-semibold text-foreground")}
+              className={cn("mt-2 text-xl font-semibold text-foreground")}
               id="authority-form-heading"
             >
               Set the spending authority
@@ -285,7 +290,7 @@ export function ConceptCommercialGuardrail({
                 Working target from Brief
               </dt>
               <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-                {displayMoney(targetAmount, currency)}
+                <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
               </dd>
             </div>
           </dl>
@@ -330,7 +335,9 @@ export function ConceptCommercialGuardrail({
                 <Input
                   aria-describedby="guardrail-ceiling-help"
                   aria-invalid={ceilingBelowTarget || undefined}
-                  className={cn("pl-14 text-base font-medium")}
+                  className={cn(
+                    "pl-14 font-mono text-base font-medium tabular-nums",
+                  )}
                   disabled={readOnly || currencyMissing}
                   id="guardrail-ceiling"
                   min={targetAmount ?? 0}
@@ -343,7 +350,8 @@ export function ConceptCommercialGuardrail({
               {ceilingBelowTarget ? (
                 <FieldError>
                   The approved maximum must be at least the working target of{" "}
-                  {displayMoney(targetAmount, currency)}.
+                  <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
+                  .
                 </FieldError>
               ) : (
                 <FieldDescription id="guardrail-ceiling-help">
@@ -406,9 +414,11 @@ export function ConceptCommercialGuardrail({
             "h-fit rounded-xl bg-surface p-5 shadow-xs lg:sticky lg:top-6",
           )}
         >
+          {/* Secondary section eyebrow: capitalize + muted, matching the
+              reference pages' nested kickers. */}
           <p
             className={cn(
-              "text-xs font-semibold uppercase tracking-widest text-foreground-muted",
+              "text-xs font-semibold capitalize tracking-widest text-foreground-muted",
             )}
           >
             Live preview
@@ -428,7 +438,7 @@ export function ConceptCommercialGuardrail({
               <dd
                 className={cn("mt-1 text-base font-semibold text-foreground")}
               >
-                {displayMoney(targetAmount, currency)}
+                <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
               </dd>
             </div>
             <div className={cn("py-3")}>
@@ -438,9 +448,13 @@ export function ConceptCommercialGuardrail({
               <dd
                 className={cn("mt-1 text-base font-semibold text-foreground")}
               >
-                {ceilingIsPositive && currency
-                  ? formatCurrency(numericCeiling, currency)
-                  : "Awaiting input"}
+                {ceilingIsPositive && currency ? (
+                  <NumericText>
+                    {formatCurrency(numericCeiling, currency)}
+                  </NumericText>
+                ) : (
+                  "Awaiting input"
+                )}
               </dd>
             </div>
             <div className={cn("pt-3")}>
@@ -455,9 +469,13 @@ export function ConceptCommercialGuardrail({
                     : "text-foreground",
                 )}
               >
-                {authorityHeadroom != null && currency
-                  ? formatCurrency(authorityHeadroom, currency)
-                  : "Not available"}
+                {authorityHeadroom != null && currency ? (
+                  <NumericText>
+                    {formatCurrency(authorityHeadroom, currency)}
+                  </NumericText>
+                ) : (
+                  "Not available"
+                )}
               </dd>
             </div>
           </dl>
@@ -493,7 +511,7 @@ export function ConceptCommercialGuardrail({
               Working target
             </dt>
             <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-              {displayMoney(targetAmount, currency)}
+              <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
             </dd>
           </div>
           <div
@@ -505,7 +523,13 @@ export function ConceptCommercialGuardrail({
               Approved maximum
             </dt>
             <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-              {currency ? formatCurrency(numericCeiling, currency) : "—"}
+              {currency ? (
+                <NumericText>
+                  {formatCurrency(numericCeiling, currency)}
+                </NumericText>
+              ) : (
+                "—"
+              )}
             </dd>
           </div>
           <div
@@ -517,9 +541,13 @@ export function ConceptCommercialGuardrail({
               Planning headroom
             </dt>
             <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-              {authorityHeadroom != null && currency
-                ? formatCurrency(authorityHeadroom, currency)
-                : "Not available"}
+              {authorityHeadroom != null && currency ? (
+                <NumericText>
+                  {formatCurrency(authorityHeadroom, currency)}
+                </NumericText>
+              ) : (
+                "Not available"
+              )}
             </dd>
           </div>
         </dl>

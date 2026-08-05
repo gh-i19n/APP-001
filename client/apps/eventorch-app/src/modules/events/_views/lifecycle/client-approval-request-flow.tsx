@@ -125,6 +125,7 @@ export function ClientApprovalRequestFlow({
         isDisabled={disabled}
         onClick={() => setStep("recipients")}
         type="button"
+        size="sm"
       >
         Send to client for approval
       </MainButton>

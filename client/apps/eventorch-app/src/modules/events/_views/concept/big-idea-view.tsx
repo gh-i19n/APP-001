@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@eventorch/ui/lib/utils'
+import { PageHeader } from '@eventorch/ui/components/page-header'
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -46,31 +47,15 @@ export function BigIdeaView() {
           'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
         )}
       >
-        <header className={cn('max-w-3xl')}>
-          <p
-            className={cn(
-              'text-xs font-semibold uppercase tracking-widest text-primary',
-            )}
-          >
-            Concept · Creative direction
-          </p>
-          <h1
-            className={cn(
-              'mt-3 font-sans text-4xl font-semibold tracking-tight text-foreground sm:text-5xl',
-            )}
-          >
-            Event Big Idea
-          </h1>
-          <p
-            className={cn(
-              'mt-4 text-base leading-relaxed text-foreground-muted',
-            )}
-          >
-            Distil the confirmed brief into one memorable proposition, then
-            translate it into the audience experience, message, and creative
-            guardrails the delivery team can act on.
-          </p>
-        </header>
+        {/* Same header as /events and the other Concept pages: the serif
+            display title via the shared PageHeader (`display`). This surface
+            has no header-level actions, so the actions slot is omitted. */}
+        <PageHeader
+          display
+          eyebrow='Concept · Creative direction'
+          title='Event Big Idea'
+          description='Distil the confirmed brief into one memorable proposition, then translate it into the audience experience, message, and creative guardrails the delivery team can act on.'
+        />
         {/*
           The creative proposition and the objectives that test it are read
           side by side, but how much room each deserves is a per-planner
@@ -118,12 +103,12 @@ export function BigIdeaView() {
               <div className={cn('mb-5 max-w-2xl')}>
                 <p
                   className={cn(
-                    'text-xs font-semibold uppercase tracking-widest text-foreground-muted',
+                    'text-xs font-semibold capitalize tracking-widest text-foreground-muted',
                   )}
                 >
-                  Creative north star
+                  Event Strategy Dossier
                 </p>
-                <h2 className={cn('mt-2 text-xl font-semibold text-foreground')}>
+                <h2 className={cn('mt-2 text-xl font-medium text-foreground')}>
                   The direction every event decision should reinforce
                 </h2>
               </div>
@@ -163,18 +148,16 @@ export function BigIdeaView() {
                 >
                   <div className={cn('mb-5 max-w-2xl')}>
                     <h2
-                      className={cn('text-lg font-semibold text-foreground')}
+                      className={cn('text-xl font-medium text-foreground')}
                     >
                       Strategic objectives
                     </h2>
                     <p
                       className={cn(
-                        'mt-2 text-xs leading-relaxed text-foreground-muted',
+                        'mt-2 text-sm leading-relaxed text-foreground-muted',
                       )}
                     >
-                      These measurable outcomes are the test the creative
-                      direction must pass—not another list competing with the
-                      idea itself.
+                      Objectives are ranked by priority and measured by target.
                     </p>
                   </div>
                   <ObjectivesDraftBanner

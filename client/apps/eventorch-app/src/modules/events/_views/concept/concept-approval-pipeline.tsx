@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { Progress } from "@eventorch/ui/components/progress";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -283,9 +284,11 @@ export function ConceptApprovalPipeline({
       >
         <div className={cn("grid lg:grid-cols-3")}>
           <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
+            {/* Hero eyebrow: capitalize, matching the Concept overview hero —
+                all-caps is reserved for the page eyebrow above the h1. */}
             <p
               className={cn(
-                "m-0 text-xs font-semibold uppercase tracking-widest text-primary",
+                "m-0 text-xs font-semibold capitalize tracking-widest text-primary",
               )}
             >
               {nextDecision.eyebrow}
@@ -299,7 +302,7 @@ export function ConceptApprovalPipeline({
             </h2>
             <p
               className={cn(
-                "m-0 mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted",
+                "m-0 mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted",
               )}
             >
               {nextDecision.detail}
@@ -327,13 +330,13 @@ export function ConceptApprovalPipeline({
             <div className={cn("flex items-baseline justify-between gap-4")}>
               <p
                 className={cn(
-                  "m-0 text-xs font-semibold text-foreground-muted",
+                  "m-0 text-sm font-semibold text-foreground-muted",
                 )}
               >
                 Approval package
               </p>
               <p className={cn("m-0 text-sm font-semibold text-foreground")}>
-                {completedChecks}/{allChecks.length}
+                <NumericText>{`${completedChecks}/${allChecks.length}`}</NumericText>
               </p>
             </div>
             <Progress
@@ -344,7 +347,7 @@ export function ConceptApprovalPipeline({
             />
             <p
               className={cn(
-                "m-0 mt-5 text-xs leading-relaxed text-foreground-muted",
+                "m-0 mt-5 text-sm leading-relaxed text-foreground-muted",
               )}
             >
               Preparation is checked once here. Internal and client decisions
@@ -361,9 +364,10 @@ export function ConceptApprovalPipeline({
           className={cn("space-y-5 lg:col-span-2")}
         >
           <div>
+            {/* Secondary section eyebrow: capitalize + muted. */}
             <p
               className={cn(
-                "m-0 text-xs font-semibold uppercase tracking-widest text-foreground-muted",
+                "m-0 text-xs font-semibold capitalize tracking-widest text-foreground-muted",
               )}
             >
               Decision path
@@ -372,7 +376,7 @@ export function ConceptApprovalPipeline({
               className={cn("m-0 mt-2 text-xl font-semibold text-foreground")}
               id="approval-flow-heading"
             >
-              Two sign-offs, one agreed baseline
+              Approve the Concept in two steps
             </h2>
           </div>
           <InternalReviewStep

@@ -1,6 +1,7 @@
 'use client'
 
 import { MainButton } from '@eventorch/ui/lib/button/index'
+import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { PanelHeader } from '@eventorch/ui/components/panel-header'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
@@ -232,19 +233,17 @@ export function EventOverviewPageBody({
             <p className={cn('text-xs font-semibold')}>Concept handover</p>
           </div>
           {/*
-            The handover confidence is a figure, so it follows the codebase
-            rule that numeric data is set in the mono family with tabular
-            figures (stable digit widths) and a semibold weight — the same
-            treatment portfolio metrics use on the events landing. It keeps its
-            hero size here because it is this panel's single focal KPI, not one
-            of a row of equal tiles.
+            The handover confidence is this panel's single focal KPI, so it
+            keeps its hero size and semibold weight. NumericText sets only the
+            digits in the mono family with tabular figures (stable widths); the
+            "%" sign is a unit, not a number, so it stays on the sans stack.
           */}
           <p
             className={cn(
-              'mt-5 font-mono text-4xl font-semibold tracking-tight text-foreground',
+              'mt-5 text-4xl font-semibold tracking-tight text-foreground',
             )}
           >
-            {conceptHandover.coveragePercent}%
+            <NumericText>{`${conceptHandover.coveragePercent}%`}</NumericText>
           </p>
           <p className={cn('mt-1 text-sm font-semibold text-foreground')}>
             {conceptHandover.complete
@@ -254,15 +253,17 @@ export function EventOverviewPageBody({
           <p
             className={cn('mt-4 text-sm leading-relaxed text-foreground-muted')}
           >
-            {conceptHandover.complete
-              ? 'The approved Concept is now the authority for Coordination.'
-              : conceptHandover.blockerCount === 0
-                ? 'No blocking readiness checks remain.'
-                : `${conceptHandover.blockerCount} readiness ${
-                    conceptHandover.blockerCount === 1
-                      ? 'blocker remains'
-                      : 'blockers remain'
-                  } before Coordination.`}
+            <NumericText>
+              {conceptHandover.complete
+                ? 'The approved Concept is now the authority for Coordination.'
+                : conceptHandover.blockerCount === 0
+                  ? 'No blocking readiness checks remain.'
+                  : `${conceptHandover.blockerCount} readiness ${
+                      conceptHandover.blockerCount === 1
+                        ? 'blocker remains'
+                        : 'blockers remain'
+                    } before Coordination.`}
+            </NumericText>
           </p>
         </aside>
       </section>
@@ -304,11 +305,11 @@ export function EventOverviewPageBody({
                   </dt>
                   <dd
                     className={cn(
-                      'mt-1 truncate text-sm font-mono font-medium text-foreground',
+                      'mt-1 truncate text-sm font-medium text-foreground',
                       fact.missing && 'text-warning',
                     )}
                   >
-                    {fact.value}
+                    <NumericText>{fact.value}</NumericText>
                   </dd>
                 </div>
               </div>
@@ -339,11 +340,11 @@ export function EventOverviewPageBody({
                   </dt>
                   <dd
                     className={cn(
-                      'mt-1 truncate text-sm font-mono font-medium text-foreground',
+                      'mt-1 truncate text-sm font-medium text-foreground',
                       fact.missing && 'text-warning',
                     )}
                   >
-                    {fact.value}
+                    <NumericText>{fact.value}</NumericText>
                   </dd>
                 </div>
               </div>

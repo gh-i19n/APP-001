@@ -96,7 +96,7 @@ export function ConceptWorkflowView() {
 
   return (
     <DesignShell active="concept">
-      <div className={cn("mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-10")}>
+      <div className={cn("mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10")}>
         {/* Same header as the /events landing: the serif display title via the
             shared PageHeader (`display`), with the readiness meter as its
             right-aligned actions slot instead of a bespoke two-column header. */}

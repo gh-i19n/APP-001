@@ -79,17 +79,7 @@ export function ResolutionEngine({
     if (filter === "ALL") return true;
     return filter === "RESOLVED" ? isResolvedItem(item) : !isResolvedItem(item);
   });
-  const totalWeight = queue.reduce(
-    (sum, item) => sum + (item.readinessWeight ?? 1),
-    0,
-  );
-  const resolvedWeight = queue.reduce(
-    (sum, item) =>
-      sum + (isResolvedItem(item) ? (item.readinessWeight ?? 1) : 0),
-    0,
-  );
-  const readiness =
-    totalWeight === 0 ? 100 : Math.round((resolvedWeight / totalWeight) * 100);
+
   const openCount = queue.filter((item) => !isResolvedItem(item)).length;
   const resolvedCount = queue.length - openCount;
 
@@ -110,56 +100,6 @@ export function ResolutionEngine({
       className={cn("flex flex-col gap-3")}
       aria-label="Resolution queue"
     >
-      {showHeader ? (
-        <div
-          className={cn(
-            "flex gap-3 rounded-lg border border-border bg-surface p-3",
-          )}
-        >
-          <div
-            className={cn(
-              "grid size-10 shrink-0 place-items-center self-start rounded-full bg-success-subtle",
-            )}
-          >
-            <span className={cn("text-sm font-medium text-success")}>
-              {readiness}%
-            </span>
-          </div>
-          <div className={cn("min-w-0 flex-1")}>
-            <div className={cn("text-sm font-semibold text-foreground")}>
-              {readiness === 100
-                ? "All items resolved"
-                : "Resolution readiness"}
-            </div>
-            <div className={cn("mt-0.5 text-xs text-foreground-muted")}>
-              {resolvedWeight} of {totalWeight} weighted points
-            </div>
-            {showFilters ? (
-              <div className={cn("mt-2.5 flex gap-1")}>
-                {(["ALL", "OPEN", "RESOLVED"] as const).map((status) => (
-                  <MainButton
-                    key={status}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={filter === status}
-                    onClick={() => setFilter(status)}
-                    className={cn(
-                      "h-auto rounded-full px-2 py-0.5 text-xs font-semibold capitalize shadow-none",
-                      filter === status
-                        ? "bg-primary text-surface hover:bg-primary hover:text-surface"
-                        : "text-foreground-muted hover:text-foreground",
-                    )}
-                  >
-                    {status}
-                  </MainButton>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
       {!showHeader && showFilters && queue.length > 0 ? (
         <div
           className={cn(

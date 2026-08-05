@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { cn } from "@eventorch/ui/lib/utils";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ConceptApprovalPipeline } from "./concept-approval-pipeline";
@@ -18,43 +19,31 @@ export function ConceptApprovalView() {
 
   return (
     <DesignShell active="concept">
-      <main
+      {/* The workspace shell already owns the page's <main> landmark, so this
+          is a plain <div> like every sibling Concept page rather than a second,
+          nested main. */}
+      <div
         className={cn(
           "mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10",
         )}
       >
-        <header className={cn("max-w-3xl")}>
-          <p
-            className={cn(
-              "m-0 text-xs font-semibold uppercase tracking-widest text-primary",
-            )}
-          >
-            Concept · Final checkpoint
-          </p>
-          <h1
-            className={cn(
-              "m-0 mt-3 font-sans text-4xl font-semibold leading-tight text-foreground sm:text-5xl",
-            )}
-          >
-            Concept Approval
-          </h1>
-          <p
-            className={cn(
-              "m-0 mt-4 max-w-2xl text-base leading-relaxed text-foreground-muted",
-            )}
-          >
-            Turn the planning work into one frozen decision package, secure
-            internal sign-off, and record the client baseline that Coordination
-            can trust.
-          </p>
-        </header>
+        {/* Same header as /events and the other Concept pages: the serif
+            display title via the shared PageHeader (`display`). The previous
+            hand-rolled h1 had drifted to text-4xl/5xl semibold with a text-base
+            description; PageHeader restores the one shared title scale. */}
+        <PageHeader
+          display
+          eyebrow="Concept · Final checkpoint"
+          title="Concept Approval"
+          description="Turn the planning work into one frozen decision package, secure internal sign-off, and record the client baseline that Coordination can trust."
+        />
 
         {eventId ? (
           <div className={cn("mt-10")}>
             <ConceptApprovalPipeline eventId={eventId} />
           </div>
         ) : null}
-      </main>
+      </div>
     </DesignShell>
   );
 }

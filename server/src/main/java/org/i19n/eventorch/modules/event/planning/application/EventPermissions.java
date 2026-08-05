@@ -305,14 +305,22 @@ public class EventPermissions {
     }
 
     /**
-     * A work item may be updated by anyone with EDIT_PLAN, or by its own
-     * assignee — completing the work assigned to you must not require
-     * plan-editing rights.
+     * A work item is a delivery artifact, so it may be updated by anyone who
+     * governs delivery (Lead Planner, Delivery Lead) or by its own assignee —
+     * completing the work assigned to you must not require any governing role.
+     *
+     * <p>The governing check is MANAGE_ASSIGNED_DELIVERY, which
+     * {@link #grantsEventAction} grants to exactly the Lead Planner and the
+     * Delivery Lead. It deliberately does <em>not</em> require EDIT_CONCEPT:
+     * updating delivery work is not concept editing, and a Delivery Lead
+     * governs delivery without holding concept-editing rights.
      */
     public boolean canUpdateWorkItem(String idOrSlug, UUID workItemId) {
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
-        if (canByEventIdOrSlug(idOrSlug, EventPermission.EDIT_PLAN.name())) return true;
+        if (canEventAction(
+            idOrSlug,
+            EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())) return true;
         if (!canByEventIdOrSlug(idOrSlug, EventPermission.READ.name())) return false;
 
         return workItemPort

@@ -102,6 +102,7 @@ html {
     p {
         color: var(--foreground-muted);
         letter-spacing: 0;
+        @apply leading-relaxed;
     }
 
     /*code,*/

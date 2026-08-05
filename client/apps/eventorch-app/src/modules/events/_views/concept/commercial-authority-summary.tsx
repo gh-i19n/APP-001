@@ -1,4 +1,5 @@
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn, formatCurrency, formatDateTime } from "@eventorch/ui/lib/utils";
@@ -48,9 +49,12 @@ export function CommercialAuthoritySummary({
             <Icon name="Check" size={16} />
           </span>
           <div className={cn("min-w-0")}>
+            {/* Section eyebrow: capitalize, not all-caps — all-caps is
+                reserved for the page eyebrow above the h1. Keeps the success
+                tone that signals the confirmed state. */}
             <p
               className={cn(
-                "text-xs font-semibold uppercase tracking-widest text-success",
+                "text-xs font-semibold capitalize tracking-widest text-success",
               )}
             >
               Confirmed authority
@@ -90,9 +94,13 @@ export function CommercialAuthoritySummary({
             Working target
           </dt>
           <dd className={cn("mt-1 text-lg font-semibold text-foreground")}>
-            {guardrail.targetAmount == null
-              ? "Not recorded"
-              : formatCurrency(guardrail.targetAmount, guardrail.currency)}
+            {guardrail.targetAmount == null ? (
+              "Not recorded"
+            ) : (
+              <NumericText>
+                {formatCurrency(guardrail.targetAmount, guardrail.currency)}
+              </NumericText>
+            )}
           </dd>
         </div>
         <div
@@ -104,7 +112,9 @@ export function CommercialAuthoritySummary({
             Approved maximum
           </dt>
           <dd className={cn("mt-1 text-lg font-semibold text-foreground")}>
-            {formatCurrency(guardrail.ceilingAmount, guardrail.currency)}
+            <NumericText>
+              {formatCurrency(guardrail.ceilingAmount, guardrail.currency)}
+            </NumericText>
           </dd>
         </div>
         <div
@@ -116,9 +126,13 @@ export function CommercialAuthoritySummary({
             Planning headroom
           </dt>
           <dd className={cn("mt-1 text-lg font-semibold text-foreground")}>
-            {headroom == null
-              ? "Not available"
-              : formatCurrency(headroom, guardrail.currency)}
+            {headroom == null ? (
+              "Not available"
+            ) : (
+              <NumericText>
+                {formatCurrency(headroom, guardrail.currency)}
+              </NumericText>
+            )}
           </dd>
         </div>
       </dl>

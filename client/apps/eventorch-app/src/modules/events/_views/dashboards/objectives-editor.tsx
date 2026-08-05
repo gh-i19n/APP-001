@@ -165,7 +165,7 @@ export function ObjectivesEditor({
       {editing || hasPersistedObjectives ? (
         <div className={cn("mb-3 flex items-center gap-2")}>
         {hasPersistedObjectives ? (
-          <span className={cn("text-xs font-medium text-foreground-muted")}>
+          <span className={cn("text-sm font-medium text-foreground-muted")}>
             Current objectives
           </span>
         ) : null}
@@ -209,7 +209,7 @@ export function ObjectivesEditor({
             type="button"
             variant="ghost"
           >
-            <Icon name="Edit" size={12} />
+            <Icon name="Pencil" size={12} />
             Edit
           </MainButton>
         ) : null}
@@ -326,7 +326,7 @@ export function ObjectivesEditor({
                   >
                     Priority {obj.priority}
                   </span>
-                  <p className={cn("m-0 mt-1 text-xs leading-relaxed text-foreground")}>
+                  <p className={cn("m-0 mt-1 font-medium text-sm leading-relaxed text-foreground")}>
                     {obj.text}
                   </p>
                   {obj.metric || obj.target || obj.measurementMethod ? (

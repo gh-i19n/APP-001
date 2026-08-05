@@ -1138,20 +1138,20 @@ export function ResolutionItemCard({
         )}
       />
       <div className={cn("min-w-0 flex-1")}>
-        <div className={cn("mb-1 flex flex-wrap items-center gap-2")}>
+        <div className={cn("mb-2 flex flex-wrap items-center gap-2")}>
           {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
           <StatusPill>{item.assignedTo ? "Assigned" : "Unassigned"}</StatusPill>
         </div>
         <div
           className={cn(
-            "font-medium text-foreground leading-snug",
+            "font-medium text-foreground leading-snug mb-4",
             appearance === "workspace" ? "text-sm" : "text-xs",
           )}
         >
           {item.label}
         </div>
         {gapLabel !== null || itemLabel !== null ? (
-          <div className={cn("mt-1 flex flex-wrap gap-1")}>
+          <div className={cn("my-2 flex flex-wrap gap-2")}>
             {gapLabel !== null && gapClass !== null ? (
               <span
                 className={cn(
@@ -1196,7 +1196,7 @@ export function ResolutionItemCard({
           </p>
         ) : null}
         {affectedCategories.length > 0 ? (
-          <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
+          <p className={cn("m-0 mt-1 text-xs italic")}>
             Affects: {affectedCategories.map(formatCategory).join(" · ")}
           </p>
         ) : null}

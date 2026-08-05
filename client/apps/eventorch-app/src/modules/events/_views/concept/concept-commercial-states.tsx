@@ -42,7 +42,7 @@ export function ConceptCommercialError({
 }) {
   return (
     <EmptyState
-      className="rounded-xl bg-surface shadow-xs"
+      className={cn("rounded-xl bg-surface shadow-xs")}
       icon={<Icon name="AlertCircle" />}
       title="Budget estimate could not be loaded"
       description="The commercial authority is still safe. Retry to reconnect to the latest Concept record."

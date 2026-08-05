@@ -1,3 +1,4 @@
+import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { cn, formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
 import type { PlanningSnapshotOverview } from "../../types/corporate-planning";
 
@@ -74,6 +75,8 @@ export function UnderstandingFactStrip({
           <dt className={cn("mb-1 text-xs font-medium text-foreground-muted")}>
             {fact.label}
           </dt>
+          {/* NumericText sets only the digits in mono, so "1,250 on-site"
+              keeps "on-site" on the sans stack while the number lines up. */}
           <dd
             className={cn(
               fact.unset
@@ -81,7 +84,7 @@ export function UnderstandingFactStrip({
                 : "m-0 truncate text-sm font-semibold text-foreground",
             )}
           >
-            {fact.value}
+            <NumericText>{fact.value}</NumericText>
           </dd>
         </div>
       ))}
