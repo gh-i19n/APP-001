@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Progress } from "@eventorch/ui/components/progress";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -22,13 +23,6 @@ import {
   buildConceptWorkflowModel,
   type ConceptWorkflowStep,
 } from "./concept-workflow-model";
-
-const stepStatusLabel = {
-  complete: "Complete",
-  current: "In focus",
-  waiting: "Waiting",
-  upcoming: "Upcoming",
-} as const;
 
 const reviewStatusLabel = {
   PENDING: "In review",
@@ -103,48 +97,44 @@ export function ConceptWorkflowView() {
   return (
     <DesignShell active="concept">
       <div className={cn("mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-10")}>
-        <header className={cn("flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between")}>
-          <div className={cn("max-w-3xl")}>
-            <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
-              Concept · Stage 1
-            </p>
-            <h1 className={cn("mt-3 max-w-2xl font-sans text-4xl font-semibold leading-tight text-foreground sm:text-5xl")}>
-              Event Concept Overview
-            </h1>
-            <p className={cn("mt-4 max-w-2xl text-base leading-relaxed text-foreground-muted")}>
-              Align the client brief, event idea, commercial boundary, and
-              approvals before the team commits to delivery.
-            </p>
-          </div>
-
-          <div className={cn("w-full max-w-xs pb-1")}>
-            <div className={cn("mb-2 flex items-baseline justify-between gap-4")}>
-              <span className={cn("text-xs font-semibold text-foreground-muted")}>
-                Concept readiness
-              </span>
-              <span className={cn("text-sm font-semibold text-foreground")}>
-                {model.completedCount}/{model.steps.length}
-              </span>
+        {/* Same header as the /events landing: the serif display title via the
+            shared PageHeader (`display`), with the readiness meter as its
+            right-aligned actions slot instead of a bespoke two-column header. */}
+        <PageHeader
+          display
+          eyebrow="Concept · Stage 1"
+          title="Event Concept Overview"
+          description="Align the client brief, event idea, commercial boundary, and approvals before the team commits to delivery."
+          actions={
+            <div className={cn("w-full max-w-xs pb-1")}>
+              <div className={cn("mb-2 flex items-baseline justify-between gap-4")}>
+                <span className={cn("text-xs font-medium text-foreground-muted")}>
+                  Concept readiness
+                </span>
+                <span className={cn("text-sm font-medium tabular-nums text-foreground")}>
+                  {model.completedCount}/{model.steps.length}
+                </span>
+              </div>
+              <Progress
+                aria-label={`${completion}% of Concept checkpoints complete`}
+                className={cn("h-1.5 bg-surface-subtle")}
+                indicatorClassName={cn("bg-primary")}
+                value={completion}
+              />
             </div>
-            <Progress
-              aria-label={`${completion}% of Concept checkpoints complete`}
-              className={cn("h-1.5 bg-surface-subtle")}
-              indicatorClassName={cn("bg-primary")}
-              value={completion}
-            />
-          </div>
-        </header>
+          }
+        />
 
         <section className={cn("mt-10 overflow-hidden rounded-2xl bg-primary-subtle shadow-xs")}>
           <div className={cn("grid lg:grid-cols-3 p-4")}>
             <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
-              <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
+              <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
                 {model.nextAction.eyebrow}
               </p>
               <h2 className={cn("mt-3 max-w-2xl text-2xl font-semibold tracking-tight text-foreground")}>
                 {model.nextAction.title}
               </h2>
-              <p className={cn("mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
+              <p className={cn("mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
                 {model.nextAction.detail}
               </p>
               <MainButton
@@ -157,13 +147,13 @@ export function ConceptWorkflowView() {
             </div>
 
             <div className={cn("m-3 mt-0 rounded-xl bg-surface/75 p-5 lg:m-3 lg:ml-0")}>
-              <p className={cn("text-xs font-semibold text-foreground-muted")}>
+              <p className={cn("text-xs font-medium text-foreground-muted")}>
                 Current checkpoint
               </p>
-              <p className={cn("mt-2 text-3xl font-semibold tracking-tight text-foreground")}>
+              <p className={cn("mt-2 text-3xl font-semibold font-mono tabular-nums tracking-tight text-foreground")}>
                 {String(currentStepIndex + 1).padStart(2, "0")}
               </p>
-              <p className={cn("mt-1 text-sm font-semibold text-foreground")}>
+              <p className={cn("mt-1 text-sm font-medium text-foreground")}>
                 {model.steps[currentStepIndex]?.label}
               </p>
               <p className={cn("mt-3 text-xs leading-relaxed text-foreground-muted")}>
@@ -177,7 +167,7 @@ export function ConceptWorkflowView() {
         <div className={cn("mt-12 grid gap-12 lg:grid-cols-3")}>
           <section aria-labelledby="concept-path-heading" className={cn("lg:col-span-2")}>
             <div>
-              <p className={cn("text-xs font-semibold uppercase tracking-widest text-foreground-muted")}>
+              <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
                 Approval path
               </p>
               <h2 id="concept-path-heading" className={cn("mt-2 text-xl font-semibold text-foreground")}>
@@ -201,7 +191,7 @@ export function ConceptWorkflowView() {
               <div className={cn("flex items-start gap-3")}>
                 <Icon className={cn("mt-0.5 text-primary")} name="Shield" size={18} />
                 <div>
-                  <p className={cn("text-sm font-semibold text-foreground")}>
+                  <p className={cn("text-sm font-medium text-foreground")}>
                     Coordination handover
                   </p>
                   <p className={cn("mt-1 text-xs leading-relaxed text-foreground-muted")}>
@@ -290,7 +280,7 @@ function ConceptCheckpoint({
     >
       <span
         className={cn(
-          "font-mono text-xs font-semibold tracking-wider",
+          "font-mono text-xs font-medium tabular-nums tracking-wider",
           isComplete
             ? "text-success"
             : isCurrent
@@ -303,19 +293,26 @@ function ConceptCheckpoint({
 
       <span className={cn("min-w-0 flex-1")}>
         <span className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1")}>
-          <span className={cn("text-sm font-semibold text-foreground")}>
+          <span className={cn("text-sm font-medium text-foreground")}>
             {step.label}
           </span>
-          <span className={cn("text-xs font-medium text-foreground-muted")}>
-            {stepStatusLabel[step.status]}
-          </span>
+          {/* Completed checkpoints get a quiet success check; in-focus,
+              waiting, and upcoming steps carry no status marker at all. */}
+          {isComplete ? (
+            <Icon
+              aria-label="Complete"
+              className={cn("text-success")}
+              name="Check"
+              size={15}
+            />
+          ) : null}
         </span>
         <span className={cn("mt-1 block text-xs leading-relaxed text-foreground-muted")}>
           {step.description}
         </span>
       </span>
 
-      <span className={cn("hidden shrink-0 items-center gap-1.5 text-xs font-semibold text-foreground-muted transition-colors group-hover:text-primary sm:flex")}>
+      <span className={cn("hidden shrink-0 items-center gap-1.5 text-xs font-medium text-foreground-muted transition-colors group-hover:text-primary sm:flex")}>
         {action}
         <Icon name="ArrowRight" size={14} />
       </span>
@@ -334,7 +331,7 @@ function StatusFact({
   return (
     <div>
       <dt className={cn("text-xs font-medium text-foreground-muted")}>{label}</dt>
-      <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>{value}</dd>
+      <dd className={cn("mt-1 text-sm font-medium text-foreground")}>{value}</dd>
     </div>
   );
 }
