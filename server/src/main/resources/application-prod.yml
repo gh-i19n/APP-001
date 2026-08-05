@@ -34,10 +34,6 @@ eventorch:
       base-url: ${RESEND_BASE_URL}
   invitations:
     ttl: ${EVENTORCH_INVITATIONS_TTL}
-  storage:
-    provider: ${EVENTORCH_STORAGE_PROVIDER}
-    local:
-      base-dir: ${EVENTORCH_STORAGE_DIR}
   plan-agent:
     ai:
       # Deterministic mode avoids accidental paid/API calls when a developer has
