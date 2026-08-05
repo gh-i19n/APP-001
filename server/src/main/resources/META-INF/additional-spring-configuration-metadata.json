@@ -1,17 +1,180 @@
-{"properties": [
-  {
-    "name": "eventorch.email.from",
-    "type": "java.lang.String",
-    "description": "A description for 'eventorch.email.from'"
-  },
-  {
-    "name": "cors.allowed-origin-patterns",
-    "type": "java.lang.String",
-    "description": "A description for 'cors.allowed-origin-patterns'"
-  },
-  {
-    "name": "eventorch.email.resend.api-key",
-    "type": "java.lang.String",
-    "description": "A description for 'eventorch.email.resend.api-key'"
-  }
-]}
+{
+  "groups": [
+    {
+      "name": "cors",
+      "type": "org.i19n.eventorch.shared.infrastructure.CorsConfigurationProvider",
+      "description": "Cross-origin settings for browser clients that call the backend API."
+    },
+    {
+      "name": "jwt",
+      "type": "org.i19n.eventorch.shared.infrastructure.JsonWebTokenService",
+      "description": "JWT signing and token lifetime settings."
+    },
+    {
+      "name": "eventorch",
+      "description": "Eventorch application-level URLs and feature integration settings."
+    },
+    {
+      "name": "eventorch.email",
+      "description": "Outbound email provider settings."
+    },
+    {
+      "name": "eventorch.email.resend",
+      "description": "Resend email gateway settings."
+    },
+    {
+      "name": "eventorch.invitations",
+      "description": "Invitation workflow settings."
+    },
+    {
+      "name": "eventorch.storage",
+      "description": "File storage settings."
+    },
+    {
+      "name": "eventorch.storage.local",
+      "description": "Local disk file storage settings."
+    },
+    {
+      "name": "eventorch.plan-agent",
+      "description": "Brief analysis and planning AI settings."
+    },
+    {
+      "name": "eventorch.plan-agent.ai",
+      "description": "Plan-agent provider selection."
+    },
+    {
+      "name": "eventorch.plan-agent.openai",
+      "description": "OpenAI or OpenAI-compatible plan-agent gateway settings."
+    },
+    {
+      "name": "eventorch.plan-agent.deepseek",
+      "description": "DeepSeek plan-agent gateway settings."
+    },
+    {
+      "name": "eventorch.plan-agent.anthropic",
+      "description": "Anthropic plan-agent gateway settings."
+    }
+  ],
+  "properties": [
+    {
+      "name": "cors.allowed-origin-patterns",
+      "type": "java.lang.String",
+      "description": "Comma-separated list of allowed CORS origin patterns."
+    },
+    {
+      "name": "jwt.secret",
+      "type": "java.lang.String",
+      "description": "HMAC signing secret used for access and refresh tokens."
+    },
+    {
+      "name": "jwt.access-token-duration",
+      "type": "java.time.Duration",
+      "description": "Lifetime for access tokens, expressed as an ISO-8601 duration."
+    },
+    {
+      "name": "jwt.refresh-token-duration",
+      "type": "java.time.Duration",
+      "description": "Lifetime for refresh tokens, expressed as an ISO-8601 duration."
+    },
+    {
+      "name": "eventorch.app-url",
+      "type": "java.lang.String",
+      "description": "Public URL for the planner web application."
+    },
+    {
+      "name": "eventorch.client-portal-url",
+      "type": "java.lang.String",
+      "description": "Public URL for the client portal."
+    },
+    {
+      "name": "eventorch.vendor-portal-url",
+      "type": "java.lang.String",
+      "description": "Public URL for the vendor portal."
+    },
+    {
+      "name": "eventorch.email.provider",
+      "type": "java.lang.String",
+      "description": "Outbound email provider to use, such as noop or resend."
+    },
+    {
+      "name": "eventorch.email.from",
+      "type": "java.lang.String",
+      "description": "Default sender address for outbound Eventorch emails."
+    },
+    {
+      "name": "eventorch.email.resend.api-key",
+      "type": "java.lang.String",
+      "description": "Resend API key used by the Resend email gateway."
+    },
+    {
+      "name": "eventorch.email.resend.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL for the Resend API."
+    },
+    {
+      "name": "eventorch.invitations.ttl",
+      "type": "java.time.Duration",
+      "description": "How long invitation tokens remain valid."
+    },
+    {
+      "name": "eventorch.storage.provider",
+      "type": "java.lang.String",
+      "description": "Storage backend for uploaded files."
+    },
+    {
+      "name": "eventorch.storage.local.base-dir",
+      "type": "java.lang.String",
+      "description": "Filesystem directory used by the local disk storage gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.ai.provider",
+      "type": "java.lang.String",
+      "description": "Brief-analysis provider: deterministic, openai, deepseek, or anthropic."
+    },
+    {
+      "name": "eventorch.plan-agent.openai.api-key",
+      "type": "java.lang.String",
+      "description": "API key for the OpenAI or OpenAI-compatible plan-agent gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.openai.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL for the OpenAI or OpenAI-compatible chat completions API."
+    },
+    {
+      "name": "eventorch.plan-agent.openai.model",
+      "type": "java.lang.String",
+      "description": "Model id used by the OpenAI or OpenAI-compatible plan-agent gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.deepseek.api-key",
+      "type": "java.lang.String",
+      "description": "API key for the DeepSeek plan-agent gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.deepseek.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL for the DeepSeek chat completions API."
+    },
+    {
+      "name": "eventorch.plan-agent.deepseek.model",
+      "type": "java.lang.String",
+      "description": "Model id used by the DeepSeek plan-agent gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.anthropic.api-key",
+      "type": "java.lang.String",
+      "description": "API key for the Anthropic plan-agent gateway."
+    },
+    {
+      "name": "eventorch.plan-agent.anthropic.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL for the Anthropic Messages API."
+    },
+    {
+      "name": "eventorch.plan-agent.anthropic.model",
+      "type": "java.lang.String",
+      "description": "Model id used by the Anthropic plan-agent gateway."
+    }
+  ]
+}

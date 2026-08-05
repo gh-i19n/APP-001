@@ -1,356 +1,571 @@
-'use client'
+"use client";
 
-import type { ConceptApprovalSnapshot } from '../../types/approval'
+import type { ReactNode } from "react";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import type { ConceptApprovalSnapshot } from "../../types/approval";
 
-const PRIORITY_TONE: Record<number, string> = {
-  1: 'bg-accent-tint text-accent-ink',
-  2: 'bg-accent-tint/70 text-accent-ink',
-  3: 'bg-rule text-ink-4',
-  4: 'bg-rule text-ink-5',
-  5: 'bg-rule/50 text-ink-5',
+interface PackageSectionProps {
+  readonly title: string;
+  readonly description?: string;
+  readonly children: ReactNode;
+  readonly className?: string;
 }
 
+/** Renders one readable chapter in the frozen Concept decision document. */
+function PackageSection({
+  title,
+  description,
+  children,
+  className,
+}: PackageSectionProps) {
+  return (
+    <section className={cn("min-w-0 border-t border-border pt-6", className)}>
+      <h3 className={cn("m-0 text-base font-semibold text-foreground")}>
+        {title}
+      </h3>
+      {description ? (
+        <p
+          className={cn(
+            "m-0 mt-1 text-sm leading-relaxed text-foreground-muted",
+          )}
+        >
+          {description}
+        </p>
+      ) : null}
+      <div className={cn("mt-4")}>{children}</div>
+    </section>
+  );
+}
+
+/** Displays a labelled strategic fact without introducing another card. */
+function PackageFact({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string | null | undefined;
+}) {
+  if (!value) return null;
+  return (
+    <div className={cn("min-w-0")}>
+      <dt className={cn("text-xs font-semibold text-foreground-muted")}>
+        {label}
+      </dt>
+      <dd className={cn("m-0 mt-1 text-sm leading-relaxed text-foreground")}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+/** Renders a compact semantic list with consistent spacing and wrapping. */
+function PackageList({ items }: { readonly items: readonly string[] }) {
+  return (
+    <ul className={cn("m-0 list-none space-y-2 p-0")}>
+      {items.map((item) => (
+        <li
+          className={cn(
+            "flex min-w-0 items-start gap-2.5 text-sm leading-relaxed text-foreground",
+          )}
+          key={item}
+        >
+          <Icon
+            className={cn("mt-1 shrink-0 text-primary")}
+            name="Check"
+            size={13}
+          />
+          <span className={cn("min-w-0 break-words")}>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Builds the concise date, venue, and attendance line under the event name. */
 function formatEventLine(snapshot: ConceptApprovalSnapshot): string | null {
-  const parts: string[] = []
+  const parts: string[] = [];
   if (snapshot.startDate) {
     const range =
       snapshot.endDate && snapshot.endDate !== snapshot.startDate
         ? `${snapshot.startDate} – ${snapshot.endDate}`
-        : snapshot.startDate
-    parts.push(range)
+        : snapshot.startDate;
+    parts.push(range);
   }
-  if (snapshot.venueName) parts.push(snapshot.venueName)
-  if (snapshot.attendeeCount) parts.push(`${snapshot.attendeeCount} attendees`)
-  return parts.length > 0 ? parts.join(' · ') : null
+  if (snapshot.venueName) parts.push(snapshot.venueName);
+  if (snapshot.attendeeCount) parts.push(`${snapshot.attendeeCount} attendees`);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Formats approved authority while tolerating an unknown legacy currency. */
+function formatMoney(amount: number, currency: string | null): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency ?? "GBP",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${amount}`;
+  }
+}
+
+/** Turns a stored resolution payload into readable audit text. */
+function formatDecision(answerJson: string | null, status: string): string {
+  if (!answerJson) return status.replaceAll("_", " ").toLowerCase();
+  try {
+    const value: unknown = JSON.parse(answerJson);
+    if (typeof value === "string") return value;
+    if (value && typeof value === "object") {
+      return Object.values(value)
+        .filter((item): item is string | number | boolean =>
+          ["string", "number", "boolean"].includes(typeof item),
+        )
+        .join(" · ");
+    }
+  } catch {
+    return answerJson;
+  }
+  return status.replaceAll("_", " ").toLowerCase();
 }
 
 /**
- * Read-only render of a ConceptApprovalSnapshot — same content/layout the
- * client sees via ConceptApprovalSummary in @eventorch/public-portals, so
- * "preview" genuinely shows what gets sent. Kept as a small standalone
- * component (not a cross-package import) since public-portals depends on
- * this app's domain, not the other way around.
+ * Renders the frozen Concept snapshot as a review document rather than a grid
+ * of dashboard cards. The client and internal reviewer see the same hierarchy:
+ * direction first, measurable decisions second, then scope and controls.
  */
 export function ConceptSummaryPreview({
   snapshot,
 }: {
-  readonly snapshot: ConceptApprovalSnapshot
+  readonly snapshot: ConceptApprovalSnapshot;
 }) {
-  const eventLine = formatEventLine(snapshot)
-  const hasBigIdea = Boolean(
-    snapshot.bigIdeaTheme ||
-    snapshot.bigIdeaTagline ||
-    snapshot.bigIdeaKeyMessage,
-  )
-  const hasObjectives = snapshot.objectives.length > 0
+  const eventLine = formatEventLine(snapshot);
+  const bigIdea = snapshot.bigIdea;
+  const audience = snapshot.audience;
+  const successMeasures = snapshot.successMeasures;
+  const constraints = snapshot.constraints ?? [];
+  const assumptions = snapshot.assumptions ?? [];
+  const questionDecisions = snapshot.openQuestionDecisions ?? [];
+  const commercial = snapshot.commercialGuardrail;
   const hasScope =
     snapshot.scopeInclusions.length > 0 ||
     snapshot.scopeExclusions.length > 0 ||
-    snapshot.scopeDeliverables.length > 0
-  const budgetEstimate = snapshot.budgetEstimate
-  const audience = snapshot.audience
-  const successMeasures = snapshot.successMeasures
-  const constraints = snapshot.constraints ?? []
-  const assumptions = snapshot.assumptions ?? []
-  const questionDecisions = snapshot.openQuestionDecisions ?? []
+    snapshot.scopeDeliverables.length > 0;
+  const hasStrategicFoundation = Boolean(
+    bigIdea?.businessContext ||
+    bigIdea?.strategicPriority ||
+    bigIdea?.primaryAudience ||
+    bigIdea?.strategicTension ||
+    bigIdea?.audienceInsight ||
+    bigIdea?.singleMindedProposition ||
+    bigIdea?.rationale,
+  );
 
   return (
-    <div className='space-y-4'>
-      {snapshot.eventName || eventLine ? (
-        <div className='rounded-xl border border-rule bg-eo-card px-4 py-3'>
-          {snapshot.eventName ? (
-            <p className='m-0 font-serif text-lg font-medium text-ink'>
-              {snapshot.eventName}
-            </p>
-          ) : null}
-          {eventLine ? (
-            <p className='m-0 mt-1 text-xs text-ink-4'>{eventLine}</p>
-          ) : null}
-        </div>
-      ) : null}
+    <article className={cn("mx-auto min-w-0 max-w-4xl space-y-8 pb-2")}>
+      <header className={cn("rounded-2xl bg-surface-subtle p-5 sm:p-6")}>
+        <p
+          className={cn(
+            "m-0 text-xs font-semibold uppercase tracking-widest text-primary",
+          )}
+        >
+          Frozen Concept decision package
+        </p>
+        {snapshot.eventName ? (
+          <h2
+            className={cn(
+              "m-0 mt-3 break-words font-serif text-2xl font-semibold leading-tight text-foreground sm:text-3xl",
+            )}
+          >
+            {snapshot.eventName}
+          </h2>
+        ) : null}
+        {eventLine ? (
+          <p
+            className={cn("m-0 mt-2 break-words text-sm text-foreground-muted")}
+          >
+            {eventLine}
+          </p>
+        ) : null}
 
-      <div className='grid gap-4 sm:grid-cols-2'>
-        {hasBigIdea ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Big idea
+        <div className={cn("mt-6 grid min-w-0 gap-6 lg:grid-cols-3")}>
+          <div className={cn("min-w-0 lg:col-span-2")}>
+            <p
+              className={cn("m-0 text-xs font-semibold text-foreground-muted")}
+            >
+              Creative direction
             </p>
-            {snapshot.bigIdeaTheme ? (
-              <p className='m-0 mt-2 text-sm font-medium text-ink'>
-                {snapshot.bigIdeaTheme}
-              </p>
-            ) : null}
+            <p
+              className={cn(
+                "m-0 mt-2 break-words text-xl font-semibold text-foreground",
+              )}
+            >
+              {snapshot.bigIdeaTheme || "Concept direction"}
+            </p>
             {snapshot.bigIdeaTagline ? (
-              <p className='m-0 mt-1 text-sm italic text-ink-3'>
+              <p
+                className={cn(
+                  "m-0 mt-1 break-words text-base italic text-foreground-muted",
+                )}
+              >
                 {snapshot.bigIdeaTagline}
               </p>
             ) : null}
-            {snapshot.bigIdeaKeyMessage ? (
-              <p className='m-0 mt-2 text-xs leading-relaxed text-ink-4'>
-                {snapshot.bigIdeaKeyMessage}
-              </p>
-            ) : null}
-            {!snapshot.bigIdeaTheme && snapshot.businessObjective ? (
-              <p className='m-0 mt-2 text-xs leading-relaxed text-ink-4'>
-                {snapshot.businessObjective}
+            {snapshot.bigIdeaKeyMessage || snapshot.businessObjective ? (
+              <p
+                className={cn(
+                  "m-0 mt-3 max-w-2xl break-words text-sm leading-relaxed text-foreground-muted",
+                )}
+              >
+                {snapshot.bigIdeaKeyMessage || snapshot.businessObjective}
               </p>
             ) : null}
           </div>
-        ) : null}
 
-        {hasObjectives ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Planning objectives
-            </p>
-            <ul className='m-0 list-none space-y-1.5 p-0'>
-              {snapshot.objectives.map((objective, index) => (
-                <li className='flex items-center gap-2.5' key={index}>
-                  <span
-                    className={`inline-flex h-5 w-7 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-medium ${PRIORITY_TONE[objective.priority] ?? 'bg-rule text-ink-5'}`}
+          {commercial ? (
+            <div className={cn("min-w-0 rounded-xl bg-surface p-4 shadow-xs")}>
+              <p
+                className={cn(
+                  "m-0 text-xs font-semibold text-foreground-muted",
+                )}
+              >
+                Commercial authority
+              </p>
+              <p className={cn("m-0 mt-3 text-xs text-foreground-muted")}>
+                Approved ceiling
+              </p>
+              <p
+                className={cn(
+                  "m-0 mt-1 break-words text-xl font-semibold text-foreground",
+                )}
+              >
+                {formatMoney(commercial.ceilingAmount, commercial.currency)}
+              </p>
+              {commercial.targetAmount != null ? (
+                <p
+                  className={cn(
+                    "m-0 mt-2 break-words text-xs text-foreground-muted",
+                  )}
+                >
+                  Working target:{" "}
+                  {formatMoney(commercial.targetAmount, commercial.currency)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      {snapshot.objectives.length > 0 ? (
+        <PackageSection
+          description="The measurable outcomes this Concept is expected to deliver."
+          title="Planning objectives"
+        >
+          <ol className={cn("m-0 list-none divide-y divide-border p-0")}>
+            {snapshot.objectives.map((objective, index) => (
+              <li
+                className={cn(
+                  "flex min-w-0 items-start gap-3 py-4 first:pt-0 last:pb-0",
+                )}
+                key={`${objective.priority}-${objective.text}-${index}`}
+              >
+                <span
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-semibold text-primary",
+                  )}
+                >
+                  P{objective.priority}
+                </span>
+                <div className={cn("min-w-0 flex-1")}>
+                  <p
+                    className={cn(
+                      "m-0 break-words text-sm font-medium leading-relaxed text-foreground",
+                    )}
                   >
-                    P{objective.priority}
-                  </span>
-                  <span className='flex-1 text-xs text-ink-2'>
                     {objective.text}
-                  </span>
+                  </p>
                   {objective.target ? (
-                    <span className='inline-flex h-5 shrink-0 items-center rounded-sm bg-accent-tint px-1.5 font-mono text-xs text-accent-ink'>
-                      {objective.target}
-                    </span>
+                    <p
+                      className={cn(
+                        "m-0 mt-1.5 break-words text-xs font-medium leading-relaxed text-primary",
+                      )}
+                    >
+                      Target · {objective.target}
+                    </p>
                   ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </PackageSection>
+      ) : null}
 
+      {hasStrategicFoundation ? (
+        <PackageSection title="Strategic foundation">
+          <dl className={cn("m-0 grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2")}>
+            <PackageFact
+              label="Business context"
+              value={bigIdea?.businessContext}
+            />
+            <PackageFact
+              label="Strategic priority"
+              value={bigIdea?.strategicPriority}
+            />
+            <PackageFact
+              label="Primary audience"
+              value={bigIdea?.primaryAudience}
+            />
+            <PackageFact
+              label="Strategic tension"
+              value={bigIdea?.strategicTension}
+            />
+            <PackageFact
+              label="Audience insight"
+              value={bigIdea?.audienceInsight}
+            />
+            <PackageFact
+              label="Single-minded proposition"
+              value={bigIdea?.singleMindedProposition}
+            />
+            <PackageFact label="Rationale" value={bigIdea?.rationale} />
+          </dl>
+        </PackageSection>
+      ) : null}
+
+      <div className={cn("grid min-w-0 gap-8 lg:grid-cols-2")}>
         {audience ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Audience
-            </p>
-            {audience.profile ? (
-              <p className='m-0 text-sm font-medium text-ink'>{audience.profile}</p>
-            ) : null}
+          <PackageSection title="Audience">
+            <PackageFact label="Profile" value={audience.profile} />
             {audience.segments.length > 0 ? (
-              <p className='m-0 mt-1 text-xs text-ink-4'>
-                {audience.segments.join(' · ')}
-              </p>
+              <div className={cn("mt-4")}>
+                <PackageFact
+                  label="Segments"
+                  value={audience.segments.join(" · ")}
+                />
+              </div>
             ) : null}
-            <p className='m-0 mt-2 text-xs text-ink-4'>
-              {[
-                audience.onsiteCount != null ? `${audience.onsiteCount} onsite` : null,
-                audience.onlineCount != null ? `${audience.onlineCount} online` : null,
-                audience.totalReach != null ? `${audience.totalReach} total reach` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
+            <dl className={cn("m-0 mt-5 grid grid-cols-3 gap-3")}>
+              <PackageFact
+                label="On-site"
+                value={
+                  audience.onsiteCount != null
+                    ? String(audience.onsiteCount)
+                    : null
+                }
+              />
+              <PackageFact
+                label="Online"
+                value={
+                  audience.onlineCount != null
+                    ? String(audience.onlineCount)
+                    : null
+                }
+              />
+              <PackageFact
+                label="Total reach"
+                value={
+                  audience.totalReach != null
+                    ? String(audience.totalReach)
+                    : null
+                }
+              />
+            </dl>
+          </PackageSection>
         ) : null}
 
         {successMeasures &&
         (successMeasures.kpis.length > 0 || successMeasures.successCriteria) ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Success measures
-            </p>
+          <PackageSection title="Success measures">
             {successMeasures.kpis.length > 0 ? (
-              <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
-                {successMeasures.kpis.map((item) => <li key={item}>{item}</li>)}
-              </ul>
+              <PackageList items={successMeasures.kpis} />
             ) : null}
             {successMeasures.successCriteria ? (
-              <p className='m-0 mt-2 text-xs text-ink-4'>
+              <p
+                className={cn(
+                  "m-0 mt-4 break-words text-sm leading-relaxed text-foreground-muted",
+                )}
+              >
                 {successMeasures.successCriteria}
               </p>
             ) : null}
-          </div>
+          </PackageSection>
         ) : null}
+      </div>
 
-        {hasScope ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Scope
-            </p>
+      {bigIdea?.experiencePrinciples &&
+      bigIdea.experiencePrinciples.length > 0 ? (
+        <PackageSection title="Experience principles">
+          <div className={cn("grid min-w-0 gap-5 md:grid-cols-2")}>
+            {bigIdea.experiencePrinciples.map((principle) => (
+              <div className={cn("min-w-0")} key={principle.title}>
+                <p
+                  className={cn(
+                    "m-0 break-words text-sm font-semibold text-foreground",
+                  )}
+                >
+                  {principle.title}
+                </p>
+                {principle.description ? (
+                  <p
+                    className={cn(
+                      "m-0 mt-1 break-words text-sm leading-relaxed text-foreground-muted",
+                    )}
+                  >
+                    {principle.description}
+                  </p>
+                ) : null}
+                {principle.planningImplication ? (
+                  <p
+                    className={cn(
+                      "m-0 mt-2 break-words text-xs leading-relaxed text-primary",
+                    )}
+                  >
+                    Planning implication · {principle.planningImplication}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </PackageSection>
+      ) : null}
+
+      {hasScope ? (
+        <PackageSection title="Scope commitment">
+          <div className={cn("grid min-w-0 gap-7 lg:grid-cols-3")}>
             {snapshot.scopeInclusions.length > 0 ? (
-              <div className='mb-2'>
-                <p className='m-0 text-xs font-medium text-ink-4'>In scope</p>
-                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
-                  {snapshot.scopeInclusions.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
+              <div className={cn("min-w-0")}>
+                <p
+                  className={cn(
+                    "m-0 mb-3 text-xs font-semibold text-foreground-muted",
+                  )}
+                >
+                  In scope
+                </p>
+                <PackageList items={snapshot.scopeInclusions} />
               </div>
             ) : null}
             {snapshot.scopeExclusions.length > 0 ? (
-              <div className='mb-2'>
-                <p className='m-0 text-xs font-medium text-ink-4'>
+              <div className={cn("min-w-0")}>
+                <p
+                  className={cn(
+                    "m-0 mb-3 text-xs font-semibold text-foreground-muted",
+                  )}
+                >
                   Out of scope
                 </p>
-                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
-                  {snapshot.scopeExclusions.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
+                <PackageList items={snapshot.scopeExclusions} />
               </div>
             ) : null}
             {snapshot.scopeDeliverables.length > 0 ? (
-              <div>
-                <p className='m-0 text-xs font-medium text-ink-4'>
+              <div className={cn("min-w-0")}>
+                <p
+                  className={cn(
+                    "m-0 mb-3 text-xs font-semibold text-foreground-muted",
+                  )}
+                >
                   Deliverables
                 </p>
-                <ul className='m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-2'>
-                  {snapshot.scopeDeliverables.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
+                <PackageList items={snapshot.scopeDeliverables} />
               </div>
             ) : null}
           </div>
-        ) : null}
+        </PackageSection>
+      ) : null}
 
+      <div className={cn("grid min-w-0 gap-8 lg:grid-cols-2")}>
         {constraints.length > 0 ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Constraints and controls
-            </p>
-            <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
-              {constraints.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-          </div>
+          <PackageSection title="Constraints and controls">
+            <PackageList items={constraints} />
+          </PackageSection>
         ) : null}
-
         {assumptions.length > 0 ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Assumptions
-            </p>
-            <ul className='m-0 list-disc space-y-1 pl-4 text-xs text-ink-2'>
+          <PackageSection title="Planning assumptions">
+            <div className={cn("space-y-4")}>
               {assumptions.map((item) => (
-                <li key={`${item.assumption}-${item.basis ?? ''}`}>
-                  {item.assumption}{item.basis ? ` — ${item.basis}` : ''}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {questionDecisions.length > 0 ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5 sm:col-span-2'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Open-question decisions
-            </p>
-            <div className='space-y-2'>
-              {questionDecisions.map((item) => (
-                <div className='border-b border-rule pb-2 last:border-0 last:pb-0' key={item.id}>
-                  <p className='m-0 text-xs font-medium text-ink-2'>{item.question}</p>
-                  <p className='m-0 mt-1 text-xs text-ink-4'>
-                    {formatDecision(item.answerJson, item.status)}
+                <div
+                  className={cn("min-w-0")}
+                  key={`${item.assumption}-${item.basis ?? ""}`}
+                >
+                  <p
+                    className={cn(
+                      "m-0 break-words text-sm font-medium text-foreground",
+                    )}
+                  >
+                    {item.assumption}
                   </p>
+                  {item.basis ? (
+                    <p
+                      className={cn(
+                        "m-0 mt-1 break-words text-xs leading-relaxed text-foreground-muted",
+                      )}
+                    >
+                      Basis · {item.basis}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
-          </div>
-        ) : null}
-
-        {budgetEstimate ? (
-          <div className='rounded-xl border border-rule bg-eo-card px-4 py-3.5'>
-            <p className='m-0 mb-2 text-xs font-semibold uppercase tracking-widest text-ink-5'>
-              Budget estimate
-            </p>
-            <div className='flex flex-col gap-1'>
-              {budgetEstimate.givenBudget != null ? (
-                <span className='text-xs text-ink-4'>
-                  Given:{' '}
-                  <span className='font-medium text-ink-2'>
-                    {formatMoney(
-                      budgetEstimate.givenBudget,
-                      budgetEstimate.currency,
-                    )}
-                  </span>
-                </span>
-              ) : null}
-              {budgetEstimate.estimatedTotal != null ? (
-                <span className='text-xs text-ink-4'>
-                  Estimated:{' '}
-                  <span className='font-medium text-ink-2'>
-                    {formatMoney(
-                      budgetEstimate.estimatedTotal,
-                      budgetEstimate.currency,
-                    )}
-                  </span>
-                </span>
-              ) : null}
-              {budgetEstimate.variance != null &&
-              budgetEstimate.variancePercent != null ? (
-                <span className='text-xs text-ink-4'>
-                  Variance:{' '}
-                  <span className='font-medium text-ink-2'>
-                    {formatMoney(
-                      budgetEstimate.variance,
-                      budgetEstimate.currency,
-                    )}{' '}
-                    ({budgetEstimate.variancePercent > 0 ? '+' : ''}
-                    {budgetEstimate.variancePercent}%)
-                  </span>
-                </span>
-              ) : null}
-            </div>
-            {budgetEstimate.factorsConsidered.length > 0 ? (
-              <p className='m-0 mt-2 text-xs text-ink-5'>
-                Based on: {budgetEstimate.factorsConsidered.join(' · ')}
-              </p>
-            ) : null}
-          </div>
+          </PackageSection>
         ) : null}
       </div>
-    </div>
-  )
+
+      {questionDecisions.length > 0 ? (
+        <PackageSection
+          description="Clarifications incorporated into the approved planning baseline."
+          title="Resolved questions"
+        >
+          <div className={cn("divide-y divide-border")}>
+            {questionDecisions.map((item) => (
+              <div
+                className={cn("min-w-0 py-4 first:pt-0 last:pb-0")}
+                key={item.id}
+              >
+                <p
+                  className={cn(
+                    "m-0 break-words text-sm font-medium leading-relaxed text-foreground",
+                  )}
+                >
+                  {item.question}
+                </p>
+                <p
+                  className={cn(
+                    "m-0 mt-1.5 break-words text-sm leading-relaxed text-foreground-muted",
+                  )}
+                >
+                  {formatDecision(item.answerJson, item.status)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </PackageSection>
+      ) : null}
+
+      {commercial?.assumptions ? (
+        <PackageSection title="Commercial assumptions">
+          <p
+            className={cn(
+              "m-0 break-words text-sm leading-relaxed text-foreground-muted",
+            )}
+          >
+            {commercial.assumptions}
+          </p>
+        </PackageSection>
+      ) : null}
+    </article>
+  );
 }
 
-function formatMoney(amount: number, currency: string | null): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency ?? 'GBP',
-      maximumFractionDigits: 0,
-    }).format(amount)
-  } catch {
-    return `${amount}`
-  }
-}
-
-function formatDecision(answerJson: string | null, status: string): string {
-  if (!answerJson) return status.replaceAll('_', ' ').toLowerCase()
-  try {
-    const value: unknown = JSON.parse(answerJson)
-    if (typeof value === 'string') return value
-    if (value && typeof value === 'object') {
-      return Object.values(value)
-        .filter((item): item is string | number | boolean =>
-          ['string', 'number', 'boolean'].includes(typeof item),
-        )
-        .join(' · ')
-    }
-  } catch {
-    return answerJson
-  }
-  return status.replaceAll('_', ' ').toLowerCase()
-}
-
-/** Same rendering, fed a raw snapshotJson string (for approval-history rows). */
+/** Parses a persisted frozen snapshot before rendering the shared document. */
 export function ConceptSummaryPreviewFromJson({
   json,
 }: {
-  readonly json: string
+  readonly json: string;
 }) {
-  let snapshot: ConceptApprovalSnapshot
+  let snapshot: ConceptApprovalSnapshot;
   try {
-    snapshot = JSON.parse(json) as ConceptApprovalSnapshot
+    snapshot = JSON.parse(json) as ConceptApprovalSnapshot;
   } catch {
-    return null
+    return null;
   }
-  return <ConceptSummaryPreview snapshot={snapshot} />
+  return <ConceptSummaryPreview snapshot={snapshot} />;
 }

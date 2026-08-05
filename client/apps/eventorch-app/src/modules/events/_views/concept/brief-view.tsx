@@ -1,53 +1,81 @@
-"use client";
+'use client'
 
-import { useParams } from "next/navigation";
-import { DesignShell } from "../dashboards/shared/design-shell";
-import { useState } from "react";
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { PageHeader } from '@eventorch/ui/components/page-header'
+import { Progress } from '@eventorch/ui/components/progress'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@eventorch/ui/components/tabs'
+import { MainButton } from '@eventorch/ui/lib/button/index'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
+import { useParams } from 'next/navigation'
+import { useState } from 'react'
 import {
   useBriefUnderstanding,
   useBriefVersions,
   usePlanningDashboardSnapshotByEvent,
-} from "../../hooks/use-corporate-plan";
-import { EditEventForm } from "../catalog/edit-event-form";
+} from '../../hooks/use-corporate-plan'
+import { EditEventForm } from '../catalog/edit-event-form'
+import { BriefEngine } from '../brief/brief-engine'
+import {
+  BriefUnderstandingMenu,
+  UnderstandingContent,
+} from './understanding-view'
+import { UNDERSTANDING_CHAPTER_COUNT } from '../dashboards/brief-understanding-document'
+import { DesignShell } from '../dashboards/shared/design-shell'
+import { BriefPageBody } from './brief-page-body'
 
-import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { BriefEngine } from "../brief/brief-engine";
-import { BriefPageBody } from "./brief-page-body";
-import { UnderstandingContent } from "./understanding-view";
+const understandingStatusLabel: Record<string, string> = {
+  DRAFT: 'Draft',
+  UNDER_REVIEW: 'Under review',
+  CHANGES_REQUESTED: 'Changes requested',
+  CONFIRMED: 'Client confirmed',
+}
 
 /**
- * The Brief page owns source material and intake: event facts, brief
- * upload, analysis status, and the Brief Understanding document as one
- * composite canonical section. Generating workstreams and services remains a
- * Coordination-stage action on the Services page.
+ * The canonical Brief workspace keeps the interpreted planning document in
+ * focus and moves uploaded source history into a supporting evidence tab.
+ * This preserves one page for intake, review, editing, and client confirmation
+ * without forcing every layer of that workflow into one continuous scroll.
  */
 export function BriefView() {
-  const params = useParams<{ readonly eventId?: string }>();
+  const params = useParams<{ readonly eventId?: string }>()
   const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const planId = snapshotQuery.data?.overview.planId;
-  const understandingQuery = useBriefUnderstanding(planId);
-  const [editOpen, setEditOpen] = useState(false);
-  const [briefDialogOpen, setBriefDialogOpen] = useState(false);
-  const hasUnderstanding = understandingQuery.data != null;
-  const briefVersions = useBriefVersions(eventId).data ?? [];
+    typeof params.eventId === 'string' ? params.eventId : undefined
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const planId = snapshotQuery.data?.overview.planId
+  const understandingQuery = useBriefUnderstanding(planId)
+  const [editOpen, setEditOpen] = useState(false)
+  const [briefDialogOpen, setBriefDialogOpen] = useState(false)
+  const [briefFeedback, setBriefFeedback] = useState<string | null>(null)
+  const hasUnderstanding = understandingQuery.data != null
+  const briefVersions = useBriefVersions(eventId).data ?? []
+  const confirmedChapterCount =
+    understandingQuery.data?.confirmedChapters?.length ?? 0
+  const chapterProgress = Math.min(
+    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
+    100,
+  )
+  const status = understandingQuery.data
+    ? (understandingStatusLabel[understandingQuery.data.status] ??
+      understandingQuery.data.status)
+    : 'Awaiting source'
 
   return (
-    <DesignShell active="concept">
+    <DesignShell active='concept'>
       {(data) => {
-        const overview = snapshotQuery.data?.overview;
+        const overview = snapshotQuery.data?.overview
         return (
           <>
             {overview && eventId ? (
               <EditEventForm
-                open={editOpen}
-                onOpenChange={setEditOpen}
-                eventId={overview.eventId ?? eventId}
-                planActive={data.workstreams.length > 0}
-                hasUnderstanding={hasUnderstanding}
                 defaults={{
-                  name: overview.eventName ?? "",
+                  name: overview.eventName ?? '',
                   eventType: overview.category ?? null,
                   venueName: overview.venueName,
                   venueAddress: overview.venueAddress,
@@ -66,49 +94,169 @@ export function BriefView() {
                   planningDeadline: overview.planningDeadline,
                   planningCurrency: overview.planningCurrency,
                 }}
+                eventId={overview.eventId ?? eventId}
+                hasUnderstanding={hasUnderstanding}
+                onOpenChange={setEditOpen}
+                open={editOpen}
+                planActive={data.capabilities.length > 0}
               />
             ) : null}
+
             {eventId ? (
               <AppDialog
-                className="sm:max-w-4xl"
-                open={briefDialogOpen}
+                className={cn('sm:max-w-4xl')}
+                description='Add the client source material used to build the Brief Understanding.'
                 onOpenChange={setBriefDialogOpen}
-                title="Upload event brief"
+                open={briefDialogOpen}
+                title='Upload event brief'
               >
-                <p className="text-sm text-ink-4 mb-4">
-                  Paste your event brief below. The Brief Engine will extract
-                  event details, objectives, audience, and requirements.
+                <p
+                  className={cn(
+                    'mb-4 text-sm leading-relaxed text-foreground-muted',
+                  )}
+                >
+                  Paste the client brief below. Eventorch will extract the event
+                  context, objectives, audience, requirements, and constraints
+                  into a reviewable planning baseline.
                 </p>
                 <BriefEngine
                   eventId={eventId}
                   onCancel={() => setBriefDialogOpen(false)}
-                  onSuccess={() => setBriefDialogOpen(false)}
+                  onSuccess={() => {
+                    setBriefDialogOpen(false)
+                    setBriefFeedback(
+                      'Brief saved. The Brief Understanding is ready for review.',
+                    )
+                  }}
                 />
               </AppDialog>
             ) : null}
-            <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-10">
-              <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-                Concept
-              </p>
-              <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
-                Brief
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
-                The source brief and the interpreted planning baseline live
-                together here. Confirm the understanding before moving Concept
-                toward client approval.
-              </p>
+
+            <div
+              className={cn(
+                'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
+              )}
+            >
+              {briefFeedback ? (
+                <InlineNotice
+                  className={cn('mb-7')}
+                  title='Brief saved'
+                  tone='ok'
+                >
+                  {briefFeedback}
+                </InlineNotice>
+              ) : null}
+
+              {/* Same header as /events and the Concept overview: the serif
+                  display title via the shared PageHeader (`display`), with the
+                  source-upload actions in its right-aligned actions slot. */}
+              <PageHeader
+                display
+                eyebrow='Concept · Brief'
+                title='Event Brief'
+                description='The shared planning baseline for what the event must achieve, who it serves, and the boundaries the team must respect.'
+                actions={
+                  <>
+                    <MainButton
+                      onClick={() => setBriefDialogOpen(true)}
+                      type='button'
+                      variant={hasUnderstanding ? 'outline' : 'primary'}
+                      size="sm"
+                      className={cn("h-9")}
+                    >
+                      <Icon className={cn('mr-2 size-4')} name='Upload' />
+                      {hasUnderstanding ? 'Add new source' : 'Upload brief'}
+                    </MainButton>
+                    {hasUnderstanding ? (
+                      <BriefUnderstandingMenu planId={planId} />
+                    ) : null}
+                  </>
+                }
+              />
+
+              <section
+                aria-label='Brief status'
+                className={cn(
+                  'mt-9 grid gap-5 rounded-2xl bg-surface-subtle p-5 shadow-xs sm:grid-cols-3 sm:items-center',
+                )}
+              >
+                <BriefStatusFact label='Document status' value={status} />
+                <BriefStatusFact
+                  label='Current version'
+                  value={
+                    understandingQuery.data
+                      ? `Version ${understandingQuery.data.latestVersionNumber}`
+                      : 'Not generated'
+                  }
+                />
+                <div>
+                  <div
+                    className={cn(
+                      'mb-2 flex items-baseline justify-between gap-3',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'text-xs font-medium text-foreground-muted',
+                      )}
+                    >
+                      Chapter confirmation
+                    </span>
+                    <span
+                      className={cn(
+                        'text-sm font-medium tabular-nums text-foreground',
+                      )}
+                    >
+                      {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT}
+                    </span>
+                  </div>
+                  <Progress
+                    aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
+                    className={cn('h-1.5 bg-surface')}
+                    indicatorClassName={cn('bg-primary')}
+                    value={chapterProgress}
+                  />
+                </div>
+              </section>
+
+              <Tabs className={cn('mt-10 gap-0')} defaultValue='understanding'>
+                <TabsList
+                  className={cn('w-full justify-start overflow-x-auto')}
+                >
+                  <TabsTrigger value='understanding'>
+                    Brief Understanding
+                  </TabsTrigger>
+                  <TabsTrigger value='sources'>
+                    Source history&nbsp; {briefVersions.length}
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent className={cn('mt-0')} value='understanding'>
+                  <UnderstandingContent embedded />
+                </TabsContent>
+                <TabsContent className={cn('mt-0')} value='sources'>
+                  <BriefPageBody eventId={eventId} versions={briefVersions} />
+                </TabsContent>
+              </Tabs>
             </div>
-            <UnderstandingContent embedded />
-            <BriefPageBody
-              eventId={eventId}
-              hasUnderstanding={hasUnderstanding}
-              onUploadNewVersion={() => setBriefDialogOpen(true)}
-              versions={briefVersions}
-            />
           </>
-        );
+        )
       }}
     </DesignShell>
-  );
+  )
+}
+
+/** Displays one compact piece of document metadata in the shared status band. */
+function BriefStatusFact({
+  label,
+  value,
+}: {
+  readonly label: string
+  readonly value: string
+}) {
+  return (
+    <div>
+      <p className={cn('text-xs font-medium text-foreground-muted')}>{label}</p>
+      <p className={cn('mt-1 text-sm font-medium text-foreground')}>{value}</p>
+    </div>
+  )
 }

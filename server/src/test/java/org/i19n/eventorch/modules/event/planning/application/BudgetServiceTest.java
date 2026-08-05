@@ -5,7 +5,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.Test;
@@ -40,11 +43,20 @@ class BudgetServiceTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private TenantContext tenantContext;
+    @Mock
+    private org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort costCategoryPort;
+    // Real, not mocked: the planning-package arithmetic is a pure function, and
+    // stubbing it would hide whether the budget actually reports it.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator
+        controlAccountCalculator =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator();
 
     private BudgetService newService() {
         return new BudgetService(
             budgetPort,
             serviceRequirementPort,
+            costCategoryPort,
+            controlAccountCalculator,
             eventPort,
             collaborationService,
             approvalRepository,
@@ -125,7 +137,7 @@ class BudgetServiceTest {
 
         EventBudget saved = service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated", null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("20000.00"), null, null, "Updated")
         );
 
         assertThat(saved.getTotalAmount()).isEqualByComparingTo("20000.00");
@@ -153,7 +165,7 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
         );
 
         ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
@@ -244,7 +256,7 @@ class BudgetServiceTest {
 
         service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("7000000"), null, null, null)
         );
 
         ArgumentCaptor<EventBudget> savedBudget = ArgumentCaptor.forClass(EventBudget.class);
@@ -253,8 +265,136 @@ class BudgetServiceTest {
         assertThat(event.getPlanningBudget()).isEqualByComparingTo("7000000");
     }
 
+    /**
+     * A budget line belongs to exactly one control account, and that is what makes
+     * an overrun attributable. Funding a service from a line budgeted under a
+     * different capability is how the Budget page and the Master Plan came to
+     * disagree about the same work.
+     */
     @Test
-    void upsertBudgetStoresContingencyAndRejectsNegativeValues() {
+    void linkingAServiceToALineUnderAnotherCapabilityIsRejected() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setCapabilityType(EventCapability.PROGRAMME_AND_EXPERIENCE);
+        fixture.stubCapabilityLabels();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Programme & experience")
+            .hasMessageContaining("Venue & production");
+
+        verify(serviceRequirementPort, never()).saveServiceRequirement(any());
+    }
+
+    @Test
+    void linkingAServiceToALineUnderItsOwnCapabilityIsAllowed() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+        assertThat(fixture.service.getBudgetLineId()).isEqualTo(fixture.lineId);
+    }
+
+    /**
+     * An unplaced line is the undecomposed state a planning package describes, not
+     * a violation, so it can still fund anything until the planner places it.
+     */
+    @Test
+    void anUnplacedLineCanStillFundAnyService() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.line.setCapabilityType(null);
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+    }
+
+    /**
+     * A service the planner has not yet filed under a capability is the same
+     * permissive state from the other side of the link.
+     */
+    @Test
+    void anUnplacedServiceCanStillBeFundedByAnyLine() {
+        BudgetService service = newService();
+        LinkFixture fixture = new LinkFixture();
+        fixture.stubCommon();
+        fixture.service.setCapabilityType(null);
+        fixture.line.setCapabilityType(EventCapability.PROGRAMME_AND_EXPERIENCE);
+
+        service.linkService(fixture.eventId, fixture.serviceId, fixture.lineId);
+
+        verify(serviceRequirementPort).saveServiceRequirement(fixture.service);
+    }
+
+    /** Shared setup for the service-to-line link cases. */
+    private final class LinkFixture {
+        final UUID orgId = UUID.randomUUID();
+        final UUID eventId = UUID.randomUUID();
+        final UUID budgetId = UUID.randomUUID();
+        final UUID planId = UUID.randomUUID();
+        final UUID serviceId = UUID.randomUUID();
+        final UUID lineId = UUID.randomUUID();
+        final ServiceRequirement service = new ServiceRequirement();
+        final BudgetLine line = new BudgetLine();
+
+        void stubCommon() {
+            Event event = new Event();
+            event.setId(eventId);
+            event.setOrganizationId(orgId);
+
+            EventBudget budget = new EventBudget();
+            budget.setId(budgetId);
+            budget.setEventId(eventId);
+
+            service.setId(serviceId);
+            service.setPlanId(planId);
+            service.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
+
+            line.setId(lineId);
+            line.setEventBudgetId(budgetId);
+            line.setLabel("Production and AV");
+
+            when(tenantContext.getOrganizationId()).thenReturn(orgId);
+            when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
+            when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(budget));
+            when(budgetPort.findBudgetLineById(lineId)).thenReturn(Optional.of(line));
+            when(serviceRequirementPort.findServiceRequirementById(serviceId))
+                .thenReturn(Optional.of(service));
+        }
+
+        /**
+         * Names come from the chart of accounts, so the rejection message quotes
+         * whatever the Budget page shows rather than a second copy in Java.
+         */
+        void stubCapabilityLabels() {
+            when(costCategoryPort.findCostCategoryByCode(orgId, "VENUE_AND_PRODUCTION"))
+                .thenReturn(Optional.of(costCategory("Venue & production")));
+            when(costCategoryPort.findCostCategoryByCode(orgId, "PROGRAMME_AND_EXPERIENCE"))
+                .thenReturn(Optional.of(costCategory("Programme & experience")));
+        }
+
+        private org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory costCategory(
+                String displayName) {
+            var category = new org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory();
+            category.setDisplayName(displayName);
+            return category;
+        }
+    }
+
+    /**
+     * Notes was set unconditionally while every sibling field was null-guarded, so
+     * a request that simply omitted it wiped whatever the planner had written.
+     */
+    @Test
+    void omittingNotesDoesNotWipeTheOnesAlreadyThere() {
         BudgetService service = newService();
         UUID orgId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
@@ -263,23 +403,24 @@ class BudgetServiceTest {
         event.setId(eventId);
         event.setOrganizationId(orgId);
 
+        EventBudget existing = new EventBudget();
+        existing.setId(UUID.randomUUID());
+        existing.setEventId(eventId);
+        existing.setNotes("Client confirmed the venue deposit is non-refundable.");
+
         when(tenantContext.getOrganizationId()).thenReturn(orgId);
-        when(tenantContext.getUserId()).thenReturn(UUID.randomUUID());
         when(eventPort.findEventById(eventId)).thenReturn(Optional.of(event));
-        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.empty());
-        when(budgetPort.saveBudget(any(EventBudget.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(budgetPort.findBudgetByEventId(eventId)).thenReturn(Optional.of(existing));
+        when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        EventBudget saved = service.upsertBudget(
-            eventId,
-            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("4500"))
-        );
-        assertThat(saved.getContingencyAmount()).isEqualByComparingTo("4500");
+        service.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
+            new BigDecimal("500000"), null, null, null));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
-            eventId,
-            new BudgetService.UpsertBudgetCommand(null, null, null, null, new BigDecimal("-1"))
-        )).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("Contingency");
+        ArgumentCaptor<EventBudget> captor = ArgumentCaptor.forClass(EventBudget.class);
+        verify(budgetPort).saveBudget(captor.capture());
+        assertThat(captor.getValue().getNotes())
+            .isEqualTo("Client confirmed the venue deposit is non-refundable.");
+        assertThat(captor.getValue().getTotalAmount()).isEqualByComparingTo("500000");
     }
 
     @Test
@@ -304,13 +445,13 @@ class BudgetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("locked");
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.addLine(
             eventId,
-            new BudgetService.AddLineCommand("Venue", null, null, null, BigDecimal.ONE, 0, null)
+            new BudgetService.AddLineCommand("Venue", null, null, BigDecimal.ONE, 0, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("locked");
 
@@ -344,7 +485,7 @@ class BudgetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.upsertBudget(
             eventId,
-            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null, null)
+            new BudgetService.UpsertBudgetCommand(new BigDecimal("1"), null, null, null)
         )).isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("out for approval");
     }

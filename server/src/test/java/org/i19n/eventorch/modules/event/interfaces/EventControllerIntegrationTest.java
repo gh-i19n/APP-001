@@ -47,6 +47,7 @@ class EventControllerIntegrationTest {
     @BeforeEach
     void setup() {
         when(eventPermissions.canByEventIdOrSlug(anyString(), anyString())).thenReturn(true);
+        when(eventPermissions.canEventAction(anyString(), anyString())).thenReturn(true);
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())
@@ -170,7 +171,10 @@ class EventControllerIntegrationTest {
         @Test
         @DisplayName("returns paginated list of events")
         void shouldListEvents() throws Exception {
-            createEvent("Alpha Event", "CONFERENCE");
+            // Two of the two event types there now are. CONFERENCE used to seed
+            // the first of these; it was retired along with the other
+            // about-the-event values, leaving corporate and social.
+            createEvent("Alpha Event", "SOCIAL_EVENT");
             createEvent("Beta Event", "CORPORATE_EVENT");
 
             mockMvc.perform(get("/api/v1/events")

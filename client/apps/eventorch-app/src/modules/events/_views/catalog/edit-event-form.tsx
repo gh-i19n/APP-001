@@ -75,6 +75,17 @@ const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
   "corporateClient",
 ]);
 
+/**
+ * Fields nobody edits here, ever — not merely once a brief exists.
+ *
+ * Event type is derived from the Understanding of the Brief and is the input
+ * that selects the catalog an event plans against. Letting it be re-picked by
+ * hand would silently swap that catalog underneath a plan already built from
+ * the other one, which is not an edit so much as a different event. It stays
+ * visible because planners need to see what the brief concluded.
+ */
+const ALWAYS_READ_ONLY_FIELDS: ReadonlySet<string> = new Set(["eventType"]);
+
 export interface EditEventFormProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -368,20 +379,20 @@ export function EditEventForm({
         title="Edit event"
       >
         {rootError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-100 bg-danger-50 px-4 py-2 text-sm text-danger">
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
             <Icon name="AlertTriangle" size={16} />
             {rootError}
           </div>
         ) : null}
 
         {hasUnderstanding ? (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rule bg-paper-2 px-4 py-2.5 text-sm text-ink-4">
-            <Icon className="mt-0.5 shrink-0 text-accent" name="FileText" size={15} />
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-sm text-foreground-muted">
+            <Icon className="mt-0.5 shrink-0 text-primary" name="FileText" size={15} />
             <p className="m-0">
               Brief details are managed in the Brief Understanding — the source
               of truth for this event.{" "}
               <Link
-                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 href={`/events/${params.eventId ?? eventId}/concept/understanding`}
               >
                 Edit in Brief Understanding
@@ -405,7 +416,10 @@ export function EditEventForm({
                 type={resolveFieldType(fieldSchema["x-source"], name)}
                 placeholder={fieldSchema["x-description"]}
                 required={false}
-                readOnly={hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name)}
+                readOnly={
+                  ALWAYS_READ_ONLY_FIELDS.has(name) ||
+                  (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
+                }
                 options={
                   name === "leadPlannerId"
                     ? memberOptions

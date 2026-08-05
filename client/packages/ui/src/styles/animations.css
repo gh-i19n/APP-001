@@ -6,6 +6,21 @@
     initial-value: 0px;
 }
 
+/*
+ * Radix's accordion is built on its collapsible and forwards the measured
+ * height as `--radix-accordion-content-height: var(--radix-collapsible-content-height)`.
+ * Without this declaration that inner variable is an untyped string, so the
+ * typed accordion property above cannot accept it and falls back to its
+ * `initial-value: 0px` — the height then jumps straight to 0 instead of
+ * interpolating, which reads as the panel snapping shut with no animation.
+ * Declaring it here fixes both the accordion and the collapsible.
+ */
+@property --radix-collapsible-content-height {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 @utility animate-in {
     animation-name: ui-enter;
     animation-duration: var(--motion-normal);
@@ -92,6 +107,14 @@
     animation: accordion-up var(--motion-fast) var(--ease-standard);
 }
 
+@utility animate-collapsible-down {
+    animation: collapsible-down var(--motion-fast) var(--ease-standard);
+}
+
+@utility animate-collapsible-up {
+    animation: collapsible-up var(--motion-fast) var(--ease-standard);
+}
+
 @utility animate-entrance {
     animation: ui-slide-in-from-bottom var(--motion-normal) var(--ease-standard);
 }
@@ -168,5 +191,27 @@
     }
     to {
         height: 0;
+    }
+}
+
+@keyframes collapsible-down {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+    to {
+        height: var(--radix-collapsible-content-height, 0px);
+        opacity: 1;
+    }
+}
+
+@keyframes collapsible-up {
+    from {
+        height: var(--radix-collapsible-content-height, 0px);
+        opacity: 1;
+    }
+    to {
+        height: 0;
+        opacity: 0;
     }
 }

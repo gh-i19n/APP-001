@@ -6,11 +6,16 @@ import {
   useUpdateUserProfileMutation,
 } from '@/modules/events/hooks/use-user-profile'
 import { Input } from '@eventorch/ui/components/input'
-import { Button } from '@eventorch/ui/components/button'
+import { MainButton } from '@eventorch/ui/lib/button'
 import { Badge } from '@eventorch/ui/components/badge'
 import { UserAvatarProfile } from '@eventorch/ui/lib/utils/user-avatar-profile'
 import { formatTimestamp } from '@eventorch/ui/lib/utils'
 
+/**
+ * Wraps the "Identity info" card with a single Edit/Cancel toggle in its
+ * header, so the surrounding view can just switch between read-only and
+ * editable content (passed as `children`) without duplicating the header row.
+ */
 function EditorShell({
   onEdit,
   onCancel,
@@ -25,16 +30,16 @@ function EditorShell({
   return (
     <div className='space-y-3'>
       <div className='flex items-center justify-between'>
-        <h3 className='text-sm font-semibold text-ink'>Identity info</h3>
+        <h3 className='text-sm font-semibold text-foreground'>Identity info</h3>
         {!editing && (
-          <Button size='sm' variant='ghost' onClick={onEdit}>
+          <MainButton size='sm' variant='ghost' onClick={onEdit}>
             Edit
-          </Button>
+          </MainButton>
         )}
         {editing && (
-          <Button size='sm' variant='ghost' onClick={onCancel}>
+          <MainButton size='sm' variant='ghost' onClick={onCancel}>
             Cancel
-          </Button>
+          </MainButton>
         )}
       </div>
       {children}
@@ -52,7 +57,7 @@ export function ProfileView() {
     return (
       <div className='space-y-6'>
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className='h-24 rounded-xl bg-eo-card animate-pulse' />
+          <div key={i} className='h-24 rounded-xl bg-surface animate-pulse' />
         ))}
       </div>
     )
@@ -60,7 +65,7 @@ export function ProfileView() {
 
   if (isError || !profile) {
     return (
-      <div className='rounded-lg border border-rule bg-danger-50 px-4 py-3 text-sm text-danger'>
+      <div className='rounded-lg border border-border bg-danger-subtle px-4 py-3 text-sm text-danger'>
         Failed to load profile. Please refresh the page.
       </div>
     )
@@ -91,7 +96,7 @@ export function ProfileView() {
   return (
     <div className='space-y-6'>
       {/* Identity header */}
-      <div className='rounded-xl border border-rule bg-paper p-4'>
+      <div className='rounded-xl border border-border bg-surface p-4'>
         <UserAvatarProfile
           name={`${profile.firstName} ${profile.lastName}`}
           email={profile.email}
@@ -100,7 +105,7 @@ export function ProfileView() {
       </div>
 
       {/* Editable identity section */}
-      <div className='rounded-xl border border-rule bg-paper p-4'>
+      <div className='rounded-xl border border-border bg-surface p-4'>
         <EditorShell
           editing={editing}
           onEdit={handleEdit}
@@ -109,14 +114,14 @@ export function ProfileView() {
           {!editing && (
             <div className='space-y-3'>
               <div>
-                <p className='mb-1.5 text-xs text-ink-4'>First name</p>
-                <p className='text-sm font-medium text-ink'>
+                <p className='mb-1.5 text-xs text-foreground-muted'>First name</p>
+                <p className='text-sm font-medium text-foreground'>
                   {profile.firstName}
                 </p>
               </div>
               <div>
-                <p className='mb-1.5 text-xs text-ink-4'>Last name</p>
-                <p className='text-sm font-medium text-ink'>
+                <p className='mb-1.5 text-xs text-foreground-muted'>Last name</p>
+                <p className='text-sm font-medium text-foreground'>
                   {profile.lastName}
                 </p>
               </div>
@@ -125,7 +130,7 @@ export function ProfileView() {
           {editing && (
             <div className='space-y-4'>
               <div>
-                <p className='mb-1.5 text-xs text-ink-4'>First name</p>
+                <p className='mb-1.5 text-xs text-foreground-muted'>First name</p>
                 <Input
                   value={draft.firstName}
                   onChange={(e) =>
@@ -136,7 +141,7 @@ export function ProfileView() {
                 />
               </div>
               <div>
-                <p className='mb-1.5 text-xs text-ink-4'>Last name</p>
+                <p className='mb-1.5 text-xs text-foreground-muted'>Last name</p>
                 <Input
                   value={draft.lastName}
                   onChange={(e) =>
@@ -147,16 +152,17 @@ export function ProfileView() {
                 />
               </div>
               <div className='flex gap-2 pt-2'>
-                <Button
+                <MainButton
                   size='sm'
                   onClick={handleSave}
-                  disabled={updateMutation.isPending}
+                  isDisabled={updateMutation.isPending}
+                  isLoading={updateMutation.isPending}
                 >
-                  {updateMutation.isPending ? 'Saving...' : 'Save'}
-                </Button>
+                  Save
+                </MainButton>
               </div>
               {updateMutation.isError && (
-                <p className='text-xs text-risk'>
+                <p className='text-xs text-danger'>
                   {updateMutation.error instanceof Error
                     ? updateMutation.error.message
                     : 'Failed to save changes'}
@@ -168,17 +174,17 @@ export function ProfileView() {
       </div>
 
       {/* Read-only account info section */}
-      <div className='rounded-xl border border-rule bg-paper p-4'>
-        <h3 className='mb-4 text-sm font-semibold text-ink'>Account info</h3>
+      <div className='rounded-xl border border-border bg-surface p-4'>
+        <h3 className='mb-4 text-sm font-semibold text-foreground'>Account info</h3>
         <div className='space-y-3 divide-y divide-rule'>
           <div className='flex items-center justify-between'>
-            <span className='text-xs text-ink-4'>Email</span>
-            <span className='text-sm font-medium text-ink'>
+            <span className='text-xs text-foreground-muted'>Email</span>
+            <span className='text-sm font-medium text-foreground'>
               {profile.email}
             </span>
           </div>
           <div className='flex items-center justify-between py-3'>
-            <span className='text-xs text-ink-4'>Role</span>
+            <span className='text-xs text-foreground-muted'>Role</span>
             <Badge
               variant={profile.role === 'ORG_ADMIN' ? 'success' : 'secondary'}
             >
@@ -186,21 +192,21 @@ export function ProfileView() {
             </Badge>
           </div>
           <div className='flex items-center justify-between pt-3'>
-            <span className='text-xs text-ink-4'>Member since</span>
-            <span className='text-sm font-medium text-ink'>
+            <span className='text-xs text-foreground-muted'>Member since</span>
+            <span className='text-sm font-medium text-foreground'>
               {formatTimestamp(profile.createdAt)}
             </span>
           </div>
           <div className='flex items-center justify-between pt-3'>
-            <span className='text-xs text-ink-4'>Organization</span>
-            <span className='text-sm font-medium text-ink'>
+            <span className='text-xs text-foreground-muted'>Organization</span>
+            <span className='text-sm font-medium text-foreground'>
               {profile.organization.name}
             </span>
           </div>
           {profile.userType && (
             <div className='flex items-center justify-between pt-3'>
-              <span className='text-xs text-ink-4'>User type</span>
-              <span className='text-sm font-medium text-ink'>
+              <span className='text-xs text-foreground-muted'>User type</span>
+              <span className='text-sm font-medium text-foreground'>
                 {profile.userType}
               </span>
             </div>

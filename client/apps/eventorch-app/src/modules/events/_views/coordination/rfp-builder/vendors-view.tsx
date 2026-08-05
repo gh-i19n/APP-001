@@ -1,284 +1,439 @@
 "use client";
 
-import { useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { usePlanningDashboardSnapshotByEvent } from "../../../hooks/use-corporate-plan";
-import { useServiceCoordination } from "../../../hooks/use-collaboration";
-import { useInviteProviderMutation } from "../../../hooks/use-providers";
+import { useParams } from "next/navigation";
+import { useMemo, useState } from "react";
 import {
-  useAcceptProposal,
-  useMarkProposalUnderReview,
-  useRejectProposal,
-} from "../../../hooks/use-proposals";
+  useAwardRfpProposalMutation,
+  useCoordinationCommercialWorkspace,
+  useCreateProcurementRfpMutation,
+  useIssueProcurementRfpMutation,
+  useProcurementWorkspace,
+  useRecommendRfpProposalMutation,
+  useRecordRfpProposalMutation,
+  useShortlistRfpVendorMutation,
+  useTransitionPackageEngagementMutation,
+} from "../../../hooks/use-corporate-plan";
+import type {
+  DeliveryPackage,
+  ServiceEngagement,
+} from "../../../types/coordination-commercial";
+import type { RfpCandidate } from "../../../types/procurement";
 import { DesignShell } from "../../dashboards/shared/design-shell";
-import { ServicePicker } from "./service-picker";
-import { ProposalCard } from "./proposal-card";
-import { InviteVendorDialog } from "./create-proposal-dialog";
+import { CreateRfpDialog } from "./create-rfp-dialog";
+import { RecordRfpProposalDialog } from "./record-rfp-proposal-dialog";
+import { ShortlistRfpVendorDialog } from "./shortlist-rfp-vendor-dialog";
 
-function formatDate(value: string | null): string | null {
-  if (!value) return null;
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+interface ServiceNeed {
+  readonly deliveryPackage: DeliveryPackage;
+  readonly engagement: ServiceEngagement;
 }
 
+/** Translates RFP states into familiar procurement language. */
+function rfpStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    DRAFT: "RFP being prepared",
+    ISSUED: "Waiting for proposals",
+    RESPONSES_RECEIVED: "Proposals received",
+    EVALUATION: "Proposals under evaluation",
+    RECOMMENDED: "Recommendation ready",
+    AWARDED: "Vendor awarded",
+    CLOSED: "Procurement complete",
+    CANCELLED: "RFP cancelled",
+  };
+  return labels[status] ?? "Procurement status unavailable";
+}
+
+/** Flattens package service needs for the procurement selection rail. */
+function packageServiceNeeds(
+  packages: readonly DeliveryPackage[],
+): readonly ServiceNeed[] {
+  return packages.flatMap((deliveryPackage) =>
+    deliveryPackage.serviceEngagements.map((engagement) => ({
+      deliveryPackage,
+      engagement,
+    })),
+  );
+}
+
+/** Runs the new package-centred RFP process without reading legacy services. */
 export function VendorsView() {
   const params = useParams<{ readonly eventId?: string }>();
-  const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-  const initialServiceId = searchParams.get("serviceId");
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
-    initialServiceId,
+  const commercial = useCoordinationCommercialWorkspace(eventId);
+  const procurement = useProcurementWorkspace(eventId);
+  const createRfp = useCreateProcurementRfpMutation(eventId);
+  const shortlistVendor = useShortlistRfpVendorMutation(eventId);
+  const issueRfp = useIssueProcurementRfpMutation(eventId);
+  const recordProposal = useRecordRfpProposalMutation(eventId);
+  const recommendProposal = useRecommendRfpProposalMutation(eventId);
+  const awardProposal = useAwardRfpProposalMutation(eventId);
+  const transitionEngagement = useTransitionPackageEngagementMutation(eventId);
+  const needs = packageServiceNeeds(commercial.data?.packages ?? []);
+  const [selectedNeedId, setSelectedNeedId] = useState<string | null>(null);
+  const [createRfpOpen, setCreateRfpOpen] = useState(false);
+  const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [proposalCandidate, setProposalCandidate] =
+    useState<RfpCandidate | null>(null);
+  const selectedNeed =
+    needs.find((item) => item.engagement.id === selectedNeedId) ?? needs[0] ?? null;
+  const selectedRfp = procurement.data?.rfps.find(
+    (item) => item.serviceEngagementId === selectedNeed?.engagement.id,
   );
-  const [dialogOpen, setDialogOpen] = useState(false);
-
-  const { data: snapshot, isLoading: snapshotLoading } =
-    usePlanningDashboardSnapshotByEvent(eventId);
-  const { data: workspace, isLoading: workspaceLoading } =
-    useServiceCoordination(eventId, selectedServiceId ?? undefined);
-
-  const markUnderReview = useMarkProposalUnderReview(eventId);
-  const acceptProposal = useAcceptProposal(eventId);
-  const rejectProposal = useRejectProposal(eventId);
-  const inviteProvider = useInviteProviderMutation(
-    eventId,
-    selectedServiceId ?? undefined,
+  const candidateById = useMemo(
+    () =>
+      new Map(
+        (selectedRfp?.candidates ?? []).map((candidate) => [
+          candidate.id,
+          candidate,
+        ]),
+      ),
+    [selectedRfp?.candidates],
   );
-
-  const services = snapshot?.serviceGraph.nodes ?? [];
-  const selectedService =
-    services.find((service) => service.id === selectedServiceId) ?? null;
-
-  const isTransitioning =
-    markUnderReview.isPending ||
-    acceptProposal.isPending ||
-    rejectProposal.isPending ||
-    inviteProvider.isPending;
+  const loading = commercial.isLoading || procurement.isLoading;
 
   return (
     <DesignShell active="coordination">
       <section className="flex w-full flex-col">
-        <div className="border-b border-rule px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-          <h1 className="font-serif text-xl font-semibold text-ink">
+        <div className="border-b border-border px-4 pb-4 pt-6 sm:px-6 lg:px-8">
+          <h1 className="font-sans text-xl font-semibold text-foreground">
             Vendor sourcing
           </h1>
-          <p className="mt-1 text-sm text-ink-4">
-            Invite vendors into the standalone vendor portal, track responses,
-            and compare submitted quotes for each service.
+          <p className="mt-1 text-sm text-foreground-muted">
+            Prepare RFPs from package service needs, shortlist vendors, compare
+            proposals, and record the award decision.
           </p>
         </div>
 
         <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-4">
-          <div className="overflow-y-auto lg:col-span-1">
-            <div className="sticky top-0 z-10 border-b border-rule bg-paper px-3 py-2">
-              <span className="text-xs font-semibold uppercase tracking-widest text-ink-5">
-                Services
+          <aside className="overflow-y-auto lg:col-span-1">
+            <div className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-2">
+              <span className="text-xs font-semibold text-foreground-muted">
+                Services requiring vendors
               </span>
             </div>
-            <ServicePicker
-              isLoading={snapshotLoading}
-              selectedId={selectedServiceId}
-              services={services}
-              onSelect={setSelectedServiceId}
-            />
-          </div>
+            {loading ? (
+              <div className="space-y-2 p-2">
+                <Skeleton className="h-16 rounded-lg" />
+                <Skeleton className="h-16 rounded-lg" />
+              </div>
+            ) : needs.length === 0 ? (
+              <p className="px-4 py-8 text-sm leading-relaxed text-foreground-muted">
+                No package has an external service need yet. Define provider
+                work in a delivery package before starting procurement.
+              </p>
+            ) : (
+              <div className="space-y-1 p-1">
+                {needs.map(({ deliveryPackage, engagement }) => {
+                  const active =
+                    engagement.id === selectedNeed?.engagement.id;
+                  const rfp = procurement.data?.rfps.find(
+                    (item) => item.serviceEngagementId === engagement.id,
+                  );
+                  return (
+                    <MainButton
+                      className={cn("h-auto w-full !flex-col !items-start !justify-start rounded-lg px-3 py-3 text-left shadow-none transition-colors", active
+                          ? "bg-foreground text-surface hover:bg-foreground"
+                          : "bg-transparent text-foreground hover:bg-surface")}
+                      key={engagement.id}
+                      variant="ghost"
+                      onClick={() => setSelectedNeedId(engagement.id)}
+                    >
+                      <span className="block text-sm font-medium">
+                        {engagement.name}
+                      </span>
+                      <span
+                        className={cn("mt-1 block text-xs", active ? "text-surface/70" : "text-foreground-muted")}
+                      >
+                        {deliveryPackage.name} ·{" "}
+                        {rfp ? rfpStatusLabel(rfp.status) : "No RFP prepared"}
+                      </span>
+                    </MainButton>
+                  );
+                })}
+              </div>
+            )}
+          </aside>
 
-          <div className="min-w-0 overflow-y-auto px-4 py-4 sm:px-6 lg:col-span-3">
-            {!selectedServiceId || !selectedService ? (
-              <div className="flex h-40 flex-col items-center justify-center gap-2 text-center">
-                <Icon className="text-ink-5" name="ArrowLeft" size={20} />
-                <p className="text-sm text-ink-4">
-                  Select a service to manage vendor sourcing.
+          <main className="min-w-0 overflow-y-auto px-4 py-5 sm:px-6 lg:col-span-3">
+            {!selectedNeed ? (
+              <EmptyState
+                icon={<Icon name="FileText" size={20} />}
+                title="No service selected"
+                description="Choose a package service need to prepare its RFP."
+              />
+            ) : !selectedRfp ? (
+              <div className="max-w-2xl">
+                <p className="text-xs font-medium text-primary">
+                  {selectedNeed.deliveryPackage.name}
                 </p>
+                <h2 className="mt-1 text-2xl font-semibold text-foreground">
+                  {selectedNeed.engagement.name}
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
+                  {selectedNeed.engagement.brief}
+                </p>
+                <div className="mt-6 rounded-lg border border-border bg-surface p-4">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Start with the service brief
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
+                    Prepare the requested scope, proposal deadline, and
+                    evaluation criteria. Vendors are shortlisted only after the
+                    RFP has been reviewed.
+                  </p>
+                  <MainButton
+                    className="mt-4"
+                    onClick={() => setCreateRfpOpen(true)}
+                  >
+                    Prepare RFP
+                  </MainButton>
+                </div>
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">
-                        {selectedService.label}
-                      </span>
-                      <Badge className="text-xs" variant="secondary">
-                        {selectedService.category}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-ink-4">
-                      Invite candidate vendors first. Quotes only appear after
-                      vendors submit them through the vendor portal.
+                    <Badge variant="outline">
+                      {rfpStatusLabel(selectedRfp.status)}
+                    </Badge>
+                    <h2 className="mt-2 text-2xl font-semibold text-foreground">
+                      {selectedRfp.title}
+                    </h2>
+                    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-foreground-muted">
+                      {selectedRfp.scope}
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => setDialogOpen(true)}
-                  >
-                    <Icon name="Send" size={12} className="mr-1.5" />
-                    Invite vendor
-                  </Button>
+                  {selectedRfp.status === "DRAFT" ? (
+                    <div className="flex gap-2">
+                      <MainButton
+                        variant="outline"
+                        onClick={() => setShortlistOpen(true)}
+                      >
+                        Shortlist vendors
+                      </MainButton>
+                      <MainButton
+                        isDisabled={
+                          issueRfp.isPending ||
+                          selectedRfp.candidates.length === 0
+                        }
+                        isLoading={issueRfp.isPending}
+                        onClick={() => issueRfp.mutate(selectedRfp.id)}
+                      >
+                        Issue RFP
+                      </MainButton>
+                    </div>
+                  ) : selectedRfp.status === "AWARDED" &&
+                    selectedNeed.engagement.lifecycleStatus === "AWARDED" ? (
+                    <MainButton
+                      isDisabled={transitionEngagement.isPending}
+                      isLoading={transitionEngagement.isPending}
+                      onClick={() =>
+                        transitionEngagement.mutate({
+                          packageId: selectedNeed.deliveryPackage.id,
+                          engagementId: selectedNeed.engagement.id,
+                          status: "CONTRACTED",
+                        })
+                      }
+                    >
+                      Confirm contract signed
+                    </MainButton>
+                  ) : null}
                 </div>
 
-                {workspaceLoading ? (
-                  <div className="space-y-3">
-                    <Skeleton className="h-28 rounded-xl" />
-                    <Skeleton className="h-28 rounded-xl" />
+                <section>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Vendor shortlist
+                    </h3>
+                    <span className="text-xs text-foreground-muted">
+                      {selectedRfp.candidates.length}
+                    </span>
                   </div>
-                ) : (
-                  <>
-                    <section className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-ink">
-                          Outstanding invitations
-                        </h2>
-                        <span className="text-xs text-ink-5">
-                          {workspace?.invitations.length ?? 0}
-                        </span>
-                      </div>
-                      {!workspace || workspace.invitations.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-rule py-10 text-center">
-                          <p className="text-sm text-ink-4">
-                            No vendor invitations have been sent for this
-                            service yet.
+                  <div className="mt-3 space-y-2">
+                    {selectedRfp.candidates.map((candidate) => (
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
+                        key={candidate.id}
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-foreground">
+                            {candidate.providerName}
+                          </p>
+                          <p className="mt-1 text-xs text-foreground-muted">
+                            {candidate.status === "SHORTLISTED"
+                              ? "Ready to receive the RFP"
+                              : candidate.status === "INVITED"
+                                ? "RFP issued, waiting for response"
+                                : candidate.status === "RESPONDED"
+                                  ? "Proposal received"
+                                  : "Declined to participate"}
                           </p>
                         </div>
-                      ) : (
-                        <div className="space-y-3">
-                          {workspace.invitations.map((invitation) => (
-                            <div
-                              key={invitation.id}
-                              className="rounded-xl border border-rule bg-paper p-4"
-                            >
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                  <p className="text-sm font-medium text-ink">
-                                    {invitation.providerName}
-                                  </p>
-                                  <p className="mt-1 text-xs text-ink-5">
-                                    {invitation.phoneSnapshot}
-                                  </p>
-                                </div>
-                                <Badge
-                                  className="text-xs"
-                                  variant={
-                                    invitation.status === "PENDING"
-                                      ? "warning"
-                                      : invitation.status === "ACCEPTED"
-                                        ? "success"
-                                        : "outline"
-                                  }
-                                >
-                                  {invitation.status === "PENDING"
-                                    ? "Awaiting portal response"
-                                    : invitation.status === "ACCEPTED"
-                                      ? "Quote received"
-                                      : invitation.status}
-                                </Badge>
-                              </div>
-                              <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-5">
-                                <span>
-                                  Sent {formatDate(invitation.sentAt)}
-                                </span>
-                                {invitation.respondedAt ? (
-                                  <span>
-                                    Responded{" "}
-                                    {formatDate(invitation.respondedAt)}
-                                  </span>
-                                ) : null}
-                                <span>
-                                  Expires {formatDate(invitation.expiresAt)}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </section>
+                        {candidate.status === "INVITED" ? (
+                          <MainButton
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setProposalCandidate(candidate)}
+                          >
+                            Record proposal
+                          </MainButton>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </section>
 
-                    <section className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-ink">
-                          Submitted quotes
-                        </h2>
-                        <span className="text-xs text-ink-5">
-                          {workspace?.proposals.length ?? 0}
-                        </span>
-                      </div>
-                      {!workspace || workspace.proposals.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-rule py-10 text-center">
-                          <p className="text-sm text-ink-4">
-                            No vendor quotes have been submitted yet.
+                <section>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Proposal comparison
+                    </h3>
+                    <span className="text-xs text-foreground-muted">
+                      {selectedRfp.proposals.length}
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-3">
+                    {selectedRfp.proposals.map((proposal) => {
+                      const vendor = candidateById.get(proposal.candidateId);
+                      return (
+                        <div
+                          className="rounded-lg border border-border p-4"
+                          key={proposal.id}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                {vendor?.providerName ?? "Vendor proposal"}
+                              </p>
+                              <p className="mt-1 text-lg font-semibold text-foreground">
+                                {proposal.currency}{" "}
+                                {proposal.proposedAmount.toLocaleString()}
+                              </p>
+                            </div>
+                            <Badge variant="outline">
+                              {proposal.status === "RECEIVED"
+                                ? "Ready for evaluation"
+                                : proposal.status === "RECOMMENDED"
+                                  ? "Recommended"
+                                  : proposal.status === "AWARDED"
+                                    ? "Vendor selected"
+                                    : proposal.status === "UNDER_REVIEW"
+                                      ? "Under review"
+                                      : "Not selected"}
+                            </Badge>
+                          </div>
+                          <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
+                            {proposal.deliverySummary}
                           </p>
+                          <div className="mt-4 flex justify-end gap-2">
+                            {proposal.status !== "RECOMMENDED" &&
+                            proposal.status !== "AWARDED" ? (
+                              <MainButton
+                                isDisabled={recommendProposal.isPending}
+                                isLoading={recommendProposal.isPending}
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  recommendProposal.mutate({
+                                    rfpId: selectedRfp.id,
+                                    proposalId: proposal.id,
+                                  })
+                                }
+                              >
+                                Recommend vendor
+                              </MainButton>
+                            ) : null}
+                            {proposal.status === "RECOMMENDED" ? (
+                              <MainButton
+                                isDisabled={awardProposal.isPending}
+                                isLoading={awardProposal.isPending}
+                                size="sm"
+                                onClick={() =>
+                                  awardProposal.mutate({
+                                    rfpId: selectedRfp.id,
+                                    proposalId: proposal.id,
+                                  })
+                                }
+                              >
+                                Award vendor
+                              </MainButton>
+                            ) : null}
+                          </div>
                         </div>
-                      ) : (
-                        <div className="space-y-3">
-                          {workspace.proposals.map((proposal) => (
-                            <ProposalCard
-                              key={proposal.id}
-                              isPending={isTransitioning}
-                              proposal={proposal}
-                              providerName={proposal.providerName}
-                              serviceId={selectedServiceId}
-                              onAccept={(serviceId, proposalId, notes) =>
-                                acceptProposal.mutate({
-                                  serviceId,
-                                  proposalId,
-                                  payload: { notes },
-                                })
-                              }
-                              onMarkUnderReview={(serviceId, proposalId) =>
-                                markUnderReview.mutate({
-                                  serviceId,
-                                  proposalId,
-                                })
-                              }
-                              onReject={(serviceId, proposalId, notes) =>
-                                rejectProposal.mutate({
-                                  serviceId,
-                                  proposalId,
-                                  payload: { notes },
-                                })
-                              }
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  </>
-                )}
+                      );
+                    })}
+                  </div>
+                </section>
               </div>
             )}
-          </div>
+          </main>
         </div>
 
-        <InviteVendorDialog
-          isPending={inviteProvider.isPending}
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-          onInvite={(provider) => {
-            if (!selectedServiceId || !selectedService) return;
-            inviteProvider.mutate(
-              {
-                serviceRequirementId: selectedServiceId,
-                providerId: provider.id,
-                providerName: provider.name,
-                providerPhone: provider.contactPhone ?? "",
-                serviceName: selectedService.label,
-                eventName: "Event",
-                eventDate: null,
-              },
-              {
-                onSuccess: () => setDialogOpen(false),
-              },
-            );
-          }}
-        />
+        {selectedNeed ? (
+          <CreateRfpDialog
+            isPending={createRfp.isPending}
+            open={createRfpOpen}
+            serviceBrief={selectedNeed.engagement.brief}
+            serviceName={selectedNeed.engagement.name}
+            onOpenChange={setCreateRfpOpen}
+            onSubmit={(input) =>
+              createRfp.mutate(
+                {
+                  packageId: selectedNeed.deliveryPackage.id,
+                  engagementId: selectedNeed.engagement.id,
+                  ...input,
+                },
+                { onSuccess: () => setCreateRfpOpen(false) },
+              )
+            }
+          />
+        ) : null}
+
+        {selectedRfp ? (
+          <ShortlistRfpVendorDialog
+            isPending={shortlistVendor.isPending}
+            open={shortlistOpen}
+            shortlistedProviderIds={selectedRfp.candidates.map(
+              (candidate) => candidate.providerId,
+            )}
+            onOpenChange={setShortlistOpen}
+            onShortlist={(providerId) =>
+              shortlistVendor.mutate({
+                rfpId: selectedRfp.id,
+                providerId,
+              })
+            }
+          />
+        ) : null}
+
+        {selectedRfp && proposalCandidate ? (
+          <RecordRfpProposalDialog
+            isPending={recordProposal.isPending}
+            open
+            vendorName={proposalCandidate.providerName}
+            onOpenChange={(next) => {
+              if (!next) setProposalCandidate(null);
+            }}
+            onSubmit={(input) =>
+              recordProposal.mutate(
+                {
+                  rfpId: selectedRfp.id,
+                  candidateId: proposalCandidate.id,
+                  ...input,
+                },
+                { onSuccess: () => setProposalCandidate(null) },
+              )
+            }
+          />
+        ) : null}
       </section>
     </DesignShell>
   );

@@ -17,7 +17,7 @@ export function PasswordValidation({ password }: PasswordValidationProps) {
     },
     {
       met: /[A-Z]/.test(password),
-      label: 'Password should contain at least one uppercase letter',
+      label: 'Password should contain at least one letter',
     },
     {
       met: /\d/.test(password),
@@ -38,7 +38,7 @@ export function PasswordValidation({ password }: PasswordValidationProps) {
             disabled
             className="rounded-full pointer-events-none"
           />
-          <span className="text-muted-foreground text-xs">{rule.label}</span>
+          <span className="text-foreground-muted text-xs">{rule.label}</span>
         </div>
       ))}
     </div>

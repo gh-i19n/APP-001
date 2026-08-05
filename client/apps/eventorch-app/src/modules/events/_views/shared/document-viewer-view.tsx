@@ -69,7 +69,7 @@ export function DocumentViewerView() {
     <DesignShell active="documents">
       <section className="mx-auto w-full max-w-5xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
         <Link
-          className="inline-flex items-center gap-1 text-xs font-medium text-ink-4 hover:text-ink"
+          className="inline-flex items-center gap-1 text-xs font-medium text-foreground-muted hover:text-foreground"
           href={eventId ? `/events/${eventId}/documents` : "/events"}
         >
           <Icon name="ChevronLeft" size={12} />
@@ -85,10 +85,10 @@ export function DocumentViewerView() {
           <>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="m-0 font-serif text-2xl font-semibold text-ink">
+                <h1 className="m-0 font-sans text-2xl font-semibold text-foreground">
                   {doc.filename}
                 </h1>
-                <p className="mt-1 text-xs text-ink-4">
+                <p className="mt-1 text-xs text-foreground-muted">
                   {formatSize(doc.sizeBytes)} ·{" "}
                   {new Intl.DateTimeFormat(undefined, {
                     dateStyle: "medium",
@@ -107,7 +107,7 @@ export function DocumentViewerView() {
               </Button>
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-rule bg-eo-card">
+            <div className="mt-6 overflow-hidden rounded-xl border border-border bg-surface">
               {isPdf && objectUrl ? (
                 <iframe
                   className="h-[75vh] w-full"
@@ -116,8 +116,8 @@ export function DocumentViewerView() {
                 />
               ) : hasTextPreview ? (
                 <div>
-                  <div className="border-b border-rule bg-paper-2 px-6 py-3">
-                    <p className="m-0 text-xs text-ink-5">
+                  <div className="border-b border-border bg-surface-subtle px-6 py-3">
+                    <p className="m-0 text-xs text-foreground-muted">
                       Extracted content — text only, original layout not
                       preserved.
                     </p>
@@ -126,7 +126,7 @@ export function DocumentViewerView() {
                     <div className="mx-auto max-w-2xl space-y-4">
                       {paragraphs.map((paragraph, index) => (
                         <p
-                          className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-ink-2"
+                          className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground"
                           key={index}
                         >
                           {paragraph}
@@ -137,8 +137,8 @@ export function DocumentViewerView() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 p-16 text-center">
-                  <Icon className="text-ink-4" name="FileText" size={32} />
-                  <p className="m-0 text-sm text-ink-4">
+                  <Icon className="text-foreground-muted" name="FileText" size={32} />
+                  <p className="m-0 text-sm text-foreground-muted">
                     This file type can&apos;t be previewed in the browser.
                     Download it to view the original document.
                   </p>

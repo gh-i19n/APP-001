@@ -43,7 +43,19 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--no-sandbox", "--disable-gpu"],
 });
-const context = await browser.newContext();
+// VIEWPORT=<width>x<height> to check layouts that only break at a given size
+// (wide monitors expose column-stretch problems a 1280px default hides).
+const viewportEnvironment = process.env.VIEWPORT;
+const context = await browser.newContext(
+  viewportEnvironment
+    ? {
+        viewport: {
+          width: Number(viewportEnvironment.split("x")[0]),
+          height: Number(viewportEnvironment.split("x")[1] ?? 900),
+        },
+      }
+    : {},
+);
 const page = await context.newPage();
 
 let consoleBuffer = [];

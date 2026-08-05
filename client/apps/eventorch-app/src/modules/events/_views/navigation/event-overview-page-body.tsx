@@ -1,57 +1,88 @@
 'use client'
 
-import { Button } from '@eventorch/ui/components/button'
-import Link from 'next/link'
-import type { EventStatus } from '../../types/orchestration'
+import { MainButton } from '@eventorch/ui/lib/button/index'
+import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { PageHeader } from '@eventorch/ui/components/page-header'
+import { PanelHeader } from '@eventorch/ui/components/panel-header'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
+import { cn } from '@eventorch/ui/lib/utils'
+import { EventActionGuard } from '../../components/event-permission-guard'
+import { stageEntryHref, type EventStageSlug } from '../../lib/event-navigation'
 import type {
   EventorchData,
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
 
 interface EventOverviewPageBodyProps {
+  readonly eventId?: string
   readonly data: EventorchData
-  readonly eventStatus: EventStatus | null
+  readonly currentStage: EventStageSlug
+  readonly conceptHandover: {
+    readonly coveragePercent: number
+    readonly blockerCount: number
+    readonly complete: boolean
+  }
   readonly blockingReadinessCheck: PlanningReadinessCheck | undefined
   readonly showInviteQueueItem: boolean
   readonly onEditEvent: () => void
   readonly onInviteTeam: () => void
 }
 
-const statusLabel: Record<EventStatus, string> = {
-  PLANNING: 'Planning',
-  COORDINATION: 'Coordination',
-  EXECUTION: 'Execution',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-}
-
 /**
- * Content region for the single-event Overview page — mirrors the Eventorch
- * design project's templates/overview.html 1:1 (id-strip, fact-strip, single
- * ranked attention queue, two-col mini cards). The mockup's stepper-row is
- * intentionally not duplicated here — DesignShell's header already renders
- * the lifecycle stepper for every event page.
+ * Presents the event as a compact operational briefing: identity first, one
+ * next decision, handover confidence, essential facts, and accountable people.
+ * Each surfaced panel has a distinct event-planning purpose, so the page gains
+ * modern depth without becoming a grid of interchangeable dashboard widgets.
  */
 export function EventOverviewPageBody({
+  eventId,
   data,
-  eventStatus,
+  currentStage,
+  conceptHandover,
   blockingReadinessCheck,
   showInviteQueueItem,
   onEditEvent,
   onInviteTeam,
 }: EventOverviewPageBodyProps) {
   const event = data.event
+  const currentStageLabel =
+    currentStage.charAt(0).toUpperCase() + currentStage.slice(1)
+  const currentWorkspaceHref = eventId
+    ? (stageEntryHref(currentStage, eventId) ?? `/events/${eventId}/overview`)
+    : '/events'
+  const primaryAction = blockingReadinessCheck
+    ? {
+        title: blockingReadinessCheck.label,
+        description: blockingReadinessCheck.detail,
+        label: 'Resolve this next',
+        href: blockingReadinessCheck.route ?? currentWorkspaceHref,
+      }
+    : {
+        title: `Continue in ${currentStageLabel}`,
+        description:
+          'Return to the current workflow and pick up the next planning decision.',
+        label: `Open ${currentStageLabel}`,
+        href: currentWorkspaceHref,
+      }
 
-  const facts: { label: string; value: string; unset: boolean }[] = [
+  const eventFacts: {
+    label: string
+    value: string
+    missing: boolean
+    icon: AnyIconName
+  }[] = [
     {
       label: 'Event date',
       value: event.dates ?? 'Not confirmed',
-      unset: !event.dates,
+      missing: !event.dates,
+      icon: 'Calendar',
     },
     {
       label: 'Venue',
       value: event.venue ?? 'Not confirmed',
-      unset: !event.venue,
+      missing: !event.venue,
+      icon: 'MapPin',
     },
     {
       label: 'Audience',
@@ -59,169 +90,268 @@ export function EventOverviewPageBody({
         event.attendees === null
           ? 'Not confirmed'
           : `${event.attendees.toLocaleString()} on-site`,
-      unset: event.attendees === null,
+      missing: event.attendees === null,
+      icon: 'People',
     },
     {
-      label: 'Budget',
+      label: 'Planning budget',
       value: event.budgetLabel ?? 'Not confirmed',
-      unset: !event.budgetLabel,
+      missing: !event.budgetLabel,
+      icon: 'Wallet',
+    },
+  ]
+
+  const ownershipFacts: {
+    label: string
+    value: string
+    missing: boolean
+    icon: AnyIconName
+  }[] = [
+    {
+      label: 'Client',
+      value: event.corporateClient ?? 'Not captured',
+      missing: !event.corporateClient,
+      icon: 'Building2',
     },
     {
       label: 'Lead planner',
       value: event.leadPlannerName ?? 'Not assigned',
-      unset: !event.leadPlannerName,
+      missing: !event.leadPlannerName,
+      icon: 'Profile',
+    },
+    {
+      label: 'Created by',
+      value: event.createdByName ?? 'Not captured',
+      missing: !event.createdByName,
+      icon: 'User',
     },
   ]
 
-  const queueItems: {
-    key: string
-    title: string
-    description: string
-    actionLabel: string
-    actionHref?: string
-    onAction?: () => void
-    variant: 'primary' | 'secondary'
-  }[] = []
-
-  if (blockingReadinessCheck) {
-    queueItems.push({
-      key: 'readiness',
-      title: blockingReadinessCheck.label,
-      description: blockingReadinessCheck.detail,
-      actionLabel: 'Review',
-      actionHref: blockingReadinessCheck.route ?? undefined,
-      variant: 'primary',
-    })
-  }
-
-  if (showInviteQueueItem) {
-    queueItems.push({
-      key: 'invite',
-      title: 'Invite your team',
-      description: 'Nobody else has access to this event yet.',
-      actionLabel: 'Invite',
-      onAction: onInviteTeam,
-      variant: queueItems.length === 0 ? 'primary' : 'secondary',
-    })
-  }
-
   return (
-    <div className='mx-auto max-w-7xl px-8 py-10'>
-      {/* id-strip */}
-      <div className='mb-6 flex flex-wrap items-start justify-between gap-6'>
-        <div>
-          <div className='mb-1.5 flex items-center gap-2.5'>
-            <span className='text-xs font-medium uppercase tracking-widest text-ink-4'>
-              {event.classification}
-            </span>
-            <span className='inline-flex items-center gap-1.5 rounded-full bg-info-tint px-2.5 py-0.75 text-xs font-medium text-info'>
-              ● {eventStatus ? statusLabel[eventStatus] : 'Planning'}
-            </span>
-          </div>
-          <h1 className='font-serif text-4xl font-normal tracking-tight text-ink'>
-            {event.name}
-          </h1>
-          <div className='mt-1 text-sm text-muted-foreground'>
-            {[
-              event.attendees !== null
-                ? `${event.attendees.toLocaleString()} guests`
-                : null,
-              event.venue ?? 'Venue not yet confirmed',
-              event.dates ?? 'Dates not yet confirmed',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        </div>
-        <Button onClick={onEditEvent} type='button' variant='outline'>
-          Edit event details
-        </Button>
-      </div>
-
-      {/* fact-strip */}
-      <div className='mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:grid-cols-5'>
-        {facts.map((fact) => (
-          <div className='bg-card p-4' key={fact.label}>
-            <div className='mb-1 text-xs uppercase tracking-wide text-muted-foreground'>
-              {fact.label}
-            </div>
-            <div
-              className={
-                fact.unset
-                  ? 'text-sm font-normal text-warn'
-                  : 'text-lg font-medium text-foreground'
-              }
+    <div
+      className={cn(
+        'mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10',
+      )}
+    >
+      {/*
+        The overview is a working surface, not the marquee portfolio landing,
+        so the shared PageHeader is used WITHOUT `display`: the event name is
+        set in Inter Tight sans at the header's standard scale, and hierarchy
+        comes from weight + colour rather than an oversized title. The eyebrow
+        carries the event's classification and current lifecycle stage, and the
+        permission-gated Edit control sits in the header's `actions` slot.
+      */}
+      <PageHeader
+        display
+        eyebrow={`${event.classification} · ${currentStageLabel}`}
+        title={event.name}
+        description={
+          event.description ??
+          'Add a concise event description so the planning team shares the same purpose and context.'
+        }
+        actions={
+          <EventActionGuard
+            action='EDIT_CONCEPT'
+            eventId={eventId}
+            fallback={null}
+          >
+            <MainButton
+              icon={<Icon name='Pencil' size={14} />}
+              isLeftIconVisible
+              onClick={onEditEvent}
+              size='sm'
+              type='button'
+              variant='ghost'
             >
-              {fact.value}
-            </div>
-          </div>
-        ))}
-      </div>
+              Edit event
+            </MainButton>
+          </EventActionGuard>
+        }
+      />
 
-      {/* queue */}
-      {queueItems.length > 0 ? (
-        <div className='mb-7 overflow-hidden rounded-lg border border-border'>
-          <div className='border-b border-border bg-muted px-4.5 py-3.5 text-sm font-medium'>
-            Next reasonable step to consider
+      <section
+        aria-labelledby='overview-next-action'
+        className={cn(
+          'mt-8 grid overflow-hidden rounded-xl bg-surface shadow-xs lg:grid-cols-3',
+        )}
+      >
+        <div className={cn('p-6 sm:p-8 lg:col-span-2')}>
+          <p className={cn('text-xs font-medium text-primary')}>
+            Next planning decision
+          </p>
+          <h2
+            className={cn(
+              'mt-3 max-w-3xl text-2xl font-medium tracking-tight text-foreground',
+            )}
+            id='overview-next-action'
+          >
+            {primaryAction.title}
+          </h2>
+          <p
+            className={cn(
+              'mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light',
+            )}
+          >
+            {primaryAction.description}
+          </p>
+          <div className={cn('mt-6')}>
+            <MainButton href={primaryAction.href} size='sm' variant='primary'>
+              {primaryAction.label}
+              <Icon name='ArrowRight' size={14} />
+            </MainButton>
           </div>
-          {queueItems.map((item, index) => (
+
+          {showInviteQueueItem ? (
             <div
-              className={`flex items-center justify-between gap-4 px-4.5 py-4 ${index > 0 ? 'border-t border-border' : ''}`}
-              key={item.key}
+              className={cn(
+                'mt-6 flex flex-col gap-4 rounded-xl bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between',
+              )}
             >
               <div>
-                <div className='text-sm font-medium'>{item.title}</div>
-                <div className='mt-0.5 text-xs text-muted-foreground'>
-                  {item.description}
+                <h3 className={cn('text-sm font-semibold text-foreground')}>
+                  Bring the planning team into the event
+                </h3>
+                <p className={cn('mt-1 text-sm text-foreground-muted')}>
+                  Nobody else has access yet, so ownership cannot be shared.
+                </p>
+              </div>
+              <MainButton
+                onClick={onInviteTeam}
+                size='sm'
+                type='button'
+                variant='ghost'
+              >
+                Invite team
+              </MainButton>
+            </div>
+          ) : null}
+        </div>
+
+        <aside className={cn('bg-primary-subtle p-6 sm:p-8')}>
+          <div className={cn('flex items-center gap-2 text-primary')}>
+            <Icon name='CheckCircle' size={16} />
+            <p className={cn('text-xs font-semibold')}>Concept handover</p>
+          </div>
+          {/*
+            The handover confidence is this panel's single focal KPI, so it
+            keeps its hero size and semibold weight. NumericText sets only the
+            digits in the mono family with tabular figures (stable widths); the
+            "%" sign is a unit, not a number, so it stays on the sans stack.
+          */}
+          <p
+            className={cn(
+              'mt-5 text-4xl font-semibold tracking-tight text-foreground',
+            )}
+          >
+            <NumericText>{`${conceptHandover.coveragePercent}%`}</NumericText>
+          </p>
+          <p className={cn('mt-1 text-sm font-semibold text-foreground')}>
+            {conceptHandover.complete
+              ? 'Approved and handed over'
+              : 'Not ready for Coordination'}
+          </p>
+          <p
+            className={cn('mt-4 text-sm leading-relaxed text-foreground-muted')}
+          >
+            <NumericText>
+              {conceptHandover.complete
+                ? 'The approved Concept is now the authority for Coordination.'
+                : conceptHandover.blockerCount === 0
+                  ? 'No blocking readiness checks remain.'
+                  : `${conceptHandover.blockerCount} readiness ${
+                      conceptHandover.blockerCount === 1
+                        ? 'blocker remains'
+                        : 'blockers remain'
+                    } before Coordination.`}
+            </NumericText>
+          </p>
+        </aside>
+      </section>
+
+      <section
+        aria-labelledby='overview-event-record'
+        className={cn('mt-5 grid gap-5 lg:grid-cols-3')}
+      >
+        <div
+          className={cn(
+            'rounded-xl bg-surface p-6 shadow-xs sm:p-8 lg:col-span-2',
+          )}
+        >
+          <PanelHeader
+            eyebrow='Planning record'
+            icon={<Icon name='FileCheck' size={17} />}
+            title='Event essentials'
+            titleId='overview-event-record'
+          />
+
+          <dl className={cn('mt-7 grid gap-6 sm:grid-cols-2')}>
+            {eventFacts.map((fact) => (
+              <div
+                className={cn('flex min-w-0 items-start gap-3')}
+                key={fact.label}
+              >
+                <span
+                  className={cn(
+                    'mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-subtle text-foreground-muted',
+                  )}
+                >
+                  <Icon name={fact.icon} size={15} />
+                </span>
+                <div className={cn('min-w-0')}>
+                  <dt
+                    className={cn('text-xs font-normal text-foreground-muted')}
+                  >
+                    {fact.label}
+                  </dt>
+                  <dd
+                    className={cn(
+                      'mt-1 truncate text-sm font-medium text-foreground',
+                      fact.missing && 'text-warning',
+                    )}
+                  >
+                    <NumericText>{fact.value}</NumericText>
+                  </dd>
                 </div>
               </div>
-              <div className='flex shrink-0 items-center gap-3'>
-                <span className='grid size-6 shrink-0 place-items-center rounded-full bg-warn-tint text-xs font-semibold text-warn'>
-                  {index + 1}
-                </span>
-                {item.actionHref ? (
-                  <Button
-                    asChild
-                    size='sm'
-                    variant={item.variant === 'primary' ? 'primary' : 'outline'}
-                  >
-                    <Link href={item.actionHref}>{item.actionLabel}</Link>
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={item.onAction}
-                    size='sm'
-                    type='button'
-                    variant={item.variant === 'primary' ? 'primary' : 'outline'}
-                  >
-                    {item.actionLabel}
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
+            ))}
+          </dl>
         </div>
-      ) : null}
 
-      {/* two-col */}
-      <div className='grid grid-cols-1 gap-5 sm:grid-cols-2'>
-        <div className='rounded-lg border border-border p-5'>
-          <div className='mb-2 text-xs uppercase tracking-wide text-muted-foreground'>
-            Client
-          </div>
-          {event.corporateClient ? (
-            <div className='text-sm'>{event.corporateClient}</div>
-          ) : (
-            <div className='text-sm italic text-ink-5'>Not captured yet</div>
-          )}
-        </div>
-        <div className='rounded-lg border border-border p-5'>
-          <div className='mb-2 text-xs uppercase tracking-wide text-muted-foreground'>
-            Created by
-          </div>
-          <div className='text-sm'>{event.createdByName ?? 'Not captured'}</div>
-        </div>
-      </div>
+        <aside className={cn('rounded-xl bg-surface p-6 shadow-xs sm:p-8')}>
+          <PanelHeader
+            eyebrow='Accountability'
+            icon={<Icon name='People' size={17} />}
+            title='People responsible'
+          />
+
+          <dl className={cn('mt-7 space-y-5')}>
+            {ownershipFacts.map((fact) => (
+              <div className={cn('flex items-start gap-3')} key={fact.label}>
+                <Icon
+                  className={cn('mt-0.5 shrink-0 text-foreground-muted')}
+                  name={fact.icon}
+                  size={15}
+                />
+                <div className={cn('min-w-0')}>
+                  <dt
+                    className={cn('text-xs font-normal text-foreground-muted')}
+                  >
+                    {fact.label}
+                  </dt>
+                  <dd
+                    className={cn(
+                      'mt-1 truncate text-sm font-medium text-foreground',
+                      fact.missing && 'text-warning',
+                    )}
+                  >
+                    <NumericText>{fact.value}</NumericText>
+                  </dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      </section>
     </div>
   )
 }

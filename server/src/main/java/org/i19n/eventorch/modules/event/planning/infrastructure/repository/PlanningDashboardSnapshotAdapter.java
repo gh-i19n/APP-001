@@ -18,7 +18,6 @@ import java.util.UUID;
 public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapshotPort {
 
     private final CorporateEventPlanRepository planRepository;
-    private final WorkstreamRepository workstreamRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final DependencyEdgeRepository dependencyEdgeRepository;
     private final RiskItemRepository riskItemRepository;
@@ -68,7 +67,6 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
             eventId != null
                 ? teamMemberRepository.findByEventIdOrderByCreatedAtAsc(eventId)
                 : List.of(),
-            workstreamRepository.findByPlanIdAndArchivedFalseOrderByPriorityAscNameAsc(planId),
             services,
             dependencyEdgeRepository.findByPlanIdOrderByFromNodeAsc(planId),
             riskItemRepository.findByPlanIdOrderByLikelihoodDescImpactDesc(planId),

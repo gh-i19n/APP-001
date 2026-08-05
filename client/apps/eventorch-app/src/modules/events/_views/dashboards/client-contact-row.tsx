@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useGrantClientPortalAccessMutation,
   useRevokeClientPortalAccessMutation,
@@ -29,13 +31,20 @@ export function ClientContactRow({
   contact,
   eventId,
   portalAccess,
+  canManageTeam,
 }: {
   readonly contact: EventClientContact;
   readonly eventId: string;
   readonly portalAccess: ClientPortalAccess | null;
+  readonly canManageTeam: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  // Both destructive actions confirm before running — removing a contact and
+  // revoking portal access are not recoverable from this screen.
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
   const update = useUpdateClientContactMutation(eventId);
   const remove = useRemoveClientContactMutation(eventId);
   const grantPortalAccess = useGrantClientPortalAccessMutation(eventId);
@@ -66,20 +75,20 @@ export function ClientContactRow({
 
   return (
     <>
-      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper sm:flex-nowrap sm:px-4 sm:py-2.5">
-        <span className="grid place-items-center w-8 h-8 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
+      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:px-4 sm:py-2.5">
+        <span className="grid place-items-center w-8 h-8 rounded-full bg-primary-subtle border border-border text-primary text-xs font-semibold shrink-0">
           {initials}
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-ink truncate">
+          <div className="text-sm font-medium text-foreground truncate">
             {contact.name}
           </div>
           {contact.email ? (
-            <div className="text-xs text-ink-4 truncate">{contact.email}</div>
+            <div className="text-xs text-foreground-muted truncate">{contact.email}</div>
           ) : null}
         </div>
         {contact.role ? (
-          <span className="text-xs text-ink-4 bg-paper-2 border border-rule rounded px-1.5 py-0.5 shrink-0">
+          <span className="text-xs text-foreground-muted bg-surface-subtle border border-border rounded px-1.5 py-0.5 shrink-0">
             {contact.role}
           </span>
         ) : null}
@@ -88,22 +97,35 @@ export function ClientContactRow({
             {portalBadge.label}
           </Badge>
         ) : null}
-        <DropdownMenu>
+        {grantPortalAccess.isPending ? (
+          <span className="text-xs text-foreground-muted">Sending invitation…</span>
+        ) : null}
+        {canManageTeam ? <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label="Contact actions"
-              className="grid h-9 w-9 place-items-center rounded text-ink-4 transition-colors hover:bg-eo-card hover:text-ink sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
-              disabled={grantPortalAccess.isPending}
-              onClick={() => grantPortalAccess.mutate(contact.id)}
+              onClick={() => {
+                setActionsOpen(false);
+                grantPortalAccess.mutate(contact.id, {
+                  onSuccess: () =>
+                    feedback.success(`Portal invitation sent to ${contact.name}`),
+                  onError: (error) =>
+                    feedback.error(
+                      error,
+                      "The portal invitation could not be sent.",
+                    ),
+                });
+              }}
             >
-              {grantPortalAccess.isPending ? "Sending…" : inviteLabel}
+              {inviteLabel}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={createApproval.isPending || sendApproval.isPending}
@@ -114,7 +136,10 @@ export function ClientContactRow({
             {portalAccess ? (
               <DropdownMenuItem
                 disabled={revokePortalAccess.isPending}
-                onClick={() => revokePortalAccess.mutate(portalAccess.id)}
+                onClick={() => {
+                  setActionsOpen(false);
+                  setRevokeOpen(true);
+                }}
               >
                 {revokePortalAccess.isPending
                   ? "Revoking…"
@@ -122,22 +147,25 @@ export function ClientContactRow({
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setEditing(true)}>
+            <DropdownMenuItem onClick={() => { setActionsOpen(false); setEditing(true); }}>
               Edit
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
+              className="text-danger focus:text-danger"
               disabled={remove.isPending}
-              onClick={() => remove.mutate(contact.id)}
+              onClick={() => {
+                setActionsOpen(false);
+                setRemoveOpen(true);
+              }}
             >
               {remove.isPending ? "Removing…" : "Remove"}
             </DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu> : null}
       </div>
 
-      <ClientContactDialog
+      {canManageTeam ? <ClientContactDialog
         open={editing}
         onOpenChange={(open) => {
           if (!open) setEditing(false);
@@ -156,12 +184,71 @@ export function ClientContactRow({
               email: values.email,
               role: values.role,
             },
-            { onSuccess: () => setEditing(false) },
+            {
+              onSuccess: () => {
+                setEditing(false);
+                feedback.success(`${values.name} updated`);
+              },
+              onError: (error) =>
+                feedback.error(error, "The contact could not be updated."),
+            },
           );
         }}
+      /> : null}
+
+      {/*
+        Confirmations for the two irreversible actions. Each closes itself and
+        reports the outcome through the toast channel, so the row does not need
+        to hold an inline error state.
+      */}
+      <ConfirmDialog
+        confirmLabel="Remove contact"
+        description={`${contact.name} will no longer receive approval requests or portal access for this event. This cannot be undone.`}
+        destructive
+        isPending={remove.isPending}
+        pendingLabel="Removing…"
+        onConfirm={() =>
+          remove.mutate(contact.id, {
+            onSuccess: () => {
+              setRemoveOpen(false);
+              feedback.success(`${contact.name} removed`);
+            },
+            onError: (error) => {
+              setRemoveOpen(false);
+              feedback.error(error, "The contact could not be removed.");
+            },
+          })
+        }
+        onOpenChange={setRemoveOpen}
+        open={removeOpen}
+        title="Remove client contact?"
       />
 
-      <ClientGovernanceDialog
+      <ConfirmDialog
+        confirmLabel="Revoke access"
+        description={`${contact.name} will immediately lose access to the client portal for this event. You can invite them again later.`}
+        destructive
+        isPending={revokePortalAccess.isPending}
+        pendingLabel="Revoking…"
+        onConfirm={() => {
+          if (!portalAccess) return;
+          revokePortalAccess.mutate(portalAccess.id, {
+            onSuccess: () => {
+              setRevokeOpen(false);
+              feedback.success(`Portal access revoked for ${contact.name}`);
+            },
+            onError: (error) => {
+              setRevokeOpen(false);
+              feedback.error(error, "Portal access could not be revoked.");
+            },
+          });
+        }}
+        onOpenChange={setRevokeOpen}
+        open={revokeOpen}
+        title="Revoke portal access?"
+      />
+
+      {canManageTeam ? <ClientGovernanceDialog
         open={governanceOpen}
         contactName={contact.name}
         sending={createApproval.isPending || sendApproval.isPending}
@@ -178,6 +265,12 @@ export function ClientContactRow({
             },
             {
               onSuccess: (approval) => {
+                /*
+                 * Two-step chain: the approval record is created, then sent.
+                 * Each step reports its own failure — a send that fails after
+                 * a successful create leaves a real approval saved but not
+                 * delivered, which the planner has to know about.
+                 */
                 sendApproval.mutate(
                   {
                     approvalId: approval.id,
@@ -190,14 +283,29 @@ export function ClientContactRow({
                     },
                   },
                   {
-                    onSuccess: () => setGovernanceOpen(false),
+                    onSuccess: () => {
+                      setGovernanceOpen(false);
+                      feedback.success(
+                        `Governance request sent to ${contact.name}`,
+                      );
+                    },
+                    onError: (error) =>
+                      feedback.error(
+                        error,
+                        "The request was saved but could not be sent. Try sending it again.",
+                      ),
                   },
                 );
               },
+              onError: (error) =>
+                feedback.error(
+                  error,
+                  "The governance request could not be created.",
+                ),
             },
           );
         }}
-      />
+      /> : null}
     </>
   );
 }

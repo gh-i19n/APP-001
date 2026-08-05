@@ -62,8 +62,10 @@ html {
     /*    color: var(--foreground);*/
     /*    letter-spacing: 0;*/
     /*}*/
-    h1,
-    h2 {
+    /* Only h1 uses the display serif. Every other heading level and all body
+       copy stay on the sans stack, so the serif marks the single page title
+       rather than competing with it at three or four levels down the page. */
+    h1 {
         font-family: var(--font-family-serif), serif;
         font-weight: 400;
         /* Fraunces variable axes: opsz high for display sizes (sharpens
@@ -98,8 +100,9 @@ html {
     }
 
     p {
-        color: var(--muted-foreground);
+        color: var(--foreground-muted);
         letter-spacing: 0;
+        @apply leading-relaxed;
     }
 
     /*code,*/

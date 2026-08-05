@@ -69,21 +69,21 @@ export function SuggestionBadge({
     <div
       aria-live="polite"
       className={cn(
-        "inline-flex max-w-full items-start gap-3 rounded-lg border border-rule bg-eo-card px-3.5 py-3 text-ink",
+        "inline-flex max-w-full items-start gap-3 rounded-lg border border-border bg-surface px-3.5 py-3 text-foreground",
         className,
       )}
       {...props}
     >
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-rule bg-accent-tint text-accent-ink">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-primary-subtle text-primary">
         <Icon name="LucideSparkles" size={15} />
       </span>
       <span className="min-w-0">
-        <span className="block text-xs font-medium uppercase tracking-widest text-ink-5">
+        <span className="block text-xs font-medium text-foreground-muted">
           {label}
         </span>
         <span
           className={cn(
-            "mt-1 block text-xs font-medium leading-snug text-ink transition-opacity duration-200",
+            "mt-1 block text-xs font-medium leading-snug text-foreground transition-opacity duration-200",
             visible ? "opacity-100" : "opacity-0",
           )}
           key={activeSuggestion.id ?? activeSuggestion.text}
@@ -93,7 +93,7 @@ export function SuggestionBadge({
         {activeSuggestion.meta ? (
           <span
             className={cn(
-              "mt-1 block truncate text-xs text-ink-4 transition-opacity duration-200",
+              "mt-1 block truncate text-xs text-foreground-muted transition-opacity duration-200",
               visible ? "opacity-100" : "opacity-0",
             )}
           >

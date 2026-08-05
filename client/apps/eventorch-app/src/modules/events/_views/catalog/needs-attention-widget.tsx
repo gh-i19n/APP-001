@@ -1,7 +1,8 @@
 'use client'
 
-import { Badge } from '@eventorch/ui/components/badge'
+import { cn } from '@eventorch/ui/lib/utils'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { EmptyState } from '@eventorch/ui/components/empty-state'
 import Link from 'next/link'
 import { useUnassignedIssuesAcrossOrg } from '../../hooks/use-collaboration'
 import type { OrgPlanningIssueDto } from '../../types/collaboration'
@@ -180,28 +181,24 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 shadow rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:bg-paper-2'
+        className='flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle'
         href={primary.href}
       >
-        <span
-          aria-hidden
-          className={`mt-1.5 size-2 shrink-0 rounded-full ${critical ? 'bg-risk' : 'bg-warn'}`}
-        />
-        <span className='min-w-0 flex-1'>
-          <span className='flex flex-wrap items-center gap-2'>
-            <Badge
-              className='px-2 py-0.5'
-              variant={critical ? 'dangerOutline' : 'warningOutline'}
-            >
-              {event.eventName}
-            </Badge>
-          </span>
-          <span className='mt-1.5 block text-sm font-semibold text-ink'>
+        <div className='min-w-0 flex-1'>
+          <p
+            className={cn(
+              'text-sm flex flex-wrap items-center gap-2',
+              critical ? 'text-danger' : 'text-warning',
+            )}
+          >
+            {event.eventName}
+          </p>
+          <span className='block text-xs text-foreground-muted'>
             {event.signals.map((s) => s.label).join(' · ')}
           </span>
-        </span>
+        </div>
         <Icon
-          className='mt-1 shrink-0 text-ink-5'
+          className='mt-1 shrink-0 text-foreground-muted'
           name='ChevronRight'
           size={14}
         />
@@ -210,6 +207,7 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   )
 }
 
+/** Surfaces portfolio risks as actionable event-level signals, with a calm all-clear state. */
 export function NeedsAttentionWidget({
   items,
 }: {
@@ -220,16 +218,12 @@ export function NeedsAttentionWidget({
 
   if (events.length === 0) {
     return (
-      <div className='rounded-xl border border-rule bg-eo-card p-8 text-center'>
-        <Icon className='mx-auto text-ok' name='Check' size={22} />
-        <p className='m-0 mt-3 text-sm font-semibold text-ink'>
-          Nothing needs attention
-        </p>
-        <p className='m-0 mt-1 text-sm text-ink-4'>
-          No stalled gates, blocked services, unresolved conflicts, or
-          approaching dates with unfinished plans.
-        </p>
-      </div>
+      <EmptyState
+        className='min-h-48 bg-surface p-6 shadow-xs'
+        icon={<Icon className='text-success' name='Check' />}
+        title='Portfolio is on track'
+        description='No stalled gates, blocked services, or unresolved conflicts.'
+      />
     )
   }
 

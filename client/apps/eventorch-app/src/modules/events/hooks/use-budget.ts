@@ -125,6 +125,19 @@ export function useReopenBudget(eventId: string | undefined) {
 }
 
 /**
+ * Whether the approved Concept estimate has anything left to import — lets
+ * the "Import as budget lines" action reflect its actual state (nothing to
+ * do vs. new lines available) instead of staying permanently active.
+ */
+export function usePendingEstimateImport(eventId: string | undefined) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.pendingEstimateImport(eventId ?? ""),
+    (service) => service.pendingImport(eventId!),
+    { enabled: !!eventId },
+  );
+}
+
+/**
  * One-shot, idempotent import of the approved Concept estimate's lines into
  * the Coordination budget (repeat runs only add refs not present yet).
  */

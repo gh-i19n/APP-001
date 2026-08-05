@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { useParams } from "next/navigation";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useState } from "react";
 import {
   useApprovals,
@@ -52,11 +52,9 @@ function statusLabel(status: ApprovalStatus): string {
 function ApprovalActions({
   eventId,
   approval,
-  onError,
 }: {
   readonly eventId: string;
   readonly approval: ApprovalResponse;
-  readonly onError: (message: string) => void;
 }) {
   const send = useSendApprovalMutation(eventId);
   const withdraw = useWithdrawApprovalMutation(eventId);
@@ -70,8 +68,8 @@ function ApprovalActions({
           send.mutate(
             { approvalId: approval.id },
             {
-              onError: (error) =>
-                onError(getApiErrorMessage(error, "Unable to send.")),
+              onSuccess: () => feedback.success("Approval sent"),
+              onError: (error) => feedback.error(error, "Unable to send."),
             },
           )
         }
@@ -89,8 +87,8 @@ function ApprovalActions({
         disabled={pending}
         onClick={() =>
           withdraw.mutate(approval.id, {
-            onError: (error) =>
-              onError(getApiErrorMessage(error, "Unable to withdraw.")),
+            onSuccess: () => feedback.success("Approval withdrawn"),
+            onError: (error) => feedback.error(error, "Unable to withdraw."),
           })
         }
         size="sm"
@@ -114,7 +112,6 @@ export function ApprovalsView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const approvals = useApprovals(eventId);
-  const [error, setError] = useState<string | null>(null);
   const [previewApproval, setPreviewApproval] =
     useState<ApprovalResponse | null>(null);
   const rows = approvals.data ?? [];
@@ -122,35 +119,32 @@ export function ApprovalsView() {
   return (
     <DesignShell active="control">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-ink">
+        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
             Approvals
           </h1>
-          <p className="max-w-2xl text-sm text-ink-4">
+          <p className="max-w-2xl text-sm text-foreground-muted">
             Client-facing decisions across the plan — services, budget,
             proposals, and programme — with one lifecycle.
           </p>
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
-          {error ? (
-            <p className="m-0 mb-3 text-xs text-danger">{error}</p>
-          ) : null}
           {approvals.isLoading ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-6 text-sm text-ink-4">
+            <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Loading approvals…
             </div>
           ) : rows.length === 0 ? (
-            <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
-              <p className="m-0 text-sm font-semibold text-ink">
+            <div className="rounded-xl border border-border bg-surface p-8 text-center">
+              <p className="m-0 text-sm font-semibold text-foreground">
                 No approvals yet
               </p>
-              <p className="m-0 mt-1 text-sm text-ink-4">
+              <p className="m-0 mt-1 text-sm text-foreground-muted">
                 Approvals are created from the surfaces they govern — a service
                 workspace, the budget, or a proposal.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-rule bg-eo-card">
+            <div className="overflow-x-auto rounded-xl border border-border bg-surface">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -166,25 +160,25 @@ export function ApprovalsView() {
                   {rows.map((approval) => (
                     <TableRow key={approval.id}>
                       <TableCell>
-                        <span className="block text-sm font-semibold text-ink">
+                        <span className="block text-sm font-semibold text-foreground">
                           {approval.title}
                         </span>
                         {approval.decisionComment ? (
-                          <span className="mt-0.5 block max-w-md truncate text-xs text-ink-4">
+                          <span className="mt-0.5 block max-w-md truncate text-xs text-foreground-muted">
                             {approval.decisionComment}
                           </span>
                         ) : null}
                       </TableCell>
-                      <TableCell className="text-xs text-ink-3">
+                      <TableCell className="text-xs text-foreground-muted">
                         {SUBJECT_LABELS[approval.subjectType] ??
                           approval.subjectType}
                       </TableCell>
-                      <TableCell className="text-xs text-ink-3">
+                      <TableCell className="text-xs text-foreground-muted">
                         {approval.recipientName ??
                           approval.recipientEmail ??
                           "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-ink-4">
+                      <TableCell className="font-mono text-xs text-foreground-muted">
                         {approval.dueDate ?? "—"}
                       </TableCell>
                       <TableCell>
@@ -211,7 +205,6 @@ export function ApprovalsView() {
                           <ApprovalActions
                             approval={approval}
                             eventId={eventId!}
-                            onError={setError}
                           />
                         </div>
                       </TableCell>

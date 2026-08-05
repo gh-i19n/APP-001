@@ -119,6 +119,7 @@ EVENT LIFECYCLE
    │                              success metrics as sections, not nav items)
    ├── Big Idea                   strategic concept, narrative, pillars
    ├── Open Questions             clarifications + resolution engine
+   ├── Commercial                 client spending authority for Coordination
    └── Concept Approval           the stage gate
 2. Coordination
    ├── Master Plan                workstreams, responsibilities, timeline, dependencies
@@ -150,7 +151,7 @@ Event Settings
 |---|---|---|
 | Overview | `/events/:eventId/overview` | Current stage, attention items, gate readiness, budget exposure, recent activity |
 | My Work | `/events/:eventId/my-work` | Work assigned to the signed-in user, across all stages |
-| Concept | `/events/:eventId/concept/:section` | `brief`, `big-idea`, `open-questions`, `approval` |
+| Concept | `/events/:eventId/concept/:section` | `brief`, `big-idea`, `open-questions`, `commercial`, `approval` |
 | Coordination | `/events/:eventId/coordination/:section` | `master-plan`, `services`, `vendors`, `readiness` |
 | Control | `/events/:eventId/control/:section` | `centre`, `risks`, `approvals` |
 | Culmination | `/events/:eventId/culmination/:section` | `run-of-show` |

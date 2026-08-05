@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
   Select,
@@ -122,8 +122,8 @@ export function ClientContactPicker({
             </SelectContent>
           </Select>
         </div>
-        <Button
-          disabled={!name.trim() || !email.trim()}
+        <MainButton
+          isDisabled={!name.trim() || !email.trim()}
           onClick={addContact}
           size="sm"
           type="button"
@@ -132,7 +132,7 @@ export function ClientContactPicker({
         >
           <Icon name="Plus" size={14} />
           Add contact
-        </Button>
+        </MainButton>
       </div>
 
       {error ? <p className="text-xs text-danger m-0">{error}</p> : null}
@@ -141,23 +141,25 @@ export function ClientContactPicker({
         <div className="flex flex-wrap gap-1.5">
           {value.map((contact, index) => (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-eo-card px-2.5 py-1 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs"
               key={contact.email}
             >
-              <span className="font-medium text-ink">{contact.name}</span>
-              <span className="text-ink-4 text-xs">{contact.role}</span>
-              <button
-                className="ml-0.5 grid size-4 place-items-center rounded-full text-ink-4 hover:bg-rule hover:text-ink transition-colors"
+              <span className="font-medium text-foreground">{contact.name}</span>
+              <span className="text-foreground-muted text-xs">{contact.role}</span>
+              <MainButton
+                ariaLabel={`Remove ${contact.name}`}
+                className="ml-0.5 size-4 rounded-full p-0 text-foreground-muted shadow-none hover:bg-border hover:text-foreground"
+                icon={<Icon name="CloseCircle" size={10} />}
+                isIconOnly
                 onClick={() => removeContact(index)}
                 type="button"
-              >
-                <Icon name="CloseCircle" size={10} />
-              </button>
+                variant="ghost"
+              />
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-ink-4 text-xs">No client contacts added yet.</p>
+        <p className="text-foreground-muted text-xs">No client contacts added yet.</p>
       )}
     </div>
   );

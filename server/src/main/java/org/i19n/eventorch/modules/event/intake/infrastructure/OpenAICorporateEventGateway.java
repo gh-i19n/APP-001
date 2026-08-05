@@ -178,7 +178,19 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
         }
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096);
+            List<String> slugs = prompt.catalogServices() == null ? List.of()
+                : prompt.catalogServices().stream()
+                    .map(CorporateEventAIPort.CatalogServiceOption::slug)
+                    .toList();
+            // An empty catalog would produce an empty enum, which is not valid
+            // JSON Schema — the provider would reject every response. Fall back
+            // to plain JSON mode so the call degrades rather than fails.
+            ResponseFormat format = slugs.isEmpty()
+                ? ResponseFormat.jsonObject()
+                : ResponseFormat.schema("budget_estimate",
+                    BudgetEstimateAi.estimateJsonSchema(slugs), objectMapper);
+            String content = sendRequest(
+                inputJson, BudgetEstimateAi.SYSTEM_PROMPT, 0.3, 4096, format);
             if (content == null || content.isBlank()) return null;
             return BudgetEstimateAi.parse(content, objectMapper);
         } catch (Exception e) {
@@ -326,14 +338,25 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
     private String sendRequest(String userContent, String systemPrompt,
                                double temperature, int maxTokens)
             throws IOException, InterruptedException {
+        return sendRequest(userContent, systemPrompt, temperature, maxTokens, null);
+    }
+
+    private String sendRequest(String userContent, String systemPrompt,
+                               double temperature, int maxTokens,
+                               ResponseFormat requestedFormat)
+            throws IOException, InterruptedException {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(new ChatMessage("system", systemPrompt));
         messages.add(new ChatMessage("user", userContent));
 
         StringBuilder aggregated = new StringBuilder();
         for (int attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+            // Only the first attempt is format-constrained. A continuation is a
+            // fragment of a larger document and would fail schema validation on
+            // its own.
             ResponseFormat responseFormat = attempt == 0
-                ? new ResponseFormat("json_object") : null;
+                ? (requestedFormat != null ? requestedFormat : ResponseFormat.jsonObject())
+                : null;
             ChatResponse response = postChat(messages, temperature, maxTokens, responseFormat);
             if (response == null) {
                 return aggregated.length() == 0 ? null : aggregated.toString();
@@ -1321,7 +1344,34 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort, BriefA
 
     private record ChatMessage(String role, String content) {}
 
-    private record ResponseFormat(String type) {}
+    /**
+     * Response format for a chat call. `jsonSchema` is null for plain JSON mode;
+     * when present the provider validates the response against it and refuses to
+     * return anything that does not conform.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(
+        com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private record ResponseFormat(
+        String type,
+        @com.fasterxml.jackson.annotation.JsonProperty("json_schema") JsonSchemaSpec jsonSchema) {
+
+        static ResponseFormat jsonObject() {
+            return new ResponseFormat("json_object", null);
+        }
+
+        static ResponseFormat schema(String name, String schemaJson, ObjectMapper mapper) {
+            try {
+                return new ResponseFormat("json_schema",
+                    new JsonSchemaSpec(name, true, mapper.readTree(schemaJson)));
+            } catch (Exception e) {
+                log.warn("Falling back to plain JSON mode; estimate schema did not parse: {}",
+                    e.getMessage());
+                return jsonObject();
+            }
+        }
+    }
+
+    private record JsonSchemaSpec(String name, boolean strict, JsonNode schema) {}
 
     private record ChatResponse(List<Choice> choices) {
         private String firstContent() {

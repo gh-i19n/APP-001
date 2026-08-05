@@ -11,7 +11,7 @@ const service = (
   label: over.id,
   status: 'IDENTIFIED',
   timing: 'PRE_EVENT',
-  workstreamId: 'ws1',
+  capabilityType: 'VENUE_AND_PRODUCTION',
   riskIds: [],
   readiness: null,
   durationDays: null,
@@ -19,11 +19,15 @@ const service = (
   ...over,
 });
 
-const ws1 = { id: 'ws1', code: 'WS-1', name: 'Venue', ownerRole: 'Ops', progressPercent: 40 };
+const cap1 = {
+  capability: 'VENUE_AND_PRODUCTION' as const,
+  name: 'Venue & Production',
+  progressPercent: 40,
+};
 
 const input = (over: Partial<ScheduleInput> = {}): ScheduleInput => ({
   overview: { startDate: '2026-06-15', endDate: '2026-06-16' },
-  workstreams: [ws1],
+  capabilities: [cap1],
   serviceGraph: { nodes: [service({ id: 's1' })] },
   dependencyGraph: { edges: [] },
   ...over,
@@ -180,9 +184,9 @@ describe('buildSchedule', () => {
     expect(toneOf('plain')).toBe('neutral');
   });
 
-  it('builds one lane per populated workstream', () => {
+  it('builds one lane per populated capability', () => {
     const schedule = buildSchedule(input(), NOW)!;
-    expect(schedule.lanes.map((l) => l.id)).toEqual(['ws1']);
-    expect(schedule.lanes[0]).toMatchObject({ label: 'Venue', progress: 40 });
+    expect(schedule.lanes.map((l) => l.id)).toEqual(['VENUE_AND_PRODUCTION']);
+    expect(schedule.lanes[0]).toMatchObject({ label: 'Venue & Production', progress: 40 });
   });
 });

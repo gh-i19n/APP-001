@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Card,
   CardContent,
@@ -11,14 +11,15 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useParams } from "next/navigation";
-import { type ReactNode, useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { type ReactNode } from "react";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useCompleteStageMutation,
   useMarkStageReadyMutation,
   usePlannerEventBlueprint,
   useStageReadiness,
   useStartStageMutation,
+  useEventAuthorization,
 } from "../../hooks/use-planner-event";
 import {
   eventStageNavigation,
@@ -28,6 +29,7 @@ import {
 } from "../../lib/event-navigation";
 import type { StageStatus } from "../../types/orchestration";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { canEventAction } from "../../lib/event-authorization";
 
 interface StageGateViewProperties {
   readonly stage: EventStageSlug;
@@ -37,6 +39,8 @@ interface StageGateViewProperties {
   readonly gateOwner?: string;
   /** Optional gate-specific panel rendered above the readiness checklist. */
   readonly gatePanel?: ReactNode;
+  /** Hides generic lifecycle controls when a domain gate owns the journey. */
+  readonly showLifecycleControls?: boolean;
 }
 
 const statusLabels: Record<StageStatus, string> = {
@@ -47,10 +51,10 @@ const statusLabels: Record<StageStatus, string> = {
 };
 
 const statusBadgeClasses: Record<StageStatus, string> = {
-  NOT_STARTED: "border-rule bg-eo-card text-ink-5",
-  IN_PROGRESS: "border-accent/30 bg-accent-tint text-accent",
-  READY_FOR_GATE: "border-accent bg-accent text-paper",
-  COMPLETE: "border-ink bg-ink text-paper",
+  NOT_STARTED: "border-border bg-surface text-foreground-muted",
+  IN_PROGRESS: "border-primary/30 bg-primary-subtle text-primary",
+  READY_FOR_GATE: "border-primary bg-primary text-surface",
+  COMPLETE: "border-foreground bg-foreground text-surface",
 };
 
 /**
@@ -64,17 +68,22 @@ export function StageGateView({
   description,
   gateOwner,
   gatePanel,
+  showLifecycleControls = true,
 }: StageGateViewProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const stageNavigation = eventStageNavigation(stage);
   const blueprint = usePlannerEventBlueprint(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canManageLifecycle = canEventAction(
+    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    "MANAGE_LIFECYCLE",
+  );
   const readiness = useStageReadiness(eventId, stageNavigation.stage);
   const startStage = useStartStageMutation();
   const markReady = useMarkStageReadyMutation();
   const completeStage = useCompleteStageMutation();
-  const [gateError, setGateError] = useState<string | null>(null);
 
   const stageStates = resolveStageStates(
     blueprint.data?.stageStates ?? null,
@@ -92,12 +101,11 @@ export function StageGateView({
     failureMessage: string,
   ) => {
     if (!eventId) return;
-    setGateError(null);
     mutation.mutate(
       { eventId, stage: stageNavigation.stage },
       {
-        onError: (error) =>
-          setGateError(getApiErrorMessage(error, failureMessage)),
+        onSuccess: () => feedback.success(`${stageNavigation.label} updated`),
+        onError: (error) => feedback.error(error, failureMessage),
       },
     );
   };
@@ -105,31 +113,32 @@ export function StageGateView({
   return (
     <DesignShell active={stage}>
       <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           {stageNavigation.label}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="m-0 font-serif text-3xl font-semibold text-ink">
+          <h1 className="m-0 font-sans text-3xl font-semibold text-foreground">
             {title}
           </h1>
           <Badge className={statusBadgeClasses[status]} variant="outline">
             {statusLabels[status]}
           </Badge>
         </div>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
           {description}
         </p>
         {gateOwner ? (
-          <p className="mt-1 text-xs text-ink-5">Waiting on: {gateOwner}</p>
+          <p className="mt-1 text-xs text-foreground-muted">Waiting on: {gateOwner}</p>
         ) : null}
 
-        {gateError ? (
-          <p className="mt-4 text-sm text-danger">{gateError}</p>
-        ) : null}
 
-        <div className="mt-6 flex flex-wrap gap-2">
-          {status === "NOT_STARTED" ? (
-            <Button
+        {showLifecycleControls ? (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {!canManageLifecycle && status !== "COMPLETE" ? (
+            <p className="m-0 text-xs text-foreground-muted">Lifecycle progression is managed by the Lead Planner.</p>
+            ) : null}
+            {canManageLifecycle && status === "NOT_STARTED" ? (
+            <MainButton
               disabled={!eventId || isMutating}
               onClick={() =>
                 runTransition(startStage, "Unable to start the stage.")
@@ -137,10 +146,10 @@ export function StageGateView({
               size="sm"
             >
               Start {stageNavigation.label}
-            </Button>
-          ) : null}
-          {status === "IN_PROGRESS" ? (
-            <Button
+            </MainButton>
+            ) : null}
+            {canManageLifecycle && status === "IN_PROGRESS" ? (
+            <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
                 runTransition(
@@ -152,10 +161,10 @@ export function StageGateView({
               variant="outline"
             >
               Mark as ready
-            </Button>
-          ) : null}
-          {status === "IN_PROGRESS" || status === "READY_FOR_GATE" ? (
-            <Button
+            </MainButton>
+            ) : null}
+            {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
+            <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
                 runTransition(completeStage, "Unable to complete the stage.")
@@ -163,15 +172,16 @@ export function StageGateView({
               size="sm"
             >
               Complete {stageNavigation.label}
-            </Button>
-          ) : null}
-          {status === "COMPLETE" ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-ink-3">
-              <Icon className="text-accent" name="CheckCircle2" size={15} />
+            </MainButton>
+            ) : null}
+            {status === "COMPLETE" ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-foreground-muted">
+              <Icon className="text-primary" name="CheckCircle2" size={15} />
               This stage is complete.
             </span>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {gatePanel ? <div className="mt-6">{gatePanel}</div> : null}
 
@@ -182,11 +192,11 @@ export function StageGateView({
             <div className="space-y-4">
               {groups.map((group) => (
                 <Card
-                  className="border border-rule bg-eo-card"
+                  className="border border-border-strong bg-surface"
                   key={group.code}
                 >
                   <CardHeader>
-                    <CardTitle className="text-sm font-semibold text-ink">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                       {group.label}
                     </CardTitle>
                   </CardHeader>
@@ -196,25 +206,35 @@ export function StageGateView({
                         <li className="flex items-start gap-2" key={check.code}>
                           <Icon
                             className={
-                              check.complete ? "text-accent" : "text-ink-5"
+                              check.complete ? "text-primary" : "text-foreground-muted"
                             }
                             name={check.complete ? "CheckCircle2" : "Circle"}
                             size={15}
                           />
                           <span className="min-w-0">
-                            <span className="block text-sm text-ink">
+                            <span className="block text-sm text-foreground">
                               {check.label}
                               {check.severity === "BLOCKER" &&
                               !check.complete ? (
-                                <span className="ml-2 text-xs font-medium uppercase tracking-wider text-danger">
+                                <span className="ml-2 text-xs font-medium text-danger">
                                   Required
                                 </span>
                               ) : null}
                             </span>
                             {check.detail ? (
-                              <span className="block text-xs text-ink-4">
+                              <span className="block text-xs text-foreground-muted">
                                 {check.detail}
                               </span>
+                            ) : null}
+                            {!check.complete && check.route ? (
+                              <MainButton
+                                className="mt-1 h-auto px-0 py-0 text-xs text-primary shadow-none hover:bg-transparent hover:text-primary"
+                                href={check.route}
+                                size="link"
+                                variant="link"
+                              >
+                                Review
+                              </MainButton>
                             ) : null}
                           </span>
                         </li>
@@ -225,10 +245,10 @@ export function StageGateView({
               ))}
             </div>
           ) : (
-            <Card className="border border-rule bg-eo-card">
+            <Card className="border border-border-strong bg-surface">
               <CardContent className="flex items-start gap-3 pt-6">
-                <Icon className="mt-0.5 text-ink-5" name="Info" size={16} />
-                <p className="m-0 text-sm leading-relaxed text-ink-4">
+                <Icon className="mt-0.5 text-foreground-muted" name="Info" size={16} />
+                <p className="m-0 text-sm leading-relaxed text-foreground-muted">
                   This stage is reviewed manually — there&apos;s no automatic
                   checklist for it yet. Confirm everything looks right, then
                   mark it complete.

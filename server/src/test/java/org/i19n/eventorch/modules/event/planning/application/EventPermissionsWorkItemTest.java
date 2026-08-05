@@ -1,8 +1,10 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
@@ -39,11 +41,14 @@ class EventPermissionsWorkItemTest {
     private final WorkItemPort workItemPort = mock(WorkItemPort.class);
     private final ConceptInternalReviewRepository conceptInternalReviewRepository =
         mock(ConceptInternalReviewRepository.class);
+    private final CoordinationCommercialPort coordinationCommercialPort =
+        mock(CoordinationCommercialPort.class);
 
     private final EventPermissions permissions = new EventPermissions(
         tenantContext, membershipService, teamMemberRepository, planRepository,
         eventRepository, planningIssuePort, serviceRequirementPort, workItemPort,
-        conceptInternalReviewRepository
+        conceptInternalReviewRepository, coordinationCommercialPort,
+        mock(ProcurementPort.class), mock(AuthorizationAuditService.class)
     );
 
     private final UUID userId = UUID.randomUUID();
@@ -84,7 +89,7 @@ class EventPermissionsWorkItemTest {
 
     @Test
     void planEditorMayUpdateAnyWorkItemWithoutBeingAssignee() {
-        onTeamAs(EventRole.WORKSTREAM_LEAD);
+        onTeamAs(EventRole.DELIVERY_LEAD);
 
         assertThat(permissions.canUpdateWorkItem(eventId.toString(), workItemId))
             .isTrue();

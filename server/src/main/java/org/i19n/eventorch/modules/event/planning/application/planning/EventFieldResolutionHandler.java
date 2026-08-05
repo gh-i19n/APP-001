@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application.planning;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.springframework.core.Ordered;
@@ -14,8 +16,11 @@ import java.util.Set;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@RequiredArgsConstructor
 @Slf4j
 public class EventFieldResolutionHandler implements ResolutionHandler {
+
+    private final BriefDateNormalizer dateNormalizer;
 
     private static final Set<String> SUPPORTED_FIELDS = Set.of(
         "name",
@@ -168,22 +173,10 @@ public class EventFieldResolutionHandler implements ResolutionHandler {
         );
     }
 
-    private static final java.util.regex.Pattern ISO_DATE =
-        java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
-
     private List<LocalDate> extractDates(Object value) {
         if (value == null) return List.of();
         if (value instanceof LocalDate date) return List.of(date);
-        java.util.regex.Matcher matcher = ISO_DATE.matcher(value.toString());
-        java.util.TreeSet<LocalDate> found = new java.util.TreeSet<>();
-        while (matcher.find()) {
-            try {
-                found.add(LocalDate.parse(matcher.group()));
-            } catch (Exception ignored) {
-                // non-date match, skip
-            }
-        }
-        return List.copyOf(found);
+        return dateNormalizer.extractDates(value.toString());
     }
 
     private boolean applyDate(
@@ -245,19 +238,8 @@ public class EventFieldResolutionHandler implements ResolutionHandler {
     private LocalDate coerceDate(Object value) {
         if (value instanceof LocalDate date) return date;
         if (value instanceof String text) {
-            String trimmed = text.trim();
-            try {
-                return LocalDate.parse(trimmed);
-            } catch (Exception ignored) {
-                if (trimmed.length() >= 10) {
-                    try {
-                        return LocalDate.parse(trimmed.substring(0, 10));
-                    } catch (Exception nestedIgnored) {
-                        return null;
-                    }
-                }
-                return null;
-            }
+            List<LocalDate> dates = dateNormalizer.extractDates(text);
+            return dates.isEmpty() ? null : dates.getFirst();
         }
         return null;
     }

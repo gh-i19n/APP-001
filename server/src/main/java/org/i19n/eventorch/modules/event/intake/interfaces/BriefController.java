@@ -69,7 +69,7 @@ public class BriefController {
     }
 
     @GetMapping("/api/v1/events/{eventId}/briefs")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<BriefDocumentResponse>>> listBriefs(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
         List<BriefDocumentResponse> versions = ingestionService.listBriefDocuments(event.getId())

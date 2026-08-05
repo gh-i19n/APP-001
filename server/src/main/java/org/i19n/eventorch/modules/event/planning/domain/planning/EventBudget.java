@@ -46,6 +46,18 @@ public class EventBudget extends BaseEntity {
     @Column(name = "contingency_source_estimate_ref", length = 255)
     private String contingencySourceEstimateRef;
 
+    /**
+     * How much of {@link #contingencyAmount} came from the imported estimate, as
+     * opposed to the planner setting it by hand.
+     *
+     * Without this the bridge cannot tell the two apart, so re-importing a
+     * regenerated estimate stacks its figure on top of the figure the previous
+     * import already contributed. Knowing the estimate's portion makes a re-import
+     * replace that portion and leave the planner's own reserve alone.
+     */
+    @Column(name = "contingency_from_estimate", precision = 20, scale = 2)
+    private BigDecimal contingencyFromEstimate;
+
     @Column(nullable = false, length = 10)
     private String currency = "GBP";
 

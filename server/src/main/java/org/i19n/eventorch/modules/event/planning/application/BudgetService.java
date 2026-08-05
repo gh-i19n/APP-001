@@ -11,7 +11,11 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectTyp
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ControlAccountCalculator;
+import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
@@ -22,8 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +39,8 @@ public class BudgetService {
 
     private final BudgetPort budgetPort;
     private final ServiceRequirementPort serviceRequirementPort;
+    private final CostCategoryPort costCategoryPort;
+    private final ControlAccountCalculator controlAccountCalculator;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
     // Repository (not ApprovalService) on purpose: ApprovalService depends on
@@ -41,21 +50,49 @@ public class BudgetService {
     private final ApprovalRepository approvalRepository;
     private final TenantContext tenantContext;
 
-    public record BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {}
+    /**
+     * A budget, its lines, and which services each line funds.
+     *
+     * `servicesByLineId` answers a question the budget alone cannot: the funding
+     * link is stored on the service and points at the line, so without this the
+     * Budget page cannot distinguish a line that funds real work from one that
+     * funds nothing yet. Lines with no services are simply absent from the map.
+     */
+    public record BudgetWithLines(
+        EventBudget budget,
+        List<BudgetLine> lines,
+        Map<UUID, List<ServiceRequirement>> servicesByLineId,
+        Map<UUID, ControlAccountCalculator.LineDecomposition> decompositionsByLineId
+    ) {
+        /**
+         * Callers that only reshape the budget itself (seeding lines from an
+         * estimate, reopening an approved budget) use this and let the next
+         * `getBudget` resolve the links, rather than each re-running the query.
+         */
+        public BudgetWithLines(EventBudget budget, List<BudgetLine> lines) {
+            this(budget, lines, Map.of(), Map.of());
+        }
+    }
 
+    /**
+     * Total budget and currency remain planner-editable here — this is the same
+     * canonical record the Event details form and UOB "Planning budget" section
+     * edit. Contingency is deliberately absent: it is non-negotiable, so it is
+     * never set by hand — only {@link ContingencyCalculator}'s deterministic
+     * floor (at estimate generation/edit) and the approved-estimate import
+     * bridge may write {@code contingencyAmount}.
+     */
     public record UpsertBudgetCommand(
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes,
-        BigDecimal contingencyAmount
+        String notes
     ) {}
 
     public record AddLineCommand(
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -65,7 +102,6 @@ public class BudgetService {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -84,7 +120,38 @@ public class BudgetService {
         List<BudgetLine> lines = budget.getId() == null
             ? List.of()
             : budgetPort.findBudgetLines(budget.getId());
-        return new BudgetWithLines(budget, lines);
+        Map<UUID, List<ServiceRequirement>> services = servicesByLineId(lines);
+        return new BudgetWithLines(budget, lines, services, decompositionsByLineId(lines, services));
+    }
+
+    /**
+     * Groups the services funded by the given lines, keyed by budget line id.
+     *
+     * One query for all lines rather than one per line. Skips the query entirely
+     * for an empty budget, because `IN ()` is not valid SQL.
+     */
+    private Map<UUID, List<ServiceRequirement>> servicesByLineId(List<BudgetLine> lines) {
+        if (lines.isEmpty()) return Map.of();
+        List<UUID> lineIds = lines.stream().map(BudgetLine::getId).filter(Objects::nonNull).toList();
+        if (lineIds.isEmpty()) return Map.of();
+        return serviceRequirementPort.findByBudgetLineIdIn(lineIds).stream()
+            .collect(Collectors.groupingBy(ServiceRequirement::getBudgetLineId));
+    }
+
+    /**
+     * Works out what each line has left undecomposed, delegating to the canonical
+     * calculator rather than summing here — a second copy of that arithmetic would
+     * be free to drift from the one the rest of the app reports.
+     */
+    private Map<UUID, ControlAccountCalculator.LineDecomposition> decompositionsByLineId(
+            List<BudgetLine> lines,
+            Map<UUID, List<ServiceRequirement>> services) {
+        Map<UUID, ControlAccountCalculator.LineDecomposition> byLine = new java.util.LinkedHashMap<>();
+        for (BudgetLine line : lines) {
+            byLine.put(line.getId(), controlAccountCalculator.decompose(
+                line, services.getOrDefault(line.getId(), List.of())));
+        }
+        return Map.copyOf(byLine);
     }
 
     @Transactional
@@ -103,13 +170,9 @@ public class BudgetService {
         if (cmd.totalAmount() != null) budget.setTotalAmount(cmd.totalAmount());
         if (cmd.currency() != null && !cmd.currency().isBlank()) budget.setCurrency(cmd.currency());
         if (cmd.status() != null) budget.setStatus(cmd.status());
-        if (cmd.contingencyAmount() != null) {
-            if (cmd.contingencyAmount().compareTo(BigDecimal.ZERO) < 0) {
-                throw new IllegalArgumentException("Contingency cannot be negative.");
-            }
-            budget.setContingencyAmount(cmd.contingencyAmount());
-        }
-        budget.setNotes(cmd.notes());
+        // Null-guarded like every sibling field. It was set unconditionally, so a
+        // request that simply omitted notes wiped whatever the planner had written.
+        if (cmd.notes() != null) budget.setNotes(cmd.notes());
         EventBudget saved = budgetPort.saveBudget(budget);
         // Keep the event's legacy planning fields in lock-step with the
         // canonical EventBudget (event is downstream). The budget is a single
@@ -210,7 +273,6 @@ public class BudgetService {
         line.setLabel(cmd.label());
         line.setCategory(cmd.category());
         line.setCapabilityType(cmd.capabilityType());
-        line.setWorkstreamId(cmd.workstreamId());
         line.setAllocatedAmount(cmd.allocatedAmount() != null ? cmd.allocatedAmount() : BigDecimal.ZERO);
         line.setSortOrder(cmd.sortOrder() != null
             ? cmd.sortOrder()
@@ -242,7 +304,6 @@ public class BudgetService {
         if (cmd.label() != null && !cmd.label().isBlank()) line.setLabel(cmd.label());
         if (cmd.category() != null) line.setCategory(cmd.category());
         if (cmd.capabilityType() != null) line.setCapabilityType(cmd.capabilityType());
-        if (cmd.workstreamId() != null) line.setWorkstreamId(cmd.workstreamId());
         if (cmd.allocatedAmount() != null) line.setAllocatedAmount(cmd.allocatedAmount());
         if (cmd.sortOrder() != null) line.setSortOrder(cmd.sortOrder());
         if (cmd.notes() != null) line.setNotes(cmd.notes());
@@ -293,8 +354,57 @@ public class BudgetService {
         if (!line.getEventBudgetId().equals(budget.getId())) {
             throw new IllegalArgumentException("Budget line does not belong to this event.");
         }
+        assertSameControlAccount(service, line);
         service.setBudgetLineId(budgetLineId);
         serviceRequirementPort.saveServiceRequirement(service);
+    }
+
+    /**
+     * Refuses to fund a service from a line budgeted under a different capability.
+     *
+     * A budget line belongs to exactly one control account, and that is what makes
+     * an overrun attributable: if a line could pay for work under two headings, an
+     * overspend would belong to neither.
+     *
+     * <p>This check used to compare a lane to a lane and needed two lookups to do
+     * it, because the money was filed by capability while the work was filed by
+     * lane — the very mismatch that let the Budget page and the Master Plan
+     * disagree about the same work. Both sides now carry the same
+     * {@link EventCapability}, so the rule is a direct comparison with nothing to
+     * reconcile.
+     *
+     * <p>Only checked when both sides are placed. A line or service the planner
+     * has not yet filed under a capability can still be linked — that is the
+     * undecomposed state the planning package describes, not a violation.
+     */
+    private void assertSameControlAccount(ServiceRequirement service, BudgetLine line) {
+        EventCapability lineCapability = line.getCapabilityType();
+        EventCapability serviceCapability = service.getCapabilityType();
+        if (lineCapability == null || serviceCapability == null || lineCapability == serviceCapability) {
+            return;
+        }
+        throw new IllegalArgumentException(
+            "\"" + line.getLabel() + "\" is budgeted to "
+                + capabilityLabel(lineCapability)
+                + ", but this service is delivered under "
+                + capabilityLabel(serviceCapability)
+                + ". Move the service, or fund it from a line under its own capability.");
+    }
+
+    /**
+     * The planner-facing name of a capability, read from the chart of accounts.
+     *
+     * The display names live in {@code cost_categories} so a tenant can rename a
+     * heading; keeping a second copy in Java would let the rejection message
+     * disagree with the Budget page it refers to. Falls back to the raw code if
+     * the row is missing, because a lookup miss must not swallow a real
+     * validation error.
+     */
+    private String capabilityLabel(EventCapability capability) {
+        return costCategoryPort
+            .findCostCategoryByCode(tenantContext.getOrganizationId(), capability.name())
+            .map(CostCategory::getDisplayName)
+            .orElse(capability.name());
     }
 
     @Transactional

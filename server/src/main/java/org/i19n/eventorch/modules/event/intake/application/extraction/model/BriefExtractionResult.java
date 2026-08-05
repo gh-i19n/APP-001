@@ -97,14 +97,6 @@ public record BriefExtractionResult(
                 ExtractionStatus.CONFLICTING, UpdateRecommendation.CREATE_RESOLUTION_ITEM);
         }
 
-        public static ExtractedField missingField(
-            String fieldPath, String phaseRequirement, String question
-        ) {
-            return new ExtractedField(fieldPath, null, null,
-                null, null, false, true, phaseRequirement, question,
-                ExtractionStatus.MISSING, UpdateRecommendation.CREATE_RESOLUTION_ITEM);
-        }
-
         public static ExtractedField invalidField(
             String fieldPath, String value, String sourceSection,
             String sourceText, String question

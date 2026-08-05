@@ -16,12 +16,12 @@ class BudgetEstimateAnalyzerTest {
     private final BudgetEstimateAnalyzer analyzer = new BudgetEstimateAnalyzer();
 
     private BudgetEstimateDraft draft(BudgetEstimateDraft.EstimateLine... lines) {
-        return new BudgetEstimateDraft(List.of(lines), List.of(), List.of("Attendance: 200"), "MEDIUM", "GBP");
+        return new BudgetEstimateDraft(List.of(lines), List.of(), List.of("Attendance: 200"), "MEDIUM", "GBP", List.of());
     }
 
     private BudgetEstimateDraft.EstimateLine line(EventCapability capability, String amount) {
         return new BudgetEstimateDraft.EstimateLine(
-            "Line " + capability, "scope", capability, new BigDecimal(amount), "why", "MEDIUM");
+            "Line " + capability, "scope", capability, new BigDecimal(amount), "why", "MEDIUM", null, null);
     }
 
     private EventBudget givenBudget(String total) {
@@ -101,15 +101,19 @@ class BudgetEstimateAnalyzerTest {
         assertThat(venue.shareOfTotal()).isEqualTo(80.0);
     }
 
+    /**
+     * An unclassifiable cost is a state to show the planner, not something to
+     * file under a convenient heading. EVENT_DEFINITION used to be that
+     * convenient heading; with it gone, such a line is simply absent from the
+     * breakdown and surfaces as uncategorised instead.
+     */
     @Test
-    void treatsNullCapabilityLinesAsEventDefinitionInBreakdown() {
+    void leavesNullCapabilityLinesOutOfTheBreakdownEntirely() {
         BudgetEstimateAnalysis analysis = analyzer.analyze(
             draft(new BudgetEstimateDraft.EstimateLine(
-                "Uncategorised", "scope", null, new BigDecimal("1000"), "why", "LOW")),
+                "Uncategorised", "scope", null, new BigDecimal("1000"), "why", "LOW", null, null)),
             givenBudget("1000"));
 
-        assertThat(analysis.breakdown()).hasSize(1);
-        assertThat(analysis.breakdown().get(0).capabilityType())
-            .isEqualTo(EventCapability.EVENT_DEFINITION);
+        assertThat(analysis.breakdown()).isEmpty();
     }
 }

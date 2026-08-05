@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
@@ -25,6 +25,10 @@ interface ProposalRowProps {
   readonly onUpdate: (patch: Partial<VenueCandidate>) => void;
 }
 
+// One row in the proposals list: shows a candidate venue and lets the user
+// shortlist it, mark a proposal as received, and record its value/notes.
+// `onUpdate` bubbles the patch up so the parent wizard state stays the single
+// source of truth (this component itself holds no state).
 function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
   const hasProposal = c.proposalReceivedAt !== null;
 
@@ -32,58 +36,64 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
     <div
       className={cn(
         "flex flex-col gap-3 p-4 rounded-lg border transition-colors",
-        c.shortlisted ? "border-accent/40 bg-accent/5" : "border-rule bg-paper",
+        c.shortlisted ? "border-accent/40 bg-accent/5" : "border-border bg-surface",
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium text-ink">{c.name}</span>
+            <span className="text-sm font-medium text-foreground">{c.name}</span>
             <Badge variant="secondary" className="text-xs font-normal">
               {VENUE_TYPE_LABELS[c.type]}
             </Badge>
             {c.rfpSentAt && (
-              <Badge variant="outline" className="text-xs text-ok border-ok/30">
+              <Badge variant="outline" className="text-xs text-success border-success/30">
                 RFP sent
               </Badge>
             )}
             {c.shortlisted && (
-              <Badge className="text-xs bg-accent text-paper border-accent/20">
+              <Badge className="text-xs bg-accent text-surface border-accent/20">
                 Shortlisted
               </Badge>
             )}
           </div>
-          <p className="text-xs text-ink-4 flex items-center gap-1">
+          <p className="text-xs text-foreground-muted flex items-center gap-1">
             <Icon name="MapPin" size={11} />
             {c.location}
           </p>
         </div>
-        <button
+        <MainButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onUpdate({ shortlisted: !c.shortlisted })}
+          icon={<Icon name="Star" size={11} />}
+          isLeftIconVisible
           className={cn(
-            "flex items-center gap-1 text-xs px-2 py-1 rounded-md border transition-colors",
+            "h-auto text-xs px-2 py-1 rounded-md border shadow-none transition-colors",
             c.shortlisted
-              ? "border-accent/30 bg-accent/10 text-accent"
-              : "border-rule bg-paper-2 text-ink-4 hover:text-ink-2",
+              ? "border-accent/30 bg-accent/10 text-accent hover:bg-accent/10"
+              : "border-border bg-surface-subtle text-foreground-muted hover:text-foreground",
           )}
         >
-          <Icon name="Star" size={11} />
           {c.shortlisted ? "Shortlisted" : "Shortlist"}
-        </button>
+        </MainButton>
       </div>
 
       {!hasProposal ? (
-        <button
+        <MainButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() =>
             onUpdate({ proposalReceivedAt: new Date().toISOString() })
           }
-          className="flex items-center gap-1.5 text-xs text-ink-4 hover:text-ink-2 self-start border border-dashed border-rule rounded-md px-3 py-1.5 transition-colors"
+          icon={<Icon name="Plus" size={11} />}
+          isLeftIconVisible
+          className="h-auto gap-1.5 text-xs text-foreground-muted hover:text-foreground self-start border border-dashed border-border rounded-md px-3 py-1.5 shadow-none transition-colors"
         >
-          <Icon name="Plus" size={11} />
           Mark proposal received
-        </button>
+        </MainButton>
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <div className="flex flex-col gap-1.5">
@@ -122,6 +132,9 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
   );
 }
 
+// Wizard step for logging proposal responses from the venues that were sent
+// an RFP. Lets the user shortlist favourites and capture the value/notes for
+// each proposal before moving on to the final decision step.
 export function ProposalsStep() {
   const { state, dispatch } = useWizard();
 
@@ -137,19 +150,19 @@ export function ProposalsStep() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-sm font-medium text-ink">Proposals received</p>
-        <p className="text-xs text-ink-4 mt-0.5">
+        <p className="text-sm font-medium text-foreground">Proposals received</p>
+        <p className="text-xs text-foreground-muted mt-0.5">
           Mark which venues responded and log their proposal values. Shortlist
           your top contenders.
         </p>
       </div>
 
       {state.candidates.length === 0 ? (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-warn/10 border border-warn/20 text-xs text-ink-3">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-warning/10 border border-warning/20 text-xs text-foreground-muted">
           <Icon
             name="AlertTriangle"
             size={13}
-            className="flex-shrink-0 text-warn"
+            className="flex-shrink-0 text-warning"
           />
           No venues in the longlist. Go back and add candidates first.
         </div>
@@ -166,11 +179,11 @@ export function ProposalsStep() {
       )}
 
       {shortlistedCount > 0 && (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-ok/10 border border-ok/20 text-xs text-ink-3">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-success/10 border border-success/20 text-xs text-foreground-muted">
           <Icon
             name="CheckCircle2"
             size={13}
-            className="flex-shrink-0 text-ok"
+            className="flex-shrink-0 text-success"
           />
           {shortlistedCount} {shortlistedCount === 1 ? "venue" : "venues"}{" "}
           shortlisted. Proceed to the decision step to select your final choice.
@@ -180,22 +193,24 @@ export function ProposalsStep() {
       <Separator />
 
       <div className="flex items-center justify-between">
-        <Button
+        <MainButton
           type="button"
           variant="ghost"
+          icon={<Icon name="ArrowLeft" size={14} />}
+          isLeftIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "rfp" })}
         >
-          <Icon name="ArrowLeft" size={14} className="mr-1.5" />
           Back
-        </Button>
-        <Button
+        </MainButton>
+        <MainButton
           type="button"
-          disabled={!hasAnyProposal}
+          isDisabled={!hasAnyProposal}
+          icon={<Icon name="ArrowRight" size={14} />}
+          isRightIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "decision" })}
         >
           Make decision
-          <Icon name="ArrowRight" size={14} className="ml-1.5" />
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

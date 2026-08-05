@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import {
   Dialog,
@@ -26,17 +22,19 @@ import { useEffect, useState } from 'react';
 import type {
   ConvertOpenItemToServiceInput,
   PlanningServiceNode,
-  PlanningWorkstreamNode,
+  EventCapability,
+} from '../../types/corporate-planning';
+import {
+  CAPABILITY_LABELS,
+  EVENT_CAPABILITIES,
 } from '../../types/corporate-planning';
 import type { ResolvableOpenItem } from './resolution-engine-types';
 
 interface ConvertOpenItemToServiceModalProps {
   readonly item: ResolvableOpenItem | null;
   readonly open: boolean;
-  readonly workstreams: readonly PlanningWorkstreamNode[];
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToServiceInput) => void;
 }
@@ -65,10 +63,8 @@ function suggestedServiceName(item: ResolvableOpenItem | null): string {
 export function ConvertOpenItemToServiceModal({
   item,
   open,
-  workstreams,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToServiceModalProps) {
@@ -77,7 +73,9 @@ export function ConvertOpenItemToServiceModal({
   );
   const [targetServiceId, setTargetServiceId] = useState('');
   const [serviceName, setServiceName] = useState('');
-  const [workstreamId, setWorkstreamId] = useState('');
+  const [capabilityType, setCapabilityType] = useState<EventCapability | null>(
+    null,
+  );
   const [priority, setPriority] = useState('MEDIUM');
   const [description, setDescription] = useState('');
   const [requirementText, setRequirementText] = useState('');
@@ -87,11 +85,11 @@ export function ConvertOpenItemToServiceModal({
     setMode(services.length > 0 ? 'EXISTING_SERVICE' : 'NEW_SERVICE');
     setTargetServiceId(services[0]?.id ?? '');
     setServiceName(suggestedServiceName(item));
-    setWorkstreamId(workstreams[0]?.code ?? workstreams[0]?.id ?? '');
+    setCapabilityType(EVENT_CAPABILITIES[0]);
     setPriority('MEDIUM');
     setDescription(item?.reason ?? '');
     setRequirementText(answerText(item));
-  }, [item, open, services, workstreams]);
+  }, [item, open, services]);
 
   const canSubmit =
     requirementText.trim().length > 0 &&
@@ -110,7 +108,8 @@ export function ConvertOpenItemToServiceModal({
       mode,
       targetServiceId: mode === 'EXISTING_SERVICE' ? targetServiceId : null,
       serviceName: mode === 'NEW_SERVICE' ? serviceName.trim() : null,
-      workstreamId: mode === 'NEW_SERVICE' ? workstreamId || null : null,
+      capabilityType:
+        mode === 'NEW_SERVICE' ? (capabilityType ?? null) : null,
       priority: mode === 'NEW_SERVICE' ? priority : null,
       category: mode === 'NEW_SERVICE' ? 'OTHER' : null,
       timing: mode === 'NEW_SERVICE' ? 'PRE_EVENT' : null,
@@ -122,16 +121,16 @@ export function ConvertOpenItemToServiceModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden border-rule bg-paper p-0">
-        <DialogHeader className="border-b border-rule bg-eo-card px-5 py-4">
-          <DialogTitle className="text-sm font-semibold text-ink">
+      <DialogContent className="max-w-lg gap-0 overflow-hidden border-border bg-surface p-0">
+        <DialogHeader className="border-b border-border bg-surface px-5 py-4">
+          <DialogTitle className="text-sm font-semibold text-foreground">
             Convert to service requirement
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-5 py-4">
           <div>
-            <p className="m-0 text-xs font-medium text-ink">{item?.label}</p>
-            <p className="m-0 mt-1 text-xs text-ink-4">
+            <p className="m-0 text-xs font-medium text-foreground">{item?.label}</p>
+            <p className="m-0 mt-1 text-xs text-foreground-muted">
               Add the resolved answer to an existing service or create a new service.
             </p>
           </div>
@@ -167,7 +166,7 @@ export function ConvertOpenItemToServiceModal({
               >
                 <SelectTrigger
                   id="conversion-target-service"
-                  className="w-full border-rule-2 bg-eo-card"
+                  className="w-full border-border-strong bg-surface"
                 >
                   <SelectValue placeholder="Select a service"/>
                 </SelectTrigger>
@@ -189,30 +188,29 @@ export function ConvertOpenItemToServiceModal({
                   value={serviceName}
                   disabled={saving}
                   onChange={(event) => setServiceName(event.target.value)}
-                  className="border-rule-2 bg-eo-card"
+                  className="border-border-strong bg-surface"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex min-w-0 flex-col gap-2">
-                  <Label htmlFor="conversion-workstream">Workstream</Label>
+                  <Label htmlFor="conversion-capability">Capability</Label>
                   <Select
-                    value={workstreamId}
-                    onValueChange={setWorkstreamId}
+                    value={capabilityType ?? ''}
+                    onValueChange={(value) =>
+                      setCapabilityType(value as EventCapability)
+                    }
                     disabled={saving}
                   >
                     <SelectTrigger
-                      id="conversion-workstream"
-                      className="w-full shadow-none! border-rule-2 bg-eo-card"
+                      id="conversion-capability"
+                      className="w-full shadow-none! border-border-strong bg-surface"
                     >
-                      <SelectValue placeholder="Select workstream"/>
+                      <SelectValue placeholder="Select capability"/>
                     </SelectTrigger>
                     <SelectContent>
-                      {workstreams.map((workstream) => (
-                        <SelectItem
-                          key={workstream.id}
-                          value={workstream.code ?? workstream.id}
-                        >
-                          {workstream.name}
+                      {EVENT_CAPABILITIES.map((capability) => (
+                        <SelectItem key={capability} value={capability}>
+                          {CAPABILITY_LABELS[capability]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -223,7 +221,7 @@ export function ConvertOpenItemToServiceModal({
                   <Select value={priority} onValueChange={setPriority} disabled={saving}>
                     <SelectTrigger
                       id="conversion-priority"
-                      className="w-full border-rule-2 bg-eo-card"
+                      className="w-full border-border-strong bg-surface"
                     >
                       <SelectValue/>
                     </SelectTrigger>
@@ -244,7 +242,7 @@ export function ConvertOpenItemToServiceModal({
                   value={description}
                   disabled={saving}
                   onChange={(event) => setDescription(event.target.value)}
-                  className="border-rule-2 bg-eo-card"
+                  className="border-border-strong bg-surface"
                 />
               </div>
             </>
@@ -257,29 +255,19 @@ export function ConvertOpenItemToServiceModal({
               value={requirementText}
               disabled={saving}
               onChange={(event) => setRequirementText(event.target.value)}
-              className="min-h-24 border-rule-2 bg-eo-card"
+              className="min-h-24 border-border-strong bg-surface"
             />
           </div>
 
-          <Alert className="border-info-100 bg-info-tint text-info">
+          <Alert className="border-primary-subtle bg-primary-subtle text-primary">
             <AlertTitle>This closes the open item</AlertTitle>
-            <AlertDescription className="text-info">
+            <AlertDescription className="text-primary">
               After conversion, this item will be marked as added to{' '}
               {mode === 'EXISTING_SERVICE' ? targetServiceName : 'the new service'}.
               To edit or remove the requirement later, open that service and edit its
               requirements.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add requirement</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

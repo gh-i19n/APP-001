@@ -51,13 +51,13 @@ export function CommentThread({
     <section
       aria-label={title}
       className={cn(
-        "flex min-h-0 flex-col rounded-xl border border-rule bg-eo-card",
+        "flex min-h-0 flex-col rounded-xl border border-border bg-surface",
         className,
       )}
     >
-      <header className="border-b border-rule px-4 py-3">
-        <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
-        <p className="mt-1 text-xs text-ink-4">
+      <header className="border-b border-border px-4 py-3">
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+        <p className="mt-1 text-xs text-foreground-muted">
           Keep decisions and working context attached to this item.
         </p>
       </header>
@@ -65,32 +65,32 @@ export function CommentThread({
       <ScrollArea className="min-h-64 flex-1">
         <div className="space-y-4 p-4">
           {loading ? (
-            <p className="text-sm text-ink-4">Loading discussion...</p>
+            <p className="text-sm text-foreground-muted">Loading discussion...</p>
           ) : comments.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-4">
+            <p className="py-8 text-center text-sm text-foreground-muted">
               {emptyMessage}
             </p>
           ) : (
             comments.map((comment) => (
               <article className="flex gap-3" key={comment.id}>
                 <Avatar className="size-8">
-                  <AvatarFallback className="bg-accent-tint text-xs font-semibold text-accent">
+                  <AvatarFallback className="bg-primary-subtle text-xs font-semibold text-primary">
                     {comment.authorInitials}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-semibold text-ink">
+                    <span className="text-sm font-semibold text-foreground">
                       {comment.authorName}
                     </span>
                     {comment.isCurrentUser ? (
-                      <span className="text-xs text-ink-5">You</span>
+                      <span className="text-xs text-foreground-muted">You</span>
                     ) : null}
-                    <time className="text-xs text-ink-5">
+                    <time className="text-xs text-foreground-muted">
                       {comment.timestamp}
                     </time>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-3">
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground-muted">
                     {comment.body}
                   </p>
                 </div>
@@ -101,7 +101,7 @@ export function CommentThread({
       </ScrollArea>
 
       <form
-        className="space-y-2 border-t border-rule p-3"
+        className="space-y-2 border-t border-border p-3"
         onSubmit={handleSubmit}
       >
         <Textarea

@@ -43,6 +43,7 @@ function toDateRange(value: { from: string; to: string } | undefined): DateRange
   return { from, to };
 }
 
+/** Renders a shared two-date field without falling back to browser primitives. */
 export function DateRangePicker({
   value,
   onChange,
@@ -66,16 +67,17 @@ export function DateRangePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-12 w-full items-center gap-2 rounded-md border border-input bg-background',
+            'flex h-12 w-full items-center gap-2 rounded-lg border border-border-strong bg-surface-subtle/40',
+            'hover:border-primary/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15',
             'px-3 py-2 text-sm transition-colors',
             'hover:bg-accent/50',
             'disabled:cursor-not-allowed disabled:opacity-50',
-            'data-[empty=true]:text-muted-foreground',
+            'data-[empty=true]:text-foreground-muted',
             'min-h-10',
             className,
           )}
         >
-          <Icon name={CALENDAR_ICON} size={16} className="shrink-0 text-muted-foreground" />
+          <Icon name={CALENDAR_ICON} size={16} className="shrink-0 text-foreground-muted" />
           <span className="truncate">{displayText}</span>
         </button>
       </PopoverTrigger>

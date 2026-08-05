@@ -38,6 +38,35 @@ export type EventStage =
   | "CULMINATION"
   | "CLOSEOUT";
 
+/** Event-scoped capabilities returned by the authorization policy. */
+export type EventPermission =
+  | "APPROVE_PLAN"
+  | "MANAGE_TEAM"
+  | "EDIT_PLAN"
+  | "POST_TO_FEED"
+  | "COMMENT"
+  | "READ";
+
+/** Functional role held by the signed-in user on one event. */
+export type EventRole =
+  | "LEAD_PLANNER"
+  | "DELIVERY_LEAD"
+  | "COLLABORATOR"
+  | "REVIEWER"
+  | "OBSERVER";
+
+/** One persisted authorization decision visible to event governance. */
+export interface AuthorizationAuditDto {
+  readonly id: string;
+  readonly eventId: string;
+  readonly userId: string | null;
+  readonly action: string;
+  readonly decision: "ALLOW" | "DENY";
+  readonly role: string | null;
+  readonly reason: string | null;
+  readonly occurredAt: string;
+}
+
 export type StageStatus =
   | "NOT_STARTED"
   | "IN_PROGRESS"
@@ -65,16 +94,16 @@ export interface StageReadiness {
   readonly groups: readonly PlanningReadinessGroup[];
 }
 
-export type EventType =
-  | "CORPORATE_EVENT"
-  | "CONFERENCE"
-  | "FESTIVAL"
-  | "INTERNAL_OPS"
-  | "PRODUCT_LAUNCH"
-  | "TRAINING_BOOTCAMP"
-  | "WEDDING"
-  | "WORKSHOP"
-  | "OTHER";
+/**
+ * What kind of event this is — exactly two values, mirroring the backend enum.
+ *
+ * Not a planner's choice: it is derived when the Understanding of the Brief is
+ * generated and read-only thereafter. The values this union used to carry
+ * (Conference, Wedding, Workshop, Festival…) described what an event was about
+ * rather than what kind it was, and several had already been dropped from the
+ * database constraint while still being offered in the picker.
+ */
+export type EventType = "CORPORATE_EVENT" | "SOCIAL_EVENT";
 
 export type ServiceStatus =
   | "NOT_ASSIGNED"
@@ -185,6 +214,8 @@ export interface EventApiDetail extends EventApiListItem {
   readonly createdBy: string | null;
   readonly updatedAt: string | null;
   readonly organizationId: string | null;
+  readonly myEventRole: EventRole | null;
+  readonly myPermissions: readonly EventPermission[];
 }
 
 export interface EventMutationPayload {
@@ -385,30 +416,21 @@ export interface CreateProviderPayload {
   readonly rating?: number;
 }
 
-export type EventTypeLabel =
-  | "Corporate event"
-  | "Conference"
-  | "Festival"
-  | "Internal operations"
-  | "Other event"
-  | "Product launch"
-  | "Training bootcamp"
-  | "Wedding"
-  | "Workshop";
+export type EventTypeLabel = "Corporate event" | "Social event";
 
+/**
+ * The two event kinds, for display only.
+ *
+ * Kept as a list because several views resolve a stored value to its label
+ * (event list, dashboard header, upcoming events). It is no longer a menu to
+ * choose from — the Understanding of the Brief sets the value.
+ */
 export const eventTypeOptions: ReadonlyArray<{
   readonly value: EventType;
   readonly label: EventTypeLabel;
 }> = [
   { value: "CORPORATE_EVENT", label: "Corporate event" },
-  { value: "CONFERENCE", label: "Conference" },
-  { value: "WEDDING", label: "Wedding" },
-  { value: "TRAINING_BOOTCAMP", label: "Training bootcamp" },
-  { value: "PRODUCT_LAUNCH", label: "Product launch" },
-  { value: "WORKSHOP", label: "Workshop" },
-  { value: "FESTIVAL", label: "Festival" },
-  { value: "INTERNAL_OPS", label: "Internal operations" },
-  { value: "OTHER", label: "Other event" },
+  { value: "SOCIAL_EVENT", label: "Social event" },
 ];
 
 export interface OrganizationMember {

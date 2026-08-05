@@ -103,6 +103,7 @@ public class PlanningIssue extends BaseEntity {
 
     public enum PlanningIssueStatus {
         OPEN,
+        ANSWERED,
         RESOLVED,
         DISMISSED,
         ESCALATED,

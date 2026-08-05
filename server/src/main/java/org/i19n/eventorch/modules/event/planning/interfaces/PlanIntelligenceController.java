@@ -58,7 +58,7 @@ public class PlanIntelligenceController {
     }
 
     @PutMapping("/{planId}/objectives")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<List<PlanObjectiveService.ObjectiveDto>>> saveObjectives(
         @PathVariable UUID planId, @Valid @RequestBody List<PlanObjectiveService.ObjectiveDto> items
     ) {
@@ -75,7 +75,7 @@ public class PlanIntelligenceController {
     }
 
     @PostMapping("/{planId}/objectives/draft/apply")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<List<PlanObjectiveService.ObjectiveDto>>> applyObjectivesDraft(
         @PathVariable UUID planId
     ) {
@@ -84,7 +84,7 @@ public class PlanIntelligenceController {
     }
 
     @PostMapping("/{planId}/objectives/draft/dismiss")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<Void>> dismissObjectivesDraft(@PathVariable UUID planId) {
         objectivePrioritiesService.dismissDraft(planId, tenantContext.getUserId());
         return ResponseEntity.ok(ApiResponse.success(null));
@@ -96,7 +96,7 @@ public class PlanIntelligenceController {
     }
 
     @PatchMapping("/{planId}/audience")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<PlanAudienceService.AudienceDto>> updateAudience(
         @PathVariable UUID planId, @RequestBody PlanAudienceService.AudienceDto request
     ) {

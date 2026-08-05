@@ -52,7 +52,7 @@ export function IssueBlastRadiusDialog({
       title="Blast radius"
       className="max-w-lg!"
     >
-      <p className="text-xs text-ink-4 line-clamp-2 mb-4">{issueLabel}</p>
+      <p className="text-xs text-foreground-muted line-clamp-2 mb-4">{issueLabel}</p>
 
       {blastQuery.isLoading ? (
         <div className="space-y-3 py-2">

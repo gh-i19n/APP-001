@@ -1,3 +1,4 @@
+import { cn } from "@eventorch/ui/lib/utils";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -14,7 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${fraunces.variable} ${interTight.variable} ${jetbrainsMono.variable}`}
+      className={cn(fraunces.variable, interTight.variable, jetbrainsMono.variable)}
     >
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>

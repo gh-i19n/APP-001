@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   NO_DEPENDENCY_VALUE,
   ServiceEditForm,
-  UNASSIGNED_WORKSTREAM_VALUE,
+  UNASSIGNED_CAPABILITY_VALUE,
   buildServiceEditFormSchema,
   toServiceEditFormValues,
   toServiceEditValues,
@@ -19,7 +19,7 @@ const base: ServiceEditValues = {
   status: 'IDENTIFIED',
   priority: 'MEDIUM',
   timing: 'PRE_EVENT',
-  workstreamId: 'ws1',
+  capabilityType: 'VENUE_AND_PRODUCTION',
   owner: null,
   provider: null,
   scope: null,
@@ -31,19 +31,19 @@ const base: ServiceEditValues = {
   serviceDependencies: null,
   newDependency: null,
 };
-const workstreams = [
+const capabilities = [
   { id: 'ws1', label: 'Hospitality' },
   { id: 'ws2', label: 'Venue' },
 ];
 const services = [{ id: 'svc-venue', label: 'Venue setup' }];
 
 describe('ServiceEditForm', () => {
-  it('builds the planner field schema including workstream', () => {
-    const schema = buildServiceEditFormSchema(workstreams);
+  it('builds the planner field schema including capability', () => {
+    const schema = buildServiceEditFormSchema(capabilities);
     const fieldNames = schema.flatMap((section) =>
       section.fields.map((field) => field.name),
     );
-    expect(fieldNames).toEqual(['status', 'priority', 'ownerName', 'timing', 'workstreamId']);
+    expect(fieldNames).toEqual(['status', 'priority', 'ownerName', 'timing', 'capabilityType']);
     expect(
       schema
         .flatMap((section) => section.fields)
@@ -63,7 +63,7 @@ describe('ServiceEditForm', () => {
     expect(
       schema
         .flatMap((section) => section.fields)
-        .find((field) => field.name === 'workstreamId')?.options,
+        .find((field) => field.name === 'capabilityType')?.options,
     ).toEqual([
       { value: '__UNASSIGNED__', label: 'Unassigned' },
       { value: 'ws1', label: 'Hospitality' },
@@ -77,13 +77,13 @@ describe('ServiceEditForm', () => {
       toServiceEditFormValues({
         ...base,
         category: 'Hospitality',
-        workstreamId: 'ws-catering',
+        capabilityType: 'ws-catering',
         description: 'Plated dinner for 250.',
       }),
       base,
     );
     expect(preserved.category).toBe('Hospitality');
-    expect(preserved.workstreamId).toBe('ws-catering');
+    expect(preserved.capabilityType).toBe('ws-catering');
     expect(preserved.description).toBe('Plated dinner for 250.');
   });
 
@@ -117,7 +117,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={withItems}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving={false}
         onSave={() => {}}
@@ -144,7 +144,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={withItems}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving={false}
         onSave={() => {}}
@@ -192,7 +192,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={base}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving={false}
         onSave={onSave}
@@ -222,7 +222,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={{ ...base, status: 'SCOPED' }}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving={false}
         onSave={() => {}}
@@ -241,9 +241,9 @@ describe('ServiceEditForm', () => {
       toServiceEditValues({
         ...toServiceEditFormSeed(),
         status: 'NEEDS_REVIEW',
-        workstreamId: UNASSIGNED_WORKSTREAM_VALUE,
+        capabilityType: UNASSIGNED_CAPABILITY_VALUE,
       }),
-    ).toEqual(expect.objectContaining({ workstreamId: null }));
+    ).toEqual(expect.objectContaining({ capabilityType: null }));
   });
 
   it('calls onCancel without saving', () => {
@@ -252,7 +252,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={base}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving={false}
         onSave={onSave}
@@ -268,7 +268,7 @@ describe('ServiceEditForm', () => {
     render(
       <ServiceEditForm
         values={base}
-        workstreams={workstreams}
+        capabilities={capabilities}
         services={services}
         saving
         onSave={() => {}}
@@ -305,7 +305,7 @@ function toServiceEditFormSeed() {
     status: 'NEEDS_REVIEW' as const,
     priority: 'MEDIUM' as const,
     timing: 'PRE_EVENT' as const,
-    workstreamId: 'ws1',
+    capabilityType: 'VENUE_AND_PRODUCTION',
     ownerRole: '',
     ownerName: '',
     responsibleTeam: '',

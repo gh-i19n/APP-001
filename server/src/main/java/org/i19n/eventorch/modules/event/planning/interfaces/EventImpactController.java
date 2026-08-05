@@ -64,7 +64,7 @@ public class EventImpactController {
 
     @Operation(summary = "Apply event field changes and cascade service status to NEEDS_REVIEW")
     @PostMapping("/events/{eventId}/apply-changes")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> applyChanges(
             @PathVariable String eventId,
             @RequestBody ApplyChangesRequest request) {
@@ -78,7 +78,7 @@ public class EventImpactController {
 
     @Operation(summary = "Revert all patches from a batch")
     @PostMapping("/events/{eventId}/revert-changes")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> revertChanges(
             @PathVariable String eventId,
             @RequestBody Map<String, Object> body) {

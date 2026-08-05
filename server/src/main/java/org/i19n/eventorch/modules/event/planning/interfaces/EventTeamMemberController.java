@@ -32,7 +32,7 @@ public class EventTeamMemberController {
     private final EventService eventService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<EventTeamMemberResponse>>> list(
         @PathVariable String eventId
     ) {
@@ -43,7 +43,7 @@ public class EventTeamMemberController {
     }
 
     @PostMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<EventTeamMemberResponse>> add(
         @PathVariable String eventId,
         @Valid @RequestBody AddTeamMemberRequest request
@@ -58,7 +58,7 @@ public class EventTeamMemberController {
     }
 
     @PatchMapping("/{memberId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<EventTeamMemberResponse>> update(
         @PathVariable String eventId,
         @PathVariable UUID memberId,
@@ -73,7 +73,7 @@ public class EventTeamMemberController {
     }
 
     @DeleteMapping("/{memberId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<Void>> remove(
         @PathVariable String eventId,
         @PathVariable UUID memberId

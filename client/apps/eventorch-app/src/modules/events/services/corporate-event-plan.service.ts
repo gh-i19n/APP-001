@@ -7,8 +7,6 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
-  CreateWorkstreamResponsibilityInput,
-  CreateWorkstreamInput,
   ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
   ConvertOpenItemToServiceInput,
@@ -26,16 +24,31 @@ import type {
   RiskItem,
   ServiceRequirementItem,
   ServiceTiming,
-  WorkstreamCatalogResult,
-  WorkstreamCatalogListResult,
-  WorkstreamItem,
+  CapabilityCatalogResult,
+  CapabilityCatalogListResult,
+  EventCapability,
   DeliverableItem,
   TaskItem,
-  UpdateWorkstreamResponsibilityInput,
   BriefDocumentVersion,
   FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
+import type {
+  CommercialGuardrail,
+  CoordinationCommercialWorkspace,
+  CommercialLedgerEntryType,
+  CreateDeliveryPackageInput,
+  DeliveryPackageTemplateContents,
+  DeliveryPackageStatus,
+  PackageDependencyStatus,
+  PackageDependencyType,
+  PackageAssignmentRole,
+  PackageBudgetTreatment,
+  PackageHealth,
+  PackageScheduleWindow,
+  ServiceEngagementStatus,
+} from "../types/coordination-commercial";
+import type { ProcurementWorkspace } from "../types/procurement";
 
 const unwrap = <T>(
   response: ApiResponse<T> | undefined,
@@ -47,6 +60,504 @@ const unwrap = <T>(
 
 export class CorporateEventPlanService {
   constructor(private readonly http: HttpAdapter) {}
+
+  /** Loads the package-centred Coordination workspace introduced by ADR-020. */
+  async getCoordinationCommercialWorkspace(
+    eventId: string,
+  ): Promise<CoordinationCommercialWorkspace> {
+    const response = await this.http.get<
+      ApiResponse<CoordinationCommercialWorkspace>
+    >(`/api/v1/events/${eventId}/coordination/workspace`);
+    return unwrap(response?.data, "Unable to load the Coordination workspace.");
+  }
+
+  /** Loads RFPs, vendor shortlists, and proposal decisions for the event. */
+  async getProcurementWorkspace(
+    eventId: string,
+  ): Promise<ProcurementWorkspace> {
+    const response = await this.http.get<ApiResponse<ProcurementWorkspace>>(
+      `/api/v1/events/${eventId}/coordination/procurement`,
+    );
+    return unwrap(response?.data, "Unable to load vendor procurement.");
+  }
+
+  /** Prepares an RFP draft beneath one package service need. */
+  async createProcurementRfp(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    input: {
+      readonly title: string;
+      readonly scope: string;
+      readonly evaluationCriteria: string;
+      readonly responseDeadline?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/packages/${packageId}/service-needs/${engagementId}/rfps`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to prepare the RFP.");
+  }
+
+  /** Adds a provider-directory vendor to an RFP shortlist. */
+  async shortlistRfpVendor(
+    eventId: string,
+    rfpId: string,
+    providerId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates`,
+      { providerId },
+    );
+    return unwrap(response?.data, "Unable to shortlist the vendor.");
+  }
+
+  /** Issues a prepared RFP to every shortlisted vendor. */
+  async issueProcurementRfp(
+    eventId: string,
+    rfpId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/issue`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to issue the RFP.");
+  }
+
+  /** Records a proposal received from one invited vendor. */
+  async recordRfpProposal(
+    eventId: string,
+    rfpId: string,
+    candidateId: string,
+    input: {
+      readonly amount: number;
+      readonly currency: string;
+      readonly deliverySummary: string;
+      readonly terms?: string;
+      readonly validUntil?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates/${candidateId}/proposal`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to record the vendor proposal.");
+  }
+
+  /** Marks one proposal as the planner's preferred recommendation. */
+  async recommendRfpProposal(
+    eventId: string,
+    rfpId: string,
+    proposalId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/recommend`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to recommend the proposal.");
+  }
+
+  /** Awards the approved proposal and binds its vendor to the service need. */
+  async awardRfpProposal(
+    eventId: string,
+    rfpId: string,
+    proposalId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/proposals/${proposalId}/award`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to award the proposal.");
+  }
+
+  /** Creates one accountable delivery outcome from approved Concept scope. */
+  async createDeliveryPackage(
+    eventId: string,
+    input: CreateDeliveryPackageInput,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the delivery package.");
+  }
+
+  /** Completes an older template package without creating a duplicate package. */
+  async applyDeliveryPackageTemplateContents(
+    eventId: string,
+    packageId: string,
+    input: DeliveryPackageTemplateContents,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/template-contents`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to complete the package setup.");
+  }
+
+  /** Adds or replaces one package accountability relationship. */
+  async assignDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly teamMemberId: string;
+      readonly role: PackageAssignmentRole;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/assignments`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to assign the delivery package.");
+  }
+
+  /** Advances the package's business lifecycle after backend readiness checks. */
+  async transitionDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    status: DeliveryPackageStatus,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/status`, {
+      status,
+    });
+    return unwrap(response?.data, "Unable to change the package status.");
+  }
+
+  /** Cancels package work with an auditable reason while preserving its records. */
+  async cancelDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/cancel`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to cancel the delivery package.");
+  }
+
+  /** Permanently deletes an empty draft after backend history checks pass. */
+  async deleteDeliveryPackage(
+    eventId: string,
+    packageId: string,
+  ): Promise<void> {
+    await this.http.delete<void>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}`,
+    );
+  }
+
+  /** Changes risk health without corrupting package lifecycle state. */
+  async setDeliveryPackageHealth(
+    eventId: string,
+    packageId: string,
+    health: PackageHealth,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/health`, {
+      health,
+    });
+    return unwrap(response?.data, "Unable to change package health.");
+  }
+
+  /** Places a package in the event-time timeline without changing its 5C stage. */
+  async scheduleDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly targetStartDate?: string;
+      readonly targetEndDate?: string;
+      readonly scheduleWindow: PackageScheduleWindow;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/schedule`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to schedule the delivery package.");
+  }
+
+  /** Adds a package-level dependency edge for timeline and blocker views. */
+  async createPackageDependency(
+    eventId: string,
+    input: {
+      readonly predecessorPackageId: string;
+      readonly successorPackageId: string;
+      readonly dependencyType?: PackageDependencyType;
+      readonly lagDays?: number;
+      readonly blocking?: boolean;
+      readonly criticality?: string;
+      readonly reason?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/package-dependencies`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the package dependency.");
+  }
+
+  /** Marks a package dependency active, satisfied, or waived without deleting it. */
+  async setPackageDependencyStatus(
+    eventId: string,
+    dependencyId: string,
+    status: PackageDependencyStatus,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/package-dependencies/${dependencyId}/status`,
+      { status },
+    );
+    return unwrap(response?.data, "Unable to update the package dependency.");
+  }
+
+  /** Reserves one funding source against a delivery package. */
+  async allocateDeliveryPackage(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly label: string;
+      readonly fundingTreatment: PackageBudgetTreatment;
+      readonly amount: number;
+      readonly notes?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/commercial/allocations`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to allocate the package budget.");
+  }
+
+  /** Revises one package budget purpose without rewriting financial records. */
+  async reviseDeliveryPackageAllocation(
+    eventId: string,
+    packageId: string,
+    allocationId: string,
+    input: {
+      readonly label: string;
+      readonly fundingTreatment: PackageBudgetTreatment;
+      readonly amount: number;
+      readonly notes?: string;
+      readonly reason: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.put<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/commercial/allocations/${allocationId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to revise the package budget.");
+  }
+
+  /** Appends one immutable commercial fact to the package ledger. */
+  async appendPackageLedgerEntry(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly packageAllocationId?: string;
+      readonly serviceEngagementId?: string;
+      readonly entryType: CommercialLedgerEntryType;
+      readonly status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "POSTED";
+      readonly amount: number;
+      readonly reference?: string;
+      readonly description?: string;
+      readonly effectiveDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/commercial/ledger`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to record the commercial entry.");
+  }
+
+  /** Opens an external provider relationship beneath the package. */
+  async createPackageEngagement(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly name: string;
+      readonly brief: string;
+      readonly estimatedAmount: number;
+      readonly targetDeliveryDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the provider engagement.");
+  }
+
+  /**
+   * Corrects a provider service's descriptive detail in place.
+   *
+   * Distinct from `transitionPackageEngagement`, which moves the service along
+   * its procurement lifecycle. This one only fixes what the record says, so a
+   * planner can repair a typo or revise an estimate without cancelling and
+   * recreating the service and losing its trail.
+   */
+  async updatePackageEngagement(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    input: {
+      readonly name: string;
+      readonly brief: string;
+      readonly estimatedAmount: number;
+      readonly targetDeliveryDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the provider service.");
+  }
+
+  /** Advances the provider relationship independently of package status. */
+  async transitionPackageEngagement(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    status: ServiceEngagementStatus,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/status`,
+      { status },
+    );
+    return unwrap(response?.data, "Unable to change the provider engagement.");
+  }
+
+  /** Cancels an active provider need while preserving the planner's reason. */
+  async cancelPackageEngagement(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/cancel`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to cancel the provider service.");
+  }
+
+  /** Defines an inspectable package output and its acceptance criteria. */
+  async createPackageDeliverable(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly name: string;
+      readonly description?: string;
+      readonly acceptanceCriteria: string;
+      readonly dueDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the package deliverable.");
+  }
+
+  /** Records explicit acceptance of one inspectable package output. */
+  async acceptPackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/accept`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to accept the package deliverable.");
+  }
+
+  /** Creates a person-level task within the package outcome. */
+  async createPackageTask(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly title: string;
+      readonly description?: string;
+      readonly priority?: string;
+      readonly assignedTo?: string;
+      readonly dueDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/tasks`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the package task.");
+  }
+
+  /** Freezes the ready package portfolio as the next Coordination baseline. */
+  async baselineCoordination(
+    eventId: string,
+  ): Promise<{ readonly baselineId: string; readonly version: number }> {
+    const response = await this.http.post<
+      ApiResponse<{ readonly baselineId: string; readonly version: number }>
+    >(`/api/v1/events/${eventId}/coordination/baseline`, {});
+    return unwrap(response?.data, "Unable to baseline Coordination.");
+  }
+
+  /** Saves the Concept commercial target and ceiling without estimating services. */
+  async saveCommercialGuardrail(
+    eventId: string,
+    input: {
+      readonly currency: string;
+      readonly targetAmount?: number;
+      readonly ceilingAmount: number;
+      readonly assumptions?: string;
+    },
+  ): Promise<CommercialGuardrail> {
+    const response = await this.http.put<ApiResponse<CommercialGuardrail>>(
+      `/api/v1/events/${eventId}/commercial-guardrail`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to save the commercial guardrail.");
+  }
+
+  /** Confirms the commercial boundary for Concept approval. */
+  async confirmCommercialGuardrail(
+    eventId: string,
+  ): Promise<CommercialGuardrail> {
+    const response = await this.http.post<ApiResponse<CommercialGuardrail>>(
+      `/api/v1/events/${eventId}/commercial-guardrail/confirm`,
+      {},
+    );
+    return unwrap(
+      response?.data,
+      "Unable to confirm the commercial guardrail.",
+    );
+  }
+
+  /** Reopens a confirmed Concept authority so an authorized planner can amend it explicitly. */
+  async reopenCommercialGuardrail(
+    eventId: string,
+  ): Promise<CommercialGuardrail> {
+    const response = await this.http.post<ApiResponse<CommercialGuardrail>>(
+      `/api/v1/events/${eventId}/commercial-guardrail/reopen`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to reopen the commercial guardrail.");
+  }
 
   async getFieldMetadata(eventId: string): Promise<FieldProvenance[]> {
     const response = await this.http.get<ApiResponse<FieldProvenance[]>>(
@@ -117,10 +628,15 @@ export class CorporateEventPlanService {
     const response = await this.http.get<
       ApiResponse<CoordinationProposalStatusResponse>
     >(`/api/v1/planning/plans/${planId}/coordination/proposal/status`);
-    return unwrap(response?.data, "Unable to load Coordination proposal status.");
+    return unwrap(
+      response?.data,
+      "Unable to load Coordination proposal status.",
+    );
   }
 
-  async proposeCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+  async proposeCoordinationPlan(
+    planId: string,
+  ): Promise<PlanningPlanGeneration> {
     const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
       `/api/v1/planning/plans/${planId}/coordination/proposal`,
       {},
@@ -128,7 +644,9 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to generate Coordination proposal.");
   }
 
-  async commitCoordinationPlan(planId: string): Promise<PlanningPlanGeneration> {
+  async commitCoordinationPlan(
+    planId: string,
+  ): Promise<PlanningPlanGeneration> {
     const response = await this.http.post<ApiResponse<PlanningPlanGeneration>>(
       `/api/v1/planning/plans/${planId}/coordination/commit`,
       {},
@@ -298,88 +816,6 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to approve plan.");
   }
 
-  async getWorkstreams(planId: string): Promise<WorkstreamItem[]> {
-    const response = await this.http.get<ApiResponse<WorkstreamItem[]>>(
-      `/api/v1/planning/plans/${planId}/workstreams`,
-    );
-    return unwrap(response?.data, "Unable to get workstreams.");
-  }
-
-  async createWorkstream(
-    planId: string,
-    input: CreateWorkstreamInput,
-  ): Promise<WorkstreamItem> {
-    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
-      `/api/v1/planning/plans/${planId}/workstreams`,
-      input,
-    );
-    return unwrap(response?.data, "Unable to create workstream.");
-  }
-
-  /** Adds internal accountability beneath an existing shared workstream. */
-  async createWorkstreamResponsibility(
-    planId: string,
-    workstreamId: string,
-    input: CreateWorkstreamResponsibilityInput,
-  ): Promise<void> {
-    await this.http.post(
-      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities`,
-      input,
-    );
-  }
-
-  /** Edits or assigns an internal workstream responsibility. */
-  async updateWorkstreamResponsibility(
-    planId: string,
-    workstreamId: string,
-    responsibilityId: string,
-    input: UpdateWorkstreamResponsibilityInput,
-  ): Promise<void> {
-    await this.http.patch(
-      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
-      input,
-    );
-  }
-
-  /** Removes responsibility scope without removing its workstream. */
-  async removeWorkstreamResponsibility(
-    planId: string,
-    workstreamId: string,
-    responsibilityId: string,
-  ): Promise<void> {
-    await this.http.delete(
-      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}/responsibilities/${responsibilityId}`,
-    );
-  }
-
-  async updateWorkstream(
-    planId: string,
-    workstreamId: string,
-    fields: {
-      name?: string;
-      description?: string | null;
-      ownerRole?: string | null;
-      leadTeamMemberId?: string | null;
-    },
-  ): Promise<WorkstreamItem> {
-    const response = await this.http.patch<ApiResponse<WorkstreamItem>>(
-      `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`,
-      fields,
-    );
-    return unwrap(response?.data, "Unable to update workstream.");
-  }
-
-  async removeWorkstream(
-    planId: string,
-    workstreamId: string,
-    moveToWorkstreamId?: string | null,
-  ): Promise<void> {
-    const url = moveToWorkstreamId
-      ? `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}?moveToWorkstreamId=${moveToWorkstreamId}`
-      : `/api/v1/planning/plans/${planId}/workstreams/${workstreamId}`;
-    await this.http.delete(url);
-  }
-
   async getServiceRequirements(
     planId: string,
   ): Promise<ServiceRequirementItem[]> {
@@ -393,7 +829,7 @@ export class CorporateEventPlanService {
     planId: string,
     input: {
       readonly serviceName: string;
-      readonly workstreamId: string;
+      readonly capabilityType: EventCapability | null;
       readonly priority: string;
       readonly category?: string | null;
       readonly timing?: string | null;
@@ -437,7 +873,7 @@ export class CorporateEventPlanService {
         mode: input.mode,
         targetServiceId: input.targetServiceId,
         serviceName: input.serviceName,
-        workstreamId: input.workstreamId,
+        capabilityType: input.capabilityType,
         priority: input.priority,
         category: input.category,
         timing: input.timing,
@@ -550,6 +986,38 @@ export class CorporateEventPlanService {
       { answer: input.answer },
     );
     return unwrap(response?.data, "Unable to resolve planning issue.");
+  }
+
+  /** Approves an answered clarification and applies its proposed plan changes. */
+  async approvePlanningIssueAnswer(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<ResolvePlanningIssueResult> {
+    const response = await this.http.post<
+      ApiResponse<ResolvePlanningIssueResult>
+    >(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer`,
+      {},
+    );
+    return unwrap(
+      response?.data,
+      "Unable to approve the planning issue answer.",
+    );
+  }
+
+  /** Rejects an answered clarification and reopens it without changing the plan. */
+  async rejectPlanningIssueAnswer(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.post<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/reject-answer`,
+      {},
+    );
+    return unwrap(
+      response?.data,
+      "Unable to reject the planning issue answer.",
+    );
   }
 
   async dismissPlanningIssue(input: {
@@ -744,54 +1212,50 @@ export class CorporateEventPlanService {
     );
   }
 
-  async getWorkstreamCatalog(
+  /** The catalog services one capability offers, with their current plan state. */
+  async getCapabilityCatalog(
     planId: string,
-    workstreamSlug: string,
-  ): Promise<WorkstreamCatalogResult> {
-    const response = await this.http.get<ApiResponse<WorkstreamCatalogResult>>(
-      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}`,
+    capability: EventCapability,
+  ): Promise<CapabilityCatalogResult> {
+    const response = await this.http.get<ApiResponse<CapabilityCatalogResult>>(
+      `/api/v1/planning/plans/${planId}/catalog/capability/${capability}`,
     );
-    return unwrap(response?.data, "Unable to load workstream catalog.");
+    return unwrap(response?.data, "Unable to load the capability catalog.");
   }
 
-  async getWorkstreamCatalogList(
+  /**
+   * Every capability with its catalog services.
+   *
+   * There is no add-a-capability counterpart: the seven headings are fixed and
+   * always exist, so this only answers "what can I buy under each?".
+   */
+  async getCapabilityCatalogList(
     planId: string,
-  ): Promise<WorkstreamCatalogListResult> {
+  ): Promise<CapabilityCatalogListResult> {
     const response = await this.http.get<
-      ApiResponse<WorkstreamCatalogListResult>
-    >(`/api/v1/planning/plans/${planId}/catalog/workstreams`);
-    return unwrap(response?.data, "Unable to load catalog workstreams.");
-  }
-
-  async addCatalogWorkstream(
-    planId: string,
-    workstreamSlug: string,
-  ): Promise<WorkstreamItem> {
-    const response = await this.http.post<ApiResponse<WorkstreamItem>>(
-      `/api/v1/planning/plans/${planId}/catalog/workstreams/${workstreamSlug}/add`,
-      {},
-    );
-    return unwrap(response?.data, "Unable to add catalog workstream.");
+      ApiResponse<CapabilityCatalogListResult>
+    >(`/api/v1/planning/plans/${planId}/catalog/capabilities`);
+    return unwrap(response?.data, "Unable to load the capability catalog.");
   }
 
   async addCatalogService(
     planId: string,
-    workstreamSlug: string,
+    capability: EventCapability,
     serviceSlug: string,
   ): Promise<void> {
     await this.http.post(
-      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}/add/${serviceSlug}`,
+      `/api/v1/planning/plans/${planId}/catalog/capability/${capability}/add/${serviceSlug}`,
       {},
     );
   }
 
   async removeCatalogService(
     planId: string,
-    workstreamSlug: string,
+    capability: EventCapability,
     serviceSlug: string,
   ): Promise<void> {
     await this.http.delete(
-      `/api/v1/planning/plans/${planId}/catalog/workstream/${workstreamSlug}/remove/${serviceSlug}`,
+      `/api/v1/planning/plans/${planId}/catalog/capability/${capability}/remove/${serviceSlug}`,
     );
   }
 

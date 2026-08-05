@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import {
@@ -121,30 +120,30 @@ export function EventIdentityEditor({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Event name</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Event name</p>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("eventName")(e.target.value)}
                 placeholder="Event name"
                 value={draft.eventName}
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Host organisation</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Host organisation</p>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("hostOrganisation")(e.target.value)}
                 placeholder="Host organisation"
                 value={draft.hostOrganisation}
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Event type</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Event sub type</p>
               <Select
                 onValueChange={field("eventType")}
                 value={draft.eventType || undefined}
               >
-                <SelectTrigger className="h-9 w-full border-rule bg-paper-2 text-sm shadow-none">
+                <SelectTrigger className="h-9 w-full border-border bg-surface-subtle text-sm shadow-none">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,18 +156,18 @@ export function EventIdentityEditor({
               </Select>
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Duration</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Duration</p>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("duration")(e.target.value)}
                 placeholder="e.g. 1 day, 2.5 hours"
                 value={draft.duration}
               />
             </div>
             <div className="sm:col-span-2">
-              <p className="mb-1.5 text-xs text-ink-4">Timezone</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Timezone</p>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("timezone")(e.target.value)}
                 placeholder="e.g. Europe/London"
                 value={draft.timezone}
@@ -243,9 +242,9 @@ export function UobObjectivesEditor({
       {editing ? (
         <div className="space-y-3">
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Primary objective</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Primary objective</p>
             <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
                   ...prev,
@@ -257,9 +256,9 @@ export function UobObjectivesEditor({
             />
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Success criteria</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Success criteria</p>
             <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
                   ...prev,
@@ -321,8 +320,8 @@ function ScopeListEditor({
   return (
     <div>
       <div className="mb-1.5 flex items-center gap-2">
-        <p className="m-0 text-xs text-ink-4">{label}</p>
-        <Button
+        <p className="m-0 text-xs text-foreground-muted">{label}</p>
+        <MainButton
           className="ml-auto h-6 text-xs"
           onClick={addItem}
           size="sm"
@@ -331,21 +330,21 @@ function ScopeListEditor({
         >
           <Icon name="Plus" size={12} />
           Add
-        </Button>
+        </MainButton>
       </div>
       <div className="space-y-2">
         {items.length === 0 ? (
-          <p className="m-0 text-xs text-ink-5">No items yet.</p>
+          <p className="m-0 text-xs text-foreground-muted">No items yet.</p>
         ) : (
           items.map((item, index) => (
             <div className="flex items-center gap-2" key={index}>
               <Input
-                className="h-9 flex-1 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 flex-1 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => updateItem(index, e.target.value)}
                 placeholder={placeholder}
                 value={item}
               />
-              <Button
+              <MainButton
                 className="shrink-0"
                 onClick={() => removeItem(index)}
                 size="icon"
@@ -353,7 +352,7 @@ function ScopeListEditor({
                 variant="ghost"
               >
                 <Icon name="CloseCircle" size={14} />
-              </Button>
+              </MainButton>
             </div>
           ))
         )}
@@ -563,9 +562,9 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
       {editing ? (
         <div className="space-y-3">
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Audience profile</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Audience profile</p>
             <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
                   ...prev,
@@ -578,7 +577,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
           </div>
           {hasBreakdown ? (
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">
+              <p className="mb-1.5 text-xs text-foreground-muted">
                 Audience segments — derived counts recompute from these
               </p>
               <div className="space-y-2">
@@ -586,7 +585,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
                   <div className="flex items-center gap-2" key={index}>
                     <Input
                       aria-label={`Segment ${index + 1} label`}
-                      className="h-9 flex-1 border-rule bg-paper-2 text-sm shadow-none"
+                      className="h-9 flex-1 border-border bg-surface-subtle text-sm shadow-none"
                       onChange={(e) =>
                         updateSegment(index, { label: e.target.value })
                       }
@@ -595,7 +594,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
                     />
                     <Input
                       aria-label={`Segment ${index + 1} count`}
-                      className="h-9 w-32 border-rule bg-paper-2 text-sm shadow-none"
+                      className="h-9 w-32 border-border bg-surface-subtle text-sm shadow-none"
                       inputMode="numeric"
                       onChange={(e) =>
                         updateSegment(index, {
@@ -605,7 +604,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
                       placeholder="Count"
                       value={segment.count}
                     />
-                    <span className="w-16 shrink-0 text-xs uppercase tracking-wider text-ink-5">
+                    <span className="w-16 shrink-0 text-xs text-foreground-muted">
                       {breakdown[index]?.mode ?? "ONSITE"}
                     </span>
                   </div>
@@ -614,9 +613,9 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
             </div>
           ) : (
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">On-site attendees</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">On-site attendees</p>
               <Input
-                className="h-9 w-40 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 w-40 border-border bg-surface-subtle text-sm shadow-none"
                 inputMode="numeric"
                 onChange={(e) =>
                   setDraft((prev) => ({
@@ -651,8 +650,10 @@ function formatBudgetAmount(amount: number | null, currency: string): string {
 /**
  * Budget is a shared, single-source-of-truth domain: this section edits the
  * exact same canonical record as the Budget page and the Event details form
- * (same query cache, same mutation), it just doesn't manage budget lines or
- * financial records — those stay on the Budget page via the link below.
+ * (same query cache, same mutation). It intentionally has no link into
+ * budget-line/financial-record management — planners should not be able to
+ * manipulate the budget from the Understanding-of-Brief view; that stays
+ * scoped to the dedicated Budget page.
  *
  * Reads the event identifier from the URL rather than a prop: pages
  * canonicalize between the event's UUID and slug, and this must stay on
@@ -713,9 +714,9 @@ export function BudgetEditor() {
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Total budget</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Total budget</p>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 inputMode="decimal"
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, total: e.target.value }))
@@ -725,14 +726,14 @@ export function BudgetEditor() {
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Currency</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Currency</p>
               <Select
                 onValueChange={(v) =>
                   setDraft((prev) => ({ ...prev, currency: v }))
                 }
                 value={draft.currency}
               >
-                <SelectTrigger className="h-9 w-full border-rule bg-paper-2 text-sm shadow-none">
+                <SelectTrigger className="h-9 w-full border-border bg-surface-subtle text-sm shadow-none">
                   <SelectValue placeholder="Currency" />
                 </SelectTrigger>
                 <SelectContent>
@@ -746,9 +747,9 @@ export function BudgetEditor() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Budget notes</p>
             <Textarea
-              className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className="min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({ ...prev, notes: e.target.value }))
               }
@@ -761,8 +762,8 @@ export function BudgetEditor() {
         <div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Total budget</p>
-              <p className="m-0 text-sm text-ink">
+              <p className="mb-1.5 text-xs text-foreground-muted">Total budget</p>
+              <p className="m-0 text-sm text-foreground">
                 {formatBudgetAmount(
                   budget?.totalAmount ?? null,
                   budget?.currency ?? "GBP",
@@ -770,24 +771,15 @@ export function BudgetEditor() {
               </p>
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-4">Currency</p>
-              <p className="m-0 text-sm text-ink">{budget?.currency ?? "—"}</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Currency</p>
+              <p className="m-0 text-sm text-foreground">{budget?.currency ?? "—"}</p>
             </div>
           </div>
           {budget?.notes ? (
             <div className="mt-3">
-              <p className="mb-1.5 text-xs text-ink-4">Budget notes</p>
-              <p className="m-0 text-sm text-ink-2">{budget.notes}</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">Budget notes</p>
+              <p className="m-0 text-sm text-foreground">{budget.notes}</p>
             </div>
-          ) : null}
-          {eventId ? (
-            <Link
-              className="mt-3 flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-              href={`/events/${eventId}/budget`}
-            >
-              Manage budget lines and financial records
-              <Icon name="ChevronRight" size={12} />
-            </Link>
           ) : null}
         </div>
       )}

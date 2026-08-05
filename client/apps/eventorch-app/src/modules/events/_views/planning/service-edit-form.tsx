@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   FormField,
   type FieldType,
@@ -50,7 +50,7 @@ export interface ServiceEditValues {
   readonly status: ServiceRequirementStatus;
   readonly priority: Priority;
   readonly timing: ServiceTiming;
-  readonly workstreamId: string | null;
+  readonly capabilityType: string | null;
   readonly owner: ServiceOwnerDef | null;
   readonly provider: ServiceProviderDef | null;
   readonly scope: ServiceScopeDef | null;
@@ -63,7 +63,7 @@ export interface ServiceEditValues {
   readonly newDependency: ServiceDependencyDraft | null;
 }
 
-export interface WorkstreamOption {
+export interface CapabilityOption {
   readonly id: string;
   readonly label: string;
 }
@@ -90,8 +90,8 @@ export interface ServiceEditFormSection {
 
 interface ServiceEditFormProps {
   readonly values: ServiceEditValues;
-  /** Reserved: the workstream and dependency UIs are hidden for now (call sites still pass these). */
-  readonly workstreams: readonly WorkstreamOption[];
+  /** Reserved: the capability and dependency UIs are hidden for now (call sites still pass these). */
+  readonly capabilities: readonly CapabilityOption[];
   readonly services: readonly ServiceOption[];
   readonly saving: boolean;
   readonly onSave: (values: ServiceEditValues) => void;
@@ -194,7 +194,7 @@ const serviceEditSchema = z.object({
   status: z.enum(PLANNER_STATUS_VALUES),
   priority: z.enum(PRIORITY_OPTIONS),
   timing: z.enum(TIMING_OPTIONS),
-  workstreamId: z.string(),
+  capabilityType: z.string(),
   ownerRole: z.string(),
   ownerName: z.string(),
   responsibleTeam: z.string(),
@@ -228,7 +228,7 @@ export type ServiceEditFormValues = z.infer<typeof serviceEditSchema>;
 /** One row in a repeatable single-line list (requirements / deliverables). */
 type FieldItem = { value: string };
 
-export const UNASSIGNED_WORKSTREAM_VALUE = "__UNASSIGNED__";
+export const UNASSIGNED_CAPABILITY_VALUE = "__UNASSIGNED__";
 export const NO_DEPENDENCY_VALUE = "__NO_DEPENDENCY__";
 
 const humanize = (value: string): string =>
@@ -314,7 +314,7 @@ export function toServiceEditFormValues(
     status: toPlannerStatus(values.status),
     priority: values.priority,
     timing: values.timing,
-    workstreamId: values.workstreamId ?? UNASSIGNED_WORKSTREAM_VALUE,
+    capabilityType: values.capabilityType ?? UNASSIGNED_CAPABILITY_VALUE,
     ownerRole: values.owner?.ownerRole ?? "",
     ownerName: values.owner?.ownerName ?? "",
     responsibleTeam: values.owner?.responsibleTeam ?? "",
@@ -355,7 +355,7 @@ export function toServiceEditValues(
     status: "NEEDS_REVIEW" as ServiceRequirementStatus,
     priority: "MEDIUM" as Priority,
     timing: "PRE_EVENT" as ServiceTiming,
-    workstreamId: null,
+    capabilityType: null,
     owner: null,
     provider: null,
     scope: null,
@@ -386,10 +386,10 @@ export function toServiceEditValues(
     status: formValues.status,
     priority: formValues.priority,
     timing: formValues.timing,
-    workstreamId:
-      formValues.workstreamId === UNASSIGNED_WORKSTREAM_VALUE
+    capabilityType:
+      formValues.capabilityType === UNASSIGNED_CAPABILITY_VALUE
         ? null
-        : formValues.workstreamId,
+        : formValues.capabilityType,
     owner: {
       ...(existing.owner ?? {}),
       ownerRole: formValues.ownerRole.trim() || null,
@@ -472,11 +472,11 @@ function appendServiceDependency(
 }
 
 export function buildServiceEditFormSchema(
-  workstreams: readonly WorkstreamOption[],
+  capabilities: readonly CapabilityOption[],
 ): readonly ServiceEditFormSection[] {
-  const workstreamOptions: Option[] = [
-    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
-    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  const capabilityOptions: Option[] = [
+    { value: UNASSIGNED_CAPABILITY_VALUE, label: "Unassigned" },
+    ...capabilities.map((item) => ({ value: item.id, label: item.label })),
   ];
   return [
     {
@@ -524,13 +524,13 @@ export function buildServiceEditFormSchema(
       ],
     },
     {
-      title: "Workstream",
+      title: "Capability",
       fields: [
         {
-          name: "workstreamId",
-          label: "Workstream",
+          name: "capabilityType",
+          label: "Capability",
           type: "select",
-          options: workstreamOptions,
+          options: capabilityOptions,
         },
       ],
     },
@@ -548,7 +548,7 @@ export function toServiceUpdateFields(
     status: values.status,
     priority: values.priority,
     timing: values.timing,
-    workstreamId: values.workstreamId,
+    capabilityType: values.capabilityType,
     owner: values.owner,
     provider: values.provider,
     scope: values.scope,
@@ -584,12 +584,12 @@ function RepeatableInputList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold text-foreground-muted">
         {label}
       </h4>
       <div className="flex flex-col gap-1.5">
         {fields.length === 0 ? (
-          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+          <p className="m-0 text-xs text-foreground-muted italic">None yet.</p>
         ) : (
           fields.map((field, index) => (
             <div key={field.id} className="flex items-center gap-2">
@@ -601,32 +601,41 @@ function RepeatableInputList({
                   disabled={disabled}
                 />
               </div>
-              <button
+              <MainButton
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => remove(index)}
-                disabled={disabled}
-                aria-label="Remove"
-                className="grid place-items-center w-6 h-6 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
-              >
-                <Icon name="X" size={12} />
-              </button>
+                isDisabled={disabled}
+                ariaLabel="Remove"
+                isIconOnly
+                icon={<Icon name="X" size={12} />}
+                className="w-6 h-6 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
+              />
             </div>
           ))
         )}
       </div>
-      <button
+      <MainButton
         type="button"
+        variant="ghost"
         onClick={() => append({ value: "" })}
-        disabled={disabled}
-        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+        isDisabled={disabled}
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
+        icon={<Icon name="Plus" size={11} />}
+        isLeftIconVisible
       >
-        <Icon name="Plus" size={11} />
         {addLabel}
-      </button>
+      </MainButton>
     </section>
   );
 }
 
+/**
+ * A repeatable multi-field list for the service's constraints (description +
+ * type + severity per row), bound to the same `useFieldArray` pattern as
+ * `RepeatableInputList` but with three inputs per row instead of one.
+ */
 function RepeatableConstraintList({
   control,
   disabled,
@@ -641,17 +650,17 @@ function RepeatableConstraintList({
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+      <h4 className="text-xs font-semibold text-foreground-muted">
         Constraints
       </h4>
       <div className="flex flex-col gap-2">
         {fields.length === 0 ? (
-          <p className="m-0 text-xs text-ink-4 italic">None yet.</p>
+          <p className="m-0 text-xs text-foreground-muted italic">None yet.</p>
         ) : (
           fields.map((field, index) => (
             <div
               key={field.id}
-              className="flex flex-col gap-1.5 p-3 rounded-lg border border-rule bg-eo-card"
+              className="flex flex-col gap-1.5 p-3 rounded-lg border border-border bg-surface"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1">
@@ -662,15 +671,17 @@ function RepeatableConstraintList({
                     disabled={disabled}
                   />
                 </div>
-                <button
+                <MainButton
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => remove(index)}
-                  disabled={disabled}
-                  aria-label="Remove constraint"
-                  className="grid place-items-center w-6 h-6 mt-1 rounded text-ink-4 hover:text-risk hover:bg-risk/10 transition-colors shrink-0 disabled:opacity-40"
-                >
-                  <Icon name="X" size={12} />
-                </button>
+                  isDisabled={disabled}
+                  ariaLabel="Remove constraint"
+                  isIconOnly
+                  icon={<Icon name="X" size={12} />}
+                  className="w-6 h-6 mt-1 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
+                />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <FormField
@@ -696,24 +707,26 @@ function RepeatableConstraintList({
           ))
         )}
       </div>
-      <button
+      <MainButton
         type="button"
+        variant="ghost"
         onClick={() =>
           append({ description: "", type: "OTHER", severity: "MEDIUM" })
         }
-        disabled={disabled}
-        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors w-fit disabled:opacity-40"
+        isDisabled={disabled}
+        className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
+        icon={<Icon name="Plus" size={11} />}
+        isLeftIconVisible
       >
-        <Icon name="Plus" size={11} />
         Add constraint
-      </button>
+      </MainButton>
     </section>
   );
 }
 
 export function ServiceEditForm({
   values,
-  workstreams,
+  capabilities,
   saving,
   onSave,
   onCancel,
@@ -734,9 +747,9 @@ export function ServiceEditForm({
     onSave(toServiceEditValues(formValues, values)),
   );
 
-  const workstreamOptions: Option[] = [
-    { value: UNASSIGNED_WORKSTREAM_VALUE, label: "Unassigned" },
-    ...workstreams.map((ws) => ({ value: ws.id, label: ws.label })),
+  const capabilityOptions: Option[] = [
+    { value: UNASSIGNED_CAPABILITY_VALUE, label: "Unassigned" },
+    ...capabilities.map((item) => ({ value: item.id, label: item.label })),
   ];
 
   return (
@@ -755,7 +768,7 @@ export function ServiceEditForm({
           {/* Left column — decision metadata */}
           <div className="pr-6 flex flex-col gap-5">
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+              <h4 className="text-xs font-semibold text-foreground-muted">
                 Decision
               </h4>
               <FormField
@@ -769,7 +782,7 @@ export function ServiceEditForm({
                 disabled={saving}
               />
               {selectedStatus ? (
-                <p className="m-0 -mt-1.5 text-xs leading-snug text-ink-4">
+                <p className="m-0 -mt-1.5 text-xs leading-snug text-foreground-muted">
                   {PLANNER_STATUS_HELP[selectedStatus]}
                 </p>
               ) : null}
@@ -792,7 +805,7 @@ export function ServiceEditForm({
             </section>
 
             <section className="flex flex-col gap-3">
-              <h4 className="text-xs font-semibold tracking-widest uppercase text-ink-4">
+              <h4 className="text-xs font-semibold text-foreground-muted">
                 Assignment
               </h4>
               <FormField
@@ -803,17 +816,17 @@ export function ServiceEditForm({
                 disabled={saving}
               />
               <FormField
-                name="workstreamId"
-                label="Workstream"
+                name="capabilityType"
+                label="Capability"
                 type="select"
-                options={workstreamOptions}
+                options={capabilityOptions}
                 disabled={saving}
               />
             </section>
           </div>
 
           {/* Right column — repeatable content */}
-          <div className="pl-6 border-l border-rule flex flex-col gap-5">
+          <div className="pl-6 border-l border-border flex flex-col gap-5">
             <RepeatableInputList
               control={methods.control}
               name="requirements"
@@ -846,19 +859,19 @@ export function ServiceEditForm({
         </div>
 
         {hideActions ? null : (
-          <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-rule">
-            <Button
+          <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-border">
+            <MainButton
               type="button"
               variant="outline"
               size="sm"
               onClick={onCancel}
-              disabled={saving}
+              isDisabled={saving}
             >
               Cancel
-            </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={saving}>
+            </MainButton>
+            <MainButton type="submit" variant="primary" size="sm" isDisabled={saving}>
               {saving ? "Saving…" : "Save definition"}
-            </Button>
+            </MainButton>
           </div>
         )}
       </form>

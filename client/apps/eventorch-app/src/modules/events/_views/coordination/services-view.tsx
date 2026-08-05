@@ -1,542 +1,100 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { Badge } from "@eventorch/ui/components/badge";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/components/table";
-
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import {
-  useAddCatalogServiceMutation,
-  useDeleteServiceMutation,
-  useDuplicateServiceMutation,
-  usePlanningDashboardSnapshotByEvent,
-  useRemoveCatalogServiceMutation,
-  useWorkstreamCatalog,
-} from "../../hooks/use-corporate-plan";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/components/dropdown-menu";
+import { useParams } from "next/navigation";
+import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import { DesignShell } from "../dashboards/shared/design-shell";
-import { WorkstreamServicesModal } from "../dashboards/shared/workstream-services-modal";
-import { CreateServiceModal } from "../dashboards/shared/create-service-modal";
-import { SelectServiceWorkstreamDialog } from "./select-service-workstream-dialog";
-import type {
-  EventorchData,
-  EventorchService,
-  EventorchTone,
-  EventorchWorkstream,
-} from "../dashboards/shared/design-types";
 import {
-  pillClass,
-  readableStatus,
-} from "../dashboards/shared/design-utils";
-type ServiceFilter = "all" | "risk" | "warn";
+  ENGAGEMENT_STATUS_LABELS,
+  PACKAGE_STATUS_LABELS,
+} from "./planner-language";
 
-/** Selects the progress-bar color that matches a service readiness state. */
-function readinessProgressClass(tone: EventorchTone): string {
-  if (tone === "risk") return "accent-risk";
-  if (tone === "warn") return "accent-warn";
-  return "accent-ok";
-}
-
-/**
- * Renders a desktop service row. Descriptions wrap inside the service column so
- * long UOB-derived scope remains visible, while workstream is read-only context.
- */
-function ServiceTableRow({
-  service,
-  workstreamName,
-  approved,
-  planId,
-  eventId,
-  onOpen,
-}: {
-  readonly service: EventorchService;
-  readonly workstreamName: string;
-  readonly approved: boolean;
-  readonly planId: string | undefined;
-  readonly eventId: string | undefined;
-  readonly onOpen: () => void;
-}) {
-  const duplicate = useDuplicateServiceMutation(eventId, planId);
-  const deleteService = useDeleteServiceMutation(eventId, planId);
-  const canAct = !approved && planId !== undefined;
-
-  return (
-    <TableRow
-      className="cursor-pointer transition-colors duration-150 hover:bg-paper"
-      onClick={onOpen}
-    >
-      <TableCell className="align-top">
-        <div className="font-mono text-xs uppercase tracking-widest text-ink-5">
-          {service.code}
-        </div>
-        <div className="mt-1 text-sm font-semibold text-ink">
-          {service.name}
-        </div>
-        <span className="mt-1 block whitespace-normal break-words text-xs font-normal leading-relaxed text-ink-4">
-          {service.scope}
-        </span>
-      </TableCell>
-      <TableCell className="align-top text-sm text-ink-3">
-        <span className="block whitespace-normal break-words">
-          {workstreamName}
-        </span>
-      </TableCell>
-      <TableCell className="align-top text-sm">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-tint border border-rule text-accent-ink text-xs font-semibold shrink-0">
-            {service.assignedMember?.initials ?? service.ownerInitials}
-          </span>
-          <span className="min-w-0 truncate">
-            {service.assignedMember?.name ?? service.owner}
-          </span>
-        </div>
-      </TableCell>
-      <TableCell className="align-top text-sm text-ink-3">
-        <span className="block truncate">{service.provider}</span>
-      </TableCell>
-      <TableCell className="align-top">
-        <div className="grid grid-cols-6 items-center gap-2">
-          <progress
-            aria-label={`${service.name} readiness`}
-            className={`col-span-5 h-1 w-full overflow-hidden rounded-full ${readinessProgressClass(service.tone)}`}
-            max={100}
-            value={service.readiness}
-          />
-          <span className="font-mono tabular-nums text-xs text-ink-3">
-            {service.readiness}
-          </span>
-        </div>
-      </TableCell>
-      <TableCell className="align-top text-right">
-        <span
-          className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-medium whitespace-nowrap ${pillClass(service.tone)}`}
-        >
-          {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
-        </span>
-      </TableCell>
-      <TableCell
-        className="align-top text-right pr-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Service actions"
-              className="grid place-items-center w-7 h-7 rounded text-ink-4 hover:text-ink hover:bg-eo-card transition-colors"
-            >
-              <Icon name="MoreHorizontal" size={15} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onOpen}>Open workspace</DropdownMenuItem>
-            {canAct ? (
-              <>
-                <DropdownMenuItem
-                  disabled={duplicate.isPending}
-                  onClick={() => duplicate.mutate(service.id)}
-                >
-                  {duplicate.isPending ? "Duplicating…" : "Duplicate"}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  disabled={deleteService.isPending}
-                  onClick={() => deleteService.mutate(service.id)}
-                >
-                  {deleteService.isPending ? "Deleting…" : "Delete"}
-                </DropdownMenuItem>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-/** Presents the complete external-service summary without clipping its scope. */
-function MobileServiceCard({
-  service,
-  workstreamName,
-  onOpen,
-}: {
-  readonly service: EventorchService;
-  readonly workstreamName: string;
-  readonly onOpen: () => void;
-}) {
-  return (
-    <button
-      className="w-full rounded-lg border border-rule bg-eo-card p-4 text-left transition-colors hover:border-accent/40 hover:bg-paper-2"
-      onClick={onOpen}
-      type="button"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-xs uppercase tracking-widest text-ink-5">
-            {service.code}
-          </div>
-          <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
-            {service.name}
-          </h3>
-        </div>
-        <span
-          className={`inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-medium ${pillClass(service.tone)}`}
-        >
-          {service.isAtRisk ? "At risk" : readableStatus(service.tone)}
-        </span>
-      </div>
-
-      <p className="mt-2 whitespace-normal break-words text-xs leading-relaxed text-ink-4">
-        {service.scope}
-      </p>
-
-      <div className="mt-3 border-t border-rule pt-3 text-xs">
-        <div className="uppercase tracking-wider text-ink-5">Workstream</div>
-        <div className="mt-1 whitespace-normal text-ink-3">
-          {workstreamName}
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-rule pt-3 text-xs">
-        <div className="min-w-0">
-          <div className="text-xs uppercase tracking-wider text-ink-5">
-            Owner
-          </div>
-          <div className="mt-1 truncate text-ink-3">
-            {service.assignedMember?.name ?? service.owner}
-          </div>
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs uppercase tracking-wider text-ink-5">
-            Provider
-          </div>
-          <div className="mt-1 truncate text-ink-3">
-            {service.provider || "Unassigned"}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-3 flex items-center gap-3">
-        <progress
-          aria-label={`${service.name} readiness`}
-          className={`h-1.5 flex-1 overflow-hidden rounded-full ${readinessProgressClass(service.tone)}`}
-          max={100}
-          value={service.readiness}
-        />
-        <span className="font-mono text-xs tabular-nums text-ink-3">
-          {service.readiness}%
-        </span>
-      </div>
-    </button>
-  );
-}
-
-/** Owns the flat service register and its service-specific editing flows. */
-function ServiceRows({ data }: { readonly data: EventorchData }) {
+/** Projects external provider work from packages without creating a second service model. */
+export function ServicesView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-  const snapshot = usePlanningDashboardSnapshotByEvent(eventId).data;
-  const planId = snapshot?.overview.planId;
-  const approved = snapshot?.overview.status === "PLANNING_APPROVED";
-
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [filter, setFilter] = useState<ServiceFilter>("all");
-  const [selectWorkstreamOpen, setSelectWorkstreamOpen] = useState(false);
-  const [serviceCatalogWorkstream, setServiceCatalogWorkstream] =
-    useState<EventorchWorkstream | null>(null);
-  const [createServiceWorkstream, setCreateServiceWorkstream] =
-    useState<EventorchWorkstream | null>(null);
-  const [createServiceModalOpen, setCreateServiceModalOpen] = useState(false);
-  const [togglingServiceSlug, setTogglingServiceSlug] = useState<string | null>(
-    null,
+  const workspace = useCoordinationCommercialWorkspace(eventId);
+  const engagements = (workspace.data?.packages ?? []).flatMap(
+    (deliveryPackage) =>
+      deliveryPackage.serviceEngagements.map((engagement) => ({
+        engagement,
+        deliveryPackage,
+      })),
   );
 
-  const catalogQuery = useWorkstreamCatalog(
-    serviceCatalogWorkstream ? planId : undefined,
-    serviceCatalogWorkstream?.id,
-  );
-  const addCatalogService = useAddCatalogServiceMutation(
-    planId,
-    serviceCatalogWorkstream?.id,
-    eventId,
-  );
-  const removeCatalogService = useRemoveCatalogServiceMutation(
-    planId,
-    serviceCatalogWorkstream?.id,
-    eventId,
-  );
-
-  /** Opens the canonical workspace for one external service record. */
-  const openService = (serviceId: string) => {
-    if (!eventId) return;
-    router.push(`/events/${eventId}/services/${serviceId}`);
-  };
-
-  // Legacy deep links (?service=<id>) resolve to the single service surface.
-  const deepLinkedServiceId = searchParams.get("service");
-  useEffect(() => {
-    if (!deepLinkedServiceId || !eventId) return;
-    router.replace(`/events/${eventId}/services/${deepLinkedServiceId}`);
-  }, [deepLinkedServiceId, eventId, router]);
-
-  const filteredServices = useMemo<readonly EventorchService[]>(() => {
-    if (filter === "all") return data.services;
-    return data.services.filter((s) => s.tone === filter);
-  }, [data.services, filter]);
-
-  // Workstream names are labels in Services, never editable lane controls.
-  const workstreamNames = useMemo(
-    () =>
-      new Map<string, string>(
-        data.workstreams.map((workstream) => [
-          workstream.id,
-          workstream.name,
-        ] as const),
-      ),
-    [data.workstreams],
-  );
-
-  const visibleWorkstreamCount = useMemo(
-    () =>
-      new Set(
-        filteredServices
-          .map((service) => service.workstreamId)
-          .filter((workstreamId) => workstreamNames.has(workstreamId)),
-      ).size,
-    [filteredServices, workstreamNames],
-  );
-
-  /** Activates or removes one catalog service beneath the selected lane. */
-  function toggleCatalogService(serviceSlug: string, currentlyActive: boolean) {
-    setTogglingServiceSlug(serviceSlug);
-    const mutation = currentlyActive ? removeCatalogService : addCatalogService;
-    mutation.mutate(serviceSlug, {
-      onSettled: () => setTogglingServiceSlug(null),
-    });
-  }
-
-  const filterCounts = useMemo(
-    () => ({
-      all: data.services.length,
-      risk: data.services.filter((s) => s.tone === "risk").length,
-      warn: data.services.filter((s) => s.tone === "warn").length,
-    }),
-    [data.services],
-  );
-
-  const filterLabels: Record<ServiceFilter, string> = {
-    all: "All",
-    risk: "Needs attention",
-    warn: "In progress",
-  };
-
-  return (
-    <>
-      {/* Filter strip */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-rule bg-paper px-4 sm:px-6 lg:px-10">
-        {(["all", "risk", "warn"] as const).map((f) => (
-          <button
-            key={f}
-            className={`inline-flex items-center gap-2 h-11 px-2 text-sm whitespace-nowrap border-b-2 bg-transparent cursor-pointer ${filter === f ? "text-ink border-b-accent" : "text-ink-4 border-transparent"}`}
-            onClick={() => setFilter(f)}
-            type="button"
-          >
-            {filterLabels[f]}
-            <span className="rounded-full bg-paper-2 border border-rule text-ink-4 font-mono text-xs px-1.5 py-0.5">
-              {filterCounts[f]}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Table */}
-      <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-4">
-            <strong className="font-semibold text-ink">
-              {filteredServices.length}
-            </strong>{" "}
-            external services across{" "}
-            <strong className="font-semibold text-ink">
-              {visibleWorkstreamCount}
-            </strong>{" "}
-            workstreams
-          </span>
-          <div className="hidden flex-1 sm:block" />
-          {!approved && planId ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setSelectWorkstreamOpen(true)}
-            >
-              <Icon name="Plus" className="size-3" />
-              Add external service
-            </Button>
-          ) : null}
-        </div>
-
-        <div className="space-y-2 xl:hidden">
-          {filteredServices.length ? (
-            filteredServices.map((service) => (
-              <MobileServiceCard
-                key={service.id}
-                onOpen={() => openService(service.id)}
-                service={service}
-                workstreamName={
-                  workstreamNames.get(service.workstreamId) ?? "Unassigned"
-                }
-              />
-            ))
-          ) : (
-            <div className="rounded-lg border border-rule bg-eo-card p-4 text-sm text-ink-4">
-              No services match this filter.
-            </div>
-          )}
-        </div>
-
-        <div
-          data-tour="services"
-          className="hidden overflow-hidden rounded-lg border border-rule bg-eo-card xl:block"
-        >
-          <Table className="w-full table-fixed">
-            <TableHeader>
-              <TableRow className="bg-paper-2 hover:bg-paper-2">
-                <TableHead className="w-2/5 text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Service
-                </TableHead>
-                <TableHead className="w-1/6 text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Workstream
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Owner
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Provider
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold">
-                  Readiness
-                </TableHead>
-                <TableHead className="text-ink-4 text-xs uppercase tracking-widest font-semibold text-right">
-                  Status
-                </TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredServices.length ? (
-                filteredServices.map((service) => (
-                  <ServiceTableRow
-                    key={service.id}
-                    service={service}
-                    workstreamName={
-                      workstreamNames.get(service.workstreamId) ?? "Unassigned"
-                    }
-                    approved={approved}
-                    planId={planId}
-                    eventId={eventId}
-                    onOpen={() => openService(service.id)}
-                  />
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell className="text-ink-4 text-sm" colSpan={7}>
-                    <div className="py-4 pl-10">
-                      No services match this filter.
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <SelectServiceWorkstreamDialog
-        open={selectWorkstreamOpen}
-        onOpenChange={setSelectWorkstreamOpen}
-        workstreams={data.workstreams}
-        onSelect={(workstream) => {
-          setSelectWorkstreamOpen(false);
-          setServiceCatalogWorkstream(workstream);
-        }}
-      />
-      <WorkstreamServicesModal
-        open={serviceCatalogWorkstream !== null}
-        onOpenChange={(open) => {
-          if (!open) setServiceCatalogWorkstream(null);
-        }}
-        workstreamName={serviceCatalogWorkstream?.name ?? ""}
-        services={catalogQuery.data?.services ?? []}
-        isLoading={catalogQuery.isLoading}
-        togglingSlug={togglingServiceSlug}
-        onToggle={toggleCatalogService}
-        onCreateService={() => {
-          setCreateServiceWorkstream(serviceCatalogWorkstream);
-          setCreateServiceModalOpen(true);
-        }}
-      />
-      <CreateServiceModal
-        open={createServiceModalOpen}
-        onOpenChange={(open) => {
-          setCreateServiceModalOpen(open);
-          if (!open) setCreateServiceWorkstream(null);
-        }}
-        planId={planId}
-        eventId={eventId ?? ""}
-        defaultWorkstreamId={createServiceWorkstream?.id ?? null}
-        workstreams={data.workstreams.map((workstream) => ({
-          id: workstream.id,
-          label: workstream.name,
-        }))}
-      />
-    </>
-  );
-}
-
-// ─── Page export ─────────────────────────────────────────────────────────────
-
-/** Renders the provider-facing service register without workstream editing. */
-export function ServicesView() {
   return (
     <DesignShell active="coordination">
-      {(data) => (
-        <div className="animate-in fade-in duration-200">
-          <div className="border-b border-rule px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-accent">
-                  External provider coordination
-                </p>
-                <h1 className="font-serif text-3xl font-normal tracking-tight text-ink mb-1.5 m-0">
-                  Services
-                </h1>
-                <p className="text-ink-4 text-sm max-w-2xl">
-                  Coordinate event capabilities delivered by venues, vendors,
-                  agencies, and specialist providers.
-                </p>
-              </div>
+      {() => (
+        <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+            Services
+          </p>
+          <h1 className="mt-1 font-sans text-3xl font-semibold text-foreground">
+            Provider services
+          </h1>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-foreground-muted">
+            See every service that needs an external provider, where it sits in
+            procurement, and the work it supports.
+          </p>
+
+          {!workspace.isLoading && engagements.length === 0 ? (
+            <EmptyState
+              className="mt-6 border border-border-strong bg-surface"
+              icon={<Icon name="Briefcase" size={20} />}
+              title="No provider services yet"
+              description="Add a service to the relevant delivery package when outside support is needed."
+            />
+          ) : (
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+              {engagements.map(({ engagement, deliveryPackage }) => (
+                <Card
+                  className="border border-border-strong bg-surface"
+                  key={engagement.id}
+                >
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium text-primary">
+                          {deliveryPackage.packageCode} · {deliveryPackage.name}
+                        </p>
+                        <CardTitle className="mt-1 text-base text-foreground">
+                          {engagement.name}
+                        </CardTitle>
+                      </div>
+                      <Badge variant="outline">
+                        {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm leading-relaxed text-foreground-muted">
+                      {engagement.brief}
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2 text-xs text-foreground-muted">
+                      <span>
+                        Package:{" "}
+                        {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Target: {engagement.targetDeliveryDate ?? "Not set"}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          </div>
-          <ServiceRows data={data} />
-        </div>
+          )}
+        </section>
       )}
     </DesignShell>
   );

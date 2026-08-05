@@ -46,6 +46,17 @@ public class WorkItem extends TenantAwareEntity {
     @Column(name = "parent_context_id")
     private UUID parentContextId;
 
+    /**
+     * Names the parent when it is a fixed heading rather than a row — currently
+     * a task's owning {@code EventCapability}.
+     *
+     * A capability is an enum constant, so it has no UUID for
+     * {@link #parentContextId} to point at. Storing the name keeps the link
+     * readable without inventing synthetic ids for seven constants.
+     */
+    @Column(name = "parent_context_key", length = 60)
+    private String parentContextKey;
+
     @Column(name = "item_type", nullable = false, length = 40)
     private String itemType;
 

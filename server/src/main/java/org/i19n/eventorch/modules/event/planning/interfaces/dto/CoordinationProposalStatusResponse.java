@@ -20,6 +20,10 @@ public record CoordinationProposalStatusResponse(
         Instant proposedAt,
         Instant committedAt,
         String catalogVersion,
+        /** Whether the plan has any delivery lane yet — drives the Coordination entry prompt. */
+        boolean workstreamsGenerated,
+        /** Whether a budget line changed after the lanes were generated from it. */
+        boolean budgetChangedSinceGeneration,
         String message) {
 
     /** Maps the application-layer status result into the API response shape. */
@@ -34,6 +38,8 @@ public record CoordinationProposalStatusResponse(
                 status.proposedAt(),
                 status.committedAt(),
                 status.catalogVersion(),
+                status.workstreamsGenerated(),
+                status.budgetChangedSinceGeneration(),
                 status.message());
     }
 }

@@ -1,10 +1,12 @@
 "use client";
 
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { STEP_ORDER, useWizard } from "../context";
 import type { WizardStep } from "../types";
 
+// Label + icon shown for each step of the venue-RFP wizard's progress nav.
 const STEP_META: Record<WizardStep, { label: string; icon: string }> = {
   requirements: { label: "Requirements", icon: "ClipboardList" },
   candidates: { label: "Venues", icon: "Building2" },
@@ -13,6 +15,10 @@ const STEP_META: Record<WizardStep, { label: string; icon: string }> = {
   decision: { label: "Decision", icon: "CheckCircle2" },
 };
 
+// Horizontal step tracker at the top of the venue-RFP wizard. Renders one
+// clickable step per stage (requirements -> candidates -> rfp -> proposals ->
+// decision); a step is only clickable once `canAdvanceTo` says its
+// prerequisites are met, so users can jump back but not skip ahead.
 export function WizardProgress() {
   const { state, dispatch, canAdvanceTo } = useWizard();
   const currentIdx = STEP_ORDER.indexOf(state.step);
@@ -27,29 +33,31 @@ export function WizardProgress() {
 
         return (
           <div key={step} className="flex items-center flex-1">
-            <button
+            <MainButton
               type="button"
-              disabled={!isReachable}
+              variant="ghost"
+              isDisabled={!isReachable}
+              ariaLabel={meta.label}
               onClick={() =>
                 isReachable && dispatch({ type: "SET_STEP", step })
               }
               className={cn(
-                "flex flex-col items-center gap-1 flex-1 py-2 px-1 rounded-md transition-colors",
-                isActive && "text-ink",
-                isDone && "text-ok",
+                "flex flex-col items-center gap-1 flex-1 h-auto py-2 px-1 rounded-md shadow-none transition-colors",
+                isActive && "text-foreground",
+                isDone && "text-success",
                 !isActive &&
                   !isDone &&
                   isReachable &&
-                  "text-ink-4 hover:text-ink-2",
-                !isReachable && "text-ink-6 cursor-not-allowed",
+                  "text-foreground-muted hover:text-foreground",
+                !isReachable && "text-foreground-muted cursor-not-allowed",
               )}
             >
               <span
                 className={cn(
                   "flex items-center justify-center size-7 rounded-full border transition-colors text-sm font-medium",
-                  isActive && "bg-accent text-paper border-accent",
-                  isDone && "bg-ok text-paper border-ok",
-                  !isActive && !isDone && "border-rule bg-paper-2",
+                  isActive && "bg-accent text-surface border-accent",
+                  isDone && "bg-success text-surface border-success",
+                  !isActive && !isDone && "border-border bg-surface-subtle",
                 )}
               >
                 {isDone ? (
@@ -64,13 +72,13 @@ export function WizardProgress() {
               <span className="text-xs font-medium leading-tight">
                 {meta.label}
               </span>
-            </button>
+            </MainButton>
 
             {idx < STEP_ORDER.length - 1 && (
               <div
                 className={cn(
                   "h-px flex-shrink-0 w-4 mx-1",
-                  idx < currentIdx ? "bg-ok" : "bg-rule",
+                  idx < currentIdx ? "bg-success" : "bg-border",
                 )}
               />
             )}

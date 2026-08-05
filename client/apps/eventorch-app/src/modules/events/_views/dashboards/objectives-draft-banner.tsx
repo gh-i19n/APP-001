@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { AiSuggestionCard } from "@eventorch/ui/components/ai-suggestion-card";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { cn } from "@eventorch/ui/lib/utils";
 import {
   useObjectives,
   useObjectivesDraft,
@@ -15,6 +16,7 @@ interface ObjectivesDraftBannerProps {
   readonly planId: string;
   readonly eventId?: string;
   readonly className?: string;
+  readonly canEdit?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function ObjectivesDraftBanner({
   planId,
   eventId,
   className,
+  canEdit = true,
 }: ObjectivesDraftBannerProps) {
   const draftQuery = useObjectivesDraft(planId);
   const objectivesQuery = useObjectives(planId);
@@ -53,27 +56,28 @@ export function ObjectivesDraftBanner({
   return (
     <>
       <AiSuggestionCard
-        className={className}
+        className={cn(className)}
         description="Review the prioritized objectives below, then apply them to your Objectives table."
         isApplying={applyMutation.isPending}
         isDismissing={dismissMutation.isPending}
+        actionsEnabled={canEdit}
         items={
-          <ul className="space-y-2">
+          <ul className={cn("space-y-2")}>
             {draft.items.map((item, index) => (
               <li
-                className="flex items-start justify-between gap-3 rounded-md border border-rule bg-eo-card px-3 py-2 text-sm"
+                className={cn("flex items-start justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm")}
                 key={index}
               >
-                <div className="min-w-0">
-                  <p className="m-0 text-ink">{item.text}</p>
+                <div className={cn("min-w-0")}>
+                  <p className={cn("m-0 text-foreground")}>{item.text}</p>
                   {item.target ? (
-                    <p className="m-0 mt-0.5 text-xs text-ink-4">
+                    <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
                       {item.metric ? `${item.metric}: ` : ""}
                       {item.target}
                     </p>
                   ) : null}
                 </div>
-                <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">
+                <span className={cn("shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary")}>
                   P{item.priority}
                 </span>
               </li>
@@ -84,31 +88,36 @@ export function ObjectivesDraftBanner({
         onDismiss={() => dismissMutation.mutate(undefined)}
         title="AI has drafted objectives from the confirmed brief"
       />
+      {!canEdit ? (
+        <p className={cn("m-0 mt-2 text-xs text-foreground-muted")}>
+          These suggestions are visible for review. A Concept governance user must apply or dismiss them.
+        </p>
+      ) : null}
       <AppDialog
         footer={
-          <div className="flex justify-end gap-2">
-            <Button
+          <div className={cn("flex justify-end gap-2")}>
+            <MainButton
               onClick={() => setConfirmOpen(false)}
               type="button"
               variant="outline"
             >
               Cancel
-            </Button>
-            <Button
-              disabled={applyMutation.isPending}
+            </MainButton>
+            <MainButton
+              isDisabled={applyMutation.isPending}
               onClick={applyNow}
               type="button"
               variant="primary"
             >
               {applyMutation.isPending ? "Applying…" : "Replace objectives"}
-            </Button>
+            </MainButton>
           </div>
         }
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
         title="Replace existing objectives?"
       >
-        <p className="text-sm text-ink-4">
+        <p className={cn("text-sm text-foreground-muted")}>
           This will replace the {existingCount} objective
           {existingCount === 1 ? "" : "s"} currently in your table with the
           AI-drafted set. This can&apos;t be undone.

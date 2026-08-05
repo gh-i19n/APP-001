@@ -2,14 +2,13 @@
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@eventorch/ui/components/toggle-group";
 import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -47,20 +46,21 @@ export function GraphView() {
   );
 
   return (
-    <main className="flex h-svh flex-col overflow-hidden bg-paper text-ink md:h-screen">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-rule bg-eo-card px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+    <main className="flex h-svh flex-col overflow-hidden bg-surface text-foreground md:h-screen">
+      <header className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
-          <Button asChild size="sm" variant="outline">
-            <Link
-              href={`/events/${eventId}/coordination/master-plan?view=dependencies`}
-            >
-              <Icon name="ArrowLeft" size={14} />
-              Master Plan
-            </Link>
-          </Button>
+          <MainButton
+            size="sm"
+            variant="outline"
+            href={`/events/${eventId}/coordination/master-plan?view=dependencies`}
+            icon={<Icon name="ArrowLeft" size={14} />}
+            isLeftIconVisible
+          >
+            Master Plan
+          </MainButton>
           <div className="min-w-0">
             <AiGeneratedMarker label="Service dependency graph" />
-            <h1 className="truncate font-serif text-lg font-medium tracking-tight text-ink">
+            <h1 className="truncate font-sans text-lg font-medium tracking-tight text-foreground">
               {snapshot?.overview.eventName ?? "Planning graph"}
             </h1>
           </div>
@@ -127,8 +127,8 @@ export function GraphView() {
           />
         ) : viewMode === "gantt" ? (
           <div className="flex w-full items-center justify-center p-6">
-            <div className="p-4 rounded-lg bg-eo-card border border-rule text-center">
-              <p className="text-ink-4 text-xs leading-normal m-0">
+            <div className="p-4 rounded-lg bg-surface border border-border text-center">
+              <p className="text-foreground-muted text-xs leading-normal m-0">
                 {!snapshot
                   ? "Planning snapshot unavailable."
                   : "Event dates not set — set the event start and end dates to view the timeline."}

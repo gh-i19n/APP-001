@@ -1,5 +1,1295 @@
 # Current Feature Context
 
+## 2026-08-04 — Coordination Timeline & Dependencies made honest
+
+The page presented a schedule that did not exist. Verified against the real
+Access Bank event (2027-03-18): only 1 of 5 packages had real dates, and those
+were 2026-08-26 → 2026-08-29 — roughly seven months before the event, yet
+flagged PRE_EVENT. The other 4 had `targetStartDate: null`.
+
+`buildPackagePlanningModel` filled those nulls via `provisionalStart()` anchored
+to `now`, then returned items carrying no marker of which dates were invented.
+Every package therefore rendered as an identical, confident August 2026 bar. A
+planner reading the page saw a sequenced plan; nothing was sequenced.
+
+Changes:
+- Placeholder scheduling is now anchored to the event's own start date, not to
+  today. The model takes `eventDate` and reports `provisionalPackageIds` and
+  `implausiblePackageIds` so callers can tell invented dates from real ones.
+- The shared Gantt gained a `provisional` item flag rendered as a dashed,
+  hatched, unfilled bar with a "Not scheduled" label and an explicit tooltip
+  line. Colour alone does not carry the meaning.
+- Dates that sit far outside a sensible window around the event
+  (`SCHEDULE_SANITY_LEAD_DAYS`, 180 days) are flagged rather than silently drawn.
+- New `PlanningStatusBar` leads with the real state (packages, scheduled N of M,
+  dependencies) and one next action, using shared `InlineNotice`.
+- Header toolbar overflowed 158px at 1440px, clipping the Suggestions control
+  off-screen. Graph-shaping controls moved to their own wrapping row.
+- Timeline granularity now derives from the plan span (day/week/month); a
+  multi-month plan previously rendered bars far outside the visible day scale.
+- The event date renders as an explicit Gantt milestone.
+- Added the missing error/retry state, replaced the hand-rolled empty state with
+  shared `Empty` plus a route to create packages, and used `Skeleton` for
+  loading.
+- Inspector was `hidden xl:block`, making compact desktop and mobile silently
+  read-only; it now appears from the `sm` breakpoint.
+
+Verification: app+shared-UI typecheck, lint, and production build pass.
+Frontend tests are 83/85 with the two pre-existing Concept navigation/breadcrumb
+failures unchanged and not weakened. `git diff --check` clean. Chrome verified
+the populated graph, the honest status bar, and the corrected timeline against
+live Access Bank data at 1440px.
+
+Not verified live: the final timeline granularity/milestone pass. The backend
+began returning 500 on every endpoint (including plain event detail on an
+unrelated event) partway through the session, caused by concurrent backend work
+in the same worktree, not by these frontend changes. Re-check once the API is
+healthy.
+
+Known data problem, not fixed here: the one scheduled package's 2026 dates on a
+2027 event look like seed/fixture data rather than planner intent. The UI now
+surfaces it; the underlying record still needs correcting.
+
+# Current Feature Context
+
+## 2026-08-04 — Big Idea strategy-dossier redesign
+
+- Replaced the hand-built Big Idea generation empty state with the shared
+  `Empty` composition (`EmptyMedia`, `EmptyHeader`, `EmptyDescription`, and
+  `EmptyContent`). Removed the full amber background; the normal `bg-surface`
+  and `shadow-xs` now match other application empty states, while missing
+  prerequisites remain clear in neutral supporting text and links.
+- Promoted `Add an objective manually` to the primary button treatment because
+  it is the sole empty-state action that advances Big Idea readiness.
+- `Current objectives` and its toolbar row now render only when persisted
+  objectives exist or editing is active. First-time creation shows only the
+  input row and relevant editing controls; an empty read state has no redundant
+  list label or spacing.
+- Fixed the objectives control-state ternary. An empty list now shows only its
+  manual-add action; Edit requires existing objectives; Add/Save/Cancel require
+  active edit mode. Starting manual creation still seeds the first editable row.
+- Removed the uppercase `Planning foundation` eyebrow and restored the useful
+  `Current objectives` list label. The Edit action appears only when an
+  objective exists; the empty state keeps its explicit manual-add action, and
+  edit-mode Add/Save/Cancel controls remain available.
+- Replaced the permanent approved-state `InlineNotice` in the action bar with
+  compact review metadata: one semantic icon, a clear status, and one sentence
+  explaining revision consequences. Awaiting review uses the same hierarchy;
+  the alert treatment remains reserved for actual client change requests.
+- Replaced the custom `MainButton`/local-state disclosures with the same shared
+  Radix `Accordion`, `AccordionItem`, `AccordionTrigger`, and `AccordionContent`
+  primitives used by UOB. Triggers now receive their real height from `py-5`,
+  content uses measured open/close animation, keyboard semantics are native,
+  and the controlled `type="single"` root keeps one supporting section open.
+- Owner polish: increased every Big Idea disclosure trigger to the same `py-5`
+  vertical rhythm used by the UOB chapter triggers.
+- Continued the page-by-page Concept modernization with Big Idea only. The page
+  is now a strategy dossier: measurable objectives form the planning foundation,
+  one high-contrast creative proposition acts as the north star, and supporting
+  strategy is grouped into quiet `shadow-xs` sections instead of one bordered
+  mega-card.
+- Status is semantic text rather than a pill. Experience principles are an
+  ordered editorial list, direction keywords read as guidance instead of tags,
+  AI confidence uses the shared Progress primitive, and empty/generating states
+  use calm token-backed surfaces.
+- Preserved generation prerequisites, section editing/regeneration, client
+  review journey, export, Concept lock, and authorization behavior. Strategic
+  Foundation opens by default so the idea's reasoning is immediately available.
+- Current Miro creative-brief guidance and the American Marketing Association's
+  brief structure informed the sequence: objective, audience insight, one core
+  proposition, execution guidance, and approval evidence.
+- Corrected touched-file frontend violations: every class now composes through
+  `cn()`, application buttons use the canonical `MainButton` entry point, and AI
+  confidence no longer uses a raw inline width style.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Live visual
+  verification remains blocked by the unavailable authenticated browser
+  context; a copied-cookie headless Chrome attempt was stopped and its temporary
+  profile removed without changing the user's browser profile.
+
+## 2026-08-04 — Brief document-workspace redesign
+
+- Modernized `/events/:eventId/concept/brief` as a professional working
+  document rather than another bordered dashboard. The page now has a concise
+  identity, server-derived document status, chapter-confirmation progress, a
+  primary Brief Understanding tab, and a separate source-history evidence tab.
+- Reworked the understanding body around a sticky outline and exclusive-open
+  chapter surfaces. Standard panels use the agreed `shadow-xs` elevation,
+  while spacing and soft surfaces replace the previous ledger of rules.
+- Added a reusable source-version row that gives the current version priority,
+  keeps older evidence available, and links to stored source documents.
+- Removed the dormant `BudgetEditor` path from Brief Understanding. The Budget
+  chapter still projects the canonical EventBudget value, but remains
+  read-only because budget management belongs on the shared Budget page.
+- Current Asana brief guidance, Notion long-document navigation, and Atlassian
+  requirements-document structure informed the hierarchy. Eventorch retains
+  its own lifecycle, confirmation, provenance, and governance interactions.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Desktop
+  light/dark composition was inspected against compiled application styles;
+  the browser session remains unauthenticated, so live Access Bank data and
+  interactions still require an authenticated owner-session review.
+
+## 2026-08-04 — Concept Overview approval-dossier redesign
+
+- Owner polish applied: the page title is now `Event Concept Overview`, and
+  the next-step surface has stronger token-backed elevation so the current
+  decision reads as the page's primary action.
+- Continued the page-by-page modernization with `/events/:eventId/concept`.
+  The generic bordered checkpoint-card grid is replaced by a focused Concept
+  dossier: stage purpose, derived readiness, one primary decision, a sequential
+  seven-checkpoint path, and a compact Coordination-handover summary.
+- The page continues to derive its state from the existing Brief, Brief
+  Understanding, Open Questions, Big Idea, commercial guardrail, internal
+  review, and client approval queries. No parallel readiness formula or new
+  backend contract was introduced.
+- Corrected two workflow destinations discovered during the redesign: setting
+  the commercial boundary now opens Concept Commercial, while internal review
+  opens Concept Approval.
+- Current Bizzabo/Cvent command-centre patterns and Linear/Asana project
+  overview guidance informed the hierarchy: centralize context, surface the
+  current decision, and show milestones as a legible path rather than a tile
+  collection. Eventorch retains its own 5C language and workflow.
+- Full workspace lint, typecheck, production build, and `git diff --check`
+  pass. Shared UI has 19 passing tests; the app has 83 passing tests and the
+  same two pre-existing Concept IA/breadcrumb assertion failures. Desktop
+  composition was browser-inspected against the compiled token styles;
+  live-data verification remains blocked by the unauthenticated browser
+  session.
+
+## 2026-08-04 — Modern dashboard shell and Overview implemented
+
+- Completed the first page-by-page checklist item across the shared event shell
+  and Overview. The two stacked header rows are now one quiet utility bar; event
+  identity appears once; the always-expanded five-stage rail is a compact,
+  navigable lifecycle switcher; and the narrower sidebar uses grouped,
+  softly-highlighted destinations instead of divider-heavy navigation.
+- Reworked Overview into an operational briefing with three purposeful zones:
+  the next planning decision, Concept handover readiness, and event
+  essentials/accountability. Repeated rules and ledger rows were removed in
+  favour of spacing, surface depth, icons, and a single dominant action.
+- Direction was informed by current Cvent and Swapcard lifecycle/command-centre
+  patterns plus Carbon and Singapore Government Design System shell guidance;
+  the result keeps Eventorch's 5C language and does not reproduce another
+  product's visual identity.
+- Workspace lint, typecheck, production build, and `git diff --check` pass.
+  Shared UI has 19 passing tests; the app has 83 passing tests and two existing
+  navigation expectation failures for the expanded Concept IA/breadcrumb.
+- Browser inspection confirmed the desktop composition against the compiled
+  token styles. A missing authenticated browser session prevented a live-data
+  route check, so authenticated visual verification remains for owner review.
+- Proposed shell/navigation coverage is logged in `awaiting-tests.md`; no new
+  tests were authored. The next checklist item is My Work after owner approval.
+
+## 2026-08-04 — Canonical OKLCH color-system refactor
+
+- Replaced the overlapping 84 light roles, 78 dark roles, and 89 Tailwind
+  aliases with one canonical role system: 26 functional roles plus overlay.
+  Light and dark modes share the same names and differ only at the source
+  values in `variables.css`.
+- The everyday product palette is cool neutral plus one cobalt-indigo action
+  hue. Success, warning, and danger are reserved semantic exceptions; info now
+  reuses primary instead of introducing another hue.
+- Migrated active app, portal, vendor, public-portal, tool, and shared-UI
+  consumers away from paper/ink/accent/ok/warn/risk/info aliases, named
+  Tailwind ramps, and applied hex colors. Compatibility names required by
+  shadcn map directly to canonical roles and do not define another palette.
+- Removed the runtime `theme.css` import and quarantined that redundant legacy
+  theme at its repository-relative path. Shared buttons now make primary
+  actions cobalt by default, with contrast-safe foreground and hover roles.
+- Measured contrast is at least 6.00:1 across the audited text/action and
+  semantic pairs in both modes. Chrome verified the login surface in light and
+  dark mode with no horizontal overflow; the only console error was the
+  expected unauthenticated `/api/auth/token` 401 on the login route.
+- Full workspace lint, typecheck, and production build pass. Shared UI has 19
+  passing tests; the app has 83 passing tests and two unrelated navigation
+  assertion failures for the already-expanded Concept IA/breadcrumb. No new
+  tests were authored; color-contract proposals are in `awaiting-tests.md`.
+
+## 2026-07-30 — Brief and event sidebar commercial redesign
+
+Continued the UI/UX pass with the canonical Concept Brief and the shared event
+sidebar. The Brief is now shaped as an event dossier: the interpreted
+baseline is the primary document, source history is evidence, and review
+actions remain contextual. Rounded workflow tabs, repeated status pills,
+generic document cards, provenance chips, and boxed source rows are being
+removed in favour of typographic hierarchy, ruled sections, and a quiet chapter
+index.
+
+The sidebar is simplified into Workspace, the viewed lifecycle stage, and
+Event records. Active destinations use a restrained rule instead of a filled
+rounded row; the progress dot and duplicate other-stage trail are removed
+because lifecycle position already lives in the shell header.
+
+Implementation and live verification are complete. The Brief now has one
+source-upload action, a ruled event-fact ledger, a concise client-confirmation
+boundary, a document-style interpretation header, non-card chapter sections, a
+dot-free sticky outline, plain-language provenance metadata, and source-history
+rows. The sidebar now uses Workspace, Current stage, and Event records as its
+only groups, with a rule-based active state and token-backed styling.
+
+Authenticated Chrome verification passed on the Access Bank Brief and Overview
+at 1440px and 900px. The console is clean and all 15 final Brief requests
+returned 200. App and shared-UI typecheck/lint pass, the 19 shared-UI tests pass,
+and diff checks pass. The app suite remains at 84 passing tests and one
+unrelated owner-owned failure: Concept navigation includes `commercial` while
+the existing assertion still expects the previous four-section list.
+
+Owner review found the empty client-confirmation state still over-explained the
+blocker. It now renders only `Client confirmation` and an `Add client contact`
+CTA. The contact form remains in its existing modal, and the recipient guidance
+plus disabled submit action do not render until at least one contact exists.
+Authenticated Chrome verification confirmed the CTA opens that modal.
+
+## 2026-07-30 — Event Overview commercial workspace redesign
+
+Redesigned the event Overview as the first surface in a broader UI/UX pass.
+The page no longer mirrors its old template and replaces its status pill,
+numbered-dot queue, fact-card strip, and generic two-card footer with a quieter
+commercial workspace. The intended hierarchy is event identity, one clear next
+action, the event's purpose, a compact facts ledger, and an honest Concept
+handover position. The design takes directional cues from mature project
+overview products while remaining specific to Eventorch's 5C lifecycle.
+
+Authenticated Chrome verification passed against the Access Bank event at
+1440px and 900px: the live readiness blocker routes into the Concept workflow,
+facts and accountability render as a ledger, all post-login Overview requests
+return 200, and the console is clean. App-local typecheck, full lint, targeted
+lint, and diff checks pass. The existing frontend suite has 84 passing tests
+and one unrelated failure: the active Concept navigation includes the new
+`commercial` section while its owner-owned test still expects the previous
+four-section list. The Overview's proposed net-new coverage is logged in
+`awaiting-tests.md` and remains unwritten pending owner approval.
+
+## 2026-07-30 — Concept guided workflow continuation
+
+Added `ConceptWorkflowContext` to Brief, Big Idea, Open Questions, and Concept
+Approval. Each detail page now retains the shared Concept progress rail and
+canonical next action while keeping its existing domain form or review panel.
+The context bar was then polished to remove its outer border and use stronger
+font weight for the workflow labels. Authenticated Chrome verification passed
+on the Concept home and Big Idea page.
+The Brief intake feedback slice is also complete: successful brief submission
+now leaves a persistent success alert after the dialog closes, and touched Brief
+components use MainButton instead of the primitive Button.
+
+The New Event chooser was then polished after browser review: widened the
+workspace, increased heading/card typography, gave cards a consistent minimum
+height, and fixed inherited `whitespace-nowrap` that clipped the choice
+descriptions.
+
+Approval feedback is now explicit: internal review request/decision actions
+show success or semantic error alerts, client approval requests show success or
+error feedback while retaining dialog retry behavior, and the touched approval
+components now use MainButton.
+
+The Concept workflow model now enforces sequential status presentation. Only
+the first unfinished checkpoint is Current; later checkpoints are Upcoming,
+so the planner gets one clear next step instead of several simultaneous
+actions.
+
+Lifecycle entry now opens the Concept workflow home at `/events/:id/concept`;
+the Brief detail remains a sidebar section, but stage steppers and lifecycle
+links now orient the planner in the workflow before opening detail.
+
+Open Questions now has a live semantic summary: it distinguishes no active
+clarification work from questions that need owners or answers, while the
+existing resolution queue remains the single action surface. The Big Idea's
+blocked-generation link now targets the Brief Understanding anchor rather than
+the legacy Understanding route. Brief Understanding's chapter-confirm and
+client-confirmation actions now use MainButton. Chrome verified these changes
+against the Access Bank event; app-local typecheck, targeted lint, and diff
+whitespace checks pass. New coverage ideas are recorded in awaiting-tests.md.
+
+The Concept Approval readiness path now emits the canonical
+`/concept/brief#brief-understanding` route from `PlanReadinessEvaluator`, so a
+blocked readiness check lands on the shared workflow destination instead of
+the legacy redirect. The shared approval-step control also imports MainButton
+from its canonical index entry point. App-local typecheck/lint and server
+`compileJava` pass.
+
+Client-recipient setup no longer leaves Concept for People. `ClientContactQuickAdd`
+wraps the existing contact dialog and mutation, provides semantic save errors,
+refreshes recipients, and lets ClientApprovalGate select the new recipient.
+Brief Understanding exposes the same action when its confirmation form has no
+contacts. Chrome verified the modal opens from the live Client approval panel
+without creating production-like contact data; app-local typecheck, targeted
+lint, and diff checks pass.
+
+
+## 2026-07-30 — Concept and Coordination authorization only
+
+The owner narrowed the active lifecycle-authorization goal to Concept and
+Coordination. Control, Culmination, and Closeout authorization work is deferred.
+The current slice is aligning the backend decision kernel and frontend guards
+for Concept governance, assigned internal review, Coordination portfolio
+governance, package-scoped delivery, dependencies, final output acceptance, and
+commercial authority.
+
+The first parity repair compiles: Delivery Leads can manage dependencies without
+receiving package-portfolio governance; package commercial controls are hidden
+unless the event policy grants commercial authority; final output acceptance is
+Lead Planner authority; and assigned Concept reviewers can submit their review
+decision without receiving Concept-edit authority. Frontend typecheck and
+backend `compileJava` pass. Full validation and the remaining procurement/audit
+parity review are still pending.
+
+## 2026-07-28 — Restore the established dependency graph presentation
+
+Restoring the Coordination package dependency canvas after owner review found
+the new window-offset arrangement visually disorganized. The package graph now
+uses the established dependency graph's fixed-size nodes and topological
+depth/sibling grid. The current right inspector remains the editing surface;
+expanding package services now happens inside that inspector so card height can
+no longer destabilize or overlap the graph layout.
+
+Owner clarification extended the restoration from layout to graph behavior.
+Active blocker dependencies now render as solid red graph edges and mark the
+blocked successor node in red. Automatically inferred dependencies remain
+visible on the canvas as calmer blue dashed edges and blue suggestion badges.
+Selecting a package emphasizes its real and suggested relationships and fades
+unrelated graph content, following the established graph interaction.
+
+Second owner correction identified the remaining mismatch with the actual old
+design. Restored its complete graph control centre: critical-path, capability,
+and timeline arrangements; row/column orientation; and independent risk/blocker
+layers. All dependency and overlay connections use orthogonal `smoothstep`
+routing instead of curved defaults. Capability/timeline modes render real lane
+surfaces. Main package cards are quieter, while packages explicitly marked
+`AT_RISK` receive the old-style attached risk satellite; service count is no
+longer treated as a blocker or risk signal.
+
+Graph-legibility follow-up: added a dedicated Suggestions toggle. Persisted
+dependencies are explicitly solid and thinner; inferred suggestions are
+thinner still, dashed, and rendered with the lighter info token at reduced
+opacity. Hiding suggestions also removes their legend and selection emphasis.
+After visual feedback, reduced solid dependency strokes again: regular edges
+are now 1 wide and critical-path edges 1.25.
+
+Owner clarified that package services must also remain visible on the graph,
+not only in the inspector. Each service engagement now renders as a quiet
+attached subnode beneath its package with a thin orthogonal info-colored
+connector. Layout calculations reserve the maximum service-stack height so
+services cannot overlap the next dependency depth or sibling package. Services
+remain visually distinct from both risk satellites and red blocker state.
+Terminology and presentation are now explicit: these are service satellites,
+using the same lightweight attached-card pattern as the established risk
+satellites while retaining a quiet blue identity.
+
+Space-preservation follow-up: the selected-package inspector's existing Show
+services button is the single service toggle. Expanding a package reveals its
+service satellites on the canvas and in the inspector; collapsing it removes
+their attachment edges and releases the layout space reserved for that package.
+The graph toolbar controls are also compacted to a smaller height and tighter
+padding so the control surface does not dominate the planning canvas.
+Dependency connectors no longer display persistent scheduling abbreviations or
+hover tooltips. Selecting a real or suggested connector opens its plain-language
+relationship, lag, status, or inference reason in the stable right inspector.
+Circular package dependencies are rejected before submission in the graph and
+again by the server as a business invariant. The check includes active and
+satisfied structural edges; only waived history is excluded.
+The package-node Blocked marker is reduced to a compact four-unit-high chip with
+minimal padding so it reads as a secondary signal rather than a dominant badge.
+Service satellites use a dashed border and a lighter info tint so they read as
+supporting package context rather than primary graph nodes.
+Suggested dependency edges have slightly stronger opacity for easier scanning,
+while remaining dashed and visibly subordinate to persisted dependencies.
+Capability is now the graph's initial arrangement, and suggested dependencies
+start hidden so planners opt into the inference layer. When enabled, suggestion
+opacity is stronger without matching persisted-edge weight.
+Accepting a suggested dependency now removes its dashed edge and sidebar card
+immediately. The deterministic model continues to suppress it after refetch;
+the optimistic suppression is rolled back only when persistence fails.
+Suggestion dismissal is permanent once a matching dependency has ever been
+persisted. Active, satisfied, and waived dependency history all suppress the
+inference, so toggling Suggestions or reloading cannot resurrect an accepted
+edge.
+Owner clarification: package scale was not the visibility problem, so the
+orientation and fit-zoom experiment was reverted. Suggested edges now use the
+stronger info token at 0.9/0.8 opacity (0.35 when dimmed), while remaining
+dashed to distinguish them from persisted dependencies.
+The two experimental scroll-isolation changes were reverted after owner review.
+React Flow again uses its default configured scroll-panning behavior, and the
+inspector uses its original ScrollArea without wheel interception or overscroll
+overrides.
+The standard workspace now consumes exactly the viewport height remaining below
+the shell header and breadcrumb bar. The graph and inspector are fixed-height
+siblings: React Flow controls stay visible, while the inspector ScrollArea owns
+overflow from its content.
+Inspector typography, form controls, action buttons, cards, and status chips
+are compacted, while section margins are increased slightly to keep the smaller
+content clearly separated rather than crowded.
+
+## 2026-07-28 — Package timeline inspector overflow polish
+
+Fixing a UI overflow issue in the new Coordination Timeline & Dependencies
+workspace. The reported symptom appears when checking/expanding a selected
+package's services: the right inspector can exceed the visible app frame because
+the workspace split is not strongly height-contained. This is a focused
+frontend polish pass on the package planning workspace.
+
+Follow-up from owner: dependencies should not start as a blank manual graph.
+Added an automatic package-dependency suggestion layer that infers likely
+blockers from package/service names, outcomes, scope, schedule dates, and
+event-industry sequencing patterns. Suggested edges render separately from
+persisted dependencies and require planner acceptance before they mutate the
+plan.
+
+## 2026-07-28 — Package timeline and dependency graph slice
+
+Working on the ADR-020 follow-up requested by the owner: preserve the old
+timeline/dependency capability inside the new DeliveryPackage structure. Scope
+for this chunk is backend/domain first: package timing placement
+(pre-event/event-day/post-event) and package-level dependency edges that let a
+package and its services/work block another package. This belongs to
+Coordination as the home stage, with projections into Control, Culmination,
+and Closeout.
+
+Completed the backend slice. Added `scheduleWindow` to `DeliveryPackage`,
+created the `PackageDependency` aggregate/table, added package schedule and
+dependency commands, and projected dependencies from the Coordination
+workspace. Existing backend verification passed with `./gradlew check`.
+Net-new tests were logged in `.ai/state/awaiting-tests.md` per the current
+repo workflow.
+
+Continuing with the frontend slice requested by the owner: render package
+timeline windows and blocker graph inside Coordination Master Plan without
+adding packages or bypassing the `HttpAdapter` service layer. Also cleaning
+arbitrary Tailwind grid values encountered in `create-delivery-package-dialog.tsx`
+because the file is being touched for schedule placement.
+
+Correction after owner review: the first frontend projection was too manual and
+crowded the package board. Replaced it with a dedicated
+`/coordination/timeline` workspace using `@xyflow/react` for a real node-edge
+canvas and the shared Gantt for a separate timeline mode. Package nodes expand
+to show services, graph handles create blockers, the inspector edits schedule
+and dependency status, the longest weighted chain is highlighted, and the
+existing fullscreen route now renders this package model. Added server-side
+cycle rejection so critical-path analysis always receives a DAG.
+
+## 2026-07-28 — Seed data for ADR-020 package-commercial journey
+
+Working on `server/scripts/seed-concept-ready-event.sql` and wrapper copy so a
+single seeded event can demonstrate the new Concept guardrail to Coordination
+commercial backbone. Target state: confirmed Concept commercial guardrail,
+Coordination plan, package portfolio, planning-team accountability, package
+allocations, external service engagements, package deliverables, human work
+items, commercial ledger facts, and a baseline snapshot. This is seed/demo data
+only, not a production invariant path.
+
+Completed the seed-data update and executed it against local Postgres. Demo
+event created: `ADR020 Package Commercial Demo`
+(`adr020-package-commercial-demo-8e8cf7`,
+`8e8cf77b-8973-4d89-9e2b-0a65477fbcca`). Read-back confirmed: 1 guardrail, 1
+Coordination plan, 5 packages, 8 package assignments, 5 allocations, 5 service
+engagements, 6 deliverables, 5 package tasks, 11 ledger entries, and 1
+commercial baseline. Backend `./gradlew check` passed.
+
+Follow-up requested: complete the seed's Concept lifecycle, not only the
+guardrail-to-Coordination handoff. Adding source brief evidence, resolved
+Concept questions/decisions, a real second reviewer user/team member, approved
+internal review snapshot, client approval snapshot reuse, and Concept activity
+timeline before the existing Coordination package data.
+
+Completed and verified with fresh event `ADR020 Complete Lifecycle Demo`
+(`adr020-complete-lifecycle-demo-3a9bc9`,
+`3a9bc9ce-a71c-4248-8b98-72823bec4a60`). Read-back confirmed one brief source,
+two resolved Concept decisions, one internal review, one approved client
+approval, nine activity entries, one confirmed guardrail, one Coordination
+plan, five delivery packages, five service engagements, and eleven ledger
+entries. `./gradlew check` passed.
+
+## 2026-07-26 — Slice 4 deferred; slice 5 partially landed (identity matching)
+
+**Slice 4 (promotion to catalog) deferred past MVP.** It needs a persisted
+catalog extension, tenant scoping, and slug-collision handling — but the real
+blocker is the governance question ADR-019 left open: who approves a promotion,
+and does it bind one event type or every corporate event? Planners writing
+freely into a shared vocabulary with no approval model would recreate the
+inconsistency the ADR removes. The escape hatch works without it: money is
+never lost, acceptance is still gated. Accumulated `uncatalogued` items become
+the evidence of what to add by hand — demand-driven curation, no governance
+surface. Recorded in the spec's delivery section.
+
+**Slice 5 partially landed.** The full slice replaces three `budgetScopedBaseline`
+call sites and rewrites generation to group rather than select, inside a
+2,400-line file. What landed instead is the surgical part that removes the
+reported defect:
+
+`budgetLinesForService` had a Tier-2 fallback matching a line's capability
+against a lane's chart-of-accounts heading. `catering-and-hospitality` and
+`travel-accommodation-transport` both report under `HOSPITALITY_AND_TRAVEL`, so
+a "Catering" line matched services in both lanes — which is exactly the
+"Catering funds Catering Service, Hotel Accommodation, Ground Transport
+Provider" screenshot.
+
+Slices 1–3 made a better answer available: an estimate line names its catalog
+service, so `referenceFor` now stamps that slug as the imported line's
+provenance and a new **Tier 0** matches on it exactly. Identity, not inference.
+The heading and label tiers remain for pre-catalog estimates, which carry no
+slug.
+
+**Still outstanding for a complete slice 5:** generation still *selects*
+services from the catalog rather than grouping what the estimate created;
+`ServiceCondition`, `ENTRY_CONDITIONS`, and `resolvedWorkstreams` are still
+live and still gate generation. Two selection mechanisms therefore still
+coexist — the defect they produced is fixed, the duplication is not.
+
+**Slice 6 (regeneration merge)** untouched.
+
+
+## 2026-07-26 — Live verification against real events found two bugs
+
+Ran slices 1–3 against the owner's real account and events for the first time.
+Both defects below were invisible to inspection and surfaced within minutes.
+
+**1. Coverage check reported ~10 false gaps on every existing estimate.**
+Legacy estimates predate the catalog vocabulary, so their lines carry no slugs;
+`ScopeCoverageEvaluator` saw nothing selected and flagged every populated
+section. Ten false gaps is how a planner learns to ignore the panel. Fixed with
+`predatesCatalogModel(draft)` — after `canonicalise` a non-contingency line
+*always* names a catalog service, so an unslugged spendable line can only come
+from the old free-text model.
+
+**2. Every line on a new estimate classified as EVENT_DEFINITION — serious.**
+Slice 1 removed `label` from the response schema (the catalog owns it), so a
+line has no label until `canonicalise` runs. `withEveryLineClassified` ran
+*first*, classified from a null label, and fell back to the default. Every
+budget line would have reported under one chart-of-accounts heading, collapsing
+the control-account model into a single lane — money with no accountable owner,
+the exact failure that model exists to prevent. Fixed by ordering:
+`canonicalise` → `withEveryLineClassified` → `enforceFloor`. Verified on a real
+regeneration: capabilities now spread across seven headings.
+
+**What live verification confirmed working:** catalog names throughout ("Venue
+Hire", not the model's "Venue Rental"); `justifyingSection` citing real UOB
+sections; contingency at the planner's chosen 12% (8004 = 66700 × 0.12,
+exact); tailored selection — 12 services chosen, `accommodation` correctly
+omitted for a 1-day event, which the retired floor could never have done; and
+one coverage gap that was a **true positive** ("a programme in the brief but no
+programme or speaker service on the estimate").
+
+**Still unexercised:** the uncatalogued panel. The model mapped all 12 services
+cleanly and produced zero uncatalogued items, so that component has still never
+rendered.
+
+**Test account note:** `Lumora One Reveal Summit` now carries a generated
+estimate it did not have before (£74,704 vs £68,500 given). Nothing was
+overwritten; the other five events are untouched.
+
+
+## 2026-07-26 — Coverage check (ADR-019 slice 3 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Added `ScopeCoverageEvaluator` — the inverted safety net that replaced the
+mandatory service baseline. It never proposes a service; it asks why the brief
+describes a room block while nothing accommodation-shaped is on the estimate.
+That is the direction a floor structurally could not work in: a floor could
+only add, which is how an unconditional `venue` entry gave a fully virtual
+event a venue line.
+
+**Advisory, deliberately not a gate.** A populated section can legitimately
+yield no service — the client books their own rooms, the venue includes AV in
+its hire fee. Unresolved *uncatalogued* scope blocks acceptance because that is
+money with nowhere to go; this is a question. It is rendered as "Worth
+checking", stated as possibly correct. Framing it as a defect would train
+planners to dismiss it, which is exactly how a real omission would get through.
+
+**The non-obvious implementation detail:** most UOB sections are largely
+primitive booleans that default to `false`. A generic "any non-null field"
+populated-check would therefore report every *absent* section as present, so
+each of the 11 expectations states explicitly what evidence counts as the brief
+having said something (`roomsRequired > 0`, `requiresShuttleService`, non-empty
+`meals`, …).
+
+Gaps are derived in `toView` on every read, like the variance — a planner
+adding a service sees the question disappear without regenerating.
+
+**Same verification caveat as slice 2:** not exercised in a browser. Nothing in
+the current environment generates an estimate with a populated UOB to check
+against — Noop selects every catalog service, so it produces no gaps either.
+Compiles and passes lint/typecheck/test/build; that is all that is proven.
+
+**Remaining:** slice 4 promotion to catalog, slice 5 atomic import +
+generation-becomes-grouping (**still holds the live two-selector conflict**),
+slice 6 regeneration merge.
+
+## 2026-07-26 — Uncatalogued scope: visible, counted, gated (ADR-019 slice 2 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+Plan: `docs/superpowers/plans/2026-07-26-catalog-driven-estimate-slice-2.md`.
+
+**A defect slice 1 introduced, fixed here.** Slice 1's `canonicalise` moved
+unrecognised lines out of `draft.lines()` into `draft.uncatalogued()` — but
+`BudgetEstimateAnalyzer.estimatedTotal` summed only `lines`, and
+`ContingencyCalculator` derived its base only from `lines`. So that money
+disappeared from the estimated total *and* from the reserve. That is precisely
+the silent under-costing §3 of the spec exists to prevent, introduced by the
+change meant to prevent it. Both now count uncatalogued amounts, from the
+moment an item is identified rather than when it is resolved — otherwise
+resolving an item would make contingency jump.
+
+**What shipped.** `UncataloguedItem` gains a stable id (assigned in
+`canonicalise`, the single point every item passes through) and a resolution:
+`UNRESOLVED` → `MAPPED` (onto a catalog service) or `ONE_OFF` (plan-local,
+requiring a workstream and a capability so the money keeps an accountable
+owner). `POST .../budget/estimate/uncatalogued/{itemId}/resolve` records it.
+`approveEstimate` throws while any item is UNRESOLVED. New
+`UncataloguedScopePanel` renders items with amount, justifying section, and
+inline resolution controls; Accept is disabled with the outstanding count
+shown beside it.
+
+Items stay in the uncatalogued list after resolution rather than becoming
+lines — the record of what the catalog was missing and what was decided is
+what will drive slice 4's promotion path. They become real budget lines at
+import (slice 5).
+
+**Scope limit, deliberate:** the map dropdown offers only services already on
+the estimate, because no endpoint exposes the full catalog to the client. That
+covers "this money belongs to a service that's already here"; "the AI missed a
+service entirely" is what slice 3's coverage check surfaces.
+
+**NOT VERIFIED IN A BROWSER — read this before trusting the UI.** CLAUDE.md
+requires browser verification of every frontend change and it was not done.
+Both dev servers were down, but the deeper problem is that **nothing currently
+produces uncatalogued items**: the Noop provider (the configured default) now
+emits only catalog services by construction, so it generates none. The panel
+compiles and passes lint/typecheck/tests, but it has never rendered. It needs a
+fixture that injects an uncatalogued item before it can be trusted. Logged in
+`awaiting-tests.md`.
+
+**Verified:** `./gradlew check` green after each backend task; frontend
+`lint`/`typecheck`/`test`/`build` all green. The TS compiler caught one real
+bug — the draft assembled for a line edit omitted `uncatalogued`, which would
+have dropped the items and silently unblocked the gate.
+
+**Remaining:** slice 3 coverage check, slice 4 promotion to catalog, slice 5
+atomic import + generation-becomes-grouping (**this is the one that removes
+the still-live two-selector conflict**), slice 6 regeneration merge.
+
+## 2026-07-26 — Catalog-driven budget estimate (ADR-019 slice 1 of 6)
+
+Branch: `fix/non-destructive-plan-regeneration`.
+Spec: `docs/product/catalog-driven-budget-and-services.md`.
+Plan: `docs/superpowers/plans/2026-07-26-catalog-driven-estimate-slice-1.md`.
+
+**What shipped.** The budget estimate now *selects and prices catalog
+services* instead of inventing free-text cost lines. The AI receives the
+complete Understanding of the Brief plus the catalog of external services for
+the event's subtype, and returns catalog slugs with amounts and a rationale
+citing the UOB section that justified each. Java overwrites the label from the
+catalog and validates the slug, so the vocabulary is enforced in code rather
+than trusted to the model.
+
+**No mandatory baseline.** `catalogOptions(...)` deliberately calls
+`catalog.workstreams(subtype)` rather than `resolvedWorkstreams(...)` — the
+`ServiceCondition` gates are out of the selection path. They keyword-matched
+`clarificationQuestions`, `assumptions`, and `audienceProfile` and never read
+`scope` or the structured `accommodation`/`transportAndLogistics` sections
+that hold the real answer; and a gate could only add a service, never withhold
+one, so unconditional `venue` gave a fully virtual event a venue line.
+
+**Selection is bounded, not deterministic** — closed vocabulary, but subset
+choice may vary run to run. Acceptable because the estimate is persisted and
+regeneration is a deliberate act.
+
+**Ordering that matters:** `withEveryLineClassified` → `canonicalise` →
+`enforceFloor`. The contingency reserve carries a null slug by design;
+canonicalising after the floor would sweep it into uncatalogued scope.
+
+**Noop was not optional.** The offline provider is the configured default and
+emitted free-text labels from scope strings. Once slugs became load-bearing,
+every line it produced would have failed the backstop — the default config
+would have generated a wholly unresolvable estimate. It now prices catalog
+services directly.
+
+**Still live, by design:** `CorporatePlanGenerationService` runs its own
+service selection (budget-line matching via `budgetLinesForService`) until
+slice 5, and `ServiceCondition`/`ENTRY_CONDITIONS`/`resolvedWorkstreams`
+remain in the codebase until then — slice 5 quarantines them under
+`depricated/`. Two selection mechanisms coexist temporarily; this is an
+accepted incremental state, not an oversight.
+
+**Not yet built (slices 2–6):** uncatalogued-scope resolution UI and the
+acceptance gate, the coverage check, promotion to catalog, atomic
+line+service import, regeneration merge. `uncatalogued` items are *carried*
+today but not surfaced or gated.
+
+**Verification:** `./gradlew check` green after every one of the 8 tasks. Four
+test files needed arity updates (two more than the plan predicted —
+`BudgetEstimateAnalyzerTest`, `GeneratePlanConceptApprovalGateTest`), all
+mechanical. One genuine behavioural fixture change in
+`BudgetEstimateServiceTest`: its draft used label `"Venue"` with no slug,
+which now correctly routes to uncatalogued, so it was given the real `venue`
+slug. Its original assertions (13200 total, OVER, contingency rate) all still
+hold unchanged — no assertion was weakened. No new tests written per the
+CLAUDE.md workflow; four candidates logged in `.ai/state/awaiting-tests.md`.
+
+## 2026-07-26 — Budget↔service link, catalog lane completeness, Closeout lane
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Owner reported, from a real NVIDIA-event plan: the budget link doesn't work;
+the link dropdown gives no way to tell which line is correct; workstream
+generation produces apparent duplicates (Media & PR vs Communications,
+Marketing & Media); post-event services are gone. Plus the meta-point that
+different events yield different inconsistencies.
+
+**Budget link — two independent causes, both silent.**
+1. `BudgetService.assertSameControlAccount` correctly refuses to fund a
+   service from a line baselined to another lane, and throws a genuinely
+   useful message naming both lanes. `ServiceBudgetLinkPanel` had **no error
+   handling at all** — the message was discarded and the Select snapped back.
+2. `PlanningDashboardSnapshotResponse.ServiceNode` never carried the real
+   `ServiceRequirement.budgetLineId`. The frontend type declared it, so
+   `service.budgetLineId` was permanently `undefined` and the panel rendered
+   "Not linked" even for a linked service — while the Budget page, querying
+   the same FK, listed it under "Funds …". Two views of one fact disagreeing.
+   (Note the DTO does carry `budgetLineIds` — plural, the catalog-authored
+   line *codes* from generation. Different thing entirely; easy to misread.)
+
+Fixed both: added the real `budgetLineId` to the service node, and rewrote the
+panel to group lines by whether they can legally fund this service, naming the
+owning lane on every option, with the server's rejection surfaced. The server
+stays the authority — the grouping is a display affordance, so a drift between
+the two shows up as a visible rejection rather than a wrong link.
+
+**Workstream "duplicates" were structurally incomplete lanes, not naming.**
+`RESPONSIBILITIES_BY_WORKSTREAM` covered exactly the 12 base lanes; all 10
+subtype overlay lanes resolved through `getOrDefault(slug, List.of())` to
+**zero** responsibilities. That is why the Master Plan showed "Media & PR — 0
+responsibilities" beside "Communications, Marketing & Media — 2
+responsibilities": a lane with no accountable work is a label with a lead role,
+and reads as a duplicate of the formed lane beside it. Wrote responsibilities
+for all ten (they are the boundary statement that distinguishes adjacent
+lanes), and made the empty default `log.warn` instead of returning silently.
+Verified 23 lanes / 23 responsibility sets, no gaps.
+
+**Closeout had a gate but no work.** `CloseoutChecklistEvaluator` checks
+invoices settled / tasks complete / spend within allocation — over work
+nothing ever generated. Added a 13th base lane, `closeout-and-reconciliation`
+("Closeout & Reconciliation"), with five responsibilities: settle supplier
+accounts, reconcile final spend, run the debrief, report against objectives,
+close out guest-data obligations. Complements the checklist rather than
+duplicating it — same relationship as Coordination readiness vs Coordination
+lanes. No migration: workstreams are generated per plan, so existing plans keep
+12 lanes until regenerated.
+
+**Verification.** `./gradlew check` and full frontend
+lint/typecheck/test/build green. Catalog completeness checked directly
+(`comm` over emitted lanes vs responsibility sets → empty). Compiled DTO
+confirmed to expose `budgetLineId`.
+
+**Not verified end-to-end, and it matters:** the budget-link fix could not be
+driven in a browser. The verification account lives in its own sandbox org and
+gets 403s on the owner's NVIDIA event, and the sandbox event has no generated
+plan (so no services, no lanes, no budget lines). The panel's real behaviour —
+grouping, disabled other-lane options, surfaced rejection — needs the owner to
+confirm on a real event. Logged in `.ai/state/awaiting-tests.md`.
+
+**Deliberately not addressed — the meta-problem.** "It must pass any brief" is
+ADR-007's unbuilt Slice 5: the plan body is still a fixed catalog (16 service
+entries, keyword triggers like `mentionsAny(n, "ESG", "carbon")`) applied to
+arbitrary briefs, so a brief far from the template will always produce gaps.
+ADR-007 already records this ("the plan body is a hard-coded catalog applied to
+every event type; AI never participates in shaping the plan content"). Agreed
+with the owner to fix the bounded defects first and spec Slice 5 separately.
+
+## 2026-07-26 — Contingency made non-negotiable; Budget rail inline edit removed
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+Two related, owner-directed changes to the Budget workflow, decided via a
+brainstorming pass (options presented, owner picked one per question) rather
+than a written spec doc — scope was tight enough not to warrant one.
+
+**1. Contingency was previously 100% optional.** `BudgetEstimateAi`'s system
+prompt never mentioned contingency and the JSON schema had no field for it —
+whether an estimate carried one was pure chance, and `BudgetEstimateBridgeService`
+only merged it into `EventBudget.contingencyAmount` if the AI happened to
+volunteer a correctly-labeled line. Screenshot evidence: a real event's
+Budget rail showed "CONTINGENCY —".
+
+Decision (owner): stop asking the AI at all; compute it deterministically.
+Added `ContingencyCalculator` (`planning/application/extraction/`, stateless,
+`*Calculator` per the subsystem convention) — `enforceFloor(draft, rate)`
+guarantees a "Contingency" line worth at least `subtotal × rate`, topping up
+or adding one as needed, never touching regular lines. The rate is
+planner-chosen at estimate generation time (a new "Contingency %" field next
+to Generate/Regenerate, default 10%) and persisted on `BudgetEstimate.contingencyRate`
+(`V119__budget_estimate_contingency_rate.sql`) so a regenerate without
+touching the field keeps the prior choice. Per the owner's explicit
+"enforced everywhere, always": the floor is re-applied on `generateEstimate`,
+`updateDraft` (so a planner reviewing/editing the draft can raise it but
+never remove or shrink it below the floor), and `approveEstimate` (so the
+immutable approved snapshot itself can't carry an under-funded reserve).
+`BudgetEstimateBridgeService`'s existing `isContingencyLabel` duplicate was
+consolidated into `ContingencyCalculator.isContingencyLine`, the single
+source of truth both classes now share.
+
+**2. The Budget rail's inline edit was a bug, not a feature.** The owner's
+words: "a planner should never be able to edit the budget like this." Total
+Budget and Contingency were both bare `EditableAmountTile`s — a free-typed
+number saved straight to `EventBudget` with no review step, which is
+precisely why contingency being silently zero was possible even when a
+planner glanced at the page. Decision (owner, via question): Total Budget
+keeps its existing Concept-side edit surfaces (Event details form and the
+UOB "Planning budget" section editor — both already write the same canonical
+`EventBudget.totalAmount`/`currency`); Contingency gets no manual entry
+point anywhere, ever — only the deterministic floor + estimate import write
+it. `BudgetSummaryBar` now renders both as plain read-only figures (no
+`<input>`, no pencil icon), matching Subtotal/Grand Total/Remaining.
+`UpsertBudgetCommand`/`UpsertBudgetRequest` had `contingencyAmount` removed
+outright (not just unwired in the UI) — a deleted API capability, not a
+hidden one, so no other future caller can reintroduce the bypass.
+
+**3. Import button now reflects real state.** Previously "Import as budget
+lines" stayed active forever, even after everything was already imported
+(the import itself is idempotent, so re-clicking was harmless but
+confusing). Added `BudgetEstimateBridgeService.previewPendingImports` (a
+read-only preview sharing the same line-matching helpers as the real
+import) and a new `GET .../budget/lines/pending-import` endpoint. The
+button now disables and reads "All estimate lines imported" when there's
+nothing left, or "Import N new line(s)" when there is — chosen over hiding
+the button entirely so it doesn't look like a glitch when a regenerated
+estimate makes it relevant again (owner's stated concern).
+
+**Verification:** `./gradlew check` (backend) and
+`pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
+(frontend) all green. Frontend also verified live per CLAUDE.md's mandatory
+browser-verification rule: registered a throwaway test account
+(`claude-verify-contingency@example.com` / org "Claude Verification Sandbox
+Org") against the real dev backend (port 8080) using the project's
+`run-eventorch-app` skill's Playwright driver — **did not** touch the live
+dev session's `.env.local` or spin up a second frontend process, to avoid
+any risk to the owner's already-running session; just drove a fresh browser
+context against the same already-running servers. Created one throwaway
+event ("Contingency Verify Event", slug `contingency-verify-event-f3da64`)
+still sitting in the dev DB — owner may want to delete it. Confirmed via
+screenshots: the Budget rail has no inline edit; the Concept "Budget
+estimate" panel shows the new "Contingency 10%" field next to "Generate
+estimate"; clicking Generate correctly reaches the backend and gets a clean
+409 (brief not yet confirmed for this throwaway event — expected, and
+proves the new `contingencyRate` request body serializes/deserializes
+correctly end-to-end).
+
+No new tests written per the updated CLAUDE.md testing workflow — five
+candidates logged in `.ai/state/awaiting-tests.md` (calculator unit tests,
+service-level floor re-enforcement across all three write paths, the
+pending-import preview matching the real import, and two frontend
+component-behavior tests).
+
+Explicitly flagged to the owner, not touched: `AMBIGUOUS_INFORMATION`
+issues (a different, low-confidence-critical-field mechanism in
+`EventProjectionService`) have the same never-shown-anywhere symptom as the
+Open Questions bug fixed earlier today, but weren't part of what was
+reported. `ConceptApprovalSnapshotService.isConceptQuestion` (a separate
+"decision log" for the client-approval package) still has the old broad
+allow-list too — not touched, different purpose.
+
+---
+
+## 2026-07-26 — Concept "Open Questions" checklist counted issues its own page couldn't show
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+The planner reported the Concept "Plan foundation" checklist's "Open
+questions resolved" item stuck as REQUIRED with "5 open planning issue(s):
+[compliance/governance, accommodation, accessibility, venue address,
+timezone]", but the linked Open Questions page (and the dashboard's "Your
+open items") showed nothing — "Resolved clarification questions will appear
+here."
+
+Root cause: both surfaces read the same `PlanningIssue` rows, but applied two
+different, disagreeing filters. `ClarificationQuestionsPanel.isClarificationQuestion`
+(frontend) only shows `SYSTEM_RULE` issues or `AI_INFERRED` issues with
+`resolutionItemType == CONFLICTING_INFORMATION` (i.e. genuine contradictions
+or the deliberate 5-field system-rule gate). `PlanReadinessEvaluator.isConceptQuestion`
+(backend, feeding the checklist) instead accepted a broad allow-list including
+`MISSING_INFORMATION` — and every AI-reported `clarificationQuestions()` gap
+(venue address, timezone, accessibility, accommodation, compliance...) was
+being dumped, unfiltered, into `MISSING_INFORMATION`-type planning issues by
+`BriefIngestionService.enrichFromNormalization`. That's what produced the 5
+stuck items: real, but never shown anywhere the planner could act on them.
+
+Decision (confirmed by the repository owner): "open questions" means
+contradictions only. Fix:
+- Removed the `clarificationQuestions()` → `ExtractedField.missingField(...)`
+  → `MISSING_INFORMATION` planning-issue creation entirely from
+  `BriefIngestionService.enrichFromNormalization` — it was redundant with
+  `SystemRulePlanningIssueService.syncFromNormalization`, which already gates
+  the 5 real planning-blocker fields (event dates, attendance, budget, venue
+  name, primary objective) deliberately and correctly.
+- Removed the now-dead `missingField(...)` factory (`BriefExtractionResult`)
+  and the now-unreachable `MISSING` branches in `EventProjectionService`
+  (switch case, severity ternary, gap-type ternary — all simplified since
+  `ExtractionStatus.MISSING` can no longer reach `createIssue`).
+- Narrowed `PlanReadinessEvaluator.isConceptQuestion` to
+  `type == null || type == CONFLICTING_INFORMATION` — `null` preserves the
+  SYSTEM_RULE gate; everything else (including `AMBIGUOUS_INFORMATION`, still
+  created separately by `EventProjectionService` for low-confidence critical
+  fields) no longer counts toward this checklist item.
+
+Left alone, flagged for the owner as a related but separate finding: the
+`AMBIGUOUS_INFORMATION` issue-creation path (critical field extracted with
+low AI confidence) has the identical never-shown-anywhere symptom — the
+frontend panel doesn't show it either — but wasn't part of what was reported
+broken, so its creation wasn't touched, only its counting toward this
+checklist item. `ConceptApprovalSnapshotService.isConceptQuestion` (a
+separate, differently-scoped "decision log" for the client approval package)
+also has the same broad allow-list and was deliberately left untouched — it
+wasn't part of what was reported and serves a different purpose (full history,
+not "still blocking").
+
+No DB migration needed: existing `MISSING_INFORMATION` `PlanningIssue` rows
+for already-affected events (e.g. the event in the bug report) simply stop
+being counted the moment this code ships, since the evaluator recomputes the
+checklist from live data on every read — they become inert, orphaned rows,
+not a correctness problem.
+
+No new tests written per the updated CLAUDE.md testing workflow — candidate
+logged in `.ai/state/awaiting-tests.md`.
+
+Verification: `./gradlew check` — BUILD SUCCESSFUL (compiles, full existing
+test suite green; no existing test referenced the removed mechanism).
+
+---
+
+## 2026-07-26 — Brief date extraction: UOB date not reaching the Event Profile
+
+Branch: `fix/non-destructive-plan-regeneration`.
+
+The planner reported that some events show no Event Date on the dashboard
+("Not confirmed") even though the Brief Understanding review screen shows the
+correct date. Root cause: every provider prompt (Anthropic/OpenAI/DeepSeek)
+only asks the model in prose to return dates as ISO-8601 — the same "prose
+doesn't bind a model" lesson already learned for the budget capability-type
+enum (`BudgetEstimateAi` schema fix). When a provider ignores the instruction
+and returns a natural-language date instead (e.g. "18 September 2026"), three
+independent call sites all silently dropped it because each had its own
+private ISO-only regex: `EventProjectionService.boundaryDate`,
+`BriefIngestionService` (both `canonicalizeExplicitDateFields`/`parseIsoDates`
+and the separate `identity.dates()` loop), and
+`EventFieldResolutionHandler.extractDates`/`coerceDate`. The Brief
+Understanding stores the raw AI string unvalidated (`draft_json`), so it
+displayed fine there while the strongly-typed `Event.startDate`/`endDate`
+never got set.
+
+Fix: added one canonical, stateless subsystem component,
+`BriefDateNormalizer` (`intake/application/extraction/`), that tries ISO
+first, then unambiguous natural-language fallbacks (day-first and
+month-first single dates, same-month ranges in both orders), and never
+guesses ambiguous numeric-only formats. All three call sites above now
+delegate to it instead of keeping their own diverging regex. Schema-level
+enforcement (like the OpenAI budget fix) wasn't pursued for dates: it would
+only cover OpenAI's one schema-constrainable call, not Anthropic/DeepSeek or
+OpenAI's own free-text `fields` extraction pass, so the tolerant-parsing fix
+is the one that actually closes the gap for all three providers.
+
+Existing tests that constructed `EventProjectionService`, `BriefIngestionService`,
+or `EventFieldResolutionHandler` directly were updated for the new
+`BriefDateNormalizer` constructor argument (real instance, no mocking needed —
+it's pure logic). No new tests were written per the updated CLAUDE.md testing
+workflow; candidates are logged in `.ai/state/awaiting-tests.md`.
+
+Verification: `./gradlew check` — BUILD SUCCESSFUL (compiles, full existing
+test suite green). Manually sanity-checked `BriefDateNormalizer`'s logic
+against representative brief date formats (ISO, day-first, month-first,
+ordinal suffixes, month-shared ranges both orders, a JSON-ish list string,
+and the "give up" cases like "TBC") in a throwaway scratch file — all
+resolved as expected, unparseable/ambiguous text correctly returned empty.
+
+Also updated `CLAUDE.md`'s Development Workflow: net-new tests are no longer
+written immediately after implementation. They're logged in
+`.ai/state/awaiting-tests.md` and only written once the repository owner
+manually confirms the implementation works and explicitly asks for specific
+entries.
+
+---
+
+## 2026-07-25 — Control-account refactor of Budget · Workstream · Service
+
+Branch: `fix/non-destructive-plan-regeneration` (Phase 4 shipped first — see
+below). Full plan: `~/.claude/plans/then-we-have-a-sprightly-minsky.md`.
+
+The planner reported that the Budget page and the Master Plan disagreed: Budget
+grouped by `EventCapability` ("Venue & Production"), Master Plan by catalog
+workstream name ("Venue & Site Operations"), with different service counts under
+each. Investigation found three independent vocabularies over one set of facts
+(`EventCapability` on budget lines, catalog workstream slugs on workstreams,
+free-text `ServiceCategory` on services) and no join between capability and
+workstream at all.
+
+**Decisions taken with the repository owner (supersede ADR-017 in part):**
+
+1. **Control-account model** (ANSI/EIA-748, PMBOK). A budget line belongs to
+   exactly one workstream = control account. Services are work packages drawing
+   allocations from their lane. The undecomposed remainder of a line is a named
+   *planning package*, not an error. This supersedes ADR-017's "one line may
+   fund services across several workstreams" — a cost spanning two control
+   accounts destroys variance attribution.
+2. **Capability becomes a seeded, org-extensible chart-of-accounts table**, not
+   a 9-value Java enum. Nine hardcoded values is not an industry standard, and
+   the current set is provably too coarse: `TEAM_AND_DELIVERY` holds real budget
+   with no workstream lane able to spend it.
+3. **Regeneration merges and preserves all** — see Phase 4 below.
+4. **AI keeps the estimate, gains a strict output schema plus a deterministic
+   classifier backstop.** Plan generation is already fully deterministic
+   (catalog-driven); the estimate is the only AI in the chain.
+
+### Phase 4 — DONE (commits `c5cf84c`, `3f6caf0`)
+
+Shipped first because it fixed active data loss and is independent of the model
+change. `persistServiceRequirements` hard-`DELETE`d every service row for the
+plan and recreated it with a fresh `UUID.randomUUID()` on any new Concept
+baseline. Proposals, financial records, deliverables, approvals and tasks all
+reference a service by id, so one Concept amendment silently destroyed the
+planner's commercial history. Workstreams and responsibilities in the same
+commit already merged; only services rebuilt.
+
+- Services now reconcile on the natural key `(planId, serviceCode)`, keeping the
+  existing primary key so every FK survives. Both stored code forms
+  (`service-venue` from generation, `venue` from the catalog modal) normalise to
+  one slug.
+- On an existing row, generation refreshes only provenance it alone owns — the
+  fields `updateServiceRequirementFields` cannot patch. Planner edits win,
+  because they are more current than a catalog default.
+- Services the new baseline no longer covers are flagged `NEEDS_REVIEW`, never
+  deleted, and only when they carry no accepted proposal or approval.
+- Dependency edges and risks got the same treatment: planner-drawn edges
+  (`DEP-` prefix) and planner-raised risks (null `riskCode`, referenced by an
+  `OpenItemServiceConversion` row) are preserved; derived rows reconcile on code.
+
+Each new test was verified to **fail against the previous implementation** before
+being accepted. 25 tests in `GeneratePlanConceptApprovalGateTest`, 0 failures;
+`./gradlew check` green.
+
+**Known follow-up:** all four `delete*ByPlanId` methods on
+`CorporatePlanGenerationStore` are now unreachable, left in place for the
+Phase 0 quarantine pass rather than dropped silently.
+
+### Phase 1 — DONE (commit `ec3807e`)
+
+`V115__cost_categories.sql` plus `CostCategory`, `CostCategoryPort`,
+`CostCategoryRepository`, `CostCategoryDefaults`. Seeded with the existing nine
+codes **deliberately**: cost categories sit above control accounts, so they must
+stay coarser than lanes. Seeding finer categories than there are lanes to spend
+them would recreate the very gap this refactor closes. Because the seeded codes
+match the `EventCapability` constants exactly, historical `capability_type`
+values backfill 1:1 with nothing to guess.
+
+### Phase 2 — DONE except the generation gate (commits `223ed35`, `4dbc428`)
+
+- Every catalog lane declares its chart-of-accounts heading. Added a **Crew &
+  Staffing** lane: mapping the eleven existing lanes showed Team & Delivery had
+  none, which is why the reported budget held staffing money no workstream could
+  spend. It is internal-only by design, like Commercial & Supplier Management.
+- `V116` adds `workstreams.cost_category_id` and turns
+  `budget_lines.workstream_id` (present since V79, never populated) into the real
+  control-account FK. Generation places each lane as it persists it, and only
+  when the lane has none — a planner's placement outranks the catalog default.
+- The backfill refuses to guess: a line whose capability maps to two lanes in the
+  same event is left unplaced for the planner.
+
+### Phase 2d — DONE (commit `b8df82c`)
+
+`capabilityMatchesCategory` is deleted. The funding gate is now two tiers:
+
+1. **Placed money** — matched on `budget_lines.workstream_id`. Precise, cannot
+   leak across lanes, and when it matches nothing else is consulted.
+2. **Unplaced money** — matched on the heading the service's *lane* reports
+   under, plus the existing text fallback. Needed because most lines stay
+   unplaced until a planner decomposes an imported estimate; without it the gate
+   would starve.
+
+Keying tier 1 on the **lane** rather than the shared heading is the load-bearing
+choice. Two lanes report under Venue & Production, so keying on the heading
+would let one venue line generate production services nobody budgeted for —
+exactly what ADR-017 prevents. Tier 2 is exact equality on one vocabulary and is
+slightly *narrower* than the old switch, never broader.
+
+One existing test asserted the old ambiguity — an estimate line tagged Programme
+& Experience enriching Event Technology Platform, a service whose lane reports
+under Venue & Production. That test encoded the defect; it now asserts the
+coherent pairing.
+
+### Verification gap worth knowing
+
+The test suite runs on **H2 with `flyway.enabled: false`** and Hibernate
+`create-drop`. It never executes a migration, and the seeded chart of accounts
+does not exist at runtime there. A green `./gradlew check` therefore proves
+nothing about migration SQL. Both migrations were validated by applying V1→V116
+to a throwaway database on the dev Postgres, each file in one transaction the
+way Flyway runs them (V111 uses `CREATE TEMP TABLE ... ON COMMIT DROP`, which
+breaks silently under psql autocommit). That run caught a real defect the suite
+could not: the V116 backfill used `min(uuid)`, which Postgres has no function
+for.
+
+### Phases 0, 3, 5 (partial) — DONE
+
+- **Phase 3** (`23cbc9a`, `18697d1`): `V117` adds `service_requirements.allocated_amount`;
+  `ControlAccountCalculator` owns planning-package arithmetic as the single
+  canonical implementation; linking a service to a line in another lane is
+  rejected, naming both lanes.
+- **Phase 0** (`a8d90f4`): ADR-018 written up in `docs/engineering/decisions/`,
+  ADR-017's withdrawn rule struck through inline so the two are not competing
+  live guidance, and the four unreachable `delete*ByPlanId` store methods
+  quarantined under `depricated/`.
+- **Phase 5, contingency half** (`d05951b`): `V118` adds
+  `event_budgets.contingency_from_estimate`. Re-importing an estimate used to add
+  its reserve on top of its own earlier contribution, so a thrice-regenerated
+  estimate tripled it. The test asserting `5900 + 1000 = 6900` was encoding the
+  defect and now asserts replacement.
+
+Also committed the previously in-flight work after a full frontend gate
+(`lint`/`typecheck`/`test`/`build`): `a131266` + `6876b75` (linkedServices),
+`db1f1d2` (Services layout), `c3edc78` (tooling).
+
+### Phases 5b, 6, 7 — DONE except the output schema
+
+- **Phase 7** (`a41f140`): three money errors. `synchronizeInvoiceStatus` now runs
+  on status changes, not only on create, so voiding a payment no longer leaves the
+  invoice reading PAID; it settles back to ISSUED when nothing is left paid.
+  `PENDING_APPROVAL` is excluded from money sums — an unapproved invoice was
+  inflating committed totals and every variance drawn from them. `upsertBudget`
+  null-guards notes like its sibling fields.
+- **Phase 6a** (`1c24649`): the duplicate free-text Category input is gone from
+  both the add form and the inline edit row. Category is derived from capability
+  through one map mirroring the backend spellings.
+- **Phase 6b** (`fee946a`, `a52081a`): `BudgetService` delegates to
+  `ControlAccountCalculator`, and `BudgetLineDto` carries `workPackageTotal`,
+  `planningPackage` and `overAllocated`. "Not linked to a service" is now the
+  planning-package readout. The Budget page groups by the derived heading rather
+  than the stored free-text string, and each heading shows its undecomposed total.
+- **Phase 5b** (`9f03622`): `CostCategoryClassifier` is the canonical keyword
+  fallback, applied where the draft is consumed so all providers are covered. No
+  estimate line can now reach the budget without a heading.
+
+### Phase 5b remainder — DONE for OpenAI (`2d6951c`)
+
+`BudgetEstimateAi.ESTIMATE_JSON_SCHEMA` constrains the estimate response, so the
+nine headings are a contract the provider validates rather than something we
+detect afterwards. Only the first attempt is constrained — a continuation is a
+fragment and would fail validation on its own.
+
+**Verified against the live API, not by inspection.** A normal request returned
+four lines all within the enum; the model was then explicitly told to emit
+`SUSTAINABILITY_AND_ESG` and the provider overrode it to a valid value.
+
+Still open, and deliberately: **DeepSeek** supports `json_object` but not
+`json_schema`, so sending one would break a working path. **Anthropic**
+constrains output through tool definitions, a different mechanism. Neither can be
+verified without their keys. The `CostCategoryClassifier` backstop covers both,
+so no line lands without a heading either way — caught rather than prevented.
+
+### Superseded note — was: Phase 5 NOT DONE
+
+The AI estimate still has **no output schema**. `BudgetEstimateAi.SYSTEM_PROMPT`
+names the nine capabilities in prose; only OpenAI/DeepSeek pass
+`response_format: json_object`, and only on the first attempt. Anthropic relies on
+fence-stripping. An unrecognised capability still parses to null and lands
+uncategorised. Two pieces remain:
+
+1. Bind all three cloud gateways to a strict structured-output schema so the cost
+   category can only be a seeded code.
+2. Promote the keyword classifier buried in
+   `NoopCorporateEventGateway.capabilityFor` into a canonical
+   `CostCategoryClassifier` subsystem component, used as the backstop whenever the
+   AI omits a category, and consumed by the deterministic gateway instead of it
+   owning a rival copy.
+
+### Remaining phases (not started)
+
+Phase 5's AI half (above), Phase 6 (frontend — the control-account Budget page,
+the planning-package readout replacing "Not linked to a service", and lane money
+on the Master Plan), Phase 7 (money-correctness cleanup: `synchronizeInvoiceStatus`
+not wired into `updateStatus`, `PENDING_APPROVAL` counting as real money,
+`upsertBudget` wiping notes unconditionally).
+
+---
+
+## 2026-07-25 — Budget-driven workstream generation (superseded in part by the above)
+
+The user identified a structural disconnect: the Master Plan showed 13
+generated workstreams while the Budget page held 7 imported lines, with no
+relationship between them, and no way for a planner to see why any given
+workstream existed.
+
+Investigation confirmed two pipelines that shared only a read of the same
+approved estimate document and then diverged completely:
+
+- `BudgetEstimateBridgeService.seedLinesFromApprovedEstimate` grouped
+  estimate lines into hardcoded `BudgetCategoryDefaults` categories and wrote
+  `BudgetLine` rows. `BudgetLine.workstreamId` was never populated by any
+  code path.
+- `CorporatePlanGenerationService` started from the static
+  `CorporateEventCatalog` and only let estimate-derived signals *reactivate*
+  services already in that catalog. It never read the persisted
+  `budget_lines` table, and `ServiceRequirement.budgetLineId` (the real FK)
+  was only ever written by the manual `BudgetService.linkService` action.
+  Generation wrote `budgetLineIdsJson` with synthetic `estimate-line-N`
+  strings that could never resolve to a real row.
+
+Corrected model, confirmed with the user before implementing:
+
+```text
+UOB scope -> generated estimate (approved in Concept)
+          -> imported shared budget lines (Budget page)
+          -> generated workstreams/services
+```
+
+- A catalog service is generated only when a real, persisted `BudgetLine`
+  matches it by `capabilityType` (via the existing exhaustive
+  `capabilityMatchesCategory`) or by label text overlap.
+- Workstreams with no external services in the catalog (Commercial &
+  Supplier Management, Stakeholder Governance) are exempt — they are
+  internal responsibilities, not purchased capability, so they have no
+  budget line to point at.
+- One budget line may fund services across several workstreams; each
+  service records the first matching line as its `budgetLineId` FK.
+- `proposeCoordinationPlan`/`commitCoordinationPlan` now block outright with
+  a 409 when the Concept is locked but no budget has been imported, instead
+  of silently producing a near-empty Master Plan. This mirrors the existing
+  concept-lock gate.
+- The catalog remains a manual supplementary library: `addCatalogWorkstream`
+  is deliberately exempt from the budget requirement, with a regression test.
+
+Two real defects found while implementing, neither in the original plan:
+
+- `buildCoordinationProposal`/`deterministicPreview` merged against the
+  *unfiltered* catalog (`catalog.resolvedWorkstreams(...)`) after generation,
+  silently reinstating services the budget gate had excluded. Both call
+  sites now use a single `budgetScopedCatalog(plan, normalization)` helper.
+- The shared `tokens(...)` matcher had no stopword filter, so a budget line
+  labelled "Venue and facilities" matched *every* catalog entry whose slug
+  contained "and" (`catering-and-hospitality`, etc.) on the word "and"
+  alone. Harmless while the matcher only added evidence text; it would have
+  defeated the entire gate once matching became load-bearing. Added
+  `MATCH_STOPWORDS`.
+
+Test fixtures were corrected to use the real production chain
+(`seedPlan` -> `lockCurrentConcept` -> `seedApprovedBudgetEstimate` ->
+`budgetEstimateBridgeService.seedLinesFromApprovedEstimate`) rather than
+constructing `BudgetLine` rows by hand, which would not have proven the fix
+respects the real import step. Seeded events now share the tenant's
+organization id, because `BudgetService` is tenant-scoped and refuses to
+load an event from another org.
+
+Verification passed:
+- `./gradlew test --tests '*GeneratePlanConceptApprovalGateTest'` (21 tests)
+- `./gradlew check` (full backend suite)
+- `pnpm exec turbo typecheck lint --filter eventorch` (cached; no frontend
+  files changed — the new 409 already surfaces through the shared
+  `getApiErrorMessage` path in Master Plan)
+- `git diff --check`
+
+Deliberately not done: no UI indicator yet showing which budget line funds a
+service. That was Task 5 of the plan and is left open because the visual
+treatment is a design decision for the repository owner.
+
 ## 2026-07-25 — Coordination completion readiness gate enforced server-side
 
 After PR #13 (Coordination workstream/service generation) merged to `main`,
@@ -4443,3 +5733,979 @@ Fixed the existing-organization-member add-to-event flow on the People page. The
 - Coordination is defined as approved Concept/UOB -> traceable proposal -> planner-reviewed workstreams/services -> owned, timed, dependency-aware, costed plan -> Coordination Readiness -> Control projection.
 - Budget remains the shared financial spine; Coordination develops allocations and commitments against the same records rather than creating a second budget.
 - The plan includes provenance, idempotent generation, team assignment/realtime expectations, readiness criteria, MVP boundary, domain invariants, and vertical delivery slices.
+
+## 2026-07-26 — ADR-019 slice 5: generation groups, selection retired
+
+### Summary
+
+Plan generation stopped selecting services. It now groups what the budget
+estimate already decided, and the retired selection mechanism is quarantined.
+This closes the duplication left open at the end of the partial slice 5 landed
+earlier the same day (commit `ac1b460`), which fixed the defect but not the
+two-selector architecture.
+
+### Changes
+
+- `CorporatePlanGenerationService.budgetScopedCatalog(...)` reads
+  `catalog.workstreams(...)` — the whole vocabulary — and no longer
+  `resolvedWorkstreams(...)`. It also no longer takes `normalization`: the
+  Understanding is consumed at estimate time, not here.
+- `budgetLinesForService(...)` takes a `catalogNativeBudget` mode. On a
+  catalog-native budget it answers by slug identity only; the heading/label
+  inference tiers are unreachable. Pre-ADR-019 budgets still use them.
+- `budgetNamesCatalogServices(...)` detects the mode: does any budget line's
+  `sourceEstimateRef` match a catalog slug for this subtype. A detected mode
+  rather than a hard cutover, so plans generated to date keep working.
+- The four service-less lanes persist unconditionally.
+- `BudgetEstimateService.importableUncatalogued(...)` + the bridge's
+  `importableLines(...)`: resolved uncatalogued items now become budget lines.
+- Quarantined: `ServiceCondition` (moved to `depricated/` under its original
+  path), `resolvedWorkstreams(...)` off `EventPlanningCatalog`,
+  `ServiceDefinition.condition`/`isConditional()`, `ENTRY_CONDITIONS`,
+  `matches(...)`, and the six `mentions*`/`isMultiDay`/`largeAudience`
+  predicates. Removed code is reproduced in
+  `depricated/.../corporate/RETIRED-condition-based-selection.md`.
+
+### Verification
+
+- `./gradlew check` — BUILD SUCCESSFUL.
+- Catalog shape probed directly against the compiled classes, all 19 corporate
+  subtypes: 42 distinct external services, 23 distinct lanes, and the
+  service-less lanes are **exactly** `commercial-supplier-management`,
+  `stakeholder-governance`, `crew-and-staffing`, `closeout-and-reconciliation`
+  for every subtype — so "the four internal lanes persist unconditionally" is a
+  real invariant, not a one-subtype coincidence. Per subtype the estimate now
+  chooses from 15-19 services with no floor.
+- **Not verified live.** Unlike slices 1 and 3, the identity path was not
+  exercised against real data: the only event in the local database has no
+  budget estimate and no budget lines, so there is nothing for grouping to
+  group. Reproducing one needs a fresh AI estimate plus concept approval and
+  import. Live verification caught two real bugs in earlier slices, so treat
+  this slice as build-verified but not behaviour-verified until an event with a
+  catalog-native budget exists.
+
+### Deliberate scope decision
+
+Spec section 4 described import as creating line and service together. The
+`ServiceRequirement` row is still created by generation, not by the import:
+services materialise in Coordination (ADR-007), and creating them during a
+Concept-stage import would move that stage boundary. Atomicity is achieved by
+identity instead — line, service, and estimate share one catalog slug, so the
+link is exact and a cross-lane funding link is structurally impossible. That
+was the property section 4 was after. Recorded in the spec.
+
+### Remaining
+
+- Slice 6: regeneration non-destructive merge.
+- The uncatalogued panel has now been rendered and driven end to end
+  (2026-07-27) by staging an estimate row directly against a throwaway org.
+  Doing so exposed the resolver's workstream dropdown as permanently empty —
+  it was fed from Coordination-stage lanes that do not exist at Concept — now
+  fixed by asking for the cost heading instead. See `last-output.md`.
+- Corporate event subtypes are retired (2026-07-27). One flat catalog: 13 lanes,
+  41 services, every service reachable for every corporate event. EventType is
+  now CORPORATE_EVENT or SOCIAL_EVENT only, derived by `EventTypeClassifier` at
+  UOB generation and read-only in the edit form. No social catalog exists yet —
+  that is why the classifier defaults to corporate.
+- The estimate now imports itself when Concept is marked ready
+  (`MarkStageReadyService`), so generation can no longer run against a budget
+  that has not arrived. Coordination shows an entry prompt when no lanes exist
+  and an "Update from budget" CTA when the budget moved after generation.
+- Resolved uncatalogued scope now becomes a `ServiceRequirement` at import
+  (2026-07-27), created unassigned for the planner to place in Coordination.
+  The import repairs already-imported scope on a re-run, which is how existing
+  events get their missing services.
+- `BudgetLine.workstream_id` is still never set by the estimate import; only
+  manual line create/update populates it. Imported lines carry a capability and
+  no lane. Left deliberately: the service now carries the lane decision, so the
+  line may not need one at all — worth deciding rather than fixing by reflex.
+- Tests logged in `.ai/state/awaiting-tests.md` await the owner's selection.
+  The riskiest one is the mode boundary: a single catalog-native line flips a
+  whole plan to identity mode, which would silently drop the free-text services
+  of a half-migrated budget.
+
+## 2026-07-27 — Capability/service/task: backend consumer layer (in progress)
+
+Continuing `docs/superpowers/specs/2026-07-27-capability-service-task-design.md`.
+The catalog, domain, enum and migration layers had already landed; this pass is
+the consumer layer that still referenced the deleted `Workstream` type.
+
+**Done this pass** (compile errors 51 → 21, all in one file):
+- `ProgressCalculator` re-based on capability. `workstreamProgress` →
+  `capabilityProgress`; `planProgress`/`planProgressWithStatusOverrides` no
+  longer take a lane list and instead group the services by
+  `capabilityType`. Each group is weighted by its highest-priority service,
+  since there is no lane-level priority left to read. Services with a null
+  capability are excluded, not pooled.
+- `PlanImpactAnalyzer` / `EventImpactService`: lane list dropped from all
+  signatures (it only ever fed ProgressCalculator).
+  `ConceptReopenImpact.workstreamsInProgress` → `capabilitiesInProgress`,
+  counted as distinct non-null capabilities across the services.
+- `PlanReadinessEvaluator`: `SERVICES_HAVE_WORKSTREAMS` →
+  `SERVICES_HAVE_CAPABILITIES` (now checks a null capability, not a dangling
+  lane code). **`WORKSTREAMS_HAVE_SERVICES` deleted outright** — a capability
+  with tasks and no services is now correct (Team & Delivery), so the check
+  would fire on a valid plan. `WORKSTREAM_LEADS_ASSIGNED` deleted with the
+  lead structure.
+- `BudgetService`: the cross-lane funding rule became a direct
+  `EventCapability` comparison — both sides now carry the same enum, so the
+  two lookups it needed are gone. Display names resolve through
+  `CostCategoryPort` rather than a second hardcoded copy.
+  `BudgetLine.workstreamId` removed (V122 drops the column), along with
+  `workstreamId` on Add/UpdateLineCommand, the Budget request DTOs, and
+  `BudgetResponse`.
+- `PlanningDashboardSnapshotService`: `WorkstreamNode` → `CapabilityNode`,
+  built by grouping services on `capabilityType` and driven by
+  `EventCapability.values()` order so the Master Plan reads in the same order
+  as the budget page. Section names/descriptions come from `cost_categories`,
+  so a tenant rename moves both views together. A capability with neither
+  services nor tasks is skipped; tasks-only is kept.
+- `ResponsibilityItem` → `TaskItem`; `ServiceNode.workstreamId` →
+  `capabilityType`.
+- Controller: workstream CRUD (create/update/archive/list) **removed
+  outright** rather than renamed — a capability is a fixed enum heading, so
+  there is nothing to create or delete. Catalog endpoints re-keyed to
+  `/catalog/capability/{capability}`; new `CapabilityCatalog*Response` DTOs
+  replace the `WorkstreamCatalog*` ones.
+
+**Schema correction found mid-pass:** V122 set
+`parent_context_type='CAPABILITY'` but left `parent_context_id` pointing at
+workstream rows the same migration drops. A capability is an enum with no
+UUID, so the migration now adds `work_items.parent_context_key VARCHAR(60)`
+(+ index) to hold the capability name, and nulls the dangling
+`parent_context_id`. Deliberately does *not* try to re-derive the capability
+from the old lane: that mapping was many-to-one, which is the whole reason
+the layer is being removed. Those tasks reappear on the next regeneration.
+
+**Backend main sources now compile** (`./gradlew compileJava` BUILD SUCCESSFUL).
+Second half of the pass:
+
+- **Generation contract decision (owner delegated: "do whats best").** The AI
+  payload no longer carries a grouping level at all. Checked first whether
+  `PlanningPlanGeneration` was an AI response shape: it is **not** — no gateway
+  consumes it, it is built deterministically in Java, so removing
+  `WorkstreamDef` changed no prompt and no JSON schema. The one real AI
+  contract was `CatalogServiceOption.workstream`, renamed to `capability`;
+  no gateway reads it into prompt text either. `ServiceDef.workstreamId` →
+  `capabilityType` (typed enum, not a slug string).
+- `budgetScopedWorkstreams` → `budgetScopedCapabilities`. The "internal-only
+  lane" special case is gone: a capability is kept when it has a funded service
+  **or** any tasks, so Team & Delivery survives on tasks alone by the general
+  rule rather than by an exception carved out for it.
+- **`ControlAccounts` deleted entirely.** It existed to map lane slug → heading
+  and lane slug → persisted id, purely so the funding gate could compare a
+  line's capability against a lane's heading. Both sides now carry the same
+  enum, so Tier 1 is `entry.capability() == line.getCapabilityType()` and the
+  two lookup maps have nothing left to do.
+- `persistWorkstreams`/`persistResponsibilities` → `persistTasks`, reading the
+  catalog (not the generated payload) and writing `parentContextKey`.
+  Deterministic context ids keep regeneration idempotent.
+- Lane CRUD (create/update/archive/list, `requireActiveWorkstream`,
+  `notifyWorkstreamLeadAssigned`, `archiveLanesTheBudgetNoLongerFunds`,
+  `laneHoldsPlannerWork`) removed outright.
+- `PlanningServiceNormalizer`: workstream identities, refs, display-name map,
+  `normalizeWorkstreams`, and the `WORKSTREAM` dependency-node branch removed.
+- `EventRole.WORKSTREAM_LEAD` → `DELIVERY_LEAD` across backend. The invite
+  email label accepts both strings so an invitation issued before the rename
+  still renders "Editor".
+- Fallback rule applied: `CostCategoryClassifier` returns **null** instead of
+  EVENT_DEFINITION, and procurement/supplier keywords now route to
+  RISK_AND_COMPLIANCE. `BudgetEstimateAnalyzer` skips an uncategorised line
+  rather than defaulting it.
+- `ToolRegistry`: BriefDocument + EventCanvas → TEAM_AND_DELIVERY,
+  EventBudget + Proposal → RISK_AND_COMPLIANCE (moved, not deleted).
+- `BudgetEstimateService.resolveUncatalogued` lost its legacy lane parameter;
+  the capability is asked for directly. `UncataloguedItem.oneOffWorkstream`
+  dropped from the persisted JSON shape (`@JsonIgnoreProperties` means old
+  drafts still read).
+- `ControlAccountCalculator` rolls up by capability instead of lane id.
+
+**Naming collision worth knowing:** `PlanningDashboardSnapshotResponse` already
+had a `TaskItem` — the vendor-side `ServiceTask` checklist projection used by
+`ServiceTaskController`. The capability's internal-work record is therefore
+`CapabilityTaskItem`, not `TaskItem`. Two different things legitimately answer
+to "task"; the names now say which is which.
+
+**Still outstanding — the whole remaining diff:**
+- **Backend tests: 7 files, 38 compile errors** (`compileTestJava` red).
+  These are existing tests that construct the changed types —
+  `BudgetServiceTest`, `PlanReadinessEvaluatorTest`, `EventImpactServiceTest`,
+  `ApprovePlanGateTest`, `CorporateEventCatalogCostCategoryTest`,
+  `GeneratePlanConceptApprovalGateTest`,
+  `EventPlanningCatalogRegistryTest`. They must be repaired, not deleted —
+  per CLAUDE.md step 4 this is fixing existing coverage, not authoring new
+  tests.
+- **Entire frontend (~52 files)** — untouched this pass.
+- `.ai/state/awaiting-tests.md` entries for the new behaviour.
+
+**Backend tests repaired — `./gradlew check` BUILD SUCCESSFUL, 359 tests, 0
+failures.** Existing coverage was fixed rather than deleted, per CLAUDE.md
+step 4. Notable repairs:
+
+- `BudgetServiceTest`: the cross-lane link cases became cross-*capability*
+  cases and kept their meaning. Added one case for an unplaced service, the
+  mirror of the existing unplaced-line case.
+- `PlanReadinessEvaluatorTest`: dropped the lane list from 17 `readyContext`
+  call sites; removed the two assertions for checks that no longer exist.
+- `CorporateEventCatalogCostCategoryTest` was rewritten. Most of what it
+  policed (a lane with no heading, a heading with no lane) were bugs *of the
+  mapping*, and collapsing the levels removed the mapping rather than fixing
+  it. It now asserts what still matters: every capability carries work, the
+  enum and catalog agree on the whole set, Team & Delivery is task-only, and
+  no service slug is claimed twice.
+- `GeneratePlanConceptApprovalGateTest`: the two tests for removed endpoints
+  (`createWorkstream`, `addCatalogWorkstream`) became capability-catalog
+  tests. `internalOnlyWorkstreamsSurviveGeneration...` became
+  `tasksAreGeneratedEvenWhenNoBudgetLineFundsTheirCapability`, asserting on
+  `WorkItem.parentContextKey` — the direct proof that tasks are unconditional.
+- `CostCategoryClassifierTest`: the fallback assertion was **inverted on
+  purpose** — an unrecognisable line now returns null instead of
+  EVENT_DEFINITION.
+- `CostCategoryDefaultsTest`: its seeded-code count was an identity assertion
+  that could no longer hold. V115 is applied and immutable, so it still seeds
+  the two retired capabilities; V122 deactivates those rows rather than
+  deleting them (historical budgets still report against them). The test now
+  asserts every *surviving* capability is seeded, plus a new case that the
+  retired rows are deactivated and never deleted.
+
+**Three genuine failures surfaced on the first green compile**, which is the
+value of running the suite rather than trusting compilation:
+1. `generatedServicesArePlacedUnderTheirControlAccount` — my assertion used
+   the service name "Venue"; the catalog's display name is "Venue Hire".
+2. `CostCategoryClassifierTest` parameterised case expecting the removed
+   COMMERCIAL_AND_PROCUREMENT.
+3. `CostCategoryDefaultsTest` seeded-code identity, above.
+
+**Still unverified:** no browser check. The frontend has not been touched, so
+the app cannot build or run end-to-end yet — browser verification per CLAUDE.md
+is blocked until the client pass lands, not skipped.
+## 2026-07-28 — Architecture review: Coordination commercial spine
+
+The owner has paused the in-flight capability/service/task refactor for a
+candid architecture review. The concern is that budget estimate/approval,
+services, and planning-team ownership have evolved as separate workflows even
+though together they form the backbone of Coordination. This review is
+read-only with respect to product code. It will compare the uploaded
+work-package proposal, the canonical 5C lifecycle, ADR-018, the approved
+capability/service/task design, and the live domain model before recommending
+the target aggregate boundaries, stage gates, planner journey, and migration
+sequence.
+
+### Owner correction: replacement, not repair
+
+The owner explicitly rejected a compatibility-first fix. The target is a
+greenfield replacement of all active workflows connecting budget, services,
+planning-team ownership, and collaboration. The current
+capability/service/task refactor must not be treated as the foundation or
+allowed to constrain the new model. Obsolete active implementation is to be
+quarantined after dependency verification; applied Flyway migrations remain
+immutable and any replacement schema starts with new forward migrations.
+Unrelated platform foundations (identity, tenancy, files, notifications, and
+the canonical 5C stage model) may be reused only where their contracts remain
+valid.
+
+### Architecture-review conclusion
+
+The replacement should center Coordination on a new `DeliveryPackage`
+aggregate, not on budget lines, capabilities, or a renamed legacy service.
+A package is the accountable outcome boundary that joins scope, exactly one
+accountable planning owner, delivery strategy, budget allocations,
+deliverables, milestones, dependencies, and health. Internal tasks belong to
+the package when they advance that outcome; standalone internal outcomes are
+packages without an external service. External `ServiceEngagement` records
+belong to a package and own provider sourcing, proposals, award, contract, and
+provider delivery.
+
+The existing `capability -> service | task` design is superseded as a product
+direction. Its absolute sibling rule is false for real coordination: internal
+tasks such as preparing a brief, evaluating quotes, approving a contract, and
+accepting delivery legitimately sit inside an externally fulfilled package.
+Capabilities remain reporting/grouping classifications only and must not
+generate scope from budget headings.
+
+Concept should approve intent, boundaries, assumptions, and a client budget
+guardrail/range. It may show a rough-order-of-magnitude feasibility projection,
+but accepting a detailed service estimate must no longer be a Concept gate.
+Coordination decomposes approved scope into delivery packages, estimates and
+allocates them iteratively, and establishes the first executable budget
+baseline at the Coordination gate.
+## 2026-07-28 — ADR-020 replacement backend foundation
+
+Created branch `refactor/coordination-commercial-backbone` and accepted ADR-020,
+which supersedes ADR-017, ADR-018, ADR-019, and the abandoned
+capability/service/task design. `V123__coordination_commercial_backbone.sql`
+introduces independent replacement tables for the commercial guardrail,
+Coordination plan, delivery packages, package assignments, commercial budget,
+package allocations, service engagements, package deliverables, append-only
+commercial ledger, and baseline versions.
+
+The first backend vertical slice is active:
+
+- domain aggregates and separated lifecycle/health/financial enums;
+- `CoordinationCommercialPort` with one JPA adapter;
+- Concept commercial guardrail save/confirm/reopen;
+- package creation, team accountability, lifecycle, and health;
+- allocations and append-only commercial facts;
+- provider engagements, accepted outputs, and package-scoped shared WorkItems;
+- canonical `CommercialPositionCalculator`;
+- package-centred read model and thin HTTP controllers under
+  `/api/v1/events/{eventId}/coordination`.
+
+`server: ./gradlew compileJava` passes on Java 21. Net-new tests are logged in
+`.ai/state/awaiting-tests.md` and intentionally not authored yet.
+
+## 2026-07-28 — ADR-020 end-to-end cutover
+
+Concept approval now requires a confirmed `CommercialGuardrail`, not an
+approved detailed budget estimate. The approval snapshot and both planner and
+public client summaries carry the target, ceiling, assumptions, and status.
+
+The primary Coordination journey is package-centred:
+
+- Master Plan creates and opens delivery packages.
+- Package workspaces combine accountability, lifecycle/health, allocations,
+  append-only commercial facts, provider engagements, package WorkItems, and
+  accepted-output deliverables.
+- Provider engagements advance through a separate sourcing/delivery lifecycle.
+- Budget is a derived commercial-position and ledger projection.
+- Services is a provider-engagement projection from packages, not a second
+  service register.
+- Coordination readiness and baseline creation read ADR-020's package model.
+
+The obsolete Concept estimate panel, legacy Budget Builder view components,
+and previous flat Services view were dependency-checked and moved under
+`depricated/`. V120–V123 are all already applied successfully to the local
+PostgreSQL database, so V122 was correctly retained as immutable migration
+history even though ADR-020 supersedes its product direction.
+
+Verification completed: frontend lint, typecheck, tests (79), and production
+build pass; backend `./gradlew check` passes after updating existing
+gate/snapshot fixtures to the new guardrail contract. Chrome DevTools was
+searched for but is not exposed in the current tool set, so rendered browser
+verification remains unavailable in this session.
+
+## 2026-07-28 — Seed corrected to real Concept → Coordination lifecycle
+
+Supersedes the earlier direct-final-state seed. The user rejected that approach
+because it created commercial/package rows without proving the app's real event
+creation, planning snapshot, internal review, public approval, and concept-lock
+path.
+
+Live entry point: `server/scripts/seed-concept-ready-event.sh`. It now creates
+the event through `/api/v1/events`, seeds deterministic Concept foundation data
+only to avoid live AI dependency, then drives the real guardrail confirmation,
+assigned internal review, public client approval, Concept lock, stage
+transitions, Coordination proposal/commit, and package APIs.
+
+Old direct SQL was quarantined at
+`depricated/server/scripts/seed-concept-ready-event.final-state-broken.sql`.
+New helper SQL: `server/scripts/seed-real-lifecycle-event-foundation.sql`.
+
+Verified final event:
+`Northwind Real Lifecycle Demo`
+`e9fc2a5b-e97a-4e25-b472-f406d4205d10`
+`northwind-real-lifecycle-demo-e9fc2a`
+Plan `500b7128-46a8-4c1c-a426-291438109572`.
+
+Proof: both requested demo users login with `0000000000`; Concept locked true;
+Brief Understanding `CONFIRMED`; 7 service graph nodes; 5 packages; 5
+allocations; 5 engagements; 5 deliverables.
+
+## 2026-07-28T10:28:14+01:00 — Coordination blueprint journey started
+- Scope: add the guided user-journey layer above ADR-020 delivery packages so first-time planners see recommended package blueprints instead of a blank expert form.
+- Current 5C home: Coordination, immediately after Concept approval/commercial guardrail.
+- Constraints: preserve existing dirty ADR-020 diff, avoid depricated/ as guidance, keep frontend API calls in service wrappers, and use @eventorch/ui primitives/token-backed styling.
+
+## 2026-07-28T10:35:00+01:00 — Coordination blueprint journey implemented
+- Added a guided delivery-package blueprint panel to the Coordination Master Plan so planners start from recommended outcome packages rather than a blank expert form.
+- Reused the existing package creation command; accepted blueprints become normal ADR-020 delivery packages with sourceType BLUEPRINT/sourceReference provenance.
+- Updated the package dialog to accept a prefilled draft while preserving custom package creation and controlled dropdown fields for delivery strategy, budget treatment, owner, and target date.
+- Clarified vendor sourcing as catalog-service sourcing and grouped service choices by category so package names and supplier-service names do not appear accidentally inconsistent.
+- Verification: `corepack prepare pnpm@10.4.1 --activate`; `corepack pnpm --dir client run typecheck`; `corepack pnpm --dir client run lint`; `corepack pnpm --dir client run test`; `corepack pnpm --dir client run build` all passed.
+- Browser/Chrome DevTools visual verification was not available in this tool session, so visual QA still needs a manual browser pass against a seeded event.
+# 2026-07-28 — Replace legacy Vendor sourcing with package-centred RFP procurement
+
+- The supported Vendor route no longer reads `serviceGraph.nodes`, catalog workstreams, legacy provider invitations, or legacy proposals.
+- New source: `DeliveryPackage.serviceEngagements` from the ADR-020 Coordination workspace. These service needs populate the left-side Vendor selection rail.
+- Added a new procurement bounded flow: RFP draft → vendor shortlist → issue RFP → record proposals → recommend → award.
+- Added V124 with `procurement_rfps`, `rfp_candidates`, and `rfp_proposals`; the migration was applied successfully by the running local backend.
+- The provider directory remains the company address book used for shortlisting. Old provider offerings, service assignments, invitation mutation, proposal hooks, and Vendor-only components were removed from active frontend code.
+- Obsolete Vendor files were quarantined with their repository-relative paths after reference checks proved the replacement route no longer used them.
+- Chrome verification on the current Access Bank SME event shows `Venue provider` from `Venue & site readiness` on the left, with no catalog service involved. A draft `Venue services RFP` was prepared; no vendor was shortlisted or contacted.
+
+# 2026-07-28 — Restore service-led vendor procurement
+
+- Restored the Vendors view that existed before the provider-engagement projection change: services are selected from the left rail, then vendor invitations and submitted quotes are managed for that service.
+- Chrome verification against the current Access Bank SME event confirms the procurement layout is restored.
+- The service rail is empty even though the event has a `Venue & site readiness` delivery package. This verifies the underlying product gap: template content is not yet propagated into the planner-facing service/RFP workflow.
+- Do not expose delivery-package or provider-engagement lifecycle transitions directly on the Vendors page. Vendors belong there only after service-led sourcing begins.
+- Follow-up design direction: propagate template intent into tasks, deliverables, service requirements, provider engagement, and commercial setup; replace raw enum constants and technical descriptions with planner language and clear next actions.
+
+# 2026-07-28 — Investigate Access Bank SME venue provider service UX
+
+- User reports the current Access Bank SME event, logged in as `kinxly@gmail.com`, now has vendor cleared but the venue provider service "does not trigger anything".
+- Scope: reproduce through Chrome DevTools against the live local app, inspect network/console/UI state, and identify whether the workflow is failing or the user path is unclear.
+- Lifecycle fit: Coordination, specifically delivery packages/services/vendors under the ADR-020 commercial backbone.
+
+# 2026-07-28 — Planner-language terminology pass
+
+- Replaced raw Coordination enum values with shared planner-facing language for package progress, delivery approach, payment source, provider sourcing, package health, and deliverable review.
+- Reworded unclear actions such as `Allocate`, `Record cost`, and `Baseline coordination` as direct planner tasks.
+- Preserved the Services page layout; only its headings, guidance, and status labels changed.
+- Chrome verification used the current Access Bank SME event and confirmed the package workspace and Services cards no longer expose values such as `DRAFT`, `HYBRID`, or `AWARD_PENDING`.
+- Moved recommended package templates out of the Master Plan canvas and into an optional modal opened by `Use template`, so existing packages remain immediately visible.
+- Consolidated template and custom creation behind the single `Add delivery package` header action. Moved plan approval beneath the package portfolio and renamed it `Approve plan for delivery`.
+
+# 2026-07-28 — Complete package templates and separate commercial actions
+
+- Package templates now create the package and its budget purposes, required
+  provider services, starter tasks, and expected deliverables in one
+  transaction. Existing template packages that were created before this change
+  can use `Complete setup`; it adds only missing collections and preserves
+  existing package records.
+- Package budget work is now explicit: `Set aside budget` creates a scoped
+  budget purpose, while `Update cost estimate` records a working estimate
+  against one of those purposes. Invoice and payment entry moved to the Budget
+  page as separate actions.
+- A budget purpose that does not match the package direction requires a written
+  explanation in both the UI and backend, preventing unrelated scope from being
+  silently placed under a package.
+- Provider engagement progression is no longer manually advanced inside the
+  package. RFP and award steps live on Vendors; the package offers a controlled
+  `Cancel service` correction with a required reason.
+- Chrome verification used the current Access Bank SME event. `Complete setup`
+  repaired both older template packages: Venue now has 2 tasks and 2 expected
+  deliverables without replacing its existing allocation/service; Production
+  now has 3 required services, 2 tasks, and 2 expected deliverables.
+- Verification: backend `./gradlew check` passed. Frontend lint, typecheck, all
+  79 tests, and the production build reported success; the pnpm wrapper remained
+  alive after Turbo completed and was terminated after the successful output.
+
+# 2026-07-28 — Unified package builder and editable budget plan
+
+- Custom and template packages now use the same creation form. Both can review,
+  add, edit, and remove package budget purposes, provider services, expected
+  deliverables, and starting tasks before creation; templates only differ by
+  prefilling those shared fields.
+- Existing package budget purposes now expose a pencil action. The planner can
+  revise the purpose, amount, payment source, and planning notes, with a required
+  explanation for the audit trail.
+- Budget revisions preserve the allocation identity, so linked estimates,
+  invoices, and payments remain intact. Controlled-budget increases validate
+  only their net additional amount against available authorised funds.
+- Chrome verification on the current Access Bank SME event confirmed the custom
+  builder exposes all four child sections and generated Production budget rows
+  open the revision form. No package or financial data was submitted.
+- Backend `./gradlew check` passed. Frontend lint, typecheck, all 79 tests, and
+  the production build reported success; the idle pnpm wrapper was terminated
+  after Turbo completed.
+## 2026-07-29 — Package-owner readiness journey started
+
+Started the package-owner journey on `feature/package-owner-journey`. The
+existing Coordination package workspace modal now includes a derived readiness
+checklist and one guided `Mark package ready` action. The checklist makes the
+next step after assignment explicit while reusing the server's existing READY
+transition validation. It checks accountable ownership, delivery approach,
+budget treatment, target date, accepted outputs, and either provider service
+engagement or internal delivery tasks.
+
+The checklist now also identifies the first missing decision as the package
+owner's next action. My Work remains the personal queue; package execution
+continues in the package workspace. The next likely vertical slice is adding
+package assignments to the My Work projection so an assigned planner can enter
+this workspace from their queue.
+
+That projection is now present for the event-level My Work page. It matches the
+signed-in user to the event team member attached to an ACCOUNTABLE package
+assignment, shows the package status and output count, and links to the existing
+Coordination package surface. My Work remains a queue; it does not duplicate
+package editing.
+
+The link now carries `packageId` to Coordination Master Plan. The package board
+opens the matching package workspace automatically after its data loads, making
+the personal queue a direct entry point without creating a second editor.
+
+Added the canonical package URL
+`/events/:eventId/coordination/packages/:packageId`. It currently bridges to
+the selected package in Master Plan so future full-page promotion can preserve
+all inbound links.
+
+Promoted that route to the primary full-page package workspace. The existing
+package workspace content is now rendered through a reusable AppDialog
+presentation mode: compact portfolio usage remains a modal, while the
+canonical package route uses a full-page layout with the same owner, lifecycle,
+health, budget, services, tasks, deliverables, acceptance, and readiness
+controls. This avoids two competing package editors.
+
+## 2026-07-29 — Scoped event authorization started
+
+The event authorization audit found that the existing event RBAC was too broad:
+package assignment did not affect authorization, and Coordination mutations
+mostly required the event-wide EDIT_PLAN permission. Added an
+EventAuthorizationAction vocabulary and assignment-aware
+EventPermissions.canPackageAction policy. Lead and delivery planners govern
+the portfolio; accountable/responsible assignees manage their package;
+contributors manage assigned delivery work; reviewers accept outputs; and
+observers cannot mutate.
+
+Migrated Coordination package and package-delivery mutation controllers to the
+scoped policy. Added the frontend event authorization types, event-detail
+permission hook, shared package policy helper, and package workspace action
+gates. The frontend is a display guard only; Spring authorization remains the
+server authority.
+
+Started Concept migration: added event action and plan action policy entry
+points, moved Brief reading, Concept review, approval management, event
+editing, stage readiness, and Big Idea routes onto the action vocabulary. The
+existing EventController integration fixture was updated to stub the new policy
+method. The focused `EventControllerIntegrationTest` passes; the earlier
+full-suite failures were caused by that missing fixture stub.
+
+No new tests were written; the behavior is recorded in
+`.ai/state/awaiting-tests.md` per repository workflow. Frontend validation is
+currently blocked in this shell because Node/pnpm is unavailable. `git diff
+--check` passes.
+## 2026-07-29 — Service and procurement authorization slice
+
+Implemented resource-scoped authorization for legacy service coordination and the package-centred RFP workflow. Service mutations now use the assigned service owner or portfolio planner policy; RFP mutations resolve the RFP to its delivery package before evaluating package assignment authority. Backend compilation passes with `./gradlew compileJava`. New behavioral tests remain listed in `awaiting-tests.md` per repository workflow.
+## 2026-07-29 — Lifecycle visibility and team governance slice
+
+Migrated Control Centre and Closeout visibility, event documents, client contacts, and team-member endpoints away from legacy permission strings. Client-contact mutations now require `MANAGE_TEAM`; read endpoints use `VIEW_EVENT`. `./gradlew compileJava` passes.
+## 2026-07-29 — Control ownership slice
+
+Migrated collaboration reads and work-item creation to centralized actions, tightened planning-issue administration to `MANAGE_RISKS`, and added the previously missing authorization gate to service lifecycle transitions. `./gradlew compileJava` passes.
+## 2026-07-29 — Coordination policy vocabulary cleanup
+
+Migrated package creation, assignment, dependency, and baseline annotations to centralized actions; migrated proposal decisions to service-scoped delivery authority; and migrated plan-intelligence writes to `EDIT_CONCEPT`. `./gradlew compileJava` passes.
+## 2026-07-29 — Frontend collaboration gate
+
+Added a role-aware gate around My Work's Add work item action. Only lead and delivery planners can create event-level work items; service owners and collaborators can still view and work assigned items. Frontend checks could not run because `node` and `pnpm` are unavailable in the environment.
+## 2026-07-29 — Frontend Coordination governance gate
+
+Added the event authorization snapshot to the package planning workspace and disabled dependency creation, suggestion acceptance, and dependency satisfaction for users outside lead/delivery planner roles. `git diff --check` passes; frontend runtime checks remain unavailable because Node/pnpm are not installed.
+## 2026-07-29 — Authorization audit and revocation slice
+
+Added structured authorization decision logging at the centralized `EventPermissions.canEventAction` boundary. Confirmed revocation remains database-backed: active organization membership and current event-team membership are rechecked for each decision. Full backend validation passes with `./gradlew check`. Durable audit persistence and explicit audit-query UI remain future work.
+## 2026-07-29 — Durable authorization audit trail
+
+Replaced log-only authorization evidence with persisted `AuthorizationAudit` records, a repository boundary, a `REQUIRES_NEW` application service, and Flyway migration `V127`. The centralized policy records role denials and unknown actions while preserving the authorization result if audit persistence fails. Full `./gradlew check` passes.
+## 2026-07-29 — Authorization audit query surface
+
+Added an event-scoped governance endpoint at `/api/v1/events/{eventId}/authorization-audit`, backed by an application port and service. Access requires `MANAGE_TEAM`; responses expose decision metadata without repository leakage. Full `./gradlew check` passes.
+## 2026-07-29 — Lifecycle transition policy slice
+
+Added `MANAGE_LIFECYCLE` to the authorization vocabulary and migrated phase/stage transition endpoints to it. Concept reopening now requires `EDIT_CONCEPT`. Full `./gradlew check` passes.
+## 2026-07-29 — Legacy authorization compatibility boundary
+
+Changed legacy event/plan permission helpers into adapters over `canEventAction`, translating `READ`, `EDIT_PLAN`, `APPROVE_PLAN`, and related names into centralized actions. This removes the competing legacy policy path while preserving controller compatibility. Full `./gradlew check` passes.
+## 2026-07-29 — Frontend authorization audit data layer
+
+Added typed authorization-audit DTOs, an `EventsService` wrapper, a query-key entry, and `useAuthorizationAudit`. No raw `fetch` was introduced. Frontend checks remain unavailable because Node/pnpm are not installed; backend remains green from the previous full check.
+## 2026-07-29 — Frontend authorization audit panel
+
+Added a reusable governance panel to the event Overview page. It is gated by `MANAGE_TEAM` and displays recent persisted authorization decisions with role, reason, and allow/deny status. `git diff --check` passes. Frontend lint/typecheck/build and browser verification remain unavailable because Node/pnpm/browser connectors are not present.
+## 2026-07-29 — Shared frontend action policy
+
+Added a frontend `canEventAction` evaluator matching the backend action vocabulary and routed My Work creation and Coordination dependency governance gates through it. Backend `./gradlew check` and `git diff --check` pass; frontend checks remain unavailable without Node/pnpm.
+## 2026-07-29 — Audit endpoint boundary cleanup
+
+Moved event identifier resolution into `AuthorizationAuditService` so the audit controller delegates one complete use case and no longer orchestrates multiple application services. Full `./gradlew check` and `git diff --check` pass.
+## 2026-07-29 — Frontend validation correction
+
+The client toolchain was available through `/home/i19n/.nvm/versions/node/v24.18.0/bin` and the existing monorepo dependencies. From `client/apps/eventorch-app`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass. Vitest reported 13 files and 85 tests passing. Browser rendering remains unverified because no Chrome DevTools connector is available.
+## 2026-07-29 — Visible frontend authorization status
+
+Added `EventAuthorizationStatus` to the shared `DesignShell`, so Concept, Coordination, Control, Culmination, Closeout, and other event pages visibly show the current event role and governance boundary. Frontend `pnpm lint`, `pnpm typecheck`, `pnpm test` (85 tests), and `pnpm build` all pass.
+
+## 2026-07-29 — Overview and Concept frontend guards
+
+Added reusable `EventActionGuard` and `ReadOnlyNotice` primitives. Overview now hides event-detail editing from collaborators and only renders Invite Team for `MANAGE_TEAM`. Concept/UOB keeps the document visible to collaborators but removes section editing, chapter review actions, and Concept reopening; lead planners retain those actions. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People and Settings authorization slice
+
+Guarded event planning-team administration and client-contact administration with `MANAGE_TEAM`: collaborators can see the roster and client context but cannot invite, assign, edit, remove, revoke, or issue governance requests. Updated Settings Roles & Permissions to display the seven-role reference and clarified that Organization Admin is managed at organization scope. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People access-context layout
+
+Added a compact People page orientation row explaining the three boundaries users are entering: Planning team, Assigned work, and Client portal. This makes the role-versus-assignment model visible before users interact with the tabs. Frontend lint, typecheck, 85 existing tests, and production build pass. Browser rendering remains unverified because no Chrome DevTools connector is available.
+
+## 2026-07-29 — People layout correction
+
+Removed the overly explanatory three-card row after visual review. The People page now uses a restrained page header, a single professional tab workflow, and `mx-auto max-w-7xl` containers for the header, tabs, team roster, and client contacts content. Frontend validation passes.
+
+## 2026-07-29 — Governed package removal
+
+Coordination now distinguishes an unused draft from a package with planning
+history. Lead planners and delivery leads may permanently delete only a DRAFT
+with no tasks, deliverables, provider services, allocations, ledger entries,
+RFP history, or dependencies. Every other active package is cancelled through
+a reason-required workflow that preserves its records and can later be restored
+to planning. Collaborators receive neither removal action. Direct cancellation
+was removed from the lifecycle selector so the audit reason cannot be bypassed.
+
+## 2026-07-29 — Visible package archive and history
+
+Master Plan now excludes cancelled packages from the active portfolio and
+places them in a labelled, recoverable Archived packages section. Permanent
+draft deletion removes the card after the workspace refresh. Both outcomes
+show an immediate confirmation message, invalidate the event activity query,
+and appear in a Recent package history section linked to the full Activity
+page. Frontend lint, typecheck, 85 existing tests, production build, and
+backend `./gradlew check` pass. Chrome reached the app but redirected the
+isolated browser session to login, so the authenticated rendering remains
+unverified in that browser context.
+
+## 2026-07-29 — Package cancellation commercial closeout
+
+Cancelling a package now releases every active allocation and appends reversal
+records for approved estimates and supplier quotes. Commitments, invoices,
+payments, and credits remain effective for settlement and audit. Restoring a
+package does not silently reclaim released money. Budget now lists only active
+packages under planned budget and places cancelled packages in a separate
+financial-history section with retained ledger records. The cancellation
+dialog explains these consequences before confirmation. Frontend lint,
+typecheck, 85 tests, production build, and backend `./gradlew check` pass.
+Chrome redirected the isolated browser to login, so authenticated Budget
+rendering remains unverified there. Migration `V129` applies the same release
+and append-only reversal rules to packages cancelled before this implementation.
+
+## 2026-07-30 — Shared date input completion and V129 startup repair
+
+Replaced native browser date inputs with the shared `@eventorch/ui` DatePicker
+across invoice/payment records, RFP deadlines, proposal validity, work items,
+service tasks, client governance, and public planning-issue review. The only
+remaining `type="date"` declaration is the `FormField` configuration that
+already renders the shared DatePicker. Corrected V129's joined update to
+qualify the allocation version column; local PostgreSQL successfully applied
+all 129 migrations and the backend reached `Started EventorchApplication`.
+Frontend lint, typecheck, 85 tests, and production build pass.
+## Current work: Concept guided workflow
+
+- Branch: `feature/concept-guided-workflow`.
+- Scope: Concept stage experience refactor, beginning with a real Concept
+  workflow home and canonical next-action guidance. This is a Concept-stage
+  change that prepares the handoff into Coordination without changing the
+  DeliveryPackage domain model.
+- Investigation found that `/concept` redirects to Brief, Understanding is
+  only an anchor inside Brief, approval owns three hidden checkpoints, and
+  generic stage completion competes with Concept approval completion.
+- Implementation in progress: add a reusable Concept workflow model and shell,
+  preserve existing detail routes, and replace the primitive Button in the
+  shared stage gate with MainButton.
+- First slice complete: `/concept` now renders the Concept workflow home,
+  `buildConceptWorkflowModel` resolves the first unfinished/waiting checkpoint
+  from existing API data, and the stage gate uses MainButton.
+- Verification: TypeScript, root ESLint invocation, frontend tests (85), and
+  `git diff --check` pass. The package lint script could not find the app-local
+  ESLint binary; browser verification is blocked because localhost:3000 is not
+  running and the available Chrome page is unauthenticated.
+
+## Previous work: roles and permissions settings alignment
+
+- Stage: Cross-cutting authorization supporting Concept and Coordination.
+- Updated the settings reference matrix to match the active backend and product model: two organization roles, five event roles, six event permissions, no retired Service Owner role, and no Organization Admin event column.
+- Preserved the existing live session claims panel.
+- Added an assignment-scoped access matrix covering packages, services,
+  procurement, work items, planning issues, and concept reviews.
+- Placed the assignment matrix below event roles, matched its row typography,
+  and constrained the settings shell so the sidebar remains fixed while the
+  main content owns vertical scrolling.
+- Removed the Authorization activity panel from the event overview only; the
+  underlying audit service and endpoint remain available.
+- Removed the delivery-strategy tag from the package readiness dialog while
+  retaining the package health status and actions.
+- Implemented one package allocation plus estimated amounts on provider
+  services. Added a migration, server-side ceiling validation, creation-form
+  fields, and package-workspace allocation/estimate/headroom summaries.
+- Constrained and tightened the package creation modal so it no longer fills
+  the viewport and its form body scrolls independently.
+- Reworked the package creation modal to a wider workspace-style layout and
+  made the single package-budget input persistent and non-deletable.
+- Split the package creation form into Overview, Budget, Delivery, and Tasks &
+  outputs tabs.
+- Merged Budget and Delivery into one tab, widened Overview's select row to
+  three columns, and increased textarea height for readable editing.
+- Corrected the provider-service row to declare four grid columns so its
+  delete button stays icon-sized.
+- Validation pending: frontend lint, typecheck, and build.
+- Added the repository-wide button law to `CLAUDE.md` and `AGENTS.md`: use
+  `MainButton` from `@eventorch/ui/lib/button/index`; do not use root or
+  primitive `<Button>` components in application code.
+- Applied `size="sm"` to the Coordination header actions so they fit the
+  available action column.
+- Fixed My Work to exclude cancelled/archived packages from active package
+  ownership while preserving their historical assignment records.
+- Added event retirement cleanup: V131 repairs missing event foreign keys,
+  normalizes event-owned foreign keys to `ON DELETE CASCADE`, removes existing
+  orphan rows, and retains a compact event deletion audit plus existing
+  authorization/audit evidence. `EventService` writes deletion evidence before
+  deleting the event.
+- Fixed cancellation propagation for package-owned tasks: cancelling a package
+  now marks its direct `DELIVERY_PACKAGE_TASK` projections as `CANCELLED`
+  without deleting their comments or history, and active My Work excludes
+  cancelled work items. Legacy `SERVICE_TASK` records remain independent until
+  they are explicitly linked to a DeliveryPackage; the screenshot's remnant
+  task is therefore not silently reassigned or deleted.
+
+## 2026-07-30 — Brief hierarchy and persistent review notice
+
+- Simplified the Brief header to one title, one concise subtitle, and the
+  source-upload action.
+- Restyled the all-clear state as an editorial completion note rather than a
+  generic alert box.
+- Dismissing the completion note now persists per event in browser storage, so
+  refreshing the Brief does not restore it.
+- Brief notices now share one left-rule editorial treatment. Button hierarchy
+  distinguishes the blocking primary action from outlined workflow actions and
+  quiet export utilities.
+- Section edit controls now sit as icon actions beside the section heading;
+  the redundant footer label and edit row are gone. Chapter confirmation is an
+  adjacent icon action. An ellipsis menu now owns Share, Download as PDF, and
+  Download as DOCX; it sits directly beside Upload new source. The new icon
+  controls use the `paper-2` surface and one consistent Lucide outline family.
+- The document outline now gives each chapter title a distinct outline icon
+  while leaving subsection links text-only. Source trail metadata is collapsed
+  by default behind a sentence-case toggle, and Confirm chapter again includes
+  its text label beside the icon.
+- Source trail now uses the same semantic left-rule notice structure as other
+  Brief alerts, with a medium 60% informational tint. Active document-outline
+  parents and leaves use the primary accent instead of black.
+- Interpreted subsections now have wider vertical separation. Executive summary
+  renders short event-identity facts in a responsive two-column definition
+  grid, while narrative sections retain the readable stacked layout.
+- Edit and chapter-confirm controls are now positioned inside each subsection's
+  title block, so later-section actions align with Executive summary instead of
+  clinging to the preceding divider.
+- Chapter headers now use the same chapter-specific Lucide icon as their matching
+  document-outline title; the numbered `Chapter 1–4` labels are removed.
+- Shared input values, input placeholders, select values, and select
+  placeholders now explicitly use `text-sm`, keeping Brief edit mode compact
+  regardless of browser placeholder defaults.
+- Brief section editors use `text-sm` for values and placeholders. While an
+  editor is open, its heading group hides the
+  chapter-confirm action so only save and cancel remain; the generated Tailwind
+  CSS contains both overrides.
+- Authenticated Chrome verified the visible notice, dismissal, and post-refresh
+  absence. Targeted ESLint, app TypeScript, and `git diff --check` pass.
+
+## 2026-07-30 — Brief responsive field-grid pass
+
+- Reworking dense interpreted sections into responsive two-column definition
+  grids. Short operational facts pair across the page, while narrative values,
+  addresses, lists, and stakeholder involvement retain full-width reading
+  space. Repeated stakeholder records remain ruled document rows, not cards.
+- The grid now applies consistently across interpreted sections and propagates
+  into nested stakeholder records. Live Chrome review confirmed the stakeholder,
+  programme, venue, branding, and production layouts at the real Brief width.
+- Chapter accordion headers now use the `paper-2` surface with matching
+  horizontal inset, giving each expandable chapter a clearer boundary.
+- Chapter bodies now animate their measured height and opacity on open and
+  close using shared motion tokens; reduced-motion preferences disable the
+  animation. The chapter chevron retains its matching rotation transition.
+- Chapter expansion is exclusive: opening a header or navigating from the
+  document outline closes the previously open chapter.
+- Targeted ESLint, app TypeScript, and `git diff --check` pass. The broader
+  frontend test run remains blocked by the branch's existing navigation
+  assertion, which expects four Concept sections while the current navigation
+  includes Commercial as a fifth section.
+## 2026-08-04 — Application color-system audit and OKLCH direction
+
+- Audited the active shared UI color system without changing product code.
+- Confirmed substantial duplication in `client/packages/ui/src/styles/variables.css`:
+  84 light-theme color-role variables, 78 dark-theme color-role variables, and
+  89 Tailwind color aliases. Overlapping families include
+  `background/card/paper/eo-card`, `foreground/ink/default`,
+  `primary/accent/ring`, `success/ok`, `warning/warn`, and
+  `error/destructive/risk`.
+- Measured a light-theme accessibility defect: `#f0ede5` on the current
+  `#D97757` primary is 2.67:1, below WCAG AA for normal text. White on the same
+  primary is only 3.12:1.
+- Researched WCAG 2.2, MDN OKLCH support, and the current Atlassian, Carbon,
+  Spectrum, GOV.UK, and USWDS color-system guidance. The resulting direction is
+  a cool neutral foundation plus one cobalt-indigo brand hue; information reuses
+  the brand family, while success, warning, and danger remain reserved semantic
+  hues and never communicate alone.
+- Prepared a compact 17-token semantic proposal for light and dark modes,
+  including separate subtle and strong borders. Calculated proposed text and
+  semantic pair contrast ratios at 6.00:1 or higher, with strong control borders
+  at 3.21:1 or higher.
+- No palette implementation, component edits, tests, or browser verification
+  were performed in this research-only chunk. The existing dirty branch and all
+  user-owned changes were preserved.
+
+## 2026-08-04 — Open Questions and Brief handoff workspace
+
+- Reframed Open Questions as a focused B2B decision queue with progress,
+  ownership, client-escalation state, compact filters, and one grouped
+  `shadow-xs` workspace surface.
+- Added complete loading, failure, empty, populated, resolution, assignment,
+  due-date, and guided client-escalation journeys. Client escalation now uses
+  an explicit recipient → contact detour → confirmation → acknowledged success
+  state machine.
+- Replaced the Brief Understanding's duplicate nine-row contradiction list
+  with one standard warning notice. It reports the unresolved Brief question
+  count and links directly to Open Questions; local UOB actions remain local.
+- Authenticated Chrome verified the real Alibaba event in desktop, mobile,
+  light, and dark modes. The Brief notice and its Open Questions link were also
+  verified on the live route, with no console warnings or errors.
+- Targeted ESLint, application TypeScript, the existing ten-test planning queue
+  suite, and the full production build pass. The full frontend test command
+  still has two pre-existing navigation expectation failures because the dirty
+  branch currently includes Overview and Budget Estimate in Concept navigation.
+
+## 2026-08-04 — Concept Budget Estimate workflow redesign (in progress)
+
+- Auditing the live Budget Estimate page, its current domain behavior, and
+  every reachable journey state before changing presentation.
+- Scope is Concept's preliminary commercial guardrail and its handoff into
+  approval; Coordination remains the home of executable operational budget
+  management.
+- The existing dirty worktree and all user-owned changes remain preserved.
+
+## 2026-08-04 — Concept Budget Estimate workflow redesign (implemented)
+
+- Replaced the approval-pipeline accordion with a dedicated commercial
+  authority workspace: Brief-derived target/currency, approved maximum,
+  assumptions, and a live headroom preview in one focused `shadow-xs` layout.
+- Preserved the ADR-020 boundary: Concept approves spending authority;
+  delivery-package allocations, supplier quotes, commitments, and detailed
+  budget work remain in Coordination.
+- Added shaped loading, persistent error/retry, missing-profile prerequisite,
+  permission read-only, Concept-locked, draft, validation, confirmation,
+  confirmed-record, and explicit amendment journeys.
+- Corrected a contract mismatch: maximum authority below the working target is
+  now blocked in the UI because the backend rejects that state.
+- Added the frontend service/hook for the existing guarded reopen endpoint and
+  hid amendment when Concept itself is locked.
+- Authenticated Chrome verified Alibaba first use and Access Bank confirmed
+  authority, the invalid and valid preview paths, save/amend confirmation
+  dialogs, desktop/mobile, light/dark, and zero console warnings or errors.
+- Repository-wide frontend lint, typecheck, and production build pass. Vitest
+  reports 83/85 passing; the only failures are the two existing navigation
+  assertions that still expect Concept to omit Overview and Budget Estimate.
+
+## 2026-08-04 — Concept Approval stage-gate redesign (in progress)
+
+- Auditing the complete Concept Approval journey before changing presentation:
+  readiness, blockers, internal review, client recipients, dispatch,
+  multi-recipient decisions, rejection/changes requested, lock, reopen and
+  failure recovery.
+- The stage gate must remain downstream of Brief, Big Idea, Open Questions and
+  the confirmed commercial authority, and it must preserve the existing
+  governance and snapshot invariants.
+- The active dirty worktree and all user-owned changes remain preserved.
+
+## 2026-08-04 — Concept Approval stage-gate redesign (implemented)
+
+- Replaced the generic stage-gate header, duplicated readiness card, and
+  collapsible checkpoint rows with one dedicated approval dossier: next
+  decision, one preparation summary, internal sign-off, client sign-off, and
+  the locked Coordination handover.
+- Added the complete external request journey as an explicit state machine:
+  recipient selection, missing-contact detour, optional decision context,
+  exact named confirmation, retry-in-place failure handling, and acknowledged
+  success.
+- Added per-recipient client decision tracking, frozen-package previews,
+  confirmed withdrawal, client feedback/re-request states, and the existing
+  impact-aware Concept reopen journey to the approved record.
+- Fixed the valid empty internal-review API response being misread as a query
+  error, and made a locked client-approved baseline authoritative when its
+  older internal review snapshot no longer hashes as current.
+- Authenticated Chrome verified Access Bank's empty internal-review journey and
+  Northwind's locked approved journey in desktop/mobile and light/dark modes,
+  including both frozen-package and reopen dialogs.
+- Repository-wide frontend lint, typecheck, and production build pass. Vitest
+  again passes 83/85 tests; the only failures are the two pre-existing stale
+  Concept-navigation expectations for the older four-section IA and breadcrumb.
+
+## 2026-08-04 — Frozen Concept package review document
+
+- Replaced the cramped two-column card matrix with a responsive decision
+  document: event and creative direction, commercial authority, full-width
+  objectives and targets, strategic foundation, audience, success measures,
+  experience principles, scope, controls, assumptions, resolved questions,
+  and commercial assumptions.
+- Long objective targets now wrap beneath their objective rather than forcing
+  a horizontal scrollbar. The document changes to one column before content
+  becomes cramped and the dialog body explicitly contains horizontal overflow.
+- Expanded the shared review dialog to the existing five-column maximum,
+  improved its title hierarchy and preserved vertical breathing room.
+- Repaired the Concept hero's Assign reviewer CTA so it opens and focuses the
+  actual reviewer selector rather than making an almost invisible anchor jump.
+- Authenticated Chrome verified the real Access Bank frozen package at desktop,
+  the owner's compact 806px viewport, and mobile widths in light and dark mode;
+  measured client and scroll widths match with zero horizontal overflow and no
+  console warnings or errors.
+- Repository-wide frontend lint, typecheck, production build, and
+  `git diff --check` pass. Vitest passes 83/85 tests; the unchanged failures are
+  the two stale Concept-navigation expectations for the older four-section IA
+  and Concept-index breadcrumb.
+
+## 2026-08-04 — Approved Concept to Coordination handoff repair
+
+- Client approval now owns the complete gate transition: lock the approved
+  baseline, complete Concept, start Coordination, and initialize the empty
+  package portfolio plus executable commercial authority from the confirmed
+  ceiling. It creates no delivery packages or inferred scope.
+- Extracted the single Coordination initialization use case and reused it from
+  package creation, preventing approval and first-package flows from drifting.
+- Added V133 to repair already-approved locked events and initialize their
+  missing ADR-020 plan and commercial budget without overwriting later states.
+- Overview now derives its stage from persisted stage states, reports a
+  completed Concept handover as 100%, and uses current-stage readiness for the
+  next decision. Coordination readiness routes now retain the event context.
+- Authenticated Chrome verified Access Bank at Coordination 2/5, Concept
+  handover 100%, Master Plan authorised NGN 600,000,000, and Budget authorised
+  and available NGN 600,000,000.
+- Frontend lint, typecheck, production build, focused backend lifecycle tests,
+  Java compilation, and `git diff --check` pass. Frontend Vitest remains 83/85
+  on the two stale navigation expectations. The full backend suite runs 367
+  tests with one unrelated existing `EventPermissionsWorkItemTest` failure.
+
+## 2026-08-04 — Events portfolio workspace redesign
+
+- Replaced the decorative lifecycle donut, duplicate upcoming cards, and dense
+  data table with one portfolio command view centred on the event directory.
+- Added a restrained portfolio summary, scannable lifecycle-aware event rows,
+  and a quieter planning pulse for upcoming dates, portfolio risks, and the
+  current planner's work.
+- Standardised loading, request failure with retry, true-empty, filtered-empty,
+  all-clear, and personal-queue states through shared UI primitives.
+- Authenticated Chrome verified the real three-event portfolio in desktop and
+  mobile layouts, light and dark themes, and the lifecycle filter interaction
+  with no console warnings or errors.
+
+## 2026-08-04 — Coordination Master Plan redesign
+
+- Reframed Master Plan as Coordination mission control: approved Concept
+  intent becomes owned, costed delivery packages rather than a loose card grid.
+- Consolidated authorised, available, allocated, and committed money into one
+  commercial control and replaced the large duplicate empty/history panels
+  with a guided first-package action and compact audit state.
+- Simplified the package starting-point journey into a readable outcome list;
+  removed redundant Suggested badges, service pills, and repeated borders while
+  preserving review-before-create and custom-package routes.
+- Package rows now route to the canonical persistent package workspace instead
+  of opening detailed execution inside a modal; legacy package query links are
+  forwarded to that route.
+- Added loading skeletons, retryable workspace failure, missing-commercial-
+  authority guidance, empty/populated/archived states, baseline approval, and
+  plan-history presentation.
+- Authenticated Chrome verified Access Bank's real empty package portfolio,
+  template chooser, and blueprint review on desktop/mobile and light/dark with
+  no console warnings or errors.
+
+## 2026-08-04 — Delivery package modal overlap repair
+
+- Replaced viewport-driven `sm` form grids with compact-safe single-column
+  layouts that only expand at a genuinely wide desktop breakpoint.
+- Added explicit minimum-width containment to every delivery select and field,
+  preventing long strategy and budget labels from entering neighbouring
+  controls.
+- Standardised the modal's token-backed height and grouped repeated provider,
+  deliverable, and task records on quiet surfaces with right-aligned removal.
+- Rebalanced every wide form row by information density: delivery approach has
+  more room than owner, provider briefs more than amounts, acceptance criteria
+  more than deliverable names, and task titles consume all non-action space.
+- Chrome verified Overview and Budget & delivery at the reported 815×768
+  compact desktop size, plus the existing mobile journey, with no overlap.

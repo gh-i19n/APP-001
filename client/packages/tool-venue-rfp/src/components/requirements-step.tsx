@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Checkbox } from "@eventorch/ui/components/checkbox";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
@@ -68,6 +68,9 @@ const FACILITY_FIELDS = [
   { name: "avEquipmentRequired", label: "AV equipment" },
 ] as const;
 
+// First step of the venue-RFP wizard: collects the event's venue
+// requirements (type, dates, budget, facilities, etc.) via a validated form,
+// then generates the RFP document text and advances to the candidates step.
 export function RequirementsStep() {
   const { state, dispatch } = useWizard();
 
@@ -156,7 +159,7 @@ export function RequirementsStep() {
             {ALL_VENUE_TYPES.map(([key, label]) => (
               <label
                 key={key}
-                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper hover:bg-paper-2 cursor-pointer text-sm text-ink-2"
+                className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface hover:bg-surface-subtle cursor-pointer text-sm text-foreground"
               >
                 <Checkbox
                   checked={venueTypes.includes(key)}
@@ -172,7 +175,7 @@ export function RequirementsStep() {
             ))}
           </div>
           {form.formState.errors.venueTypes && (
-            <p className="text-xs text-risk">
+            <p className="text-xs text-danger">
               {form.formState.errors.venueTypes.message}
             </p>
           )}
@@ -185,7 +188,7 @@ export function RequirementsStep() {
             {FACILITY_FIELDS.map(({ name, label }) => (
               <label
                 key={name}
-                className="flex items-center gap-2 p-2.5 rounded-md border border-rule bg-paper cursor-pointer text-sm text-ink-2"
+                className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface cursor-pointer text-sm text-foreground"
               >
                 <Checkbox
                   checked={form.watch(name)}
@@ -229,11 +232,14 @@ export function RequirementsStep() {
           placeholder="Anything else venues should know about this event…"
         />
 
-        <div className="flex justify-end pt-2 border-t border-rule">
-          <Button type="submit">
+        <div className="flex justify-end pt-2 border-t border-border">
+          <MainButton
+            type="submit"
+            icon={<Icon name="ArrowRight" size={14} />}
+            isRightIconVisible
+          >
             Save requirements
-            <Icon name="ArrowRight" size={14} className="ml-1.5" />
-          </Button>
+          </MainButton>
         </div>
       </form>
     </FormProvider>

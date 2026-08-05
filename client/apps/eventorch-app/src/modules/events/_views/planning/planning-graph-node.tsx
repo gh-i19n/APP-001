@@ -57,10 +57,10 @@ const riskVariant: Record<
 };
 
 function focusClass(focus: GraphNodeFocus) {
-  if (focus === "selected") return "border-accent ring-1 ring-accent/40";
-  if (focus === "related") return "border-accent/60";
-  if (focus === "dimmed") return "border-rule opacity-40";
-  return "border-rule";
+  if (focus === "selected") return "border-primary ring-1 ring-primary/40";
+  if (focus === "related") return "border-primary/60";
+  if (focus === "dimmed") return "border-border opacity-40";
+  return "border-border";
 }
 
 export function PlanningGraphNodeComponent({
@@ -71,12 +71,12 @@ export function PlanningGraphNodeComponent({
   return (
     <div
       className={cn(
-        "w-64 rounded-md border bg-eo-card px-3 py-2.5 text-ink transition-[opacity,border-color,box-shadow]",
+        "w-64 rounded-md border bg-surface px-3 py-2.5 text-foreground transition-[opacity,border-color,box-shadow]",
         focusClass(data.focus),
       )}
     >
       <Handle
-        className="!size-2 !border-paper !bg-accent"
+        className="!size-2 !border-surface !bg-primary"
         position={isVertical ? Position.Top : Position.Left}
         type="target"
       />
@@ -84,11 +84,11 @@ export function PlanningGraphNodeComponent({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {data.serviceCode ? (
-            <div className="font-mono text-xs tracking-wider text-ink-5 lowercase">
+            <div className="font-mono text-xs tracking-wider text-foreground-muted lowercase">
               {data.serviceCode}
             </div>
           ) : null}
-          <p className="line-clamp-2 text-xs font-semibold leading-snug text-ink">
+          <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
             {data.label}
           </p>
         </div>
@@ -100,12 +100,12 @@ export function PlanningGraphNodeComponent({
         </Badge>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-4">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-foreground-muted">
         <span className="inline-flex items-center gap-1">
           <Icon name="Briefcase" size={11} />
           {data.providerName ?? "No provider"}
         </span>
-        <span aria-hidden className="text-rule-2">
+        <span aria-hidden className="text-border-strong">
           ·
         </span>
         <span className="inline-flex items-center gap-1">
@@ -145,13 +145,13 @@ export function PlanningGraphNodeComponent({
       )}
 
       <div className="mt-2.5 flex justify-end">
-        <span className="font-mono text-xs tabular-nums text-ink-4">
+        <span className="font-mono text-xs tabular-nums text-foreground-muted">
           {percent}%
         </span>
       </div>
 
       <Handle
-        className="!size-2 !border-paper !bg-accent"
+        className="!size-2 !border-surface !bg-primary"
         position={isVertical ? Position.Bottom : Position.Right}
         type="source"
       />

@@ -1,0 +1,56 @@
+/** Frontend contract for package-centred RFP procurement. */
+
+export interface RfpCandidate {
+  readonly id: string;
+  readonly providerId: string;
+  readonly providerName: string;
+  readonly contactEmail: string | null;
+  readonly contactPhone: string | null;
+  readonly status: "SHORTLISTED" | "INVITED" | "DECLINED" | "RESPONDED";
+  readonly invitedAt: string | null;
+  readonly respondedAt: string | null;
+}
+
+export interface RfpProposal {
+  readonly id: string;
+  readonly candidateId: string;
+  readonly proposedAmount: number;
+  readonly currency: string;
+  readonly deliverySummary: string;
+  readonly terms: string | null;
+  readonly validUntil: string | null;
+  readonly status:
+    | "RECEIVED"
+    | "UNDER_REVIEW"
+    | "RECOMMENDED"
+    | "REJECTED"
+    | "AWARDED";
+}
+
+export interface ProcurementRfp {
+  readonly id: string;
+  readonly deliveryPackageId: string;
+  readonly serviceEngagementId: string;
+  readonly title: string;
+  readonly scope: string;
+  readonly evaluationCriteria: string;
+  readonly responseDeadline: string | null;
+  readonly status:
+    | "DRAFT"
+    | "ISSUED"
+    | "RESPONSES_RECEIVED"
+    | "EVALUATION"
+    | "RECOMMENDED"
+    | "AWARDED"
+    | "CLOSED"
+    | "CANCELLED";
+  readonly issuedAt: string | null;
+  readonly awardedAt: string | null;
+  readonly candidates: readonly RfpCandidate[];
+  readonly proposals: readonly RfpProposal[];
+}
+
+export interface ProcurementWorkspace {
+  readonly eventId: string;
+  readonly rfps: readonly ProcurementRfp[];
+}

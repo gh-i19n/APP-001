@@ -21,6 +21,7 @@ interface AiSuggestionCardProperties {
   readonly dismissLabel?: string
   readonly isApplying?: boolean
   readonly isDismissing?: boolean
+  readonly actionsEnabled?: boolean
   readonly className?: string
 }
 
@@ -39,22 +40,23 @@ export function AiSuggestionCard({
   dismissLabel = 'Dismiss',
   isApplying = false,
   isDismissing = false,
+  actionsEnabled = true,
   className,
 }: AiSuggestionCardProperties) {
   return (
     <Card
       className={cn(
-        'border border-accent/20! bg-accent-tint/20 gap-4 py-5',
+        'gap-4 border border-primary/20! bg-primary-subtle/20 py-5',
         className,
       )}
     >
       <CardHeader>
         <div className='flex items-start gap-2.5'>
-          <span className='mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-accent/10 text-accent'>
+          <span className='mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary'>
             <Icon name='LucideSparkles' size={14} />
           </span>
           <div className='min-w-0'>
-            <CardTitle className='text-sm text-ink'>{title}</CardTitle>
+            <CardTitle className='text-sm text-foreground'>{title}</CardTitle>
             {description ? (
               <CardDescription className='mt-1 text-xs'>
                 {description}
@@ -66,7 +68,7 @@ export function AiSuggestionCard({
       {items ? <CardContent>{items}</CardContent> : null}
       <CardFooter className='gap-2'>
         <Button
-          disabled={isApplying || isDismissing}
+          disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onApply}
           size='sm'
           type='button'
@@ -75,7 +77,7 @@ export function AiSuggestionCard({
           {isApplying ? 'Applying…' : applyLabel}
         </Button>
         <Button
-          disabled={isApplying || isDismissing}
+          disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onDismiss}
           size='sm'
           type='button'

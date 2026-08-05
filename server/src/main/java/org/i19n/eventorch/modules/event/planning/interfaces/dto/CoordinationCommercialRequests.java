@@ -1,0 +1,201 @@
+package org.i19n.eventorch.modules.event.planning.interfaces.dto;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Groups the small HTTP command DTOs for the replacement Coordination
+ * workflow while keeping them out of controllers and domain packages.
+ */
+public final class CoordinationCommercialRequests {
+
+    /** Prevents construction of this DTO namespace. */
+    private CoordinationCommercialRequests() {}
+
+    /** Defines the client-approved commercial boundary in Concept. */
+    public record SaveGuardrail(
+        @NotBlank String currency,
+        @DecimalMin(value = "0.0", inclusive = true) BigDecimal targetAmount,
+        @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal ceilingAmount,
+        String assumptions
+    ) {}
+
+    /** Creates an accountable outcome package from approved scope. */
+    public record CreatePackage(
+        @NotBlank String name,
+        @NotBlank String outcome,
+        @NotBlank String scope,
+        DeliveryStrategy deliveryStrategy,
+        PackageBudgetTreatment budgetTreatment,
+        String reportingCategory,
+        String sourceType,
+        String sourceReference,
+        LocalDate targetStartDate,
+        LocalDate targetEndDate,
+        PackageScheduleWindow scheduleWindow,
+        UUID accountableTeamMemberId,
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
+    ) {}
+
+    /** Prefills one package-scoped budget purpose from a reviewed template. */
+    public record InitialBudgetPurpose(
+        @NotBlank String label,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount
+    ) {}
+
+    /** Prefills one provider need without selecting or contacting a vendor. */
+    public record InitialProviderService(
+        @NotBlank String name,
+        @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount
+    ) {}
+
+    /** Prefills one expected deliverable and its approval requirement. */
+    public record InitialDeliverable(
+        @NotBlank String name,
+        @NotBlank String acceptanceCriteria
+    ) {}
+
+    /** Prefills one package task that the planner can assign and schedule. */
+    public record InitialTask(@NotBlank String title) {}
+
+    /** Supplies missing practical records to a package created by an older template. */
+    public record ApplyTemplateContents(
+        List<InitialBudgetPurpose> budgetPurposes,
+        List<InitialProviderService> providerServices,
+        List<InitialDeliverable> deliverables,
+        List<InitialTask> tasks
+    ) {}
+
+    /** Assigns a planning-team member to package accountability. */
+    public record AssignPackage(
+        @NotNull UUID teamMemberId,
+        @NotNull PackageAssignmentRole role
+    ) {}
+
+    /** Advances a package's business lifecycle. */
+    public record TransitionPackage(@NotNull DeliveryPackageStatus status) {}
+
+    /** Changes risk/blocked health independently from lifecycle. */
+    public record SetPackageHealth(@NotNull PackageHealth health) {}
+
+    /** Places a package on the event timeline without changing its lifecycle stage. */
+    public record SchedulePackage(
+        LocalDate targetStartDate,
+        LocalDate targetEndDate,
+        @NotNull PackageScheduleWindow scheduleWindow
+    ) {}
+
+    /** Creates an ordering/blocker edge between two accountable packages. */
+    public record CreatePackageDependency(
+        @NotNull UUID predecessorPackageId,
+        @NotNull UUID successorPackageId,
+        DependencyType dependencyType,
+        Integer lagDays,
+        Boolean blocking,
+        Priority criticality,
+        String reason
+    ) {}
+
+    /** Changes whether a dependency is still active in the package graph. */
+    public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
+
+    /** Reserves one funding source against a package. */
+    public record CreateAllocation(
+        @NotBlank String label,
+        @NotNull PackageBudgetTreatment fundingTreatment,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount,
+        String notes
+    ) {}
+
+    /** Revises an existing package budget purpose without changing ledger facts. */
+    public record UpdateAllocation(
+        @NotBlank String label,
+        @NotNull PackageBudgetTreatment fundingTreatment,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal amount,
+        String notes,
+        @NotBlank String reason
+    ) {}
+
+    /** Appends an immutable commercial estimate, quote, commitment, or actual. */
+    public record AppendLedgerEntry(
+        UUID packageAllocationId,
+        UUID serviceEngagementId,
+        UUID parentEntryId,
+        UUID supersedesEntryId,
+        @NotNull CommercialLedgerEntryType entryType,
+        CommercialLedgerStatus status,
+        @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal amount,
+        String currency,
+        String reference,
+        String description,
+        LocalDate effectiveDate
+    ) {}
+
+    /** Opens a provider relationship beneath an external-capable package. */
+    public record CreateEngagement(
+        @NotBlank String name,
+        @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        ServiceEngagementStatus status,
+        UUID providerId,
+        LocalDate targetDeliveryDate
+    ) {}
+
+    /** Corrects the descriptive detail of a provider service already on a package. */
+    public record UpdateEngagement(
+        @NotBlank String name,
+        @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        LocalDate targetDeliveryDate
+    ) {}
+
+    /** Advances the external provider relationship through its own lifecycle. */
+    public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
+
+    /** Cancels a provider need while preserving why the planner changed course. */
+    public record CancelEngagement(@NotBlank String reason) {}
+
+    /** Requires an auditable explanation before package work is cancelled. */
+    public record CancelPackage(@NotBlank String reason) {}
+
+    /** Defines an inspectable package output. */
+    public record CreateDeliverable(
+        UUID serviceEngagementId,
+        @NotBlank String name,
+        String description,
+        @NotBlank String acceptanceCriteria,
+        UUID ownerTeamMemberId,
+        LocalDate dueDate
+    ) {}
+
+    /** Creates a person-level action inside a package. */
+    public record CreateTask(
+        @NotBlank String title,
+        String description,
+        String priority,
+        UUID assignedTo,
+        LocalDate dueDate
+    ) {}
+}

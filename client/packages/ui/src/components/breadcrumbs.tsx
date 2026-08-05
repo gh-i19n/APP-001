@@ -52,7 +52,7 @@ export function BreadcrumbTrail({ items, className, onBack }: BreadcrumbTrailPro
               type="button"
               variant="ghost"
               size="icon"
-              className="h-6 w-6 -ml-1.5 p-0 text-ink-4 hover:text-ink"
+              className="h-6 w-6 -ml-1.5 p-0 text-foreground-muted hover:text-foreground"
               aria-label="Go back"
               onClick={handleBack}
             >

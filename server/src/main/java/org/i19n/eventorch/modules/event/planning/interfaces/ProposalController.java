@@ -36,7 +36,7 @@ public class ProposalController {
     }
 
     @PostMapping("/{proposalId}/review")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProposalResponse>> markUnderReview(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -47,7 +47,7 @@ public class ProposalController {
     }
 
     @PostMapping("/{proposalId}/accept")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProposalResponse>> accept(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -59,7 +59,7 @@ public class ProposalController {
     }
 
     @PostMapping("/{proposalId}/reject")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<ProposalResponse>> reject(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,

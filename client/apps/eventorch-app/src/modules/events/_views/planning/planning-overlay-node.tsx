@@ -28,8 +28,8 @@ export function OverlayNodeComponent({ data }: NodeProps<OverlayNode>) {
       className={cn(
         "rounded-md border px-2.5 py-1.5 shadow-sm transition-opacity",
         isRisk
-          ? "border-danger/40 bg-danger-50 text-danger"
-          : "border-warning/40 bg-warning-50 text-warning",
+          ? "border-danger/40 bg-danger-subtle text-danger"
+          : "border-warning/40 bg-warning-subtle text-warning",
         data.dimmed ? "opacity-30" : "opacity-100",
       )}
       style={{ width: OVERLAY_W }}

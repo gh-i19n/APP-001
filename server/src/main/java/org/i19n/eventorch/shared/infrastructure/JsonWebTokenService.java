@@ -23,7 +23,7 @@ public class JsonWebTokenService {
 
     public JsonWebTokenService(
         @Value("${jwt.secret}") String secret,
-        @Value("${jwt.access-token-duration:PT15M}") Duration accessTokenDuration,
+        @Value("${jwt.access-token-duration:PT1H}") Duration accessTokenDuration,
         @Value("${jwt.refresh-token-duration:P7D}") Duration refreshTokenDuration
     ) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));

@@ -26,7 +26,7 @@ public class EventDocumentController {
     private final EventDocumentService documentService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<EventDocumentResponse>>> list(@PathVariable String eventId) {
         List<EventDocumentResponse> documents = documentService.listByEvent(eventId)
             .stream().map(EventDocumentResponse::from).toList();
@@ -34,7 +34,7 @@ public class EventDocumentController {
     }
 
     @GetMapping("/{documentId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<EventDocumentDetailResponse>> getById(
         @PathVariable String eventId,
         @PathVariable UUID documentId
@@ -45,7 +45,7 @@ public class EventDocumentController {
     }
 
     @GetMapping("/{documentId}/content")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<byte[]> content(
         @PathVariable String eventId,
         @PathVariable UUID documentId

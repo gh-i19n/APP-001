@@ -35,7 +35,7 @@ public class ApprovalController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<ApprovalResponse>>> list(@PathVariable String eventId) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         List<ApprovalResponse> items = approvalService.listByEvent(resolvedId)
@@ -49,7 +49,7 @@ public class ApprovalController {
      * {@link ApprovalService#send} authoritatively attaches to the approval.
      */
     @GetMapping("/concept-summary")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<ConceptApprovalSnapshotService.ConceptApprovalSnapshot>> conceptSummary(
         @PathVariable String eventId
     ) {
@@ -58,7 +58,7 @@ public class ApprovalController {
     }
 
     @PostMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> create(
         @PathVariable String eventId,
         @RequestBody CreateApprovalRequest request
@@ -71,7 +71,7 @@ public class ApprovalController {
     }
 
     @PutMapping("/{approvalId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> update(
         @PathVariable String eventId,
         @PathVariable UUID approvalId,
@@ -85,7 +85,7 @@ public class ApprovalController {
     }
 
     @PostMapping("/{approvalId}/send")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> send(
         @PathVariable String eventId,
         @PathVariable UUID approvalId,
@@ -97,7 +97,7 @@ public class ApprovalController {
     }
 
     @PostMapping("/{approvalId}/withdraw")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> withdraw(
         @PathVariable String eventId,
         @PathVariable UUID approvalId
@@ -107,7 +107,7 @@ public class ApprovalController {
     }
 
     @PostMapping("/{approvalId}/recipients")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> addRecipient(
         @PathVariable String eventId,
         @PathVariable UUID approvalId,
@@ -120,7 +120,7 @@ public class ApprovalController {
     }
 
     @DeleteMapping("/{approvalId}/recipients/{recipientId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<Void>> removeRecipient(
         @PathVariable String eventId,
         @PathVariable UUID approvalId,

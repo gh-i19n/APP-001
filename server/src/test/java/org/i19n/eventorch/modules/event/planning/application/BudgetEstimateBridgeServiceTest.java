@@ -1,11 +1,14 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -49,6 +53,18 @@ class BudgetEstimateBridgeServiceTest {
     private ApprovalRepository approvalRepository;
     @Mock
     private TenantContext tenantContext;
+    // The import also gives resolved uncatalogued scope a service of its own.
+    // Unstubbed here, so these answer Mockito's defaults (no plan, no services)
+    // and the scope pass is a no-op — these tests are about line and
+    // contingency import, which is unaffected by it.
+    @Mock
+    private ServiceRequirementPort serviceRequirementPort;
+    @Mock
+    private CorporateEventPlanPort planPort;
+    // Exercise the real one — mocking it would hide whether the contingency-line
+    // recognition it shares with ContingencyCalculator actually agrees.
+    @Spy
+    private ContingencyCalculator contingencyCalculator = new ContingencyCalculator();
 
     @InjectMocks
     private BudgetEstimateBridgeService service;
@@ -85,7 +101,7 @@ class BudgetEstimateBridgeServiceTest {
 
     private BudgetEstimateDocument document(BudgetEstimateDraft.EstimateLine... lines) {
         return new BudgetEstimateDocument(
-            new BudgetEstimateDraft(List.of(lines), List.of(), List.of(), null, "GBP"),
+            new BudgetEstimateDraft(List.of(lines), List.of(), List.of(), null, "GBP", List.of()),
             (BudgetEstimateAnalysis) null
         );
     }
@@ -93,7 +109,7 @@ class BudgetEstimateBridgeServiceTest {
     private BudgetEstimateDraft.EstimateLine estimateLine(
         String label, String ref, EventCapability capability, String amount) {
         return new BudgetEstimateDraft.EstimateLine(
-            label, ref, capability, new BigDecimal(amount), null, null);
+            label, ref, capability, new BigDecimal(amount), null, null, null, null);
     }
 
     @Test
@@ -200,7 +216,7 @@ class BudgetEstimateBridgeServiceTest {
     void contingencyLabeledLineIsMergedIntoTheReserveNotCreatedAsALine() {
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
             estimateLine("Venue", "venue-1", EventCapability.VENUE_AND_PRODUCTION, "40000"),
-            estimateLine("Contingency", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "5900")
+            estimateLine("Contingency", null, EventCapability.RISK_AND_COMPLIANCE, "5900")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -249,7 +265,7 @@ class BudgetEstimateBridgeServiceTest {
     void contingencyMergeIsCaseInsensitiveAndAddsToAnExistingReserve() {
         budget.setContingencyAmount(new BigDecimal("1000"));
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("CONTINGENCY", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "2000")
+            estimateLine("CONTINGENCY", null, EventCapability.RISK_AND_COMPLIANCE, "2000")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -267,7 +283,7 @@ class BudgetEstimateBridgeServiceTest {
         budget.setContingencyAmount(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("Contingency", null, EventCapability.COMMERCIAL_AND_PROCUREMENT, "5900")
+            estimateLine("Contingency", null, EventCapability.RISK_AND_COMPLIANCE, "5900")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
 
@@ -280,27 +296,63 @@ class BudgetEstimateBridgeServiceTest {
         verify(budgetPort, never()).saveBudgetLine(any());
     }
 
+    /**
+     * A regenerated estimate replaces what the previous import contributed rather
+     * than stacking on top of it.
+     *
+     * This test previously asserted the opposite — 5900 + 1000 = 6900 — and
+     * described it as correct. It was not: the 5900 came from the earlier import
+     * of this same reserve, so adding the new figure counted the same contingency
+     * twice. Regenerating an estimate three times tripled the reserve, with
+     * nothing on screen to explain why the number kept growing.
+     */
     @Test
-    void aNewerEstimateVersionsContingencyLineMergesAgainOnTopOfThePriorReserve() {
-        // Same label, different scopeReference (a regenerated estimate) — the
-        // ref differs from what's stored, so this is treated as a new source
-        // and merges again, exactly like an ordinary line's provenance.
+    void aRegeneratedEstimateReplacesTheReserveItPreviouslyContributed() {
         budget.setContingencyAmount(new BigDecimal("5900"));
+        budget.setContingencyFromEstimate(new BigDecimal("5900"));
         budget.setContingencySourceEstimateRef("contingency");
         when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
-            estimateLine("Contingency", "contingency-v2", EventCapability.COMMERCIAL_AND_PROCUREMENT, "1000")
+            estimateLine("Contingency", "contingency-v2", EventCapability.RISK_AND_COMPLIANCE, "1000")
         )));
         when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
         when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BudgetEstimateBridgeService.SeedResult result =
-            service.seedLinesFromApprovedEstimate(eventId.toString());
+        service.seedLinesFromApprovedEstimate(eventId.toString());
 
-        assertThat(result.imported()).isEqualTo(1);
         ArgumentCaptor<EventBudget> budgetCaptor = ArgumentCaptor.forClass(EventBudget.class);
         verify(budgetPort).saveBudget(budgetCaptor.capture());
-        assertThat(budgetCaptor.getValue().getContingencyAmount()).isEqualByComparingTo("6900");
+        assertThat(budgetCaptor.getValue().getContingencyAmount())
+            .as("the earlier import's 5900 is replaced, not added to")
+            .isEqualByComparingTo("1000");
+        assertThat(budgetCaptor.getValue().getContingencyFromEstimate())
+            .isEqualByComparingTo("1000");
         assertThat(budgetCaptor.getValue().getContingencySourceEstimateRef())
             .isEqualTo("contingency-v2");
+    }
+
+    /**
+     * The planner's own reserve is theirs. Only the estimate's previous
+     * contribution is replaced, so a hand-set reserve survives every re-import.
+     */
+    @Test
+    void aRegeneratedEstimateKeepsTheReservceThePlannerSetByHand() {
+        // 9000 total, of which 5900 came from the last import — so 3100 is the
+        // planner's own and must still be there afterwards.
+        budget.setContingencyAmount(new BigDecimal("9000"));
+        budget.setContingencyFromEstimate(new BigDecimal("5900"));
+        budget.setContingencySourceEstimateRef("contingency");
+        when(budgetEstimateService.approvedDocument(eventId)).thenReturn(Optional.of(document(
+            estimateLine("Contingency", "contingency-v2", EventCapability.RISK_AND_COMPLIANCE, "1000")
+        )));
+        when(budgetPort.findBudgetLines(budgetId)).thenReturn(List.of());
+        when(budgetPort.saveBudget(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.seedLinesFromApprovedEstimate(eventId.toString());
+
+        ArgumentCaptor<EventBudget> budgetCaptor = ArgumentCaptor.forClass(EventBudget.class);
+        verify(budgetPort).saveBudget(budgetCaptor.capture());
+        assertThat(budgetCaptor.getValue().getContingencyAmount())
+            .as("3100 of the planner's own, plus 1000 from the new estimate")
+            .isEqualByComparingTo("4100");
     }
 }

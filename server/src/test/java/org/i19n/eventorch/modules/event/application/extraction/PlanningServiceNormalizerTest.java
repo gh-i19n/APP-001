@@ -248,7 +248,6 @@ class PlanningServiceNormalizerTest {
                 List.of("Deliver a corporate event"),
                 "Corporate attendees",
                 List.of(),
-                List.of(),
                 services,
                 services,
                 null,

@@ -2,13 +2,8 @@
 
 import "@xyflow/react/dist/style.css";
 
-import { Button } from "@eventorch/ui/components/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -24,10 +19,9 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 import {
   useAddPlanningDependencyMutation,
@@ -39,8 +33,8 @@ import { humanize } from "../../lib/humanize";
 import type {
   PlanningDashboardSnapshot,
   PlanningDependencyEdge,
+  PlanningCapabilityNode,
   PlanningServiceNode,
-  PlanningWorkstreamNode,
   ServiceRequirementStatus,
   ServiceTiming,
 } from "../../types/corporate-planning";
@@ -67,7 +61,7 @@ import {
   type DependencyType,
   type Priority,
   type ServiceOption,
-  type WorkstreamOption,
+  type CapabilityOption,
 } from "./service-edit-form";
 
 const NODE_W = 256;
@@ -227,36 +221,33 @@ const TIMING_LANES: readonly {
   { key: "POST_EVENT", name: "Post-event" },
 ];
 
-function workstreamGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
+/**
+ * Groups service nodes into one swimlane per capability.
+ *
+ * Membership used to need an id-or-code match because a service stored its lane
+ * as a slug with two spellings. Both sides now carry the same capability enum,
+ * so this is a direct equality test.
+ */
+function capabilityGroups(snapshot: PlanningDashboardSnapshot): LaneGroup[] {
   const services = snapshot.serviceGraph.nodes;
-  const workstreamKeys = new Set<string>();
-  snapshot.workstreams.forEach((ws) => {
-    workstreamKeys.add(ws.id);
-    if (ws.code) workstreamKeys.add(ws.code);
-  });
-  const matchesWorkstream = (
-    service: PlanningServiceNode,
-    workstream: PlanningWorkstreamNode,
-  ) => {
-    if (!service.workstreamId) return false;
-    return (
-      service.workstreamId === workstream.id ||
-      (workstream.code !== null && service.workstreamId === workstream.code)
-    );
-  };
+  const knownCapabilities = new Set(
+    snapshot.capabilities.map((node) => node.capability),
+  );
 
-  const groups: LaneGroup[] = snapshot.workstreams
-    .map((ws) => ({
-      id: ws.id,
-      name: ws.name,
-      ownerRole: ws.ownerRole,
-      services: services.filter((service) => matchesWorkstream(service, ws)),
+  const groups: LaneGroup[] = snapshot.capabilities
+    .map((node) => ({
+      id: node.capability,
+      name: node.name,
+      ownerRole: null,
+      services: services.filter(
+        (service) => service.capabilityType === node.capability,
+      ),
     }))
     .filter((group) => group.services.length > 0);
 
   const orphans = services.filter(
     (service) =>
-      !service.workstreamId || !workstreamKeys.has(service.workstreamId),
+      !service.capabilityType || !knownCapabilities.has(service.capabilityType),
   );
   if (orphans.length > 0) {
     groups.push({
@@ -461,7 +452,7 @@ function buildArranged(
   const groups =
     arrangement === "timeline"
       ? timingGroups(services)
-      : workstreamGroups(snapshot);
+      : capabilityGroups(snapshot);
   return {
     ...layoutSwimlanes(groups, depths, orientation),
     serviceEdges,
@@ -526,7 +517,7 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
   const isVertical = data.orientation === "TB";
   return (
     <div
-      className="pointer-events-none rounded-lg border border-dashed border-rule bg-eo-card/70"
+      className="pointer-events-none rounded-lg border border-dashed border-border bg-surface/70"
       style={{ width: data.width, height: data.height }}
     >
       <div
@@ -540,13 +531,13 @@ function LaneNodeComponent({ data }: NodeProps<LaneNode>) {
             : { width: LANE_LABEL_W, height: "100%" }
         }
       >
-        <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+        <p className="text-foreground-muted text-xs font-medium">
           {data.name}
         </p>
         {data.ownerRole ? (
-          <p className="text-xs text-ink-5">{data.ownerRole}</p>
+          <p className="text-xs text-foreground-muted">{data.ownerRole}</p>
         ) : null}
-        <p className={cn("text-xs text-ink-5", isVertical ? "" : "mt-auto")}>
+        <p className={cn("text-xs text-foreground-muted", isVertical ? "" : "mt-auto")}>
           {data.serviceCount} service{data.serviceCount === 1 ? "" : "s"}
         </p>
       </div>
@@ -586,8 +577,8 @@ function buildOverlayLayer(
   const dy = kind === "risk" ? -170 : 170;
   const color =
     kind === "risk"
-      ? "var(--color-danger, #d24a4a)"
-      : "var(--color-warning, #b07a28)";
+      ? "var(--danger)"
+      : "var(--warning)";
 
   for (const group of groups) {
     const positions = group.linkedServiceIds
@@ -656,6 +647,12 @@ function buildOverlayLayer(
   return { nodes, edges };
 }
 
+/**
+ * Right-hand detail panel for the service selected on the dependency graph.
+ * Shows read-only service facts (status, provider, owner, risks) plus its
+ * inbound dependencies, and can switch into an inline edit mode backed by
+ * `ServiceEditForm` when the plan is not yet approved.
+ */
 function ServiceInspector({
   approved,
   dependencyEdges,
@@ -666,8 +663,8 @@ function ServiceInspector({
   selectedServiceId,
   service,
   serviceOptions,
-  workstream,
-  workstreamOptions,
+  capability,
+  capabilityOptions,
 }: {
   readonly approved: boolean;
   readonly dependencyEdges: readonly PlanningDependencyEdge[];
@@ -678,8 +675,8 @@ function ServiceInspector({
   readonly selectedServiceId: string | null;
   readonly service: PlanningServiceNode;
   readonly serviceOptions: readonly ServiceOption[];
-  readonly workstream: PlanningWorkstreamNode | null;
-  readonly workstreamOptions: readonly WorkstreamOption[];
+  readonly capability: PlanningCapabilityNode | null;
+  readonly capabilityOptions: readonly CapabilityOption[];
 }) {
   const [editing, setEditing] = useState(false);
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
@@ -699,35 +696,27 @@ function ServiceInspector({
   useEffect(() => setEditing(false), [selectedServiceId]);
 
   return (
-    <aside className="flex h-full w-96 shrink-0 flex-col border-l border-rule bg-eo-card">
-      <header className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
+    <aside className="flex h-full w-96 shrink-0 flex-col border-l border-border bg-surface">
+      <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+          <p className="text-foreground-muted text-xs font-medium">
             Service insight
           </p>
-          <p className="mt-1 truncate text-sm font-semibold text-ink">
+          <p className="mt-1 truncate text-sm font-semibold text-foreground">
             {service.label}
           </p>
         </div>
-        <Button
-          aria-label="Close inspector"
+        <MainButton
+          ariaLabel="Close inspector"
           onClick={onClose}
           size="icon"
           variant="ghost"
-        >
-          <Icon name="X" size={16} />
-        </Button>
+          isIconOnly
+          icon={<Icon name="X" size={16} />}
+        />
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 text-xs">
-        {editing && updateService.error ? (
-          <p className="m-0 mb-3 text-xs text-danger">
-            {getApiErrorMessage(
-              updateService.error,
-              "Unable to save the service.",
-            )}
-          </p>
-        ) : null}
         {editing ? (
           <ServiceEditForm
             values={{
@@ -738,7 +727,7 @@ function ServiceInspector({
               status: service.status,
               priority: service.priority as Priority,
               timing: service.timing,
-              workstreamId: service.workstreamId,
+              capabilityType: service.capabilityType,
               owner: service.owner,
               provider: service.provider,
               scope: service.scope,
@@ -751,7 +740,7 @@ function ServiceInspector({
               newDependency: null,
             }}
             services={serviceOptions}
-            workstreams={workstreamOptions}
+            capabilities={capabilityOptions}
             saving={saving}
             onCancel={() => setEditing(false)}
             onSave={(values) => {
@@ -767,6 +756,7 @@ function ServiceInspector({
                   onSuccess: () => {
                     if (!values.newDependency) {
                       setEditing(false);
+                      feedback.success(`${service.label} updated`);
                       return;
                     }
                     addDependency.mutate(
@@ -786,16 +776,29 @@ function ServiceInspector({
                           reason: values.newDependency.reason,
                         },
                       },
-                      { onSuccess: () => setEditing(false) },
+                      {
+                        onSuccess: () => {
+                          setEditing(false);
+                          feedback.success(`${service.label} updated`);
+                        },
+                        // The service saved but its new dependency did not.
+                        onError: (dependencyError) =>
+                          feedback.error(
+                            dependencyError,
+                            "The service saved but its dependency could not be added.",
+                          ),
+                      },
                     );
                   },
+                  onError: (updateError) =>
+                    feedback.error(updateError, "Unable to save the service."),
                 },
               );
             }}
           />
         ) : (
           <>
-            <dl className="space-y-3 text-ink-3">
+            <dl className="space-y-3 text-foreground-muted">
               {service.serviceCode && (
                 <InspectorRow label="Code" value={service.serviceCode} mono />
               )}
@@ -810,8 +813,8 @@ function ServiceInspector({
                 mono
               />
               <InspectorRow
-                label="Workstream"
-                value={workstream?.name ?? "Unassigned"}
+                label="Capability"
+                value={capability?.name ?? "Unassigned"}
               />
               <InspectorRow
                 label="Provider"
@@ -832,10 +835,10 @@ function ServiceInspector({
               />
               {riskNames.length > 0 && (
                 <div>
-                  <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+                  <dt className="text-foreground-muted text-xs font-medium">
                     Risks
                   </dt>
-                  <dd className="mt-1 space-y-1 text-ink">
+                  <dd className="mt-1 space-y-1 text-foreground">
                     {riskNames.map((name) => (
                       <p key={name}>{name}</p>
                     ))}
@@ -846,8 +849,8 @@ function ServiceInspector({
                 <InspectorRow label="Description" value={service.description} />
               )}
             </dl>
-            <div className="mt-5 border-t border-rule pt-4">
-              <p className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="text-foreground-muted text-xs font-medium">
                 Dependencies
               </p>
               {inboundDependencies.length > 0 ? (
@@ -855,21 +858,21 @@ function ServiceInspector({
                   {inboundDependencies.map((edge) => (
                     <div
                       key={edge.id}
-                      className="rounded-md border border-rule bg-paper-2 p-2"
+                      className="rounded-md border border-border bg-surface-subtle p-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-ink">
+                          <p className="truncate text-xs font-medium text-foreground">
                             Depends on {edge.fromNode}
                           </p>
-                          <p className="mt-0.5 text-xs text-ink-4">
+                          <p className="mt-0.5 text-xs text-foreground-muted">
                             {edge.dependencyType} · {humanize(edge.criticality)}
                           </p>
                         </div>
                         {canEdit ? (
-                          <Button
-                            aria-label={`Remove dependency on ${edge.fromNode}`}
-                            disabled={saving}
+                          <MainButton
+                            ariaLabel={`Remove dependency on ${edge.fromNode}`}
+                            isDisabled={saving}
                             onClick={() =>
                               removeDependency.mutate({
                                 eventId,
@@ -881,11 +884,11 @@ function ServiceInspector({
                             variant="ghost"
                           >
                             Remove
-                          </Button>
+                          </MainButton>
                         ) : null}
                       </div>
                       {edge.reason ? (
-                        <p className="mt-1 text-xs leading-snug text-ink-3">
+                        <p className="mt-1 text-xs leading-snug text-foreground-muted">
                           {edge.reason}
                         </p>
                       ) : null}
@@ -893,21 +896,21 @@ function ServiceInspector({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-ink-4">
+                <p className="mt-1 text-xs text-foreground-muted">
                   No service dependencies are connected yet.
                 </p>
               )}
             </div>
             {canEdit && (
               <div className="mt-4 flex justify-end">
-                <Button
+                <MainButton
                   type="button"
                   variant="primaryOutline"
                   size="sm"
                   onClick={() => setEditing(true)}
                 >
                   Edit
-                </Button>
+                </MainButton>
               </div>
             )}
           </>
@@ -928,12 +931,12 @@ function InspectorRow({
 }) {
   return (
     <div>
-      <dt className="text-ink-4 text-xs font-medium tracking-widest uppercase">
+      <dt className="text-foreground-muted text-xs font-medium">
         {label}
       </dt>
       <dd
         className={
-          mono ? "mt-1 font-mono tabular-nums text-ink" : "mt-1 text-ink"
+          mono ? "mt-1 font-mono tabular-nums text-foreground" : "mt-1 text-foreground"
         }
       >
         {value}
@@ -944,7 +947,7 @@ function InspectorRow({
 
 interface PlanningGraphProperties {
   readonly eventId: string;
-  /** How service nodes are grouped and emphasised. Defaults to "workstream". */
+  /** How service nodes are grouped and emphasised. Defaults to "capability". */
   readonly arrangement?: GraphArrangement;
   /** Direction of dependency flow / lane stacking. Defaults to "LR". */
   readonly orientation?: GraphOrientation;
@@ -955,7 +958,7 @@ interface PlanningGraphProperties {
 }
 
 export function PlanningGraph({
-  arrangement = "workstream",
+  arrangement = "capability",
   emptyHref,
   eventId,
   orientation = "LR",
@@ -989,7 +992,7 @@ export function PlanningGraph({
     reactFlowNodes,
     riskNamesByService,
     selectedService,
-    workstreamById,
+    capabilityByKey,
   } = useMemo(() => {
     if (!snapshot) {
       return {
@@ -997,7 +1000,7 @@ export function PlanningGraph({
         reactFlowNodes: [] as Node[],
         reactFlowEdges: [] as Edge[],
         selectedService: null as PlanningServiceNode | null,
-        workstreamById: new Map<string, PlanningWorkstreamNode>(),
+        capabilityByKey: new Map<string, PlanningCapabilityNode>(),
         riskNamesByService: new Map<string, readonly string[]>(),
       };
     }
@@ -1050,14 +1053,14 @@ export function PlanningGraph({
       });
     });
 
-    // Key by both id and code: service.workstreamId may reference a workstream
-    // by either its UUID or its code/slug (see workstreamGroups matching), so a
-    // single-key lookup would miss code-referenced services and read as
-    // "Unassigned" in the inspector.
-    const workstreams = new Map<string, PlanningWorkstreamNode>();
-    snapshot.workstreams.forEach((ws) => {
-      workstreams.set(ws.id, ws);
-      if (ws.code) workstreams.set(ws.code, ws);
+    // A single key now. This used to be keyed by both id and code, because a
+    // service referenced its lane by either its UUID or its slug and a
+    // single-key lookup would read as "Unassigned" in the inspector. A
+    // capability is one enum value on both sides, so that whole class of miss
+    // is gone.
+    const capabilities = new Map<string, PlanningCapabilityNode>();
+    snapshot.capabilities.forEach((node) => {
+      capabilities.set(node.capability, node);
     });
 
     const related = new Set<string>();
@@ -1146,10 +1149,10 @@ export function PlanningGraph({
         (!!selectedServiceId && !selectionHit) ||
         (!selectedServiceId && hasPathEmphasis && !onPath);
       const stroke = isHighlighted
-        ? "var(--accent)"
+        ? "var(--primary)"
         : isCritical
-          ? "var(--danger, #d24a4a)"
-          : "var(--ink-5, #8e929b)";
+          ? "var(--danger)"
+          : "var(--foreground-muted)";
       return {
         id: edge.id,
         source: edge.source,
@@ -1208,7 +1211,7 @@ export function PlanningGraph({
       selectedService:
         snapshot.serviceGraph.nodes.find((s) => s.id === selectedServiceId) ??
         null,
-      workstreamById: workstreams,
+      capabilityByKey: capabilities,
       riskNamesByService: namesByService,
     };
   }, [snapshot, selectedServiceId, arrangement, orientation, overlays]);
@@ -1218,29 +1221,29 @@ export function PlanningGraph({
   const lastInspector = useRef<{
     service: PlanningServiceNode;
     riskNames: readonly string[];
-    workstream: PlanningWorkstreamNode | null;
+    capability: PlanningCapabilityNode | null;
   } | null>(null);
   if (selectedService) {
     lastInspector.current = {
       service: selectedService,
       riskNames: riskNamesByService.get(selectedService.id) ?? [],
-      workstream: selectedService.workstreamId
-        ? (workstreamById.get(selectedService.workstreamId) ?? null)
+      capability: selectedService.capabilityType
+        ? (capabilityByKey.get(selectedService.capabilityType) ?? null)
         : null,
     };
   }
   const inspector = lastInspector.current;
 
-  // Editing is locked once the plan is approved; the persisted node.workstreamId
-  // is a workstream code, so the edit options must key on `code` (not the uuid)
-  // for the select to round-trip the selected value back to the server's id space.
+  // Editing is locked once the plan is approved. The options key on the
+  // capability enum itself, which is the same value the server stores — there is
+  // no id/slug space left to round-trip between.
   const approved = snapshot?.overview.status === "PLANNING_APPROVED";
   const planId = snapshot?.overview.planId;
-  const workstreamOptions = useMemo<readonly WorkstreamOption[]>(
+  const capabilityOptions = useMemo<readonly CapabilityOption[]>(
     () =>
-      (snapshot?.workstreams ?? []).map((workstream) => ({
-        id: workstream.code ?? workstream.id,
-        label: workstream.name,
+      (snapshot?.capabilities ?? []).map((node) => ({
+        id: node.capability,
+        label: node.name,
       })),
     [snapshot],
   );
@@ -1279,7 +1282,7 @@ export function PlanningGraph({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1">
-      <div className="relative min-h-0 flex-1 bg-paper">
+      <div className="relative min-h-0 flex-1 bg-surface">
         <ReactFlow
           edges={reactFlowEdges}
           fitView
@@ -1308,8 +1311,8 @@ export function PlanningGraph({
           <Controls position="bottom-right" showInteractive={false} />
           {arrangement === "critical-path" && (
             <Panel position="top-left">
-              <div className="flex items-center gap-2 rounded-md border border-rule bg-eo-card/90 px-3 py-1.5 text-xs text-ink-3 backdrop-blur">
-                <span className="inline-block h-0.5 w-5 rounded-full bg-accent" />
+              <div className="flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-1.5 text-xs text-foreground-muted backdrop-blur">
+                <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
                 {hasCriticalPath
                   ? "Longest critical dependency chain"
                   : "No dependency chain to highlight"}
@@ -1339,8 +1342,8 @@ export function PlanningGraph({
             selectedServiceId={selectedServiceId}
             service={inspector.service}
             serviceOptions={serviceOptions}
-            workstream={inspector.workstream}
-            workstreamOptions={workstreamOptions}
+            capability={inspector.capability}
+            capabilityOptions={capabilityOptions}
           />
         )}
       </div>
@@ -1350,9 +1353,9 @@ export function PlanningGraph({
 
 function LoadingPanel() {
   return (
-    <div className="flex flex-1 flex-col gap-3 bg-paper p-6">
-      <div className="flex items-center gap-3 text-xs text-ink-3">
-        <span className="inline-block size-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+    <div className="flex flex-1 flex-col gap-3 bg-surface p-6">
+      <div className="flex items-center gap-3 text-xs text-foreground-muted">
+        <span className="inline-block size-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         Loading planning snapshot…
       </div>
       <Skeleton className="h-8 w-72" />
@@ -1363,38 +1366,34 @@ function LoadingPanel() {
 
 function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-paper p-8">
-      <Empty className="max-w-md border border-dashed border-rule bg-eo-card">
-        <EmptyHeader>
-          <EmptyTitle>Planning snapshot unavailable</EmptyTitle>
-          <EmptyDescription>
-            The planning dashboard snapshot could not be loaded for this event.
-            The plan may not be generated yet, or the request failed.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button asChild variant="outline">
-          <Link href={fallbackHref}>Back to planning</Link>
-        </Button>
-      </Empty>
+    <div className="flex flex-1 items-center justify-center bg-surface p-8">
+      <EmptyState
+        className="max-w-md border border-dashed border-border bg-surface"
+        title="Planning snapshot unavailable"
+        description="The planning dashboard snapshot could not be loaded for this event. The plan may not be generated yet, or the request failed."
+        actions={
+          <MainButton variant="outline" href={fallbackHref}>
+            Back to planning
+          </MainButton>
+        }
+      />
     </div>
   );
 }
 
 function EmptyPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center bg-paper p-8">
-      <Empty className="max-w-lg border border-dashed border-rule bg-eo-card">
-        <EmptyHeader>
-          <EmptyTitle>No services in this plan yet</EmptyTitle>
-          <EmptyDescription>
-            Generate or add services to this plan before viewing the dependency
-            graph.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button asChild variant="outline">
-          <Link href={fallbackHref}>Back to planning</Link>
-        </Button>
-      </Empty>
+    <div className="flex flex-1 items-center justify-center bg-surface p-8">
+      <EmptyState
+        className="max-w-lg border border-dashed border-border bg-surface"
+        title="No services in this plan yet"
+        description="Generate or add services to this plan before viewing the dependency graph."
+        actions={
+          <MainButton variant="outline" href={fallbackHref}>
+            Back to planning
+          </MainButton>
+        }
+      />
     </div>
   );
 }

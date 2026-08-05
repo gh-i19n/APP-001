@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Separator } from "@eventorch/ui/components/separator";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -142,19 +142,19 @@ export function DecisionStep({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <p className="text-sm font-medium text-ink">Final venue selection</p>
-        <p className="text-xs text-ink-4 mt-0.5">
+        <p className="text-sm font-medium text-foreground">Final venue selection</p>
+        <p className="text-xs text-foreground-muted mt-0.5">
           Select the winning venue to generate the service brief sent to
           coordination.
         </p>
       </div>
 
       {candidates.length === 0 ? (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-warn/10 border border-warn/20 text-xs text-ink-3">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-warning/10 border border-warning/20 text-xs text-foreground-muted">
           <Icon
             name="AlertTriangle"
             size={13}
-            className="flex-shrink-0 text-warn"
+            className="flex-shrink-0 text-warning"
           />
           No proposals recorded. Go back and mark proposals as received.
         </div>
@@ -163,20 +163,21 @@ export function DecisionStep({
           {candidates.map((c) => {
             const isSelected = state.selectedVenueId === c.id;
             return (
-              <button
+              <MainButton
                 key={c.id}
                 type="button"
+                variant="ghost"
                 onClick={() => select(c.id)}
                 className={cn(
-                  "flex items-start justify-between gap-3 p-4 rounded-lg border text-left transition-all w-full",
+                  "flex items-start justify-between gap-3 p-4 h-auto rounded-lg border text-left transition-all w-full whitespace-normal shadow-none",
                   isSelected
                     ? "border-accent bg-accent/5 ring-1 ring-accent/30"
-                    : "border-rule bg-paper hover:border-ink-5",
+                    : "border-border bg-surface hover:border-foreground-muted",
                 )}
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-ink">
+                    <span className="text-sm font-medium text-foreground">
                       {c.name}
                     </span>
                     <Badge variant="secondary" className="text-xs font-normal">
@@ -189,17 +190,17 @@ export function DecisionStep({
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-ink-4 flex items-center gap-1">
+                  <p className="text-xs text-foreground-muted flex items-center gap-1">
                     <Icon name="MapPin" size={11} />
                     {c.location}
                   </p>
                   {c.proposalValue !== null && (
-                    <p className="text-xs text-ink-3 font-medium mt-0.5">
+                    <p className="text-xs text-foreground-muted font-medium mt-0.5">
                       {formatCurrency(c.proposalValue)}
                     </p>
                   )}
                   {c.proposalNotes && (
-                    <p className="text-xs text-ink-4 mt-0.5 line-clamp-2">
+                    <p className="text-xs text-foreground-muted mt-0.5 line-clamp-2">
                       {c.proposalNotes}
                     </p>
                   )}
@@ -207,14 +208,14 @@ export function DecisionStep({
                 <div
                   className={cn(
                     "flex items-center justify-center size-5 rounded-full border flex-shrink-0 mt-0.5",
-                    isSelected ? "border-accent bg-accent" : "border-rule",
+                    isSelected ? "border-accent bg-accent" : "border-border",
                   )}
                 >
                   {isSelected && (
-                    <Icon name="Check" size={11} className="text-paper" />
+                    <Icon name="Check" size={11} className="text-surface" />
                   )}
                 </div>
-              </button>
+              </MainButton>
             );
           })}
         </div>
@@ -222,7 +223,7 @@ export function DecisionStep({
 
       <div className="flex flex-col gap-2">
         <label
-          className="text-sm font-medium text-ink"
+          className="text-sm font-medium text-foreground"
           htmlFor="decision-notes"
         >
           Decision notes
@@ -242,24 +243,26 @@ export function DecisionStep({
       <Separator />
 
       <div className="flex items-center justify-between">
-        <Button
+        <MainButton
           type="button"
           variant="ghost"
+          icon={<Icon name="ArrowLeft" size={14} />}
+          isLeftIconVisible
           onClick={() => dispatch({ type: "SET_STEP", step: "proposals" })}
         >
-          <Icon name="ArrowLeft" size={14} className="mr-1.5" />
           Back
-        </Button>
+        </MainButton>
 
-        <Button
+        <MainButton
           type="button"
-          disabled={!canGenerate}
+          isDisabled={!canGenerate}
           onClick={generateBrief}
           className="gap-2"
+          icon={<Icon name="FileCheck" size={14} />}
+          isLeftIconVisible
         >
-          <Icon name="FileCheck" size={14} />
           Generate venue brief
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

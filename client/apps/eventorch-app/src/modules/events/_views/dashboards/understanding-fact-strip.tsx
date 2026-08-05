@@ -1,16 +1,27 @@
-import { formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
+import { cn, formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
 import type { PlanningSnapshotOverview } from "../../types/corporate-planning";
+
+/**
+ * Renders the event category enum constant (e.g. `CORPORATE_EVENT`) as plain
+ * language ("Corporate event") — a raw SCREAMING_CASE constant is meaningless
+ * to a planner reading the brief.
+ */
+function formatCategory(category: string): string {
+  return category
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/^./, (character) => character.toUpperCase());
+}
 
 interface UnderstandingFactStripProps {
   readonly overview: PlanningSnapshotOverview;
 }
 
 /**
- * The glanceable facts a planner actually needs from the Brief
- * Understanding, up top — mirrors templates/concept-brief-understanding.html.
- * Event identity (name/dates/budget as a card) already lives in the header
- * and Events table; this strip is a summary read of the document itself,
- * not a duplicate event-details block.
+ * The glanceable facts a planner needs before reading the interpreted brief.
+ * One quiet metadata band keeps the facts together without turning each value
+ * into a card or dividing the document with a stack of ledger rules.
  */
 export function UnderstandingFactStrip({
   overview,
@@ -18,7 +29,7 @@ export function UnderstandingFactStrip({
   const facts: { label: string; value: string; unset: boolean }[] = [
     {
       label: "Event type",
-      value: overview.category || "Not captured",
+      value: overview.category ? formatCategory(overview.category) : "Not captured",
       unset: !overview.category,
     },
     {
@@ -55,23 +66,28 @@ export function UnderstandingFactStrip({
   ];
 
   return (
-    <div className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-3 lg:grid-cols-5">
+    <dl className={cn("mb-8 grid gap-3 rounded-2xl bg-surface-subtle p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-5")}>
       {facts.map((fact) => (
-        <div className="bg-eo-card p-4" key={fact.label}>
-          <div className="mb-1 text-xs uppercase tracking-wide text-ink-4">
+        <div
+          className={cn("min-w-0 px-2 py-1")}
+          key={fact.label}
+        >
+          <dt className={cn("mb-1 text-xs font-medium text-foreground-muted")}>
             {fact.label}
-          </div>
-          <div
-            className={
+          </dt>
+          {/* NumericText sets only the digits in mono, so "1,250 on-site"
+              keeps "on-site" on the sans stack while the number lines up. */}
+          <dd
+            className={cn(
               fact.unset
-                ? "text-sm font-normal text-warn"
-                : "text-lg font-medium text-ink"
-            }
+                ? "m-0 text-sm text-warning"
+                : "m-0 truncate text-sm font-semibold text-foreground",
+            )}
           >
-            {fact.value}
-          </div>
+            <NumericText>{fact.value}</NumericText>
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

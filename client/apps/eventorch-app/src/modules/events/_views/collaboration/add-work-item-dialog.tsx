@@ -11,8 +11,9 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 import { useCreateWorkItem } from "../../hooks/use-collaboration";
 import { EVENT_LIFECYCLE_NAVIGATION } from "../../lib/event-navigation";
 import type { OrganizationMember } from "../../types/orchestration";
@@ -43,7 +44,6 @@ export function AddWorkItemDialog({
   const [assignedTo, setAssignedTo] = useState<string>("__none__");
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
-  const [error, setError] = useState<string | null>(null);
 
   function reset() {
     setTitle("");
@@ -52,13 +52,11 @@ export function AddWorkItemDialog({
     setAssignedTo("__none__");
     setDueDate("");
     setPriority("MEDIUM");
-    setError(null);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    setError(null);
     createWorkItem.mutate(
       {
         title: title.trim(),
@@ -72,14 +70,10 @@ export function AddWorkItemDialog({
         onSuccess: () => {
           reset();
           onOpenChange(false);
+          feedback.success("Work item created");
         },
         onError: (mutationError) =>
-          setError(
-            getApiErrorMessage(
-              mutationError,
-              "Unable to create the work item.",
-            ),
-          ),
+          feedback.error(mutationError, "Unable to create the work item."),
       },
     );
   }
@@ -88,18 +82,18 @@ export function AddWorkItemDialog({
     <AppDialog onOpenChange={onOpenChange} open={open} title="Add work item">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div>
-          <p className="mb-1.5 text-xs text-ink-4">Title</p>
+          <p className="mb-1.5 text-xs text-foreground-muted">Title</p>
           <Input
-            className="border-rule bg-paper-2 text-sm shadow-none"
+            className="border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Collect the venue sign-off"
             value={title}
           />
         </div>
         <div>
-          <p className="mb-1.5 text-xs text-ink-4">Description</p>
+          <p className="mb-1.5 text-xs text-foreground-muted">Description</p>
           <Textarea
-            className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none"
+            className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What does done look like?"
             value={description}
@@ -107,9 +101,9 @@ export function AddWorkItemDialog({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Lifecycle stage</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Lifecycle stage</p>
             <Select onValueChange={setStage} value={stage}>
-              <SelectTrigger className="w-full border-rule bg-paper-2 text-sm">
+              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -122,9 +116,9 @@ export function AddWorkItemDialog({
             </Select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Priority</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Priority</p>
             <Select onValueChange={setPriority} value={priority}>
-              <SelectTrigger className="w-full border-rule bg-paper-2 text-sm">
+              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -137,14 +131,14 @@ export function AddWorkItemDialog({
             </Select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Assign to</p>
+            <p className="mb-1.5 text-xs text-foreground-muted">Assign to</p>
             <Select onValueChange={setAssignedTo} value={assignedTo}>
-              <SelectTrigger className="w-full border-rule bg-paper-2 text-sm">
+              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">
-                  <span className="text-ink-4">Unassigned</span>
+                  <span className="text-foreground-muted">Unassigned</span>
                 </SelectItem>
                 {members.map((member) => (
                   <SelectItem key={member.id} value={member.id}>
@@ -155,16 +149,14 @@ export function AddWorkItemDialog({
             </Select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-ink-4">Due date</p>
-            <Input
-              className="border-rule bg-paper-2 text-sm shadow-none"
-              onChange={(e) => setDueDate(e.target.value)}
-              type="date"
+            <p className="mb-1.5 text-xs text-foreground-muted">Due date</p>
+            <DatePicker
+              placeholder="Select due date"
+              onChange={setDueDate}
               value={dueDate}
             />
           </div>
         </div>
-        {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
         <div className="flex justify-end gap-2">
           <Button
             onClick={() => onOpenChange(false)}

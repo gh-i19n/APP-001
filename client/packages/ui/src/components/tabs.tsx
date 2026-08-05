@@ -25,10 +25,10 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       // className={cn(
-      //   "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-1",
+      //   "bg-surface-subtle text-foreground-muted inline-flex h-9 w-fit items-center justify-center rounded-lg p-1",
       //   className,
       className={cn(
-        "inline-flex h-9 w-fit items-center justify-center border-b border-gray-200", // Changed
+        "inline-flex h-9 w-fit items-center justify-center border-b border-border", // Changed
         className,
       )}
       {...properties}
@@ -44,10 +44,10 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       // className={cn(
-      //   "data-[state=active]:bg-background dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-muted-foreground inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      //   "data-[state=active]:bg-background dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-foreground-muted inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       //   className,
       className={cn(
-        "text-muted-foreground data-[state=active]:text-primary inline-flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 border-b-2 border-transparent px-4 py-1 text-sm font-medium whitespace-nowrap transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-blue-500 data-[state=inactive]:border-b-2 data-[state=inactive]:border-gray-200 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", // Changed
+        "text-foreground-muted data-[state=active]:text-primary inline-flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 border-b-2 border-transparent px-4 py-1 text-sm font-medium whitespace-nowrap transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=inactive]:border-b-2 data-[state=inactive]:border-border [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", // Changed
         className,
       )}
       {...properties}

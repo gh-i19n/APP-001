@@ -63,6 +63,8 @@ export interface DataTableProperties<TData, TValue = unknown> {
   readonly manualPagination?: boolean;
   readonly onRowOrderChange?: (rows: readonly TData[]) => void;
   readonly onPaginationChange?: (pagination: PaginationState) => void;
+  /** Activates a row by click, Enter, or Space. Omit for non-navigating tables. */
+  readonly onRowClick?: (row: TData) => void;
   readonly onRowSelectionChange?: (rows: readonly TData[]) => void;
   readonly pageCount?: number;
   readonly pagination?: PaginationState;
@@ -132,6 +134,7 @@ export function DataTable<TData, TValue = unknown>({
   manualPagination = false,
   onRowOrderChange,
   onPaginationChange,
+  onRowClick,
   onRowSelectionChange,
   pageCount,
   pagination: controlledPagination,
@@ -258,7 +261,7 @@ export function DataTable<TData, TValue = unknown>({
       className={tableClassName}
       containerClassName={tableContainerClassName}
     >
-      <TableHeader className="sticky top-0 z-10 bg-muted">
+      <TableHeader className="sticky top-0 z-10 bg-surface-subtle">
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
             {headerGroup.headers.map((header) => (
@@ -289,13 +292,17 @@ export function DataTable<TData, TValue = unknown>({
             table
               .getRowModel()
               .rows.map((row) => (
-                <DataTableStandardRow key={row.id} row={row} />
+                <DataTableStandardRow
+                  key={row.id}
+                  onRowClick={onRowClick}
+                  row={row}
+                />
               ))
           )
         ) : (
           <TableRow>
             <TableCell
-              className="h-24 text-center text-muted-foreground"
+              className="h-24 text-center text-foreground-muted"
               colSpan={resolvedColumns.length}
             >
               {emptyMessage}
@@ -317,7 +324,7 @@ export function DataTable<TData, TValue = unknown>({
         </div>
       ) : null}
 
-      <div className="min-w-0 max-w-full overflow-hidden rounded-lg border bg-card">
+      <div className="min-w-0 max-w-full overflow-hidden rounded-lg border bg-surface">
         {enableRowReordering ? (
           <DndContext
             collisionDetection={closestCenter}

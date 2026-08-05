@@ -1,11 +1,17 @@
-"use client";
+'use client'
 
-import { useState } from "react";
-import Link from "next/link";
-import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useState } from 'react'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
+import { EmptyState } from '@eventorch/ui/components/empty-state'
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+} from '@eventorch/ui/components/inline-notice'
+import { Skeleton } from '@eventorch/ui/components/skeleton'
+import { MainButton } from '@eventorch/ui/lib/button/index'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
 import {
   useAddRecipientMutation,
   useApprovals,
@@ -13,372 +19,468 @@ import {
   useCreateApprovalMutation,
   useSendApprovalMutation,
   useWithdrawApprovalMutation,
-} from "../../hooks/use-approvals";
-import { useEventClientContacts } from "../../services/event-client-contact.service";
-import { useBudgetEstimate } from "../../hooks/use-budget-estimate";
-import { usePlanningDashboardSnapshotByEvent } from "../../hooks/use-corporate-plan";
-import { useStageReadiness } from "../../hooks/use-planner-event";
-import { ClientGovernanceDialog } from "../dashboards/client-governance-dialog";
-import { ApprovalPipelineStep, type ApprovalStepState } from "../concept/approval-pipeline-step";
-import { ConceptSummaryPreview } from "./concept-summary-preview";
-import { ContactMultiSelect } from "./contact-multi-select";
-import type { ApprovalStatus, ApprovalSubjectType } from "../../types/approval";
+} from '../../hooks/use-approvals'
+import {
+  useCoordinationCommercialWorkspace,
+  usePlanningDashboardSnapshotByEvent,
+} from '../../hooks/use-corporate-plan'
+import {
+  useEventAuthorization,
+  useReopenConceptMutation,
+  useStageReadiness,
+} from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
+import { useEventClientContacts } from '../../services/event-client-contact.service'
+import type {
+  ApprovalRecipientDto,
+  ApprovalStatus,
+  ApprovalSubjectType,
+} from '../../types/approval'
+import {
+  ApprovalPipelineStep,
+  type ApprovalStepState,
+} from '../concept/approval-pipeline-step'
+import { ConceptSummaryPreview } from './concept-summary-preview'
+import { ConceptSummaryPreviewFromJson } from './concept-summary-preview'
+import { ClientApprovalRequestFlow } from './client-approval-request-flow'
+import { ReopenConceptDialog } from '../concept/reopen-concept-dialog'
+import { feedback } from '@/lib/tools/feedback'
 
 interface ClientApprovalGateProperties {
-  readonly eventId: string;
-  readonly subjectType: ApprovalSubjectType;
-  readonly requestTitle: string;
-  readonly stepNumber: number;
-  readonly state: ApprovalStepState;
-  /** Whether the internal-review step (its own pipeline step now) has been approved. */
-  readonly reviewApproved: boolean;
+  readonly eventId: string
+  readonly subjectType: ApprovalSubjectType
+  readonly stepNumber: number
+  readonly state: ApprovalStepState
+  readonly reviewApproved: boolean
 }
 
-const statusBadge: Record<
-  ApprovalStatus,
-  { label: string; variant: "success" | "warning" | "danger" | "outline" }
-> = {
-  DRAFT: { label: "Draft", variant: "outline" },
-  SENT: { label: "Awaiting client decision", variant: "warning" },
-  APPROVED: { label: "Approved", variant: "success" },
-  CHANGES_REQUESTED: { label: "Changes requested", variant: "danger" },
-  REJECTED: { label: "Rejected", variant: "danger" },
-  WITHDRAWN: { label: "Withdrawn", variant: "outline" },
-  EXPIRED: { label: "Expired", variant: "outline" },
-};
+const STATUS_LABEL: Record<ApprovalStatus, string> = {
+  DRAFT: 'Draft',
+  SENT: 'Awaiting client',
+  APPROVED: 'Approved',
+  CHANGES_REQUESTED: 'Changes requested',
+  REJECTED: 'Not approved',
+  WITHDRAWN: 'Withdrawn',
+  EXPIRED: 'Expired',
+}
+
+/** Formats a server timestamp as a compact audit date. */
+function formatDate(value: string | null): string | null {
+  if (!value) return null
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
+    new Date(value),
+  )
+}
+
+/** Maps an individual client decision to the icon used in its audit row. */
+function recipientIcon(recipient: ApprovalRecipientDto): {
+  readonly icon: 'CheckCircle2' | 'AlertCircle' | 'Clock'
+  readonly className: string
+  readonly label: string
+} {
+  if (recipient.decision === 'APPROVED') {
+    return {
+      icon: 'CheckCircle2',
+      className: 'text-success',
+      label: 'Approved',
+    }
+  }
+  if (
+    recipient.decision === 'CHANGES_REQUESTED' ||
+    recipient.decision === 'REJECTED'
+  ) {
+    return {
+      icon: 'AlertCircle',
+      className: 'text-danger',
+      label:
+        recipient.decision === 'REJECTED'
+          ? 'Not approved'
+          : 'Changes requested',
+    }
+  }
+  return {
+    icon: 'Clock',
+    className: 'text-foreground-muted',
+    label: 'Awaiting decision',
+  }
+}
 
 /**
- * Reusable gate panel binding a lifecycle stage gate to a real client
- * decision on the generic Approval aggregate — request, track, and
- * withdraw, scoped to one subjectType per gate (e.g. EVENT_PLAN for
- * Concept Approval).
+ * Owns the external half of Concept governance: package readiness, recipient
+ * selection, dispatch, per-recipient settlement, withdrawal, and re-request
+ * after an amendment. The backend remains authoritative for the frozen
+ * package and the all-approve/fail-fast settlement rule.
  */
 export function ClientApprovalGate({
   eventId,
   subjectType,
-  requestTitle,
   stepNumber,
   state,
   reviewApproved,
 }: ClientApprovalGateProperties) {
-  const approvalsQuery = useApprovals(eventId);
-  const contactsQuery = useEventClientContacts(eventId);
-  const createApproval = useCreateApprovalMutation(eventId);
-  const addRecipient = useAddRecipientMutation(eventId);
-  const sendApproval = useSendApprovalMutation(eventId);
-  const withdrawApproval = useWithdrawApprovalMutation(eventId);
-  const summaryQuery = useConceptApprovalSummary(
-    subjectType === "EVENT_PLAN" ? eventId : undefined,
-  );
-  const estimateQuery = useBudgetEstimate(
-    subjectType === "EVENT_PLAN" ? eventId : undefined,
-  );
+  const approvalsQuery = useApprovals(eventId)
+  const contactsQuery = useEventClientContacts(eventId)
+  const summaryQuery = useConceptApprovalSummary(eventId)
+  const commercialQuery = useCoordinationCommercialWorkspace(eventId)
+  const readinessQuery = useStageReadiness(eventId, 'CONCEPT')
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const authorization = useEventAuthorization(eventId)
+  const createApproval = useCreateApprovalMutation(eventId)
+  const addRecipient = useAddRecipientMutation(eventId)
+  const sendApproval = useSendApprovalMutation(eventId)
+  const withdrawApproval = useWithdrawApprovalMutation(eventId)
+  const reopenConcept = useReopenConceptMutation(eventId)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [reopenOpen, setReopenOpen] = useState(false)
 
-  // The concept package must carry an approved budget estimate, so the concept
-  // gate cannot be submitted until the planner has approved it on the Budget
-  // page. Other gate types (e.g. BUDGET) are unaffected.
-  const requiresBudgetEstimate = subjectType === "EVENT_PLAN";
-  const budgetEstimateApproved = estimateQuery.data?.status === "APPROVED";
-  const budgetGateSatisfied = !requiresBudgetEstimate || budgetEstimateApproved;
-
-  // A second team member must review the concept before it's sent to the
-  // client — its own pipeline step now; reviewApproved is passed down from
-  // the orchestrator so this gate can still block "Request client approval".
-  const requiresInternalReview = subjectType === "EVENT_PLAN";
-  const reviewGateSatisfied = !requiresInternalReview || reviewApproved;
-
-  const [governanceOpen, setGovernanceOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
-
-  const approvals = approvalsQuery.data ?? [];
-  const relevant = approvals.filter((a) => a.subjectType === subjectType);
-  const latest = relevant[0] ?? null;
-  const contacts = contactsQuery.data ?? [];
-  const effectiveContactIds =
-    selectedContactIds.length > 0
-      ? selectedContactIds
-      : contacts[0]
-        ? [contacts[0].id]
-        : [];
-
-  // For the concept, "currently approved" is the concept baseline lock — not
-  // merely "the latest approval record says APPROVED". Reopening for amendment
-  // clears the lock while the prior approval record remains APPROVED, so the
-  // planner must be able to re-request approval on the amended concept.
-  const conceptGate = subjectType === "EVENT_PLAN";
-  const readinessQuery = useStageReadiness(
-    conceptGate ? eventId : undefined,
-    conceptGate ? "CONCEPT" : undefined,
-  );
+  const canManageApproval = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    'EDIT_CONCEPT',
+  )
+  const latest = (approvalsQuery.data ?? []).find(
+    (approval) => approval.subjectType === subjectType,
+  )
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
+  const reopenedAfterApproval = latest?.status === 'APPROVED' && !conceptLocked
   const submissionBlockers = (readinessQuery.data?.groups ?? [])
     .flatMap((group) => group.checks)
     .filter(
       (check) =>
-        check.severity === "BLOCKER" &&
+        check.severity === 'BLOCKER' &&
         !check.complete &&
-        check.code !== "EVENT_PLAN_APPROVED",
-    );
-  const readinessGateSatisfied =
-    !conceptGate || (readinessQuery.data != null && submissionBlockers.length === 0);
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(
-    conceptGate ? eventId : undefined,
-  );
-  // Default to locked while the snapshot loads: an APPROVED concept is
-  // normally locked, so this avoids briefly flashing the re-request CTA before
-  // the snapshot confirms whether it was actually reopened.
-  const conceptLocked = conceptGate
-    ? (snapshotQuery.data?.overview.conceptLocked ?? true)
-    : false;
-  const reopenedAfterApproval =
-    conceptGate && latest?.status === "APPROVED" && !conceptLocked;
-
+        check.code !== 'EVENT_PLAN_APPROVED',
+    )
+  const commercialConfirmed =
+    commercialQuery.data?.guardrail?.status === 'CONFIRMED'
+  const packageReady =
+    readinessQuery.data != null &&
+    submissionBlockers.length === 0 &&
+    commercialConfirmed &&
+    reviewApproved
   const canRequest =
-    !latest ||
-    latest.status === "WITHDRAWN" ||
-    latest.status === "REJECTED" ||
-    latest.status === "CHANGES_REQUESTED" ||
-    reopenedAfterApproval;
-
-  const stepStatusLabel = reopenedAfterApproval
-    ? "Reopened for amendment"
+    canManageApproval &&
+    packageReady &&
+    (!latest ||
+      ['WITHDRAWN', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED'].includes(
+        latest.status,
+      ) ||
+      reopenedAfterApproval)
+  const statusLabel = reopenedAfterApproval
+    ? 'Reopened for amendment'
     : latest
-      ? statusBadge[latest.status].label
-      : "Not started";
+      ? STATUS_LABEL[latest.status]
+      : 'Not requested'
+  const isLoading =
+    approvalsQuery.isLoading ||
+    contactsQuery.isLoading ||
+    readinessQuery.isLoading ||
+    commercialQuery.isLoading ||
+    snapshotQuery.isLoading
+  const requestSending =
+    createApproval.isPending || addRecipient.isPending || sendApproval.isPending
 
-  const pipelineStep = (
-    <ApprovalPipelineStep
-      state={state}
-      statusLabel={stepStatusLabel}
-      stepNumber={stepNumber}
-      subtitle="The client reviews and approves the full concept package."
-      title="Client approval"
-    >
-      <div className="space-y-3">
-        {latest ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {reopenedAfterApproval ? (
-              <Badge variant="warning">Reopened for amendment</Badge>
-            ) : (
-              <Badge variant={statusBadge[latest.status].variant}>
-                {statusBadge[latest.status].label}
-              </Badge>
-            )}
-            {latest.recipients.length > 1 ? (
-              <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-4">
-                {latest.recipients.map((recipient) => (
-                  <span
-                    className="rounded-full border border-rule bg-paper px-2 py-0.5"
-                    key={recipient.id}
-                  >
-                    {recipient.name}
-                    {recipient.decision
-                      ? ` · ${statusBadge[recipient.decision as ApprovalStatus]?.label ?? recipient.decision}`
-                      : " · pending"}
-                  </span>
-                ))}
-              </span>
-            ) : latest.recipientName ? (
-              <span className="text-xs text-ink-4">{latest.recipientName}</span>
-            ) : null}
-            {latest.decidedAt ? (
-              <span className="text-xs text-ink-5">
-                ·{" "}
-                {new Intl.DateTimeFormat(undefined, {
-                  dateStyle: "medium",
-                }).format(new Date(latest.decidedAt))}
-              </span>
-            ) : null}
-          </div>
-        ) : (
-          <p className="m-0 text-sm text-ink-4">No approval requested yet.</p>
-        )}
-
-        {reopenedAfterApproval ? (
-          <p className="m-0 text-xs text-ink-4">
-            The concept was reopened for amendment — re-request client approval
-            of the updated concept before completing Concept.
-          </p>
-        ) : null}
-
-        {latest?.decisionComment ? (
-          <p className="m-0 rounded-md border border-rule bg-paper px-3 py-2 text-xs text-ink-4">
-            {latest.decisionComment}
-          </p>
-        ) : null}
-
-        {requiresBudgetEstimate && canRequest ? (
-          <div className="flex items-start gap-2 rounded-md border border-rule bg-paper px-3 py-2">
-            <Icon
-              className={budgetEstimateApproved ? "text-success" : "text-warning"}
-              name={budgetEstimateApproved ? "CheckCircle" : "AlertCircle"}
-              size={15}
-            />
-            <p className="m-0 text-xs text-ink-4">
-              {budgetEstimateApproved
-                ? "Budget estimate accepted."
-                : "Accept the budget estimate above before requesting client approval."}
-            </p>
-          </div>
-        ) : null}
-
-        {requiresInternalReview && canRequest && !reviewApproved ? (
-          <div className="flex items-start gap-2 rounded-md border border-rule bg-paper px-3 py-2">
-            <Icon className="text-warning" name="AlertCircle" size={15} />
-            <p className="m-0 text-xs text-ink-4">
-              Complete the internal review above before requesting client
-              approval.
-            </p>
-          </div>
-        ) : null}
-
-        {conceptGate && canRequest && submissionBlockers.length > 0 ? (
-          <div className="rounded-md border border-warning bg-warn-tint px-3 py-2">
-            <p className="m-0 text-xs font-medium text-warn">
-              Complete the Concept package before requesting client approval:
-            </p>
-            <ul className="m-0 mt-1 list-disc space-y-0.5 pl-4 text-xs text-warn">
-              {submissionBlockers.map((blocker) => (
-                <li key={blocker.code}>{blocker.label}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {canRequest ? (
-            contacts.length > 0 ? (
-              <>
-                {contacts.length > 1 ? (
-                  <ContactMultiSelect
-                    items={contacts}
-                    onChange={setSelectedContactIds}
-                    selectedIds={effectiveContactIds}
-                  />
-                ) : null}
-                <Button
-                  disabled={
-                    effectiveContactIds.length === 0 ||
-                    !budgetGateSatisfied ||
-                    !reviewGateSatisfied ||
-                    !readinessGateSatisfied
-                  }
-                  onClick={() => setGovernanceOpen(true)}
-                  size="sm"
-                >
-                  Request client approval
-                </Button>
-                {subjectType === "EVENT_PLAN" ? (
-                  <Button
-                    onClick={() => setPreviewOpen(true)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    Preview summary
-                  </Button>
-                ) : null}
-              </>
-            ) : (
-              <p className="m-0 text-xs text-ink-5">
-                Add a client contact before requesting approval.{" "}
-                <Link
-                  className="font-medium text-accent hover:underline"
-                  href={`/events/${eventId}/people`}
-                >
-                  Add contact
-                </Link>
-              </p>
-            )
-          ) : null}
-
-          {latest?.status === "SENT" ? (
-            <Button
-              disabled={withdrawApproval.isPending}
-              onClick={() => withdrawApproval.mutate(latest.id)}
-              size="sm"
-              variant="outline"
-            >
-              {withdrawApproval.isPending ? "Withdrawing…" : "Withdraw"}
-            </Button>
-          ) : null}
-
-          <Link
-            className="text-xs font-medium text-accent hover:underline"
-            href={`/events/${eventId}/control/approvals`}
-          >
-            View approval history
-          </Link>
-        </div>
-      </div>
-    </ApprovalPipelineStep>
-  );
+  /** Creates one approval, attaches every additional recipient, then sends it. */
+  async function sendRequest(values: {
+    readonly contactIds: readonly string[]
+    readonly description: string | null
+    readonly dueDate: string | null
+  }) {
+    const [primaryContactId, ...extraContactIds] = values.contactIds
+    if (!primaryContactId)
+      throw new Error('Choose at least one client approver.')
+    const approval = await createApproval.mutateAsync({
+      subjectType,
+      subjectId: null,
+      title: 'Approve the event concept',
+      description: values.description,
+      recipientContactId: primaryContactId,
+      dueDate: values.dueDate,
+    })
+    for (const contactId of extraContactIds) {
+      await addRecipient.mutateAsync({
+        approvalId: approval.id,
+        payload: { contactId },
+      })
+    }
+    await sendApproval.mutateAsync({ approvalId: approval.id })
+  }
 
   return (
     <>
-      {pipelineStep}
+      <ApprovalPipelineStep
+        id='client-approval'
+        state={state}
+        statusLabel={statusLabel}
+        stepNumber={stepNumber}
+        subtitle='The client accepts the frozen Concept package before Coordination begins.'
+        title='Client approval'
+      >
+        {isLoading ? (
+          <div className={cn('space-y-3')}>
+            <Skeleton className={cn('h-14 w-full rounded-lg')} />
+            <Skeleton className={cn('h-9 w-52 rounded-md')} />
+          </div>
+        ) : approvalsQuery.isError || contactsQuery.isError ? (
+          <InlineNotice
+            icon={<Icon name='AlertCircle' size={15} />}
+            title='Client approval could not be loaded'
+            tone='risk'
+          >
+            Refresh this page before sending or acting on an approval request.
+          </InlineNotice>
+        ) : latest?.status === 'SENT' ? (
+          <div className={cn('space-y-5')}>
+            <InlineNotice
+              icon={<Icon name='Clock' size={15} />}
+              title='The Concept is with the client'
+              tone='info'
+            >
+              The frozen package cannot settle until every named recipient has
+              approved it.
+            </InlineNotice>
+            <div className={cn('divide-y divide-border')}>
+              {latest.recipients.map((recipient) => {
+                const decision = recipientIcon(recipient)
+                return (
+                  <div
+                    className={cn(
+                      'flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
+                    )}
+                    key={recipient.id}
+                  >
+                    <div className={cn('flex min-w-0 items-center gap-3')}>
+                      <Icon
+                        className={cn(decision.className)}
+                        name={decision.icon}
+                        size={17}
+                      />
+                      <span className={cn('min-w-0')}>
+                        <span
+                          className={cn(
+                            'block truncate text-sm font-medium text-foreground',
+                          )}
+                        >
+                          {recipient.name}
+                        </span>
+                        <span
+                          className={cn(
+                            'block truncate text-xs text-foreground-muted',
+                          )}
+                        >
+                          {recipient.email}
+                        </span>
+                      </span>
+                    </div>
+                    <span
+                      className={cn('text-xs font-medium', decision.className)}
+                    >
+                      {decision.label}
+                      {formatDate(recipient.decidedAt)
+                        ? ` · ${formatDate(recipient.decidedAt)}`
+                        : ''}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+            {canManageApproval ? (
+              <div className={cn('flex flex-wrap items-center gap-2')}>
+                <MainButton
+                  onClick={() => setPreviewOpen(true)}
+                  size='sm'
+                  type='button'
+                  variant='outline'
+                >
+                  View frozen package
+                </MainButton>
+                <MainButton
+                  onClick={() => setWithdrawOpen(true)}
+                  size='sm'
+                  type='button'
+                  variant='ghost'
+                >
+                  Withdraw request
+                </MainButton>
+              </div>
+            ) : null}
+          </div>
+        ) : conceptLocked && latest?.status === 'APPROVED' ? (
+          <div className={cn('space-y-4')}>
+            <InlineNotice
+              icon={<Icon name='CheckCircle2' size={15} />}
+              title='Client approval recorded'
+              tone='ok'
+            >
+              The approved Concept is locked as the planning baseline for
+              Coordination.
+            </InlineNotice>
+            <div className={cn('flex flex-wrap gap-2')}>
+              <MainButton
+                onClick={() => setPreviewOpen(true)}
+                size='sm'
+                type='button'
+                variant='outline'
+              >
+                View approved package
+              </MainButton>
+              <MainButton
+                href={`/events/${eventId}/coordination`}
+                size='sm'
+                type='button'
+              >
+                Open Coordination
+              </MainButton>
+              {canManageApproval ? (
+                <MainButton
+                  onClick={() => setReopenOpen(true)}
+                  size='sm'
+                  type='button'
+                  variant='ghost'
+                >
+                  Reopen for amendment
+                </MainButton>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <div className={cn('space-y-5')}>
+            {latest &&
+            ['CHANGES_REQUESTED', 'REJECTED'].includes(latest.status) ? (
+              <InlineNotice
+                icon={<Icon name='AlertTriangle' size={15} />}
+                title={STATUS_LABEL[latest.status]}
+                tone='risk'
+              >
+                <InlineNoticeDescription className={cn('mt-1')}>
+                  {latest.decisionComment ||
+                    'Review the client decision, amend the Concept, and send a fresh package when it is ready.'}
+                </InlineNoticeDescription>
+              </InlineNotice>
+            ) : reopenedAfterApproval ? (
+              <InlineNotice
+                icon={<Icon name='RefreshCw' size={15} />}
+                title='The approved Concept was reopened'
+                tone='warn'
+              >
+                The previous approval remains in the audit trail, but the
+                amended Concept needs a fresh client decision.
+              </InlineNotice>
+            ) : null}
 
-      {effectiveContactIds.length > 0 ? (
-        <ClientGovernanceDialog
-          contactName={
-            effectiveContactIds.length === 1
-              ? (contacts.find((c) => c.id === effectiveContactIds[0])?.name ?? "")
-              : `${effectiveContactIds.length} recipients`
-          }
-          fixedTitle={requestTitle}
-          onOpenChange={setGovernanceOpen}
-          open={governanceOpen}
-          sending={
-            createApproval.isPending ||
-            addRecipient.isPending ||
-            sendApproval.isPending
-          }
-          onSubmit={async (values) => {
-            const [primaryContactId, ...extraContactIds] = effectiveContactIds;
-            try {
-              const approval = await createApproval.mutateAsync({
-                subjectType,
-                subjectId: null,
-                title: values.title,
-                description: values.description || null,
-                recipientContactId: primaryContactId,
-                dueDate: values.dueDate,
-              });
-              for (const contactId of extraContactIds) {
-                await addRecipient.mutateAsync({
-                  approvalId: approval.id,
-                  payload: { contactId },
-                });
-              }
-              // No snapshotJson here — the backend builds the concept
-              // summary authoritatively for EVENT_PLAN approvals.
-              await sendApproval.mutateAsync({ approvalId: approval.id });
-              setGovernanceOpen(false);
-            } catch {
-              // Mutation error state is reflected via each hook's isError;
-              // the dialog stays open so the planner can retry.
-            }
-          }}
-        />
-      ) : null}
+            {!packageReady ? (
+              <InlineNotice
+                icon={<Icon name='Shield' size={15} />}
+                title='Client approval unlocks after internal sign-off'
+                tone='neutral'
+              >
+                Finish the approval package and internal review first. The
+                readiness summary beside this workflow points to each missing
+                decision.
+              </InlineNotice>
+            ) : canRequest ? (
+              <EmptyState
+                className='p-0 md:p-0'
+                icon={<Icon name='Send' size={10} />}
+                title='Ready for the client decision'
+                description='Choose every required approver, review the frozen package, and confirm exactly who will receive it.'
+                actions={
+                  <div className={cn('flex flex-wrap gap-2')}>
+                    <ClientApprovalRequestFlow
+                      contacts={contactsQuery.data ?? []}
+                      eventId={eventId}
+                      isSending={requestSending}
+                      onSend={sendRequest}
+                    />
+                    <MainButton
+                      onClick={() => setPreviewOpen(true)}
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                    >
+                      Preview client package
+                    </MainButton>
+                  </div>
+                }
+              />
+            ) : !canManageApproval ? (
+              <p className={cn('m-0 text-sm text-foreground-muted')}>
+                Client approval requests are managed by Concept governance.
+              </p>
+            ) : null}
+          </div>
+        )}
+      </ApprovalPipelineStep>
 
-      {subjectType === "EVENT_PLAN" ? (
-        <AppDialog
-          className="sm:max-w-3xl"
-          onOpenChange={setPreviewOpen}
-          open={previewOpen}
-          title="Concept summary preview"
-        >
-          {summaryQuery.isLoading ? (
-            <p className="m-0 text-sm text-ink-4">Loading…</p>
-          ) : summaryQuery.data ? (
-            <ConceptSummaryPreview snapshot={summaryQuery.data} />
-          ) : (
-            <p className="m-0 text-sm text-ink-4">
-              Unable to load the concept summary.
-            </p>
-          )}
-        </AppDialog>
-      ) : null}
+      <ConfirmDialog
+        confirmLabel='Withdraw request'
+        description='The client links will stop accepting decisions. You can send a fresh package after making any required changes.'
+        isPending={withdrawApproval.isPending}
+        onConfirm={() => {
+          if (!latest) return
+          withdrawApproval.mutate(latest.id, {
+            onSuccess: () => setWithdrawOpen(false),
+          })
+        }}
+        onOpenChange={setWithdrawOpen}
+        open={withdrawOpen}
+        pendingLabel='Withdrawing…'
+        title='Withdraw this client request?'
+      />
+
+      <AppDialog
+        className={cn('sm:max-w-5xl')}
+        description='Read the exact Concept package prepared for the client decision.'
+        onOpenChange={setPreviewOpen}
+        open={previewOpen}
+        title={
+          latest?.snapshotJson
+            ? 'Frozen Concept package'
+            : 'Concept package preview'
+        }
+      >
+        {latest?.snapshotJson ? (
+          <ConceptSummaryPreviewFromJson json={latest.snapshotJson} />
+        ) : summaryQuery.isLoading ? (
+          <Skeleton className={cn('h-72 w-full rounded-xl')} />
+        ) : summaryQuery.data ? (
+          <ConceptSummaryPreview snapshot={summaryQuery.data} />
+        ) : (
+          <InlineNotice
+            icon={<Icon name='AlertCircle' size={15} />}
+            title='The Concept package could not be loaded'
+            tone='risk'
+          >
+            Close this preview and try again before sending the approval
+            request.
+          </InlineNotice>
+        )}
+      </AppDialog>
+
+      <ReopenConceptDialog
+        eventId={eventId}
+        onConfirm={(reason) =>
+          reopenConcept.mutate(
+            { eventId, reason },
+            {
+              onSuccess: () => {
+                setReopenOpen(false)
+                feedback.success('Concept reopened for amendment')
+              },
+              onError: (error) =>
+                feedback.error(error, 'Unable to reopen the Concept.'),
+            },
+          )
+        }
+        onOpenChange={setReopenOpen}
+        open={reopenOpen}
+        reopening={reopenConcept.isPending}
+      />
     </>
-  );
+  )
 }

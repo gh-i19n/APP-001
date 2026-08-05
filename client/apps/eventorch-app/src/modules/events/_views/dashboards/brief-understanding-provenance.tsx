@@ -1,6 +1,10 @@
 "use client";
 
-import { Badge } from "@eventorch/ui/components/badge";
+import { cn } from "@eventorch/ui/lib/utils";
+import { useState } from "react";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type {
   FieldConfirmationStatus,
   FieldProvenance,
@@ -115,19 +119,7 @@ export function buildProvenanceBySection(
   return result;
 }
 
-function chipVariant(
-  status: FieldConfirmationStatus,
-): "successOutline" | "warningOutline" | "dangerOutline" | "secondaryOutline" {
-  switch (status) {
-    case "CONFIRMED":
-      return "successOutline";
-    case "DISPUTED":
-      return "dangerOutline";
-    default:
-      return "warningOutline";
-  }
-}
-
+/** Converts provenance state into short, readable document language. */
 function statusHint(status: FieldConfirmationStatus): string {
   switch (status) {
     case "CONFIRMED":
@@ -142,29 +134,64 @@ function statusHint(status: FieldConfirmationStatus): string {
 }
 
 /**
- * Provenance markers for one section's canonical facts: which source each
- * value came from and how settled it is. Presentation-only.
+ * Shows where canonical facts came from as a quiet source note. Provenance is
+ * supporting evidence, so it reads like document metadata rather than a row of
+ * coloured status chips competing with the brief itself.
  */
 export function ProvenanceChips({
   chips,
 }: {
   readonly chips: readonly ProvenanceChip[] | undefined;
 }) {
+  const [visible, setVisible] = useState(false);
   if (!chips || chips.length === 0) return null;
   return (
-    <div className="mb-3 flex flex-wrap gap-1.5">
-      {chips.map((chip) => (
-        <Badge
-          className="gap-1 px-2 py-0.5 text-xs font-normal"
-          key={chip.label}
-          title={`${chip.label}: ${SOURCE_LABELS[chip.source]} · ${statusHint(chip.status)}${chip.evidence ? ` — ${chip.evidence}` : ""}`}
-          variant={chipVariant(chip.status)}
-        >
-          <span className="font-medium">{chip.label}</span>
-          <span className="text-ink-5">·</span>
-          <span>{SOURCE_LABELS[chip.source]}</span>
-        </Badge>
-      ))}
-    </div>
+    <InlineNotice
+      className="mb-5 text-xs leading-relaxed text-foreground-muted"
+      tone="info"
+    >
+      <MainButton
+        aria-expanded={visible}
+        className="h-auto w-full justify-start px-0 py-0 text-sm font-semibold text-primary hover:text-foreground"
+        onClick={() => setVisible((current) => !current)}
+        size="link"
+        type="button"
+        variant="ghost"
+      >
+        <Icon name="Info" provider="lucide" size={14} />
+        Source trail
+        <Icon
+          className={cn("ml-auto transition-transform", visible ? "rotate-90" : "")}
+          name="ChevronRight"
+          provider="lucide"
+          size={13}
+        />
+      </MainButton>
+      {visible ? (
+        <div className="mt-3 pl-6">
+          {chips.map((chip) => (
+            <p
+              className="m-0"
+              key={chip.label}
+              title={
+                chip.evidence
+                  ? `${chip.label}: ${chip.evidence}`
+                  : `${chip.label}: no source excerpt recorded`
+              }
+            >
+              <span className="font-medium text-foreground-muted">{chip.label}</span>
+              <span aria-hidden className="mx-2 text-border">
+                /
+              </span>
+              {SOURCE_LABELS[chip.source]}
+              <span aria-hidden className="mx-2 text-border">
+                /
+              </span>
+              {statusHint(chip.status)}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </InlineNotice>
   );
 }

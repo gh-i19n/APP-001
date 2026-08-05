@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
+import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanPatchPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
@@ -38,6 +39,7 @@ public class PlanningIssueResolutionService {
     private final List<ResolutionHandler> resolutionHandlers;
     private final BriefUnderstandingService briefUnderstandingService;
     private final EventCollaborationService collaborationService;
+    private final EventPermissions eventPermissions;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -83,8 +85,10 @@ public class PlanningIssueResolutionService {
 
         List<PlanPatch> patches = new ArrayList<>();
         ResolutionHandler.ResolutionExecutionResult handlerResult = null;
+        boolean governanceActor = eventPermissions.canEventAction(
+            eventId.toString(), "EDIT_CONCEPT");
 
-        for (ResolutionHandler handler : resolutionHandlers) {
+        for (ResolutionHandler handler : governanceActor ? resolutionHandlers : List.<ResolutionHandler>of()) {
             if (handler.supports(issue)) {
                 Event event = eventRepository.findEventById(eventId).orElse(null);
                 if (event != null) {
@@ -113,15 +117,14 @@ public class PlanningIssueResolutionService {
             );
         }
 
-        boolean allApplied = true;
+        boolean allApplied = governanceActor;
         for (PlanPatch patch : patches) {
-            PlanPatch.PatchStatus status = patchApplier.apply(patch);
+            PlanPatch.PatchStatus status = governanceActor
+                ? patchApplier.apply(patch)
+                : PlanPatch.PatchStatus.GENERATED;
             patch.setStatus(status);
-            if (status == PlanPatch.PatchStatus.APPLIED) {
-                patch.setAppliedAt(Instant.now());
-            } else {
-                allApplied = false;
-            }
+            if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(Instant.now());
+            if (status != PlanPatch.PatchStatus.APPLIED) allApplied = false;
             patchRepository.savePatch(patch);
         }
 
@@ -129,11 +132,13 @@ public class PlanningIssueResolutionService {
         boolean isBriefClarification = isBriefClarification(issue);
         issue.setAnswerJson(writeJson(answer));
         issue.setAppliedPatchesJson(writeJson(patches.stream().map(PlanPatch::getId).toList()));
-        issue.setStatus(allApplied || isClientResponse || isBriefClarification
+        issue.setStatus(allApplied
             ? PlanningIssue.PlanningIssueStatus.RESOLVED
-            : PlanningIssue.PlanningIssueStatus.ESCALATED);
+            : governanceActor && isBriefClarification
+                ? PlanningIssue.PlanningIssueStatus.RESOLVED
+                : PlanningIssue.PlanningIssueStatus.ANSWERED);
         issue.setResolvedBy(resolvedBy);
-        if (allApplied || isClientResponse || isBriefClarification) {
+        if (allApplied || isClientResponse || (governanceActor && isBriefClarification)) {
             issue.setResolvedAt(Instant.now());
         }
         issueRepository.saveIssue(issue);
@@ -164,8 +169,66 @@ public class PlanningIssueResolutionService {
             getOpenIssueCount(eventId),
             allApplied
                 ? "Planning issue resolved and plan updated."
-                : "Planning issue answer recorded, but one or more plan updates require manual review."
+                : "Answer recorded. A planner must review and approve the proposed plan change."
         );
+    }
+
+    /** Applies all generated patches after a governance user approves the answer. */
+    @Transactional
+    public ResolutionResult approveAnswer(UUID eventId, UUID issueId, String approvedBy) {
+        if (!eventPermissions.canEventAction(eventId.toString(), "EDIT_CONCEPT")) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Concept governance access is required to approve this answer.");
+        }
+        PlanningIssue issue = issueRepository.findIssueById(issueId)
+            .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
+        if (!issue.getEventId().equals(eventId)
+            || issue.getStatus() != PlanningIssue.PlanningIssueStatus.ANSWERED) {
+            throw new IllegalArgumentException("Issue is not awaiting Concept approval.");
+        }
+        List<PlanPatch> patches = patchRepository.findByIssueId(issueId);
+        for (PlanPatch patch : patches) {
+            if (patch.getStatus() == PlanPatch.PatchStatus.GENERATED) {
+                PlanPatch.PatchStatus status = patchApplier.apply(patch);
+                patch.setStatus(status);
+                if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(Instant.now());
+                patchRepository.savePatch(patch);
+            }
+        }
+        boolean applied = patches.stream().allMatch(p -> p.getStatus() == PlanPatch.PatchStatus.APPLIED);
+        if (!applied) throw new IllegalStateException("One or more proposed changes could not be applied.");
+        issue.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
+        issue.setResolvedBy(approvedBy);
+        issue.setResolvedAt(Instant.now());
+        PlanningIssue saved = issueRepository.saveIssue(issue);
+        synchronize(saved, parseActorId(approvedBy), "CLARIFICATION_APPROVED", "Concept change approved");
+        return new ResolutionResult(PlanningIssueResponse.from(saved), patches,
+            getOpenIssueCount(eventId), "Proposed Concept change approved and applied.");
+    }
+
+    /** Rejects a proposed answer without changing the authoritative plan. */
+    @Transactional
+    public PlanningIssueResponse rejectAnswer(UUID eventId, UUID issueId, String rejectedBy) {
+        if (!eventPermissions.canEventAction(eventId.toString(), "EDIT_CONCEPT")) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Concept governance access is required to reject this answer.");
+        }
+        PlanningIssue issue = issueRepository.findIssueById(issueId)
+            .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
+        if (!issue.getEventId().equals(eventId)
+            || issue.getStatus() != PlanningIssue.PlanningIssueStatus.ANSWERED) {
+            throw new IllegalArgumentException("Issue is not awaiting Concept approval.");
+        }
+        patchRepository.findByIssueId(issueId).forEach(patch -> {
+            patch.setStatus(PlanPatch.PatchStatus.REJECTED);
+            patchRepository.savePatch(patch);
+        });
+        issue.setStatus(PlanningIssue.PlanningIssueStatus.REOPENED);
+        issue.setResolvedBy(rejectedBy);
+        issue.setResolvedAt(null);
+        PlanningIssue saved = issueRepository.saveIssue(issue);
+        synchronize(saved, parseActorId(rejectedBy), "CLARIFICATION_REJECTED", "Concept change rejected");
+        return PlanningIssueResponse.from(saved);
     }
 
     @Transactional

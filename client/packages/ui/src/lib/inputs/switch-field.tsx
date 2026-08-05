@@ -45,12 +45,12 @@ export function SwitchField({
             <Label className={cn('font-medium', labelClassName)}>
               {label}
               {required && !hideRequiredIndicator && (
-                <span className="text-destructive ml-0.5">*</span>
+                <span className="text-danger ml-0.5">*</span>
               )}
             </Label>
           )}
           {description && (
-            <p className="text-muted-foreground text-xs">{description}</p>
+            <p className="text-foreground-muted text-xs">{description}</p>
           )}
         </div>
 
@@ -66,14 +66,14 @@ export function SwitchField({
                 onChange?.(checked);
               }}
               disabled={disabled || readOnly}
-              className={cn(error && 'border-destructive', 'shrink-0')}
+              className={cn(error && 'border-danger', 'shrink-0')}
             />
           )}
         />
       </div>
 
       {error && (
-        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm">{error.message?.toString()}</p>
       )}
     </div>
   );

@@ -13,15 +13,8 @@ export interface PlannerEventSource {
 }
 
 const eventTypeLabels: Record<EventType, string> = {
-  CONFERENCE: "Conference",
   CORPORATE_EVENT: "Corporate event",
-  FESTIVAL: "Festival",
-  INTERNAL_OPS: "Internal operations",
-  OTHER: "Other event",
-  PRODUCT_LAUNCH: "Product launch",
-  TRAINING_BOOTCAMP: "Training bootcamp",
-  WEDDING: "Wedding",
-  WORKSHOP: "Workshop",
+  SOCIAL_EVENT: "Social event",
 };
 
 const formatDisplayDate = (date: string): string =>

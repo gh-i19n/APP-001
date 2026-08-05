@@ -1,0 +1,64 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+
+jwt:
+  secret: ${JWT_SECRET}
+  # One hour, overridable per environment. Access tokens are bearer credentials
+  # that cannot be revoked before they expire, so this window is the blast
+  # radius of a leak — the refresh token (revocable, stored hashed) is what
+  # keeps a session alive beyond it.
+  access-token-duration: ${JWT_ACCESS_TOKEN_DURATION:PT1H}
+  refresh-token-duration: ${JWT_REFRESH_TOKEN_DURATION:P7D}
+
+cors:
+  allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS}
+
+eventorch:
+  app-url: ${APP_URL}
+  client-portal-url: ${CLIENT_PORTAL_URL}
+  vendor-portal-url: ${VENDOR_PORTAL_URL}
+  email:
+    # `noop` is safe for development/test-style runs where outbound email is not
+    # configured. Real deployments should set EMAIL_PROVIDER=resend and provide
+    # RESEND_API_KEY.
+    provider: ${EMAIL_PROVIDER}
+    from: ${EMAIL_FROM}
+    resend:
+      api-key: ${RESEND_API_KEY}
+      base-url: ${RESEND_BASE_URL}
+  invitations:
+    ttl: ${EVENTORCH_INVITATIONS_TTL}
+  storage:
+    provider: ${EVENTORCH_STORAGE_PROVIDER}
+    local:
+      base-dir: ${EVENTORCH_STORAGE_DIR}
+  plan-agent:
+    ai:
+      # Deterministic mode avoids accidental paid/API calls when a developer has
+      # not deliberately selected a model provider in application-local.yml or
+      # environment variables.
+      provider: ${EVENTORCH_PLAN_AGENT_AI_PROVIDER}
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: ${OPENAI_BASE_URL}
+      model: ${OPENAI_MODEL}
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: ${DEEPSEEK_BASE_URL}
+      model: ${DEEPSEEK_MODEL}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY}
+      base-url: ${ANTHROPIC_BASE_URL}
+      model: ${ANTHROPIC_MODEL}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

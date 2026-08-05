@@ -61,7 +61,7 @@ export function ContactMultiSelect({
           {selected.length === 0
             ? "Select recipients"
             : selected.map((item) => item.name).join(", ")}
-          <Icon className="ml-1.5 shrink-0 text-ink-5" name="ChevronsUpDown" size={13} />
+          <Icon className="ml-1.5 shrink-0 text-foreground-muted" name="ChevronsUpDown" size={13} />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">

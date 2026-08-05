@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@eventorch/ui/components/alert-dialog';
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button/index';
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import {
@@ -34,14 +34,23 @@ interface ActionConfig {
 function getActionConfig(status: EventStatus): ActionConfig {
   switch (status) {
     case 'PLANNING':
-    case 'COMPLETED':
       return {
         action: 'close',
         triggerLabel: 'Close event',
         title: 'Close event',
         description: (name) =>
-          `Are you sure you want to close "${name}"? This will permanently delete the event and all associated data.`,
+          `Close "${name}" first to stop active planning. Its operational data will remain available until you choose Delete event from the cancelled event record.`,
         confirmText: 'Close event',
+        icon: 'XCircle',
+      };
+    case 'COMPLETED':
+      return {
+        action: 'delete',
+        triggerLabel: 'Delete event',
+        title: 'Delete event',
+        description: (name) =>
+          `"${name}" is completed and cannot be closed again. Delete it permanently to remove its operational data and retain only the required audit evidence.`,
+        confirmText: 'Delete event',
         icon: 'Trash',
       };
     case 'COORDINATION':
@@ -74,6 +83,7 @@ interface DeleteEventDialogProps {
   readonly status: EventStatus;
 }
 
+/** Explains the safe close-then-delete lifecycle before executing the action. */
 export function DeleteEventDialog({
   eventId,
   eventName,
@@ -86,7 +96,9 @@ export function DeleteEventDialog({
   const isLoading = deleteMutation.isPending || changeStatusMutation.isPending;
 
   const handleConfirm = () => {
-    if (config.action === 'cancel') {
+    // Closing and cancelling are lifecycle transitions; only the explicit
+    // Delete event action should call the destructive deletion endpoint.
+    if (config.action === 'close' || config.action === 'cancel') {
       changeStatusMutation.mutate({ eventId, newStatus: 'CANCELLED' });
     } else {
       deleteMutation.mutate(eventId);
@@ -96,10 +108,10 @@ export function DeleteEventDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline">
+        <MainButton size="sm" variant="outline">
           <Icon name={config.icon} size={14} />
           {config.triggerLabel}
-        </Button>
+        </MainButton>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -110,8 +122,10 @@ export function DeleteEventDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={isLoading} onClick={handleConfirm}>
-            {isLoading ? 'Processing…' : config.confirmText}
+          <AlertDialogAction asChild>
+            <MainButton disabled={isLoading} onClick={handleConfirm}>
+              {isLoading ? 'Processing…' : config.confirmText}
+            </MainButton>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

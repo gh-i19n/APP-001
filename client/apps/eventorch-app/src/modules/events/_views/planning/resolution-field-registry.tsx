@@ -112,7 +112,7 @@ const radioGroup = ({ field, disabled }: ResolutionFieldRendererProps) => (
     options={optionStrings(field)}
     required={field.required}
     disabled={disabled}
-    className="**:data-[slot=radio-group-item]:border-rule-2 **:data-[slot=radio-group-item]:size-3.5 [&_label]:text-xs"
+    className="**:data-[slot=radio-group-item]:border-border-strong **:data-[slot=radio-group-item]:size-3.5 [&_label]:text-xs"
   />
 );
 
@@ -140,7 +140,7 @@ export function ResolutionField({
   if (Renderer) return <Renderer field={field} disabled={disabled} />;
   return (
     <div className="space-y-2" role="group" aria-label={field.label}>
-      <p className="m-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink-4">
+      <p className="m-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground-muted">
         Unsupported input control: {field.control}
       </p>
     </div>

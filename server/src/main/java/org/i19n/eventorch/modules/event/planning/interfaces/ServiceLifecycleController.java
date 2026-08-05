@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.application.planning.ServiceLif
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -21,6 +22,7 @@ public class ServiceLifecycleController {
     public record TransitionLifecycleRequest(@NotBlank String lifecycleStatus) {}
 
     @PatchMapping("/lifecycle")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse.ServiceNode>> transitionLifecycle(
         @PathVariable UUID serviceId,
         @Valid @RequestBody TransitionLifecycleRequest request

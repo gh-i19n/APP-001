@@ -25,16 +25,9 @@ public record ServiceDefinition(
     String riskIfMissing,
     List<String> dependsOnSlugs,
     Integer durationDays,
-    Integer finishByOffsetDays,
-    /** Null = always included. Non-null = included only when the condition is met against the brief. */
-    ServiceCondition condition
+    Integer finishByOffsetDays
 ) {
     public ServiceDefinition {
         dependsOnSlugs = dependsOnSlugs == null ? List.of() : List.copyOf(dependsOnSlugs);
-    }
-
-    /** Reports whether approved brief evidence is required before this service is generated. */
-    public boolean isConditional() {
-        return condition != null;
     }
 }

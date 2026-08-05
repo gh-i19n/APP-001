@@ -27,17 +27,17 @@ function DocumentRow({
 }) {
   return (
     <Link
-      className="group flex items-center gap-3 rounded-lg border border-rule bg-eo-card px-4 py-3 transition-colors hover:border-accent/40 hover:bg-paper-2"
+      className="group flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-primary/40 hover:bg-surface-subtle"
       href={`/events/${eventId}/documents/${document.id}`}
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-tint text-accent">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-subtle text-primary">
         <Icon name="FileText" size={16} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink">
+        <span className="block truncate text-sm font-medium text-foreground">
           {document.filename}
         </span>
-        <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-5">
+        <span className="mt-0.5 flex items-center gap-2 text-xs text-foreground-muted">
           <span>
             {DOCUMENT_TYPE_LABEL[document.documentType] ??
               document.documentType}
@@ -53,7 +53,7 @@ function DocumentRow({
         </span>
       </span>
       <Icon
-        className="shrink-0 text-ink-4 transition-colors group-hover:text-accent"
+        className="shrink-0 text-foreground-muted transition-colors group-hover:text-primary"
         name="ChevronRight"
         size={16}
       />
@@ -70,13 +70,13 @@ export function DocumentsView() {
   return (
     <DesignShell active="documents">
       <section className="mx-auto w-full max-w-3xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
-        <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Documents
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+        <h1 className="mt-2 font-sans text-3xl font-semibold text-foreground">
           All documents for this event
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-4">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
           Every file uploaded to this event lives here.
         </p>
 
@@ -95,9 +95,9 @@ export function DocumentsView() {
               />
             ))
           ) : (
-            <div className="rounded-lg border border-dashed border-rule bg-eo-card px-6 py-10 text-center">
-              <Icon className="mx-auto text-ink-4" name="FileText" size={24} />
-              <p className="m-0 mt-3 text-sm text-ink-4">
+            <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-10 text-center">
+              <Icon className="mx-auto text-foreground-muted" name="FileText" size={24} />
+              <p className="m-0 mt-3 text-sm text-foreground-muted">
                 No documents yet. Upload a brief on the Brief page to see it
                 here.
               </p>
@@ -106,10 +106,10 @@ export function DocumentsView() {
         </div>
 
         {eventId ? (
-          <p className="mt-8 text-xs text-ink-5">
+          <p className="mt-8 text-xs text-foreground-muted">
             Looking for the brief content itself, not just the source file?{" "}
             <Link
-              className="font-medium text-accent hover:underline"
+              className="font-medium text-primary hover:underline"
               href={`/events/${eventId}/concept/brief`}
             >
               Open the Brief Understanding

@@ -19,16 +19,12 @@ const PROVIDER_CATEGORY_VALUES = [
   'OTHER',
 ] as const satisfies readonly ProviderCategory[];
 
+// The two event kinds. Derived from the Understanding of the Brief rather than
+// chosen, so this validates what the server sends back rather than offering a
+// menu — see the EventType union in types/orchestration.ts.
 const EVENT_TYPE_VALUES = [
   'CORPORATE_EVENT',
-  'CONFERENCE',
-  'WEDDING',
-  'TRAINING_BOOTCAMP',
-  'PRODUCT_LAUNCH',
-  'WORKSHOP',
-  'FESTIVAL',
-  'INTERNAL_OPS',
-  'OTHER',
+  'SOCIAL_EVENT',
 ] as const satisfies readonly EventType[];
 
 export const addServiceSchema = z.object({
@@ -47,17 +43,7 @@ export type AddServiceFormData = z.infer<typeof addServiceSchema>;
 
 export const createEventSchema = z.object({
   name: z.string().trim().min(1, 'Event name is required.'),
-  eventType: z.enum([
-    'CORPORATE_EVENT',
-    'CONFERENCE',
-    'FESTIVAL',
-    'INTERNAL_OPS',
-    'PRODUCT_LAUNCH',
-    'TRAINING_BOOTCAMP',
-    'WEDDING',
-    'WORKSHOP',
-    'OTHER',
-  ]).optional(),
+  eventType: z.enum(EVENT_TYPE_VALUES).optional(),
   venueName: z.string().optional(),
   venueAddress: z.string().optional(),
   timezone: z.string().optional(),

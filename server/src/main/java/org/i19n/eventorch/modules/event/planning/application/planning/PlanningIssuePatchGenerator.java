@@ -47,14 +47,15 @@ public class PlanningIssuePatchGenerator {
                         Map.of("required", true, "scope", List.of(answer.getOrDefault("details", "Service required")),
                                 "status", "REQUIRED")));
             }
-            patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.ADD_ACTIVITY, "SERVICE",
-                    affected.isEmpty() ? "event" : affected.get(0),
-                    Map.of("title", "Confirm and coordinate requirements", "ownerRole", "Event Coordinator", "status",
-                            "NOT_STARTED")));
+            // Activity creation is intentionally not emitted here. The current
+            // authoritative patch applier persists service and risk changes;
+            // emitting an unsupported activity patch would make an otherwise
+            // valid governance approval fail as a whole.
         } else {
-            patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.MARK_NOT_APPLICABLE, "SERVICE",
-                    affected.isEmpty() ? "event" : affected.get(0),
-                    Map.of("notApplicable", true)));
+            for (String serviceId : affected) {
+                patches.add(createPatch(eventId, issueId, PlanPatch.PatchOperation.MARK_NOT_APPLICABLE, "SERVICE",
+                        serviceId, Map.of("notApplicable", true)));
+            }
         }
         return patches;
     }

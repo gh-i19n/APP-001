@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Input } from "@eventorch/ui/components/input";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useUpdateBigIdeaSection } from "../../hooks/use-corporate-plan";
 import type {
   EventBigIdea,
@@ -12,8 +13,9 @@ import { EditorShell } from "../dashboards/editor-shell";
 
 // ─── Shared ──────────────────────────────────────────────────────────────────
 
+/** Gives every editing field the same quiet instructional label. */
 function FieldLabel({ children }: { readonly children: React.ReactNode }) {
-  return <p className="mb-1.5 text-xs text-ink-4">{children}</p>;
+  return <p className={cn("mb-1.5 text-xs text-foreground-muted")}>{children}</p>;
 }
 
 // ─── Executive Summary ────────────────────────────────────────────────────────
@@ -28,6 +30,7 @@ interface SummaryDraft {
   rationale: string;
 }
 
+/** Edits the proposition, theme, key message, and executive rationale together. */
 export function BigIdeaSummaryEditor({
   planId,
   bigIdea,
@@ -90,11 +93,11 @@ export function BigIdeaSummaryEditor({
       onCancel={() => setEditing(false)}
     >
       {editing ? (
-        <div className="space-y-3">
+        <div className={cn("space-y-3")}>
           <div>
             <FieldLabel>Business Objective</FieldLabel>
             <Textarea
-              className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.businessObjective}
               onChange={set("businessObjective")}
               placeholder="The core business objective…"
@@ -103,7 +106,7 @@ export function BigIdeaSummaryEditor({
           <div>
             <FieldLabel>Single-Minded Proposition</FieldLabel>
             <Textarea
-              className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.singleMindedProposition}
               onChange={set("singleMindedProposition")}
               placeholder="The strategic proposition…"
@@ -112,17 +115,17 @@ export function BigIdeaSummaryEditor({
           <div>
             <FieldLabel>The Big Idea</FieldLabel>
             <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className={cn("min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.bigIdea}
               onChange={set("bigIdea")}
               placeholder="The central big idea…"
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className={cn("grid gap-3 sm:grid-cols-2")}>
             <div>
               <FieldLabel>Theme</FieldLabel>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.theme}
                 onChange={set("theme")}
                 placeholder="Event theme"
@@ -131,16 +134,16 @@ export function BigIdeaSummaryEditor({
             <div>
               <FieldLabel>Tagline</FieldLabel>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.tagline}
                 onChange={set("tagline")}
                 placeholder="Short memorable tagline"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className={cn("sm:col-span-2")}>
               <FieldLabel>Key Message</FieldLabel>
               <Input
-                className="h-9 border-rule bg-paper-2 text-sm shadow-none"
+                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.keyMessage}
                 onChange={set("keyMessage")}
                 placeholder="The one key message"
@@ -150,7 +153,7 @@ export function BigIdeaSummaryEditor({
           <div>
             <FieldLabel>Rationale</FieldLabel>
             <Textarea
-              className="min-h-20 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+              className={cn("min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.rationale}
               onChange={set("rationale")}
               placeholder="Why this idea works…"
@@ -173,6 +176,7 @@ interface StrategicFoundationDraft {
   distinctiveness: string;
 }
 
+/** Edits the business and audience reasoning that supports the proposition. */
 export function BigIdeaStrategicFoundationEditor({
   planId,
   bigIdea,
@@ -232,7 +236,7 @@ export function BigIdeaStrategicFoundationEditor({
       onCancel={() => setEditing(false)}
     >
       {editing ? (
-        <div className="space-y-3">
+        <div className={cn("space-y-3")}>
           {(
             [
               ["businessContext", "Business Context"],
@@ -246,7 +250,7 @@ export function BigIdeaStrategicFoundationEditor({
             <div key={key}>
               <FieldLabel>{label}</FieldLabel>
               <Textarea
-                className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+                className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}
@@ -267,6 +271,7 @@ interface AudienceDraft {
   desiredAudienceState: string;
 }
 
+/** Edits the primary audience and intended think-feel-do transformation. */
 export function BigIdeaAudienceEditor({
   planId,
   bigIdea,
@@ -316,7 +321,7 @@ export function BigIdeaAudienceEditor({
       onCancel={() => setEditing(false)}
     >
       {editing ? (
-        <div className="space-y-3">
+        <div className={cn("space-y-3")}>
           {(
             [
               ["primaryAudience", "Primary Audience"],
@@ -327,7 +332,7 @@ export function BigIdeaAudienceEditor({
             <div key={key}>
               <FieldLabel>{label}</FieldLabel>
               <Textarea
-                className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+                className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}
@@ -364,6 +369,7 @@ const APP_GUIDE_FIELDS: readonly [
   ["postEvent", "Post-event Activation"],
 ];
 
+/** Edits how the creative direction should appear across event touchpoints. */
 export function BigIdeaApplicationGuideEditor({
   planId,
   bigIdea,
@@ -428,12 +434,12 @@ export function BigIdeaApplicationGuideEditor({
       onCancel={() => setEditing(false)}
     >
       {editing ? (
-        <div className="space-y-3">
+        <div className={cn("space-y-3")}>
           {APP_GUIDE_FIELDS.map(([key, label]) => (
             <div key={key}>
               <FieldLabel>{label}</FieldLabel>
               <Textarea
-                className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+                className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={(e) =>
                   setDraft((prev) => ({ ...prev, [key]: e.target.value }))
@@ -456,6 +462,7 @@ interface VisualDraft {
   brandGuardrails: string;
 }
 
+/** Edits voice, spatial direction, brand guardrails, and visual vocabulary. */
 export function BigIdeaVisualDirectionEditor({
   planId,
   bigIdea,
@@ -508,7 +515,7 @@ export function BigIdeaVisualDirectionEditor({
       onCancel={() => setEditing(false)}
     >
       {editing ? (
-        <div className="space-y-3">
+        <div className={cn("space-y-3")}>
           {(
             [
               ["toneOfVoice", "Tone of Voice"],
@@ -519,7 +526,7 @@ export function BigIdeaVisualDirectionEditor({
             <div key={key}>
               <FieldLabel>{label}</FieldLabel>
               <Textarea
-                className="min-h-16 resize-none border-rule bg-paper-2 text-sm shadow-none placeholder:text-ink-5"
+                className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}

@@ -3,18 +3,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { AddServiceForm } from '../add-service-form';
 
-const workstreams = [
-  { id: 'budget-financial-control', label: 'Budget & Financial Control' },
-  { id: 'stakeholder-governance', label: 'Stakeholder Governance' },
+const capabilities = [
+  { id: 'RISK_AND_COMPLIANCE', label: 'Risk & Compliance' },
+  { id: 'TEAM_AND_DELIVERY', label: 'Team & Delivery' },
 ];
 
 describe('AddServiceForm', () => {
-  it('emits the name, preselected workstream, and default priority on submit', async () => {
+  it('emits the name, preselected capability, and default priority on submit', async () => {
     const onSubmit = vi.fn();
     render(
       <AddServiceForm
-        workstreams={workstreams}
-        defaultWorkstreamId="budget-financial-control"
+        capabilities={capabilities}
+        defaultCapability="RISK_AND_COMPLIANCE"
         saving={false}
         onSubmit={onSubmit}
         onCancel={() => {}}
@@ -27,7 +27,7 @@ describe('AddServiceForm', () => {
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({
         serviceName: 'Budget tracking',
-        workstreamId: 'budget-financial-control',
+        capabilityType: 'RISK_AND_COMPLIANCE',
         priority: 'MEDIUM',
         category: 'OTHER',
         timing: 'PRE_EVENT',
@@ -41,8 +41,8 @@ describe('AddServiceForm', () => {
     const onSubmit = vi.fn();
     render(
       <AddServiceForm
-        workstreams={workstreams}
-        defaultWorkstreamId="budget-financial-control"
+        capabilities={capabilities}
+        defaultCapability="RISK_AND_COMPLIANCE"
         saving={false}
         onSubmit={onSubmit}
         onCancel={() => {}}
@@ -60,8 +60,8 @@ describe('AddServiceForm', () => {
     const onCancel = vi.fn();
     render(
       <AddServiceForm
-        workstreams={workstreams}
-        defaultWorkstreamId={null}
+        capabilities={capabilities}
+        defaultCapability={null}
         saving={false}
         onSubmit={onSubmit}
         onCancel={onCancel}
@@ -75,8 +75,8 @@ describe('AddServiceForm', () => {
   it('disables the submit button while saving', () => {
     render(
       <AddServiceForm
-        workstreams={workstreams}
-        defaultWorkstreamId="budget-financial-control"
+        capabilities={capabilities}
+        defaultCapability="RISK_AND_COMPLIANCE"
         saving
         onSubmit={() => {}}
         onCancel={() => {}}

@@ -6,7 +6,7 @@ import { dependencies } from "@/lib/tools/dependencies";
 import type { ProvidersService } from "../services/providers.service";
 import type { ProviderSearchParameters } from "../services/providers.service";
 
-const { useServiceQuery, useServiceMutation } =
+const { useServiceQuery } =
   createServiceHooks<ProvidersService>(dependencies.PROVIDERS_SERVICE);
 
 export function useProviderSearch(parameters: ProviderSearchParameters) {
@@ -18,41 +18,5 @@ export function useProviderSearch(parameters: ProviderSearchParameters) {
     ),
     (service) => service.search(parameters),
     { staleTime: 30_000 },
-  );
-}
-
-export function useInviteProviderMutation(
-  eventId?: string,
-  serviceId?: string,
-) {
-  return useServiceMutation(
-    (
-      service,
-      payload: {
-        readonly serviceRequirementId: string;
-        readonly providerId: string;
-        readonly providerName: string;
-        readonly providerPhone: string;
-        readonly serviceName: string;
-        readonly eventName: string;
-        readonly eventDate: string | null;
-      },
-    ) =>
-      service.inviteProvider({
-        ...payload,
-        eventDate: payload.eventDate,
-      }),
-    {
-      invalidateQueries: () => {
-        if (!eventId || !serviceId) {
-          return [];
-        }
-        return [
-          queryKeyRegistry.collaboration.serviceWorkspace(eventId, serviceId),
-          queryKeyRegistry.collaboration.activity(eventId),
-          queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
-        ];
-      },
-    },
   );
 }

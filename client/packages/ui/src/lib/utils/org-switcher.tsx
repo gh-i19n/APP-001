@@ -54,7 +54,7 @@ function OrgSwitcher({
           <Icon
             name="ChevronsUpDown"
             size={14}
-            className="ml-auto shrink-0 text-muted-foreground"
+            className="ml-auto shrink-0 text-foreground-muted"
           />
         </Button>
       </DropdownMenuTrigger>

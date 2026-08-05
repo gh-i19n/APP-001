@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import {
   Dialog,
@@ -50,7 +46,6 @@ interface ConvertOpenItemToConstraintModalProps {
   readonly open: boolean;
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToConstraintInput) => void;
 }
@@ -73,7 +68,6 @@ export function ConvertOpenItemToConstraintModal({
   open,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToConstraintModalProps) {
@@ -110,16 +104,16 @@ export function ConvertOpenItemToConstraintModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden border-rule bg-paper p-0">
-        <DialogHeader className="border-b border-rule bg-eo-card px-5 py-4">
-          <DialogTitle className="text-sm font-semibold text-ink">
+      <DialogContent className="max-w-lg gap-0 overflow-hidden border-border bg-surface p-0">
+        <DialogHeader className="border-b border-border bg-surface px-5 py-4">
+          <DialogTitle className="text-sm font-semibold text-foreground">
             Convert to constraint
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-5 py-4">
           <div>
-            <p className="m-0 text-xs font-medium text-ink">{item?.label}</p>
-            <p className="m-0 mt-1 text-xs text-ink-4">
+            <p className="m-0 text-xs font-medium text-foreground">{item?.label}</p>
+            <p className="m-0 mt-1 text-xs text-foreground-muted">
               Append the resolved answer as a constraint on an existing service.
             </p>
           </div>
@@ -133,7 +127,7 @@ export function ConvertOpenItemToConstraintModal({
             >
               <SelectTrigger
                 id="constraint-target-service"
-                className="w-full border-rule-2 bg-eo-card"
+                className="w-full border-border-strong bg-surface"
               >
                 <SelectValue placeholder="Select a service" />
               </SelectTrigger>
@@ -162,7 +156,7 @@ export function ConvertOpenItemToConstraintModal({
               >
                 <SelectTrigger
                   id="constraint-type"
-                  className="w-full border-rule-2 bg-eo-card"
+                  className="w-full border-border-strong bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -184,7 +178,7 @@ export function ConvertOpenItemToConstraintModal({
               >
                 <SelectTrigger
                   id="constraint-severity"
-                  className="w-full border-rule-2 bg-eo-card"
+                  className="w-full border-border-strong bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -206,30 +200,20 @@ export function ConvertOpenItemToConstraintModal({
               value={constraintDescription}
               disabled={saving}
               onChange={(e) => setConstraintDescription(e.target.value)}
-              className="min-h-24 border-rule-2 bg-eo-card"
+              className="min-h-24 border-border-strong bg-surface"
               placeholder="Describe the constraint…"
             />
           </div>
 
-          <Alert className="border-info-100 bg-info-tint text-info">
+          <Alert className="border-primary-subtle bg-primary-subtle text-primary">
             <AlertTitle>This closes the open item</AlertTitle>
-            <AlertDescription className="text-info">
+            <AlertDescription className="text-primary">
               After conversion, this item will be marked as added as a constraint to{' '}
               {targetServiceId ? targetServiceName : 'the selected service'}.
               To edit or remove the constraint later, open that service and edit its
               constraints.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add constraint</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

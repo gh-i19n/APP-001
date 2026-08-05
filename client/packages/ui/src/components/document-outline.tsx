@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "../lib/utils";
+import { Icon } from "../lib/icons/icon";
+import type { AnyIconName } from "../lib/icons/types";
 
 export type DocumentOutlineTone = "default" | "ok" | "warn" | "risk";
 
@@ -9,7 +11,9 @@ export interface DocumentOutlineItem {
   /** The id of the section element this entry anchors to. */
   readonly id: string;
   readonly label: string;
-  /** Health signal rendered as a dot beside the label. */
+  /** Optional outline-family icon for a top-level document step. */
+  readonly icon?: AnyIconName;
+  /** Health signal rendered through the entry rule, without a status badge. */
   readonly tone?: DocumentOutlineTone;
   /** Optional count rendered after the label (e.g. open items). */
   readonly count?: number;
@@ -42,13 +46,7 @@ interface DocumentOutlineProperties {
   readonly onNavigate?: (id: string) => void;
 }
 
-const dotClassByTone: Record<DocumentOutlineTone, string> = {
-  default: "bg-rule",
-  ok: "bg-ok",
-  warn: "bg-warn",
-  risk: "bg-risk",
-};
-
+/** Flattens nested outline entries so the scroll observer tracks leaf content. */
 function collectLeaves(
   items: readonly DocumentOutlineItem[],
 ): readonly DocumentOutlineItem[] {
@@ -59,6 +57,7 @@ function collectLeaves(
   );
 }
 
+/** Returns every ancestor id for an outline entry so its chapter stays active. */
 function findPathToId(
   items: readonly DocumentOutlineItem[],
   id: string,
@@ -115,12 +114,13 @@ export function DocumentOutline({
 
   const activePath = activeId ? (findPathToId(items, activeId) ?? []) : [];
 
+  /** Recursively renders the chapter and section links for this document. */
   function renderList(entries: readonly DocumentOutlineItem[], depth: number) {
     return (
       <ul
         className={cn(
           "m-0 list-none space-y-1 p-0",
-          depth === 0 ? "border-l border-rule" : "ml-3 mt-1 border-l border-rule",
+          depth === 0 ? undefined : "ml-3 mt-1",
         )}
       >
         {entries.map((item) => {
@@ -131,27 +131,28 @@ export function DocumentOutline({
               <a
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "-ml-px flex items-center gap-2 border-l-2 pr-2 transition-colors",
+                  "flex items-center pr-2 transition-colors",
                   depth === 0 ? "py-1.5 pl-3 text-sm" : "py-1 pl-3 text-xs",
                   isActive
-                    ? "border-accent font-medium text-ink"
+                    ? "font-medium text-primary"
                     : isOnActivePath
-                      ? "border-accent/40 text-ink-3"
-                      : "border-transparent text-ink-4 hover:border-rule hover:text-ink",
+                      ? "text-primary"
+                      : "text-foreground-muted hover:text-foreground",
                 )}
                 href={`#${item.id}`}
                 onClick={onNavigate ? () => onNavigate(item.id) : undefined}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    dotClassByTone[item.tone ?? "default"],
-                  )}
-                />
+                {item.icon ? (
+                  <Icon
+                    className="mr-2 shrink-0"
+                    name={item.icon}
+                    provider="lucide"
+                    size={14}
+                  />
+                ) : null}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.count != null && item.count > 0 ? (
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-ink-5">
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-foreground-muted">
                     {item.count}
                   </span>
                 ) : null}
@@ -168,7 +169,7 @@ export function DocumentOutline({
 
   return (
     <nav aria-label={title} className={cn("min-w-0", className)}>
-      <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-widest text-ink-5">
+      <p className="m-0 mb-3 text-xs font-semibold text-foreground-muted">
         {title}
       </p>
       {renderList(items, 0)}

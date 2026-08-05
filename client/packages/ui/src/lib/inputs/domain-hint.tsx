@@ -11,10 +11,10 @@ export function CompanyDomainHint({ className }: CompanyDomainHintProps) {
       <Icon
         name="InfoIcon"
         size={14}
-        className="text-muted-foreground shrink-0 mt-0.5"
+        className="text-foreground-muted shrink-0 mt-0.5"
         aria-hidden="true"
       />
-      <p className="text-xs text-muted-foreground italic">
+      <p className="text-xs text-foreground-muted italic">
         Used to identify your organization and help verify employee emails (e.g.
         www.techstudiohr.com).
       </p>

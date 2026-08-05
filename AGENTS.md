@@ -106,9 +106,50 @@ peer who already knows the stack.
    component does, update its comment in the same change — a wrong comment
    actively misleads a learner more than no comment at all.
 
+
+### Major request lifecycles are guided modal journeys (NON-NEGOTIABLE)
+
+A **major request lifecycle** is any action that leaves the application,
+creates an obligation for someone outside the team, or cannot be silently
+undone — sending for client approval, dispatching a governance request,
+issuing a vendor RFP, publishing to a portal.
+
+These must never be a bare inline form. They run as a guided modal journey
+that carries the planner from intent to a terminal state, and the flow must
+be complete: every step either advances, offers the missing prerequisite, or
+explains why it stopped. The canonical implementation is
+`share-for-review-flow.tsx`.
+
+1. **The trigger names the outcome**, not the mechanism — "Share with client
+   for review", never "Add client" or "Submit".
+2. **Prerequisites are offered, not enforced by a dead end.** If the action
+   needs data that does not exist yet (no client contacts), the step says so
+   in plain language and offers the action that creates it. A disabled button
+   with no explanation is a defect.
+3. **Detours return to their origin.** Creating the missing prerequisite
+   re-enters the journey at the step that needed it, with the new record
+   already selected. The planner never loses their place.
+4. **Confirm before dispatch**, naming exactly who or what is affected.
+5. **Terminal success is a modal the user dismisses**, not a toast. A toast is
+   correct for incidental outcomes; the end of a lifecycle action must be
+   acknowledged, and it is where the next step is explained.
+6. **Failure keeps the planner on the failing step** with a toast explaining
+   why, so the journey can be retried without rebuilding earlier input.
+
+Model the steps as one explicit state (a `Step` union), never a set of
+independent booleans — the flow must only ever be in one valid state.
+
 ---
 
 ## Component Architecture (NON-NEGOTIABLE)
+
+### Application button standard (LAW)
+
+- All application buttons must use `MainButton` imported from
+  `@eventorch/ui/lib/button/index`.
+- Never import or render the primitive/root `Button` component or a `<Button>`
+  element in application code. `MainButton` is the required button API for all
+  supported button configuration and behavior.
 
 1. **All components must be reusable.** Never create a component that is hardcoded or tightly coupled to a single view. Every component must accept props and be generalisable.
 
@@ -116,7 +157,41 @@ peer who already knows the stack.
 
 3. **Domain-specific composition only in feature modules.** Feature views may own components that wire domain data to `@eventorch/ui` primitives. They may not reinvent base UI from scratch.
 
-4. **Flag violations.** If any existing view breaks rules 1–3, flag it to the user before proceeding with unrelated work.
+4. **Never duplicate markup across call sites — extract a global component
+   (LAW).** If a piece of UI is needed in more than one location, it MUST be a
+   single component in `packages/ui/src/components` that every site imports.
+   Copy-pasting the same class string or JSX block into a second view is a
+   violation, even when the copies are identical and even when it is only two
+   sites. The moment a pattern needs to exist twice, stop and extract it —
+   before writing the second copy, not after.
+
+   This is not a style preference. Duplicated markup means a single visual
+   change has to be found and repeated in every copy, and the copies silently
+   drift apart (different tones, different padding, different tint alpha)
+   until there is no single source of truth left. The owner must be able to
+   change one file, not hunt through 5 or 50.
+
+   Applies to primitives too: reaching for a raw `<div>` with tone/spacing
+   classes, or re-styling a shadcn primitive inline at each site, is the same
+   violation as copy-pasting a component.
+
+5. **Known global components — use these, do not re-implement:**
+   - `InlineNotice` (`@eventorch/ui/components/inline-notice`) — the standard
+     inline status notice: left accent bar over a tinted background, with
+     `tone` of `ok` / `warn` / `risk` / `info` / `neutral`. Use for status
+     shown in place within a page or panel (confirmed, changes requested,
+     awaiting review, source trail). Never hand-roll
+     `border-l-2 border-<tone> bg-<tone>-tint/40 px-4 py-3`.
+   - `Empty` (`@eventorch/ui/components/empty`) — every "nothing here yet"
+     state. Never hand-roll a centred icon + heading + description block.
+   - `Alert` (`@eventorch/ui/components/alert`) — boxed, rounded,
+     fully-bordered message (default/destructive only). Not the same thing as
+     `InlineNotice`; do not substitute one for the other.
+   - `MainButton` (`@eventorch/ui/lib/button/index`) — see the button standard
+     above.
+
+6. **Flag violations.** If any existing view breaks rules 1–5, flag it to the
+   user before proceeding with unrelated work.
 
 ---
 
@@ -125,6 +200,58 @@ peer who already knows the stack.
 - Never use raw style values. Route all style values through the established CSS variables / design tokens and token-backed Tailwind utilities.
 - When using Tailwind, never use arbitrary direct values in `px`, `rem`, `em`, or other units (for example, `text-[10px]` or `text-[10rem]`). Always use the established token-backed utilities such as `text-xs` or `text-sm`, unless the user explicitly states otherwise.
 - If an inspected or edited file violates this Tailwind rule, correct the violation immediately as part of the current work. The user has granted standing permission for these corrections; do not leave or reproduce arbitrary direct values.
+
+### Class name composition — always `cn()` (NON-NEGOTIABLE)
+
+Every `className` on the frontend must be composed with the shared `cn()`
+utility from `@eventorch/ui/lib/utils` (`twMerge(clsx(...))`). This is the
+single approved way to build a class string.
+
+```ts
+import { cn } from '@eventorch/ui/lib/utils'
+```
+
+1. **Never build a `className` with a template literal or string
+   concatenation.** Any `` className={`...${cond ? 'a' : 'b'}...`} `` is a
+   violation, no matter how short. Pass the parts to `cn()` instead and let
+   it handle joining, falsy values, and conflict resolution:
+
+   ```tsx
+   // WRONG — template literal with embedded ternaries
+   className={`absolute top-0 ${!editable ? 'right-10' : 'right-0'} ${
+     confirmed ? 'text-ok' : 'text-accent'
+   }`}
+
+   // RIGHT — cn() with conditional arguments
+   className={cn(
+     'absolute top-0',
+     editable ? 'right-0' : 'right-10',
+     confirmed ? 'text-ok' : 'text-accent',
+   )}
+   ```
+
+2. **Use `cn()`'s own conditional forms** rather than inlining logic into a
+   string: `cn('base', isActive && 'bg-accent', { 'opacity-50': disabled })`.
+   A bare falsy argument is dropped, so `&&` needs no `: ''` fallback and no
+   stray double spaces are produced.
+
+3. **Why this is mandatory, not stylistic.** `cn()` is `twMerge(clsx(...))`.
+   `twMerge` resolves *conflicting* Tailwind utilities by last-wins, so a
+   caller's `className` prop can actually override a component's internal
+   defaults (`px-4` beating a built-in `px-2`). String concatenation keeps
+   both classes in the list and lets CSS source order decide — which is why
+   an overriding class silently fails to apply. Any component that accepts a
+   `className` prop and merges it by interpolation is carrying this bug.
+
+4. **Components that take a `className` prop must merge it through `cn()`**,
+   with the incoming prop passed last so callers can override:
+   `cn('base classes here', className)`.
+
+5. **Correct violations in any file you touch.** If a file you inspect or
+   edit builds a `className` by interpolation, convert it to `cn()` as part
+   of the current work before leaving that file — the same standing
+   permission as the arbitrary-value rule above. Do not leave or reproduce
+   template-literal class names.
 
 ---
 
@@ -235,14 +362,30 @@ when more detail is needed.
    pre-existing violation encountered before continuing unrelated work —
    don't silently fix-and-move-on, and don't silently leave it either.
 
-4. **Verify locally before every commit — no exceptions:**
+4. **Do not write new tests immediately after implementation.** Implement
+   the change first. Instead of writing the tests that change would need,
+   log each one in `.ai/state/awaiting-tests.md` — file/component, the
+   behavior it should cover, and why it matters — and leave it unwritten.
+   Wait for the repository owner to manually confirm the implementation
+   works, then wait for them to review `.ai/state/awaiting-tests.md` and
+   explicitly tell you which entries to write before authoring any test
+   code. This is a deliberate change from writing tests alongside
+   implementation: it lets the owner track and choose tests deliberately
+   instead of paying to generate tests that may be redundant or thrown
+   away. It applies only to net-new tests — never skip, weaken, or delete
+   an existing test that already covers code you touched, and existing
+   tests must still pass (see step 5).
+
+5. **Verify locally before every commit — no exceptions:**
    - Backend: `./gradlew check`
    - Frontend: `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
    - CI (`.github/workflows/ci.yml`) runs the same checks on push/PR to
      `main`; local verification must catch failures first. A red CI run
      should be the exception, not routine.
+   - This runs the *existing* test suite, which must stay green. It does
+     not require adding new tests for new behavior — those follow step 4.
 
-5. **Commit in logical, reviewable units.** One logical change per commit.
+6. **Commit in logical, reviewable units.** One logical change per commit.
    Format: `type(scope): imperative summary`, blank line, body explaining
    *why* (the diff already shows *what*). Split multi-part work into the
    sequence of commits a reviewer could approve independently — see
@@ -250,17 +393,29 @@ when more detail is needed.
    one commit, and never commit files you didn't intentionally change as
    part of the current task (check `git status`/`git diff` before staging).
 
-6. **Open the PR with this structure**: Problem → Context → Solution →
+7. **Never push or open a PR without asking first, every time.** `git push`
+   and `gh pr create` (or any equivalent) require an explicit go-ahead from
+   the repository owner in that specific turn — a prior approval, an
+   unrelated "continue," or having done it earlier in the session does not
+   carry forward. Ask, wait, then act.
+
+8. **The repository owner is the sole author.** They are not a collaborator
+   being credited alongside an assistant — commits and PRs must show only
+   them. Never add `Co-Authored-By` trailers, "Generated with Claude Code"
+   footers, or any other assistant byline to commit messages or PR
+   descriptions in this repository.
+
+9. **Open the PR with this structure**: Problem → Context → Solution →
    Technical approach → Testing → Screenshots → Future improvements.
    Explicitly state what's out of scope.
 
-7. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
+10. **Update state after each meaningful chunk.** `.ai/state/current-feature.md`
    and `.ai/state/last-output.md` must reflect reality so the next session
    (human or agent) doesn't have to re-derive context. If a decision
    supersedes something in `.ai/memory/decisions.md`, record the
    supersession — don't leave both as live, conflicting guidance.
 
-8. **Keep `docs/engineering/` honest.** It is committed, linkable
+11. **Keep `docs/engineering/` honest.** It is committed, linkable
    documentation, not a one-time audit snapshot. Treat a stale claim in it
    (e.g. describing a since-fixed issue as still open) the same as a failing
    test — correct it when encountered.

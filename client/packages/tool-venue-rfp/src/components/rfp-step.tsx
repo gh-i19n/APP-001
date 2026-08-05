@@ -36,8 +36,8 @@ export function RfpStep() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-ink">RFP document</p>
-          <p className="text-xs text-ink-4 mt-0.5">
+          <p className="text-sm font-medium text-foreground">RFP document</p>
+          <p className="text-xs text-foreground-muted mt-0.5">
             Auto-generated from your requirements. Edit freely before sending to
             venues.
           </p>
@@ -64,7 +64,7 @@ export function RfpStep() {
           >
             {copied ? (
               <>
-                <Icon name="Check" size={12} className="mr-1 text-ok" />
+                <Icon name="Check" size={12} className="mr-1 text-success" />
                 Copied
               </>
             ) : (
@@ -85,7 +85,7 @@ export function RfpStep() {
         placeholder="Your RFP document will appear here after saving requirements…"
       />
 
-      <div className="flex items-center gap-2 p-3 rounded-md bg-paper border border-rule text-xs text-ink-4">
+      <div className="flex items-center gap-2 p-3 rounded-md bg-surface border border-border text-xs text-foreground-muted">
         <Icon name="Info" size={12} className="flex-shrink-0" />
         Paste or email this document to each venue in your candidates list, then
         record their proposals in the next step.

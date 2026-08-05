@@ -41,6 +41,7 @@ public record PlanningIssueResponse(
 ) {
     public static PlanningIssueResponse from(PlanningIssue issue) {
         boolean isOpen = issue.getStatus() == PlanningIssue.PlanningIssueStatus.OPEN
+            || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ANSWERED
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.REOPENED
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ESCALATED;
         boolean overdue = issue.getDueDate() != null

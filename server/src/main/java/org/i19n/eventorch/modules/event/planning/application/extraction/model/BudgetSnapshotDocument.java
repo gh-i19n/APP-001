@@ -35,7 +35,6 @@ public record BudgetSnapshotDocument(
             String label,
             String category,
             EventCapability capabilityType,
-            UUID workstreamId,
             BigDecimal allocatedAmount,
             int sortOrder) {
     }
@@ -57,7 +56,7 @@ public record BudgetSnapshotDocument(
             lines.stream()
                 .map(line -> new SnapshotLine(
                     line.getLabel(), line.getCategory(), line.getCapabilityType(),
-                    line.getWorkstreamId(), line.getAllocatedAmount(), line.getSortOrder()))
+                    line.getAllocatedAmount(), line.getSortOrder()))
                 .toList(),
             Instant.now());
     }

@@ -1,8 +1,10 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { Input } from "@eventorch/ui/components/input";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Select,
   SelectTrigger,
@@ -44,11 +46,11 @@ const PRIORITY_OPTIONS = [
 ] as const;
 
 const PRIORITY_TONE: Record<number, string> = {
-  1: "bg-accent-tint text-accent-ink",
-  2: "bg-accent-tint/70 text-accent-ink",
-  3: "bg-rule text-ink-4",
-  4: "bg-rule text-ink-5",
-  5: "bg-rule/50 text-ink-5",
+  1: "text-primary",
+  2: "text-primary",
+  3: "text-foreground-muted",
+  4: "text-foreground-muted",
+  5: "text-foreground-muted",
 };
 
 interface DraftRow {
@@ -59,6 +61,11 @@ interface DraftRow {
   priority: number;
 }
 
+/**
+ * Presents measurable Concept objectives and switches to an editable working
+ * form only for authorized planners. These objectives are the success test for
+ * the Big Idea rather than a separate planning artifact.
+ */
 export function ObjectivesEditor({
   planId,
   eventId,
@@ -151,28 +158,21 @@ export function ObjectivesEditor({
   }
 
   const hasItems = items.length > 0;
+  const hasPersistedObjectives = (objectives?.length ?? 0) > 0;
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-3">
-        <span className="text-xs font-mono tracking-widest uppercase text-ink-4">
-          Objectives
-        </span>
-        {readOnly ? null : !editing ? (
-          <Button
-            className="text-xs ml-auto"
-            onClick={startEditing}
-            size="sm"
-            type="button"
-            variant="ghost"
-          >
-            <Icon name="Edit" size={12} />
-            Edit
-          </Button>
-        ) : (
+      {editing || hasPersistedObjectives ? (
+        <div className={cn("mb-3 flex items-center gap-2")}>
+        {hasPersistedObjectives ? (
+          <span className={cn("text-sm font-medium text-foreground-muted")}>
+            Current objectives
+          </span>
+        ) : null}
+        {readOnly ? null : editing ? (
           <>
-            <Button
-              className="text-xs ml-auto"
+            <MainButton
+              className={cn("ml-auto text-xs")}
               onClick={addRow}
               size="sm"
               type="button"
@@ -180,62 +180,74 @@ export function ObjectivesEditor({
             >
               <Icon name="Plus" size={12} />
               Add
-            </Button>
-            <Button
-              className="text-xs font-medium text-accent hover:text-accent-ink"
-              disabled={saveMutation.isPending}
+            </MainButton>
+            <MainButton
+              className={cn("text-xs font-medium text-primary hover:text-primary")}
+              isDisabled={saveMutation.isPending}
               onClick={handleSave}
               size="sm"
               type="button"
               variant="ghost"
             >
               {saveMutation.isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
-              className="text-xs"
+            </MainButton>
+            <MainButton
+              className={cn("text-xs")}
               onClick={cancelEditing}
               size="sm"
               type="button"
               variant="ghost"
             >
               Cancel
-            </Button>
+            </MainButton>
           </>
-        )}
-      </div>
+        ) : hasItems ? (
+          <MainButton
+            className={cn("ml-auto text-xs")}
+            onClick={startEditing}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            <Icon name="Pencil" size={12} />
+            Edit
+          </MainButton>
+        ) : null}
+        </div>
+      ) : null}
 
       {!hasItems && !editing ? (
-        <div className="py-6 text-center text-sm text-ink-4">
+        <div className={cn("py-6 text-center text-sm text-foreground-muted")}>
           No objectives yet — these come from the confirmed Brief
           Understanding.
           {!readOnly ? (
-            <div className="mt-3">
-              <Button
+            <div className={cn("mt-3")}>
+              <MainButton
                 onClick={startEditing}
                 size="sm"
                 type="button"
-                variant="outline"
+                variant="primary"
               >
                 Add an objective manually
-              </Button>
+              </MainButton>
             </div>
           ) : null}
         </div>
       ) : (
-        <ol className="grid border-t border-b border-rule m-0 p-0">
+        <ol className={cn("m-0 grid divide-y divide-border p-0")}>
           {items.map((obj: DraftRow, index: number) => (
             <li
-              className="flex items-baseline gap-4 border-t border-rule py-4 first:border-t-0"
+              className={cn("grid gap-3 py-4 sm:grid-cols-12")}
               key={index}
             >
-              <span className="w-14 shrink-0 font-mono text-xs tracking-wider text-ink-5">
+              <span className={cn("font-mono text-xs tracking-wider text-foreground-muted sm:col-span-1")}>
                 {(index + 1).toString().padStart(2, "0")}
               </span>
               {editing ? (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
+                <div className={cn("flex min-w-0 flex-col gap-2 sm:col-span-11")}>
+                  <div className={cn("flex items-center gap-2")}>
                     <Input
-                      className="flex-1 h-10 min-w-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-ink-5 shadow-none"
+                      className={cn("flex-1 h-10 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted shadow-none")}
                       onChange={(e) => updateRow(index, "text", e.target.value)}
                       placeholder="Objective text"
                       value={obj.text}
@@ -250,7 +262,7 @@ export function ObjectivesEditor({
                       }
                       value={obj.metric || undefined}
                     >
-                      <SelectTrigger className="w-40 h-10 rounded-md border border-rule bg-paper-2 px-2 text-xs text-ink shadow-none">
+                      <SelectTrigger className={cn("w-40 h-10 rounded-md border border-border bg-surface-subtle px-2 text-xs text-foreground shadow-none")}>
                         <SelectValue placeholder="No metric" />
                       </SelectTrigger>
                       <SelectContent>
@@ -267,7 +279,7 @@ export function ObjectivesEditor({
                       }
                       value={String(obj.priority)}
                     >
-                      <SelectTrigger className="w-20 h-10 rounded-md border border-rule bg-paper-2 px-2 text-xs text-ink shadow-none">
+                      <SelectTrigger className={cn("w-20 h-10 rounded-md border border-border bg-surface-subtle px-2 text-xs text-foreground shadow-none")}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -278,19 +290,19 @@ export function ObjectivesEditor({
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button
-                      className="shrink-0"
+                    <MainButton
+                      className={cn("shrink-0")}
                       onClick={() => removeRow(index)}
                       size="icon"
                       type="button"
                       variant="ghost"
                     >
                       <Icon name="CloseCircle" size={14} />
-                    </Button>
+                    </MainButton>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className={cn("flex items-center gap-2")}>
                     <Input
-                      className="flex-1 h-9 min-w-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs text-ink placeholder:text-ink-5 shadow-none"
+                      className={cn("flex-1 h-9 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-foreground-muted shadow-none")}
                       onChange={(e) =>
                         updateRow(index, "target", e.target.value)
                       }
@@ -298,7 +310,7 @@ export function ObjectivesEditor({
                       value={obj.target}
                     />
                     <Input
-                      className="flex-1 h-9 min-w-0 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs text-ink placeholder:text-ink-5 shadow-none"
+                      className={cn("flex-1 h-9 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-foreground-muted shadow-none")}
                       onChange={(e) =>
                         updateRow(index, "measurementMethod", e.target.value)
                       }
@@ -308,24 +320,21 @@ export function ObjectivesEditor({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 min-w-0">
+                <div className={cn("min-w-0 sm:col-span-11")}>
                   <span
-                    className={`shrink-0 inline-flex items-center justify-center w-7 h-5 rounded-sm text-xs font-mono font-medium ${PRIORITY_TONE[obj.priority] ?? "bg-rule text-ink-5"}`}
+                    className={cn("text-xs font-semibold", PRIORITY_TONE[obj.priority] ?? "text-foreground-muted")}
                   >
-                    P{obj.priority}
+                    Priority {obj.priority}
                   </span>
-                  <span className="flex-1 text-sm leading-normal text-ink-2 min-w-0">
+                  <p className={cn("m-0 mt-1 font-medium text-sm leading-relaxed text-foreground")}>
                     {obj.text}
-                  </span>
-                  {obj.metric ? (
-                    <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-sm text-xs font-mono text-ink-4 bg-rule/60">
-                      {obj.metric}
-                    </span>
-                  ) : null}
-                  {obj.target ? (
-                    <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-sm text-xs font-mono text-accent-ink bg-accent-tint">
-                      {obj.target}
-                    </span>
+                  </p>
+                  {obj.metric || obj.target || obj.measurementMethod ? (
+                    <p className={cn("m-0 mt-1.5 text-xs leading-relaxed text-foreground-muted")}>
+                      {[obj.metric, obj.target, obj.measurementMethod]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   ) : null}
                 </div>
               )}

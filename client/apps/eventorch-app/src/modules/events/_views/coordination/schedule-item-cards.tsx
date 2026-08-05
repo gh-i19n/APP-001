@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
 
 export interface ScheduleCardItem {
   readonly id: string;
@@ -25,6 +25,11 @@ export function formatScheduleDateRange(start: Date, end: Date): string {
   return startLabel === endLabel ? startLabel : `${startLabel} - ${endLabel}`;
 }
 
+/**
+ * Renders one row of the Master Plan's read-only timeline: a schedule item's
+ * label, date range, critical-path flag, and rough completion percentage,
+ * with a link into its service detail page when an event is known.
+ */
 export function ScheduleItemCard({
   eventId,
   item,
@@ -33,39 +38,43 @@ export function ScheduleItemCard({
   readonly item: ScheduleCardItem;
 }) {
   return (
-    <Card className="border border-rule bg-eo-card py-4">
+    <Card className="border border-border-strong bg-surface py-4">
       <CardContent className="px-4">
         <div className="flex items-start gap-3">
-          <span className="mt-1 size-2 shrink-0 rounded-full bg-accent" />
+          <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">{item.label}</p>
-            <p className="mt-1 text-xs text-ink-5">
+            <p className="text-sm font-semibold text-foreground">{item.label}</p>
+            <p className="mt-1 text-xs text-foreground-muted">
               {formatScheduleDateRange(item.start, item.end)}
               {item.critical ? " · Critical path" : ""}
             </p>
-            <p className="mt-2 text-xs text-ink-4">
+            <p className="mt-2 text-xs text-foreground-muted">
               {Math.round(item.progress ?? 0)}% complete
             </p>
           </div>
         </div>
         {eventId ? (
-          <Button
-            asChild
-            className="mt-4 w-full border-rule text-accent"
+          <MainButton
+            className="mt-4 w-full border-border text-primary"
+            href={`/events/${eventId}/services/${item.id}`}
+            icon={<Icon name="ChevronRight" size={13} />}
+            isRightIconVisible
             size="sm"
             variant="outline"
           >
-            <Link href={`/events/${eventId}/services/${item.id}`}>
-              Open service
-              <Icon name="ChevronRight" size={13} />
-            </Link>
-          </Button>
+            Open service
+          </MainButton>
         ) : null}
       </CardContent>
     </Card>
   );
 }
 
+/**
+ * Explains why the timeline has nothing to show yet — either the event has
+ * no dates set, or dates exist but no service has timing recorded against
+ * them — and points the planner at the next screen that would fix it.
+ */
 export function ScheduleEmptyState({
   eventId,
   hasEventDates,
@@ -74,26 +83,25 @@ export function ScheduleEmptyState({
   readonly hasEventDates: boolean;
 }) {
   return (
-    <div className="flex min-h-80 flex-col items-center justify-center p-6 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-accent-tint text-accent">
-        <Icon name="Calendar" size={18} />
-      </span>
-      <h2 className="mt-3 font-serif text-lg font-semibold text-ink">
-        {hasEventDates
+    <EmptyState
+      className="min-h-80"
+      icon={<Icon name="Calendar" size={20} />}
+      title={
+        hasEventDates
           ? "Add service timing to build the timeline"
-          : "Set the event dates to build the timeline"}
-      </h2>
-      <p className="mt-1 max-w-md text-sm text-ink-4">
-        The master plan timeline is generated from event dates, service timing,
-        and dependencies.
-      </p>
-      {eventId ? (
-        <Button asChild className="mt-4" size="sm">
-          <Link href={`/events/${eventId}/coordination/services`}>
+          : "Set the event dates to build the timeline"
+      }
+      description="The master plan timeline is generated from event dates, service timing, and dependencies."
+      actions={
+        eventId ? (
+          <MainButton
+            href={`/events/${eventId}/coordination/services`}
+            size="sm"
+          >
             Review services
-          </Link>
-        </Button>
-      ) : null}
-    </div>
+          </MainButton>
+        ) : null
+      }
+    />
   );
 }

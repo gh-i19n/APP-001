@@ -161,7 +161,7 @@ public class OpenItemServiceConversionService {
         ServiceRequirement service = planGenerationService.createServiceRequirement(
                 planId,
                 request.serviceName().trim(),
-                request.workstreamId(),
+                request.capabilityType(),
                 request.priority() != null ? request.priority() : Priority.MEDIUM,
                 request.category(),
                 request.timing() != null ? request.timing() : ServiceTiming.PRE_EVENT,

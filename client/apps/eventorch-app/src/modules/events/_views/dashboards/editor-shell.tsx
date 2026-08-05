@@ -1,8 +1,5 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-
 export interface EditorShellProps {
   readonly label: string;
   readonly editing: boolean;
@@ -13,56 +10,62 @@ export interface EditorShellProps {
   readonly children: React.ReactNode;
 }
 
-export function EditorShell({
-  label,
-  editing,
-  isPending,
-  onEdit,
-  onSave,
-  onCancel,
-  children,
-}: EditorShellProps) {
+/**
+ * Places a section's edit controls beside its heading while keeping the
+ * editor form in the document flow directly below the section content.
+ */
+export function EditorShell({ children }: EditorShellProps) {
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="font-mono text-xs tracking-widest uppercase text-ink-4">
-          {label}
-        </span>
+    <div
+      className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm **:data-[slot=select-trigger]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
+      // data-section-editor-state={editing ? "editing" : "idle"}
+    >
+      {/* <div className="absolute right-0 top-0 flex items-center gap-1">
         {!editing ? (
-          <Button
-            className="ml-auto text-xs"
+          <MainButton
+            ariaLabel={`Edit ${label}`}
+            className="bg-surface-subtle text-foreground-muted hover:text-foreground"
             onClick={onEdit}
-            size="sm"
+            size="icon"
+            title={`Edit ${label}`}
             type="button"
             variant="ghost"
           >
-            <Icon name="Edit" size={12} />
-            Edit
-          </Button>
+            <Icon name="Pencil" provider="lucide" size={14} />
+          </MainButton>
         ) : (
           <>
-            <Button
-              className="ml-auto text-xs font-medium text-accent hover:text-accent-ink"
-              disabled={isPending}
+            <MainButton
+              ariaLabel={`Save ${label}`}
+              className="bg-surface-subtle text-primary hover:text-primary"
+              isDisabled={isPending}
               onClick={onSave}
-              size="sm"
+              size="icon"
+              title={`Save ${label}`}
               type="button"
               variant="ghost"
             >
-              {isPending ? "Saving…" : "Save"}
-            </Button>
-            <Button
-              className="text-xs"
+              <Icon
+                className={isPending ? "animate-spin" : undefined}
+                name={isPending ? "Loader2" : "Check"}
+                provider="lucide"
+                size={14}
+              />
+            </MainButton>
+            <MainButton
+              ariaLabel={`Cancel editing ${label}`}
+              className="bg-surface-subtle text-foreground-muted hover:text-foreground"
               onClick={onCancel}
-              size="sm"
+              size="icon"
+              title={`Cancel editing ${label}`}
               type="button"
               variant="ghost"
             >
-              Cancel
-            </Button>
+              <Icon name="X" provider="lucide" size={14} />
+            </MainButton>
           </>
         )}
-      </div>
+      </div> */}
       {children}
     </div>
   );

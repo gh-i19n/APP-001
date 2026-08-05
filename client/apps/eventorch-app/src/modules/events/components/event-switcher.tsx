@@ -16,9 +16,9 @@ import {
 } from "@eventorch/ui/components/sidebar";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEventList } from "../hooks/use-planner-event";
-import { getEventLifecyclePath } from "../lib/event-routing";
+import { mapPathToEvent } from "../lib/event-routing";
 import type { EventApiListItem, EventBlueprint } from "../types/orchestration";
 
 interface EventSwitcherProperties {
@@ -38,8 +38,14 @@ const formatEventDate = (event: EventApiListItem): string => {
   }).format(new Date(`${date}T00:00:00`));
 };
 
+/**
+ * Sidebar-menu event switcher. Selecting an event keeps the planner on the
+ * section they were already viewing (see mapPathToEvent) instead of routing
+ * them back to that event's overview page.
+ */
 export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
   const router = useRouter();
+  const pathname = usePathname();
   const { isMobile, state } = useSidebar();
   const { data } = useEventList({
     page: 0,
@@ -54,12 +60,12 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
     : `${blueprint.dateRange} · ${blueprint.totalServices} services`;
 
   const switchEvent = (event: EventApiListItem) => {
-    router.push(getEventLifecyclePath(event.id, event.status, event.slug));
+    router.push(mapPathToEvent(pathname, eventId, event.slug ?? event.id));
   };
 
   return (
     <SidebarMenu>
-      <SidebarMenuItem className={`flex justify-center`}>
+      <SidebarMenuItem className="flex justify-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
@@ -69,7 +75,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               )}
               size="lg"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-xl italic text-secondary-foreground">
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-subtle text-xl italic text-foreground">
                 e
               </span>
               <span
@@ -98,7 +104,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
             side={isMobile ? "bottom" : "right"}
             sideOffset={12}
           >
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
+            <DropdownMenuLabel className="text-xs text-foreground-muted">
               Events
             </DropdownMenuLabel>
             {events.map((event) => {
@@ -120,7 +126,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                     <p className="truncate text-sm font-medium">
                       {event.name ?? "Untitled event"}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-foreground-muted">
                       {formatEventDate(event)} · {event.status ?? "Planning"}
                     </p>
                   </div>
@@ -135,7 +141,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               <div className="grid size-7 place-items-center rounded-md border bg-transparent">
                 <Icon name="Calendar" size={15} />
               </div>
-              <span className="font-medium text-muted-foreground">
+              <span className="font-medium text-foreground-muted">
                 View all events
               </span>
             </DropdownMenuItem>

@@ -39,9 +39,6 @@ public class BudgetLine extends BaseEntity {
     @Column(name = "capability_type", length = 60)
     private EventCapability capabilityType;
 
-    @Column(name = "workstream_id")
-    private UUID workstreamId;
-
     @Column(name = "allocated_amount", nullable = false, precision = 20, scale = 2)
     private BigDecimal allocatedAmount = BigDecimal.ZERO;
 

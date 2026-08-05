@@ -84,9 +84,10 @@ export type TeamMemberLayer = "GOVERNANCE" | "PLANNING" | "DELIVERY";
 
 export type EventRole =
   | "LEAD_PLANNER"
-  | "WORKSTREAM_LEAD"
-  | "SERVICE_OWNER"
-  | "COLLABORATOR";
+  | "DELIVERY_LEAD"
+  | "COLLABORATOR"
+  | "REVIEWER"
+  | "OBSERVER";
 
 export interface TeamMemberRef {
   readonly id: string;
@@ -132,7 +133,6 @@ export type ServiceTiming = "PRE_EVENT" | "EVENT_DAY" | "HYBRID" | "POST_EVENT";
 
 export type DependencyNodeType =
   | "SERVICE"
-  | "WORKSTREAM"
   | "PROGRAMME_ITEM"
   | "DELIVERABLE"
   | "MILESTONE"
@@ -274,16 +274,6 @@ export interface ServiceLifecycleDef {
   readonly allowedNextStatuses: readonly string[];
 }
 
-export interface GeneratedWorkstreamDef {
-  readonly id: string | null;
-  readonly name: string;
-  readonly description: string | null;
-  readonly ownerRole: string | null;
-  readonly priority: string;
-  readonly serviceIds: readonly string[];
-  readonly tasks: readonly string[];
-}
-
 export interface GeneratedServiceDef {
   readonly id: string | null;
   readonly serviceName: string;
@@ -310,7 +300,7 @@ export interface GeneratedServiceDef {
   readonly coordinationRules: readonly ServiceCoordinationRuleDef[];
   readonly readiness: ServiceReadinessDef | null;
   readonly lifecycle: ServiceLifecycleDef | null;
-  readonly workstreamId: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly dependencies: readonly string[];
   readonly riskIfMissing: string | null;
   readonly suggestedOwnerRole: string | null;
@@ -401,7 +391,9 @@ export type CoordinationProposalState =
   | "NONE"
   | "READY"
   | "COMMITTED"
-  | "STALE";
+  | "STALE"
+  /** Lanes match the Concept, but the budget they were generated from moved. */
+  | "BUDGET_CHANGED";
 
 export interface CoordinationProposalStatusResponse {
   readonly state: CoordinationProposalState;
@@ -413,6 +405,14 @@ export interface CoordinationProposalStatusResponse {
   readonly proposedAt: string | null;
   readonly committedAt: string | null;
   readonly catalogVersion: string | null;
+  /** Whether the plan has any generated service yet — drives the Coordination entry prompt. */
+  readonly servicesGenerated: boolean;
+  /**
+   * Whether a budget line changed after the plan was generated from it.
+   * Generation reads the budget to decide which services exist, so this means
+   * the committed plan was built from figures that no longer hold.
+   */
+  readonly budgetChangedSinceGeneration: boolean;
   readonly message: string;
 }
 
@@ -424,36 +424,44 @@ export interface PlannerAssumptionItem {
   readonly needsReview: boolean;
 }
 
+/**
+ * The seven headings an event's money and work are accountable under.
+ *
+ * A capability is the single grouping the budget and Coordination both agree
+ * on. Beneath it sit two independent kinds of work — external services bought
+ * from a provider, and internal tasks the event team does itself. They are
+ * siblings, never nested.
+ */
 export type EventCapability =
-  | "EVENT_DEFINITION"
   | "PROGRAMME_AND_EXPERIENCE"
   | "VENUE_AND_PRODUCTION"
   | "GUEST_MANAGEMENT"
   | "HOSPITALITY_AND_TRAVEL"
   | "MARKETING_AND_COMMS"
-  | "COMMERCIAL_AND_PROCUREMENT"
   | "RISK_AND_COMPLIANCE"
   | "TEAM_AND_DELIVERY";
 
-export interface WorkstreamItem {
-  readonly id: string;
-  readonly planId: string;
-  readonly name: string;
-  readonly workstreamCode: string | null;
-  readonly description: string | null;
-  readonly ownerRole: string | null;
-  readonly capabilityType: EventCapability | null;
-  readonly priority: string;
-  readonly leadTeamMemberId?: string | null;
-}
+/** Every capability, in the order the Master Plan and Budget pages render them. */
+export const EVENT_CAPABILITIES: readonly EventCapability[] = [
+  "PROGRAMME_AND_EXPERIENCE",
+  "VENUE_AND_PRODUCTION",
+  "GUEST_MANAGEMENT",
+  "HOSPITALITY_AND_TRAVEL",
+  "MARKETING_AND_COMMS",
+  "RISK_AND_COMPLIANCE",
+  "TEAM_AND_DELIVERY",
+] as const;
 
-export interface CreateWorkstreamInput {
-  readonly name: string;
-  readonly description?: string | null;
-  readonly ownerRole?: string | null;
-  readonly priority?: string | null;
-  readonly leadTeamMemberId?: string | null;
-}
+/** Planner-facing label for a capability. */
+export const CAPABILITY_LABELS: Record<EventCapability, string> = {
+  PROGRAMME_AND_EXPERIENCE: "Programme & Experience",
+  VENUE_AND_PRODUCTION: "Venue & Production",
+  GUEST_MANAGEMENT: "Guest Management",
+  HOSPITALITY_AND_TRAVEL: "Hospitality & Travel",
+  MARKETING_AND_COMMS: "Marketing & Comms",
+  RISK_AND_COMPLIANCE: "Risk & Compliance",
+  TEAM_AND_DELIVERY: "Team & Delivery",
+};
 
 export interface ServiceRequirementItem {
   readonly id: string;
@@ -644,7 +652,6 @@ export interface PlanningPlanGeneration {
     readonly assumption: string;
     readonly basis: string | null;
   }[];
-  readonly workstreams: readonly GeneratedWorkstreamDef[];
   readonly services: readonly GeneratedServiceDef[];
   readonly requiredServices: readonly GeneratedServiceDef[];
   readonly budgetStructure: BudgetStructureDef | null;
@@ -675,7 +682,7 @@ export interface PlanningDashboardSnapshot {
     readonly groups: readonly PlanningReadinessGroup[];
   };
   readonly definitionOfDone: PlanningDefinitionOfDone;
-  readonly workstreams: readonly PlanningWorkstreamNode[];
+  readonly capabilities: readonly PlanningCapabilityNode[];
   readonly serviceGraph: PlanningServiceGraph;
   readonly dependencyGraph: PlanningDependencyGraph;
   readonly riskGraph: PlanningRiskGraph;
@@ -788,7 +795,7 @@ export interface ConvertOpenItemToServiceInput {
   readonly mode: OpenItemServiceConversionMode;
   readonly targetServiceId?: string | null;
   readonly serviceName?: string | null;
-  readonly workstreamId?: string | null;
+  readonly capabilityType?: EventCapability | null;
   readonly priority?: string | null;
   readonly category?: string | null;
   readonly timing?: string | null;
@@ -936,24 +943,28 @@ export interface ObjectivesDraftDto {
   readonly generatedAt: string;
 }
 
-export interface PlanningWorkstreamNode {
-  readonly id: string;
-  readonly code: string | null;
+/**
+ * One capability section of the Master Plan: the heading, and the two
+ * independent kinds of work filed under it.
+ *
+ * `serviceIds` and `tasks` are separate lists, never nested — a service is
+ * bought from a provider and carries a budget line, a task is done by the event
+ * team and carries no money. A capability with tasks and no services is a normal
+ * state (Team & Delivery is exactly that), not an empty section.
+ */
+export interface PlanningCapabilityNode {
+  readonly capability: EventCapability;
   readonly name: string;
   readonly description: string | null;
-  readonly ownerRole: string | null;
-  readonly capabilityType: EventCapability | null;
-  readonly priority: string;
   readonly serviceIds: readonly string[];
   readonly progressPercent: number | null;
   readonly linkedRiskIds: readonly string[];
   readonly maxRiskImpact: string | null;
-  readonly lead: TeamMemberRef | null;
-  readonly responsibilities?: readonly PlanningResponsibilityItem[];
+  readonly tasks: readonly PlanningTaskItem[];
 }
 
-/** Internal accountability beneath a workstream, distinct from a vendor service. */
-export interface PlanningResponsibilityItem {
+/** Internal work the event team owns, distinct from a purchased service. */
+export interface PlanningTaskItem {
   readonly id: string;
   readonly title: string;
   readonly description: string | null;
@@ -965,8 +976,8 @@ export interface PlanningResponsibilityItem {
   readonly version: number;
 }
 
-/** Planner input for adding internal accountability beneath a workstream. */
-export interface CreateWorkstreamResponsibilityInput {
+/** Planner input for adding internal work under a capability. */
+export interface CreateCapabilityTaskInput {
   readonly title: string;
   readonly description?: string | null;
   readonly suggestedOwnerRole?: string | null;
@@ -974,8 +985,8 @@ export interface CreateWorkstreamResponsibilityInput {
   readonly assignedTeamMemberId?: string | null;
 }
 
-/** Planner input for editing, assigning, or completing a responsibility. */
-export interface UpdateWorkstreamResponsibilityInput {
+/** Planner input for editing, assigning, or completing a task. */
+export interface UpdateCapabilityTaskInput {
   readonly expectedVersion: number;
   readonly title?: string;
   readonly description?: string | null;
@@ -1000,7 +1011,7 @@ export interface PlanningServiceNode {
   readonly priority: string;
   readonly requiredPhase: PhaseScope;
   readonly timing: ServiceTiming;
-  readonly workstreamId: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly description: string | null;
   readonly dependencies: readonly string[];
   readonly source: ServiceSourceDef | null;
@@ -1175,7 +1186,7 @@ export interface EventBigIdea {
   readonly aiMetadata: EventBigIdeaAiMetadata | null;
 }
 
-export interface WorkstreamCatalogEntry {
+export interface CapabilityCatalogServiceEntry {
   readonly slug: string;
   readonly name: string;
   readonly category: string;
@@ -1186,24 +1197,16 @@ export interface WorkstreamCatalogEntry {
   readonly custom: boolean;
 }
 
-export interface WorkstreamCatalogResult {
-  readonly services: readonly WorkstreamCatalogEntry[];
-}
-
-export interface CatalogWorkstreamEntry {
-  readonly slug: string;
+/** One capability's catalog: the services it offers and their current state. */
+export interface CapabilityCatalogResult {
+  readonly capability: EventCapability;
   readonly name: string;
   readonly description: string | null;
-  readonly ownerRole: string | null;
-  readonly priority: string;
-  readonly responsibilities: number;
-  readonly services: number;
-  readonly activeServices: number;
-  readonly active: boolean;
+  readonly services: readonly CapabilityCatalogServiceEntry[];
 }
 
-export interface WorkstreamCatalogListResult {
-  readonly workstreams: readonly CatalogWorkstreamEntry[];
+export interface CapabilityCatalogListResult {
+  readonly capabilities: readonly CapabilityCatalogResult[];
 }
 
 export interface BriefIngestionResponse {

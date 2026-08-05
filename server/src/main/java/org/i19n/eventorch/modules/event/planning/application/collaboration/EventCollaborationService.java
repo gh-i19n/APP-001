@@ -43,7 +43,7 @@ public class EventCollaborationService {
     public static final String AD_HOC = "AD_HOC";
 
     private static final Set<String> WORK_ITEM_STATUSES =
-        Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE");
+        Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED");
     private static final Set<String> WORK_ITEM_PRIORITIES =
         Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
     private static final Set<String> WORK_ITEM_STAGES =
@@ -74,7 +74,7 @@ public class EventCollaborationService {
                 AD_HOC,
                 userId
             )
-        );
+        ).stream().filter(item -> !"CANCELLED".equals(item.getStatus())).toList();
     }
 
     /**
@@ -94,7 +94,25 @@ public class EventCollaborationService {
                 AD_HOC,
                 userId
             )
-        );
+        ).stream().filter(item -> !"CANCELLED".equals(item.getStatus())).toList();
+    }
+
+    /** Finds work items belonging directly to a package or other parent record. */
+    @Transactional(readOnly = true)
+    public List<WorkItem> findWorkItemsByParent(
+        UUID organizationId,
+        UUID eventId,
+        String parentContextType,
+        UUID parentContextId
+    ) {
+        return workItemPort.findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
+            organizationId, eventId, parentContextType, parentContextId);
+    }
+
+    /** Saves a lifecycle update while keeping persistence behind the collaboration boundary. */
+    @Transactional
+    public WorkItem saveWorkItem(WorkItem workItem) {
+        return workItemPort.saveWorkItem(workItem);
     }
 
     private List<WorkItem> mergeAssignedAndReported(
@@ -483,6 +501,7 @@ public class EventCollaborationService {
         workItem.setContextId(projection.contextId());
         workItem.setParentContextType(projection.parentContextType());
         workItem.setParentContextId(projection.parentContextId());
+        workItem.setParentContextKey(projection.parentContextKey());
         workItem.setItemType(projection.itemType());
         workItem.setSourceType(projection.sourceType());
         workItem.setSuggestedOwnerRole(projection.suggestedOwnerRole());
@@ -810,6 +829,13 @@ public class EventCollaborationService {
         UUID contextId,
         String parentContextType,
         UUID parentContextId,
+        /**
+         * Names the parent when it is a fixed heading with no row of its own —
+         * a task's owning capability. Mutually exclusive with
+         * {@code parentContextId} in practice: a parent is either a row or a
+         * constant, never both.
+         */
+        String parentContextKey,
         String itemType,
         String stage,
         String title,
@@ -823,6 +849,35 @@ public class EventCollaborationService {
         String sourceType,
         String suggestedOwnerRole
     ) {
+        /** Projection whose parent is a fixed heading (a capability) rather than a row. */
+        public WorkItemProjection(
+            UUID organizationId,
+            UUID eventId,
+            String contextType,
+            UUID contextId,
+            String parentContextType,
+            String parentContextKey,
+            String itemType,
+            String stage,
+            String title,
+            String description,
+            String status,
+            String priority,
+            UUID assignedTo,
+            UUID reportedBy,
+            java.time.LocalDate dueDate,
+            Instant completedAt,
+            String sourceType,
+            String suggestedOwnerRole
+        ) {
+            this(
+                organizationId, eventId, contextType, contextId,
+                parentContextType, null, parentContextKey, itemType, stage,
+                title, description, status, priority, assignedTo, reportedBy,
+                dueDate, completedAt, sourceType, suggestedOwnerRole
+            );
+        }
+
         /**
          * Keeps existing collaboration projections source-compatible; only
          * generated responsibilities need provenance and a suggested role.
@@ -847,7 +902,7 @@ public class EventCollaborationService {
         ) {
             this(
                 organizationId, eventId, contextType, contextId,
-                parentContextType, parentContextId, itemType, stage,
+                parentContextType, parentContextId, null, itemType, stage,
                 title, description, status, priority, assignedTo, reportedBy,
                 dueDate, completedAt, null, null
             );

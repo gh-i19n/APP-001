@@ -58,24 +58,24 @@ export function EventSwitcher({
         <button
           aria-label="Switch event"
           className={cn(
-            "inline-flex h-10 max-w-72 items-center gap-2.5 rounded-lg border border-rule bg-eo-card px-3 pr-2.5 text-left transition-colors hover:border-ink-5/50 hover:bg-paper-2",
+            "inline-flex h-10 max-w-72 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 pr-2.5 text-left transition-colors hover:border-foreground-muted/50 hover:bg-surface-subtle",
             className,
           )}
           type="button"
         >
-          <span className="grid place-items-center w-4.5 h-4.5 rounded-sm bg-accent-tint border border-rule text-accent-ink font-mono text-xs font-semibold">
+          <span className="grid place-items-center w-4.5 h-4.5 rounded-sm bg-primary-subtle border border-border text-primary font-mono text-xs font-semibold">
             {badge}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-xs font-medium leading-tight text-ink">
+            <span className="block truncate text-xs font-medium leading-tight text-foreground">
               {label}
             </span>
-            <span className="mt-0.5 block truncate text-xs leading-tight text-ink-4">
+            <span className="mt-0.5 block truncate text-xs leading-tight text-foreground-muted">
               {sublabel}
             </span>
           </span>
           <Icon
-            className="shrink-0 text-ink-4"
+            className="shrink-0 text-foreground-muted"
             name="ChevronsUpDown"
             size={12}
           />
@@ -83,7 +83,7 @@ export function EventSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 flex flex-col">
         <DropdownMenuLabel className="shrink-0">
-          <span className="text-xs text-ink-4 font-medium">{title}</span>
+          <span className="text-xs text-foreground-muted font-medium">{title}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="shrink-0" />
         <div className="overflow-y-auto max-h-72">
@@ -92,17 +92,17 @@ export function EventSwitcher({
               <DropdownMenuItem
                 className={cn(
                   "min-h-11 cursor-pointer rounded-md px-3",
-                  item.isActive ? "bg-accent-tint/40" : "",
+                  item.isActive ? "bg-primary-subtle/40" : "",
                 )}
                 key={item.id}
                 onSelect={() => onSelect(item.id)}
               >
                 <span className="flex flex-col min-w-0">
-                  <span className="text-xs font-medium text-ink truncate">
+                  <span className="text-xs font-medium text-foreground truncate">
                     {item.name}
                   </span>
                   {item.meta ? (
-                    <span className="text-xs text-ink-4 truncate">
+                    <span className="text-xs text-foreground-muted truncate">
                       {item.meta}
                     </span>
                   ) : null}
@@ -111,7 +111,7 @@ export function EventSwitcher({
             ))
           ) : (
             <DropdownMenuItem disabled>
-              <span className="text-xs text-ink-4">{emptyLabel}</span>
+              <span className="text-xs text-foreground-muted">{emptyLabel}</span>
             </DropdownMenuItem>
           )}
         </div>
@@ -120,7 +120,7 @@ export function EventSwitcher({
           className="shrink-0 min-h-10 cursor-pointer rounded-md px-3"
           onSelect={onBrowseAll}
         >
-          <span className="text-xs text-accent font-medium">{browseLabel}</span>
+          <span className="text-xs text-primary font-medium">{browseLabel}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

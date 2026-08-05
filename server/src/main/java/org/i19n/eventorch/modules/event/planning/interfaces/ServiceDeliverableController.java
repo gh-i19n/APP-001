@@ -43,7 +43,7 @@ public class ServiceDeliverableController {
     }
 
     @PostMapping
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse.DeliverableItem>> createDeliverable(
         @PathVariable UUID serviceId,
         @Valid @RequestBody CreateDeliverableRequest request
@@ -55,7 +55,7 @@ public class ServiceDeliverableController {
     }
 
     @PatchMapping("/{deliverableId}")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse.DeliverableItem>> updateDeliverable(
         @PathVariable UUID serviceId,
         @PathVariable UUID deliverableId,
@@ -68,7 +68,7 @@ public class ServiceDeliverableController {
     }
 
     @DeleteMapping("/{deliverableId}")
-    @PreAuthorize("@eventPerms.canByServiceRequirementId(#serviceId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canServiceAction(#serviceId, 'MANAGE_ASSIGNED_DELIVERY')")
     public ResponseEntity<ApiResponse<Void>> deleteDeliverable(
         @PathVariable UUID serviceId,
         @PathVariable UUID deliverableId

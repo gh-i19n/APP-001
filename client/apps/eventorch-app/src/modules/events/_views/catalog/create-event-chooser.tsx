@@ -2,6 +2,7 @@
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { MainButton } from "@eventorch/ui/lib/button";
 import Link from "next/link";
 import { useState } from "react";
 import { PlanGenerationLoader } from "../../components/plan-generation-loader";
@@ -48,22 +49,22 @@ export function CreateEventChooserView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-10">
       {showBreadcrumb ? (
-        <nav className="flex items-center gap-2 text-sm text-ink-4">
-          <Link className="hover:text-ink" href="/events">
+        <nav className="flex items-center gap-2 text-sm text-foreground-muted">
+          <Link className="hover:text-foreground" href="/events">
             Events
           </Link>
           <Icon name="ChevronRight" size={14} />
-          <span className="text-ink">New event</span>
+          <span className="text-foreground">New event</span>
         </nav>
       ) : null}
 
       <div>
-        <h1 className="font-serif text-2xl font-semibold text-ink">
+        <h1 className="font-sans text-3xl font-semibold text-foreground">
           {heading}
         </h1>
-        <p className="mt-1 text-sm text-ink-4">
+        <p className="mt-1 text-sm text-foreground-muted">
           {description ??
             (mode === "choose"
               ? "Start from a client brief, or enter the event details yourself."
@@ -74,7 +75,7 @@ export function CreateEventChooserView({
       </div>
 
       {mode === "choose" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <ChoiceCard
             description="Paste or upload the client's brief. Eventorch extracts the facts and drafts the Brief Understanding."
             icon="FileText"
@@ -104,6 +105,13 @@ export function CreateEventChooserView({
   );
 }
 
+/**
+ * One selectable card in the "choose" step (start from a brief vs. start
+ * from details). It's a big clickable area rather than a small button, so we
+ * still route it through MainButton for consistent focus/disabled handling,
+ * but override the layout classes so it keeps its card shape instead of a
+ * typical button shape.
+ */
 function ChoiceCard({
   title,
   description,
@@ -116,17 +124,18 @@ function ChoiceCard({
   readonly onClick: () => void;
 }) {
   return (
-    <button
-      className="group flex flex-col items-start gap-3 rounded-xl border border-rule bg-eo-card p-5 text-left transition-colors hover:border-accent hover:bg-paper-2"
+    <MainButton
+      className="group h-full min-h-52 whitespace-normal flex-col items-start justify-start gap-3 rounded-xl border border-border bg-surface p-6 text-left shadow-none hover:border-primary hover:bg-surface-subtle"
       onClick={onClick}
       type="button"
+      variant="ghost"
     >
-      <span className="grid size-10 place-items-center rounded-lg bg-accent-tint text-accent">
+      <span className="grid size-10 place-items-center rounded-lg bg-primary-subtle text-primary">
         <Icon name={icon} size={18} />
       </span>
-      <span className="text-sm font-semibold text-ink">{title}</span>
-      <span className="text-xs leading-relaxed text-ink-4">{description}</span>
-      <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-accent">
+      <span className="text-base font-semibold text-foreground">{title}</span>
+      <span className="max-w-prose whitespace-normal text-sm leading-relaxed text-foreground-muted">{description}</span>
+      <span className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-medium text-primary">
         Continue
         <Icon
           className="transition-transform group-hover:translate-x-0.5"
@@ -134,19 +143,21 @@ function ChoiceCard({
           size={12}
         />
       </span>
-    </button>
+    </MainButton>
   );
 }
 
+/** Small text-only link back to the "choose" step from the brief-input mode. */
 function BackButton({ onClick }: { readonly onClick: () => void }) {
   return (
-    <button
-      className="inline-flex items-center gap-1 text-xs font-medium text-ink-4 hover:text-ink"
+    <MainButton
+      className="h-auto gap-1 p-0 text-xs font-medium text-foreground-muted shadow-none hover:bg-transparent hover:text-foreground"
       onClick={onClick}
       type="button"
+      variant="ghost"
     >
       <Icon name="ChevronLeft" size={12} />
       Back to choices
-    </button>
+    </MainButton>
   );
 }

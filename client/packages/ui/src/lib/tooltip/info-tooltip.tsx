@@ -66,7 +66,7 @@ export const InfoTooltip = ({
         aria-label="More information"
         className={cn(
           'inline-flex cursor-default items-center justify-center rounded-full',
-          'text-muted-foreground transition-colors hover:text-foreground',
+          'text-foreground-muted transition-colors hover:text-foreground',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
           className
         )}

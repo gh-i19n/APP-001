@@ -28,7 +28,7 @@ public class ToolController {
     private final EventIdResolver eventIdResolver;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<ToolActivationService.EventToolView>>> listTools(
         @PathVariable String eventId
     ) {
@@ -37,7 +37,7 @@ public class ToolController {
     }
 
     @GetMapping("/capability/{capability}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<ToolActivationService.EventToolView>>> listByCapability(
         @PathVariable String eventId,
         @PathVariable EventCapability capability
@@ -48,7 +48,7 @@ public class ToolController {
     }
 
     @PostMapping("/{toolId}/activate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<ToolActivationService.EventToolView>> activate(
         @PathVariable String eventId,
         @PathVariable String toolId
@@ -64,7 +64,7 @@ public class ToolController {
     }
 
     @DeleteMapping("/{toolId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<Void>> deactivate(
         @PathVariable String eventId,
         @PathVariable String toolId

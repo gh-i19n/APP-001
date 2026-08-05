@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
+import { cn } from "@eventorch/ui/lib/utils";
+import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Select,
@@ -48,6 +49,15 @@ export function ClientContactDialog({
   const [values, setValues] = useState<ContactFormValues>(initial);
   const [localError, setLocalError] = useState<string | null>(null);
 
+  /** Resets each dialog opening to the contact values supplied by its parent. */
+  useEffect(() => {
+    if (open) {
+      setValues(initial);
+      setLocalError(null);
+    }
+  }, [initial, open]);
+
+  /** Updates one draft field and clears a local validation message. */
   function set(patch: Partial<ContactFormValues>) {
     setValues((prev) => ({ ...prev, ...patch }));
     setLocalError(null);
@@ -57,6 +67,7 @@ export function ClientContactDialog({
   const canSave =
     values.name.trim().length > 0 && values.email.trim().length > 0;
 
+  /** Validates the minimal contact identity before delegating the save to its owner. */
   function handleSave() {
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailPattern.test(values.email.trim())) {
@@ -72,39 +83,41 @@ export function ClientContactDialog({
       onOpenChange={onOpenChange}
       title={isEdit ? "Edit contact" : "Add client contact"}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button
+        <div className={cn("flex justify-end gap-2")}>
+          <MainButton
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={saving}
+            isDisabled={saving}
           >
             Cancel
-          </Button>
-          <Button
+          </MainButton>
+          <MainButton
             type="button"
             onClick={handleSave}
-            disabled={!canSave || saving}
+            isDisabled={!canSave || saving}
           >
             {saving ? "Saving…" : isEdit ? "Save changes" : "Add contact"}
-          </Button>
+          </MainButton>
         </div>
       }
     >
-      <div className="grid gap-3.5 py-1">
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+      <div className={cn("grid gap-3.5 py-1")}>
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Name *
           </label>
           <Input
             value={values.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder="Full name"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            className={cn(
+              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+            )}
           />
         </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Email *
           </label>
           <Input
@@ -112,15 +125,19 @@ export function ClientContactDialog({
             value={values.email}
             onChange={(e) => set({ email: e.target.value })}
             placeholder="email@example.com"
-            className="bg-eo-card border-rule text-ink placeholder:text-ink-5"
+            className={cn(
+              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+            )}
           />
         </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-ink-4 uppercase tracking-widest">
+        <div className={cn("grid gap-1.5")}>
+          <label className={cn("text-xs font-medium text-foreground-muted")}>
             Role
           </label>
           <Select value={values.role} onValueChange={(v) => set({ role: v })}>
-            <SelectTrigger className="w-full bg-eo-card border-rule text-ink">
+            <SelectTrigger
+              className={cn("w-full bg-surface border-border text-foreground")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -132,8 +149,13 @@ export function ClientContactDialog({
             </SelectContent>
           </Select>
         </div>
+        {/*
+          Field validation stays inline — a toast cannot point at the input
+          that is wrong. The API failure that used to render here as an Alert
+          is now reported by the caller through the toast channel.
+        */}
         {localError ? (
-          <p className="text-xs text-danger">{localError}</p>
+          <p className={cn("text-xs text-danger")}>{localError}</p>
         ) : null}
       </div>
     </AppDialog>

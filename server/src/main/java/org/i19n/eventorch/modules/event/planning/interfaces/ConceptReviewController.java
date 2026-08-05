@@ -23,7 +23,7 @@ public class ConceptReviewController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<ConceptInternalReviewResponse>> latest(@PathVariable String eventId) {
         ConceptInternalReview review = reviewService.latestForEvent(eventIdResolver.resolve(eventId));
         return ResponseEntity.ok(ApiResponse.success(review == null ? null
@@ -31,7 +31,7 @@ public class ConceptReviewController {
     }
 
     @PostMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ConceptInternalReviewResponse>> request(
         @PathVariable String eventId,
         @RequestBody RequestReviewRequest request

@@ -1,8 +1,12 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { httpClient } from "@/lib/http/http-adapter";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { MainButton } from "@eventorch/ui/lib/button";
 
 type FieldSchema = {
   key: string;
@@ -76,7 +80,7 @@ function AnswerField({
   disabled: boolean;
 }) {
   const baseInput =
-    "w-full rounded-xl border border-rule bg-eo-card px-4 py-3 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus:border-ink disabled:opacity-50";
+    "w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none focus:border-foreground disabled:opacity-50";
 
   if (field.control === "SELECT" && field.options?.length) {
     return (
@@ -110,9 +114,9 @@ function AnswerField({
               checked={value === o.value}
               onChange={() => onChange(o.value)}
               disabled={disabled}
-              className="accent-ink"
+              className="accent-primary"
             />
-            <span className="text-sm text-ink-3">{o.label}</span>
+            <span className="text-sm text-foreground-muted">{o.label}</span>
           </label>
         ))}
       </div>
@@ -122,7 +126,7 @@ function AnswerField({
   if (field.control === "TEXTAREA") {
     return (
       <textarea
-        className={`${baseInput} h-28 resize-none`}
+        className={cn(baseInput, "h-28 resize-none")}
         placeholder={field.placeholder ?? ""}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -150,12 +154,11 @@ function AnswerField({
 
   if (field.valueType === "DATE") {
     return (
-      <input
-        type="date"
-        className={baseInput}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+      <DatePicker
         disabled={disabled}
+        placeholder={field.placeholder ?? "Select date"}
+        value={value}
+        onChange={onChange}
       />
     );
   }
@@ -221,9 +224,9 @@ export default function PlanningIssueReviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-paper">
-      <div className="bg-ink px-6 py-4">
-        <span className="text-xs font-bold tracking-widest uppercase text-ink-3">
+    <div className="min-h-screen bg-surface">
+      <div className="bg-foreground px-6 py-4">
+        <span className="text-xs font-bold text-foreground-muted">
           eventorch
         </span>
       </div>
@@ -231,16 +234,16 @@ export default function PlanningIssueReviewPage() {
       <div className="max-w-2xl mx-auto px-4 py-12">
         {screen === "loading" && (
           <div className="flex items-center justify-center py-24">
-            <span className="inline-block w-6 h-6 border-2 border-ink border-t-transparent rounded-full animate-spin" />
+            <span className="inline-block w-6 h-6 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
           </div>
         )}
 
         {screen === "error" && (
-          <div className="bg-white rounded-2xl border border-rule p-10 text-center">
-            <h1 className="text-base font-semibold text-ink mb-2">
+          <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+            <h1 className="text-base font-semibold text-foreground mb-2">
               Link not found
             </h1>
-            <p className="text-sm text-ink-4 leading-relaxed max-w-sm mx-auto">
+            <p className="text-sm text-foreground-muted leading-relaxed max-w-sm mx-auto">
               This link is invalid or has been removed. Please ask your event
               planner to resend it.
             </p>
@@ -248,11 +251,11 @@ export default function PlanningIssueReviewPage() {
         )}
 
         {screen === "expired" && (
-          <div className="bg-white rounded-2xl border border-rule p-10 text-center">
-            <h1 className="text-base font-semibold text-ink mb-2">
+          <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+            <h1 className="text-base font-semibold text-foreground mb-2">
               Link expired
             </h1>
-            <p className="text-sm text-ink-4 leading-relaxed max-w-sm mx-auto">
+            <p className="text-sm text-foreground-muted leading-relaxed max-w-sm mx-auto">
               This link has expired. Please ask your event planner to resend the
               question.
             </p>
@@ -260,27 +263,27 @@ export default function PlanningIssueReviewPage() {
         )}
 
         {screen === "already-answered" && data && (
-          <div className="bg-white rounded-2xl border border-rule p-10 text-center">
-            <div className="w-12 h-12 rounded-full bg-green-50 grid place-items-center mx-auto mb-4">
+          <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+            <div className="w-12 h-12 rounded-full bg-success-subtle grid place-items-center mx-auto mb-4">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                 <path
                   d="M4 10l5 5 7-8"
-                  stroke="#16a34a"
+                  stroke="var(--success)"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
             </div>
-            <h1 className="text-base font-semibold text-ink mb-2">
+            <h1 className="text-base font-semibold text-foreground mb-2">
               Already answered
             </h1>
-            <p className="text-sm text-ink-4 leading-relaxed max-w-sm mx-auto">
+            <p className="text-sm text-foreground-muted leading-relaxed max-w-sm mx-auto">
               You already provided an answer for this question. The planning
               team has been notified.
             </p>
             {data.eventName && (
-              <p className="text-xs text-ink-5 mt-4">{data.eventName}</p>
+              <p className="text-xs text-foreground-muted mt-4">{data.eventName}</p>
             )}
           </div>
         )}
@@ -288,21 +291,21 @@ export default function PlanningIssueReviewPage() {
         {screen === "form" && data && (
           <>
             {/* Question card */}
-            <div className="bg-white rounded-2xl border border-rule overflow-hidden mb-5 shadow-sm">
-              <div className="bg-ink px-8 pt-8 pb-7">
-                <div className="text-xs font-semibold tracking-widest uppercase text-ink-3 mb-4">
+            <div className="bg-surface rounded-2xl border border-border overflow-hidden mb-5 shadow-sm">
+              <div className="bg-foreground px-8 pt-8 pb-7">
+                <div className="text-xs font-semibold text-foreground-muted mb-4">
                   Planning Question &nbsp;·&nbsp; {data.eventName}
                 </div>
-                <p className="text-xl font-bold text-white leading-snug m-0">
+                <p className="text-xl font-bold text-inverse-foreground leading-snug m-0">
                   {data.question}
                 </p>
               </div>
               {data.reason && (
-                <div className="px-8 py-5 border-t border-rule">
-                  <div className="text-xs font-semibold tracking-widest uppercase text-ink-5 mb-2">
+                <div className="px-8 py-5 border-t border-border">
+                  <div className="text-xs font-semibold text-foreground-muted mb-2">
                     Why we need this
                   </div>
-                  <p className="text-sm leading-relaxed text-ink-3 m-0">
+                  <p className="text-sm leading-relaxed text-foreground-muted m-0">
                     {data.reason}
                   </p>
                 </div>
@@ -310,21 +313,21 @@ export default function PlanningIssueReviewPage() {
             </div>
 
             {/* Answer form */}
-            <div className="bg-white rounded-2xl border border-rule p-6 shadow-sm">
-              <h2 className="text-sm font-semibold text-ink mb-1">
+            <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm">
+              <h2 className="text-sm font-semibold text-foreground mb-1">
                 Your answer
               </h2>
-              <p className="text-sm text-ink-4 leading-relaxed mb-5">
+              <p className="text-sm text-foreground-muted leading-relaxed mb-5">
                 Your response will be sent directly to the planning team and
                 used to advance the event plan.
               </p>
               <form onSubmit={handleSubmit}>
                 {field ? (
                   <div className="mb-5">
-                    <label className="block text-xs font-semibold text-ink-3 mb-2">
+                    <label className="block text-xs font-semibold text-foreground-muted mb-2">
                       {field.label}
                       {field.required && (
-                        <span className="text-red-500 ml-1">*</span>
+                        <span className="text-danger ml-1">*</span>
                       )}
                     </label>
                     <AnswerField
@@ -336,7 +339,7 @@ export default function PlanningIssueReviewPage() {
                   </div>
                 ) : (
                   <textarea
-                    className="w-full h-28 mb-5 rounded-xl border border-rule bg-eo-card px-4 py-3 text-sm text-ink placeholder:text-ink-5 resize-none focus:outline-none focus:border-ink"
+                    className="w-full h-28 mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted resize-none focus:outline-none focus:border-foreground"
                     placeholder="Type your answer here…"
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
@@ -344,52 +347,51 @@ export default function PlanningIssueReviewPage() {
                   />
                 )}
 
-                {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
+                {error && <p className="text-xs text-danger mb-3">{error}</p>}
 
-                <button
+                <MainButton
                   type="submit"
-                  disabled={submitting || !value.trim()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ink text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+                  isDisabled={submitting || !value.trim()}
+                  isLoading={submitting}
+                  className="rounded-lg bg-foreground px-5 py-2.5 text-xs font-semibold text-background shadow-none disabled:cursor-not-allowed"
+                  variant="ghost"
                 >
-                  {submitting && (
-                    <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  )}
-                  {submitting ? "Submitting…" : "Submit Answer"}
-                </button>
+                  Submit Answer
+                </MainButton>
               </form>
             </div>
           </>
         )}
 
         {screen === "done" && (
-          <div className="bg-white rounded-2xl border border-rule p-10 text-center">
-            <div className="w-14 h-14 rounded-full bg-green-50 grid place-items-center mx-auto mb-5">
+          <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+            <div className="w-14 h-14 rounded-full bg-success-subtle grid place-items-center mx-auto mb-5">
               <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
                 <path
                   d="M4 11l6 6 8-10"
-                  stroke="#16a34a"
+                  stroke="var(--success)"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
             </div>
-            <h1 className="text-xl font-semibold text-ink mb-2">
+            <h1 className="text-xl font-semibold text-foreground mb-2">
               Answer submitted
             </h1>
-            <p className="text-sm text-ink-4 leading-relaxed max-w-md mx-auto">
+            <p className="text-sm text-foreground-muted leading-relaxed max-w-md mx-auto">
               The planning team has been notified and will review your response.
               Planning can now continue.
             </p>
             {data?.eventName && (
-              <p className="text-xs text-ink-5 mt-4">{data.eventName}</p>
+              <p className="text-xs text-foreground-muted mt-4">{data.eventName}</p>
             )}
           </div>
         )}
 
         <div className="mt-8 text-center">
-          <span className="text-xs text-ink-5">
-            Powered by <strong className="text-ink-4">eventorch</strong>
+          <span className="text-xs text-foreground-muted">
+            Powered by <strong className="text-foreground-muted">eventorch</strong>
           </span>
         </div>
       </div>

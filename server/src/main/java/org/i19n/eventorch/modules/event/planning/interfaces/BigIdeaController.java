@@ -33,12 +33,13 @@ public class BigIdeaController {
     private final TenantContext tenantContext;
 
     @PostMapping("/generate")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> generateBigIdea(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.generateBigIdea(planId))));
     }
 
     @GetMapping
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> getBigIdea(@PathVariable UUID planId) {
         var bigIdea = bigIdeaGenerationService.getBigIdea(planId);
         if (bigIdea == null) return ResponseEntity.notFound().build();
@@ -46,7 +47,7 @@ public class BigIdeaController {
     }
 
     @PostMapping("/sections/{sectionKey}/regenerate")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> regenerateBigIdeaSection(
         @PathVariable UUID planId, @PathVariable String sectionKey
     ) {
@@ -54,13 +55,13 @@ public class BigIdeaController {
     }
 
     @PostMapping("/approve")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> approveBigIdea(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(BigIdeaResponse.from(bigIdeaGenerationService.approveBigIdea(planId, tenantContext.getUserId()))));
     }
 
     @PatchMapping("/draft")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BigIdeaResponse>> patchBigIdeaDraft(
         @PathVariable UUID planId,
         @Valid @RequestBody PatchBigIdeaDraftRequest request
@@ -70,6 +71,7 @@ public class BigIdeaController {
     }
 
     @GetMapping("/export")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'VIEW_EVENT')")
     public ResponseEntity<byte[]> exportBigIdea(
         @PathVariable UUID planId, @RequestParam(defaultValue = "pdf") String format
     ) {
@@ -84,7 +86,7 @@ public class BigIdeaController {
     }
 
     @PostMapping("/review-link")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createReviewLink(
         @PathVariable UUID planId, @Valid @RequestBody CreateReviewLinkRequest request
     ) {
@@ -95,6 +97,7 @@ public class BigIdeaController {
     }
 
     @GetMapping("/review-status")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BigIdeaReviewStatusResponse>> getReviewStatus(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(bigIdeaReviewService.getReviewStatus(planId, tenantContext.getOrganizationId())));
     }

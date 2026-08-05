@@ -1,0 +1,129 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.ProcurementService;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.ProcurementRequests;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.ProcurementMutationResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.ProcurementWorkspaceResponse;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/** Exposes the new RFP workflow without invoking the legacy service catalog. */
+@RestController
+@RequestMapping("/api/v1/events/{eventId}/coordination/procurement")
+@RequiredArgsConstructor
+public class ProcurementController {
+
+    private final ProcurementService procurementService;
+
+    /** Returns every package-centred RFP and vendor response for the event. */
+    @GetMapping
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<ProcurementWorkspaceResponse>> workspace(
+        @PathVariable String eventId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            ProcurementWorkspaceResponse.from(procurementService.getWorkspace(eventId))));
+    }
+
+    /** Creates a draft RFP beneath one package service need. */
+    @PostMapping("/packages/{packageId}/service-needs/{engagementId}/rfps")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> create(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody ProcurementRequests.CreateRfp request
+    ) {
+        var command = new ProcurementService.CreateRfpCommand(
+            request.title(), request.scope(), request.evaluationCriteria(),
+            request.responseDeadline());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.createRfp(
+                    eventId, packageId, engagementId, command).getId())));
+    }
+
+    /** Adds a vendor from the provider directory to an RFP shortlist. */
+    @PostMapping("/rfps/{rfpId}/candidates")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> shortlist(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @Valid @RequestBody ProcurementRequests.ShortlistVendor request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.shortlist(
+                    eventId, rfpId, request.providerId()).getId())));
+    }
+
+    /** Issues the prepared RFP to all shortlisted vendors. */
+    @PostMapping("/rfps/{rfpId}/issue")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> issue(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.issue(eventId, rfpId).getId())));
+    }
+
+    /** Records a proposal received from one invited vendor. */
+    @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/proposal")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> proposal(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId,
+        @Valid @RequestBody ProcurementRequests.RecordProposal request
+    ) {
+        var command = new ProcurementService.RecordProposalCommand(
+            request.amount(), request.currency(), request.deliverySummary(),
+            request.terms(), request.validUntil());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.recordProposal(
+                    eventId, rfpId, candidateId, command).getId())));
+    }
+
+    /** Marks the preferred proposal for approval. */
+    @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/recommend")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> recommend(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID proposalId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.recommend(
+                    eventId, rfpId, proposalId).getId())));
+    }
+
+    /** Awards the recommended proposal and binds its vendor to the service need. */
+    @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/award")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> award(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID proposalId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.award(eventId, rfpId, proposalId).getId())));
+    }
+}

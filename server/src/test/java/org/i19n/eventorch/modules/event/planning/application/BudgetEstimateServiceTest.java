@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.BudgetEstimateAnalyzer;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ContingencyCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimatePort;
@@ -47,12 +48,36 @@ class BudgetEstimateServiceTest {
 
     // The analyzer is a pure function — exercise the real one.
     private final BudgetEstimateAnalyzer analyzer = new BudgetEstimateAnalyzer();
+    // Likewise the classifier: mocking it would hide whether the backstop that
+    // guarantees every line a heading actually fires.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier
+        costCategoryClassifier =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.CostCategoryClassifier();
+    // Likewise the contingency floor: mocking it would hide whether the
+    // guarantee that contingency is always factored in actually holds.
+    private final ContingencyCalculator contingencyCalculator = new ContingencyCalculator();
+    // And likewise the catalog: it is deterministic, and mocking it would hide
+    // whether the estimate is actually offered the vocabulary it must select from.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+        .EventPlanningCatalogRegistry catalogRegistry =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+            .EventPlanningCatalogRegistry(java.util.List.of(
+                new org.i19n.eventorch.modules.event.planning.application.extraction.catalog
+                    .corporate.CorporateEventCatalog()));
+
+    // Real, like the analyzer and the catalog: it is a pure function over the
+    // Understanding, and mocking it would hide whether coverage is actually
+    // derived from the brief.
+    private final org.i19n.eventorch.modules.event.planning.application.extraction
+        .ScopeCoverageEvaluator scopeCoverageEvaluator =
+        new org.i19n.eventorch.modules.event.planning.application.extraction.ScopeCoverageEvaluator();
 
     private BudgetEstimateService newService() {
         return new BudgetEstimateService(
-            aiPort, analyzer, estimatePort, versionPort,
+            aiPort, analyzer, contingencyCalculator, scopeCoverageEvaluator,
+            costCategoryClassifier, estimatePort, versionPort,
             briefUnderstandingService, budgetService, planRepository,
-            conceptBaselineService);
+            conceptBaselineService, catalogRegistry);
     }
 
     private CorporateEventPlan planFor(UUID eventId) {
@@ -69,14 +94,20 @@ class BudgetEstimateServiceTest {
         return budget;
     }
 
+    /**
+     * A line naming a real catalog service. The label is deliberately not the
+     * catalog's own wording — the service overwrites it from the catalog, which
+     * is what keeps the estimate and the plan in one vocabulary.
+     */
     private BudgetEstimateDraft aiDraft() {
         return new BudgetEstimateDraft(
             List.of(new BudgetEstimateDraft.EstimateLine(
                 "Venue", "Main hall", EventCapability.VENUE_AND_PRODUCTION,
-                new BigDecimal("12000"), "Large city venue", "MEDIUM")),
+                new BigDecimal("12000"), "Large city venue", "MEDIUM",
+                "venue", "scope.inclusions")),
             List.of("Excludes travel"),
             List.of("Location", "Attendance"),
-            "MEDIUM", "GBP");
+            "MEDIUM", "GBP", List.of());
     }
 
     @Test
@@ -96,11 +127,14 @@ class BudgetEstimateServiceTest {
         when(estimatePort.findByPlanId(plan.getId())).thenReturn(Optional.empty());
         when(estimatePort.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BudgetEstimateService.BudgetEstimateView view = service.generateEstimate(eventId, UUID.randomUUID());
+        BudgetEstimateService.BudgetEstimateView view =
+            service.generateEstimate(eventId, UUID.randomUUID(), null);
 
         assertThat(view.status()).isEqualTo(BudgetEstimateStatus.GENERATED);
-        assertThat(view.analysis().estimatedTotal()).isEqualByComparingTo("12000.00");
-        // 12000 vs 10000 given → +20%, outside ±10% band
+        // 12000 direct costs + a mandatory 10% (default rate) contingency line = 13200.
+        assertThat(view.analysis().estimatedTotal()).isEqualByComparingTo("13200.00");
+        assertThat(view.contingencyRate()).isEqualByComparingTo(ContingencyCalculator.DEFAULT_RATE);
+        // 13200 vs 10000 given → +32%, outside ±10% band
         assertThat(view.analysis().status().name()).isEqualTo("OVER");
 
         ArgumentCaptor<BudgetEstimate> captor = ArgumentCaptor.forClass(BudgetEstimate.class);
@@ -124,7 +158,7 @@ class BudgetEstimateServiceTest {
             .thenReturn(new BudgetService.BudgetWithLines(givenBudget("10000"), List.of()));
         when(aiPort.estimateBudget(any())).thenReturn(BudgetEstimateDraft.empty());
 
-        assertThatThrownBy(() -> service.generateEstimate(eventId, UUID.randomUUID()))
+        assertThatThrownBy(() -> service.generateEstimate(eventId, UUID.randomUUID(), null))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("no estimate");
     }

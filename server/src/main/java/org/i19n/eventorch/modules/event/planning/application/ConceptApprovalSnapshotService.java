@@ -4,9 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
-import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
-import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
@@ -19,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +43,7 @@ public class ConceptApprovalSnapshotService {
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final PlanObjectiveService planObjectiveService;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final BudgetEstimateService budgetEstimateService;
+    private final CommercialGuardrailService commercialGuardrailService;
     private final PlanningIssuePort planningIssuePort;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -68,7 +68,7 @@ public class ConceptApprovalSnapshotService {
         List<String> constraints,
         List<AssumptionSummary> assumptions,
         List<QuestionDecisionSummary> openQuestionDecisions,
-        BudgetEstimateSummary budgetEstimate
+        CommercialGuardrailSummary commercialGuardrail
     ) {
         public record ObjectiveSummary(String text, String target, int priority) {}
 
@@ -95,24 +95,15 @@ public class ConceptApprovalSnapshotService {
             Instant resolvedAt
         ) {}
 
-        /**
-         * The approved budget estimate analysed against the given budget, shown
-         * to the client in the Concept Approval package. Null when the planner
-         * has not approved an estimate yet.
-         */
-        public record BudgetEstimateSummary(
+        /** The confirmed client budget boundary approved with the Concept. */
+        public record CommercialGuardrailSummary(
             String currency,
-            java.math.BigDecimal givenBudget,
-            java.math.BigDecimal estimatedTotal,
-            java.math.BigDecimal variance,
-            Double variancePercent,
+            java.math.BigDecimal targetAmount,
+            java.math.BigDecimal ceilingAmount,
+            String assumptions,
             String status,
-            String overallConfidence,
-            List<String> factorsConsidered,
-            List<CapabilityShare> breakdown
-        ) {
-            public record CapabilityShare(String capability, java.math.BigDecimal amount, Double shareOfTotal) {}
-        }
+            Instant confirmedAt
+        ) {}
     }
 
     @Transactional(readOnly = true)
@@ -173,10 +164,8 @@ public class ConceptApprovalSnapshotService {
                 issue.getResolvedBy(), issue.getResolvedAt()))
             .toList();
 
-        ConceptApprovalSnapshot.BudgetEstimateSummary budgetEstimate = budgetEstimateService
-            .approvedDocument(eventId)
-            .map(this::toBudgetEstimateSummary)
-            .orElse(null);
+        ConceptApprovalSnapshot.CommercialGuardrailSummary commercialGuardrail =
+            toCommercialGuardrailSummary(eventId);
 
         return new ConceptApprovalSnapshot(
             event != null ? event.getName() : null,
@@ -198,7 +187,7 @@ public class ConceptApprovalSnapshotService {
             constraints(normalization),
             assumptions(normalization),
             questionDecisions,
-            budgetEstimate
+            commercialGuardrail
         );
     }
 
@@ -269,29 +258,23 @@ public class ConceptApprovalSnapshotService {
             || type == ResolutionItemType.FEASIBILITY_CHECK;
     }
 
-    private ConceptApprovalSnapshot.BudgetEstimateSummary toBudgetEstimateSummary(
-            BudgetEstimateDocument document) {
-        BudgetEstimateAnalysis analysis = document != null ? document.analysis() : null;
-        if (analysis == null) {
+    /** Maps the confirmed guardrail into the immutable client approval package. */
+    private ConceptApprovalSnapshot.CommercialGuardrailSummary toCommercialGuardrailSummary(
+        UUID eventId
+    ) {
+        CommercialGuardrail guardrail;
+        try {
+            guardrail = commercialGuardrailService.get(eventId.toString());
+        } catch (NoSuchElementException exception) {
             return null;
         }
-        List<ConceptApprovalSnapshot.BudgetEstimateSummary.CapabilityShare> breakdown =
-            analysis.breakdown().stream()
-                .map(item -> new ConceptApprovalSnapshot.BudgetEstimateSummary.CapabilityShare(
-                    item.capabilityType() != null ? item.capabilityType().name() : null,
-                    item.amount(),
-                    item.shareOfTotal()))
-                .toList();
-        return new ConceptApprovalSnapshot.BudgetEstimateSummary(
-            analysis.currency(),
-            analysis.givenBudget(),
-            analysis.estimatedTotal(),
-            analysis.variance(),
-            analysis.variancePercent(),
-            analysis.status() != null ? analysis.status().name() : null,
-            analysis.overallConfidence(),
-            analysis.factorsConsidered(),
-            breakdown
+        return new ConceptApprovalSnapshot.CommercialGuardrailSummary(
+            guardrail.getCurrency(),
+            guardrail.getTargetAmount(),
+            guardrail.getCeilingAmount(),
+            guardrail.getAssumptions(),
+            guardrail.getStatus().name(),
+            guardrail.getConfirmedAt()
         );
     }
 }

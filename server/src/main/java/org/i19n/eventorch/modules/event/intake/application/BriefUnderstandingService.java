@@ -13,6 +13,9 @@ import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstanding
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.EventTypeClassifier;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +45,8 @@ public class BriefUnderstandingService {
     private final AudienceDerivationCalculator audienceDerivationCalculator;
     private final ApplicationEventPublisher events;
     private final ConceptBaselineService conceptBaselineService;
+    private final EventTypeClassifier eventTypeClassifier;
+    private final EventCollaborationPort eventPort;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -70,7 +75,37 @@ public class BriefUnderstandingService {
         // must start over rather than carry stale confirmations forward.
         understanding.setConfirmedChaptersJson(null);
 
+        stampEventType(eventId, normalization);
+
         return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    /**
+     * Records whether this is a corporate or a social event, from what the brief
+     * says it is.
+     *
+     * <p>Generating the Understanding is the one moment the answer is actually
+     * known: before it, nobody has read the brief, and the event form's picker
+     * was a guess made at creation time. Because the type selects which catalog
+     * the event plans against, that guess could silently plan an event against
+     * the wrong vocabulary — so the field is derived here and shown read-only
+     * afterwards.
+     *
+     * <p>Re-runs on every regeneration, since a re-uploaded brief can change
+     * what the event is. Writes only on an actual change, so an unchanged brief
+     * does not bump the event's version for nothing.
+     */
+    private void stampEventType(UUID eventId, CorporateEventNormalization normalization) {
+        if (eventId == null || normalization == null || normalization.eventIdentity() == null) {
+            return;
+        }
+        EventType derived = eventTypeClassifier.classify(normalization.eventIdentity().eventType());
+        eventPort.findEventById(eventId)
+            .filter(event -> event.getEventType() != derived)
+            .ifPresent(event -> {
+                event.setEventType(derived);
+                eventPort.saveEvent(event);
+            });
     }
 
     /** Marks a contradiction as brief-version drift (new brief vs current UOB). */

@@ -1,0 +1,36 @@
+package org.i19n.eventorch.modules.event.planning.interfaces.dto;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** Groups HTTP commands for the package-centred RFP workflow. */
+public final class ProcurementRequests {
+
+    /** Prevents construction of this DTO namespace. */
+    private ProcurementRequests() {}
+
+    /** Prepares an RFP without sending it to vendors. */
+    public record CreateRfp(
+        @NotBlank String title,
+        @NotBlank String scope,
+        @NotBlank String evaluationCriteria,
+        LocalDate responseDeadline
+    ) {}
+
+    /** Adds a provider-directory vendor to the RFP shortlist. */
+    public record ShortlistVendor(@NotNull UUID providerId) {}
+
+    /** Records a proposal received from an invited vendor. */
+    public record RecordProposal(
+        @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal amount,
+        @NotBlank String currency,
+        @NotBlank String deliverySummary,
+        String terms,
+        LocalDate validUntil
+    ) {}
+}

@@ -23,12 +23,17 @@ public interface ServiceRequirementRepository
         return save(serviceRequirement);
     }
 
+    // Derived by Spring Data from the method name; declared on the port so the
+    // application layer can resolve budget-line → service links in one query.
+    @Override
+    List<ServiceRequirement> findByBudgetLineIdIn(java.util.Collection<UUID> budgetLineIds);
+
     List<ServiceRequirement> findByPlanIdOrderByCategoryAscServiceNameAsc(UUID planId);
 
     List<ServiceRequirement> findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(UUID planId);
 
-    java.util.Optional<ServiceRequirement> findByPlanIdAndWorkstreamIdAndServiceCode(
-        UUID planId, String workstreamId, String serviceCode);
+    java.util.Optional<ServiceRequirement> findByPlanIdAndServiceCode(
+        UUID planId, String serviceCode);
 
     void deleteByPlanId(UUID planId);
 

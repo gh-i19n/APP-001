@@ -29,7 +29,7 @@ public class FinancialControlController {
     private final FinancialControlService financialControlService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<FinancialControlResponse>> get(
         @PathVariable String eventId
     ) {
@@ -37,7 +37,7 @@ public class FinancialControlController {
     }
 
     @PostMapping("/records")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<FinancialControlResponse>> create(
         @PathVariable String eventId,
         @RequestBody CreateFinancialRecordRequest request
@@ -46,7 +46,7 @@ public class FinancialControlController {
     }
 
     @PutMapping("/records/{recordId}/status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<FinancialControlResponse>> updateStatus(
         @PathVariable String eventId,
         @PathVariable UUID recordId,

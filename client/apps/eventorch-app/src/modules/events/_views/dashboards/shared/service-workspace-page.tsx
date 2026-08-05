@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -22,21 +22,21 @@ export function ServiceWorkspacePage() {
 
   if (snapshot.isFetching && !snapshot.data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <div className="size-8 animate-spin rounded-full border-4 border-accent border-t-transparent" />
+      <div className="flex min-h-screen items-center justify-center bg-surface">
+        <div className="size-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
   }
 
   if (!snapshot.data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper text-center px-6">
-        <p className="text-sm text-ink-4">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-center px-6">
+        <p className="text-sm text-foreground-muted">
           No planning snapshot available for this event.
         </p>
         <Link
           href={servicesHref}
-          className="text-sm text-accent underline underline-offset-2"
+          className="text-sm text-primary underline underline-offset-2"
         >
           Back to services
         </Link>
@@ -50,11 +50,11 @@ export function ServiceWorkspacePage() {
 
   if (!service) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper text-center px-6">
-        <p className="text-sm text-ink-4">Service not found.</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-center px-6">
+        <p className="text-sm text-foreground-muted">Service not found.</p>
         <Link
           href={servicesHref}
-          className="text-sm text-accent underline underline-offset-2"
+          className="text-sm text-primary underline underline-offset-2"
         >
           Back to services
         </Link>
@@ -62,9 +62,10 @@ export function ServiceWorkspacePage() {
     );
   }
 
-  const workstream =
-    snapshot.data.workstreams.find((w) => w.id === service.workstreamId) ??
-    null;
+  const capability =
+    snapshot.data.capabilities.find(
+      (node) => node.capability === service.capabilityType,
+    ) ?? null;
   const planId = snapshot.data.overview.planId;
   const eventName = snapshot.data.overview.eventName ?? "Event";
   const initialData = buildWorkspaceSeed(service, snapshot.data);
@@ -72,8 +73,8 @@ export function ServiceWorkspacePage() {
   const serviceOptions = snapshot.data.serviceGraph.nodes
     .filter((node) => node.id !== service.id)
     .map((node) => ({ id: node.id, label: node.label }));
-  const workstreamOptions = snapshot.data.workstreams.map((node) => ({
-    id: node.code ?? node.id,
+  const capabilityOptions = snapshot.data.capabilities.map((node) => ({
+    id: node.capability,
     label: node.name,
   }));
 
@@ -82,10 +83,10 @@ export function ServiceWorkspacePage() {
       service={service}
       eventId={eventId}
       eventName={eventName}
-      workstream={workstream}
+      capability={capability}
       actions={
         approved ? undefined : (
-          <Button
+          <MainButton
             onClick={() => setEditOpen(true)}
             size="sm"
             type="button"
@@ -93,7 +94,7 @@ export function ServiceWorkspacePage() {
           >
             <Icon className="mr-1.5" name="Pencil" size={12} />
             Edit service
-          </Button>
+          </MainButton>
         )
       }
     >
@@ -111,7 +112,7 @@ export function ServiceWorkspacePage() {
         planId={planId}
         service={service}
         services={serviceOptions}
-        workstreams={workstreamOptions}
+        capabilities={capabilityOptions}
       />
     </WorkspaceShell>
   );

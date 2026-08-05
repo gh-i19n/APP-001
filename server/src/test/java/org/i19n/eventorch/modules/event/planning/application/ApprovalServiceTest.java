@@ -63,7 +63,7 @@ class ApprovalServiceTest {
     private ApprovalRequestEmailService approvalRequestEmailService;
 
     @Mock
-    private BudgetEstimateService budgetEstimateService;
+    private CommercialGuardrailService commercialGuardrailService;
 
     @Mock
     private ConceptInternalReviewService conceptInternalReviewService;
@@ -84,7 +84,7 @@ class ApprovalServiceTest {
                 eventRepository,
                 collaborationService,
                 approvalRequestEmailService,
-                budgetEstimateService,
+                commercialGuardrailService,
                 conceptInternalReviewService,
                 stageReadinessService);
     }
@@ -108,7 +108,7 @@ class ApprovalServiceTest {
         UUID eventId = UUID.randomUUID();
         Approval draft = conceptDraft(eventId);
         when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
-        when(budgetEstimateService.hasApprovedEstimate(eventId)).thenReturn(true);
+        when(commercialGuardrailService.isConfirmed(eventId)).thenReturn(true);
         when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
         when(stageReadinessService.conceptSubmissionBlockers(eventId))
                 .thenReturn(List.of("Brief Understanding confirmed", "Big Idea approved"));
@@ -127,7 +127,7 @@ class ApprovalServiceTest {
         UUID eventId = UUID.randomUUID();
         Approval draft = conceptDraft(eventId);
         when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
-        when(budgetEstimateService.hasApprovedEstimate(eventId)).thenReturn(true);
+        when(commercialGuardrailService.isConfirmed(eventId)).thenReturn(true);
         when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
         when(stageReadinessService.conceptSubmissionBlockers(eventId)).thenReturn(List.of());
         when(conceptApprovalSnapshotService.buildSnapshotJson(eventId))

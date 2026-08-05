@@ -12,7 +12,7 @@ export interface GanttRange {
 export interface GanttLane {
   readonly id: string;
   readonly label: string;
-  /** Tailwind background class for the lane dot (e.g. "bg-ok"). */
+  /** Tailwind background class for the lane dot (e.g. "bg-success"). */
   readonly accent?: string;
   readonly meta?: ReactNode;
   readonly progress?: number;
@@ -31,6 +31,11 @@ export interface GanttItem {
   readonly row?: number;
   /** On the critical path (zero float). Rendered with an accent ring. */
   readonly critical?: boolean;
+  /**
+   * The bar is a placeholder, not an agreed date. Rendered outlined and hatched
+   * so a viewer can never mistake a suggested position for a real commitment.
+   */
+  readonly provisional?: boolean;
   /** Total float in days; negative means over-constrained. Shown in the bar tooltip. */
   readonly floatDays?: number;
 }

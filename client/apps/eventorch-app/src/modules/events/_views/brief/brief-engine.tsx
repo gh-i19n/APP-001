@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useRef, useState } from "react";
@@ -8,7 +8,7 @@ import {
   useExtractBriefFileMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { feedback } from "@/lib/tools/feedback";
 
 interface BriefEngineProps {
   readonly eventId: string;
@@ -30,7 +30,6 @@ export function BriefEngine({
     file: File;
   } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const combinedBrief = uploadedFile
@@ -43,7 +42,6 @@ export function BriefEngine({
 
   const handleSubmit = () => {
     if (!combinedBrief.trim() || isSubmitting || isReadingFile) return;
-    setError(null);
     submitBrief.mutate(
       {
         eventId,
@@ -57,11 +55,8 @@ export function BriefEngine({
           setUploadedFile(null);
           onSuccess?.();
         },
-        onError: (err) => {
-          setError(
-            getApiErrorMessage(err, "Unable to process the event brief."),
-          );
-        },
+        onError: (err) =>
+          feedback.error(err, "Unable to process the event brief."),
       },
     );
   };
@@ -80,17 +75,17 @@ export function BriefEngine({
 
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!["txt", "doc", "docx", "ppt", "pptx", "pdf"].includes(extension)) {
-      setError(
+      feedback.errorMessage(
+        "Unsupported file type",
         "Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.",
       );
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setError("File exceeds the 50MB limit.");
+      feedback.errorMessage("File too large", "The 50MB limit was exceeded.");
       return;
     }
 
-    setError(null);
     setIsReadingFile(true);
     try {
       if (extension === "txt") {
@@ -101,11 +96,7 @@ export function BriefEngine({
         setUploadedFile({ name: file.name, content: extracted.text, file });
       }
     } catch (readError) {
-      setError(
-        readError instanceof Error
-          ? readError.message
-          : "Could not read the uploaded file.",
-      );
+      feedback.error(readError, "Could not read the uploaded file.");
     } finally {
       setIsReadingFile(false);
     }
@@ -113,10 +104,10 @@ export function BriefEngine({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-lg border border-rule bg-eo-card transition-colors focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
         <Textarea
           ref={textareaRef}
-          className="block max-h-48 w-full resize-none border-0 bg-transparent px-4 pt-4 text-sm text-ink placeholder:text-ink-5 focus:outline-none focus-visible:ring-0"
+          className="block max-h-48 w-full resize-none border-0 bg-transparent px-4 pt-4 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:ring-0"
           disabled={isSubmitting}
           onChange={(e) => setBrief(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -124,10 +115,10 @@ export function BriefEngine({
           rows={8}
           value={brief}
         />
-        <div className="flex items-center justify-between border-t border-rule px-4 py-2">
+        <div className="flex items-center justify-between border-t border-border px-4 py-2">
           <div className="flex items-center gap-2">
-            <Button
-              className="size-7 p-0 text-ink-4 hover:bg-paper-2 hover:text-ink"
+              <MainButton
+              className="size-7 p-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
               disabled={isSubmitting || isReadingFile}
               onClick={() =>
                 document.getElementById("brief-engine-file-input")?.click()
@@ -140,7 +131,7 @@ export function BriefEngine({
                 name={isReadingFile ? "LucideSparkles" : "Upload"}
                 size={15}
               />
-            </Button>
+              </MainButton>
             <input
               accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
               className="hidden"
@@ -149,22 +140,22 @@ export function BriefEngine({
               type="file"
             />
             {uploadedFile ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-accent-tint px-2 py-0.5 text-xs text-accent-ink">
+              <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
                 <Icon name="FileText" size={12} />
                 {uploadedFile.name}
-                <Button
+                <MainButton
                   aria-label="Remove uploaded brief"
-                  className="ml-0.5 size-4 p-0 text-accent-ink/60 hover:text-risk"
+                  className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
                   onClick={() => setUploadedFile(null)}
                   size="icon"
                   type="button"
                   variant="ghost"
                 >
                   &times;
-                </Button>
+                </MainButton>
               </span>
             ) : null}
-            <span className="text-xs text-ink-4">
+            <span className="text-xs text-foreground-muted">
               {isSubmitting
                 ? "Generating\u2026"
                 : isReadingFile
@@ -172,7 +163,7 @@ export function BriefEngine({
                   : "Shift+Enter for new line"}
             </span>
           </div>
-          <Button
+          <MainButton
             className="size-7 p-0"
             disabled={!combinedBrief.trim() || isSubmitting || isReadingFile}
             onClick={handleSubmit}
@@ -181,17 +172,12 @@ export function BriefEngine({
             variant="primary"
           >
             <Icon name="ChevronRight" size={15} />
-          </Button>
+          </MainButton>
         </div>
       </div>
-      {error ? (
-        <p className="rounded-md border border-danger bg-danger-tint/30 px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
       {onCancel ? (
         <div className="flex justify-end">
-          <Button
+          <MainButton
             disabled={isSubmitting}
             onClick={onCancel}
             size="sm"
@@ -199,7 +185,7 @@ export function BriefEngine({
             variant="outline"
           >
             Cancel
-          </Button>
+          </MainButton>
         </div>
       ) : null}
     </div>

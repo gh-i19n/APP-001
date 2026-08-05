@@ -107,7 +107,7 @@ export interface ConceptReopenImpact {
   readonly servicesInSourcingOrLater: number;
   readonly servicesCommittedOrBeyond: number;
   readonly committedTotal: number;
-  readonly workstreamsInProgress: number;
+  readonly capabilitiesInProgress: number;
 }
 
 export interface ConceptApprovalObjective {
@@ -116,22 +116,13 @@ export interface ConceptApprovalObjective {
   readonly priority: number;
 }
 
-export interface ConceptApprovalCapabilityShare {
-  readonly capability: string | null;
-  readonly amount: number | null;
-  readonly shareOfTotal: number | null;
-}
-
-export interface ConceptApprovalBudgetEstimate {
+export interface ConceptApprovalCommercialGuardrail {
   readonly currency: string | null;
-  readonly givenBudget: number | null;
-  readonly estimatedTotal: number | null;
-  readonly variance: number | null;
-  readonly variancePercent: number | null;
+  readonly targetAmount: number | null;
+  readonly ceilingAmount: number;
+  readonly assumptions: string | null;
   readonly status: string | null;
-  readonly overallConfidence: string | null;
-  readonly factorsConsidered: readonly string[];
-  readonly breakdown: readonly ConceptApprovalCapabilityShare[];
+  readonly confirmedAt: string | null;
 }
 
 export interface ConceptApprovalSnapshot {
@@ -191,5 +182,5 @@ export interface ConceptApprovalSnapshot {
     readonly resolvedBy: string | null;
     readonly resolvedAt: string | null;
   }[];
-  readonly budgetEstimate: ConceptApprovalBudgetEstimate | null;
+  readonly commercialGuardrail: ConceptApprovalCommercialGuardrail | null;
 }

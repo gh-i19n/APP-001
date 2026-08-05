@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PendingEstimateImportResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.SeedFromEstimateResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -32,14 +33,14 @@ public class BudgetController {
     private final BudgetEstimateBridgeService budgetEstimateBridgeService;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BudgetResponse>> getBudget(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(
             BudgetResponse.from(budgetService.getBudget(eventId))));
     }
 
     @PutMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse>> upsertBudget(
         @PathVariable String eventId,
         @RequestBody UpsertBudgetRequest request
@@ -47,23 +48,23 @@ public class BudgetController {
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.from(
             budgetService.upsertBudget(eventId, new BudgetService.UpsertBudgetCommand(
                 request.totalAmount(), request.currency(), request.status(),
-                request.notes(), request.contingencyAmount())))));
+                request.notes())))));
     }
 
     @PostMapping("/lines")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse.BudgetLineDto>> addLine(
         @PathVariable String eventId,
         @RequestBody AddLineRequest request
     ) {
         BudgetLine line = budgetService.addLine(eventId, new BudgetService.AddLineCommand(
             request.label(), request.category(), request.capabilityType(),
-            request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
+            request.allocatedAmount(), request.sortOrder(), request.notes()));
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
     @PutMapping("/lines/{lineId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetResponse.BudgetLineDto>> updateLine(
         @PathVariable String eventId,
         @PathVariable UUID lineId,
@@ -71,12 +72,12 @@ public class BudgetController {
     ) {
         BudgetLine line = budgetService.updateLine(eventId, lineId, new BudgetService.UpdateLineCommand(
             request.label(), request.category(), request.capabilityType(),
-            request.workstreamId(), request.allocatedAmount(), request.sortOrder(), request.notes()));
+            request.allocatedAmount(), request.sortOrder(), request.notes()));
         return ResponseEntity.ok(ApiResponse.success(BudgetResponse.fromLine(line)));
     }
 
     @PostMapping("/lines/seed-from-estimate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<SeedFromEstimateResponse>> seedFromEstimate(
         @PathVariable String eventId
     ) {
@@ -84,8 +85,23 @@ public class BudgetController {
             budgetEstimateBridgeService.seedLinesFromApprovedEstimate(eventId))));
     }
 
+    /**
+     * Lets the Coordination "Import as budget lines" action know whether there
+     * is anything left to import, so it can accurately disable/relabel itself
+     * instead of staying permanently active after everything has already been
+     * imported.
+     */
+    @GetMapping("/lines/pending-import")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<PendingEstimateImportResponse>> pendingImport(
+        @PathVariable String eventId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(PendingEstimateImportResponse.from(
+            budgetEstimateBridgeService.previewPendingImports(eventId))));
+    }
+
     @DeleteMapping("/lines/{lineId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> removeLine(
         @PathVariable String eventId,
         @PathVariable UUID lineId
@@ -95,7 +111,7 @@ public class BudgetController {
     }
 
     @PutMapping("/services/{serviceId}/budget-line")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> linkService(
         @PathVariable String eventId,
         @PathVariable UUID serviceId,
@@ -106,7 +122,7 @@ public class BudgetController {
     }
 
     @DeleteMapping("/services/{serviceId}/budget-line")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<Void>> unlinkService(
         @PathVariable String eventId,
         @PathVariable UUID serviceId
@@ -121,8 +137,7 @@ public class BudgetController {
         BigDecimal totalAmount,
         String currency,
         BudgetStatus status,
-        String notes,
-        BigDecimal contingencyAmount
+        String notes
     ) {}
 
     // sortOrder is a boxed Integer on purpose: Jackson 3 rejects a request
@@ -132,7 +147,6 @@ public class BudgetController {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes
@@ -142,7 +156,6 @@ public class BudgetController {
         String label,
         String category,
         EventCapability capabilityType,
-        UUID workstreamId,
         BigDecimal allocatedAmount,
         Integer sortOrder,
         String notes

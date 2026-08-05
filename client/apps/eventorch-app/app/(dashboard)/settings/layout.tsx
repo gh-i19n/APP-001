@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLogout } from "@/modules/auth/hooks/use-logout";
@@ -67,19 +69,19 @@ export default function SettingsLayout({
   );
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper/90 px-4 backdrop-blur-sm sm:px-6">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-sm sm:px-6">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <Link className="inline-flex items-center gap-2.5" href="/events">
-            <span className="grid place-items-center w-7 h-7 rounded-md bg-ink text-paper font-serif text-base italic">
+            <span className="grid place-items-center w-7 h-7 rounded-md bg-foreground text-surface font-serif text-base italic">
               e
             </span>
-            <span className="font-serif text-lg italic font-medium tracking-tight text-ink">
+            <span className="font-serif text-lg italic font-medium tracking-tight text-foreground">
               Event
-              <span className="text-accent not-italic font-normal">orch</span>
+              <span className="text-primary not-italic font-normal">orch</span>
             </span>
           </Link>
-          <span className="hidden text-lg font-light text-rule sm:inline">
+          <span className="hidden text-lg font-light text-border sm:inline">
             /
           </span>
           <BreadcrumbTrail
@@ -93,7 +95,7 @@ export default function SettingsLayout({
         <div className="flex items-center gap-3">
           <Link
             href="/events"
-            className="hidden h-8 items-center gap-1.5 rounded-md border border-rule bg-paper px-3 text-xs font-medium text-ink-4 transition-[color,border-color] duration-160 hover:border-ink-4 hover:text-ink sm:inline-flex"
+            className="hidden h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-foreground-muted transition-[color,border-color] duration-160 hover:border-foreground-muted hover:text-foreground sm:inline-flex"
           >
             <Icon name="ArrowLeft2" size={13} />
             Back to events
@@ -116,10 +118,10 @@ export default function SettingsLayout({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-rule bg-paper px-4 py-3 md:block md:w-56 md:border-b-0 md:border-r md:px-3 md:py-6">
+        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-surface px-4 py-3 md:block md:h-full md:w-56 md:overflow-y-auto md:border-b-0 md:border-r md:px-3 md:py-6">
           {NAV.map((section) => (
             <div key={section.group} className="shrink-0 md:mb-6">
-              <div className="mb-1.5 hidden px-3 text-xs font-semibold uppercase tracking-widest text-ink-5 md:block">
+              <div className="mb-1.5 hidden px-3 text-xs font-semibold text-foreground-muted md:block">
                 {section.group}
               </div>
               {section.items.map((item) => {
@@ -128,11 +130,9 @@ export default function SettingsLayout({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex h-9 items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-120 md:h-8 ${
-                      active
-                        ? "bg-eo-card text-ink font-medium"
-                        : "text-ink-4 hover:text-ink hover:bg-eo-card/60"
-                    }`}
+                    className={cn("flex h-9 items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-120 md:h-8", active
+                        ? "bg-surface text-foreground font-medium"
+                        : "text-foreground-muted hover:text-foreground hover:bg-surface/60")}
                   >
                     <Icon name={item.icon} size={14} />
                     {item.label}
@@ -143,7 +143,7 @@ export default function SettingsLayout({
           ))}
         </nav>
 
-        <main className="flex-1 min-w-0 overflow-auto">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>
   );

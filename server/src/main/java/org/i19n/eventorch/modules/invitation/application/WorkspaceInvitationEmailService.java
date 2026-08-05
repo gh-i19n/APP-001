@@ -160,7 +160,7 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
 
     /**
      * Invite-facing role names, matching the frontend's invite tiers:
-     * WORKSTREAM_LEAD is presented as "Editor" throughout the invite journey.
+     * DELIVERY_LEAD is presented as "Editor" throughout the invite journey.
      */
     private static String humanRole(String eventRole) {
         if (eventRole == null || eventRole.isBlank()) {
@@ -168,7 +168,7 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
         }
         return switch (eventRole) {
             case "LEAD_PLANNER" -> "Lead planner";
-            case "WORKSTREAM_LEAD" -> "Editor";
+            case "DELIVERY_LEAD", "WORKSTREAM_LEAD" -> "Editor";
             case "SERVICE_OWNER" -> "Service owner";
             case "COLLABORATOR" -> "Collaborator";
             default -> {

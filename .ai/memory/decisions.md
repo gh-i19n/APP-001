@@ -11,6 +11,161 @@ Format:
 
 ---
 
+- **Title**: [ADR-020] Delivery packages are the Coordination commercial backbone
+- **Date**: 2026-07-28
+- **Status**: Accepted
+- **Supersedes**: ADR-017, ADR-018, ADR-019, and the 2026-07-27 capability/service/task design
+- **Context**: Budget headings, catalog services, planning-team assignments,
+  and tasks were reconciled after being created independently. The system let
+  a Concept estimate generate Coordination scope, mixed procurement/delivery/
+  finance in one service lifecycle, and treated team membership as package
+  accountability.
+- **Decision**: Rebuild Coordination around `DeliveryPackage`, the accountable
+  outcome boundary joining approved scope, delivery strategy, package
+  assignments, allocations, provider engagements, work items, deliverables,
+  dependencies, lifecycle, and health. Concept approves a commercial guardrail
+  rather than a detailed service estimate. Coordination establishes the first
+  executable package and budget baseline. Financial totals derive from package
+  allocations and an append-only commercial ledger. Reporting categories never
+  create scope.
+- **Consequences**: The capability-driven generator and current budget/service/
+  team collaboration workflows are replaced, not adapted. Valid identity,
+  tenancy, 5C lifecycle, generic collaboration, file, notification, activity,
+  and approval foundations may be reused. Applied migrations remain immutable;
+  replacement schema uses new forward migrations. Full text:
+  `docs/engineering/decisions/ADR-020-delivery-package-commercial-backbone.md`.
+
+---
+
+- **Title**: [ADR-019] The service catalog is the single vocabulary for scope, services, and money
+- **Date**: 2026-07-26
+- **Status**: Superseded by ADR-020 (2026-07-28)
+- **Supersedes**: ADR-007 Slice 5 (`PlanProposalService` — AI plan synthesis validated against the catalog)
+- **Context**: Eventorch described the same event in two vocabularies that never met. The budget estimate asked the AI for free-text cost lines ("Production and AV", "Demo Infrastructure"); the catalog held deterministic external services ("AV Production", "Hotel Accommodation"). The two were reconciled after the fact, so a budget line named "Catering" reported that it funded "Catering Service, Hotel Accommodation, Ground Transport Provider" — hotel rooms paid from a catering line. The Budget page and Master Plan disagreed about the same work, and a planner had no way to tell which line should fund a given service. Root cause: the budget line and the service were two independent inventions of one fact.
+- **Options Considered**: (1) Keep both vocabularies and improve the reconciliation between them — treats the symptom, and the seam re-opens with every new brief. (2) ADR-007 Slice 5: let AI synthesise the plan body and validate it against the catalog — this is the mechanism that produced unmatched free-text lines in the first place. (3) Make the catalog authoritative and reduce the AI's job to selection and estimation against it.
+- **Decision**: Option 3. A budget line **is** an external catalog service, one to one; a workstream is a grouping of services and is not itself budget-bearing. There is **no mandatory service baseline**: the AI selects services from the catalog by evaluating the whole Understanding of the Brief with `scope` as the foundation, returning a rationale that cites the UOB section justifying each one. It may not invent services. The previous `ServiceCondition` gates are retired from the selection path for two structural reasons — `mentionsAny(...)` searched only clarification-question text, assumption text, and the audience profile, never `scope` and never the UOB's own `transportAndLogistics`/`accommodation`/`catering` sections, so it keyword-matched the model's uncertainty rather than the brief's facts; and a floor can only add, never subtract, so unconditional `venue` gave a fully virtual town hall a Venue Hire service and a venue budget line. Selection is therefore **bounded, not deterministic** — the vocabulary is closed but subset choice may vary between runs, which is acceptable because the estimate is persisted and regeneration is a deliberate act under non-destructive merge. The floor's safety value is preserved inverted: a UOB section carrying real content that produced no service is surfaced for planner review. Service-bearing workstreams appear only when services select into them; the four lanes with no external services by design (Commercial & Supplier Management, Stakeholder Governance, Crew & Staffing, Closeout & Reconciliation) persist unconditionally, since they are internal accountability rather than groupings. Internal services carry no budget line and never appear in the estimate — internal work is collaborative effort, not spend, and modelling it as cost would fabricate spend against existing payroll. Scope the catalog cannot represent lands in an explicit itemised "Uncatalogued scope" holding line that blocks estimate acceptance until the planner maps it, accepts it as a one-off, or promotes it into the event type's catalog. Full design: `docs/product/catalog-driven-budget-and-services.md`.
+- **Consequences**: One vocabulary across the Budget page, Master Plan, and service pages. The budget↔service link problem dissolves instead of being validated — a cross-lane link becomes structurally impossible rather than rejected at runtime. The AI operates on a constrained, testable contract, consistent with the schema-enforced `capabilityType` enum and the deterministic contingency floor. Updating an event type's services updates estimates, budgets, and plans coherently from one place. Costs: catalog completeness becomes load-bearing (around 40 external services defined today across all corporate subtypes, roughly a dozen of them applying to a generic corporate event) and needs real investment informed by actual briefs; the escape hatch could become a dumping ground if planners always choose "one-off" over "promote", so the one-off-versus-promote rate is the health metric for this decision; the service set is effectively fixed at estimate time, making regeneration a higher-stakes operation that must follow the non-destructive merge discipline. Applies to corporate events, where variability is scope and scale rather than kind — it must not be extended to arbitrary consumer events without revisiting that assumption.
+
+---
+
+- **Title**: [ADR-018] Budget, workstreams, and services as a control-account model
+- **Date**: 2026-07-25
+- **Status**: Superseded by ADR-020 (2026-07-28)
+- **Supersedes**: ADR-017 in part — see below
+- **Context**: The Budget page and the Master Plan disagreed on screen. Budget
+  grouped by `EventCapability` ("Venue & Production"), Master Plan by catalog
+  workstream name ("Venue & Site Operations"), services by a third free-text
+  category. Nothing joined capability to workstream: `workstreams.capability_type`
+  (V78) was never written by any code path and serialised as null forever. The
+  gate deciding whether a service was generated at all,
+  `capabilityMatchesCategory`, was many-to-many and let a line fund a service
+  whose own lane reported under a different heading.
+- **Decision**: Adopt the control-account model from earned-value practice.
+  A workstream is the control account where budget is baselined; a service is a
+  work package drawing an allocation from a line; the undecomposed remainder of a
+  line is a named planning package. A budget line belongs to **exactly one**
+  workstream — that is what makes an overrun attributable. Cost category becomes a
+  seeded, org-extensible table (`cost_categories`, V115) and is a reporting rollup
+  derived from the workstream, never an independent input. Regeneration merges on
+  natural keys and never rebuilds.
+- **Consequences**: `capabilityMatchesCategory` deleted, replaced by a two-tier
+  gate — placed money matched on `workstream_id`, unplaced money on the lane's
+  heading. Tier 1 keys on the lane rather than the shared heading, because two
+  lanes report under Venue & Production and keying on the heading would generate
+  production services nobody budgeted for. Added a Crew & Staffing lane, closing
+  the one heading (Team & Delivery) that held budget no workstream could spend.
+  Ambiguous backfills are left unplaced for the planner rather than guessed.
+- **Supersession**: ADR-017's rule that "one line may fund services across
+  several workstreams… `BudgetLine.workstreamId` stays unused" is withdrawn. A
+  line funding several lanes is precisely what makes variance unattributable.
+  Everything else in ADR-017 remains in force, and its open item — "no UI yet
+  shows which budget line funds a given service" — is now closed.
+- **Full text**: `docs/engineering/decisions/ADR-018-control-account-budget-model.md`
+- **Verification caveat**: the backend suite runs on H2 with Flyway disabled, so
+  a green `./gradlew check` says nothing about migration SQL. Migrations here were
+  verified against real Postgres; that caught a `min(uuid)` call Postgres has no
+  function for.
+
+---
+
+- **Title**: [ADR-017] The imported shared budget drives Coordination generation
+- **Date**: 2026-07-25
+- **Status**: Superseded by ADR-020 (2026-07-28) — previously refined ADR-016 (the workstream/responsibility/service
+  separation is unchanged; this decides what causes a workstream to exist)
+- **Context**: Coordination generation and the shared budget were two
+  independent pipelines. Both read the same approved estimate document and then
+  diverged: the budget bridge grouped estimate lines into hardcoded categories
+  and wrote `BudgetLine` rows, while generation started from the static
+  `CorporateEventCatalog` and used estimate-derived signals only to reactivate
+  services already present in that catalog. Generation never read the persisted
+  `budget_lines` table. The observable result was a Master Plan with 13
+  workstreams against a Budget page with 7 lines, no queryable relationship
+  between them, and no way for a planner to answer "why does this workstream
+  exist?" or "what is paying for this service?". `BudgetLine.workstreamId` was
+  declared but never written by any code path, and `ServiceRequirement.
+  budgetLineId` — the real FK — was only ever set by a manual planner action,
+  while generation wrote synthetic `estimate-line-N` strings that could never
+  resolve to a row.
+- **Options Considered**:
+  1. Leave generation catalog-driven and add a reconciliation report showing
+     budget/workstream mismatches — rejected: it surfaces the inconsistency
+     without removing it, and still lets a planner hold workstreams the event
+     has no money for.
+  2. Make each budget line map 1:1 to a workstream — rejected: real lines span
+     workstreams ("Broadcast and production" funds both AV and Media/PR), so
+     the mapping would force artificial line splitting upstream.
+  3. Gate generation on the imported budget, matching lines to services
+     (many-to-many), with the catalog demoted to a manual library — accepted.
+- **Decision**:
+  - The planner journey is `UOB scope -> generated estimate (approved in
+    Concept) -> imported shared budget lines -> generated workstreams and
+    services`. Each step is a precondition for the next.
+  - A catalog service is generated only when a real, persisted `BudgetLine`
+    matches it by `capabilityType` (via the exhaustive
+    `capabilityMatchesCategory` map) or by label text overlap. Brief/UOB
+    evidence alone is no longer sufficient to create a service.
+  - ~~The relationship is budget-line-to-service, not budget-line-to-workstream.
+    One line may fund services across several workstreams; each service records
+    the first matching line as its `ServiceRequirement.budgetLineId` FK at
+    generation time. `BudgetLine.workstreamId` stays unused.~~
+    **SUPERSEDED by ADR-018 (2026-07-25).** A line funding several lanes is what
+    makes variance unattributable. `BudgetLine.workstreamId` is now the
+    control-account link and a line belongs to exactly one workstream. The
+    `capabilityMatchesCategory` map named above is deleted; see ADR-018 for the
+    two-tier gate that replaced it. Do not implement from this paragraph.
+  - A workstream survives generation if it owns at least one budget-backed
+    service, OR if the catalog defines no external services for it at all and
+    it carries internal responsibilities. Process and governance lanes
+    (Commercial & Supplier Management, Stakeholder Governance) are exempt by
+    design: they are the event team's own accountability, not purchased
+    capability, so they have no budget line to point at.
+  - `proposeCoordinationPlan`/`commitCoordinationPlan` refuse to run when no
+    budget has been imported, mirroring the existing concept-lock gate, rather
+    than generating a Master Plan containing only internal lanes.
+  - The corporate catalog remains a supplementary library. Manually adding a
+    workstream or service from it is an explicit planner override and is
+    exempt from the budget requirement — that flow exists precisely for lanes
+    the budget-driven pass did not produce.
+  - Any code that narrows the catalog must do so once, through the shared
+    `budgetScopedCatalog` helper. Merging generated output against the
+    unfiltered catalog reinstates excluded services and is a defect.
+- **Consequences**:
+  - Master Plan and Budget describe the same event: every generated service
+    can name the line funding it, and a planner can no longer accumulate
+    workstreams with no financial basis.
+  - Planners must import the estimate before Coordination generation. This is
+    a deliberate ordering constraint, surfaced as an actionable 409, not a
+    silent empty state.
+  - Text matching between budget labels and catalog services became
+    load-bearing, so it needs a stopword list; connective words in catalog
+    slugs ("catering-and-hospitality") would otherwise match nearly anything.
+  - Budget lines the planner adds by hand participate in generation exactly
+    like imported ones — the gate is "a funding line exists", not "it came
+    from the estimate".
+  - Not addressed: no UI yet shows which budget line funds a given service.
+
+---
+
 - **Title**: [ADR-016] Separate workstreams, internal responsibilities, and external services
 - **Date**: 2026-07-23
 - **Status**: Accepted
@@ -337,7 +492,7 @@ Format:
   - **Slice 2** — Introduce `planned_services` and `planned_dependencies` tables and a `PlannedService` aggregate inside the planning context. Plan Engine output writes there. Locking the plan publishes `PlanApproved` and materializes one `ServiceCommitment` (today's `Service` row) per `PlannedService`. Remove auto-invitation-on-service-create from `ServiceService`.
   - **Slice 3** — Build the real coordination context: `CoordinationSnapshotService`, coordination routes (`/coordination/services`, `/coordination/vendors`, `/coordination/readiness`), and move provider-status, blockers, confirmation gates into coordination views.
   - **Slice 4** — DB migration to split `ServiceStatus` into `commitment_state`, `commitment_readiness`, `delivery_state`, `delivery_health` columns; backfill from current values; replace `ServiceStatusStateMachine` with three separate machines; drop the old `status` column in a follow-up migration once code is fully cut over.
-  - **Slice 5** — Add `PlanProposalService` (AI plan-synthesis touchpoint). AI returns a typed `PlanProposal` (services with rationale, dependencies, removed/added vs. template); Java validates against the template catalog, recomputes budget, validates the graph, and presents the proposal to the planner for edit/accept.
+  - **Slice 5** — ~~Add `PlanProposalService` (AI plan-synthesis touchpoint). AI returns a typed `PlanProposal` (services with rationale, dependencies, removed/added vs. template); Java validates against the template catalog, recomputes budget, validates the graph, and presents the proposal to the planner for edit/accept.~~ **SUPERSEDED by ADR-019 (2026-07-26)** — never built. ADR-019 takes the opposite position: the catalog is authoritative and the AI selects and estimates against it rather than synthesising the plan body. Letting AI invent what the catalog lacked is what produced free-text budget lines matching no service. Do not implement this slice; see `docs/product/catalog-driven-budget-and-services.md`.
 
   **AI placement** (per phase, all typed, all with Java fallbacks):
   | Phase | Role | Output contract |

@@ -41,14 +41,14 @@ public class CollaborationController {
     private final SseEmitterRegistry emitterRegistry;
 
     @GetMapping("/stream")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public SseEmitter stream(@PathVariable String eventId) {
         UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
         return emitterRegistry.register(resolvedId, tenantContext.getUserId());
     }
 
     @GetMapping("/my-work")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<WorkItemResponse>>> myWork(
         @PathVariable String eventId
     ) {
@@ -62,7 +62,7 @@ public class CollaborationController {
     }
 
     @GetMapping("/work-items")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<WorkItemResponse>>> workItems(
         @PathVariable String eventId,
         @RequestParam(required = false) String stage
@@ -77,7 +77,7 @@ public class CollaborationController {
     }
 
     @GetMapping("/activity")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<ActivityEntryResponse>>> activity(
         @PathVariable String eventId
     ) {
@@ -87,7 +87,7 @@ public class CollaborationController {
     }
 
     @GetMapping("/notifications")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<UserNotificationResponse>>> notifications(
         @PathVariable String eventId
     ) {
@@ -103,7 +103,7 @@ public class CollaborationController {
     }
 
     @PatchMapping("/notifications/{notificationId}/read")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<UserNotificationResponse>> markNotificationRead(
         @PathVariable String eventId,
         @PathVariable UUID notificationId
@@ -119,7 +119,7 @@ public class CollaborationController {
     }
 
     @PostMapping("/notifications/read-all")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<Integer>> markAllNotificationsRead(
         @PathVariable String eventId
     ) {
@@ -133,7 +133,7 @@ public class CollaborationController {
     }
 
     @PostMapping("/work-items")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<WorkItemResponse>> createWorkItem(
         @PathVariable String eventId,
         @Valid @RequestBody CreateWorkItemRequest request
@@ -181,7 +181,7 @@ public class CollaborationController {
     }
 
     @GetMapping("/conversations/{contextType}/{contextId}/comments")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<WorkCommentResponse>>> comments(
         @PathVariable String eventId,
         @PathVariable String contextType,

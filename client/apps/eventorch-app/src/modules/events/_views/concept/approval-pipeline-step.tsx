@@ -1,10 +1,10 @@
 "use client";
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useState, type ReactNode } from "react";
+import { cn } from "@eventorch/ui/lib/utils";
+import type { ReactNode } from "react";
 
 export type ApprovalStepState = "done" | "active" | "todo";
-/** Semantic tone for the status pill — independent of step position, since an active step's real status (e.g. "Edited draft") isn't always a warning. */
 export type ApprovalStepTone = "ok" | "warn" | "muted";
 
 interface ApprovalPipelineStepProps {
@@ -14,36 +14,27 @@ interface ApprovalPipelineStepProps {
   readonly subtitle: string;
   readonly statusLabel: string;
   readonly statusTone?: ApprovalStepTone;
-  /** Only rendered when `state` is "active" — matches the mockup's collapse-others behavior. */
   readonly children?: ReactNode;
+  readonly id?: string;
 }
 
-const STEP_MARKER_CLASS: Record<ApprovalStepState, string> = {
-  done: "border-ok bg-ok text-paper",
-  active: "border-accent bg-accent text-accent-ink",
-  todo: "border-rule bg-paper-2 text-ink-4",
+const STEP_TONE: Record<ApprovalStepTone, string> = {
+  ok: "text-success",
+  warn: "text-warning",
+  muted: "text-foreground-muted",
 };
 
-const STATUS_PILL_CLASS: Record<ApprovalStepTone, string> = {
-  ok: "bg-ok-tint text-ok",
-  warn: "bg-warn-tint text-warn",
-  muted: "bg-paper-2 text-ink-4",
-};
-
-const DEFAULT_TONE_FOR_STATE: Record<ApprovalStepState, ApprovalStepTone> = {
+const DEFAULT_TONE: Record<ApprovalStepState, ApprovalStepTone> = {
   done: "ok",
   active: "warn",
   todo: "muted",
 };
 
 /**
- * One consistent container for every Concept Approval checkpoint (Budget
- * estimate, Internal review, Client approval) — replaces three previously
- * unrelated section styles with a single numbered-pipeline idiom. The active
- * step auto-expands with its action; done/todo steps collapse to a one-line
- * summary but stay clickable — a done step (e.g. an accepted budget
- * estimate) still has real content the planner needs to be able to look
- * back at, not just a status pill.
+ * Presents one governance checkpoint as a persistent decision workspace.
+ * Approval work should remain visible rather than hiding the active controls
+ * inside an accordion, so every state keeps its evidence and next action in
+ * the reading flow.
  */
 export function ApprovalPipelineStep({
   stepNumber,
@@ -53,52 +44,63 @@ export function ApprovalPipelineStep({
   statusLabel,
   statusTone,
   children,
+  id,
 }: ApprovalPipelineStepProps) {
-  const tone = statusTone ?? DEFAULT_TONE_FOR_STATE[state];
-  const [expanded, setExpanded] = useState(state === "active");
-  const isOpen = state === "active" || expanded;
-  const canToggle = state !== "active" && Boolean(children);
+  const tone = statusTone ?? DEFAULT_TONE[state];
 
   return (
-    <div className="mb-3 overflow-hidden rounded-lg border border-rule bg-card">
-      <button
-        className={`flex w-full items-center justify-between gap-4 px-4.5 py-4 text-left ${canToggle ? "cursor-pointer transition-colors hover:bg-paper-2" : "cursor-default"}`}
-        aria-expanded={isOpen}
-        disabled={!canToggle}
-        onClick={() => canToggle && setExpanded((current) => !current)}
-        type="button"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className={`grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold ${STEP_MARKER_CLASS[state]}`}
+    <section
+      className={cn(
+        "scroll-mt-24 rounded-2xl bg-surface p-5 shadow-xs sm:p-6",
+        state === "active" && "ring-1 ring-primary/20",
+      )}
+      id={id}
+    >
+      <div className={cn("flex items-start gap-3 sm:gap-4")}>
+        <div
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-full bg-surface-subtle text-sm font-semibold text-foreground-muted",
+            state === "active" && "bg-primary text-primary-foreground",
+            state === "done" && "bg-success-subtle text-success",
+          )}
+          aria-hidden="true"
+        >
+          {state === "done" ? <Icon name="Check" size={15} /> : stepNumber}
+        </div>
+
+        <div className={cn("min-w-0 flex-1")}>
+          <div
+            className={cn("flex flex-wrap items-start justify-between gap-3")}
           >
-            {state === "done" ? <Icon name="Check" size={13} /> : stepNumber}
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-ink">{title}</div>
-            <div className="mt-px text-xs text-ink-4">{subtitle}</div>
+            <div>
+              <h2 className={cn("m-0 text-lg font-semibold text-foreground")}>
+                {title}
+              </h2>
+              <p
+                className={cn(
+                  "m-0 mt-1 text-sm leading-relaxed text-foreground-muted",
+                )}
+              >
+                {subtitle}
+              </p>
+            </div>
+            <p
+              className={cn(
+                "m-0 flex items-center gap-1.5 text-xs font-semibold",
+                STEP_TONE[tone],
+              )}
+            >
+              <span
+                className={cn("size-1.5 rounded-full bg-current")}
+                aria-hidden="true"
+              />
+              {statusLabel}
+            </p>
           </div>
+
+          {children ? <div className={cn("mt-6")}>{children}</div> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_PILL_CLASS[tone]}`}
-          >
-            {statusLabel}
-          </span>
-          {canToggle ? (
-            <Icon
-              className="text-ink-4"
-              name={isOpen ? "ChevronUp" : "ChevronRight"}
-              size={14}
-            />
-          ) : null}
-        </div>
-      </button>
-      {isOpen && children ? (
-        <div className="border-t border-rule px-4.5 pb-4.5 pt-4">
-          {children}
-        </div>
-      ) : null}
-    </div>
+      </div>
+    </section>
   );
 }

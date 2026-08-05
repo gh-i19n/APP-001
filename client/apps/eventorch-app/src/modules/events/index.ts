@@ -7,11 +7,16 @@ export { CreateEventForm } from "./_views/catalog/create-event-form";
 export { BriefView } from "./_views/concept/brief-view";
 export { UnderstandingView } from "./_views/concept/understanding-view";
 export { BigIdeaView } from "./_views/concept/big-idea-view";
+export { ConceptCommercialView } from "./_views/concept/concept-commercial-view";
 export { OpenQuestionsView } from "./_views/concept/open-questions-view";
 export { ConceptApprovalView } from "./_views/concept/concept-approval-view";
+export { ConceptWorkflowView } from "./_views/concept/concept-workflow-view";
+export { ConceptWorkflowContext } from "./_views/concept/concept-workflow-context";
 
 /* Coordination stage views */
 export { MasterPlanView } from "./_views/coordination/master-plan-view";
+export { PackagePlanningWorkspace } from "./_views/coordination/package-planning-workspace";
+export { PackageWorkspacePage } from "./_views/coordination/package-workspace-page";
 export { ServicesView } from "./_views/coordination/services-view";
 export { VendorsView } from "./_views/coordination/rfp-builder/vendors-view";
 export { BudgetView } from "./_views/coordination/budget-builder/budget-view";
@@ -42,7 +47,6 @@ export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 /* Collaboration core */
 export { MyWorkView } from "./_views/collaboration/my-work-view";
 export { ActivityView } from "./_views/collaboration/activity-view";
-
 
 /* Services */
 export { EventsService } from "./services/events.service";

@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CompleteStageService;
+import org.i19n.eventorch.modules.event.planning.application.MarkStageReadyService;
 import org.i19n.eventorch.modules.event.planning.application.ConceptAmendmentService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService;
@@ -48,6 +49,7 @@ public class EventController {
     private final EventIdResolver eventIdResolver;
     private final StageReadinessService stageReadinessService;
     private final CompleteStageService completeStageService;
+    private final MarkStageReadyService markStageReadyService;
     private final ConceptAmendmentService conceptAmendmentService;
     private final EventImpactService eventImpactService;
     private final org.i19n.eventorch.modules.event.planning.application.EventPermissions eventPermissions;
@@ -91,7 +93,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<EventResponse>> getById(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
         UUID userId = tenantContext.getUserId();
@@ -103,7 +105,7 @@ public class EventController {
     }
 
     @PutMapping("/{eventId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<EventResponse>> update(
         @PathVariable String eventId,
         @Valid @RequestBody UpdateEventRequest request
@@ -130,7 +132,7 @@ public class EventController {
     }
 
     @DeleteMapping("/{eventId}")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String eventId) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         eventService.deleteEvent(resolvedId);
@@ -138,7 +140,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/status")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> changeStatus(
         @PathVariable String eventId,
         @Valid @RequestBody ChangeEventStatusRequest request
@@ -149,7 +151,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/phases/{phase}/activate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> activatePhase(
         @PathVariable String eventId,
         @PathVariable EventPhase phase
@@ -159,7 +161,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/phases/{phase}/complete")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> completePhase(
         @PathVariable String eventId,
         @PathVariable EventPhase phase
@@ -169,7 +171,7 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/start")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> startStage(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -179,17 +181,17 @@ public class EventController {
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/ready")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> markStageReady(
         @PathVariable String eventId,
         @PathVariable EventStage stage
                                                                     ) {
-        Event event = eventService.markStageReady(eventId, stage);
+        Event event = markStageReadyService.markStageReady(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 
     @PatchMapping("/{eventId}/stages/{stage}/complete")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> completeStage(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -199,7 +201,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}/stages/{stage}/readiness")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<StageReadinessResponse>> stageReadiness(
         @PathVariable String eventId,
         @PathVariable EventStage stage
@@ -209,7 +211,7 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}/concept/reopen-impact")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<EventImpactService.ConceptReopenImpact>> reopenImpact(
         @PathVariable String eventId
     ) {
@@ -218,7 +220,7 @@ public class EventController {
     }
 
     @PostMapping("/{eventId}/concept/reopen")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'APPROVE_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<EventResponse>> reopenConcept(
         @PathVariable String eventId,
         @RequestBody ReopenConceptRequest request

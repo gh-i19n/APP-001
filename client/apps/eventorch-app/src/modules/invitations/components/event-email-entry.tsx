@@ -4,13 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { AuthShell } from "@/modules/auth/components/auth-shell";
 import { bffClient } from "@/lib/http/bff-client";
 import { tokenManager } from "@/lib/http/token-manager";
 import { useSession } from "@/lib/session";
 
+// Landing screen for the "open event from email" link a teammate gets when
+// they're added to an event. Confirms the signed-in account matches the
+// invited recipient and organization, switches the active org if needed,
+// then redirects straight into the event — surfacing a clear error (with a
+// way to sign in as the right account) if any of those checks fail.
 export function EventEmailEntry() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -85,7 +90,7 @@ export function EventEmailEntry() {
 
   return (
     <AuthShell>
-      <Card className="border border-rule bg-eo-card">
+      <Card className="border border-border-strong bg-surface">
         <CardContent className="space-y-4 p-6">
           {error ? (
             <>
@@ -93,7 +98,7 @@ export function EventEmailEntry() {
                 <AlertTitle>Unable to open this event</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
-              <Button
+              <MainButton
                 className="w-full"
                 onClick={() =>
                   router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`)
@@ -101,11 +106,11 @@ export function EventEmailEntry() {
                 type="button"
               >
                 Sign in with the invited account
-              </Button>
+              </MainButton>
             </>
           ) : (
-            <div className="flex items-center justify-center gap-3 py-8 text-sm text-ink-4">
-              <span className="size-5 animate-spin rounded-full border-2 border-rule border-t-accent" />
+            <div className="flex items-center justify-center gap-3 py-8 text-sm text-foreground-muted">
+              <span className="size-5 animate-spin rounded-full border-2 border-border border-t-accent" />
               Opening your event workspace...
             </div>
           )}

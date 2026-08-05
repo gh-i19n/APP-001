@@ -8,6 +8,8 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandin
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstandingVersion;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.EventTypeClassifier;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,9 +33,16 @@ class BriefUnderstandingChapterConfirmationTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final ConceptBaselineService conceptBaselineService = mock(ConceptBaselineService.class);
 
+    // Generating the UOB also stamps the event's corporate/social type. These
+    // tests cover chapter confirmation, which never reaches that path — the
+    // real classifier is harmless here, and the mocked port answers "no such
+    // event", so nothing is written.
+    private final EventCollaborationPort eventPort = mock(EventCollaborationPort.class);
+
     private final BriefUnderstandingService service = new BriefUnderstandingService(
             understandingPort, versionPort, answerMergeService,
-            new AudienceDerivationCalculator(), eventPublisher, conceptBaselineService);
+            new AudienceDerivationCalculator(), eventPublisher, conceptBaselineService,
+            new EventTypeClassifier(), eventPort);
 
     private final UUID planId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();

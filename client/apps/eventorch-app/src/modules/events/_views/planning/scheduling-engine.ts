@@ -1,13 +1,17 @@
 import type { GanttItem, GanttLane, GanttRange, GanttTone } from '@eventorch/ui/lib/gantt';
 
-import type { ServiceRequirementStatus, ServiceTiming } from '../../types/corporate-planning';
+import type {
+  EventCapability,
+  ServiceRequirementStatus,
+  ServiceTiming,
+} from '../../types/corporate-planning';
 import {
   computeDepths,
-  groupByWorkstream,
+  groupByCapability,
   resolveServiceEdges,
   UNASSIGNED_LANE_ID,
   type DependencyEdgeFields,
-  type WorkstreamFields,
+  type CapabilityFields,
 } from './service-graph-model';
 
 // Provisional constants — heuristic until the catalog supplies real lead-times/durations.
@@ -21,7 +25,7 @@ const BUCKET_DURATION_DAYS: Record<ServiceTiming, number> = {
   EVENT_DAY: 1,
   POST_EVENT: 3,
 };
-const LANE_ACCENTS = ['bg-ok', 'bg-accent', 'bg-info', 'bg-[var(--stream-copper)]', 'bg-risk'] as const;
+const LANE_ACCENTS = ['bg-success', 'bg-primary', 'bg-primary', 'bg-[var(--primary)]', 'bg-danger'] as const;
 const SCOPED_STATUSES: ReadonlySet<string> = new Set([
   'SCOPED',
   'VALIDATED',
@@ -36,7 +40,7 @@ export interface SchedulableService {
   readonly label: string;
   readonly status: ServiceRequirementStatus;
   readonly timing: ServiceTiming;
-  readonly workstreamId: string | null;
+  readonly capabilityType: EventCapability | null;
   readonly riskIds: readonly string[];
   readonly readiness: { readonly planning: string | null } | null;
   readonly durationDays?: number | null;
@@ -46,7 +50,7 @@ export interface SchedulableService {
 /** Structural input — PlanningDashboardSnapshot satisfies this, so the snapshot flows in directly. */
 export interface ScheduleInput {
   readonly overview: { readonly startDate: string | null; readonly endDate: string | null };
-  readonly workstreams: readonly WorkstreamFields[];
+  readonly capabilities: readonly CapabilityFields[];
   readonly serviceGraph: { readonly nodes: readonly SchedulableService[] };
   readonly dependencyGraph: { readonly edges: readonly DependencyEdgeFields[] };
 }
@@ -115,12 +119,12 @@ export function buildSchedule(input: ScheduleInput, now: Date): Schedule | null 
   };
 
   const services = input.serviceGraph.nodes;
-  const groups = groupByWorkstream(services, input.workstreams);
+  const groups = groupByCapability(services, input.capabilities);
 
   const lanes: GanttLane[] = groups.map((group, index) => ({
     id: group.id,
     label: group.name,
-    accent: group.id === UNASSIGNED_LANE_ID ? 'bg-ink-3' : LANE_ACCENTS[index % LANE_ACCENTS.length],
+    accent: group.id === UNASSIGNED_LANE_ID ? 'bg-foreground-muted' : LANE_ACCENTS[index % LANE_ACCENTS.length],
     meta: `${group.serviceIds.length} service${group.serviceIds.length === 1 ? '' : 's'}`,
     progress: group.progress ?? undefined,
   }));

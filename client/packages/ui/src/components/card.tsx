@@ -1,12 +1,13 @@
 import { cn } from '../lib/utils'
 import * as React from 'react'
 
+/** Provides the shared bordered surface used to group related information. */
 function Card({ className, ...properties }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot='card'
       className={cn(
-        'bg-card text-card-foreground flex flex-col gap-6 rounded-xl py-6 shadow border-none!',
+        'bg-surface text-foreground flex flex-col gap-6 rounded-xl border border-border-strong py-6 shadow-none',
         className,
       )}
       {...properties}
@@ -14,6 +15,7 @@ function Card({ className, ...properties }: React.ComponentProps<'div'>) {
   )
 }
 
+/** Aligns a card heading, description, and optional action. */
 function CardHeader({ className, ...properties }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -27,6 +29,7 @@ function CardHeader({ className, ...properties }: React.ComponentProps<'div'>) {
   )
 }
 
+/** Renders the primary heading inside a card. */
 function CardTitle({ className, ...properties }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -37,6 +40,7 @@ function CardTitle({ className, ...properties }: React.ComponentProps<'div'>) {
   )
 }
 
+/** Renders supporting context beneath a card title. */
 function CardDescription({
   className,
   ...properties
@@ -44,12 +48,13 @@ function CardDescription({
   return (
     <div
       data-slot='card-description'
-      className={cn('text-muted-foreground text-sm', className)}
+      className={cn('text-foreground-muted text-sm', className)}
       {...properties}
     />
   )
 }
 
+/** Positions a secondary card action beside the header content. */
 function CardAction({ className, ...properties }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -63,6 +68,7 @@ function CardAction({ className, ...properties }: React.ComponentProps<'div'>) {
   )
 }
 
+/** Provides the standard horizontal padding for card body content. */
 function CardContent({
   className,
   ...properties
@@ -76,6 +82,7 @@ function CardContent({
   )
 }
 
+/** Aligns actions or summary information at the bottom of a card. */
 function CardFooter({ className, ...properties }: React.ComponentProps<'div'>) {
   return (
     <div

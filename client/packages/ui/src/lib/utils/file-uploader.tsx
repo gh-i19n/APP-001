@@ -79,16 +79,16 @@ function FileUploader({
         className={cn(
           'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors cursor-pointer',
           isDragging
-            ? 'border-primary bg-primary-50'
-            : 'border-border hover:border-muted-foreground/50'
+            ? 'border-primary bg-primary-subtle'
+            : 'border-border hover:border-foreground-muted/50'
         )}
       >
-        <Icon name="UploadCloud" size={32} className="text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">
+        <Icon name="UploadCloud" size={32} className="text-foreground-muted" />
+        <p className="text-sm text-foreground-muted">
           Drag & drop files here, or click to browse
         </p>
         {maxSize && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-foreground-muted">
             Max file size: {formatFileSize(maxSize)}
           </p>
         )}
@@ -108,16 +108,16 @@ function FileUploader({
           {selectedFiles.map((file, index) => (
             <li
               key={`${file.name}-${index}`}
-              className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm"
+              className="flex items-center justify-between rounded-md bg-surface-subtle px-3 py-2 text-sm"
             >
               <span className="flex items-center gap-2 truncate">
                 <Icon
                   name="FileText"
                   size={16}
-                  className="shrink-0 text-muted-foreground"
+                  className="shrink-0 text-foreground-muted"
                 />
                 <span className="truncate">{file.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
+                <span className="shrink-0 text-xs text-foreground-muted">
                   {formatFileSize(file.size)}
                 </span>
               </span>

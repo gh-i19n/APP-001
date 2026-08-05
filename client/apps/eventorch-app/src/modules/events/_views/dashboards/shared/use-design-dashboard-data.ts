@@ -20,7 +20,7 @@ import type {
   EventorchRisk,
   EventorchService,
   EventorchTone,
-  EventorchWorkstream,
+  EventorchCapability,
 } from "./design-types";
 import { initialsFromName, normaliseRiskLevel } from "./design-utils";
 import { humanize } from "../../../lib/humanize";
@@ -255,7 +255,7 @@ function buildServices(
       name: service.label,
       scope: service.scope?.known[0] ?? service.description ?? "",
       category: humanize(service.category),
-      workstreamId: service.workstreamId ?? "unassigned",
+      capability: service.capabilityType ?? null,
       owner,
       ownerInitials: initialsFromName(owner),
       readiness,
@@ -279,47 +279,45 @@ function buildServices(
   });
 }
 
-/** Converts backend workstream rows into the shared Coordination delivery model. */
-function buildWorkstreams(
+/** Converts backend capability nodes into the shared Coordination delivery model. */
+function buildCapabilities(
   snapshot: PlanningDashboardSnapshot,
   services: readonly EventorchService[],
-): readonly EventorchWorkstream[] {
-  return snapshot.workstreams.map((workstream, index) => {
-      // Single source of truth: a service belongs to a workstream iff its
-      // workstreamId equals the workstream's code (slug). No fallback — the count,
-      // the rail, and the progress all derive from this same membership set, so
-      // they can never disagree.
-      const code = workstream.code;
-      const ownedServices = code
-        ? services.filter((service) => service.workstreamId === code)
-        : [];
-      const progress = ownedServices.length
-        ? Math.round(
-            ownedServices.reduce(
-              (total, service) => total + service.readiness,
-              0,
-            ) / ownedServices.length,
-          )
-        : 0;
-      const status: EventorchTone =
-        progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
+): readonly EventorchCapability[] {
+  return snapshot.capabilities.map((node, index) => {
+    // Single source of truth: a service belongs to a capability iff its
+    // capabilityType matches. The count, the rail, and the progress all derive
+    // from this same membership set, so they can never disagree.
+    const ownedServices = services.filter(
+      (service) => service.capability === node.capability,
+    );
+    // Progress is a service measure. A capability holding only tasks reports 0
+    // rather than a misleading number derived from work that has no readiness
+    // score — Team & Delivery is the case that matters here.
+    const progress = ownedServices.length
+      ? Math.round(
+          ownedServices.reduce(
+            (total, service) => total + service.readiness,
+            0,
+          ) / ownedServices.length,
+        )
+      : 0;
+    const status: EventorchTone =
+      progress >= 80 ? "ok" : progress >= 55 ? "warn" : "risk";
 
-      return {
-        recordId: workstream.id,
-        id: code ?? workstream.id,
-        name: workstream.name,
-        description: workstream.description,
-        ownerRole: workstream.ownerRole,
-        priority: workstream.priority,
-        tone: streamTones[index % streamTones.length],
-        serviceIds: ownedServices.map((service) => service.id),
-        services: ownedServices.length,
-        responsibilities: workstream.responsibilities ?? [],
-        progress,
-        status,
-        lead: workstream.lead ?? null,
-      };
-    });
+    return {
+      capability: node.capability,
+      id: node.capability,
+      name: node.name,
+      description: node.description,
+      tone: streamTones[index % streamTones.length],
+      serviceIds: ownedServices.map((service) => service.id),
+      services: ownedServices.length,
+      tasks: node.tasks ?? [],
+      progress,
+      status,
+    };
+  });
 }
 
 function buildRisks(
@@ -348,7 +346,7 @@ function buildDependencyNodes(
   return services.slice(0, nodePositions.length).map((service, index) => ({
     code: service.code,
     name: service.name,
-    lane: service.workstreamId,
+    lane: service.capability ?? "unassigned",
     position: nodePositions[index],
   }));
 }
@@ -373,7 +371,7 @@ function buildData(
   budget?: BudgetResponse | null,
 ): EventorchData {
   const services = buildServices(snapshot);
-  const workstreams = buildWorkstreams(snapshot, services);
+  const capabilities = buildCapabilities(snapshot, services);
   const risks = buildRisks(snapshot);
 
   const categoryLabel =
@@ -458,10 +456,10 @@ function buildData(
     },
     readiness: {
       overall: snapshot.readiness.planning.score,
-      streams: workstreams.map((workstream) => ({
-        name: workstream.name,
-        value: workstream.progress,
-        tone: workstream.status,
+      streams: capabilities.map((capability) => ({
+        name: capability.name,
+        value: capability.progress,
+        tone: capability.status,
       })),
     },
     coordinationHandover: {
@@ -505,7 +503,7 @@ function buildData(
       metric: null,
     })),
     stakeholders: [],
-    workstreams,
+    capabilities,
     services,
     risks,
     budget: null,

@@ -6,12 +6,6 @@ import type {
   ProviderApiItem,
   ProviderCategory,
 } from "../types/orchestration";
-import type {
-  CreateOfferingPayload,
-  CreateProviderAssignmentPayload,
-  ProviderAssignmentResponse,
-  ProviderOfferingResponse,
-} from "../types/provider";
 
 export interface ProviderSearchParameters {
   readonly search?: string;
@@ -70,82 +64,4 @@ export class ProvidersService {
     return unwrap(response?.data, "Unable to create provider.");
   }
 
-  // ---- Offerings ----
-
-  async listOfferings(providerId: string): Promise<ProviderOfferingResponse[]> {
-    const response = await this.http.get<
-      ApiResponse<ProviderOfferingResponse[]>
-    >(`/api/v1/providers/${providerId}/offerings`);
-    return unwrap(response?.data, "Unable to load offerings.");
-  }
-
-  async createOffering(
-    providerId: string,
-    payload: CreateOfferingPayload,
-  ): Promise<ProviderOfferingResponse> {
-    const response = await this.http.post<
-      ApiResponse<ProviderOfferingResponse>
-    >(`/api/v1/providers/${providerId}/offerings`, payload);
-    return unwrap(response?.data, "Unable to create offering.");
-  }
-
-  async updateOffering(
-    offeringId: string,
-    payload: CreateOfferingPayload,
-  ): Promise<ProviderOfferingResponse> {
-    const response = await this.http.put<ApiResponse<ProviderOfferingResponse>>(
-      `/api/v1/providers/offerings/${offeringId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update offering.");
-  }
-
-  async deactivateOffering(offeringId: string): Promise<void> {
-    await this.http.delete<void>(`/api/v1/providers/offerings/${offeringId}`);
-  }
-
-  // ---- Assignments ----
-
-  async assign(
-    serviceRequirementId: string,
-    payload: CreateProviderAssignmentPayload,
-  ): Promise<ProviderAssignmentResponse> {
-    const response = await this.http.post<
-      ApiResponse<ProviderAssignmentResponse>
-    >(`/api/v1/providers/assignments`, payload, { serviceRequirementId });
-    return unwrap(response?.data, "Unable to create assignment.");
-  }
-
-  async listAssignmentsByService(
-    serviceRequirementId: string,
-  ): Promise<ProviderAssignmentResponse[]> {
-    const response = await this.http.get<
-      ApiResponse<ProviderAssignmentResponse[]>
-    >(`/api/v1/providers/assignments/by-service/${serviceRequirementId}`);
-    return unwrap(response?.data, "Unable to load assignments.");
-  }
-
-  async listAssignmentsByProvider(
-    providerId: string,
-  ): Promise<ProviderAssignmentResponse[]> {
-    const response = await this.http.get<
-      ApiResponse<ProviderAssignmentResponse[]>
-    >(`/api/v1/providers/assignments/by-provider/${providerId}`);
-    return unwrap(response?.data, "Unable to load assignments.");
-  }
-
-  async inviteProvider(payload: {
-    serviceRequirementId: string;
-    providerId: string;
-    providerName: string;
-    providerPhone: string;
-    serviceName: string;
-    eventName: string;
-    eventDate: string | null;
-  }): Promise<{ id: string; token: string; status: string }> {
-    const response = await this.http.post<
-      ApiResponse<{ id: string; token: string; status: string }>
-    >("/api/v1/invitations", payload);
-    return unwrap(response?.data, "Unable to invite provider.");
-  }
 }

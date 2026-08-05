@@ -15,13 +15,45 @@ function DataTableRowCells<TData>({ row }: { readonly row: Row<TData> }) {
     ));
 }
 
+/**
+ * Renders one row, optionally as an activation target.
+ *
+ * When a table's rows lead somewhere, clicking anywhere on the row is what
+ * people expect, so `onRowClick` also takes keyboard focus and Enter/Space to
+ * keep that shortcut available without a mouse. Cells holding their own
+ * controls should stop propagation so a menu or checkbox does not also open
+ * the row.
+ */
 export function DataTableStandardRow<TData>({
   row,
+  onRowClick,
 }: {
   readonly row: Row<TData>;
+  readonly onRowClick?: (row: TData) => void;
 }) {
+  const interactive = onRowClick !== undefined;
+
   return (
-    <TableRow data-state={row.getIsSelected() ? "selected" : undefined}>
+    <TableRow
+      data-state={row.getIsSelected() ? "selected" : undefined}
+      className={
+        interactive
+          ? "cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          : undefined
+      }
+      onClick={interactive ? () => onRowClick?.(row.original) : undefined}
+      onKeyDown={
+        interactive
+          ? (event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              onRowClick?.(row.original);
+            }
+          : undefined
+      }
+      tabIndex={interactive ? 0 : undefined}
+    >
       <DataTableRowCells row={row} />
     </TableRow>
   );

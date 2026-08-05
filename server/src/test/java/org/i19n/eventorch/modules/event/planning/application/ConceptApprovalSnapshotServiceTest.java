@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,7 +45,7 @@ class ConceptApprovalSnapshotServiceTest {
     private BriefUnderstandingService briefUnderstandingService;
 
     @Mock
-    private BudgetEstimateService budgetEstimateService;
+    private CommercialGuardrailService commercialGuardrailService;
 
     @Mock
     private PlanningIssuePort planningIssuePort;
@@ -120,6 +121,8 @@ class ConceptApprovalSnapshotServiceTest {
         when(briefUnderstandingService.currentDraftNormalization(planId)).thenReturn(Optional.of(briefContent));
         when(planningIssuePort.findByEventIdOrderByCreatedAtDesc(eventId))
             .thenReturn(List.of(resolvedQuestion));
+        when(commercialGuardrailService.get(eventId.toString()))
+            .thenThrow(new NoSuchElementException("No guardrail in this fixture."));
 
         ConceptApprovalSnapshotService.ConceptApprovalSnapshot snapshot = service.buildSnapshot(eventId);
 
@@ -165,6 +168,8 @@ class ConceptApprovalSnapshotServiceTest {
         when(bigIdeaGenerationService.getBigIdea(planId)).thenReturn(null);
         when(planObjectiveService.getObjectives(planId)).thenReturn(List.of());
         when(briefUnderstandingService.currentDraftNormalization(planId)).thenReturn(Optional.empty());
+        when(commercialGuardrailService.get(eventId.toString()))
+            .thenThrow(new NoSuchElementException("No guardrail in this fixture."));
 
         ConceptApprovalSnapshotService.ConceptApprovalSnapshot snapshot = service.buildSnapshot(eventId);
 

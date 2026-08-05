@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
   Select,
@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import type { EventTeamMemberResponse } from "../../../types/corporate-planning";
 import type { ServiceCoordinationTaskDto } from "../../../types/collaboration";
 
@@ -97,21 +98,21 @@ export function ServiceTaskEditorDialog({
       title="Edit service task"
       footer={
         <div className="flex items-center justify-end gap-2">
-          <Button
-            disabled={saving}
+          <MainButton
+            isDisabled={saving}
             onClick={() => onOpenChange(false)}
             type="button"
             variant="outline"
           >
             Cancel
-          </Button>
-          <Button
-            disabled={!title.trim() || blockedNeedsReason || saving}
+          </MainButton>
+          <MainButton
+            isDisabled={!title.trim() || blockedNeedsReason || saving}
             onClick={() => void handleSave()}
             type="button"
           >
             {saving ? "Saving..." : "Save task"}
-          </Button>
+          </MainButton>
         </div>
       }
     >
@@ -135,7 +136,7 @@ export function ServiceTaskEditorDialog({
           }
           value={status}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -159,7 +160,7 @@ export function ServiceTaskEditorDialog({
           }
           value={priority}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -176,7 +177,7 @@ export function ServiceTaskEditorDialog({
           }
           value={assignedTo ?? "__none__"}
         >
-          <SelectTrigger className="w-full bg-paper">
+          <SelectTrigger className="w-full bg-surface">
             <SelectValue placeholder="Assign to" />
           </SelectTrigger>
           <SelectContent>
@@ -190,9 +191,9 @@ export function ServiceTaskEditorDialog({
               ))}
           </SelectContent>
         </Select>
-        <Input
-          onChange={(event) => setDueDate(event.target.value)}
-          type="date"
+        <DatePicker
+          placeholder="Select due date"
+          onChange={setDueDate}
           value={dueDate}
         />
         {status === "BLOCKED" ? (

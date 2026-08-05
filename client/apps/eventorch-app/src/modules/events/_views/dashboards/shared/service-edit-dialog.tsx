@@ -1,8 +1,8 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useAddPlanningDependencyMutation,
   useUpdateServiceRequirementMutation,
@@ -14,7 +14,7 @@ import {
   type DependencyType,
   type Priority,
   type ServiceOption,
-  type WorkstreamOption,
+  type CapabilityOption,
 } from "../../planning/service-edit-form";
 
 interface ServiceEditDialogProperties {
@@ -24,7 +24,7 @@ interface ServiceEditDialogProperties {
   readonly planId: string | undefined;
   readonly service: PlanningServiceNode;
   readonly services: readonly ServiceOption[];
-  readonly workstreams: readonly WorkstreamOption[];
+  readonly capabilities: readonly CapabilityOption[];
 }
 
 /**
@@ -39,7 +39,7 @@ export function ServiceEditDialog({
   planId,
   service,
   services,
-  workstreams,
+  capabilities,
 }: ServiceEditDialogProperties) {
   const updateService = useUpdateServiceRequirementMutation(eventId, planId);
   const addDependency = useAddPlanningDependencyMutation(eventId, planId);
@@ -53,30 +53,22 @@ export function ServiceEditDialog({
       title={`Edit ${service.label}`}
       footer={
         <div className="flex items-center justify-end gap-2">
-          {updateService.error ? (
-            <p className="m-0 mr-auto text-xs text-danger">
-              {getApiErrorMessage(
-                updateService.error,
-                "Unable to save the service.",
-              )}
-            </p>
-          ) : null}
-          <Button
-            disabled={saving}
+          <MainButton
+            isDisabled={saving}
             onClick={() => onOpenChange(false)}
             type="button"
             variant="outline"
           >
             Cancel
-          </Button>
-          <Button
-            disabled={saving}
+          </MainButton>
+          <MainButton
+            isDisabled={saving}
             form="service-edit-form"
             type="submit"
             variant="primary"
           >
             {saving ? "Saving…" : "Save definition"}
-          </Button>
+          </MainButton>
         </div>
       }
     >
@@ -98,6 +90,7 @@ export function ServiceEditDialog({
               onSuccess: () => {
                 if (!values.newDependency) {
                   onOpenChange(false);
+                  feedback.success(`${service.label} updated`);
                   return;
                 }
                 addDependency.mutate(
@@ -114,9 +107,23 @@ export function ServiceEditDialog({
                       reason: values.newDependency.reason,
                     },
                   },
-                  { onSuccess: () => onOpenChange(false) },
+                  {
+                    onSuccess: () => {
+                      onOpenChange(false);
+                      feedback.success(`${service.label} updated`);
+                    },
+                    // The service saved but its new dependency did not — the
+                    // planner needs to know the link is missing.
+                    onError: (dependencyError) =>
+                      feedback.error(
+                        dependencyError,
+                        "The service saved but its dependency could not be added.",
+                      ),
+                  },
                 );
               },
+              onError: (updateError) =>
+                feedback.error(updateError, "Unable to save the service."),
             },
           );
         }}
@@ -130,7 +137,7 @@ export function ServiceEditDialog({
           status: service.status,
           priority: service.priority as Priority,
           timing: service.timing,
-          workstreamId: service.workstreamId,
+          capabilityType: service.capabilityType,
           owner: service.owner,
           provider: service.provider,
           scope: service.scope,
@@ -142,7 +149,7 @@ export function ServiceEditDialog({
           serviceDependencies: service.serviceDependencies,
           newDependency: null,
         }}
-        workstreams={workstreams}
+        capabilities={capabilities}
       />
     </AppDialog>
   );

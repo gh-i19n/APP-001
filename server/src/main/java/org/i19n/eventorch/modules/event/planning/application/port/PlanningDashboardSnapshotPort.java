@@ -14,7 +14,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +31,6 @@ public interface PlanningDashboardSnapshotPort {
         String createdByName,
         List<EventClientContact> clientContacts,
         List<EventTeamMember> teamMembers,
-        List<Workstream> workstreams,
         List<ServiceRequirement> services,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,

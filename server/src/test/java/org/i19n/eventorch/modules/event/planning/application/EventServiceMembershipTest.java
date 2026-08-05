@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember
 import org.i19n.eventorch.modules.event.planning.domain.stateMachine.EventLifecycleStateMachine;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventDeletionAuditRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
@@ -50,13 +51,16 @@ class EventServiceMembershipTest {
     @Mock private EventTeamMemberRepository teamMemberRepository;
     @Mock private UserRepository userRepository;
     @Mock private MembershipService membershipService;
+    @Mock private EventDeletionAuditRepository eventDeletionAuditRepository;
 
+    /** Builds the service with isolated collaborators for membership-scoping tests. */
     private EventService newService() {
         return new EventService(
             eventRepository, eventLifecycleStateMachine, tenantContext,
             corporateEventPlanRepository, fieldAutoResolveService,
             briefUnderstandingEditService, collaborationService, budgetService,
-            teamMemberRepository, userRepository, membershipService);
+            teamMemberRepository, userRepository, membershipService,
+            eventDeletionAuditRepository);
     }
 
     @SuppressWarnings("unchecked")

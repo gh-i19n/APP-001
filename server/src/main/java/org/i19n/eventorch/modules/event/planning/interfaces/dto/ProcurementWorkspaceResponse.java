@@ -1,0 +1,99 @@
+package org.i19n.eventorch.modules.event.planning.interfaces.dto;
+
+import org.i19n.eventorch.modules.event.planning.application.ProcurementService;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ProcurementRfp;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpCandidate;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/** Public response for the new package-centred RFP workspace. */
+public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
+
+    /** Maps the application read model without exposing JPA entities. */
+    public static ProcurementWorkspaceResponse from(
+        ProcurementService.ProcurementWorkspace workspace
+    ) {
+        return new ProcurementWorkspaceResponse(
+            workspace.eventId(),
+            workspace.rfps().stream().map(RfpDto::from).toList());
+    }
+
+    /** One RFP with its shortlist and proposals. */
+    public record RfpDto(
+        UUID id,
+        UUID deliveryPackageId,
+        UUID serviceEngagementId,
+        String title,
+        String scope,
+        String evaluationCriteria,
+        LocalDate responseDeadline,
+        String status,
+        Instant issuedAt,
+        Instant awardedAt,
+        List<CandidateDto> candidates,
+        List<ProposalDto> proposals
+    ) {
+        /** Maps one procurement round and its children. */
+        static RfpDto from(ProcurementService.RfpView view) {
+            ProcurementRfp item = view.rfp();
+            return new RfpDto(
+                item.getId(),
+                item.getDeliveryPackageId(),
+                item.getServiceEngagementId(),
+                item.getTitle(),
+                item.getScope(),
+                item.getEvaluationCriteria(),
+                item.getResponseDeadline(),
+                item.getStatus().name(),
+                item.getIssuedAt(),
+                item.getAwardedAt(),
+                view.candidates().stream().map(CandidateDto::from).toList(),
+                view.proposals().stream().map(ProposalDto::from).toList());
+        }
+    }
+
+    /** Vendor shortlist entry for one RFP. */
+    public record CandidateDto(
+        UUID id,
+        UUID providerId,
+        String providerName,
+        String contactEmail,
+        String contactPhone,
+        String status,
+        Instant invitedAt,
+        Instant respondedAt
+    ) {
+        /** Maps a vendor snapshot into the API response. */
+        static CandidateDto from(RfpCandidate item) {
+            return new CandidateDto(
+                item.getId(), item.getProviderId(), item.getProviderName(),
+                item.getContactEmail(), item.getContactPhone(), item.getStatus().name(),
+                item.getInvitedAt(), item.getRespondedAt());
+        }
+    }
+
+    /** Commercial response received from a shortlisted vendor. */
+    public record ProposalDto(
+        UUID id,
+        UUID candidateId,
+        BigDecimal proposedAmount,
+        String currency,
+        String deliverySummary,
+        String terms,
+        LocalDate validUntil,
+        String status
+    ) {
+        /** Maps one proposal into the API response. */
+        static ProposalDto from(RfpProposal item) {
+            return new ProposalDto(
+                item.getId(), item.getCandidateId(), item.getProposedAmount(),
+                item.getCurrency(), item.getDeliverySummary(), item.getTerms(),
+                item.getValidUntil(), item.getStatus().name());
+        }
+    }
+}

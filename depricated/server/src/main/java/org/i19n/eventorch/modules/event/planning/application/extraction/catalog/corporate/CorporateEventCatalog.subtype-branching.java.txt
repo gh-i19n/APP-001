@@ -1,0 +1,252 @@
+// QUARANTINED 2026-07-27 — subtype-gated catalog branching.
+//
+// Removed from CorporateEventCatalog when corporate event subtypes were
+// retired. These two methods added extra workstream lanes and extra services
+// depending on the event's CorporateEventSubtype, so a service existed only for
+// the subtype someone picked up front: trophy fabrication only for AWARDS_GALA,
+// gift sourcing only for CLIENT_APPRECIATION_EVENT, stand build only for
+// TRADE_SHOW_EXPO.
+//
+// Real events cross those lines. A leadership summit with an awards dinner and
+// delegate gifts could not reach the awards or gift services at all, so that
+// spend surfaced as "scope with no catalog service" and the planner had to
+// resolve by hand a gap the catalog itself created. The subtype was a guess
+// about which services an event would need, made before the brief was read;
+// the budget estimate now selects from the Understanding instead, which is
+// evidence rather than a guess.
+//
+// Every service below survives in the live catalog under EXTENDED_ENTRIES,
+// filed against one of the thirteen permanent lanes. Kept only for historical
+// review — nothing may import or depend on this file.
+
+package depricated.catalog.corporate;
+
+    private List<WorkstreamTemplate> workstreamExtras(String subtypeName) {
+        if (subtypeName == null) return List.of();
+        return switch (subtypeName) {
+            case "PRODUCT_LAUNCH" -> List.of(
+                ws("product-demo-messaging", "Product Demo Production",
+                    "External product demonstration production", "Product Manager", Priority.HIGH,
+                    CostCategoryDefaults.VENUE_AND_PRODUCTION),
+                ws("media-pr", "Media & PR",
+                    "Press, media, and analyst relations", "PR Manager", Priority.HIGH,
+                    CostCategoryDefaults.MARKETING_AND_COMMS)
+            );
+            case "AWARDS_GALA" -> List.of(
+                ws("awards-protocol", "Awards Suppliers",
+                    "Trophy fabrication and awards suppliers", "Ceremony Director", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE),
+                ws("entertainment-stage", "Entertainment & Stage Suppliers",
+                    "External hosts and entertainment production", "Stage Manager", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE)
+            );
+            case "LEADERSHIP_SUMMIT", "INVESTOR_EVENT", "RECRUITMENT_EVENT" -> List.of();
+            case "ANNUAL_GENERAL_MEETING" -> List.of(
+                ws("governance-voting", "AGM Voting Technology",
+                    "Externally provided AGM voting technology", "Company Secretary", Priority.CRITICAL,
+                    CostCategoryDefaults.EVENT_DEFINITION)
+            );
+            case "TRAINING_WORKSHOP" -> List.of(
+                ws("learning-design", "Training Materials & Certification",
+                    "External material production and certification", "Learning Designer", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE),
+                ws("facilitator-mgmt", "Training Facilitation",
+                    "Externally provided trainers and facilitators", "Training Lead", Priority.HIGH,
+                    CostCategoryDefaults.PROGRAMME_AND_EXPERIENCE)
+            );
+            case "TRADE_SHOW_EXPO" -> List.of(
+                ws("exhibitor-management", "Exhibitor Technology & Staffing",
+                    "External exhibitor technology and visitor staffing", "Exhibitor Coordinator", Priority.HIGH,
+                    CostCategoryDefaults.GUEST_MANAGEMENT),
+                ws("booth-floor-plan", "Exhibition Design & Stand Build",
+                    "External floor-plan design and stand construction", "Floor Plan Designer", Priority.HIGH,
+                    CostCategoryDefaults.VENUE_AND_PRODUCTION)
+            );
+            case "PRESS_BRIEFING" -> List.of(
+                ws("spokesperson-prep", "Media Training",
+                    "External media training and rehearsal", "Communications Manager", Priority.HIGH,
+                    CostCategoryDefaults.MARKETING_AND_COMMS)
+            );
+            default -> List.of();
+        };
+    }
+
+    /**
+     * Adds subtype-specific external provider capabilities. Deliverables,
+     * approvals, governance duties, follow-up actions, and tool-only features
+     * are intentionally absent because they are not standalone services.
+     */
+    private List<EventCatalogEntry> subtypeExternalServices(String subtypeName) {
+        if (subtypeName == null) return List.of();
+        return switch (subtypeName) {
+            case "CORPORATE_CONFERENCE" -> List.of(
+                externalService("breakout-rooms", "av-production-and-tech", "Breakout Room Production",
+                    ServiceCategory.AV_AND_PRODUCTION, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "AV Manager", "Breakout sessions fail without room tech",
+                    List.of("av-production", "venue")),
+                externalService("delegate-packs", "branding-print-signage", "Delegate Pack Production",
+                    ServiceCategory.BRANDING_AND_SIGNAGE, Priority.MEDIUM, ServiceTiming.PRE_EVENT,
+                    "Brand Manager", "Delegates lack essential event information",
+                    List.of("branding-signage"))
+                                                  );
+            case "LEADERSHIP_SUMMIT", "BOARD_MEETING", "SEMINAR", "INVESTOR_EVENT" -> List.of();
+            case "PRODUCT_LAUNCH" -> List.of(
+                externalService("product-demo-station", "product-demo-messaging",
+                    "Product Demo Experience Production",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
+                    "Product Manager", "Demo failure = launch failure",
+                    List.of("av-production", "venue")),
+                externalService("reveal-film", "media-pr", "Reveal Film Production",
+                    ServiceCategory.MEDIA_PHOTO_VIDEO, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Marketing Lead", "Missing the centrepiece moment",
+                    List.of("av-production"))
+                                            );
+            case "AWARDS_GALA" -> List.of(
+                externalService("trophy-fabrication", "awards-protocol", "Trophy Fabrication",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Ceremony Director", "Trophies not ready by ceremony",
+                    List.of()),
+                externalService("mc-host", "entertainment-stage", "MC / Host",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Stage Manager", "Run of show drifts without host",
+                    List.of("av-production")),
+                externalService("entertainment-production", "entertainment-stage",
+                    "Entertainment Production",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Entertainment Producer", "Entertainment segment fails",
+                    List.of("av-production"))
+                                         );
+            case "ANNUAL_GENERAL_MEETING" -> List.of(
+                externalService("voting-mechanism", "governance-voting",
+                    "Electronic Voting Platform",
+                    ServiceCategory.EVENT_TECHNOLOGY, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
+                    "Company Secretary", "Resolutions fail without valid voting",
+                    List.of("registration"))
+                                                    );
+            case "EXECUTIVE_RETREAT" -> List.of(
+                externalService("wellness-activities", "programme-and-content",
+                    "Wellness Activity Provider",
+                    ServiceCategory.OTHER, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+                    "Wellness Coordinator", "Retreat feels like a meeting, not a reset",
+                    List.of()),
+                externalService("private-dining", "catering-and-hospitality", "Private Dining Service",
+                    ServiceCategory.CATERING_AND_HOSPITALITY, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Catering Manager", "Executive dining undermines retreat quality",
+                    List.of("catering"))
+                                               );
+            case "TRAINING_WORKSHOP" -> List.of(
+                externalService("training-facilitator", "facilitator-mgmt", "Training Facilitator",
+                    ServiceCategory.SPEAKER_MANAGEMENT, Priority.HIGH, ServiceTiming.HYBRID,
+                    "Training Lead", "Facilitator no-show or under-prepared",
+                    List.of()),
+                externalService("training-materials", "learning-design",
+                    "Training Material Production",
+                    ServiceCategory.BRANDING_AND_SIGNAGE, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Learning Designer", "Delegates have no reference materials",
+                    List.of("branding-signage")),
+                externalService("assessment-certification", "learning-design",
+                    "Assessment & Certification Provider",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.MEDIUM, ServiceTiming.POST_EVENT,
+                    "Learning Designer", "No proof of learning outcomes",
+                    List.of()),
+                externalService("breakout-rooms", "av-production-and-tech",
+                    "Breakout Room Production",
+                    ServiceCategory.AV_AND_PRODUCTION, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "AV Manager", "Breakout exercises stall without room tech",
+                    List.of("av-production", "venue"))
+                                               );
+            case "NETWORKING_EVENT" -> List.of(
+                externalService("networking-facilitation", "programme-and-content",
+                    "Networking Facilitator",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Event Host", "Guests cluster in existing cliques",
+                    List.of()),
+                externalService("name-badges", "branding-print-signage",
+                    "Name Badge Production",
+                    ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT, Priority.MEDIUM, ServiceTiming.PRE_EVENT,
+                    "Registration Lead", "Guests cannot identify each other",
+                    List.of("registration"))
+            );
+            case "PRESS_BRIEFING" -> List.of(
+                externalService("spokesperson-prep", "spokesperson-prep",
+                    "Spokesperson Media Training",
+                    ServiceCategory.SPEAKER_MANAGEMENT, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Communications Manager", "Spokesperson off-message or unready",
+                    List.of())
+                                            );
+            case "COMPANY_TOWN_HALL" -> List.of(
+                externalService("internal-streaming", "av-production-and-tech",
+                    "Managed Internal Streaming",
+                    ServiceCategory.EVENT_TECHNOLOGY, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "AV Manager", "Remote staff excluded from town hall",
+                    List.of("event-tech"))
+                                               );
+            case "TEAM_OFFSITE" -> List.of(
+                externalService("team-building-activities", "programme-and-content",
+                    "Team-building Activity Provider",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Facilitator", "Offsite feels like a regular workday",
+                    List.of("venue")),
+                externalService("group-facilitation", "programme-and-content",
+                    "Group Facilitation",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Facilitator", "Conversations lack structure and outcomes",
+                    List.of()),
+                externalService("evening-entertainment", "programme-and-content",
+                    "Evening Entertainment",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+                    "Event Coordinator", "Evening feels like an afterthought",
+                    List.of("catering"))
+                                          );
+            case "CORPORATE_DINNER" -> List.of(
+                externalService("evening-entertainment", "programme-and-content",
+                    "Evening Entertainment",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+                    "Entertainment Producer", "Dinner feels flat without atmosphere",
+                    List.of("av-production"))
+                                              );
+            case "RECRUITMENT_EVENT" -> List.of(
+                externalService("assessment-stations", "registration-and-delegates",
+                    "Assessment Station Provider",
+                    ServiceCategory.OTHER, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Talent Acquisition Lead", "No structured candidate evaluation",
+                    List.of("registration"))
+                                               );
+            case "TRADE_SHOW_EXPO" -> List.of(
+                externalService("floor-plan-design", "booth-floor-plan",
+                    "Exhibition Floor Plan Design",
+                    ServiceCategory.VENUE_AND_SPACE, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Floor Plan Designer", "Poor visitor flow", List.of("venue")),
+                externalService("stand-build", "booth-floor-plan", "Stand Build Contractor",
+                    ServiceCategory.OTHER, Priority.HIGH, ServiceTiming.PRE_EVENT,
+                    "Stand Build Lead", "Stands not ready by open", List.of("floor-plan-design")),
+                externalService("lead-scanners", "exhibitor-management", "Lead Scanner Hire",
+                    ServiceCategory.EVENT_TECHNOLOGY, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+                    "Event Tech Lead", "Exhibitors cannot capture leads", List.of("event-tech")),
+                externalService("visitor-mgmt", "registration-and-delegates",
+                    "Visitor Services Staffing",
+                    ServiceCategory.REGISTRATION_AND_DELEGATE_MANAGEMENT, Priority.HIGH, ServiceTiming.EVENT_DAY,
+                    "Visitor Services Lead", "Long queues at entry", List.of("registration"))
+                                             );
+            case "CLIENT_APPRECIATION_EVENT" -> List.of(
+                externalService("gift-curation", "branding-print-signage",
+                    "Gift Sourcing & Fulfilment",
+                    ServiceCategory.BRANDING_AND_SIGNAGE, Priority.MEDIUM, ServiceTiming.PRE_EVENT,
+                    "Brand Manager", "Generic gifts undermine the gesture",
+                    List.of("branding-signage")),
+                externalService("evening-entertainment", "programme-and-content",
+                    "Evening Entertainment",
+                    ServiceCategory.AWARDS_AND_ENTERTAINMENT, Priority.MEDIUM, ServiceTiming.EVENT_DAY,
+                    "Event Coordinator", "Evening ends without memorable close",
+                    List.of("av-production", "catering"))
+                                                       );
+            case "INTERNAL_STRATEGY_SESSION" -> List.of(
+                externalService("strategy-facilitation", "programme-and-content",
+                    "Strategy Facilitation",
+                    ServiceCategory.PROGRAMME_AND_CONTENT, Priority.CRITICAL, ServiceTiming.EVENT_DAY,
+                    "Strategy Director", "Session drifts without facilitator",
+                    List.of())
+                                                       );
+            default -> List.of();
+        };
+    }

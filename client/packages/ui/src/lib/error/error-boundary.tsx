@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, ErrorInfo, ReactNode } from "react";
+import { MainButton } from "../button";
 
 interface Properties {
   children: ReactNode;
@@ -10,6 +11,14 @@ interface State {
   hasError: boolean;
 }
 
+/**
+ * A React error boundary: catches render/lifecycle errors thrown by its
+ * `children` subtree and shows a fallback message with a "Retry" button
+ * instead of letting the error crash the whole page. Must be a class
+ * component — `getDerivedStateFromError`/`componentDidCatch` have no hook
+ * equivalent yet. Clicking Retry clears the error state and re-renders the
+ * children, giving them a fresh chance to succeed.
+ */
 class ErrorBoundary extends Component<Properties, State> {
   constructor(properties: Properties) {
     super(properties);
@@ -32,17 +41,17 @@ class ErrorBoundary extends Component<Properties, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-72 flex-col items-center justify-center rounded-lg bg-gray-100 p-6 shadow-md">
-          <h2 className="text-xl font-semibold text-red-600">
+        <div className="flex min-h-72 flex-col items-center justify-center rounded-lg bg-surface-subtle p-6 shadow-md">
+          <h2 className="text-xl font-semibold text-danger">
             Something went wrong.
           </h2>
-          <p className="text-gray-600">Please try again.</p>
-          <button
+          <p className="text-foreground-muted">Please try again.</p>
+          <MainButton
             onClick={this.handleRetry}
-            className="mt-4 rounded bg-blue-600 px-4 py-2 text-white transition hover:bg-blue-700"
+            className="mt-4 bg-primary text-primary-foreground transition hover:bg-primary-hover"
           >
             Retry
-          </button>
+          </MainButton>
         </div>
       );
     }

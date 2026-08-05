@@ -22,11 +22,11 @@ export const DashboardHeader = ({
       <section className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
           {icon && (
-            <span className="bg-primary-50 text-primary flex size-14 items-center justify-center rounded-md p-3">
+            <span className="bg-primary-subtle text-primary flex size-14 items-center justify-center rounded-md p-3">
               {icon}
             </span>
           )}
-          <div className={`hidden md:block`}>
+          <div className="hidden md:block">
             <h4
               className={cn(
                 'text-foreground flex items-center gap-2',
@@ -39,7 +39,7 @@ export const DashboardHeader = ({
               (typeof subtitle === 'string' ? (
                 <p
                   className={cn(
-                    'text-muted-foreground text-sm font-medium',
+                    'text-foreground-muted text-sm font-medium',
                     subtitleClassName
                   )}
                 >

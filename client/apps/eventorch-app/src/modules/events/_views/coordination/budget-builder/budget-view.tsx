@@ -1,244 +1,337 @@
-'use client'
+"use client";
 
-import { useMemo } from 'react'
-import { useParams } from 'next/navigation'
-import { Skeleton } from '@eventorch/ui/components/skeleton'
-import { formatCurrency } from '@eventorch/ui/lib/utils'
-import type { BudgetLineDto } from '../../../types/budget'
-import type { LineRollup } from '../../../types/financial-control'
 import {
-  useBudget,
-  useUpsertBudget,
-  useAddBudgetLine,
-  useUpdateBudgetLine,
-  useRemoveBudgetLine,
-} from '../../../hooks/use-budget'
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { Badge } from "@eventorch/ui/components/badge";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import {
-  useCreateFinancialRecord,
-  useFinancialControl,
-} from '../../../hooks/use-financial-control'
-import { useApprovals } from '../../../hooks/use-approvals'
-import { DesignShell } from '../../dashboards/shared/design-shell'
-import { BudgetApprovalPanel } from './budget-approval-panel'
-import { BudgetSummaryBar } from './budget-summary-bar'
-import { BudgetLineRow } from './budget-line-row'
-import { AddLineForm } from './add-line-form'
-import { BudgetDashboardSection } from './budget-dashboard-section'
-import { BudgetEstimateReference } from './budget-estimate-reference'
-import { FinancialRecordForm } from './financial-record-form'
-import { FinancialRecordTable } from './financial-record-table'
-import { FinancialSummary } from './financial-summary'
-import { UNCATEGORISED } from './budget-categories'
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eventorch/ui/components/table";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { useCoordinationCommercialWorkspace } from "../../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../../hooks/use-planner-event";
+import { ReadOnlyNotice } from "../../../components/event-permission-guard";
+import { canEventAction } from "../../../lib/event-authorization";
+import { DesignShell } from "../../dashboards/shared/design-shell";
+import { BUDGET_TREATMENT_LABELS, plannerLabel } from "../planner-language";
+import {
+  AddFinancialRecordDialog,
+  type FinancialRecordKind,
+} from "./add-financial-record-dialog";
 
-interface CategoryGroup {
-  readonly category: string
-  readonly lines: readonly BudgetLineDto[]
-  readonly subtotal: number
+const COST_RECORD_LABELS: Readonly<Record<string, string>> = {
+  PACKAGE_ESTIMATE: "Working estimate",
+  SUPPLIER_QUOTE: "Vendor quote",
+  COMMITMENT: "Approved purchase",
+  INVOICE: "Vendor invoice",
+  PAYMENT: "Payment made",
+  CREDIT: "Credit received",
+  BUDGET_TRANSFER: "Budget moved",
+  BUDGET_CHANGE: "Budget changed",
+};
+
+const COST_STATUS_LABELS: Readonly<Record<string, string>> = {
+  DRAFT: "Still being prepared",
+  PENDING_APPROVAL: "Awaiting approval",
+  APPROVED: "Approved",
+  POSTED: "Posted",
+  REVERSED: "Closed on cancellation",
+};
+
+/** Formats every projection in the commercial budget's event currency. */
+function formatMoney(
+  amount: number | null | undefined,
+  currency: string,
+): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount ?? 0);
 }
 
-function groupByCategory(lines: readonly BudgetLineDto[]): CategoryGroup[] {
-  const groups = new Map<string, BudgetLineDto[]>()
-  for (const line of lines) {
-    const category = line.category?.trim() || UNCATEGORISED
-    const bucket = groups.get(category)
-    if (bucket) {
-      bucket.push(line)
-    } else {
-      groups.set(category, [line])
-    }
-  }
-  return [...groups.entries()].map(([category, groupLines]) => ({
-    category,
-    lines: groupLines,
-    subtotal: groupLines.reduce((sum, line) => sum + line.allocatedAmount, 0),
-  }))
-}
-
+/** Renders the commercial control projection derived from allocations and ledger facts. */
 export function BudgetView() {
-  const params = useParams<{ readonly eventId?: string }>()
+  const params = useParams<{ readonly eventId?: string }>();
   const eventId =
-    typeof params.eventId === 'string' ? params.eventId : undefined
-
-  const { data: budget, isLoading } = useBudget(eventId)
-  const upsert = useUpsertBudget(eventId)
-  const addLine = useAddBudgetLine(eventId)
-  const updateLine = useUpdateBudgetLine(eventId)
-  const removeLine = useRemoveBudgetLine(eventId)
-  const { data: financials } = useFinancialControl(eventId)
-  const createFinancialRecord = useCreateFinancialRecord(eventId)
-  const { data: approvals = [] } = useApprovals(eventId)
-
-  const pendingBudgetApproval =
-    approvals.find(
-      (approval) =>
-        approval.subjectType === 'BUDGET' && approval.status === 'SENT',
-    ) ?? null
-  const locked = budget?.status === 'LOCKED'
-  // Mirrors the server-side guard: a locked or out-for-approval budget
-  // rejects structural edits, so don't offer them.
-  const readOnly = locked || pendingBudgetApproval !== null
-
-  const isPending =
-    upsert.isPending ||
-    addLine.isPending ||
-    updateLine.isPending ||
-    removeLine.isPending
-
-  const rollupsByLine = useMemo(() => {
-    const map = new Map<string, LineRollup>()
-    for (const rollup of financials?.lineRollups ?? []) {
-      map.set(rollup.budgetLineId, rollup)
-    }
-    return map
-  }, [financials?.lineRollups])
-
-  const categoryGroups = useMemo(
-    () => groupByCategory(budget?.lines ?? []),
-    [budget?.lines],
-  )
+    typeof params.eventId === "string" ? params.eventId : undefined;
+  const workspace = useCoordinationCommercialWorkspace(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const [recordKind, setRecordKind] = useState<FinancialRecordKind | null>(
+    null,
+  );
+  const data = workspace.data;
+  const canManageCommercials = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    "MANAGE_COMMERCIALS",
+  );
+  const currency = data?.budget?.currency ?? data?.guardrail?.currency ?? "GBP";
+  const packageNames = new Map(
+    (data?.packages ?? []).map((item) => [item.id, item.name] as const),
+  );
+  const activePackages =
+    data?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus !== "CANCELLED",
+    ) ?? [];
+  const cancelledPackages =
+    data?.packages.filter(
+      (deliveryPackage) => deliveryPackage.lifecycleStatus === "CANCELLED",
+    ) ?? [];
+  const cancelledPackageIds = new Set(
+    cancelledPackages.map((deliveryPackage) => deliveryPackage.id),
+  );
+  const supersededEntryIds = new Set(
+    (data?.ledgerEntries ?? [])
+      .filter(
+        (entry) =>
+          entry.status === "APPROVED" ||
+          entry.status === "POSTED" ||
+          entry.status === "REVERSED",
+      )
+      .map((entry) => entry.supersedesEntryId)
+      .filter((entryId): entryId is string => Boolean(entryId)),
+  );
 
   return (
-    <DesignShell active='budget'>
-      <section className='max-w-7xl mx-auto px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14'>
-        <div className='mb-6'>
-          <h1 className='font-serif text-xl font-semibold text-ink'>Budget</h1>
-          <p className='mt-1 text-sm text-ink-4'>
-            Define the total budget and break it down into line items by
-            capability.
-          </p>
+    <DesignShell active="budget">
+      <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
+        <PageHeader
+          actions={
+            canManageCommercials ? (
+              <>
+                <MainButton
+                  icon={<Icon name="FileText" size={14} />}
+                  isLeftIconVisible
+                  variant="outline"
+                  onClick={() => setRecordKind("invoice")}
+                >
+                  Add invoice
+                </MainButton>
+                <MainButton
+                  icon={<Icon name="CheckCircle" size={14} />}
+                  isLeftIconVisible
+                  onClick={() => setRecordKind("payment")}
+                >
+                  Record payment
+                </MainButton>
+              </>
+            ) : null
+          }
+          description="See how much is available, what each package plans to spend, and the estimates, quotes, invoices, and payments recorded so far."
+          eyebrow="Event budget"
+          title="Budget overview"
+        />
+
+        {!authorization.isLoading && !canManageCommercials ? (
+          <div className="mt-5">
+            <ReadOnlyNotice>
+              You can review the event budget, but only the Lead Planner or
+              organization commercial authority can change allocations or record
+              financial transactions.
+            </ReadOnlyNotice>
+          </div>
+        ) : null}
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["Authorised", data?.position?.authorised],
+            ["Available", data?.position?.availableToAllocate],
+            ["Forecast", data?.position?.forecast],
+            ["Variance", data?.position?.variance],
+            ["Committed", data?.position?.committed],
+            ["Invoiced", data?.position?.invoiced],
+            ["Paid", data?.position?.paid],
+            ["Outstanding", data?.position?.outstanding],
+          ].map(([label, amount]) => (
+            <Card className="border border-border-strong bg-surface py-4" key={label}>
+              <CardHeader className="px-4">
+                <CardTitle className="text-xs font-medium text-foreground-muted">
+                  {label}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <p className="text-2xl font-semibold text-foreground">
+                  {formatMoney(amount as number | undefined, currency)}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
-        {isLoading ? (
-          <div className='space-y-3'>
-            <Skeleton className='h-24 rounded-xl' />
-            <Skeleton className='h-10' />
-            <Skeleton className='h-10' />
-            <Skeleton className='h-10' />
-          </div>
-        ) : !budget ? (
-          <div className='rounded-lg border border-rule bg-eo-card p-6 text-center'>
-            <p className='text-sm text-ink-4'>Unable to load budget.</p>
-          </div>
-        ) : (
-          <>
-            <BudgetSummaryBar
-              budget={budget}
-              isSaving={upsert.isPending}
-              readOnly={readOnly}
-              onUpdateTotal={(totalAmount) =>
-                upsert.mutate({
-                  totalAmount,
-                  currency: budget.currency,
-                  status: budget.status,
-                })
-              }
-              onUpdateContingency={(contingencyAmount) =>
-                upsert.mutate({
-                  currency: budget.currency,
-                  status: budget.status,
-                  contingencyAmount,
-                })
-              }
-            />
+        <Card className="mt-6 border border-border-strong bg-surface">
+          <CardHeader>
+            <CardTitle className="text-base text-foreground">
+              Planned budget by package
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Package</TableHead>
+                  <TableHead>Paid by</TableHead>
+                  <TableHead className="text-right">Planned budget</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {activePackages.map((deliveryPackage) => (
+                  <TableRow key={deliveryPackage.id}>
+                    <TableCell>
+                      <p className="font-medium text-foreground">
+                        {deliveryPackage.name}
+                      </p>
+                      <p className="text-xs text-foreground-muted">
+                        {deliveryPackage.packageCode}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {formatMoney(
+                        deliveryPackage.allocations.reduce(
+                          (sum, item) => sum + item.amount,
+                          0,
+                        ),
+                        currency,
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-            {eventId ? (
-              <BudgetEstimateReference
-                currency={budget.currency}
-                eventId={eventId}
-                readOnly={readOnly}
-              />
-            ) : null}
+        {cancelledPackages.length ? (
+          <Card className="mt-6 border border-border-strong bg-surface">
+            <CardHeader>
+              <CardTitle className="text-base text-foreground">
+                Cancelled package records
+              </CardTitle>
+              <p className="text-sm text-foreground-muted">
+                Planned allocations have been released. Commitments, invoices,
+                payments, and credits remain available for settlement and audit.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Budget status</TableHead>
+                    <TableHead className="text-right">
+                      Records retained
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {cancelledPackages.map((deliveryPackage) => (
+                    <TableRow key={deliveryPackage.id}>
+                      <TableCell>
+                        <p className="font-medium text-foreground">
+                          {deliveryPackage.name}
+                        </p>
+                        <p className="text-xs text-foreground-muted">
+                          {deliveryPackage.packageCode}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">Allocation released</Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {
+                          (data?.ledgerEntries ?? []).filter(
+                            (entry) =>
+                              entry.deliveryPackageId === deliveryPackage.id,
+                          ).length
+                        }
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        ) : null}
 
-            <div className='space-y-8'>
-              {budget.lines.length === 0 ? (
-                <p className='py-4 text-center text-sm text-ink-5'>
-                  No budget lines yet. Add one below.
-                </p>
-              ) : (
-                categoryGroups.map((group) => (
-                  <div key={group.category}>
-                    <div className='mb-1.5 flex items-baseline justify-between px-1'>
-                      <span className='text-xs font-semibold uppercase tracking-widest text-ink-4'>
-                        {group.category}
-                      </span>
-                      <span className='text-xs font-medium tabular-nums text-ink-4'>
-                        {formatCurrency(group.subtotal, budget.currency)}
-                      </span>
-                    </div>
-                    <div className='space-y-1.5'>
-                      {group.lines.map((line) => (
-                        <BudgetLineRow
-                          key={line.id}
-                          currency={budget.currency}
-                          isPending={isPending || readOnly}
-                          line={line}
-                          rollup={rollupsByLine.get(line.id) ?? null}
-                          onRemove={(lineId) => removeLine.mutate(lineId)}
-                          onUpdate={(lineId, payload) =>
-                            updateLine.mutateAsync({ lineId, payload })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-
-              {!readOnly ? (
-                <div className='pt-1'>
-                  <AddLineForm
-                    isPending={addLine.isPending}
-                    onAdd={(payload) => addLine.mutateAsync(payload)}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            {eventId ? (
-              <BudgetApprovalPanel
-                budget={budget}
-                // URL identifier (not budget.eventId): keeps the panel's query
-                // keys aligned with the page's own approvals/budget queries,
-                // which are keyed by the same slug-or-UUID.
-                eventId={eventId}
-                pendingApproval={pendingBudgetApproval}
-              />
-            ) : null}
-
-            {financials ? (
-              <BudgetDashboardSection financials={financials} />
-            ) : null}
-
-            {financials ? (
-              <div className='mt-8 space-y-4'>
-                <div>
-                  <h2 className='font-serif text-lg font-semibold text-ink'>
-                    Financial control
-                  </h2>
-                  <p className='mt-1 text-sm text-ink-4'>
-                    Track estimates, commitments, invoices, payments, and budget
-                    variance.
-                  </p>
-                </div>
-                <FinancialSummary financials={financials} />
-                <FinancialRecordForm
-                  invoices={financials.records.filter(
-                    (record) => record.recordType === 'INVOICE',
-                  )}
-                  isPending={createFinancialRecord.isPending}
-                  lines={budget.lines}
-                  onSubmit={(payload) => createFinancialRecord.mutate(payload)}
-                />
-                <FinancialRecordTable
-                  currency={financials.currency}
-                  lines={budget.lines}
-                  records={financials.records}
-                />
-              </div>
-            ) : null}
-          </>
-        )}
+        <Card className="mt-6 border border-border-strong bg-surface">
+          <CardHeader>
+            <CardTitle className="text-base text-foreground">
+              Estimates and payments
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Package</TableHead>
+                  <TableHead>Record type</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Reference</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(data?.ledgerEntries ?? []).map((entry) => (
+                  <TableRow key={entry.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span>
+                          {packageNames.get(entry.deliveryPackageId) ??
+                            "Package"}
+                        </span>
+                        {cancelledPackageIds.has(entry.deliveryPackageId) ? (
+                          <Badge variant="outline">Cancelled package</Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
+                    </TableCell>
+                    <TableCell>
+                      {supersededEntryIds.has(entry.id)
+                        ? "Replaced by a newer record"
+                        : plannerLabel(COST_STATUS_LABELS, entry.status)}
+                    </TableCell>
+                    <TableCell>{entry.reference ?? "—"}</TableCell>
+                    <TableCell className="text-right font-medium">
+                      {formatMoney(entry.amount, entry.currency)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+        {eventId && canManageCommercials ? (
+          <AddFinancialRecordDialog
+            eventId={eventId}
+            kind={recordKind}
+            packages={data?.packages ?? []}
+            onOpenChange={(next) => {
+              if (!next) setRecordKind(null);
+            }}
+          />
+        ) : null}
       </section>
     </DesignShell>
-  )
+  );
 }

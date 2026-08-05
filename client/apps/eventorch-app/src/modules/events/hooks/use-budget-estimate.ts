@@ -5,7 +5,10 @@ import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { BudgetEstimateService } from "../services/budget-estimate.service";
-import type { BudgetEstimateDraft } from "../types/budget-estimate";
+import type {
+  BudgetEstimateDraft,
+  ResolveUncataloguedPayload,
+} from "../types/budget-estimate";
 
 const { useServiceQuery, useServiceMutation } =
   createServiceHooks<BudgetEstimateService>(
@@ -47,7 +50,8 @@ export function useBudgetEstimate(eventId: string | undefined) {
 export function useGenerateBudgetEstimate(eventId: string | undefined) {
   const queryClient = useQueryClient();
   return useServiceMutation(
-    (service) => service.generate(eventId!),
+    (service, contingencyRate?: number | null) =>
+      service.generate(eventId!, contingencyRate),
     { onSuccess: () => invalidateEstimate(queryClient) },
   );
 }
@@ -56,6 +60,21 @@ export function useUpdateBudgetEstimate(eventId: string | undefined) {
   const queryClient = useQueryClient();
   return useServiceMutation(
     (service, draft: BudgetEstimateDraft) => service.update(eventId!, draft),
+    { onSuccess: () => invalidateEstimate(queryClient) },
+  );
+}
+
+/**
+ * Resolving an item changes the estimate's shape and unblocks acceptance, so
+ * it invalidates the same surfaces an edit does.
+ */
+export function useResolveUncatalogued(eventId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (
+      service,
+      variables: { itemId: string; payload: ResolveUncataloguedPayload },
+    ) => service.resolveUncatalogued(eventId!, variables.itemId, variables.payload),
     { onSuccess: () => invalidateEstimate(queryClient) },
   );
 }

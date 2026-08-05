@@ -21,14 +21,14 @@ import {
 import { Separator } from "@radix-ui/react-context-menu";
 import { Input } from "./input";
 import { Skeleton } from "./skeleton";
-import { Button } from "./button";
+import { MainButton } from "../lib/button";
 import { TooltipContent } from "./tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "20rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
-const SIDEBAR_WIDTH_ICON = "4rem";
+const SIDEBAR_WIDTH = "calc(var(--spacing) * 80)";
+const SIDEBAR_WIDTH_MOBILE = "calc(var(--spacing) * 68)";
+const SIDEBAR_WIDTH_ICON = "calc(var(--spacing) * 14)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProperties = {
@@ -172,7 +172,7 @@ function Sidebar({
         data-slot="sidebar"
         className={cn(
           // 'bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col',
-          " flex h-[50%] w-(--sidebar-width) flex-col",
+          "flex h-1/2 w-(--sidebar-width) flex-col",
           className,
         )}
         {...properties}
@@ -200,11 +200,11 @@ function Sidebar({
           }
           side={side}
         >
-          <SheetHeader className="sr-only">
+          <SheetHeader className={cn("sr-only")}>
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className={cn("flex h-full w-full flex-col")}>{children}</div>
         </SheetContent>
       </Sheet>
     );
@@ -212,7 +212,7 @@ function Sidebar({
 
   return (
     <div
-      className="group peer text-sidebar-foreground hidden md:block"
+      className={cn("group peer hidden text-sidebar-foreground md:block")}
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
@@ -240,7 +240,7 @@ function Sidebar({
             : "right-0 group-data-[collapsible=offcanvas]:-right-(--sidebar-width)",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)] overflow-hidden"
+            ? "overflow-hidden p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(5)))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           className,
         )}
@@ -249,10 +249,11 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          // className="flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg"
-          className="bg-sidebar bg-sidebar-bg group-data-[variant=floating]:border-sidebar-border
-          flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg
-           group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
+          className={cn(
+            "flex h-full w-full flex-col bg-sidebar bg-sidebar-bg",
+            "group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border",
+            "group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm",
+          )}
         >
           {children}
         </div>
@@ -261,15 +262,20 @@ function Sidebar({
   );
 }
 
+/**
+ * The icon button that expands/collapses the sidebar. Wraps MainButton so it
+ * gets the shared hover/focus/disabled treatment for free, and calls
+ * `toggleSidebar` from context after any caller-supplied `onClick` runs.
+ */
 function SidebarTrigger({
   className,
   onClick,
   ...properties
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof MainButton>) {
   const { toggleSidebar, open } = useSidebar();
 
   return (
-    <Button
+    <MainButton
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -282,12 +288,12 @@ function SidebarTrigger({
       {...properties}
     >
       {open ? (
-        <ChevronLeft size={16} className="stroke-3" />
+        <ChevronLeft size={16} className={cn("stroke-3")} />
       ) : (
-        <ChevronRight size={16} className="stroke-3" />
+        <ChevronRight size={16} className={cn("stroke-3")} />
       )}
-      <span className="sr-only">Toggle Sidebar</span>
-    </Button>
+      <span className={cn("sr-only")}>Toggle Sidebar</span>
+    </MainButton>
   );
 }
 
@@ -328,8 +334,8 @@ function SidebarInset({
       data-slot="sidebar-inset"
       className={cn(
         "relative flex w-full flex-1 flex-col",
-        "md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl" +
-          " md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+        "md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl",
+        "md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
         className,
       )}
       {...properties}
@@ -514,7 +520,7 @@ const sidebarMenuButtonVariants = cva(
       variant: {
         default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         outline:
-          "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
+          "border border-sidebar-border bg-background hover:border-sidebar-accent hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       },
       size: {
         default: "h-8 text-sm",
@@ -595,9 +601,9 @@ function SidebarMenuAction({
       data-slot="sidebar-menu-action"
       data-sidebar="menu-action"
       className={cn(
-        "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent " +
-          "hover:text-sidebar-accent-foreground peer-hover/menu-button:text-sidebar-accent-foreground " +
-          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-transform focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-1 top-1.5 flex aspect-square w-5 items-center justify-center rounded-md p-0",
+        "text-sidebar-foreground outline-hidden ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        "peer-hover/menu-button:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 md:after:hidden",
         "peer-data-[size=sm]/menu-button:top-1",
@@ -635,6 +641,7 @@ function SidebarMenuBadge({
   );
 }
 
+/** Renders a stable navigation placeholder without layout-shifting random widths. */
 function SidebarMenuSkeleton({
   className,
   showIcon = false,
@@ -642,11 +649,6 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean;
 }) {
-  // Random width between 50 to 90%.
-  const width = React.useMemo(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`;
-  }, []);
-
   return (
     <div
       data-slot="sidebar-menu-skeleton"
@@ -656,18 +658,13 @@ function SidebarMenuSkeleton({
     >
       {showIcon && (
         <Skeleton
-          className="size-4 rounded-md"
+          className={cn("size-4 rounded-md")}
           data-sidebar="menu-skeleton-icon"
         />
       )}
       <Skeleton
-        className="h-4 max-w-(--skeleton-width) flex-1"
+        className={cn("h-4 w-3/4")}
         data-sidebar="menu-skeleton-text"
-        style={
-          {
-            "--skeleton-width": width,
-          } as React.CSSProperties
-        }
       />
     </div>
   );

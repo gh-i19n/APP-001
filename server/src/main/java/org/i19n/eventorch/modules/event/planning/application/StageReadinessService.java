@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.extraction.CoordinationReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -26,6 +27,8 @@ public class StageReadinessService {
 
     private final EventService eventService;
     private final PlanningDashboardSnapshotService snapshotService;
+    private final CoordinationCommercialQueryService commercialQueryService;
+    private final CoordinationReadinessEvaluator coordinationReadinessEvaluator;
 
     @Transactional(readOnly = true)
     public StageReadinessResponse evaluate(String idOrSlug, EventStage stage) {
@@ -70,9 +73,10 @@ public class StageReadinessService {
 
     /** Coordination readiness is the full canonical handover evaluation. */
     private StageReadinessResponse coordinationReadiness(Event event, StageStatus status) {
-        var handover = handover(event);
+        var readiness = coordinationReadinessEvaluator.evaluate(
+            commercialQueryService.getWorkspace(event.getId().toString()));
         return new StageReadinessResponse(
-            EventStage.COORDINATION, status, true, handover.canApprove(), handover.groups());
+            EventStage.COORDINATION, status, true, readiness.ready(), readiness.groups());
     }
 
     private PlanningDashboardSnapshotResponse.CoordinationHandover handover(Event event) {

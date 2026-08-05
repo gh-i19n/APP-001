@@ -1,0 +1,225 @@
+package org.i19n.eventorch.modules.event.planning.interfaces.dto;
+
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/**
+ * Provides explicit, small mutation responses so controllers do not expose
+ * persistence entities or rebuild the complete workspace after every command.
+ */
+public final class CoordinationCommercialMutationResponse {
+
+    /** Prevents construction of this DTO namespace. */
+    private CoordinationCommercialMutationResponse() {}
+
+    /** Concept guardrail mutation result. */
+    public record Guardrail(
+        UUID id,
+        long version,
+        String currency,
+        BigDecimal targetAmount,
+        BigDecimal ceilingAmount,
+        String assumptions,
+        String status,
+        Instant confirmedAt
+    ) {
+        /** Maps the guardrail entity into its public response. */
+        public static Guardrail from(CommercialGuardrail item) {
+            return new Guardrail(
+                item.getId(),
+                item.getVersion(),
+                item.getCurrency(),
+                item.getTargetAmount(),
+                item.getCeilingAmount(),
+                item.getAssumptions(),
+                item.getStatus().name(),
+                item.getConfirmedAt()
+            );
+        }
+    }
+
+    /** Delivery-package command result. */
+    public record Package(
+        UUID id,
+        long version,
+        String packageCode,
+        String name,
+        String deliveryStrategy,
+        String lifecycleStatus,
+        String health,
+        String budgetTreatment,
+        String scheduleWindow
+    ) {
+        /** Maps the package entity into its public response. */
+        public static Package from(DeliveryPackage item) {
+            return new Package(
+                item.getId(),
+                item.getVersion(),
+                item.getPackageCode(),
+                item.getName(),
+                item.getDeliveryStrategy().name(),
+                item.getLifecycleStatus().name(),
+                item.getHealth().name(),
+                item.getBudgetTreatment().name(),
+                item.getScheduleWindow().name()
+            );
+        }
+    }
+
+    /** Package dependency command result. */
+    public record Dependency(
+        UUID id,
+        long version,
+        UUID predecessorPackageId,
+        UUID successorPackageId,
+        String dependencyType,
+        int lagDays,
+        boolean blocking,
+        String criticality,
+        String status
+    ) {
+        /** Maps one package dependency into the small mutation response. */
+        public static Dependency from(PackageDependency item) {
+            return new Dependency(
+                item.getId(),
+                item.getVersion(),
+                item.getPredecessorPackageId(),
+                item.getSuccessorPackageId(),
+                item.getDependencyType().name(),
+                item.getLagDays(),
+                item.isBlocking(),
+                item.getCriticality().name(),
+                item.getStatus().name()
+            );
+        }
+    }
+
+    /** Package allocation command result. */
+    public record Allocation(
+        UUID id,
+        long version,
+        UUID deliveryPackageId,
+        String label,
+        String fundingTreatment,
+        BigDecimal amount
+    ) {
+        /** Maps an allocation entity into its public response. */
+        public static Allocation from(PackageAllocation item) {
+            return new Allocation(
+                item.getId(),
+                item.getVersion(),
+                item.getDeliveryPackageId(),
+                item.getLabel(),
+                item.getFundingTreatment().name(),
+                item.getAmount()
+            );
+        }
+    }
+
+    /** Commercial ledger append result. */
+    public record LedgerEntry(
+        UUID id,
+        UUID deliveryPackageId,
+        String entryType,
+        String status,
+        BigDecimal amount,
+        String currency
+    ) {
+        /** Maps an append-only ledger entity into its public response. */
+        public static LedgerEntry from(CommercialLedgerEntry item) {
+            return new LedgerEntry(
+                item.getId(),
+                item.getDeliveryPackageId(),
+                item.getEntryType().name(),
+                item.getStatus().name(),
+                item.getAmount(),
+                item.getCurrency()
+            );
+        }
+    }
+
+    /** External service-engagement command result. */
+    public record Engagement(
+        UUID id,
+        long version,
+        UUID deliveryPackageId,
+        String name,
+        java.math.BigDecimal estimatedAmount,
+        String lifecycleStatus,
+        UUID providerId
+    ) {
+        /** Maps a provider engagement into its public response. */
+        public static Engagement from(ServiceEngagement item) {
+            return new Engagement(
+                item.getId(),
+                item.getVersion(),
+                item.getDeliveryPackageId(),
+                item.getName(),
+                item.getEstimatedAmount(),
+                item.getLifecycleStatus().name(),
+                item.getProviderId()
+            );
+        }
+    }
+
+    /** Package deliverable command result. */
+    public record Deliverable(
+        UUID id,
+        long version,
+        UUID deliveryPackageId,
+        String name,
+        String status,
+        LocalDate dueDate,
+        Instant acceptedAt
+    ) {
+        /** Maps a deliverable into its public response. */
+        public static Deliverable from(PackageDeliverable item) {
+            return new Deliverable(
+                item.getId(),
+                item.getVersion(),
+                item.getDeliveryPackageId(),
+                item.getName(),
+                item.getStatus().name(),
+                item.getDueDate(),
+                item.getAcceptedAt()
+            );
+        }
+    }
+
+    /** Package work-item command result. */
+    public record Task(
+        UUID id,
+        long version,
+        UUID deliveryPackageId,
+        String title,
+        String status,
+        String priority,
+        UUID assignedTo,
+        LocalDate dueDate
+    ) {
+        /** Maps a shared WorkItem into its package-task response. */
+        public static Task from(WorkItem item) {
+            return new Task(
+                item.getId(),
+                item.getVersion(),
+                item.getParentContextId(),
+                item.getTitle(),
+                item.getStatus(),
+                item.getPriority(),
+                item.getAssignedTo(),
+                item.getDueDate()
+            );
+        }
+    }
+}

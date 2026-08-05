@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.BudgetEstimateService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
+import org.i19n.eventorch.modules.event.planning.domain.enums.UncataloguedResolution;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BudgetEstimateResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
 
 /**
  * The budget estimate engine lives with all other budget concerns under the
@@ -32,7 +36,7 @@ public class BudgetEstimateController {
     private final TenantContext tenantContext;
 
     @GetMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> get(@PathVariable String eventId) {
         BudgetEstimateResponse response = budgetEstimateService
             .getEstimate(eventIdResolver.resolve(eventId))
@@ -42,15 +46,52 @@ public class BudgetEstimateController {
     }
 
     @PostMapping("/generate")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(@PathVariable String eventId) {
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> generate(
+        @PathVariable String eventId,
+        @RequestBody(required = false) GenerateEstimateRequest request
+    ) {
+        BigDecimal contingencyRate = request != null ? request.contingencyRate() : null;
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.generateEstimate(
-                eventIdResolver.resolve(eventId), tenantContext.getUserId()))));
+                eventIdResolver.resolve(eventId), tenantContext.getUserId(), contingencyRate))));
     }
 
+    /** Contingency is planner-chosen per generation (see {@code ContingencyCalculator}); omit to reuse the estimate's prior rate, or the default on first generation. */
+    public record GenerateEstimateRequest(BigDecimal contingencyRate) {}
+
+    /**
+     * Turns one piece of scope the catalog had no service for into a budget
+     * line of its own, by giving it a cost heading. Until every item is
+     * resolved the estimate cannot be accepted.
+     */
+    @PostMapping("/uncatalogued/{itemId}/resolve")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
+    public ResponseEntity<ApiResponse<BudgetEstimateResponse>> resolveUncatalogued(
+        @PathVariable String eventId,
+        @PathVariable String itemId,
+        @RequestBody ResolveUncataloguedRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
+            budgetEstimateService.resolveUncatalogued(
+                eventIdResolver.resolve(eventId), itemId, request.resolution(),
+                request.oneOffCapability()))));
+    }
+
+    /**
+     * How the planner disposed of one uncatalogued item: which chart-of-accounts
+     * heading its money reports under. The heading is asked for directly now
+     * that the lane layer is gone — it was always the part the budget kept.
+     * There is no "fund it from another service" field — that merged two distinct
+     * services into one budget line, see {@link UncataloguedResolution#MAPPED}.
+     */
+    public record ResolveUncataloguedRequest(
+        UncataloguedResolution resolution,
+        EventCapability oneOffCapability
+    ) {}
+
     @PutMapping
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> update(
         @PathVariable String eventId,
         @RequestBody BudgetEstimateDraft draft
@@ -60,7 +101,7 @@ public class BudgetEstimateController {
     }
 
     @PostMapping("/approve")
-    @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
     public ResponseEntity<ApiResponse<BudgetEstimateResponse>> approve(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(BudgetEstimateResponse.from(
             budgetEstimateService.approveEstimate(

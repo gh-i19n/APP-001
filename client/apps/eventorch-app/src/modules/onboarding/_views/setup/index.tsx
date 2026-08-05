@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { useTour } from "@eventorch/ui/hooks";
 import { useSession } from "@/lib/session";
 import { CreateEventChooserView } from "@/modules/events";
@@ -19,6 +20,11 @@ const VENDOR_URL = requiredPublicEnv(
   process.env.NEXT_PUBLIC_VENDOR_URL,
 );
 
+// First screen a new planner sees after signing up. Clients and vendors are
+// redirected straight to their own portal (they don't onboard as planners);
+// planners get a quick-start prompt picker plus the "create your first
+// event" flow, with a skip option that still marks onboarding complete so
+// they aren't shown this screen again.
 export function OnboardingSetup() {
   const router = useRouter();
   const { data: session } = useSession();
@@ -60,10 +66,10 @@ export function OnboardingSetup() {
     return (
       <div className="space-y-8 text-center">
         <div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink m-0 mb-3">
+          <h1 className="font-sans text-3xl font-medium tracking-tight text-foreground m-0 mb-3">
             Redirecting to your portal
           </h1>
-          <p className="text-ink-4 text-sm leading-relaxed max-w-sm mx-auto m-0">
+          <p className="text-foreground-muted text-sm leading-relaxed max-w-sm mx-auto m-0">
             {userType === "CLIENT"
               ? "Taking you to the client portal."
               : "Taking you to the vendor portal."}
@@ -89,14 +95,16 @@ export function OnboardingSetup() {
         showBreadcrumb={false}
       />
 
-      <button
-        className="mx-auto block text-xs text-ink-4 underline underline-offset-2 hover:text-ink"
-        disabled={completeOnboarding.isPending}
+      <MainButton
+        className="mx-auto block text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
+        isDisabled={completeOnboarding.isPending}
         onClick={handleSkip}
         type="button"
+        variant="link"
+        size="link"
       >
         Skip for now
-      </button>
+      </MainButton>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { cn } from "@eventorch/ui/lib/utils";
 import { useState } from "react";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
@@ -30,7 +32,7 @@ const STATUS_COPY: Partial<
   DECLINED: {
     heading: "Request declined",
     body: "The planning team has been notified.",
-    tone: "text-ink-4",
+    tone: "text-foreground-muted",
   },
 };
 
@@ -96,17 +98,17 @@ export function VendorPortal({ token }: { readonly token: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="border-b border-rule bg-paper/95 backdrop-blur-md">
+    <div className="min-h-screen bg-surface">
+      <header className="border-b border-border bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-4xl items-center px-4 sm:px-6">
-          <span className="grid size-7 place-items-center rounded-md bg-ink font-serif text-sm italic text-paper">
+          <span className="grid size-7 place-items-center rounded-md bg-foreground font-serif text-sm italic text-surface">
             e
           </span>
-          <span className="ml-2 font-serif text-base font-medium italic tracking-tight text-ink">
+          <span className="ml-2 font-serif text-base font-medium italic tracking-tight text-foreground">
             Event
-            <span className="not-italic font-normal text-accent">orch</span>
+            <span className="not-italic font-normal text-primary">orch</span>
           </span>
-          <span className="ml-3 text-xs text-ink-5">· Vendor Portal</span>
+          <span className="ml-3 text-xs text-foreground-muted">· Vendor Portal</span>
         </div>
       </header>
 
@@ -121,16 +123,16 @@ export function VendorPortal({ token }: { readonly token: string }) {
         ) : null}
 
         {isError && !isLoading ? (
-          <div className="rounded-xl border border-rule bg-eo-card p-8 text-center">
+          <div className="rounded-xl border border-border bg-surface p-8 text-center">
             <Icon
-              className="mx-auto mb-3 text-ink-5"
+              className="mx-auto mb-3 text-foreground-muted"
               name="AlertCircle"
               size={32}
             />
-            <h1 className="font-serif text-lg font-semibold text-ink">
+            <h1 className="font-sans text-lg font-semibold text-foreground">
               Portal not found
             </h1>
-            <p className="mt-1 text-sm text-ink-4">
+            <p className="mt-1 text-sm text-foreground-muted">
               This vendor link may be invalid or has been revoked.
             </p>
           </div>
@@ -138,16 +140,16 @@ export function VendorPortal({ token }: { readonly token: string }) {
 
         {!isLoading && !isError && portal ? (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-rule bg-paper p-6">
+            <section className="rounded-2xl border border-border bg-surface p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                  <p className="text-xs font-semibold text-foreground-muted">
                     Vendor workspace
                   </p>
-                  <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+                  <h1 className="mt-1 font-sans text-2xl font-semibold text-foreground">
                     {portal.eventName}
                   </h1>
-                  <p className="mt-2 text-sm text-ink-4">
+                  <p className="mt-2 text-sm text-foreground-muted">
                     {portal.vendorName
                       ? `${portal.vendorName}, review request details and submit your quote from one place.`
                       : "Review request details and submit your quote from one place."}
@@ -162,16 +164,16 @@ export function VendorPortal({ token }: { readonly token: string }) {
             </section>
 
             {portal.requests.length === 0 ? (
-              <section className="rounded-2xl border border-dashed border-rule bg-eo-card p-10 text-center">
+              <section className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
                 <Icon
-                  className="mx-auto mb-3 text-ink-5"
+                  className="mx-auto mb-3 text-foreground-muted"
                   name="ClipboardList"
                   size={28}
                 />
-                <h2 className="font-serif text-lg font-semibold text-ink">
+                <h2 className="text-lg font-semibold text-foreground">
                   No active vendor requests
                 </h2>
-                <p className="mt-1 text-sm text-ink-4">
+                <p className="mt-1 text-sm text-foreground-muted">
                   New sourcing requests and assignments will appear here.
                 </p>
               </section>
@@ -186,12 +188,12 @@ export function VendorPortal({ token }: { readonly token: string }) {
                   return (
                     <section
                       key={request.invitationId}
-                      className="rounded-2xl border border-rule bg-paper p-6"
+                      className="rounded-2xl border border-border bg-surface p-6"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-serif text-xl font-semibold text-ink">
+                            <h2 className="text-xl font-semibold text-foreground">
                               {request.serviceName}
                             </h2>
                             <Badge className="text-xs" variant="secondary">
@@ -199,7 +201,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                             </Badge>
                           </div>
                           {request.serviceDescription ? (
-                            <p className="max-w-3xl text-sm leading-relaxed text-ink-4">
+                            <p className="max-w-3xl text-sm leading-relaxed text-foreground-muted">
                               {request.serviceDescription}
                             </p>
                           ) : null}
@@ -218,7 +220,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                         </Badge>
                       </div>
 
-                      <div className="mt-4 flex flex-wrap gap-3 text-xs text-ink-5">
+                      <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
                         {request.invitedAt ? (
                           <span>Invited {formatDate(request.invitedAt)}</span>
                         ) : null}
@@ -235,18 +237,18 @@ export function VendorPortal({ token }: { readonly token: string }) {
                       </div>
 
                       {request.quote ? (
-                        <div className="mt-5 rounded-xl border border-rule bg-eo-card p-4">
+                        <div className="mt-5 rounded-xl border border-border bg-surface p-4">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <p className="text-xs font-semibold uppercase tracking-widest text-ink-5">
+                              <p className="text-xs font-semibold text-foreground-muted">
                                 Submitted quote
                               </p>
-                              <h3 className="mt-1 font-medium text-ink">
+                              <h3 className="mt-1 font-medium text-foreground">
                                 {request.quote.title}
                               </h3>
                             </div>
                             {request.quote.amount != null ? (
-                              <span className="text-lg font-semibold text-ink">
+                              <span className="text-lg font-semibold text-foreground">
                                 {formatCurrency(
                                   request.quote.amount,
                                   request.quote.currency,
@@ -255,17 +257,17 @@ export function VendorPortal({ token }: { readonly token: string }) {
                             ) : null}
                           </div>
                           {request.quote.scope ? (
-                            <p className="mt-3 text-sm leading-relaxed text-ink-4">
+                            <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
                               {request.quote.scope}
                             </p>
                           ) : null}
                           {statusCopy ? (
-                            <p className={`mt-3 text-sm ${statusCopy.tone}`}>
+                            <p className={cn("mt-3 text-sm", statusCopy.tone)}>
                               {statusCopy.heading}. {statusCopy.body}
                             </p>
                           ) : null}
                           {request.quote.reviewNotes ? (
-                            <p className="mt-2 text-sm text-ink-4">
+                            <p className="mt-2 text-sm text-foreground-muted">
                               Planner note: {request.quote.reviewNotes}
                             </p>
                           ) : null}
@@ -292,7 +294,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                           </div>
 
                           {isActive ? (
-                            <div className="space-y-3 rounded-xl border border-rule bg-eo-card p-4">
+                            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                               <Input
                                 placeholder="Quote title"
                                 value={quoteForm.title}
@@ -329,7 +331,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                 </div>
                               </div>
                               <Textarea
-                                className="min-h-24 resize-none border-rule bg-paper text-ink placeholder:text-ink-5"
+                                className="min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                 placeholder="Scope of work included in this quote…"
                                 value={quoteForm.proposedScope}
                                 onChange={(event) =>
@@ -340,7 +342,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                 }
                               />
                               <Textarea
-                                className="min-h-20 resize-none border-rule bg-paper text-ink placeholder:text-ink-5"
+                                className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                 placeholder="Commercial terms, assumptions, or delivery notes…"
                                 value={quoteForm.terms}
                                 onChange={(event) =>
@@ -386,7 +388,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                               <Separator />
 
                               <Textarea
-                                className="min-h-20 resize-none border-rule bg-paper text-ink placeholder:text-ink-5"
+                                className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                 placeholder="Optional note if you want to decline this request…"
                                 value={quoteForm.declineComment}
                                 onChange={(event) =>

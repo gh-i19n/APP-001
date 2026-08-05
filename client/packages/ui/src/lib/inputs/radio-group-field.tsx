@@ -41,7 +41,7 @@ export function RadioGroupField({
       {label ? (
         <Label className="text-sm font-medium">
           {label}
-          {required ? <span className="text-destructive ml-0.5">*</span> : null}
+          {required ? <span className="text-danger ml-0.5">*</span> : null}
         </Label>
       ) : null}
       <Controller
@@ -69,7 +69,7 @@ export function RadioGroupField({
         )}
       />
       {error ? (
-        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm">{error.message?.toString()}</p>
       ) : null}
     </div>
   );

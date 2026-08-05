@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert';
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Button } from '@eventorch/ui/components/button';
 import { Checkbox } from '@eventorch/ui/components/checkbox';
 import {
@@ -42,7 +38,6 @@ interface ConvertOpenItemToRiskModalProps {
   readonly open: boolean;
   readonly services: readonly PlanningServiceNode[];
   readonly saving: boolean;
-  readonly error?: string | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ConvertOpenItemToRiskInput) => void;
 }
@@ -65,7 +60,6 @@ export function ConvertOpenItemToRiskModal({
   open,
   services,
   saving,
-  error,
   onOpenChange,
   onSubmit,
 }: ConvertOpenItemToRiskModalProps) {
@@ -107,16 +101,16 @@ export function ConvertOpenItemToRiskModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden border-rule bg-paper p-0">
-        <DialogHeader className="border-b border-rule bg-eo-card px-5 py-4">
-          <DialogTitle className="text-sm font-semibold text-ink">
+      <DialogContent className="max-w-lg gap-0 overflow-hidden border-border bg-surface p-0">
+        <DialogHeader className="border-b border-border bg-surface px-5 py-4">
+          <DialogTitle className="text-sm font-semibold text-foreground">
             Convert to risk
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-5 py-4">
           <div>
-            <p className="m-0 text-xs font-medium text-ink">{item?.label}</p>
-            <p className="m-0 mt-1 text-xs text-ink-4">
+            <p className="m-0 text-xs font-medium text-foreground">{item?.label}</p>
+            <p className="m-0 mt-1 text-xs text-foreground-muted">
               Add the resolved answer as a risk to the plan&apos;s risk graph.
             </p>
           </div>
@@ -128,7 +122,7 @@ export function ConvertOpenItemToRiskModal({
               value={riskDescription}
               disabled={saving}
               onChange={(e) => setRiskDescription(e.target.value)}
-              className="min-h-24 border-rule-2 bg-eo-card"
+              className="min-h-24 border-border-strong bg-surface"
               placeholder="Describe the risk…"
             />
           </div>
@@ -143,7 +137,7 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-likelihood"
-                  className="w-full border-rule-2 bg-eo-card"
+                  className="w-full border-border-strong bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -165,7 +159,7 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-impact"
-                  className="w-full border-rule-2 bg-eo-card"
+                  className="w-full border-border-strong bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -183,14 +177,14 @@ export function ConvertOpenItemToRiskModal({
           <div className="flex flex-col gap-2">
             <Label htmlFor="risk-mitigation">
               Mitigation{' '}
-              <span className="font-normal text-ink-4">(optional)</span>
+              <span className="font-normal text-foreground-muted">(optional)</span>
             </Label>
             <Textarea
               id="risk-mitigation"
               value={mitigation}
               disabled={saving}
               onChange={(e) => setMitigation(e.target.value)}
-              className="min-h-16 border-rule-2 bg-eo-card"
+              className="min-h-16 border-border-strong bg-surface"
               placeholder="Describe how this risk can be mitigated…"
             />
           </div>
@@ -199,9 +193,9 @@ export function ConvertOpenItemToRiskModal({
             <div className="flex flex-col gap-2">
               <Label>
                 Linked services{' '}
-                <span className="font-normal text-ink-4">(optional)</span>
+                <span className="font-normal text-foreground-muted">(optional)</span>
               </Label>
-              <ScrollArea className="h-28 rounded-md border border-rule-2 bg-eo-card px-3 py-2">
+              <ScrollArea className="h-28 rounded-md border border-border-strong bg-surface px-3 py-2">
                 <div className="flex flex-col gap-2">
                   {services.map((s) => (
                     <div key={s.id} className="flex items-center gap-2">
@@ -213,7 +207,7 @@ export function ConvertOpenItemToRiskModal({
                       />
                       <label
                         htmlFor={`risk-service-${s.id}`}
-                        className="cursor-pointer text-xs text-ink"
+                        className="cursor-pointer text-xs text-foreground"
                       >
                         {s.label}
                       </label>
@@ -224,23 +218,13 @@ export function ConvertOpenItemToRiskModal({
             </div>
           ) : null}
 
-          <Alert className="border-info-100 bg-info-tint text-info">
+          <Alert className="border-primary-subtle bg-primary-subtle text-primary">
             <AlertTitle>This closes the open item</AlertTitle>
-            <AlertDescription className="text-info">
+            <AlertDescription className="text-primary">
               After conversion, this item will appear as a risk in the plan&apos;s
               risk graph. To edit or remove it later, open the Risk Register.
             </AlertDescription>
           </Alert>
-
-          {error ? (
-            <Alert
-              variant="destructive"
-              className="border-danger-100 bg-danger-50 text-danger"
-            >
-              <AlertTitle>Unable to add risk</AlertTitle>
-              <AlertDescription className="text-danger">{error}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   BriefUnderstandingReviewService,
@@ -49,6 +49,12 @@ async function submitDecision(
   await reviewService.submitDecision(token, decision, comment, answers);
 }
 
+// Public (magic-link) client portal page for reviewing the planner's
+// understanding of the client's brief. Like the Big Idea review page, this
+// is a standalone screen with no app shell — a client reaches it straight
+// from an email link. It shows the confirmed understanding document plus
+// any unresolved clarification questions, and lets the client either
+// confirm the understanding is correct or request changes with a comment.
 export default function BriefUnderstandingReviewPage() {
   const { reviewToken } = useParams<{ token: string; reviewToken: string }>();
   const [screen, setScreen] = useState<Screen>("loading");
@@ -138,16 +144,16 @@ export default function BriefUnderstandingReviewPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-paper">
-      <div className="bg-ink px-6 py-4">
-        <span className="text-xs font-bold uppercase tracking-widest text-ink-3">
+    <div className="min-h-screen bg-surface">
+      <div className="bg-foreground px-6 py-4">
+        <span className="text-xs font-bold text-foreground-muted">
           eventorch
         </span>
       </div>
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         {screen === "loading" ? (
           <div className="flex justify-center py-24">
-            <span className="h-6 w-6 animate-spin rounded-full border-2 border-ink border-t-transparent" />
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
           </div>
         ) : null}
         {screen === "error" || screen === "expired" ? (
@@ -179,14 +185,14 @@ export default function BriefUnderstandingReviewPage() {
               publicReview
               understanding={understanding}
             />
-            <section className="mt-6 rounded-xl border border-rule bg-white p-6">
+            <section className="mt-6 rounded-xl border border-border bg-surface p-6">
               {data.tokenStatus !== "PENDING" ? (
                 <div className="flex items-start gap-3">
                   <Icon
                     className={
                       data.tokenStatus === "APPROVED"
-                        ? "text-green-600"
-                        : "text-amber-600"
+                        ? "text-success"
+                        : "text-warning"
                     }
                     name={
                       data.tokenStatus === "APPROVED"
@@ -196,17 +202,17 @@ export default function BriefUnderstandingReviewPage() {
                     size={18}
                   />
                   <div>
-                    <h2 className="m-0 text-sm font-semibold text-ink">
+                    <h2 className="m-0 text-sm font-semibold text-foreground">
                       {data.tokenStatus === "APPROVED"
                         ? "Understanding of the brief confirmed"
                         : "Changes already requested"}
                     </h2>
-                    <p className="m-0 mt-1 text-sm text-ink-4">
+                    <p className="m-0 mt-1 text-sm text-foreground-muted">
                       Your response has been recorded. You can still review the
                       full document above.
                     </p>
                     {data.clientComment ? (
-                      <p className="m-0 mt-3 rounded-lg bg-paper p-3 text-sm text-ink-3">
+                      <p className="m-0 mt-3 rounded-lg bg-surface p-3 text-sm text-foreground-muted">
                         {data.clientComment}
                       </p>
                     ) : null}
@@ -214,52 +220,53 @@ export default function BriefUnderstandingReviewPage() {
                 </div>
               ) : (
                 <>
-                  <h2 className="m-0 text-sm font-semibold text-ink">
+                  <h2 className="m-0 text-sm font-semibold text-foreground">
                     Your response
                   </h2>
-                  <p className="mt-1 text-sm text-ink-4">
+                  <p className="mt-1 text-sm text-foreground-muted">
                     Confirm that this document reflects the brief, or request
                     corrections before creative development begins.
                   </p>
                   {decision === "CHANGES_REQUESTED" ? (
                     <textarea
-                      className="mt-3 h-28 w-full resize-none rounded-xl border border-rule bg-eo-card px-4 py-3 text-sm text-ink focus:border-ink focus:outline-none"
+                      className="mt-3 h-28 w-full resize-none rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground focus:border-foreground focus:outline-none"
                       onChange={(event) => setComment(event.target.value)}
                       placeholder="Describe what is missing, incorrect, or misunderstood."
                       value={comment}
                     />
                   ) : null}
                   {error ? (
-                    <p className="mt-3 text-xs text-red-600">{error}</p>
+                    <p className="mt-3 text-xs text-danger">{error}</p>
                   ) : null}
                   <div className="mt-4 flex flex-wrap gap-3">
-                    <Button
+                    <MainButton
                       onClick={() => setDecision("APPROVED")}
                       type="button"
                       variant="primary"
                     >
                       <Icon name="Check" size={13} />
                       Confirm understanding of the brief
-                    </Button>
-                    <Button
+                    </MainButton>
+                    <MainButton
                       onClick={() => setDecision("CHANGES_REQUESTED")}
                       type="button"
                       variant="outline"
                     >
                       <Icon name="AlertTriangle" size={13} />
                       Request changes
-                    </Button>
+                    </MainButton>
                     {decision ? (
-                      <Button
-                        disabled={
+                      <MainButton
+                        isDisabled={
                           submitting ||
                           (decision === "CHANGES_REQUESTED" && !comment.trim())
                         }
+                        isLoading={submitting}
                         onClick={handleSubmit}
                         type="button"
                       >
                         {submitting ? "Submitting..." : "Submit response"}
-                      </Button>
+                      </MainButton>
                     ) : null}
                   </div>
                 </>
@@ -278,7 +285,7 @@ export default function BriefUnderstandingReviewPage() {
             }
           />
         ) : null}
-        <p className="mt-8 text-center text-xs text-ink-5">
+        <p className="mt-8 text-center text-xs text-foreground-muted">
           Powered by <strong>eventorch</strong>
         </p>
       </main>
@@ -311,10 +318,10 @@ function MessageCard({
   readonly title: string;
 }) {
   return (
-    <div className="rounded-2xl border border-rule bg-white p-10 text-center">
-      <Icon className="mx-auto text-amber-500" name={icon} size={22} />
-      <h1 className="mt-4 text-base font-semibold text-ink">{title}</h1>
-      <p className="mx-auto mt-2 max-w-md text-sm text-ink-4">{message}</p>
+    <div className="rounded-2xl border border-border bg-surface p-10 text-center">
+      <Icon className="mx-auto text-warning" name={icon} size={22} />
+      <h1 className="mt-4 text-base font-semibold text-foreground">{title}</h1>
+      <p className="mx-auto mt-2 max-w-md text-sm text-foreground-muted">{message}</p>
     </div>
   );
 }

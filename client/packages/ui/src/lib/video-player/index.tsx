@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { MainButton } from '../button';
 
 // Format time (seconds to MM:SS)
 const formatTime = (time: number) => {
@@ -10,6 +11,14 @@ const formatTime = (time: number) => {
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
 };
 
+/**
+ * A self-contained video player with hand-built controls (play/pause, a
+ * click-to-seek progress bar, volume, fullscreen) instead of the browser's
+ * native `<video controls>` UI, so the controls can match the rest of the
+ * design system. Owns all playback state locally via a ref to the
+ * underlying `<video>` element and mirrors it into React state for
+ * rendering; also wires up space/m/f/arrow-key shortcuts while mounted.
+ */
 const CustomVideoPlayer = ({ src }: { src: string }) => {
   const videoReference = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -150,7 +159,7 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
   }, [isPlaying, isMuted, isFullscreen]);
 
   return (
-    <div className="relative w-full max-w-7xl overflow-hidden rounded-lg bg-black">
+    <div className="relative w-full max-w-7xl overflow-hidden rounded-lg bg-inverse-surface">
       {/* Video Element */}
       <video
         ref={videoReference}
@@ -168,7 +177,7 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
       <div className="absolute right-0 bottom-0 left-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-8">
         {/* Progress Bar */}
         <div
-          className="relative mb-2 h-2 w-full cursor-pointer rounded-full bg-gray-600"
+          className="relative mb-2 h-2 w-full cursor-pointer rounded-full bg-foreground-muted"
           onClick={handleProgressClick}
         >
           <div
@@ -176,7 +185,7 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
             style={{ width: `${progress}%` }}
           />
           <div
-            className="absolute top-1/2 h-3 w-3 -translate-y-1/2 transform rounded-full bg-white"
+            className="absolute top-1/2 h-3 w-3 -translate-y-1/2 transform rounded-full bg-surface"
             style={{ left: `${progress}%` }}
           />
         </div>
@@ -185,22 +194,26 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
             {/* Play/Pause Button */}
-            <button
+            <MainButton
+              variant="ghost"
+              size="icon"
               onClick={togglePlayPause}
-              className="text-white focus:outline-none"
+              className="h-auto w-auto p-0 text-inverse-foreground shadow-none hover:bg-transparent hover:text-inverse-foreground focus:outline-none"
             >
               {isPlaying ? (
                 <PauseIcon className="h-6 w-6" />
               ) : (
                 <PlayIcon className="h-6 w-6" />
               )}
-            </button>
+            </MainButton>
 
             {/* Volume Controls */}
             <div className="flex items-center space-x-2">
-              <button
+              <MainButton
+                variant="ghost"
+                size="icon"
                 onClick={toggleMute}
-                className="text-white focus:outline-none"
+                className="h-auto w-auto p-0 text-inverse-foreground shadow-none hover:bg-transparent hover:text-inverse-foreground focus:outline-none"
               >
                 {isMuted || volume === 0 ? (
                   <MuteIcon className="h-5 w-5" />
@@ -209,7 +222,7 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
                 ) : (
                   <LowVolumeIcon className="h-5 w-5" />
                 )}
-              </button>
+              </MainButton>
               <input
                 type="range"
                 min="0"
@@ -217,27 +230,29 @@ const CustomVideoPlayer = ({ src }: { src: string }) => {
                 step="0.01"
                 value={volume}
                 onChange={handleVolumeChange}
-                className="accent-primary h-1 w-24 cursor-pointer appearance-none rounded-full bg-gray-600"
+                className="accent-primary h-1 w-24 cursor-pointer appearance-none rounded-full bg-foreground-muted"
               />
             </div>
 
             {/* Time Display */}
-            <span className="text-sm text-white">
+            <span className="text-sm text-inverse-foreground">
               {formatTime(currentTime)} / {formatTime(duration)}
             </span>
           </div>
 
           {/* Fullscreen Button */}
-          <button
+          <MainButton
+            variant="ghost"
+            size="icon"
             onClick={toggleFullscreen}
-            className="text-white focus:outline-none"
+            className="h-auto w-auto p-0 text-inverse-foreground shadow-none hover:bg-transparent hover:text-inverse-foreground focus:outline-none"
           >
             {isFullscreen ? (
               <ExitFullscreenIcon className="h-5 w-5" />
             ) : (
               <FullscreenIcon className="h-5 w-5" />
             )}
-          </button>
+          </MainButton>
         </div>
       </div>
     </div>

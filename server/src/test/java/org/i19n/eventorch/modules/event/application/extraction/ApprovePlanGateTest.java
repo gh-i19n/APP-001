@@ -5,7 +5,9 @@ import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingSt
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefUnderstandingRepository;
 import org.i19n.eventorch.modules.event.planning.application.CorporatePlanGenerationService;
+import org.i19n.eventorch.modules.event.planning.application.CommercialGuardrailService;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPlanStatus;
@@ -21,7 +23,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventP
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetLineRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -29,7 +30,6 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanObjectiveRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ServiceRequirementRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkstreamRepository;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,8 +62,6 @@ class ApprovePlanGateTest {
     @Autowired
     private BriefUnderstandingRepository understandingRepository;
     @Autowired
-    private WorkstreamRepository workstreamRepository;
-    @Autowired
     private ServiceRequirementRepository serviceRequirementRepository;
     @Autowired
     private EventBudgetRepository eventBudgetRepository;
@@ -74,7 +72,7 @@ class ApprovePlanGateTest {
     @Autowired
     private ApprovalRepository approvalRepository;
     @Autowired
-    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.BudgetEstimateRepository budgetEstimateRepository;
+    private CommercialGuardrailService commercialGuardrailService;
     @Autowired
     private TenantContext tenantContext;
 
@@ -124,11 +122,10 @@ class ApprovePlanGateTest {
         UUID eventId = UUID.randomUUID();
         UUID budgetId = UUID.randomUUID();
         UUID budgetLineId = UUID.randomUUID();
-        UUID workstreamId = UUID.randomUUID();
 
         Event event = new Event();
         event.setId(eventId);
-        event.setOrganizationId(UUID.randomUUID());
+        event.setOrganizationId(tenantContext.getOrganizationId());
         event.setName("Gate Test Summit");
         event.setSlug("gate-test-summit");
         event.setEventCode("EVT-001");
@@ -187,27 +184,18 @@ class ApprovePlanGateTest {
         objective.setText("Deliver a controlled handover");
         objectiveRepository.save(objective);
 
-        // An approved budget estimate is a Concept gate blocker.
-        org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate estimate =
-            new org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate();
-        estimate.setId(UUID.randomUUID());
-        estimate.setPlanId(planId);
-        estimate.setEventId(eventId);
-        estimate.setStatus(
-            org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus.APPROVED);
-        estimate.setDraftJson("{\"draft\":{\"lines\":[]},\"analysis\":null}");
-        estimate.setLatestVersionNumber(1);
-        estimate.setLatestApprovedVersionId(UUID.randomUUID());
-        budgetEstimateRepository.save(estimate);
-
-        Workstream workstream = new Workstream();
-        workstream.setId(workstreamId);
-        workstream.setPlanId(planId);
-        workstream.setName("Workstream Operations");
-        workstream.setWorkstreamCode("WS-1");
-        workstream.setPriority(Priority.CRITICAL);
-        workstream.setLeadTeamMemberId(UUID.randomUUID());
-        workstreamRepository.save(workstream);
+        // Concept now confirms only the client's commercial boundary; detailed
+        // estimates are deliberately created later beneath Coordination packages.
+        commercialGuardrailService.save(
+            eventId.toString(),
+            new CommercialGuardrailService.SaveGuardrailCommand(
+                "GBP",
+                BigDecimal.valueOf(45_000),
+                BigDecimal.valueOf(50_000),
+                "Approved client boundary"
+            )
+        );
+        commercialGuardrailService.confirm(eventId.toString());
 
         ServiceRequirement serviceRequirement = new ServiceRequirement();
         serviceRequirement.setId(UUID.randomUUID());
@@ -220,7 +208,7 @@ class ApprovePlanGateTest {
         serviceRequirement.setRequiredPhase(PhaseScope.PLANNING);
         serviceRequirement.setPriority(Priority.CRITICAL);
         serviceRequirement.setTiming(ServiceTiming.PRE_EVENT);
-        serviceRequirement.setWorkstreamId("WS-1");
+        serviceRequirement.setCapabilityType(EventCapability.VENUE_AND_PRODUCTION);
         serviceRequirement.setAssignedTeamMemberId(UUID.randomUUID());
         serviceRequirement.setBudgetLineId(budgetLineId);
         serviceRequirement.setRequirementsJson("[\"Setup\"]");

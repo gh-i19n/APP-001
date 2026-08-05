@@ -28,39 +28,39 @@ export function PlanGenerationLoader({
     : (planGenerationPhases[activeIndex] ?? planGenerationPhases[0]);
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-rule bg-eo-card max-w-4xl w-full">
+    <div className="relative overflow-hidden rounded-lg border border-border bg-surface max-w-4xl w-full">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-accent/8 blur-3xl" />
-        <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-accent/4 blur-3xl" />
+        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary/8 blur-3xl" />
+        <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-primary/4 blur-3xl" />
       </div>
 
       <div className="relative grid gap-6 px-6 py-8 sm:px-8 lg:flex lg:items-center lg:gap-10">
         <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
-          <span className="inline-flex size-14 items-center justify-center rounded-full border border-accent/30 bg-accent-tint text-accent">
+          <span className="inline-flex size-14 items-center justify-center rounded-full border border-primary/30 bg-primary-subtle text-primary">
             {isComplete ? (
               <Icon name="CheckCircle2" size={28} />
             ) : (
               <span className="relative inline-flex size-7 items-center justify-center">
                 <span
                   aria-hidden
-                  className="absolute inset-0 animate-ping rounded-full bg-accent/40"
+                  className="absolute inset-0 animate-ping rounded-full bg-primary/40"
                 />
                 <Icon className="relative" name="LucideSparkles" size={20} />
               </span>
             )}
           </span>
           <div className="space-y-2">
-            <p className="text-accent text-xs font-semibold uppercase tracking-widest">
+            <p className="text-primary text-xs font-semibold">
               {isComplete
                 ? "Understanding of the brief ready"
                 : "Eventorch is working"}
             </p>
-            <h2 className="font-serif text-2xl font-medium tracking-tight text-ink">
+            <h2 className="text-2xl font-medium tracking-tight text-foreground">
               {isComplete
                 ? "Your understanding of the brief is ready."
                 : "Building the understanding of the brief"}
             </h2>
-            <p className="max-w-md text-xs leading-relaxed text-ink-4">
+            <p className="max-w-md text-xs leading-relaxed text-foreground-muted">
               {isComplete
                 ? "Redirecting you to the Event Brief workspace\u2026"
                 : (activeMeta?.detail ??
@@ -68,8 +68,8 @@ export function PlanGenerationLoader({
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">
-            <Progress className="h-1.5 bg-rule" value={progress} />
-            <div className="flex items-center justify-between text-xs text-ink-4">
+            <Progress className="h-1.5 bg-border" value={progress} />
+            <div className="flex items-center justify-between text-xs text-foreground-muted">
               <span className="font-mono tabular-nums">
                 {progress}% complete
               </span>
@@ -123,22 +123,22 @@ function PhaseRow({
       className={cn(
         "flex items-start gap-3 rounded-md border px-3 py-2.5 transition-colors",
         state === "active"
-          ? "border-accent/30 bg-accent-tint/40"
+          ? "border-primary/30 bg-primary-subtle/40"
           : "border-transparent",
       )}
     >
       <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
         {state === "done" ? (
-          <Icon className="text-ok" name="CheckCircle2" size={18} />
+          <Icon className="text-success" name="CheckCircle2" size={18} />
         ) : state === "active" ? (
           <span
             aria-hidden
-            className="size-4 animate-spin rounded-full border-2 border-accent/30 border-t-accent"
+            className="size-4 animate-spin rounded-full border-2 border-primary/30 border-t-accent"
           />
         ) : (
           <span
             aria-hidden
-            className="size-2 rounded-full border border-rule-2 bg-paper-2"
+            className="size-2 rounded-full border border-border-strong bg-surface-subtle"
           />
         )}
       </span>
@@ -147,15 +147,15 @@ function PhaseRow({
           className={cn(
             "text-xs font-medium transition-colors",
             state === "done"
-              ? "text-ink"
+              ? "text-foreground"
               : state === "active"
-                ? "text-ink"
-                : "text-ink-4",
+                ? "text-foreground"
+                : "text-foreground-muted",
           )}
         >
           {entry.label}
         </p>
-        <p className="mt-0.5 text-xs text-ink-4">{entry.detail}</p>
+        <p className="mt-0.5 text-xs text-foreground-muted">{entry.detail}</p>
       </div>
     </li>
   );

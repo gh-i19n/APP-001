@@ -6,7 +6,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Workstream;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,20 +32,9 @@ public interface CorporatePlanGenerationStore {
     /** Saves event-level projections such as the generated service count. */
     Event saveEvent(Event event);
 
-    /** Lists active workstreams in planner display order. */
-    List<Workstream> findActiveWorkstreams(UUID planId);
 
-    /** Lists all workstreams, including archived rows, for uniqueness checks. */
-    List<Workstream> findWorkstreamsByPlanId(UUID planId);
 
-    /** Loads a single workstream for editing or archive validation. */
-    Optional<Workstream> findWorkstreamById(UUID workstreamId);
 
-    /** Saves a workstream after generation or planner edits. */
-    Workstream saveWorkstream(Workstream workstream);
-
-    /** Deletes generated workstreams before rebuilding from a new Concept baseline. */
-    void deleteWorkstreamsByPlanId(UUID planId);
 
     /** Lists every service row for catalog matching, including inactive rows. */
     List<ServiceRequirement> findServicesForCatalog(UUID planId);
@@ -57,18 +45,15 @@ public interface CorporatePlanGenerationStore {
     /** Loads one service requirement by id. */
     Optional<ServiceRequirement> findServiceById(UUID serviceRequirementId);
 
-    /** Finds a service by the workstream/code pair used by catalog toggles. */
-    Optional<ServiceRequirement> findServiceByPlanWorkstreamAndCode(UUID planId, String workstreamId,
+    /** Finds a service by its catalog code within a plan. */
+    Optional<ServiceRequirement> findServiceByPlanAndCode(UUID planId,
             String serviceCode);
 
     /** Saves one service requirement after generation or planner editing. */
     ServiceRequirement saveService(ServiceRequirement serviceRequirement);
 
-    /** Saves a batch of service requirements after a workstream archive move. */
+    /** Saves a batch of service requirements after a de-scoping pass. */
     List<ServiceRequirement> saveServices(List<ServiceRequirement> serviceRequirements);
-
-    /** Deletes generated service requirements before rebuilding the generated plan. */
-    void deleteServicesByPlanId(UUID planId);
 
     /** Lists dependency edges in stable graph order. */
     List<DependencyEdge> findDependencyEdges(UUID planId);
@@ -82,17 +67,20 @@ public interface CorporatePlanGenerationStore {
     /** Deletes one dependency edge. */
     void deleteDependencyEdge(DependencyEdge dependencyEdge);
 
-    /** Deletes generated dependency edges before rebuilding the graph. */
-    void deleteDependencyEdgesByPlanId(UUID planId);
-
     /** Lists risk items in the order shown to planners. */
     List<RiskItem> findRiskItems(UUID planId);
 
     /** Saves a generated risk item. */
     RiskItem saveRiskItem(RiskItem riskItem);
 
-    /** Deletes generated risk items before rebuilding from catalog templates. */
-    void deleteRiskItemsByPlanId(UUID planId);
+    /**
+     * Deletes one catalog-derived risk the refreshed baseline no longer produces.
+     *
+     * Regeneration prunes derived risks individually rather than clearing the plan,
+     * because risks a planner raised from an open brief question carry no risk code
+     * and are referenced by their OpenItemServiceConversion record.
+     */
+    void deleteRiskItem(RiskItem riskItem);
 
     /** Deletes generated objectives before replacing them with refreshed objectives. */
     void deleteObjectivesByPlanId(UUID planId);

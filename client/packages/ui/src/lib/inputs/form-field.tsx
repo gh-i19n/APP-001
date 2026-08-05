@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Icon } from "../utils/icons/icon";
+import { MainButton } from "../button";
 import { useState, type ReactNode } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import Link from "next/link";
@@ -53,6 +54,14 @@ interface FormFieldProps {
   [dataAttr: `data-${string}`]: string | undefined;
 }
 
+/**
+ * A single labelled form control wired into react-hook-form via `Controller`.
+ * Renders the right underlying input for the given `type` (text, textarea,
+ * select, date, password, etc.) and handles the shared bits every field
+ * needs: label, required-indicator, validation error message, and
+ * left/right addon slots. This is the one place field-level markup and error
+ * display live, so individual forms don't reimplement it per field.
+ */
 export function FormField({
   label,
   name,
@@ -80,7 +89,7 @@ export function FormField({
   const [showPassword, setShowPassword] = useState(false);
 
   const errorCls = error
-    ? "border-destructive"
+    ? "border-danger"
     : "placeholder:text-xs! text-xs!";
 
   return (
@@ -90,11 +99,11 @@ export function FormField({
           <Label htmlFor={name}>
             {label}
             {required && !hideRequiredIndicator && (
-              <span className="text-destructive ml-0.5">*</span>
+              <span className="text-danger ml-0.5">*</span>
             )}
           </Label>
           {labelNode && (
-            <div className="text-muted-foreground text-xs">{labelNode}</div>
+            <div className="text-foreground-muted text-xs">{labelNode}</div>
           )}
         </div>
       )}
@@ -132,8 +141,19 @@ export function FormField({
                     onValueChange={readOnly ? undefined : field.onChange}
                     disabled={disabled}
                   >
+                    {/*
+                      A read-only select must be unreachable, not merely
+                      un-clickable. `pointer-events-none` alone stops the mouse
+                      while leaving the trigger in the tab order and openable
+                      with Enter or Space — so a keyboard user could still open
+                      the list and pick a value the field is meant to forbid.
+                      aria-disabled and tabIndex -1 close that, and also tell a
+                      screen reader what the styling already tells everyone else.
+                    */}
                     <SelectTrigger
+                      aria-disabled={readOnly || undefined}
                       data-testid={name}
+                      tabIndex={readOnly ? -1 : undefined}
                       className={cn(
                         "w-full",
                         readOnly && "pointer-events-none opacity-100",
@@ -184,11 +204,13 @@ export function FormField({
                           onChange?.(e);
                         }}
                       />
-                      <button
+                      <MainButton
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => setShowPassword((p) => !p)}
-                        className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        aria-label={
+                        className="absolute top-1/2 right-3 h-auto w-auto -translate-y-1/2 p-0 text-foreground-muted hover:text-foreground hover:bg-transparent"
+                        ariaLabel={
                           showPassword ? "Hide password" : "Show password"
                         }
                       >
@@ -196,15 +218,15 @@ export function FormField({
                           name={showPassword ? "EyeOff" : "Eye"}
                           size={18}
                         />
-                      </button>
+                      </MainButton>
                     </div>
                     <div
                       hidden={!showForgotPasswordLink}
-                      className={`text-end`}
+                      className="text-end"
                     >
                       <Link
                         href={`/forgot-password`}
-                        className={`hover:underline text-xs text-destructive font-medium`}
+                        className="hover:underline text-xs text-danger font-medium"
                       >
                         Forgot password?
                       </Link>
@@ -263,7 +285,7 @@ export function FormField({
       />
 
       {error && (
-        <p className="text-destructive text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm">{error.message?.toString()}</p>
       )}
     </div>
   );
