@@ -399,6 +399,34 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to create the provider engagement.");
   }
 
+  /**
+   * Corrects a provider service's descriptive detail in place.
+   *
+   * Distinct from `transitionPackageEngagement`, which moves the service along
+   * its procurement lifecycle. This one only fixes what the record says, so a
+   * planner can repair a typo or revise an estimate without cancelling and
+   * recreating the service and losing its trail.
+   */
+  async updatePackageEngagement(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    input: {
+      readonly name: string;
+      readonly brief: string;
+      readonly estimatedAmount: number;
+      readonly targetDeliveryDate?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the provider service.");
+  }
+
   /** Advances the provider relationship independently of package status. */
   async transitionPackageEngagement(
     eventId: string,

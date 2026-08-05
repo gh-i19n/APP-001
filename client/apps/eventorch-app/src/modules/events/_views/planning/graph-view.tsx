@@ -60,7 +60,7 @@ export function GraphView() {
           </MainButton>
           <div className="min-w-0">
             <AiGeneratedMarker label="Service dependency graph" />
-            <h1 className="truncate font-serif text-lg font-medium tracking-tight text-foreground">
+            <h1 className="truncate font-sans text-lg font-medium tracking-tight text-foreground">
               {snapshot?.overview.eventName ?? "Planning graph"}
             </h1>
           </div>

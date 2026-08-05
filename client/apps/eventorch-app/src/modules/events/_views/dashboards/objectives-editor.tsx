@@ -326,11 +326,11 @@ export function ObjectivesEditor({
                   >
                     Priority {obj.priority}
                   </span>
-                  <p className={cn("m-0 mt-1 text-sm leading-relaxed text-foreground")}>
+                  <p className={cn("m-0 mt-1 text-xs leading-relaxed text-foreground")}>
                     {obj.text}
                   </p>
                   {obj.metric || obj.target || obj.measurementMethod ? (
-                    <p className={cn("m-0 mt-2 text-xs leading-relaxed text-foreground-muted")}>
+                    <p className={cn("m-0 mt-1.5 text-xs leading-relaxed text-foreground-muted")}>
                       {[obj.metric, obj.target, obj.measurementMethod]
                         .filter(Boolean)
                         .join(" · ")}

@@ -1,3 +1,149 @@
+## 2026-08-05 — Apply the /events design system to the Overview page
+
+Studied the `/events` portfolio landing as the canonical reference for the
+product's visual language, then used those *rules* (not a literal copy) to bring
+the event Overview page into line. Reference conventions extracted: serif is
+brand-only (logo + marquee `PageHeader display` title, never a working page);
+mono + `tabular-nums` for numeric data only; a tight token type scale where
+hierarchy comes from **weight + colour**, not ever-larger sizes; the
+`bg-surface`/`bg-surface-subtle` ladder with a single `shadow-xs` and
+`rounded-xl` radius; and props-based shared components (`PageHeader`,
+`EmptyState`, `MainButton`) instead of hand-rolled blocks.
+
+Changes to `event-overview-page-body.tsx`:
+- Replaced the hand-rolled `<header>` (eyebrow + oversized `text-5xl` `h1` +
+  description + Edit button) with the shared `PageHeader` — no `display` prop, so
+  the event name renders in Inter Tight sans at the header's standard scale
+  (working surface, not marquee). The permission-gated Edit control moved into
+  `PageHeader`'s `actions` slot. Removes a duplication of the exact block
+  `PageHeader` exists to own, and drops the size-driven title in favour of the
+  reference's weight/colour hierarchy.
+- Card radius `rounded-2xl` → `rounded-xl` (3 card containers) to match the
+  reference's single radius.
+- "Next planning decision" card heading `font-medium` → `font-semibold` to match
+  the reference's section-heading weight.
+- Concept-handover percentage now follows the numeric rule: `font-mono` +
+  `tabular-nums` + `font-semibold`. Kept at its hero size (`text-4xl`) because it
+  is this panel's single focal KPI, not one of a row of equal metric tiles — a
+  guided application of the rule rather than a literal size transplant.
+
+Verification: `pnpm typecheck` and `eslint --max-warnings=0` on the changed file
+both pass. Not yet browser-verified — owner's dev servers on :3003/:3004 are
+running; visual confirmation of the Overview render is the open next step. No new
+test behaviour introduced: this is a presentational alignment of a view already
+logged in `awaiting-tests.md` (Overview command-centre hierarchy + PageHeader
+display mode).
+
+---
+
+## 2026-08-05 — App-wide EmptyState migration (every compound Empty replaced)
+
+Replaced every compound `Empty*` usage across the app with the single-component
+`EmptyState` wrapper (CLAUDE.md Component Architecture rules 5–6). 29 files,
+~34 empty-state blocks, all migrated from the assemble-the-parts form
+(`Empty` + `EmptyHeader` + `EmptyMedia` + `EmptyTitle` + `EmptyDescription` +
+`EmptyContent`) to `<EmptyState icon title description actions />`. No compound
+`Empty*` JSX or `components/empty` import remains in feature code (verified by
+grep); the primitives now live only inside `EmptyState`.
+
+To cover the real variety found across call sites, `EmptyState` gained an
+`align` prop: `center` (default, the full-surface empty state) and `start` (an
+inline prompt left-aligned inside a wider card — used by `internal-review-step`
+and `client-approval-gate`; `start` also relaxes the action row's max-width).
+Colored icons (success/warning/primary) migrated by moving the tone class onto
+the passed `<Icon>`; media-outside-header, action-as-direct-child, text-only,
+and rich/conditional action clusters all expressed through the existing props.
+
+One name collision resolved: `service-vendor-delivery-panel.tsx` already had a
+local component literally named `EmptyState` (a `copy`-prop wrapper used 3×).
+Renamed it to `PanelEmptyState`, now delegating to the shared `EmptyState` — so
+its compact three-card empty states stay consistent with the rest of the app.
+
+Verification: app + shared-UI typecheck, lint, and the production build all
+pass (`✓ Compiled successfully`). Browser-verified the /events empty state still
+renders correctly through the extended component (center default:
+`textAlign: center`, icon chip + title + action present). Not every one of the
+~34 states was individually rendered in a browser — they share one verified
+component and all pass static checks; the ones behind an event (activity,
+services, package planning, concept/approval states) would need a seeded event
+to reach live.
+
+Flagged, not caused by this work: `needs-attention-widget.tsx` had a `<Badge>`
+in `EventAttentionRow` replaced with a plain colored `<p>` by a concurrent edit
+(not the empty-state migration — that row was never touched here). It left a
+dead `Badge` import that was failing lint; removed the unused import to keep the
+build green, but the row's event-name is now an unstyled `<p>` (visual
+regression worth a look) rather than the Badge it was.
+
+## 2026-08-05 — Typography pilot: serif display title on /events
+
+Applied the intended type system to the `/events` portfolio landing as a pilot
+(owner to approve before rolling it out app-wide). The core fix: the page title
+now uses the **Fraunces display serif**, the single place the serif is meant to
+sing. Previously the hero hand-rolled its header block and forced `font-sans`
+onto the `h1`, so Fraunces was effectively unused for titles anywhere in the app
+(only the wordmark used it) — a direct contradiction between `base.css` (which
+scopes the serif to `h1`) and the canonical `PageHeader` component (which
+overrode it back to sans).
+
+Resolved by giving `PageHeader` an opt-in `display` prop: default stays sans
+(quiet working surfaces like Master Plan / Budget), `display` switches the title
+to `font-serif` with `leading-tight`; Fraunces' optical-size axis is already set
+globally on `h1` in `base.css`, so display titles get display-tuned letterforms
+for free. The `/events` hero now renders through `<PageHeader display .../>`
+instead of its hand-rolled copy — removing a duplication of the component that
+exists for exactly this block — and its eyebrow moved to the component's
+canonical `uppercase tracking-widest` treatment. Portfolio stat figures gained
+`tabular-nums` so digit columns align. Section headings ("Your events",
+"Planning pulse") deliberately stay Inter Tight sans — the serif is reserved for
+the one page title.
+
+Verification: app + shared-UI typecheck and lint pass. Browser-verified live
+against the owner's already-running dev stack (frontend :3003, backend :8080)
+via the run-eventorch-app driver with a throwaway org — confirmed the `h1`
+computes to `Fraunces` at weight 400, `leading-tight`, with `opsz 72` display
+variation, and screenshotted the hero. No server was started, so nothing to tear
+down; one throwaway org (`Typography Pilot Org`) is left in the dev DB.
+
+Pre-existing issues flagged, not fixed here: (1) the two section-header blocks
+(`h2` + `p`) in `event-list.tsx` are duplicated markup — extract a shared
+`SectionHeading` when this becomes the app standard; (2) `base.css`'s comment
+still says "only h1 uses the serif" as if automatic, while `PageHeader` drives
+the actual choice — worth reconciling the doc when rolling out. Rollout path:
+either flip `PageHeader`'s default to `display` for brand surfaces or pass
+`display` per marquee page. No new tests written; one candidate logged in
+`awaiting-tests.md`.
+
+## 2026-08-04 — Coordination Timeline & Dependencies made honest
+
+Reworked the package planning workspace around the real state of the plan
+rather than a fabricated one. The page had been drawing invented dates for
+unscheduled packages, anchored to the current month instead of the event date,
+with nothing distinguishing them from real commitments. Verified live: the
+Access Bank event (2027-03-18) had 4 of 5 packages unscheduled and the fifth
+dated August 2026, yet all five rendered as identical confident bars.
+
+Provisional bars are now dashed, hatched, unfilled and labelled "Not scheduled";
+placeholder positions derive from the event date; dates far outside a sensible
+event window are flagged. A new `PlanningStatusBar` states packages, scheduled
+count, and dependency count, then gives one next action. Fixed a 158px header
+toolbar overflow at 1440px that clipped the Suggestions control, made timeline
+granularity scale with the plan span, marked the event date as a milestone,
+added the missing error/retry state, adopted shared `Empty`/`Skeleton`, and
+restored the inspector below 1280px where it had been hidden entirely.
+
+Verification: app and shared-UI typecheck, lint, and the production build pass.
+Tests are 19/19 shared UI and 83/85 app — the two failures are the pre-existing
+Concept navigation/breadcrumb expectations, unchanged and not weakened.
+`git diff --check` clean. Chrome verified the populated graph and status bar
+against live data at 1440px.
+
+Caveat stated rather than hidden: the last change (timeline granularity, event
+milestone) was not re-verified in the browser because the backend started
+returning 500 on every endpoint mid-session — including plain event detail on an
+unrelated event — due to concurrent backend edits in the same worktree. The
+frontend error state correctly caught and reported it.
+
 ## 2026-08-04 — Big Idea modernized as a strategy dossier
 
 Migrated Big Idea generation to the standard shared Empty component and removed

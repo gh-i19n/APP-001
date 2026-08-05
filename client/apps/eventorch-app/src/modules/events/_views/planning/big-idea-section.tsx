@@ -1,14 +1,7 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import {
   Accordion,
   AccordionContent,
@@ -1196,30 +1189,30 @@ export function BigIdeaSection({
     const blocked = readOnly || !understandingConfirmed || !hasObjectives;
 
     return (
-      <Empty className={cn("mt-4 rounded-2xl bg-surface shadow-xs")}>
-        <EmptyMedia
-          className={cn(hasStaleBlueprintAttempt ? "text-warning" : "text-primary")}
-          variant="icon"
-        >
+      <EmptyState
+        className="mt-4 rounded-2xl bg-surface shadow-xs"
+        icon={
           <Icon
+            className={cn(
+              hasStaleBlueprintAttempt ? "text-warning" : "text-primary",
+            )}
             name={hasStaleBlueprintAttempt ? "AlertTriangle" : "LucideSparkles"}
             size={20}
           />
-        </EmptyMedia>
-        <EmptyHeader>
-          <EmptyTitle>
-            {hasStaleBlueprintAttempt
-              ? "Generation incomplete — regenerate to try again"
-              : "Generate the Big Idea"}
-          </EmptyTitle>
-          <EmptyDescription>
-            {hasStaleBlueprintAttempt
-              ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
-              : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <MainButton
+        }
+        title={
+          hasStaleBlueprintAttempt
+            ? "Generation incomplete — regenerate to try again"
+            : "Generate the Big Idea"
+        }
+        description={
+          hasStaleBlueprintAttempt
+            ? "A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact."
+            : "The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation."
+        }
+        actions={
+          <>
+            <MainButton
             className={cn("w-full justify-center sm:w-auto")}
             type="button"
             variant="primary"
@@ -1263,8 +1256,9 @@ export function BigIdeaSection({
               .
             </p>
           ) : null}
-        </EmptyContent>
-      </Empty>
+          </>
+        }
+      />
     );
   }
 

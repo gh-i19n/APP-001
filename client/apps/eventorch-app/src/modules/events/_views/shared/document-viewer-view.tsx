@@ -85,7 +85,7 @@ export function DocumentViewerView() {
           <>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="m-0 font-serif text-2xl font-semibold text-foreground">
+                <h1 className="m-0 font-sans text-2xl font-semibold text-foreground">
                   {doc.filename}
                 </h1>
                 <p className="mt-1 text-xs text-foreground-muted">

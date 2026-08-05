@@ -117,7 +117,7 @@ export function StageGateView({
           {stageNavigation.label}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="m-0 font-serif text-3xl font-semibold text-foreground">
+          <h1 className="m-0 font-sans text-3xl font-semibold text-foreground">
             {title}
           </h1>
           <Badge className={statusBadgeClasses[status]} variant="outline">

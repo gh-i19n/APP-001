@@ -24,6 +24,7 @@ type EventorchTask = Task & {
   readonly eoState: "default" | "selected" | "dimmed";
   readonly eoCritical: boolean;
   readonly eoFloatDays: number | undefined;
+  readonly eoProvisional: boolean;
 };
 
 /** Critical-path / float emphasis class for a bar, or '' when there is nothing to flag. */
@@ -91,6 +92,8 @@ function sortedItems(
 }
 
 function dateRangeLabel(item: GanttItem): string {
+  // Placeholder bars must not print invented dates as if they were agreed.
+  if (item.provisional) return "Not scheduled";
   return `${formatShortDate(item.start)}-${formatShortDate(item.end)} · ${durationDays(item.start, item.end)}d`;
 }
 
@@ -188,7 +191,12 @@ function configureGantt(
 
   gantt.templates.task_class = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
-    return `eo-dhtmlx-task eo-dhtmlx-task-${eventorchTask.eoTone} eo-dhtmlx-task-${eventorchTask.eoState}${floatClass(eventorchTask)}`;
+    // A provisional bar is styled as an outline rather than a filled block, so
+    // a placeholder position never reads as an agreed date.
+    const provisional = eventorchTask.eoProvisional
+      ? " eo-dhtmlx-task-provisional"
+      : "";
+    return `eo-dhtmlx-task eo-dhtmlx-task-${eventorchTask.eoTone} eo-dhtmlx-task-${eventorchTask.eoState}${floatClass(eventorchTask)}${provisional}`;
   };
   gantt.templates.grid_row_class = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
@@ -203,8 +211,13 @@ function configureGantt(
   gantt.templates.tooltip_text = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
     const floatLine = floatTooltip(eventorchTask);
+    // Say it in words too — colour alone must not carry "this date is a guess".
+    const provisionalLine = eventorchTask.eoProvisional
+      ? "Not scheduled yet — placeholder position"
+      : "";
     return (
       `<b>${escapeHtml(eventorchTask.eoLabel)}</b><br/>${escapeHtml(eventorchTask.eoDateRange)}` +
+      (provisionalLine ? `<br/>${escapeHtml(provisionalLine)}` : "") +
       (floatLine ? `<br/>${escapeHtml(floatLine)}` : "")
     );
   };
@@ -253,6 +266,7 @@ export function Gantt({
           eoState: taskState(selectedItemId, item.id),
           eoCritical: item.critical ?? false,
           eoFloatDays: item.floatDays,
+          eoProvisional: item.provisional ?? false,
         }),
       ),
     [orderedItems, selectedItemId, laneLabelById],

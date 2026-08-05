@@ -2,14 +2,7 @@
 
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export interface ScheduleCardItem {
@@ -90,31 +83,25 @@ export function ScheduleEmptyState({
   readonly hasEventDates: boolean;
 }) {
   return (
-    <Empty className="min-h-80">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Icon name="Calendar" size={20} />
-        </EmptyMedia>
-        <EmptyTitle>
-          {hasEventDates
-            ? "Add service timing to build the timeline"
-            : "Set the event dates to build the timeline"}
-        </EmptyTitle>
-        <EmptyDescription>
-          The master plan timeline is generated from event dates, service
-          timing, and dependencies.
-        </EmptyDescription>
-      </EmptyHeader>
-      {eventId ? (
-        <EmptyContent>
+    <EmptyState
+      className="min-h-80"
+      icon={<Icon name="Calendar" size={20} />}
+      title={
+        hasEventDates
+          ? "Add service timing to build the timeline"
+          : "Set the event dates to build the timeline"
+      }
+      description="The master plan timeline is generated from event dates, service timing, and dependencies."
+      actions={
+        eventId ? (
           <MainButton
             href={`/events/${eventId}/coordination/services`}
             size="sm"
           >
             Review services
           </MainButton>
-        </EmptyContent>
-      ) : null}
-    </Empty>
+        ) : null
+      }
+    />
   );
 }

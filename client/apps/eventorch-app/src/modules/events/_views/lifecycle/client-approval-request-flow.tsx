@@ -4,14 +4,7 @@ import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Card } from "@eventorch/ui/components/card";
 import { Checkbox } from "@eventorch/ui/components/checkbox";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
@@ -218,18 +211,12 @@ export function ClientApprovalRequestFlow({
             </MainButton>
           </div>
         ) : (
-          <Empty className={cn("border-0 py-4 md:p-6")}>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Icon name="Users" size={20} />
-              </EmptyMedia>
-              <EmptyTitle>No client contacts yet</EmptyTitle>
-              <EmptyDescription>
-                Add the stakeholder responsible for accepting this Concept. You
-                will return here with them already selected.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            className="border-0 py-4 md:p-6"
+            icon={<Icon name="Users" size={20} />}
+            title="No client contacts yet"
+            description="Add the stakeholder responsible for accepting this Concept. You will return here with them already selected."
+          />
         )}
       </AppDialog>
 
@@ -364,23 +351,14 @@ export function ClientApprovalRequestFlow({
         open={step === "sent"}
         title="Concept sent for approval"
       >
-        <Empty className={cn("border-0 py-4 md:p-6")}>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icon
-                className={cn("text-success")}
-                name="CheckCircle2"
-                size={20}
-              />
-            </EmptyMedia>
-            <EmptyTitle>Waiting for the client</EmptyTitle>
-            <EmptyDescription>
-              {sentNames.join(", ")} received the approval request. Their
-              individual decisions will appear on this page.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent />
-        </Empty>
+        <EmptyState
+          className="border-0 py-4 md:p-6"
+          icon={
+            <Icon className={cn("text-success")} name="CheckCircle2" size={20} />
+          }
+          title="Waiting for the client"
+          description={`${sentNames.join(", ")} received the approval request. Their individual decisions will appear on this page.`}
+        />
       </AppDialog>
     </>
   );

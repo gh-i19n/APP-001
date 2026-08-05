@@ -3,14 +3,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button/index";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import {
@@ -194,7 +187,7 @@ export function UnderstandingContent({
                 Concept
               </p>
               <div className={cn("mt-1 flex flex-wrap items-center gap-2.5")}>
-                <h1 className={cn("font-serif text-3xl font-semibold text-foreground")}>
+                <h1 className={cn("font-sans text-3xl font-semibold text-foreground")}>
                   Brief Understanding
                 </h1>
                 {understandingQuery.data ? (
@@ -294,20 +287,14 @@ export function UnderstandingContent({
       {understandingQuery.isLoading || snapshotQuery.isLoading ? (
         <Skeleton className={cn("h-64 w-full rounded-lg")} />
       ) : understandingQuery.isError ? (
-        <Empty>
-          <EmptyMedia variant="icon">
-            <Icon name="FileText" />
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>Unable to load the Brief Understanding</EmptyTitle>
-            <EmptyDescription>
-              {getApiErrorMessage(
-                understandingQuery.error,
-                "An unexpected error occurred while loading the Brief Understanding.",
-              )}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <EmptyState
+          icon={<Icon name="FileText" />}
+          title="Unable to load the Brief Understanding"
+          description={getApiErrorMessage(
+            understandingQuery.error,
+            "An unexpected error occurred while loading the Brief Understanding.",
+          )}
+          actions={
             <MainButton
               variant="outline"
               size="sm"
@@ -315,21 +302,14 @@ export function UnderstandingContent({
             >
               Retry
             </MainButton>
-          </EmptyContent>
-        </Empty>
+          }
+        />
       ) : understandingQuery.data == null && eventId ? (
-        <Empty>
-          <EmptyMedia variant="icon">
-            <Icon name="ClipboardList" />
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>No brief understanding yet</EmptyTitle>
-            <EmptyDescription>
-              Upload the event brief on the Brief page to generate the
-              understanding document.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <EmptyState
+          icon={<Icon name="ClipboardList" />}
+          title="No brief understanding yet"
+          description="Upload the event brief on the Brief page to generate the understanding document."
+          actions={
             <MainButton
               href={`/events/${eventId}/concept/brief`}
               size="sm"
@@ -338,8 +318,8 @@ export function UnderstandingContent({
               <Icon className={cn("mr-2 size-4")} name="Upload" />
               Go to the Brief
             </MainButton>
-          </EmptyContent>
-        </Empty>
+          }
+        />
       ) : understandingQuery.data ? (
         <BriefUnderstandingDocument
           clientContacts={snapshotQuery.data?.overview.clientContacts}

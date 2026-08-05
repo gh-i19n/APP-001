@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useEventActivity } from "../../hooks/use-collaboration";
@@ -28,7 +22,7 @@ export function ActivityView() {
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Shared event history
           </p>
-          <h1 className="mt-1 font-serif text-2xl font-semibold text-foreground">
+          <h1 className="mt-1 font-sans text-2xl font-semibold text-foreground">
             Activity
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
@@ -49,18 +43,11 @@ export function ActivityView() {
              * Empty already sits inside this bordered card, so it takes no
              * border of its own — only the shared layout, icon and typography.
              */
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="Clock" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>No activity recorded yet</EmptyTitle>
-                <EmptyDescription>
-                  Package lifecycle, assignments, discussions and resolutions
-                  will appear here as work happens on this event.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              icon={<Icon name="Clock" size={20} />}
+              title="No activity recorded yet"
+              description="Package lifecycle, assignments, discussions and resolutions will appear here as work happens on this event."
+            />
           ) : (
             <ol className="divide-y divide-rule">
               {activity.data.map((entry) => {

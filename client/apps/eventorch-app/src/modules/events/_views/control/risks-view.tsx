@@ -154,7 +154,7 @@ export function RisksView() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <AiGeneratedMarker className="mb-2" label="Risk register" />
-                <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground mb-1.5 m-0">
+                <h1 className="font-sans text-3xl font-normal tracking-tight text-foreground mb-1.5 m-0">
                   Risks
                 </h1>
                 <p className="text-foreground-muted text-sm max-w-2xl">

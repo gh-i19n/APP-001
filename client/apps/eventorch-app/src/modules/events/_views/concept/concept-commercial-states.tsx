@@ -1,11 +1,4 @@
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -48,22 +41,16 @@ export function ConceptCommercialError({
   readonly onRetry: () => void;
 }) {
   return (
-    <Empty className={cn("rounded-xl bg-surface shadow-xs")}>
-      <EmptyMedia variant="icon">
-        <Icon name="AlertCircle" />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>Budget estimate could not be loaded</EmptyTitle>
-        <EmptyDescription>
-          The commercial authority is still safe. Retry to reconnect to the
-          latest Concept record.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
+    <EmptyState
+      className="rounded-xl bg-surface shadow-xs"
+      icon={<Icon name="AlertCircle" />}
+      title="Budget estimate could not be loaded"
+      description="The commercial authority is still safe. Retry to reconnect to the latest Concept record."
+      actions={
         <MainButton onClick={onRetry} size="sm" variant="outline">
           Retry
         </MainButton>
-      </EmptyContent>
-    </Empty>
+      }
+    />
   );
 }

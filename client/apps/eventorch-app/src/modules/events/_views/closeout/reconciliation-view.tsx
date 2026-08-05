@@ -3,13 +3,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   Table,
@@ -74,7 +68,7 @@ export function ReconciliationView() {
     <DesignShell active="closeout">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
         <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
+          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
             Reconciliation
           </h1>
           <p className="max-w-2xl text-sm text-foreground-muted">
@@ -88,18 +82,12 @@ export function ReconciliationView() {
               Loading the financial snapshot…
             </div>
           ) : !snapshot ? (
-            <Empty className="border border-border bg-surface">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="Wallet" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>No budget to reconcile yet</EmptyTitle>
-                <EmptyDescription>
-                  Set a planning budget for this event to reconcile allocated,
-                  committed and actual spend here.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="border border-border bg-surface"
+              icon={<Icon name="Wallet" size={20} />}
+              title="No budget to reconcile yet"
+              description="Set a planning budget for this event to reconcile allocated, committed and actual spend here."
+            />
           ) : (
             <>
               <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

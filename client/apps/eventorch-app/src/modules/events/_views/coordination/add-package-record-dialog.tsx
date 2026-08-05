@@ -1,6 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
@@ -13,7 +14,7 @@ import {
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
   useAllocateDeliveryPackageMutation,
@@ -45,6 +46,14 @@ interface AddPackageRecordDialogProps {
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly allocations: readonly PackageAllocation[];
   readonly onOpenChange: (open: boolean) => void;
+  /**
+   * Switches the dialog to a different record kind without closing it.
+   *
+   * This exists for the cost-estimate prerequisite: an estimate must attach to
+   * an existing budget purpose, so when none exists the dialog offers to create
+   * one instead of stranding the planner on a permanently disabled form.
+   */
+  readonly onChangeKind?: (kind: PackageRecordKind) => void;
 }
 
 const TITLES: Record<PackageRecordKind, string> = {
@@ -68,6 +77,7 @@ export function AddPackageRecordDialog({
   teamMembers,
   allocations,
   onOpenChange,
+  onChangeKind,
 }: AddPackageRecordDialogProps) {
   const allocate = useAllocateDeliveryPackageMutation(eventId);
   const appendLedger = useAppendPackageLedgerEntryMutation(eventId);
@@ -83,12 +93,35 @@ export function AddPackageRecordDialog({
   const [fundingTreatment, setFundingTreatment] =
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [allocationId, setAllocationId] = useState<string | undefined>();
+
+  /**
+   * Clears the shared draft whenever the record kind changes. The five kinds
+   * reuse one set of fields, so without this a name typed while adding a task
+   * would still be sitting there after the dialog switches to a budget purpose
+   * — which the prerequisite detour below does mid-flow.
+   */
+  useEffect(() => {
+    setName("");
+    setDescription("");
+    setCriteria("");
+    setAmount("");
+    setDate("");
+    setOwnerId(undefined);
+    setAllocationId(undefined);
+  }, [kind]);
   const pending =
     allocate.isPending ||
     appendLedger.isPending ||
     engage.isPending ||
     deliver.isPending ||
     createTask.isPending;
+  /**
+   * A cost estimate is always recorded *against* an existing budget purpose, so
+   * on a package that has none there is nothing valid to submit. Rather than
+   * showing an empty picker over a permanently disabled button, the dialog
+   * switches to explaining the prerequisite and offering to create it.
+   */
+  const missingBudgetPurpose = kind === "ledger" && allocations.length === 0;
   const allocationNeedsExplanation =
     kind === "allocation" &&
     name.trim().length > 0 &&
@@ -197,6 +230,12 @@ export function AddPackageRecordDialog({
           <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </MainButton>
+          {missingBudgetPurpose ? (
+            // The only useful action here is creating the thing that's missing.
+            <MainButton onClick={() => onChangeKind?.("allocation")}>
+              Set aside package budget
+            </MainButton>
+          ) : (
           <MainButton
             isDisabled={
               pending ||
@@ -215,12 +254,25 @@ export function AddPackageRecordDialog({
           >
             {pending ? "Saving…" : "Add to package"}
           </MainButton>
+          )}
         </div>
       }
       open={kind !== null}
       title={kind ? TITLES[kind] : "Add to package"}
       onOpenChange={onOpenChange}
     >
+      {missingBudgetPurpose ? (
+        <InlineNotice
+          title="Set aside package budget first"
+          tone="info"
+        >
+          A cost estimate records what this package is now expected to spend
+          against a budget purpose you have already set aside. This package does
+          not have one yet, so there is nothing to record the estimate against.
+          Set aside the package budget first, then come back and log the
+          estimate against it.
+        </InlineNotice>
+      ) : (
       <div className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="package-record-name">
@@ -389,6 +441,7 @@ export function AddPackageRecordDialog({
         ) : null}
 
       </div>
+      )}
     </AppDialog>
   );
 }

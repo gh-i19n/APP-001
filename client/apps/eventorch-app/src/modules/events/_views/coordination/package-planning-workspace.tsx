@@ -3,6 +3,8 @@
 import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
 import {
@@ -46,6 +48,7 @@ import type {
 } from "../../types/coordination-commercial";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { PACKAGE_SCHEDULE_WINDOW_LABELS } from "./planner-language";
+import { PlanningStatusBar } from "./planning-status-bar";
 import {
   buildPackagePlanningModel,
   type PackageDependencySuggestion,
@@ -145,8 +148,11 @@ export function PackagePlanningWorkspace({
   const content = (
     <PackagePlanningCanvas
       eventId={eventId}
+      eventStartDate={authorization.data?.startDate ?? null}
       fullscreen={fullscreen}
       isLoading={query.isLoading}
+      isError={query.isError}
+      onRetry={() => query.refetch()}
       packages={workspace?.packages ?? []}
       dependencies={workspace?.dependencies ?? []}
       canManageDependencies={canManageDependencies}
@@ -162,8 +168,12 @@ export function PackagePlanningWorkspace({
 
 interface PackagePlanningCanvasProps {
   readonly eventId?: string;
+  /** The event date placeholder scheduling is measured backwards from. */
+  readonly eventStartDate: string | null;
   readonly fullscreen: boolean;
   readonly isLoading: boolean;
+  readonly isError: boolean;
+  readonly onRetry: () => void;
   readonly packages: readonly DeliveryPackage[];
   readonly dependencies: readonly import("../../types/coordination-commercial").PackageDependency[];
   readonly canManageDependencies: boolean;
@@ -172,8 +182,11 @@ interface PackagePlanningCanvasProps {
 /** Renders graph, timeline, critical-path signals, and the selected package inspector. */
 function PackagePlanningCanvas({
   eventId,
+  eventStartDate,
   fullscreen,
   isLoading,
+  isError,
+  onRetry,
   packages,
   dependencies,
   canManageDependencies,
@@ -202,8 +215,39 @@ function PackagePlanningCanvas({
     ReadonlySet<string>
   >(new Set());
   const model = useMemo(
-    () => buildPackagePlanningModel(packages, dependencies, new Date()),
-    [packages, dependencies],
+    () =>
+      buildPackagePlanningModel(
+        packages,
+        dependencies,
+        new Date(),
+        eventStartDate,
+      ),
+    [packages, dependencies, eventStartDate],
+  );
+  // A plan spanning months is unreadable at day granularity — the bars sit far
+  // off-screen and the planner sees empty rows. Scale the scale to the plan.
+  const timelineGranularity = useMemo(() => {
+    const spanDays =
+      (model.range.end.getTime() - model.range.start.getTime()) / 86_400_000;
+    if (spanDays > 240) return "month" as const;
+    if (spanDays > 60) return "week" as const;
+    return "day" as const;
+  }, [model.range]);
+  // The event date is the fixed point every package is planned against, so the
+  // timeline marks it explicitly rather than leaving the planner to infer it.
+  const eventMilestones = useMemo(
+    () =>
+      eventStartDate
+        ? [
+            {
+              id: "event-date",
+              date: new Date(`${eventStartDate}T00:00:00`),
+              label: "Event date",
+              tone: "accent" as const,
+            },
+          ]
+        : [],
+    [eventStartDate],
   );
   const visibleSuggestions = useMemo(
     () =>
@@ -626,10 +670,34 @@ function PackagePlanningCanvas({
     });
   }
 
+  // Skeletons mirror the real layout (summary row, then canvas) so the page
+  // does not visibly jump once the workspace resolves.
   if (isLoading) {
     return (
-      <div className="flex min-h-96 flex-1 items-center justify-center text-sm text-foreground-muted">
-        Loading timeline…
+      <div className="flex min-h-96 flex-1 flex-col gap-3 p-4">
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="min-h-64 w-full flex-1" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex min-h-96 flex-1 items-center justify-center p-6">
+        <EmptyState
+          icon={<Icon name="AlertTriangle" size={24} />}
+          title="Unable to load the plan"
+          description="The package timeline could not be loaded. Your work has not been lost — try again."
+          actions={
+            <MainButton
+              icon={<Icon name="RefreshCw" size={14} />}
+              isLeftIconVisible
+              onClick={onRetry}
+            >
+              Try again
+            </MainButton>
+          }
+        />
       </div>
     );
   }
@@ -656,7 +724,7 @@ function PackagePlanningCanvas({
             Packages
           </MainButton>
           <div className="min-w-0">
-            <h1 className="truncate font-serif text-xl font-semibold">
+            <h1 className="truncate font-sans text-xl font-semibold">
               Timeline & dependencies
             </h1>
             <p className="text-xs text-foreground-muted">
@@ -664,9 +732,14 @@ function PackagePlanningCanvas({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto">
+        {/*
+          Only the two primary views and the fullscreen escape live in the
+          header. Graph-shaping controls sit on their own wrapping row below, so
+          the toolbar can no longer push its last control off a 1440px screen.
+        */}
+        <div className="flex shrink-0 items-center gap-2">
           <ToggleGroup
-            className="[&_[data-slot=toggle-group-item]]:h-7 [&_[data-slot=toggle-group-item]]:gap-1 [&_[data-slot=toggle-group-item]]:px-2 [&_[data-slot=toggle-group-item]]:text-xs"
+            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2 **:data-[slot=toggle-group-item]:text-xs"
             size="sm"
             type="single"
             value={mode}
@@ -682,39 +755,6 @@ function PackagePlanningCanvas({
               Timeline
             </ToggleGroupItem>
           </ToggleGroup>
-          {mode === "graph" ? (
-            <>
-              <ArrangementToggle
-                className="[&_[data-slot=toggle-group-item]]:h-7 [&_[data-slot=toggle-group-item]]:gap-1 [&_[data-slot=toggle-group-item]]:px-2"
-                onChange={setArrangement}
-                value={arrangement}
-              />
-              <OrientationToggle
-                className="[&_[data-slot=toggle-group-item]]:h-7 [&_[data-slot=toggle-group-item]]:px-2"
-                onChange={setOrientation}
-                value={orientation}
-              />
-              <OverlayToggle
-                className="[&_[data-slot=toggle-group-item]]:h-7 [&_[data-slot=toggle-group-item]]:gap-1 [&_[data-slot=toggle-group-item]]:px-2"
-                onChange={setOverlays}
-                value={overlays}
-              />
-              <MainButton
-                aria-pressed={showSuggestions}
-                className="h-7 gap-1 px-2 text-xs"
-                icon={<Icon name="LucideSparkles" size={13} />}
-                isLeftIconVisible
-                size="sm"
-                variant={showSuggestions ? "secondary" : "outline"}
-                onClick={() => setShowSuggestions((current) => !current)}
-              >
-                Suggestions
-              </MainButton>
-            </>
-          ) : null}
-          <Badge variant={model.criticalPackageIds.size ? "danger" : "outline"}>
-            {model.criticalPackageIds.size} critical
-          </Badge>
           {!fullscreen && eventId ? (
             <MainButton
               ariaLabel="Open full screen"
@@ -728,28 +768,79 @@ function PackagePlanningCanvas({
         </div>
       </header>
 
+      {packages.length ? (
+        <PlanningStatusBar
+          criticalCount={model.criticalPackageIds.size}
+          dependencyCount={dependencies.length}
+          implausibleCount={model.implausiblePackageIds.size}
+          packageCount={packages.length}
+          unscheduledCount={model.provisionalPackageIds.size}
+        />
+      ) : null}
+
+      {packages.length && mode === "graph" ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-2">
+          <ArrangementToggle
+            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2"
+            onChange={setArrangement}
+            value={arrangement}
+          />
+          <OrientationToggle
+            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:px-2"
+            onChange={setOrientation}
+            value={orientation}
+          />
+          <OverlayToggle
+            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2"
+            onChange={setOverlays}
+            value={overlays}
+          />
+          <MainButton
+            aria-pressed={showSuggestions}
+            className="h-7 gap-1 px-2 text-xs"
+            icon={<Icon name="LucideSparkles" size={13} />}
+            isLeftIconVisible
+            size="sm"
+            variant={showSuggestions ? "secondary" : "outline"}
+            onClick={() => setShowSuggestions((current) => !current)}
+          >
+            Suggestions
+          </MainButton>
+        </div>
+      ) : null}
+
       {packages.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6 text-center">
-          <div>
-            <Icon className="mx-auto text-foreground-muted" name="Diagram" size={32} />
-            <h2 className="mt-3 text-sm font-semibold">
-              No packages to schedule
-            </h2>
-            <p className="mt-1 text-sm text-foreground-muted">
-              Create delivery packages before building their dependency plan.
-            </p>
-          </div>
+        /* Missing prerequisite, not a dead end: scheduling depends on packages
+           existing, so this offers the action that creates them. */
+        <div className="flex flex-1 items-center justify-center p-6">
+          <EmptyState
+            icon={<Icon name="Diagram" size={24} />}
+            title="Nothing to sequence yet"
+            description="Timing and dependencies are planned between delivery packages. Create the packages first, then return here to sequence them."
+            actions={
+              eventId ? (
+                <MainButton
+                  href={`/events/${eventId}/coordination/master-plan`}
+                  icon={<Icon name="ArrowRight" size={14} />}
+                  isLeftIconVisible
+                >
+                  Go to packages
+                </MainButton>
+              ) : null
+            }
+          />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <section className="relative h-full min-h-0 min-w-0 flex-1 overflow-hidden">
             {mode === "timeline" ? (
               <Gantt
-                className="absolute inset-0 !h-auto !min-h-0 rounded-none border-0"
-                granularity="day"
+                className="absolute inset-0 h-auto! min-h-0! rounded-none border-0"
+                granularity={timelineGranularity}
                 items={model.items}
                 laneColumnLabel="Event phase"
                 lanes={model.lanes}
+                milestones={eventMilestones}
                 nowMarker={new Date()}
                 range={model.range}
                 selectedItemId={selectedPackageId}
@@ -915,7 +1006,7 @@ function PackageInspector({
 
   if (!selectedPackage) {
     return (
-      <aside className="relative z-20 hidden h-full min-h-0 w-80 shrink-0 overflow-hidden border-l border-border bg-surface xl:block">
+      <aside className="relative z-20 hidden h-full min-h-0 w-80 shrink-0 overflow-hidden border-l border-border bg-surface sm:block">
         <ScrollArea className="h-full">
           <div className="p-4">
             {selectedDependency ? (
@@ -938,10 +1029,11 @@ function PackageInspector({
               />
             ) : (
               <>
-                <h2 className="text-xs font-semibold">Package inspector</h2>
+                <h2 className="text-xs font-semibold">Next step</h2>
                 <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
-                  Select a package to edit it, or select a connector to inspect
-                  the dependency relationship.
+                  Choose a package to set its dates and record what must finish
+                  before it starts. Select a connector to review an existing
+                  dependency.
                 </p>
               </>
             )}

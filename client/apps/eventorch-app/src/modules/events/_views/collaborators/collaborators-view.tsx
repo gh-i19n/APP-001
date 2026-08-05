@@ -13,7 +13,7 @@ export function CollaboratorsView() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <div className="mb-8 border-b border-border pb-6">
         <div className="mb-2 text-xs font-medium text-foreground-muted">Organization workspace</div>
-        <h1 className="m-0 mb-1 font-serif text-3xl font-normal tracking-tight text-foreground">
+        <h1 className="m-0 mb-1 font-sans text-3xl font-normal tracking-tight text-foreground">
         Collaborators
         </h1>
         <p className="m-0 max-w-2xl text-sm text-foreground-muted">

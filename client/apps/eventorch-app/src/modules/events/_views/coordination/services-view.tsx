@@ -7,13 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@eventorch/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
@@ -44,7 +38,7 @@ export function ServicesView() {
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Services
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
+          <h1 className="mt-1 font-sans text-3xl font-semibold text-foreground">
             Provider services
           </h1>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-foreground-muted">
@@ -53,18 +47,12 @@ export function ServicesView() {
           </p>
 
           {!workspace.isLoading && engagements.length === 0 ? (
-            <Empty className="mt-6 border border-border-strong bg-surface">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="Briefcase" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>No provider services yet</EmptyTitle>
-                <EmptyDescription>
-                  Add a service to the relevant delivery package when outside
-                  support is needed.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="mt-6 border border-border-strong bg-surface"
+              icon={<Icon name="Briefcase" size={20} />}
+              title="No provider services yet"
+              description="Add a service to the relevant delivery package when outside support is needed."
+            />
           ) : (
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
               {engagements.map(({ engagement, deliveryPackage }) => (

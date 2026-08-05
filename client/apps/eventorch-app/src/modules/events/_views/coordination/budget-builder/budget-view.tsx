@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { Badge } from "@eventorch/ui/components/badge";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import {
   Table,
   TableBody,
@@ -111,39 +112,32 @@ export function BudgetView() {
   return (
     <DesignShell active="budget">
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
-        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-          Event budget
-        </p>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
-              Budget overview
-            </h1>
-            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-foreground-muted">
-              See how much is available, what each package plans to spend, and
-              the estimates, quotes, invoices, and payments recorded so far.
-            </p>
-          </div>
-          {canManageCommercials ? (
-            <div className="flex flex-wrap gap-2">
-              <MainButton
-                icon={<Icon name="FileText" size={14} />}
-                isLeftIconVisible
-                variant="outline"
-                onClick={() => setRecordKind("invoice")}
-              >
-                Add invoice
-              </MainButton>
-              <MainButton
-                icon={<Icon name="CheckCircle" size={14} />}
-                isLeftIconVisible
-                onClick={() => setRecordKind("payment")}
-              >
-                Record payment
-              </MainButton>
-            </div>
-          ) : null}
-        </div>
+        <PageHeader
+          actions={
+            canManageCommercials ? (
+              <>
+                <MainButton
+                  icon={<Icon name="FileText" size={14} />}
+                  isLeftIconVisible
+                  variant="outline"
+                  onClick={() => setRecordKind("invoice")}
+                >
+                  Add invoice
+                </MainButton>
+                <MainButton
+                  icon={<Icon name="CheckCircle" size={14} />}
+                  isLeftIconVisible
+                  onClick={() => setRecordKind("payment")}
+                >
+                  Record payment
+                </MainButton>
+              </>
+            ) : null
+          }
+          description="See how much is available, what each package plans to spend, and the estimates, quotes, invoices, and payments recorded so far."
+          eyebrow="Event budget"
+          title="Budget overview"
+        />
 
         {!authorization.isLoading && !canManageCommercials ? (
           <div className="mt-5">

@@ -36,7 +36,7 @@ export function PackageWorkspacePage() {
     return (
       <DesignShell active="coordination">
         <div className="mx-auto max-w-2xl px-5 py-12">
-          <h1 className="font-serif text-2xl font-semibold text-foreground">
+          <h1 className="font-sans text-2xl font-semibold text-foreground">
             Package not found
           </h1>
           <p className="mt-2 text-sm text-foreground-muted">

@@ -27,7 +27,7 @@ export function CompletionChecklistView() {
     <DesignShell active="closeout">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
         <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
+          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
             Completion Checklist
           </h1>
           <p className="max-w-2xl text-sm text-foreground-muted">

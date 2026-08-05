@@ -36,7 +36,7 @@ export function ConceptCommercialView() {
           </p>
           <h1
             className={cn(
-              "mt-2 font-serif text-3xl font-semibold text-foreground sm:text-4xl",
+              "mt-2 font-sans text-3xl font-semibold text-foreground sm:text-4xl",
             )}
           >
             Budget estimate

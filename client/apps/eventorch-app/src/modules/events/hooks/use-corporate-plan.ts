@@ -558,6 +558,35 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
   );
 }
 
+/** Corrects an existing provider service's detail without moving its lifecycle. */
+export function useUpdatePackageEngagementMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly name: string;
+        readonly brief: string;
+        readonly estimatedAmount: number;
+        readonly targetDeliveryDate?: string;
+      },
+    ) =>
+      service.updatePackageEngagement(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
 /** Moves sourcing and provider delivery through its dedicated lifecycle. */
 export function useTransitionPackageEngagementMutation(eventId?: string) {
   return useServiceMutation(

@@ -35,7 +35,7 @@ export default function SettingsPage() {
         <div className="mb-2 text-xs font-medium text-foreground-muted">
           Workspace settings
         </div>
-        <h1 className="mb-1 font-serif text-3xl font-normal tracking-tight text-foreground">
+        <h1 className="mb-1 font-sans text-3xl font-normal tracking-tight text-foreground">
         Settings
         </h1>
         <p className="m-0 max-w-2xl text-sm text-foreground-muted">

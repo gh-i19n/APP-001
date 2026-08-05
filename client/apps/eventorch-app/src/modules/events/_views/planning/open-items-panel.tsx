@@ -2,12 +2,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useMemo, useState } from "react";
 import {
@@ -216,22 +211,17 @@ export function ResolutionEngine({
          * differently from the active queue — falling back to a filter-aware
          * default.
          */
-        <Empty
+        <EmptyState
           className={cn(
             "border border-border-strong bg-surface",
             appearance === "workspace" && "shadow-xs",
           )}
-        >
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icon name="ClipboardList" size={20} />
-            </EmptyMedia>
-            <EmptyDescription>
-              {emptyMessage ??
-                `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+          icon={<Icon name="ClipboardList" size={20} />}
+          description={
+            emptyMessage ??
+            `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`
+          }
+        />
       ) : (
         <ul
           className={cn(

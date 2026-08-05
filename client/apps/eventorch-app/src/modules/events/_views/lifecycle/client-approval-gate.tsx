@@ -3,14 +3,7 @@
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import {
   InlineNotice,
   InlineNoticeDescription,
@@ -393,18 +386,13 @@ export function ClientApprovalGate({
                 decision.
               </InlineNotice>
             ) : canRequest ? (
-              <Empty className={cn("border-0 p-0 text-left md:p-0")}>
-                <EmptyHeader className={cn("items-start text-left")}>
-                  <EmptyMedia variant="icon">
-                    <Icon name="Send" size={20} />
-                  </EmptyMedia>
-                  <EmptyTitle>Ready for the client decision</EmptyTitle>
-                  <EmptyDescription className={cn("text-left")}>
-                    Choose every required approver, review the frozen package,
-                    and confirm exactly who will receive it.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent className={cn("max-w-none items-start")}>
+              <EmptyState
+                align="start"
+                className="border-0 p-0 md:p-0"
+                icon={<Icon name="Send" size={20} />}
+                title="Ready for the client decision"
+                description="Choose every required approver, review the frozen package, and confirm exactly who will receive it."
+                actions={
                   <div className={cn("flex flex-wrap gap-2")}>
                     <ClientApprovalRequestFlow
                       contacts={contactsQuery.data ?? []}
@@ -420,8 +408,8 @@ export function ClientApprovalGate({
                       Preview client package
                     </MainButton>
                   </div>
-                </EmptyContent>
-              </Empty>
+                }
+              />
             ) : !canManageApproval ? (
               <p className={cn("m-0 text-sm text-foreground-muted")}>
                 Client approval requests are managed by Concept governance.

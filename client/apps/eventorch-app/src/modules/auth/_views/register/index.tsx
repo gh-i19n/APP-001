@@ -62,7 +62,7 @@ export function Register() {
           <div className='text-foreground-muted text-xs font-medium mb-2'>
             Organization setup
           </div>
-          <h1 className='font-serif text-2xl font-medium tracking-tight text-foreground m-0'>
+          <h1 className='font-sans text-2xl font-medium tracking-tight text-foreground m-0'>
             Create your organization
           </h1>
           <p className='text-foreground-muted text-sm mt-1.5 m-0'>

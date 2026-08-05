@@ -7,7 +7,7 @@ export default function RootPage() {
         <span className="mb-6 inline-grid h-10 w-10 place-items-center rounded-xl bg-primary font-serif text-xl font-medium italic text-primary-foreground">
           e
         </span>
-        <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground m-0 mb-2">
+        <h1 className="font-sans text-2xl font-medium tracking-tight text-foreground m-0 mb-2">
           Eventorch Portal
         </h1>
         <p className="text-foreground-muted text-sm leading-relaxed m-0 mb-8">

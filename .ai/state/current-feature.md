@@ -1,5 +1,57 @@
 # Current Feature Context
 
+## 2026-08-04 — Coordination Timeline & Dependencies made honest
+
+The page presented a schedule that did not exist. Verified against the real
+Access Bank event (2027-03-18): only 1 of 5 packages had real dates, and those
+were 2026-08-26 → 2026-08-29 — roughly seven months before the event, yet
+flagged PRE_EVENT. The other 4 had `targetStartDate: null`.
+
+`buildPackagePlanningModel` filled those nulls via `provisionalStart()` anchored
+to `now`, then returned items carrying no marker of which dates were invented.
+Every package therefore rendered as an identical, confident August 2026 bar. A
+planner reading the page saw a sequenced plan; nothing was sequenced.
+
+Changes:
+- Placeholder scheduling is now anchored to the event's own start date, not to
+  today. The model takes `eventDate` and reports `provisionalPackageIds` and
+  `implausiblePackageIds` so callers can tell invented dates from real ones.
+- The shared Gantt gained a `provisional` item flag rendered as a dashed,
+  hatched, unfilled bar with a "Not scheduled" label and an explicit tooltip
+  line. Colour alone does not carry the meaning.
+- Dates that sit far outside a sensible window around the event
+  (`SCHEDULE_SANITY_LEAD_DAYS`, 180 days) are flagged rather than silently drawn.
+- New `PlanningStatusBar` leads with the real state (packages, scheduled N of M,
+  dependencies) and one next action, using shared `InlineNotice`.
+- Header toolbar overflowed 158px at 1440px, clipping the Suggestions control
+  off-screen. Graph-shaping controls moved to their own wrapping row.
+- Timeline granularity now derives from the plan span (day/week/month); a
+  multi-month plan previously rendered bars far outside the visible day scale.
+- The event date renders as an explicit Gantt milestone.
+- Added the missing error/retry state, replaced the hand-rolled empty state with
+  shared `Empty` plus a route to create packages, and used `Skeleton` for
+  loading.
+- Inspector was `hidden xl:block`, making compact desktop and mobile silently
+  read-only; it now appears from the `sm` breakpoint.
+
+Verification: app+shared-UI typecheck, lint, and production build pass.
+Frontend tests are 83/85 with the two pre-existing Concept navigation/breadcrumb
+failures unchanged and not weakened. `git diff --check` clean. Chrome verified
+the populated graph, the honest status bar, and the corrected timeline against
+live Access Bank data at 1440px.
+
+Not verified live: the final timeline granularity/milestone pass. The backend
+began returning 500 on every endpoint (including plain event detail on an
+unrelated event) partway through the session, caused by concurrent backend work
+in the same worktree, not by these frontend changes. Re-check once the API is
+healthy.
+
+Known data problem, not fixed here: the one scheduled package's 2026 dates on a
+2027 event look like seed/fixture data rather than planner intent. The UI now
+surfaces it; the underlying record still needs correcting.
+
+# Current Feature Context
+
 ## 2026-08-04 — Big Idea strategy-dossier redesign
 
 - Replaced the hand-built Big Idea generation empty state with the shared

@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -227,44 +228,36 @@ export function MasterPlanView() {
     <DesignShell active="coordination">
       {() => (
         <section className="mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 lg:px-10 lg:pb-16">
-          <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold text-primary">
-                COORDINATION · MASTER PLAN
-              </p>
-              <h1 className="m-0 mt-2 font-serif text-4xl font-normal tracking-tight text-foreground">
-                Turn the approved Concept into owned delivery
-              </h1>
-              <p className="m-0 mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-                Structure every outcome as a delivery package with one owner,
-                clear scope, commercial authority, provider needs, tasks, and
-                approval evidence.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {eventId ? (
-                <MainButton
-                  href={`/events/${eventId}/coordination/timeline`}
-                  icon={<Icon name="Diagram" size={14} />}
-                  isLeftIconVisible
-                  variant="outline"
-                >
-                  Timeline & dependencies
-                </MainButton>
-              ) : null}
-              {activePackages.length ? (
-                <MainButton
-                  icon={<Icon name="Plus" size={14} />}
-                  isDisabled={!canCreatePackage}
-                  isLeftIconVisible
-                  onClick={() => setTemplatesOpen(true)}
-                  variant="primary"
-                >
-                  Add package
-                </MainButton>
-              ) : null}
-            </div>
-          </header>
+          <PageHeader
+            actions={
+              <>
+                {eventId ? (
+                  <MainButton
+                    href={`/events/${eventId}/coordination/timeline`}
+                    icon={<Icon name="Diagram" size={14} />}
+                    isLeftIconVisible
+                    variant="outline"
+                  >
+                    Timeline & dependencies
+                  </MainButton>
+                ) : null}
+                {activePackages.length ? (
+                  <MainButton
+                    icon={<Icon name="Plus" size={14} />}
+                    isDisabled={!canCreatePackage}
+                    isLeftIconVisible
+                    onClick={() => setTemplatesOpen(true)}
+                    variant="primary"
+                  >
+                    Add package
+                  </MainButton>
+                ) : null}
+              </>
+            }
+            description="Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence."
+            eyebrow="Coordination · Master plan"
+            title="Turn the approved Concept into owned delivery"
+          />
 
           {workspaceQuery.isError ? (
             <InlineNotice

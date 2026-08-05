@@ -30,7 +30,7 @@ export function ServiceCoordinationOverview({
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Service coordination
         </p>
-        <h1 className="mt-1 font-serif text-xl font-semibold text-foreground">
+        <h1 className="mt-1 font-sans text-xl font-semibold text-foreground">
           {workspace.serviceName}
         </h1>
         <div className="mt-4 flex flex-wrap gap-4 text-sm text-foreground-muted">

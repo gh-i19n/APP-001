@@ -163,6 +163,14 @@ public final class CoordinationCommercialRequests {
         LocalDate targetDeliveryDate
     ) {}
 
+    /** Corrects the descriptive detail of a provider service already on a package. */
+    public record UpdateEngagement(
+        @NotBlank String name,
+        @NotBlank String brief,
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        LocalDate targetDeliveryDate
+    ) {}
+
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
 

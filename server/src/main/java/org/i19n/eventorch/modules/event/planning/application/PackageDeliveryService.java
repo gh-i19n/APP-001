@@ -88,6 +88,27 @@ public class PackageDeliveryService {
         DeliveryPackage deliveryPackage,
         BigDecimal estimatedAmount
     ) {
+        validateEstimateAgainstPackage(deliveryPackage, estimatedAmount, null);
+    }
+
+    /**
+     * Prevents provider-service estimates from exceeding the package allocation.
+     *
+     * <p>This is the canonical ceiling check for provider estimates — both
+     * creating and re-estimating a service route through here so the two paths
+     * can never diverge on what "over budget" means.
+     *
+     * <p>{@code excludedEngagementId} exists for the update path: when a planner
+     * revises an existing service's estimate, that service's <em>current</em>
+     * amount is already part of the stored total. Counting it alongside the new
+     * amount would double-charge the package and reject edits that actually
+     * lower the spend. Creation passes {@code null} and counts everything.
+     */
+    private void validateEstimateAgainstPackage(
+        DeliveryPackage deliveryPackage,
+        BigDecimal estimatedAmount,
+        UUID excludedEngagementId
+    ) {
         if (estimatedAmount == null || estimatedAmount.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Provider service estimate cannot be negative.");
         }
@@ -97,6 +118,8 @@ public class PackageDeliveryService {
             .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal serviceTotal = commercialPort.findActiveEngagementsByPackageId(
                 deliveryPackage.getId()).stream()
+            .filter(item -> excludedEngagementId == null
+                || !excludedEngagementId.equals(item.getId()))
             .map(item -> item.getEstimatedAmount() == null
                 ? BigDecimal.ZERO : item.getEstimatedAmount())
             .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -139,6 +162,57 @@ public class PackageDeliveryService {
             saved.getId(),
             "SERVICE_ENGAGEMENT_STATUS_CHANGED",
             saved.getName() + " moved to " + targetStatus
+        );
+        return saved;
+    }
+
+    /**
+     * Corrects the descriptive detail of a provider service already on a package.
+     *
+     * <p>This is deliberately separate from {@link #transitionEngagement}: that
+     * method moves the service along its procurement lifecycle, whereas this one
+     * fixes <em>what the service says</em> — a mistyped name, a sharpened brief,
+     * a revised estimate, a moved target date — while leaving the lifecycle
+     * status exactly where it is. Without this, correcting a typo would force a
+     * planner to cancel and recreate, which destroys the procurement trail and
+     * leaves a misleading CANCELLED record behind.
+     *
+     * <p>Editing is refused once the service reaches a terminal state. A closed
+     * or cancelled service is history, and history is not rewritten.
+     */
+    @Transactional
+    public ServiceEngagement updateEngagement(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        UpdateEngagementCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException(
+                "A closed or cancelled provider service can no longer be edited.");
+        }
+        if (command.name() == null || command.name().isBlank()
+            || command.brief() == null || command.brief().isBlank()) {
+            throw new IllegalArgumentException("Engagement name and provider brief are required.");
+        }
+        // Exclude this engagement's stored amount so a re-estimate is not counted twice.
+        validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount(), engagementId);
+        engagement.setName(command.name().trim());
+        engagement.setBrief(command.brief().trim());
+        engagement.setEstimatedAmount(command.estimatedAmount());
+        engagement.setTargetDeliveryDate(command.targetDeliveryDate());
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_UPDATED",
+            "Provider service details updated: " + saved.getName()
         );
         return saved;
     }
@@ -381,6 +455,20 @@ public class PackageDeliveryService {
         BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
+        java.time.LocalDate targetDeliveryDate
+    ) {}
+
+    /**
+     * Input for correcting an existing provider service's descriptive detail.
+     *
+     * <p>Carries no {@code status} or {@code providerId} on purpose — lifecycle
+     * and provider selection move through their own dedicated commands, so an
+     * edit can never silently reassign or advance the engagement.
+     */
+    public record UpdateEngagementCommand(
+        String name,
+        String brief,
+        BigDecimal estimatedAmount,
         java.time.LocalDate targetDeliveryDate
     ) {}
 

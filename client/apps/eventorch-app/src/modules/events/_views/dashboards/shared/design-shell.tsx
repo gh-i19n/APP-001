@@ -3,14 +3,7 @@
 import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@eventorch/ui/components/empty'
+import { EmptyState } from '@eventorch/ui/components/empty-state'
 import {
   SidebarInset,
   SidebarProvider,
@@ -207,30 +200,27 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             <section
               className={cn('flex w-full px-4 py-10 sm:px-6 lg:px-10')}
             >
-              <Empty className={cn('min-h-96 border-0 bg-surface')}>
-                <EmptyHeader>
-                  <EmptyMedia variant='icon'>
-                    <Icon name='LayoutDashboard' size={20} />
-                  </EmptyMedia>
-                  <EmptyTitle>
-                  {isFetching
+              <EmptyState
+                className='min-h-96 border-0 bg-surface'
+                icon={<Icon name='LayoutDashboard' size={20} />}
+                title={
+                  isFetching
                     ? 'Loading event snapshot'
-                    : 'No planning snapshot available'}
-                  </EmptyTitle>
-                  <EmptyDescription>
-                  {isFetching
+                    : 'No planning snapshot available'
+                }
+                description={
+                  isFetching
                     ? 'Fetching the server planning snapshot for this event.'
                     : isError
                       ? 'The planning snapshot for this event is unavailable.'
-                      : 'Open an event with a generated planning snapshot to view this workspace.'}
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
+                      : 'Open an event with a generated planning snapshot to view this workspace.'
+                }
+                actions={
                   <MainButton href='/events' size='sm'>
                     Open events
                   </MainButton>
-                </EmptyContent>
-              </Empty>
+                }
+              />
             </section>
           )}
         </div>

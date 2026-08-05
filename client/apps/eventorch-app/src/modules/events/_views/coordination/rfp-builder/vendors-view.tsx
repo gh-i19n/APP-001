@@ -4,13 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { MainButton } from "@eventorch/ui/lib/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
@@ -109,7 +103,7 @@ export function VendorsView() {
     <DesignShell active="coordination">
       <section className="flex w-full flex-col">
         <div className="border-b border-border px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-          <h1 className="font-serif text-xl font-semibold text-foreground">
+          <h1 className="font-sans text-xl font-semibold text-foreground">
             Vendor sourcing
           </h1>
           <p className="mt-1 text-sm text-foreground-muted">
@@ -170,17 +164,11 @@ export function VendorsView() {
 
           <main className="min-w-0 overflow-y-auto px-4 py-5 sm:px-6 lg:col-span-3">
             {!selectedNeed ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Icon name="FileText" size={20} />
-                  </EmptyMedia>
-                  <EmptyTitle>No service selected</EmptyTitle>
-                  <EmptyDescription>
-                    Choose a package service need to prepare its RFP.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
+              <EmptyState
+                icon={<Icon name="FileText" size={20} />}
+                title="No service selected"
+                description="Choose a package service need to prepare its RFP."
+              />
             ) : !selectedRfp ? (
               <div className="max-w-2xl">
                 <p className="text-xs font-medium text-primary">

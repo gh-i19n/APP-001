@@ -1,11 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
@@ -76,7 +72,7 @@ export function ServiceVendorDeliveryPanel({
               </p>
             </div>
           ) : (
-            <EmptyState copy="No vendor assignment has been recorded yet." />
+            <PanelEmptyState copy="No vendor assignment has been recorded yet." />
           )}
         </article>
 
@@ -105,7 +101,7 @@ export function ServiceVendorDeliveryPanel({
               </p>
             </div>
           ) : (
-            <EmptyState copy="No vendor invitation has been sent yet." />
+            <PanelEmptyState copy="No vendor invitation has been sent yet." />
           )}
         </article>
 
@@ -141,7 +137,7 @@ export function ServiceVendorDeliveryPanel({
               ))}
             </div>
           ) : (
-            <EmptyState copy="No vendor quotes have been recorded yet." />
+            <PanelEmptyState copy="No vendor quotes have been recorded yet." />
           )}
         </article>
 
@@ -155,20 +151,14 @@ export function ServiceVendorDeliveryPanel({
  * Compact empty state for the three sub-sections of this panel (assignment,
  * invitation, quotes).
  *
- * It composes the shared Empty primitive so the wording and muted styling stay
+ * It composes the shared `EmptyState` so the wording and muted styling stay
  * consistent with every other empty state in the app, but deliberately drops
  * the icon badge and large padding: these are small stacked cards inside one
- * dense panel, and three full-height Empty blocks would overwhelm it. This is
- * the primitive's compact configuration, not a competing implementation.
+ * dense panel, and three full-height empty blocks would overwhelm it. This is
+ * the shared component's compact configuration, not a competing implementation.
  */
-function EmptyState({ copy }: { readonly copy: string }) {
-  return (
-    <Empty className="mt-3 p-0 md:p-0">
-      <EmptyHeader className="gap-0">
-        <EmptyDescription className="text-xs">{copy}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
+function PanelEmptyState({ copy }: { readonly copy: string }) {
+  return <EmptyState className="mt-3 p-0 md:p-0" description={copy} />;
 }
 
 function formatLabel(value: string): string {

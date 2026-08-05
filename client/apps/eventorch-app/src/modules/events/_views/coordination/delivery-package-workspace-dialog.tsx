@@ -4,7 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Tabs,
   TabsContent,
@@ -52,6 +52,7 @@ import {
 } from "./planner-language";
 import { CancelProviderServiceDialog } from "./cancel-provider-service-dialog";
 import { EditPackageBudgetDialog } from "./edit-package-budget-dialog";
+import { EditProviderServiceDialog } from "./edit-provider-service-dialog";
 import { RemoveDeliveryPackageDialog } from "./remove-delivery-package-dialog";
 
 interface DeliveryPackageWorkspaceDialogProps {
@@ -169,6 +170,7 @@ export function DeliveryPackageWorkspaceDialog({
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null);
   const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null);
   const [serviceToCancel, setServiceToCancel] = useState<string | null>(null);
+  const [serviceToEdit, setServiceToEdit] = useState<string | null>(null);
   const [removalOpen, setRemovalOpen] = useState(false);
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? "",
@@ -316,14 +318,15 @@ export function DeliveryPackageWorkspaceDialog({
                 {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
               </Badge>
               {canRemovePackage ? (
-                <Button
+                <MainButton
                   size="sm"
                   variant="destructiveOutline"
+                  icon={<Icon name="Trash2" size={13} />}
+                  isLeftIconVisible
                   onClick={() => setRemovalOpen(true)}
                 >
-                  <Icon name="Trash2" size={13} />
                   {canPermanentlyDelete ? "Delete draft" : "Cancel package"}
-                </Button>
+                </MainButton>
               ) : null}
             </div>
           </div>
@@ -471,9 +474,9 @@ export function DeliveryPackageWorkspaceDialog({
                     value={targetEndDate}
                   />
                 </div>
-                <Button
+                <MainButton
                   className="h-8"
-                  disabled={
+                  isDisabled={
                     !canManagePackage ||
                     !hasUnsavedTargetDates ||
                     schedule.isPending ||
@@ -496,7 +499,7 @@ export function DeliveryPackageWorkspaceDialog({
                     : hasUnsavedTargetDates
                       ? "Save target dates"
                       : "Dates saved"}
-                </Button>
+                </MainButton>
               </div>
 
               <section className="pt-4">
@@ -545,8 +548,8 @@ export function DeliveryPackageWorkspaceDialog({
                 </p>
                 {canEnterReadyStage ? (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <Button
-                      disabled={
+                    <MainButton
+                      isDisabled={
                         !canGovernPackageLifecycle ||
                         !readyForDelivery ||
                         transition.isPending
@@ -573,7 +576,7 @@ export function DeliveryPackageWorkspaceDialog({
                       {transition.isPending
                         ? "Marking package ready…"
                         : "Mark package ready"}
-                    </Button>
+                    </MainButton>
                   </div>
                 ) : (
                   <p className="mt-4 text-xs text-foreground-muted">
@@ -604,22 +607,24 @@ export function DeliveryPackageWorkspaceDialog({
                   </div>
                   {canManageCommercials ? (
                     <div className="flex flex-wrap gap-2">
-                      <Button
+                      <MainButton
                         size="sm"
                         variant="outline"
+                        icon={<Icon name="Plus" size={12} />}
+                        isLeftIconVisible
                         onClick={() => setRecordKind("allocation")}
                       >
-                        <Icon name="Plus" size={12} />
                         Set aside budget
-                      </Button>
-                      <Button
+                      </MainButton>
+                      <MainButton
                         size="sm"
                         variant="outline"
+                        icon={<Icon name="Plus" size={12} />}
+                        isLeftIconVisible
                         onClick={() => setRecordKind("ledger")}
                       >
-                        <Icon name="Plus" size={12} />
                         Update cost estimate
-                      </Button>
+                      </MainButton>
                     </div>
                   ) : null}
                 </div>
@@ -662,15 +667,15 @@ export function DeliveryPackageWorkspaceDialog({
                           {item.amount.toLocaleString()}
                         </span>
                         {canManageCommercials ? (
-                          <Button
+                          <MainButton
                             aria-label={`Edit ${item.label} budget`}
                             size="icon"
                             title={`Edit ${item.label} budget`}
                             variant="ghost"
+                            icon={<Icon name="Pencil" size={14} />}
+                            isIconOnly
                             onClick={() => setBudgetToEdit(item.id)}
-                          >
-                            <Icon name="Pencil" size={14} />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </div>
@@ -694,15 +699,16 @@ export function DeliveryPackageWorkspaceDialog({
                       a vendor from the Vendors page.
                     </p>
                   </div>
-                  <Button
+                  <MainButton
                     size="sm"
                     variant="outline"
-                    disabled={!canManageDelivery}
+                    icon={<Icon name="Plus" size={12} />}
+                    isLeftIconVisible
+                    isDisabled={!canManageDelivery}
                     onClick={() => setRecordKind("engagement")}
                   >
-                    <Icon name="Plus" size={12} />
                     Add required service
-                  </Button>
+                  </MainButton>
                 </div>
                 <div className="mt-3 space-y-2">
                   {deliveryPackage.serviceEngagements.map((item) => (
@@ -724,17 +730,35 @@ export function DeliveryPackageWorkspaceDialog({
                       <p className="mt-2 text-xs text-foreground-muted">
                         Estimated service cost: {item.estimatedAmount?.toLocaleString() ?? "Not estimated"}
                       </p>
+                      {/*
+                        Editing and cancelling are both refused once a service
+                        reaches a terminal state — closed and cancelled records
+                        are procurement history, which is never rewritten.
+                      */}
                       {item.lifecycleStatus !== "CLOSED" &&
-                      item.lifecycleStatus !== "CANCELLED" &&
-                      canCancelProviderService ? (
-                        <Button
-                          className="mt-2"
-                          size="sm"
-                          variant="destructiveOutline"
-                          onClick={() => setServiceToCancel(item.id)}
-                        >
-                          Cancel service
-                        </Button>
+                      item.lifecycleStatus !== "CANCELLED" ? (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {canManageDelivery ? (
+                            <MainButton
+                              size="sm"
+                              variant="outline"
+                              icon={<Icon name="Pencil" size={12} />}
+                              isLeftIconVisible
+                              onClick={() => setServiceToEdit(item.id)}
+                            >
+                              Edit service
+                            </MainButton>
+                          ) : null}
+                          {canCancelProviderService ? (
+                            <MainButton
+                              size="sm"
+                              variant="destructiveOutline"
+                              onClick={() => setServiceToCancel(item.id)}
+                            >
+                              Cancel service
+                            </MainButton>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
                   ))}
@@ -750,15 +774,16 @@ export function DeliveryPackageWorkspaceDialog({
                 <section>
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold text-foreground">Tasks</h3>
-                    <Button
+                    <MainButton
                       size="sm"
                       variant="outline"
-                      disabled={!canManageDelivery}
+                      icon={<Icon name="Plus" size={12} />}
+                      isLeftIconVisible
+                      isDisabled={!canManageDelivery}
                       onClick={() => setRecordKind("task")}
                     >
-                      <Icon name="Plus" size={12} />
                       Add task
-                    </Button>
+                    </MainButton>
                   </div>
                   <div className="mt-3 space-y-2">
                     {deliveryPackage.tasks.map((task) => (
@@ -785,15 +810,16 @@ export function DeliveryPackageWorkspaceDialog({
                     <h3 className="text-sm font-semibold text-foreground">
                       Expected deliverables
                     </h3>
-                    <Button
+                    <MainButton
                       size="sm"
                       variant="outline"
-                      disabled={!canManageDelivery}
+                      icon={<Icon name="Plus" size={12} />}
+                      isLeftIconVisible
+                      isDisabled={!canManageDelivery}
                       onClick={() => setRecordKind("deliverable")}
                     >
-                      <Icon name="Plus" size={12} />
                       Add deliverable
-                    </Button>
+                    </MainButton>
                   </div>
                   <div className="mt-3 space-y-2">
                     {deliveryPackage.deliverables.map((deliverable) => (
@@ -817,9 +843,9 @@ export function DeliveryPackageWorkspaceDialog({
                         </p>
                         {deliverable.status !== "ACCEPTED" &&
                         canAcceptOutputs ? (
-                          <Button
+                          <MainButton
                             className="mt-2"
-                            disabled={acceptDeliverable.isPending}
+                            isDisabled={acceptDeliverable.isPending}
                             size="sm"
                             variant="ghost"
                             onClick={() =>
@@ -830,7 +856,7 @@ export function DeliveryPackageWorkspaceDialog({
                             }
                           >
                             Accept output
-                          </Button>
+                          </MainButton>
                         ) : null}
                       </div>
                     ))}
@@ -858,6 +884,7 @@ export function DeliveryPackageWorkspaceDialog({
         packageScope={deliveryPackage.scope}
         allocations={deliveryPackage.allocations}
         teamMembers={teamMembers}
+        onChangeKind={setRecordKind}
         onOpenChange={(next) => {
           if (!next) setRecordKind(null);
         }}
@@ -873,6 +900,20 @@ export function DeliveryPackageWorkspaceDialog({
           packageId={deliveryPackage.id}
           onOpenChange={(next) => {
             if (!next) setBudgetToEdit(null);
+          }}
+        />
+      ) : null}
+      {canManageDelivery ? (
+        <EditProviderServiceDialog
+          engagement={
+            deliveryPackage.serviceEngagements.find(
+              (item) => item.id === serviceToEdit,
+            ) ?? null
+          }
+          eventId={eventId}
+          packageId={deliveryPackage.id}
+          onOpenChange={(next) => {
+            if (!next) setServiceToEdit(null);
           }}
         />
       ) : null}

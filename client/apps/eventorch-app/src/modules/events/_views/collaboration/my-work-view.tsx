@@ -1,13 +1,7 @@
 "use client";
 
 import { CommentThread } from "@eventorch/ui/lib/comment-thread";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -158,7 +152,7 @@ export function MyWorkView() {
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">
               Personal workspace
             </p>
-            <h1 className="mt-1 font-serif text-2xl font-semibold text-foreground">
+            <h1 className="mt-1 font-sans text-2xl font-semibold text-foreground">
               My Work
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
@@ -247,17 +241,12 @@ export function MyWorkView() {
             the collaboration service is available.
           </div>
         ) : !myWork.data?.length ? (
-          <Empty className="border border-border bg-surface">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Icon name="Check" size={20} />
-              </EmptyMedia>
-              <EmptyTitle>You are clear for now</EmptyTitle>
-              <EmptyDescription>
-                New clarification assignments will appear here.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            className="border border-border bg-surface"
+            icon={<Icon name="Check" size={20} />}
+            title="You are clear for now"
+            description="New clarification assignments will appear here."
+          />
         ) : (
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
             <aside className="space-y-2" aria-label="Assigned work">

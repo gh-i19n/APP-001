@@ -3,14 +3,7 @@
 import { feedback } from "@/lib/tools/feedback";
 import { useSession } from "@/lib/session";
 import { useState } from "react";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -276,18 +269,12 @@ export function ClarificationQuestionsPanel({
   /* A failed queue remains recoverable in place and never resembles emptiness. */
   if (issuesQuery.isError) {
     return (
-      <Empty className={cn("min-h-72 bg-surface shadow-xs")}>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Icon name="AlertCircle" size={20} />
-          </EmptyMedia>
-          <EmptyTitle>Clarification questions are unavailable</EmptyTitle>
-          <EmptyDescription>
-            The existing decision record is safe. Reconnect and try loading the
-            queue again.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
+      <EmptyState
+        className="min-h-72 bg-surface shadow-xs"
+        icon={<Icon name="AlertCircle" size={20} />}
+        title="Clarification questions are unavailable"
+        description="The existing decision record is safe. Reconnect and try loading the queue again."
+        actions={
           <MainButton
             onClick={() => void issuesQuery.refetch()}
             size="sm"
@@ -295,8 +282,8 @@ export function ClarificationQuestionsPanel({
           >
             Try again
           </MainButton>
-        </EmptyContent>
-      </Empty>
+        }
+      />
     );
   }
 

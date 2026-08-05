@@ -108,7 +108,7 @@ export function ConceptWorkflowView() {
             <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
               Concept · Stage 1
             </p>
-            <h1 className={cn("mt-3 max-w-2xl font-serif text-4xl font-semibold leading-tight text-foreground sm:text-5xl")}>
+            <h1 className={cn("mt-3 max-w-2xl font-sans text-4xl font-semibold leading-tight text-foreground sm:text-5xl")}>
               Event Concept Overview
             </h1>
             <p className={cn("mt-4 max-w-2xl text-base leading-relaxed text-foreground-muted")}>

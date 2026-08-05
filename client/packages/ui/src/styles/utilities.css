@@ -363,6 +363,29 @@ select {
     background: var(--primary);
 }
 
+/*
+ * Placeholder bar for work that has never been scheduled. Deliberately not a
+ * solid fill: a hatched outline reads as "proposed position" and can never be
+ * mistaken for a date the team actually committed to.
+ */
+.eo-dhtmlx-gantt .eo-dhtmlx-task-provisional {
+    border-style: dashed;
+    border-color: var(--foreground-muted);
+    background-color: transparent;
+    background-image: repeating-linear-gradient(
+        135deg,
+        var(--border) 0,
+        var(--border) 1px,
+        transparent 1px,
+        transparent 6px
+    );
+}
+
+.eo-dhtmlx-gantt .eo-dhtmlx-task-provisional .eo-dhtmlx-task-title,
+.eo-dhtmlx-gantt .eo-dhtmlx-task-provisional .eo-dhtmlx-task-range {
+    color: var(--foreground-muted);
+}
+
 .eo-dhtmlx-gantt .eo-dhtmlx-task-selected {
     border-color: var(--foreground);
     box-shadow: 0 0 0 1px var(--foreground), var(--shadow-xs);

@@ -6,7 +6,7 @@ export default function LoginPage() {
           <div className="text-foreground-muted text-xs font-medium mb-2">
             Client portal
           </div>
-          <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground m-0">
+          <h1 className="font-sans text-2xl font-medium tracking-tight text-foreground m-0">
             Sign in to your portal
           </h1>
           <p className="text-foreground-muted text-sm mt-1.5 m-0">

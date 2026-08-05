@@ -143,7 +143,7 @@ export function BriefView() {
                   <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
                     Concept · Brief
                   </p>
-                  <h1 className={cn("mt-3 font-serif text-4xl font-semibold tracking-tight text-foreground sm:text-5xl")}>
+                  <h1 className={cn("mt-3 font-sans text-4xl font-semibold tracking-tight text-foreground sm:text-5xl")}>
                     Event Brief
                   </h1>
                   <p className={cn("mt-4 max-w-2xl text-base leading-relaxed text-foreground-muted")}>

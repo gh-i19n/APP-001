@@ -24,7 +24,7 @@ export function EventTeamAndClientsView() {
             <div className="mb-2 text-xs font-medium text-foreground-muted">
               People
             </div>
-            <h1 className="m-0 mb-1.5 font-serif text-3xl font-normal tracking-tight text-foreground">
+            <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
               Team &amp; Clients
             </h1>
             <p className="m-0 max-w-2xl text-sm text-foreground-muted">

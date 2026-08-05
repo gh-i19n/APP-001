@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatDateRange } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
@@ -47,17 +41,12 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
 
   if (upcoming.length === 0) {
     return (
-      <Empty className="min-h-48 bg-surface p-6 shadow-xs">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Icon name="Calendar" />
-          </EmptyMedia>
-          <EmptyTitle>No upcoming dates</EmptyTitle>
-          <EmptyDescription>
-            Dated active events will appear here.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        className="bg-surface p-6 shadow-xs"
+        icon={<Icon name="Calendar" />}
+        title="No upcoming dates"
+        description="Dated active events will appear here."
+      />
     );
   }
 
@@ -93,7 +82,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+              <div className="truncate text-sm font-medium text-primary transition-colors group-hover:text-primary">
                 {name}
               </div>
               <div className="mt-1 text-xs text-foreground-muted">

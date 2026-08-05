@@ -45,6 +45,22 @@ public class PackageDeliveryController {
                 deliveryService.createEngagement(eventId, packageId, command))));
     }
 
+    /** Corrects provider-service detail without touching its lifecycle status. */
+    @PatchMapping("/service-engagements/{engagementId}")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> updateEngagement(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdateEngagement request
+    ) {
+        var command = new PackageDeliveryService.UpdateEngagementCommand(
+            request.name(), request.brief(), request.estimatedAmount(), request.targetDeliveryDate());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
+    }
+
     /** Advances one provider relationship without changing package lifecycle. */
     @PatchMapping("/service-engagements/{engagementId}/status")
     @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")

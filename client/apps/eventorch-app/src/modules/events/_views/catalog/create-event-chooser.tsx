@@ -61,7 +61,7 @@ export function CreateEventChooserView({
       ) : null}
 
       <div>
-        <h1 className="font-serif text-3xl font-semibold text-foreground">
+        <h1 className="font-sans text-3xl font-semibold text-foreground">
           {heading}
         </h1>
         <p className="mt-1 text-sm text-foreground-muted">

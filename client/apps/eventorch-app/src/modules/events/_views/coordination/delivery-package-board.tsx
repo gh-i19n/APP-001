@@ -1,14 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -124,18 +117,12 @@ export function DeliveryPackageBoard({
 
   if (packages.length === 0 && !archived) {
     return (
-      <Empty className="mt-5 min-h-72 bg-surface shadow-xs">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Icon name="Briefcase" size={20} />
-          </EmptyMedia>
-          <EmptyTitle>Build the first delivery package</EmptyTitle>
-          <EmptyDescription>
-            Start with one approved outcome. Give it an owner, a commercial
-            allowance, provider needs, and the evidence required for approval.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
+      <EmptyState
+        className="mt-5 min-h-72 bg-surface shadow-xs"
+        icon={<Icon name="Briefcase" size={20} />}
+        title="Build the first delivery package"
+        description="Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
+        actions={
           <MainButton
             isDisabled={!canCreate}
             onClick={onCreate}
@@ -143,8 +130,8 @@ export function DeliveryPackageBoard({
           >
             Choose a starting point
           </MainButton>
-        </EmptyContent>
-      </Empty>
+        }
+      />
     );
   }
 

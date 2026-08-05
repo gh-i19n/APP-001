@@ -18,13 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Input } from "@eventorch/ui/components/input";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
 import type {
@@ -428,17 +422,12 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           ) : null}
 
           {members.length === 0 && availableOrgMembers.length === 0 ? (
-            <Empty className="bg-surface border border-border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="Users" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>No team members added yet</EmptyTitle>
-                <EmptyDescription>
-                  Add members to assign workstream leads and service owners.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="bg-surface border border-border"
+              icon={<Icon name="Users" size={20} />}
+              title="No team members added yet"
+              description="Add members to assign workstream leads and service owners."
+            />
           ) : null}
 
           {members.length > 0 ? (

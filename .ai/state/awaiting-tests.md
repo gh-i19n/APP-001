@@ -8,6 +8,51 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+### EmptyState wrapper renders and omits parts correctly
+- **Where:** `client/packages/ui/src/components/empty-state.tsx`; piloted on
+  `event-list.tsx`.
+- **Behavior to cover:** given all props, it renders the icon chip
+  (`data-slot="empty-icon"`), title, description, and an action inside
+  `data-slot="empty-content"`, in that order; omitting `icon`/`title`/
+  `description`/`actions` each drops exactly that slot without emptying the
+  others; `className` reaches the root `Empty`. `align="start"` left-aligns the
+  root/header/content (and relaxes the content max-width) while `align="center"`
+  (default) keeps the centred layout — now relied on by every empty state in the
+  app after the compound→EmptyState migration.
+- **Why it matters:** this wrapper is now the required API for every "nothing
+  here" state (CLAUDE.md Component Architecture rules 5–6). A regression that
+  rendered an omitted slot, or dropped a passed one, would silently break empty
+  states across the app as call sites migrate onto it.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell` (typography/EmptyState pilot).
+
+### PageHeader serif `display` title mode
+- **Where:** `client/packages/ui/src/components/page-header.tsx`; piloted on
+  `event-list.tsx`.
+- **Behavior to cover:** with `display`, the `h1` carries `font-serif`
+  (Fraunces) and `leading-tight`; without it, the `h1` carries `font-sans` (the
+  existing default the two current call sites rely on). The eyebrow, description,
+  and action-cluster layout are unchanged by the flag.
+- **Why it matters:** `display` selects the app's title typeface. A regression
+  that flipped the default, or dropped `font-sans` on the non-display path,
+  would silently restyle every existing `PageHeader` (Master Plan, Budget) — the
+  serif is meant to be reserved for marquee surfaces only.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell` (typography pilot).
+
+### PanelHeader icon-medallion header wrapper
+- **Where:** `client/packages/ui/src/components/panel-header.tsx`; consumed on
+  `event-overview-page-body.tsx` (Event essentials + People responsible panels).
+- **Behavior to cover:** given `icon`/`eyebrow`/`title`, it renders the icon
+  inside the standard tinted medallion, the eyebrow, and the title as an `h2`,
+  in that order; `titleId` reaches the `h2` (so a `section` can be
+  `aria-labelledby` it) and is absent when not passed; `className` reaches the
+  root row and merges (not replaces) the base classes via `cn()`.
+- **Why it matters:** this is now the required single-component API for the
+  panel header pattern (CLAUDE.md Component Architecture rules 4–5). A
+  regression that dropped `titleId`, changed the heading level, or stopped
+  merging `className` would silently break panel headers and their
+  `aria-labelledby` links across every call site as they migrate onto it.
+- **Added:** 2026-08-05, during `refactor/modern-dashboard-shell` (overview alignment).
+
 ### Big Idea strategy-dossier hierarchy
 - **Where:** `big-idea-view.tsx`, `big-idea-section.tsx`, and
   `objectives-editor.tsx`.
@@ -1502,3 +1547,128 @@ once the owner decides it's not worth covering.
   should truncate or wrap within their own controls rather than collide.
 - These are net-new responsive expectations. Per repository policy, they remain
   unwritten until the owner reviews this list.
+
+### Provider service edit path
+
+- `PackageDeliveryService.updateEngagement`: verify a planner can correct name,
+  brief, estimate, and target delivery date on an existing service without its
+  `lifecycleStatus`, `providerId`, or `selectedProposalId` changing, and that a
+  `SERVICE_ENGAGEMENT_UPDATED` audit entry is recorded.
+- `PackageDeliveryService.updateEngagement`: verify editing is refused with
+  `IllegalStateException` once the engagement is `CLOSED` or `CANCELLED` —
+  terminal procurement history must not be rewritable.
+- `PackageDeliveryService.validateEstimateAgainstPackage`: verify the update
+  path excludes the edited engagement's own stored amount from the package
+  ceiling sum. This is the regression that matters most: without the exclusion
+  the service double-counts itself, so re-saving an unchanged estimate — or
+  even lowering it — is wrongly rejected as over budget.
+- `PackageDeliveryController`: verify `PATCH .../service-engagements/{id}`
+  enforces `MANAGE_ASSIGNED_DELIVERY` and does not collide with the existing
+  `PATCH .../service-engagements/{id}/status` route.
+- `edit-provider-service-dialog.tsx`: verify the dialog reloads the selected
+  service's current values each time it opens, blocks submission on blank name
+  or brief and on a negative estimate, and keeps the planner on the form with a
+  toast when the mutation fails.
+- `delivery-package-workspace-dialog.tsx`: verify the Edit service action is
+  hidden for terminal (closed/cancelled) services and hidden without
+  `MANAGE_ASSIGNED_DELIVERY` permission.
+- These are net-new expectations. Per repository policy, they remain unwritten
+  until the owner reviews this list.
+
+### Provisional vs real package dates are never conflated
+- **Where:** `package-planning-model.ts` (`buildPackagePlanningModel`) and
+  `client/packages/ui/src/lib/gantt/gantt.tsx` (`dateRangeLabel`, `task_class`).
+- **Behavior to cover:** a package with no `targetStartDate` appears in
+  `provisionalPackageIds`, receives `provisional: true`, renders the
+  "Not scheduled" label instead of a date range, and carries the
+  `eo-dhtmlx-task-provisional` class; a package with real dates does none of
+  these. Placeholder starts are measured from the supplied `eventDate`, not
+  from `now` — pass an event date months away and assert the placeholder lands
+  near the event rather than near the current date. With no event date supplied,
+  the model falls back to the earliest real start and then to `now` without
+  throwing.
+- **Why it matters:** this is the exact defect found on the live Access Bank
+  event — 4 of 5 packages had no dates, yet the timeline drew all five as
+  confident bars in the current month for an event 7 months away. The failure is
+  silent and reads as a complete schedule, which is worse than an empty state.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Implausible package dates are surfaced, not silently drawn
+- **Where:** `package-planning-model.ts` (`isImplausibleSchedule`) and
+  `planning-status-bar.tsx`.
+- **Behavior to cover:** a package starting more than
+  `SCHEDULE_SANITY_LEAD_DAYS` before the event lands in
+  `implausiblePackageIds` and the status bar renders its warning notice;
+  a package inside the window does not. No event date means no flag (the check
+  cannot be evaluated) rather than flagging everything.
+- **Why it matters:** the live event carries a PRE_EVENT package dated ~7 months
+  early, which is almost certainly bad seed data. Without the flag the timeline
+  presents it as a deliberate plan.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Planning status bar states the plan honestly and gives one next action
+- **Where:** `planning-status-bar.tsx`.
+- **Behavior to cover:** all packages unscheduled yields the "No package has
+  agreed dates yet" guidance; a partial count yields "N of M"; fully scheduled
+  with zero dependencies yields the link-the-packages guidance; scheduled with
+  dependencies yields the mapped-dependencies summary including critical count.
+  Guidance priority is dates first, then dependencies.
+- **Why it matters:** this is the page's decision surface. If its ordering
+  regresses, the planner is pointed at sequencing before the dates that
+  sequencing depends on.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Timeline granularity scales with the plan span
+- **Where:** `package-planning-workspace.tsx` (`timelineGranularity`).
+- **Behavior to cover:** a span over 240 days resolves to `month`, over 60 days
+  to `week`, otherwise `day`.
+- **Why it matters:** anchoring placeholders to a distant event date widened the
+  range to months. At the previously hardcoded `day` scale the bars rendered far
+  outside the visible window and the planner saw empty rows with no explanation.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Timeline workspace covers loading, error, and missing-prerequisite states
+- **Where:** `package-planning-workspace.tsx`.
+- **Behavior to cover:** the loading state renders skeletons; a failed workspace
+  query renders the error state with a working retry that refetches; an event
+  with no packages renders the shared `Empty` with a route to the package board;
+  the inspector is reachable at `sm` and above.
+- **Why it matters:** the error state did not exist before — a failed load left
+  the planner on a blank canvas. It proved its value immediately by catching a
+  real backend 500 during verification.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### Big Idea columns are planner-resizable and persist the split
+- **Where:** `big-idea-view.tsx` (`ResizablePanelGroup`).
+- **Behavior to cover:** the proposition and objectives render as two panels
+  separated by a drag handle; the handle is keyboard-operable; panels honour
+  their `minSize` floors (35 / 22) so neither column can be collapsed to
+  nothing; the chosen split is written under `autoSaveId`
+  `concept-big-idea-split` and restored on remount; when the plan has no
+  `planId` the objectives panel and its handle are absent and the proposition
+  occupies the full width. Critically: expanding a Strategic Foundation
+  accordion in the left panel must NOT change the rendered height of the
+  objectives card — the left column grows freely down the page while the card
+  keeps its own content height and sticks in place. The card must have no
+  internal scrollbar.
+- **Why it matters:** the previous fixed 8/4 grid forced one reading balance on
+  every planner. The sticky behavior is unusually fragile here and is the real
+  regression risk: react-resizable-panels sets `height: 100%` and
+  `overflow: hidden` inline on the group and `overflow: hidden` on each panel,
+  which no Tailwind class can override — they are cleared via the `style` prop.
+  Any change dropping those overrides, switching the group back to
+  `items-start`, or removing `self-start` from the card breaks sticky silently
+  (it renders fine, it just never sticks) or makes the card stretch again.
+  `top-18` is also coupled to the shell's `h-14` sticky header.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.
+
+### H1 headings render in the sans typeface
+- **Where:** `page-header.tsx` and the standalone `h1`s across the three apps.
+- **Behavior to cover:** `PageHeader` renders its title as an `h1` carrying
+  `font-sans`, and a caller-supplied `className` can still override it via
+  `cn()`; the serif family remains on the italic wordmark elements, which are
+  not headings.
+- **Why it matters:** the sans/serif split was applied across ~45 call sites by
+  a scripted sweep. A regression would most likely reappear one file at a time,
+  and the wordmark is the one place where `font-serif` is still correct.
+- **Added:** 2026-08-04, during `refactor/modern-dashboard-shell`.

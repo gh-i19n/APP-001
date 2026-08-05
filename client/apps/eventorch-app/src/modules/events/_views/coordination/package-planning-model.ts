@@ -20,6 +20,18 @@ export interface PackagePlanningModel {
   readonly range: GanttRange;
   readonly lanes: readonly GanttLane[];
   readonly items: readonly GanttItem[];
+  /**
+   * Packages the planner has never actually scheduled. Their timeline bars are
+   * placeholders derived from the event date, so the page must never present
+   * them as agreed dates — this set is what lets the UI say so out loud.
+   */
+  readonly provisionalPackageIds: ReadonlySet<string>;
+  /**
+   * Packages whose real dates fall outside a sensible window around the event
+   * (see {@link SCHEDULE_SANITY_LEAD_DAYS}). Usually a data-entry or seeding
+   * mistake, so it is surfaced for the planner rather than silently drawn.
+   */
+  readonly implausiblePackageIds: ReadonlySet<string>;
 }
 
 export interface PackageDependencySuggestion {
@@ -129,7 +141,17 @@ function durationDays(deliveryPackage: DeliveryPackage): number {
   return Math.max(1, Math.ceil((end.getTime() - start.getTime()) / DAY_MS) + 1);
 }
 
-/** Gives unscheduled packages a stable provisional date based on their event phase. */
+/**
+ * Gives unscheduled packages a placeholder position relative to the event
+ * date, so an unplanned package still appears in roughly the phase it belongs
+ * to rather than vanishing from the timeline.
+ *
+ * The anchor is deliberately the event date and never "today": a package for a
+ * March 2027 event must not be drawn against the month the planner happens to
+ * be looking at the page. These dates are placeholders only — every caller
+ * marks them through `provisionalPackageIds` so they are never mistaken for a
+ * commitment.
+ */
 function provisionalStart(
   deliveryPackage: DeliveryPackage,
   anchor: Date,
@@ -142,6 +164,31 @@ function provisionalStart(
         ? 2
         : 0;
   return new Date(anchor.getTime() + (phaseOffset + index * 2) * DAY_MS);
+}
+
+/**
+ * How far before the event a pre-event package may legitimately start. Work
+ * scheduled further out than this is almost always wrong data (a stale seed or
+ * a mistyped year) rather than genuine long-lead planning, so the page flags it
+ * instead of drawing it as an ordinary bar.
+ */
+const SCHEDULE_SANITY_LEAD_DAYS = 180;
+
+/**
+ * Reports whether a package's real dates sit plausibly around the event date.
+ * Used to surface data problems (for example a 2026 date on a 2027 event)
+ * rather than to silently correct them — the planner owns the fix.
+ */
+function isImplausibleSchedule(
+  start: Date | null,
+  end: Date | null,
+  eventDate: Date | null,
+): boolean {
+  if (!eventDate || !start) return false;
+  const leadDays = (eventDate.getTime() - start.getTime()) / DAY_MS;
+  // Starting long before the event, or finishing after it for pre-event work.
+  if (leadDays > SCHEDULE_SANITY_LEAD_DAYS) return true;
+  return (end ?? start).getTime() > eventDate.getTime() + 90 * DAY_MS;
 }
 
 /** Normalises package text into one lowercase planning signal string. */
@@ -267,6 +314,12 @@ export function buildPackagePlanningModel(
   packages: readonly DeliveryPackage[],
   dependencies: readonly PackageDependency[],
   now: Date,
+  /**
+   * The event's own start date. Placeholder scheduling is measured backwards
+   * from here, so the timeline stays anchored to the event the planner is
+   * working on instead of the current month.
+   */
+  eventDate?: string | null,
 ): PackagePlanningModel {
   const packageById = new Map(packages.map((item) => [item.id, item] as const));
   const activeEdges = dependencies.filter(
@@ -332,17 +385,30 @@ export function buildPackagePlanningModel(
     criticalPackageIds.clear();
   }
 
+  // Placeholder dates hang off the event date when we know it. Falling back to
+  // the earliest real package start (and only then to `now`) keeps the timeline
+  // usable for events whose date has not been captured yet.
+  const parsedEventDate = parseDate(eventDate ?? null);
   const datedStarts = packages
     .map((item) => parseDate(item.targetStartDate))
     .filter((date): date is Date => date !== null);
   const anchor =
-    datedStarts.sort((a, b) => a.getTime() - b.getTime())[0] ?? now;
+    parsedEventDate ??
+    datedStarts.sort((a, b) => a.getTime() - b.getTime())[0] ??
+    now;
+  const provisionalPackageIds = new Set<string>();
+  const implausiblePackageIds = new Set<string>();
   const scheduled = packages.map((item, index) => {
-    const start =
-      parseDate(item.targetStartDate) ?? provisionalStart(item, anchor, index);
+    const realStart = parseDate(item.targetStartDate);
+    const realEnd = parseDate(item.targetEndDate);
+    // A package counts as scheduled only when the planner gave it a real start.
+    // Everything else is drawn as a clearly-marked placeholder.
+    if (!realStart) provisionalPackageIds.add(item.id);
+    else if (isImplausibleSchedule(realStart, realEnd, parsedEventDate))
+      implausiblePackageIds.add(item.id);
+    const start = realStart ?? provisionalStart(item, anchor, index);
     const end =
-      parseDate(item.targetEndDate) ??
-      new Date(start.getTime() + durationDays(item) * DAY_MS);
+      realEnd ?? new Date(start.getTime() + durationDays(item) * DAY_MS);
     return { item, start, end };
   });
   const rangeStart = scheduled.reduce(
@@ -380,22 +446,33 @@ export function buildPackagePlanningModel(
       start,
       end,
       label: item.name,
-      progress:
-        item.lifecycleStatus === "ACCEPTED"
+      // A placeholder has no real progress to report, so it stays empty rather
+      // than implying work has started against a date nobody agreed.
+      progress: provisionalPackageIds.has(item.id)
+        ? 0
+        : item.lifecycleStatus === "ACCEPTED"
           ? 100
           : item.lifecycleStatus === "DELIVERED"
             ? 80
             : 25,
-      tone:
-        item.health === "BLOCKED"
-          ? "risk"
-          : item.health === "AT_RISK"
-            ? "warn"
-            : "ok",
+      // `neutral` is the unscheduled treatment: the shared Gantt renders it as
+      // an outlined, hatched bar so it cannot be read as a committed date.
+      tone: provisionalPackageIds.has(item.id)
+        ? "neutral"
+        : implausiblePackageIds.has(item.id)
+          ? "warn"
+          : item.health === "BLOCKED"
+            ? "risk"
+            : item.health === "AT_RISK"
+              ? "warn"
+              : "ok",
+      provisional: provisionalPackageIds.has(item.id),
       critical: criticalPackageIds.has(item.id),
       dependencyIds: (incoming.get(item.id) ?? []).map(
         (edge) => edge.predecessorPackageId,
       ),
     })),
+    provisionalPackageIds,
+    implausiblePackageIds,
   };
 }

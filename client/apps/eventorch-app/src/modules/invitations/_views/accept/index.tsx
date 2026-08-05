@@ -46,7 +46,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
       <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-8 sm:p-6">
         <div className="w-full max-w-sm text-center space-y-4">
           <div className="text-3xl">🔗</div>
-          <h1 className="font-serif text-2xl font-medium text-foreground">
+          <h1 className="font-sans text-2xl font-medium text-foreground">
             Invitation not found
           </h1>
           <p className="text-foreground-muted text-sm leading-relaxed">
@@ -86,7 +86,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary-subtle border border-border mb-2">
             <Icon name="Users" size={20} className="text-primary" />
           </div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground">
+          <h1 className="font-sans text-3xl font-medium tracking-tight text-foreground">
             You&apos;re invited
           </h1>
           <p className="text-foreground-muted text-sm leading-relaxed">

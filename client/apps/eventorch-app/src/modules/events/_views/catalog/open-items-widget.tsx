@@ -3,13 +3,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import Link from "next/link";
 import {
@@ -159,17 +153,12 @@ export function OpenItemsWidget() {
 
   if (rows.length === 0) {
     return (
-      <Empty className="min-h-48 bg-surface p-6 shadow-xs">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Icon className="text-success" name="Check" />
-          </EmptyMedia>
-          <EmptyTitle>Your queue is clear</EmptyTitle>
-          <EmptyDescription>
-            No open work is assigned to you across the portfolio.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <EmptyState
+        className="min-h-48 bg-surface p-6 shadow-xs"
+        icon={<Icon className="text-success" name="Check" />}
+        title="Your queue is clear"
+        description="No open work is assigned to you across the portfolio."
+      />
     );
   }
 

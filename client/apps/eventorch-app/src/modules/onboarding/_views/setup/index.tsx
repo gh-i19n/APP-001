@@ -66,7 +66,7 @@ export function OnboardingSetup() {
     return (
       <div className="space-y-8 text-center">
         <div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground m-0 mb-3">
+          <h1 className="font-sans text-3xl font-medium tracking-tight text-foreground m-0 mb-3">
             Redirecting to your portal
           </h1>
           <p className="text-foreground-muted text-sm leading-relaxed max-w-sm mx-auto m-0">

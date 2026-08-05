@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import { MainButton } from "@eventorch/ui/lib/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { feedback } from "@/lib/tools/feedback";
 import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
@@ -134,18 +128,12 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       ) : (
         <>
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
-            <Empty className="bg-surface border border-border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="Users" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>No client contacts added yet</EmptyTitle>
-                <EmptyDescription>
-                  Add client-side stakeholders who should have visibility into
-                  this event.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              className="bg-surface border border-border"
+              icon={<Icon name="Users" size={20} />}
+              title="No client contacts added yet"
+              description="Add client-side stakeholders who should have visibility into this event."
+            />
           ) : null}
           {contacts.length > 0 ? (
             <div className="bg-surface border border-border rounded-lg overflow-hidden divide-y divide-rule">

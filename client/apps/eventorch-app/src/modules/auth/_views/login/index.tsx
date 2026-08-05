@@ -44,7 +44,7 @@ export function Login() {
           <div className='text-foreground-muted text-xs font-medium mb-2'>
             Workspace access
           </div>
-          <h1 className='font-serif text-2xl font-medium tracking-tight text-foreground m-0'>
+          <h1 className='font-sans text-2xl font-medium tracking-tight text-foreground m-0'>
             Sign in
           </h1>
           <p className='text-foreground-muted text-sm mt-1.5 m-0'>

@@ -2,14 +2,7 @@
 
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import {
   Select,
@@ -349,23 +342,18 @@ export function InternalReviewStep({
                   </MainButton>
                 </div>
               ) : (
-                <Empty className={cn("border-0 p-0 text-left md:p-0")}>
-                  <EmptyHeader className={cn("items-start text-left")}>
-                    <EmptyMedia variant="icon">
-                      <Icon name="Users" size={20} />
-                    </EmptyMedia>
-                    <EmptyTitle>Add a second planner first</EmptyTitle>
-                    <EmptyDescription className={cn("text-left")}>
-                      Internal sign-off must come from another event team
-                      member. Add them without losing this checkpoint.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent className={cn("items-start")}>
+                <EmptyState
+                  align="start"
+                  className="border-0 p-0 md:p-0"
+                  icon={<Icon name="Users" size={20} />}
+                  title="Add a second planner first"
+                  description="Internal sign-off must come from another event team member. Add them without losing this checkpoint."
+                  actions={
                     <MainButton href={`/events/${eventId}/people`}>
                       Open event people
                     </MainButton>
-                  </EmptyContent>
-                </Empty>
+                  }
+                />
               )
             ) : !canManageReview ? (
               <p className={cn("m-0 text-sm text-foreground-muted")}>

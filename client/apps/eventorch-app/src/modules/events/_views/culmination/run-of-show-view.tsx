@@ -30,7 +30,7 @@ export function RunOfShowView() {
               <p className="text-xs font-semibold uppercase tracking-widest text-primary">
                 Culmination
               </p>
-              <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
+              <h1 className="mt-1 font-sans text-3xl font-semibold text-foreground">
                 Run of Show
               </h1>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">

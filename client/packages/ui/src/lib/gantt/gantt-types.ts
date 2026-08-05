@@ -31,6 +31,11 @@ export interface GanttItem {
   readonly row?: number;
   /** On the critical path (zero float). Rendered with an accent ring. */
   readonly critical?: boolean;
+  /**
+   * The bar is a placeholder, not an agreed date. Rendered outlined and hatched
+   * so a viewer can never mistake a suggested position for a real commitment.
+   */
+  readonly provisional?: boolean;
   /** Total float in days; negative means over-constrained. Shown in the bar tooltip. */
   readonly floatDays?: number;
 }

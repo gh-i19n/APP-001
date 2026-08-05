@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import type { BriefDocumentVersion } from "../../types/corporate-planning";
@@ -57,18 +51,12 @@ export function BriefPageBody({
           ))}
         </div>
       ) : (
-        <Empty className={cn("mt-8 bg-surface-subtle shadow-xs")}>
-          <EmptyMedia variant="icon">
-            <Icon name="FileText" />
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>No source brief yet</EmptyTitle>
-            <EmptyDescription>
-              Upload or paste the client brief to generate the planning
-              baseline.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          className="mt-8 bg-surface-subtle shadow-xs"
+          icon={<Icon name="FileText" />}
+          title="No source brief yet"
+          description="Upload or paste the client brief to generate the planning baseline."
+        />
       )}
     </section>
   );

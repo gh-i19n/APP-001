@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Progress } from "@eventorch/ui/components/progress";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
@@ -218,7 +211,7 @@ export function OpenQuestionsView() {
           </p>
           <h1
             className={cn(
-              "mt-2 font-serif text-3xl font-semibold text-foreground sm:text-4xl",
+              "mt-2 font-sans text-3xl font-semibold text-foreground sm:text-4xl",
             )}
           >
             Open Questions
@@ -237,18 +230,12 @@ export function OpenQuestionsView() {
           {!eventId || issues.isLoading ? (
             <OpenQuestionsLoading />
           ) : issues.isError ? (
-            <Empty className={cn("min-h-80 bg-surface shadow-xs")}>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="AlertCircle" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>Open Questions could not be loaded</EmptyTitle>
-                <EmptyDescription>
-                  The decision queue is temporarily unavailable. Your existing
-                  questions and answers have not been changed.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
+            <EmptyState
+              className="min-h-80 bg-surface shadow-xs"
+              icon={<Icon name="AlertCircle" size={20} />}
+              title="Open Questions could not be loaded"
+              description="The decision queue is temporarily unavailable. Your existing questions and answers have not been changed."
+              actions={
                 <MainButton
                   onClick={() => void issues.refetch()}
                   size="sm"
@@ -256,21 +243,15 @@ export function OpenQuestionsView() {
                 >
                   Try again
                 </MainButton>
-              </EmptyContent>
-            </Empty>
+              }
+            />
           ) : questions.length === 0 ? (
-            <Empty className={cn("min-h-96 bg-surface shadow-xs")}>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Icon name="CheckCircle" size={20} />
-                </EmptyMedia>
-                <EmptyTitle>The brief has no open decisions</EmptyTitle>
-                <EmptyDescription>
-                  When the Brief identifies missing information or a conflicting
-                  value, it will arrive here with its source context intact.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
+            <EmptyState
+              className="min-h-96 bg-surface shadow-xs"
+              icon={<Icon name="CheckCircle" size={20} />}
+              title="The brief has no open decisions"
+              description="When the Brief identifies missing information or a conflicting value, it will arrive here with its source context intact."
+              actions={
                 <MainButton
                   href={`/events/${eventId}/concept/brief`}
                   size="sm"
@@ -278,8 +259,8 @@ export function OpenQuestionsView() {
                 >
                   Review the brief
                 </MainButton>
-              </EmptyContent>
-            </Empty>
+              }
+            />
           ) : (
             <div className={cn("space-y-9")}>
               <DecisionOverview

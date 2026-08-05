@@ -73,7 +73,7 @@ export function DocumentsView() {
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           Documents
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold text-foreground">
+        <h1 className="mt-2 font-sans text-3xl font-semibold text-foreground">
           All documents for this event
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">

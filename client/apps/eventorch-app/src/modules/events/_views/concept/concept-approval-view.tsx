@@ -20,7 +20,7 @@ export function ConceptApprovalView() {
     <DesignShell active="concept">
       <main
         className={cn(
-          "mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6 lg:px-10",
+          "mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10",
         )}
       >
         <header className={cn("max-w-3xl")}>
@@ -33,7 +33,7 @@ export function ConceptApprovalView() {
           </p>
           <h1
             className={cn(
-              "m-0 mt-3 font-serif text-4xl font-semibold leading-tight text-foreground sm:text-5xl",
+              "m-0 mt-3 font-sans text-4xl font-semibold leading-tight text-foreground sm:text-5xl",
             )}
           >
             Concept Approval

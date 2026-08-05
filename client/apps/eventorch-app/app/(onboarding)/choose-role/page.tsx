@@ -69,7 +69,7 @@ export default function ChooseRolePage() {
         <div className="text-foreground-muted text-xs font-medium mb-2">
           Organization created
         </div>
-        <h1 className="font-serif text-3xl font-medium tracking-tight text-foreground m-0">
+        <h1 className="font-sans text-3xl font-medium tracking-tight text-foreground m-0">
           What best describes you?
         </h1>
         <p className="text-foreground-muted text-sm mt-1.5 m-0">

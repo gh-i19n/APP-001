@@ -175,22 +175,63 @@ independent booleans — the flow must only ever be in one valid state.
    classes, or re-styling a shadcn primitive inline at each site, is the same
    violation as copy-pasting a component.
 
-5. **Known global components — use these, do not re-implement:**
+5. **Props-based single components, never compound assembly in feature code
+   (LAW).** Every reusable UI pattern must be consumed as **one component
+   configured by props** — the single-component ("Style A") API, e.g.
+   `<EmptyState icon title description actions />`, `<PageHeader eyebrow title
+   description actions display />`. Feature/application code must **never**
+   assemble a compound / "slots" component from its individual parts inline at
+   a call site (a family such as `Empty` + `EmptyHeader` + `EmptyMedia` +
+   `EmptyTitle` + `EmptyDescription` + `EmptyContent`, or any other
+   `X` + `XHeader` + `XBody` set).
+
+   If the only thing that exists for a pattern is the low-level compound
+   primitives, **create the single-component wrapper first** in
+   `packages/ui/src/components`, then use it. The wrapper may compose those
+   primitives internally — that is exactly how `EmptyState` wraps the `Empty*`
+   parts — but the primitives are an implementation detail that feature views
+   do not import or touch. When a wrapper does not exist yet, building it is
+   part of the current task, not a follow-up.
+
+   Why this is LAW, not taste: the goal is **one file to style and refactor**,
+   applied everywhere at once — not the same 10–15 line skeleton copy-pasted
+   across dozens of call sites, free to drift apart. A developer changing an
+   empty state (or any shared pattern) must edit a single component, never jump
+   from file to file re-styling duplicated markup. A props API also makes the
+   pattern impossible to misassemble (wrong order, a forgotten part) and
+   collapses every call site to a few declarative lines — this is a direct
+   productivity and consistency guarantee.
+
+   The rare screen a wrapper genuinely cannot express may drop to the
+   primitives, but that is an escape hatch to justify out loud, not a default —
+   and the moment a second screen needs the same "exotic" shape, it becomes a
+   new wrapper or a new prop on the existing one, never a second inline copy.
+
+6. **Known global components — use these, do not re-implement:**
    - `InlineNotice` (`@eventorch/ui/components/inline-notice`) — the standard
      inline status notice: left accent bar over a tinted background, with
      `tone` of `ok` / `warn` / `risk` / `info` / `neutral`. Use for status
      shown in place within a page or panel (confirmed, changes requested,
      awaiting review, source trail). Never hand-roll
      `border-l-2 border-<tone> bg-<tone>-tint/40 px-4 py-3`.
-   - `Empty` (`@eventorch/ui/components/empty`) — every "nothing here yet"
-     state. Never hand-roll a centred icon + heading + description block.
+   - `EmptyState` (`@eventorch/ui/components/empty-state`) — every "nothing
+     here yet" state, configured by `icon` / `title` / `description` /
+     `actions` props. This is the required API: never hand-roll a centred icon
+     + heading + description block, and never assemble the low-level `Empty*`
+     primitives (`Empty`, `EmptyHeader`, `EmptyMedia`, …) inline in feature
+     code — those are `EmptyState`'s internal base only.
+   - `PageHeader` (`@eventorch/ui/components/page-header`) — the standard
+     full-page header block, configured by `eyebrow` / `title` / `description`
+     / `actions` props. Pass `display` for the Fraunces serif title on
+     marquee/brand surfaces (e.g. the events portfolio landing); the default is
+     the Inter Tight sans title used on working pages.
    - `Alert` (`@eventorch/ui/components/alert`) — boxed, rounded,
      fully-bordered message (default/destructive only). Not the same thing as
      `InlineNotice`; do not substitute one for the other.
    - `MainButton` (`@eventorch/ui/lib/button/index`) — see the button standard
      above.
 
-6. **Flag violations.** If any existing view breaks rules 1–5, flag it to the
+7. **Flag violations.** If any existing view breaks rules 1–6, flag it to the
    user before proceeding with unrelated work.
 
 ---

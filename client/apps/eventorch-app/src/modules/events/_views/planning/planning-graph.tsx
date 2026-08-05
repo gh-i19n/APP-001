@@ -3,12 +3,7 @@
 import "@xyflow/react/dist/style.css";
 
 import { MainButton } from "@eventorch/ui/lib/button";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -1372,18 +1367,16 @@ function LoadingPanel() {
 function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
     <div className="flex flex-1 items-center justify-center bg-surface p-8">
-      <Empty className="max-w-md border border-dashed border-border bg-surface">
-        <EmptyHeader>
-          <EmptyTitle>Planning snapshot unavailable</EmptyTitle>
-          <EmptyDescription>
-            The planning dashboard snapshot could not be loaded for this event.
-            The plan may not be generated yet, or the request failed.
-          </EmptyDescription>
-        </EmptyHeader>
-        <MainButton variant="outline" href={fallbackHref}>
-          Back to planning
-        </MainButton>
-      </Empty>
+      <EmptyState
+        className="max-w-md border border-dashed border-border bg-surface"
+        title="Planning snapshot unavailable"
+        description="The planning dashboard snapshot could not be loaded for this event. The plan may not be generated yet, or the request failed."
+        actions={
+          <MainButton variant="outline" href={fallbackHref}>
+            Back to planning
+          </MainButton>
+        }
+      />
     </div>
   );
 }
@@ -1391,18 +1384,16 @@ function ErrorPanel({ fallbackHref }: { readonly fallbackHref: string }) {
 function EmptyPanel({ fallbackHref }: { readonly fallbackHref: string }) {
   return (
     <div className="flex flex-1 items-center justify-center bg-surface p-8">
-      <Empty className="max-w-lg border border-dashed border-border bg-surface">
-        <EmptyHeader>
-          <EmptyTitle>No services in this plan yet</EmptyTitle>
-          <EmptyDescription>
-            Generate or add services to this plan before viewing the dependency
-            graph.
-          </EmptyDescription>
-        </EmptyHeader>
-        <MainButton variant="outline" href={fallbackHref}>
-          Back to planning
-        </MainButton>
-      </Empty>
+      <EmptyState
+        className="max-w-lg border border-dashed border-border bg-surface"
+        title="No services in this plan yet"
+        description="Generate or add services to this plan before viewing the dependency graph."
+        actions={
+          <MainButton variant="outline" href={fallbackHref}>
+            Back to planning
+          </MainButton>
+        }
+      />
     </div>
   );
 }

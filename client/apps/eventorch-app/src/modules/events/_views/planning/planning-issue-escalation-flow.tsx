@@ -3,14 +3,7 @@
 import { feedback } from "../../../../lib/tools/feedback";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@eventorch/ui/components/empty";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import {
   Select,
   SelectContent,
@@ -207,19 +200,12 @@ export function PlanningIssueEscalationFlow({
             </MainButton>
           </div>
         ) : (
-          <Empty className={cn("border-0 p-2 md:p-4")}>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Icon name="Users" size={20} />
-              </EmptyMedia>
-              <EmptyTitle>No client contact is available yet</EmptyTitle>
-              <EmptyDescription>
-                Add the stakeholder responsible for this decision. You will
-                return here with that person already selected.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent />
-          </Empty>
+          <EmptyState
+            className="border-0 p-2 md:p-4"
+            icon={<Icon name="Users" size={20} />}
+            title="No client contact is available yet"
+            description="Add the stakeholder responsible for this decision. You will return here with that person already selected."
+          />
         )}
       </AppDialog>
 
