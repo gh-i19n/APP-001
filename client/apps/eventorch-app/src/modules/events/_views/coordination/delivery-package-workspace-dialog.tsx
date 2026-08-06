@@ -4,6 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { MainButton } from "@eventorch/ui/lib/button";
 import {
   Tabs,
@@ -292,20 +293,32 @@ export function DeliveryPackageWorkspaceDialog({
         title={`${deliveryPackage.packageCode} · ${deliveryPackage.name}`}
         onOpenChange={onOpenChange}
       >
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+        <div className={cn("space-y-4")}>
+          <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between")}>
+            <div className={cn("max-w-2xl")}>
+              {/* System eyebrow signature: capitalize + wide tracking in the
+                  primary colour, matching every PageHeader/section eyebrow
+                  across the lifecycle pages (was an all-caps literal). */}
+              <p
+                className={cn(
+                  "text-xs font-semibold capitalize tracking-widest text-primary",
+                )}
+              >
                 Outcome
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-foreground">
+              {/* The outcome statement deliberately overrides the muted `p`
+                  default to full-strength foreground — it is the package's
+                  headline promise. */}
+              <p className={cn("mt-2 text-sm text-foreground")}>
                 {deliveryPackage.outcome}
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
+              {/* Supporting scope sits at the muted `p` default (no explicit
+                  token needed) in the lighter description weight. */}
+              <p className={cn("mt-3 text-sm font-light")}>
                 {deliveryPackage.scope}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className={cn("flex flex-wrap gap-2")}>
               <Badge
                 variant={
                   deliveryPackage.health === "ON_TRACK"
@@ -331,9 +344,9 @@ export function DeliveryPackageWorkspaceDialog({
             </div>
           </div>
 
-          <div className="grid gap-4 border-y border-border py-3 sm:grid-cols-3">
-            <div className="space-y-2">
-              <p className="text-xs text-foreground-muted">Package owner</p>
+          <div className={cn("grid gap-4 border-y border-border py-3 sm:grid-cols-3")}>
+            <div className={cn("space-y-2")}>
+              <p className={cn("text-xs")}>Package owner</p>
               <Select
                 disabled={!canGovernPackageLifecycle}
                 value={accountable?.teamMemberId}
@@ -345,7 +358,7 @@ export function DeliveryPackageWorkspaceDialog({
                   })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className={cn("w-full")}>
                   <SelectValue placeholder="Assign owner" />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,8 +370,8 @@ export function DeliveryPackageWorkspaceDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <p className="text-xs text-foreground-muted">Current stage</p>
+            <div className={cn("space-y-2")}>
+              <p className={cn("text-xs")}>Current stage</p>
               {canGovernPackageLifecycle ? (
                 <Select
                   value={deliveryPackage.lifecycleStatus}
@@ -380,7 +393,7 @@ export function DeliveryPackageWorkspaceDialog({
                     )
                   )}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className={cn("w-full")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -403,13 +416,13 @@ export function DeliveryPackageWorkspaceDialog({
                   </SelectContent>
                 </Select>
               ) : (
-                <p className="text-sm font-medium text-foreground">
+                <p className={cn("text-sm font-medium text-foreground")}>
                   {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
                 </p>
               )}
             </div>
-            <div className="space-y-2">
-              <p className="text-xs text-foreground-muted">Delivery confidence</p>
+            <div className={cn("space-y-2")}>
+              <p className={cn("text-xs")}>Delivery confidence</p>
               <Select
                 disabled={!canManagePackage}
                 value={deliveryPackage.health}
@@ -431,7 +444,7 @@ export function DeliveryPackageWorkspaceDialog({
                   )
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className={cn("w-full")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -442,32 +455,32 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </div>
           </div>
-          <Tabs className="h-128" defaultValue="overview">
-            <TabsList className="w-full justify-start overflow-x-auto">
+          <Tabs className={cn("h-128")} defaultValue="overview">
+            <TabsList className={cn("w-full justify-start overflow-x-auto")}>
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="budget">Budget</TabsTrigger>
               <TabsTrigger value="delivery">Delivery</TabsTrigger>
               <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>
             </TabsList>
             <TabsContent
-              className="mt-3 h-full overflow-y-auto pr-1"
+              className={cn("mt-3 h-full overflow-y-auto pr-1")}
               value="overview"
             >
-              <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
-                <div className="space-y-1.5">
-                  <p className="text-xs text-foreground-muted">Target start date</p>
+              <div className={cn("flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end")}>
+                <div className={cn("space-y-1.5")}>
+                  <p className={cn("text-xs")}>Target start date</p>
                   <DatePicker
-                    className="h-8 w-44 border-border bg-surface px-2.5 text-xs"
+                    className={cn("h-8 w-44 border-border bg-surface px-2.5 text-xs")}
                     disabled={!canManagePackage}
                     onChange={setTargetStartDate}
                     placeholder="Select start date"
                     value={targetStartDate}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs text-foreground-muted">Target end date</p>
+                <div className={cn("space-y-1.5")}>
+                  <p className={cn("text-xs")}>Target end date</p>
                   <DatePicker
-                    className="h-8 w-44 border-border bg-surface px-2.5 text-xs"
+                    className={cn("h-8 w-44 border-border bg-surface px-2.5 text-xs")}
                     disabled={!canManagePackage}
                     onChange={setTargetEndDate}
                     placeholder="Select end date"
@@ -475,7 +488,7 @@ export function DeliveryPackageWorkspaceDialog({
                   />
                 </div>
                 <MainButton
-                  className="h-8"
+                  className={cn("h-8")}
                   isDisabled={
                     !canManagePackage ||
                     !hasUnsavedTargetDates ||
@@ -502,52 +515,63 @@ export function DeliveryPackageWorkspaceDialog({
                 </MainButton>
               </div>
 
-              <section className="pt-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <section className={cn("pt-4")}>
+                <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between")}>
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className={cn("text-sm font-semibold text-foreground")}>
                       Package readiness
                     </h3>
-                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-foreground-muted">
+                    <p className={cn("mt-1 max-w-2xl text-xs font-light")}>
                       Complete these decisions before the package owner moves it
                       from planning into delivery.
                     </p>
                   </div>
+                  {/* Readiness ratio is data, so the digits render as tabular
+                      mono via NumericText while "complete" stays sans. */}
                   <Badge variant={readyForDelivery ? "success" : "outline"}>
-                    {readinessChecks.filter((check) => check.complete).length}/
-                    {readinessChecks.length} complete
+                    <NumericText>
+                      {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
+                    </NumericText>
                   </Badge>
                 </div>
-                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                <div className={cn("mt-3 grid gap-1.5 sm:grid-cols-2")}>
                   {readinessChecks.map((check) => (
                     <div
-                      className="flex min-h-0 items-center gap-2 border-b border-border px-1 py-2"
+                      className={cn("flex min-h-0 items-center gap-2 border-b border-border px-1 py-2")}
                       key={check.label}
                     >
                       <Icon
-                        className={
-                          check.complete ? "text-success" : "text-foreground-muted"
-                        }
+                        className={cn(
+                          check.complete ? "text-success" : "text-foreground-muted",
+                        )}
                         name={check.complete ? "CheckCircle" : "Circle"}
                         size={15}
                       />
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-foreground">
+                      <div className={cn("min-w-0")}>
+                        <p className={cn("text-xs font-medium text-foreground")}>
                           {check.label}
                         </p>
-                        <p className="mt-0.5 line-clamp-1 text-xs leading-relaxed text-foreground-muted">
+                        <p className={cn("mt-0.5 line-clamp-1 text-xs")}>
                           {check.detail}
                         </p>
                       </div>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 border-l-2 border-primary px-3 py-1.5 text-xs leading-relaxed text-foreground-muted">
-                  <span className="font-semibold text-foreground">Next action: </span>
+                {/* NOTE (flagged): this "Next action" line hand-rolls a
+                    left-accent notice (border-l-2 border-primary). The house
+                    rule prefers the shared InlineNotice for status notices, but
+                    InlineNotice always carries a tinted background, which would
+                    change this row's look — left as a typography-only cleanup
+                    here and surfaced for a follow-up decision. */}
+                <p className={cn("mt-3 border-l-2 border-primary px-3 py-1.5 text-xs")}>
+                  <span className={cn("font-semibold text-foreground")}>
+                    Next action:{" "}
+                  </span>
                   {nextAction}
                 </p>
                 {canEnterReadyStage ? (
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <div className={cn("mt-4 flex flex-wrap items-center gap-3")}>
                     <MainButton
                       isDisabled={
                         !canGovernPackageLifecycle ||
@@ -579,7 +603,7 @@ export function DeliveryPackageWorkspaceDialog({
                     </MainButton>
                   </div>
                 ) : (
-                  <p className="mt-4 text-xs text-foreground-muted">
+                  <p className={cn("mt-4 text-xs")}>
                     {deliveryPackage.lifecycleStatus === "DRAFT"
                       ? "Move this package to Plan details in progress before marking it ready."
                       : deliveryPackage.lifecycleStatus === "CANCELLED"
@@ -591,22 +615,23 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
 
             <TabsContent
-              className="mt-3 h-full overflow-y-auto pr-1"
+              className={cn("mt-3 h-full overflow-y-auto pr-1")}
               value="budget"
             >
               <section>
-                <div className="flex items-center justify-between gap-3">
+                <div className={cn("flex items-center justify-between gap-3")}>
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className={cn("text-sm font-semibold text-foreground")}>
                       Package budget
                     </h3>
-                    <p className="mt-1 text-xs text-foreground-muted">
-                      {allocated.toLocaleString()} planned ·{" "}
-                      {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
+                    <p className={cn("mt-1 text-xs")}>
+                      <NumericText>
+                        {`${allocated.toLocaleString()} planned · ${BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}`}
+                      </NumericText>
                     </p>
                   </div>
                   {canManageCommercials ? (
-                    <div className="flex flex-wrap gap-2">
+                    <div className={cn("flex flex-wrap gap-2")}>
                       <MainButton
                         size="sm"
                         variant="outline"
@@ -629,42 +654,42 @@ export function DeliveryPackageWorkspaceDialog({
                   ) : null}
                 </div>
                 {!canManageCommercials ? (
-                  <p className="mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs text-foreground-muted">
+                  <p className={cn("mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs")}>
                     You can review this package budget. Allocation and cost
                     changes require Lead Planner or organization commercial
                     authority.
                   </p>
                 ) : null}
-                <div className="mt-3 space-y-2">
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    <div className="rounded-md border border-border bg-surface px-3 py-2">
-                      <p className="text-xs text-foreground-muted">Package allocation</p>
-                      <p className="text-sm font-medium text-foreground">
-                        {packageAllocationAmount.toLocaleString()}
+                <div className={cn("mt-3 space-y-2")}>
+                  <div className={cn("grid gap-2 sm:grid-cols-3")}>
+                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
+                      <p className={cn("text-xs")}>Package allocation</p>
+                      <p className={cn("text-sm font-medium text-foreground")}>
+                        <NumericText>{packageAllocationAmount.toLocaleString()}</NumericText>
                       </p>
                     </div>
-                    <div className="rounded-md border border-border bg-surface px-3 py-2">
-                      <p className="text-xs text-foreground-muted">Provider estimates</p>
-                      <p className="text-sm font-medium text-foreground">
-                        {serviceEstimateTotal.toLocaleString()}
+                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
+                      <p className={cn("text-xs")}>Provider estimates</p>
+                      <p className={cn("text-sm font-medium text-foreground")}>
+                        <NumericText>{serviceEstimateTotal.toLocaleString()}</NumericText>
                       </p>
                     </div>
-                    <div className="rounded-md border border-border bg-surface px-3 py-2">
-                      <p className="text-xs text-foreground-muted">Unallocated headroom</p>
+                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
+                      <p className={cn("text-xs")}>Unallocated headroom</p>
                       <p className={cn("text-sm font-medium", packageBudgetHeadroom < 0 ? "text-danger" : "text-foreground")}>
-                        {packageBudgetHeadroom.toLocaleString()}
+                        <NumericText>{packageBudgetHeadroom.toLocaleString()}</NumericText>
                       </p>
                     </div>
                   </div>
                   {deliveryPackage.allocations.map((item) => (
                     <div
-                      className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+                      className={cn("flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm")}
                       key={item.id}
                     >
-                      <span className="text-foreground">{item.label}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">
-                          {item.amount.toLocaleString()}
+                      <span className={cn("text-foreground")}>{item.label}</span>
+                      <div className={cn("flex items-center gap-2")}>
+                        <span className={cn("font-medium text-foreground")}>
+                          <NumericText>{item.amount.toLocaleString()}</NumericText>
                         </span>
                         {canManageCommercials ? (
                           <MainButton
@@ -685,16 +710,16 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
 
             <TabsContent
-              className="mt-3 h-full overflow-y-auto pr-1"
+              className={cn("mt-3 h-full overflow-y-auto pr-1")}
               value="delivery"
             >
               <section>
-                <div className="flex items-center justify-between gap-3">
+                <div className={cn("flex items-center justify-between gap-3")}>
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className={cn("text-sm font-semibold text-foreground")}>
                       Provider services
                     </h3>
-                    <p className="mt-1 text-xs text-foreground-muted">
+                    <p className={cn("mt-1 text-xs font-light")}>
                       Add the outside services this package needs, then procure
                       a vendor from the Vendors page.
                     </p>
@@ -710,25 +735,27 @@ export function DeliveryPackageWorkspaceDialog({
                     Add required service
                   </MainButton>
                 </div>
-                <div className="mt-3 space-y-2">
+                <div className={cn("mt-3 space-y-2")}>
                   {deliveryPackage.serviceEngagements.map((item) => (
                     <div
-                      className="rounded-md border border-border px-3 py-2"
+                      className={cn("rounded-md border border-border px-3 py-2")}
                       key={item.id}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-foreground">
+                      <div className={cn("flex items-center justify-between gap-3")}>
+                        <p className={cn("text-sm font-medium text-foreground")}>
                           {item.name}
                         </p>
                         <Badge variant="outline">
                           {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
                         </Badge>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-foreground-muted">
+                      <p className={cn("mt-1 line-clamp-2 text-xs")}>
                         {item.brief}
                       </p>
-                      <p className="mt-2 text-xs text-foreground-muted">
-                        Estimated service cost: {item.estimatedAmount?.toLocaleString() ?? "Not estimated"}
+                      <p className={cn("mt-2 text-xs")}>
+                        <NumericText>
+                          {`Estimated service cost: ${item.estimatedAmount?.toLocaleString() ?? "Not estimated"}`}
+                        </NumericText>
                       </p>
                       {/*
                         Editing and cancelling are both refused once a service
@@ -737,7 +764,7 @@ export function DeliveryPackageWorkspaceDialog({
                       */}
                       {item.lifecycleStatus !== "CLOSED" &&
                       item.lifecycleStatus !== "CANCELLED" ? (
-                        <div className="mt-2 flex flex-wrap gap-2">
+                        <div className={cn("mt-2 flex flex-wrap gap-2")}>
                           {canManageDelivery ? (
                             <MainButton
                               size="sm"
@@ -767,13 +794,13 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
 
             <TabsContent
-              className="mt-3 h-full overflow-y-auto pr-1"
+              className={cn("mt-3 h-full overflow-y-auto pr-1")}
               value="outputs"
             >
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className={cn("grid gap-6 lg:grid-cols-2")}>
                 <section>
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-foreground">Tasks</h3>
+                  <div className={cn("flex items-center justify-between gap-3")}>
+                    <h3 className={cn("text-sm font-semibold text-foreground")}>Tasks</h3>
                     <MainButton
                       size="sm"
                       variant="outline"
@@ -785,20 +812,25 @@ export function DeliveryPackageWorkspaceDialog({
                       Add task
                     </MainButton>
                   </div>
-                  <div className="mt-3 space-y-2">
+                  <div className={cn("mt-3 space-y-2")}>
                     {deliveryPackage.tasks.map((task) => (
                       <div
-                        className="rounded-md border border-border px-3 py-2"
+                        className={cn("rounded-md border border-border px-3 py-2")}
                         key={task.id}
                       >
-                        <p className="text-sm font-medium text-foreground">
+                        <p className={cn("text-sm font-medium text-foreground")}>
                           {task.title}
                         </p>
-                        <p className="mt-1 text-xs text-foreground-muted">
-                          {memberName(teamMembers, task.assignedTo)}
-                          {task.dueDate
-                            ? ` · due ${task.dueDate}`
-                            : " · no due date"}
+                        {/* Owner + due date on one muted line; NumericText sets
+                            the due-date digits as tabular mono. */}
+                        <p className={cn("mt-1 text-xs")}>
+                          <NumericText>
+                            {`${memberName(teamMembers, task.assignedTo)}${
+                              task.dueDate
+                                ? ` · due ${task.dueDate}`
+                                : " · no due date"
+                            }`}
+                          </NumericText>
                         </p>
                       </div>
                     ))}
@@ -806,8 +838,8 @@ export function DeliveryPackageWorkspaceDialog({
                 </section>
 
                 <section>
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-foreground">
+                  <div className={cn("flex items-center justify-between gap-3")}>
+                    <h3 className={cn("text-sm font-semibold text-foreground")}>
                       Expected deliverables
                     </h3>
                     <MainButton
@@ -821,14 +853,14 @@ export function DeliveryPackageWorkspaceDialog({
                       Add deliverable
                     </MainButton>
                   </div>
-                  <div className="mt-3 space-y-2">
+                  <div className={cn("mt-3 space-y-2")}>
                     {deliveryPackage.deliverables.map((deliverable) => (
                       <div
-                        className="rounded-md border border-border px-3 py-2"
+                        className={cn("rounded-md border border-border px-3 py-2")}
                         key={deliverable.id}
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-sm font-medium text-foreground">
+                        <div className={cn("flex items-center justify-between gap-3")}>
+                          <p className={cn("text-sm font-medium text-foreground")}>
                             {deliverable.name}
                           </p>
                           <Badge variant="outline">
@@ -838,13 +870,13 @@ export function DeliveryPackageWorkspaceDialog({
                             )}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-foreground-muted">
+                        <p className={cn("mt-1 text-xs")}>
                           Approval requirement: {deliverable.acceptanceCriteria}
                         </p>
                         {deliverable.status !== "ACCEPTED" &&
                         canAcceptOutputs ? (
                           <MainButton
-                            className="mt-2"
+                            className={cn("mt-2")}
                             isDisabled={acceptDeliverable.isPending}
                             size="sm"
                             variant="ghost"

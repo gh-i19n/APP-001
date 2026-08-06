@@ -37,10 +37,25 @@ export function AppDialog({
       <main
         className={cn("min-h-screen bg-surface text-foreground", className)}
       >
-        <header className={cn("border-b border-border bg-surface px-5 py-4")}>
-          <h1 className={cn("text-sm font-semibold text-foreground")}>
-            {title}
-          </h1>
+        {/*
+          Page-mode title: this is the page's `h1`, so it uses the same serif
+          display treatment every full lifecycle page uses (the events
+          portfolio, Overview, Concept, Master Plan) — Fraunces serif, normal
+          weight, tight tracking/leading — rather than a quiet inline label.
+          The header is constrained to the same max-w-6xl column as the body so
+          the title sits directly above the content instead of hard against the
+          viewport edge.
+        */}
+        <header className={cn("border-b border-border bg-surface")}>
+          <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+            <h1
+              className={cn(
+                "m-0 font-serif text-4xl font-normal leading-tight tracking-tight text-foreground",
+              )}
+            >
+              {title}
+            </h1>
+          </div>
         </header>
         <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
           {children}
