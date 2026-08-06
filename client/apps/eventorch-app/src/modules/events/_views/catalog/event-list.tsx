@@ -156,7 +156,7 @@ function EventPortfolioRow({ item }: { readonly item: EventApiListItem }) {
           ) : null}
         </div>
       </Link>
-      <div className='flex items-center justify-between gap-4 sm:justify-end'>
+      <div className='flex items-center justify-between gap-20 sm:justify-end'>
         {item.totalServices > 0 ? (
           <div className='text-right'>
             <p className='m-0 text-xs font-medium text-foreground'>

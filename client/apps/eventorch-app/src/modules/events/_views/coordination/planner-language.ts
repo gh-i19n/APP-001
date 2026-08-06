@@ -88,6 +88,167 @@ export const ENGAGEMENT_STATUS_LABELS: Record<
   CANCELLED: "Engagement cancelled",
 };
 
+/**
+ * The handful of sourcing phases a planner actually reasons about, collapsed
+ * from the thirteen-step engagement lifecycle above.
+ *
+ * A `ServiceEngagement` moves through many fine-grained states
+ * (NEED_IDENTIFIED → BRIEF_READY → SOURCING → … → CLOSED), but for the Services
+ * register the planner only needs to know *which stage of the funnel* a need is
+ * in: does it still need sourcing, is it out in the market, has a vendor been
+ * secured, is the provider delivering, or is it done. Grouping the raw statuses
+ * this way lets the register summarise the funnel and colour each row without
+ * every call site re-deriving the mapping (and drifting from it).
+ */
+export type EngagementPhaseKey =
+  | "TO_SOURCE"
+  | "IN_MARKET"
+  | "SECURED"
+  | "IN_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED";
+
+interface EngagementPhaseMeta {
+  readonly key: EngagementPhaseKey;
+  readonly label: string;
+  /** Funnel position, used to order the summary and phase filter left→right. */
+  readonly order: number;
+}
+
+/** The active sourcing funnel in order; CANCELLED sits outside it (order last). */
+export const ENGAGEMENT_PHASES: readonly EngagementPhaseMeta[] = [
+  { key: "TO_SOURCE", label: "To source", order: 0 },
+  { key: "IN_MARKET", label: "In market", order: 1 },
+  { key: "SECURED", label: "Secured", order: 2 },
+  { key: "IN_DELIVERY", label: "In delivery", order: 3 },
+  { key: "DELIVERED", label: "Delivered", order: 4 },
+  { key: "CANCELLED", label: "Cancelled", order: 5 },
+];
+
+/** Which funnel phase each raw engagement status belongs to. */
+const PHASE_BY_STATUS: Record<ServiceEngagementStatus, EngagementPhaseKey> = {
+  NEED_IDENTIFIED: "TO_SOURCE",
+  BRIEF_READY: "TO_SOURCE",
+  SOURCING: "IN_MARKET",
+  QUOTES_RECEIVED: "IN_MARKET",
+  RECOMMENDED: "IN_MARKET",
+  AWARD_PENDING: "IN_MARKET",
+  AWARDED: "SECURED",
+  CONTRACTED: "SECURED",
+  IN_DELIVERY: "IN_DELIVERY",
+  DELIVERED: "DELIVERED",
+  ACCEPTED: "DELIVERED",
+  CLOSED: "DELIVERED",
+  CANCELLED: "CANCELLED",
+};
+
+/** Collapses a raw engagement status to the planner-facing sourcing phase. */
+export function engagementPhase(
+  status: ServiceEngagementStatus,
+): EngagementPhaseKey {
+  return PHASE_BY_STATUS[status];
+}
+
+/** Returns the ordered phase metadata for a phase key (label + funnel order). */
+export function engagementPhaseMeta(
+  key: EngagementPhaseKey,
+): EngagementPhaseMeta {
+  return (
+    ENGAGEMENT_PHASES.find((phase) => phase.key === key) ?? ENGAGEMENT_PHASES[0]
+  );
+}
+
+/** RFP lifecycle described in the planner's procurement language. */
+export const RFP_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "RFP being prepared",
+  ISSUED: "Issued — awaiting proposals",
+  RESPONSES_RECEIVED: "Proposals received",
+  EVALUATION: "Proposals under evaluation",
+  RECOMMENDED: "Recommendation ready",
+  AWARDED: "Vendor awarded",
+  CLOSED: "Procurement complete",
+  CANCELLED: "RFP cancelled",
+};
+
+/** Vendor shortlist states expressed as the sourcing action they invite. */
+export const RFP_CANDIDATE_STATUS_LABELS: Record<string, string> = {
+  SHORTLISTED: "Ready to receive the RFP",
+  INVITED: "RFP issued — awaiting response",
+  RESPONDED: "Proposal received",
+  DECLINED: "Declined to participate",
+};
+
+/** Proposal states expressed as evaluation outcomes. */
+export const RFP_PROPOSAL_STATUS_LABELS: Record<string, string> = {
+  RECEIVED: "Ready for evaluation",
+  UNDER_REVIEW: "Under review",
+  RECOMMENDED: "Recommended",
+  AWARDED: "Vendor selected",
+  REJECTED: "Not selected",
+};
+
+/**
+ * The five procurement stages the Vendors worklist and summary reason about,
+ * collapsed from the RFP lifecycle. A service need has no RFP at all until the
+ * planner prepares one, so "to prepare" is the natural starting stage; the rest
+ * track one RFP from draft through the awarded decision. This mirrors how
+ * `engagementPhase` collapses the sourcing lifecycle for the Services register.
+ */
+export type ProcurementStageKey =
+  | "TO_PREPARE"
+  | "DRAFTING"
+  | "IN_MARKET"
+  | "EVALUATING"
+  | "AWARDED";
+
+interface ProcurementStageMeta {
+  readonly key: ProcurementStageKey;
+  readonly label: string;
+  /** Funnel order, used to sort the summary and worklist filter left→right. */
+  readonly order: number;
+}
+
+/** The procurement funnel in order. */
+export const PROCUREMENT_STAGES: readonly ProcurementStageMeta[] = [
+  { key: "TO_PREPARE", label: "To prepare", order: 0 },
+  { key: "DRAFTING", label: "Preparing RFP", order: 1 },
+  { key: "IN_MARKET", label: "In market", order: 2 },
+  { key: "EVALUATING", label: "Evaluating", order: 3 },
+  { key: "AWARDED", label: "Awarded", order: 4 },
+];
+
+/** Collapses an RFP status (or its absence) into a worklist procurement stage. */
+export function procurementStage(
+  rfpStatus: string | null | undefined,
+): ProcurementStageKey {
+  switch (rfpStatus) {
+    case "DRAFT":
+      return "DRAFTING";
+    case "ISSUED":
+      return "IN_MARKET";
+    case "RESPONSES_RECEIVED":
+    case "EVALUATION":
+    case "RECOMMENDED":
+      return "EVALUATING";
+    case "AWARDED":
+    case "CLOSED":
+      return "AWARDED";
+    default:
+      // No RFP yet, or a cancelled one the planner can re-prepare.
+      return "TO_PREPARE";
+  }
+}
+
+/** Returns the ordered stage metadata for a stage key (label + funnel order). */
+export function procurementStageMeta(
+  key: ProcurementStageKey,
+): ProcurementStageMeta {
+  return (
+    PROCUREMENT_STAGES.find((stage) => stage.key === key) ??
+    PROCUREMENT_STAGES[0]
+  );
+}
+
 /** Labels deliverable states as review outcomes instead of system constants. */
 export const DELIVERABLE_STATUS_LABELS: Record<string, string> = {
   DEFINED: "Output defined",

@@ -2,7 +2,7 @@
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useMemo, useState } from "react";
@@ -74,14 +74,14 @@ export function ShortlistRfpVendorDialog({
                       </span>
                     </div>
                   </div>
-                  <Button
-                    disabled={isPending || shortlisted}
+                  <MainButton
+                    isDisabled={isPending || shortlisted}
                     size="sm"
                     variant="outline"
                     onClick={() => onShortlist(provider.id)}
                   >
                     {shortlisted ? "Shortlisted" : "Add to shortlist"}
-                  </Button>
+                  </MainButton>
                 </div>
               );
             })}

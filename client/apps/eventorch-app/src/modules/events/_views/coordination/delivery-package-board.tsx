@@ -198,7 +198,7 @@ export function DeliveryPackageBoard({
               isDisabled={!packageHref}
               isRightIconVisible
               size="sm"
-              variant="outline"
+              variant="primaryOutline"
             >
               Open workspace
             </MainButton>

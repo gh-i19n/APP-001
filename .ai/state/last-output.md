@@ -1,3 +1,151 @@
+## 2026-08-06 — Coordination Services rebuilt as the external-delivery register
+
+Reworked `services-view.tsx` from a generic 2-column card grid into a sourcing
+register that leads with the next decision. The old page threw away the only
+data that matters: it showed neither each service's estimated value, its
+position in the 13-step sourcing funnel, nor any route to act — and it repeated
+the owning package name on every card (a duplicate heading) inside heavy
+`border-border-strong` cards. Verified live on the NVIDIA event (USD): one
+package `PKG-D212F017 · Venue & site readiness` (HYBRID) with three needs
+(Venue hire $9,000, Security $7,500, Insurance compliance $8,000), all at
+`NEED_IDENTIFIED`, none of which reached the screen before.
+
+New design, on the established system (PageHeader `display`, `shadow-xs`
+surfaces, `bg-surface-subtle` summary, mono/tabular figures via `NumericText`):
+- **Sourcing-position strip** — external services, estimated spend ($24,500),
+  and funnel counts (To source / In market / Secured & delivering). The "To
+  source" figure reads `text-warning` when > 0. Same label+figure grammar as
+  Master Plan's `CommercialControl` (flagged for future extraction into a shared
+  `@eventorch/ui` component if a third surface needs it — not refactored here).
+- **Register grouped by delivery package** (the ADR-020 accountability
+  boundary) instead of a flat grid: each group shows the package code (links to
+  the Master Plan package via `?packageId=`), name, delivery strategy, the
+  accountable owner's name, and a `N services · $X estimated` subtotal.
+- **Per-service rows** — name, restrained phase status (quiet coloured text, no
+  pills/dots), brief, target date, estimated amount, and a compact
+  `Source`/`View sourcing` action routing to Vendors (`?serviceId=`).
+- **Phase filter** — a single-select `ToggleGroup` that only offers phases with
+  work in them (never controls for an empty collection); drives a filtered-empty
+  state. Hidden entirely when only one phase is present (the live case).
+- Added `engagementPhase()` / `ENGAGEMENT_PHASES` to `planner-language.ts` — the
+  canonical, testable collapse of the 13 engagement statuses into the five
+  sourcing phases a planner reasons about.
+- Full journey states: populated · loading (summary + row skeletons) ·
+  error+retry (`InlineNotice` risk) · missing-prerequisite (no packages → Master
+  Plan) · true-empty (packages but no external need → Master Plan) ·
+  filtered-empty (clear filter) · read-only (sourcing routes hidden unless
+  `GOVERN_COORDINATION`) · mobile/compact (summary 2-up, rows reflow) ·
+  dark/light. Services stays a projection + handoff — it never mutates the
+  service model (that stays in the package workspace; Vendors runs procurement).
+
+Verification: app+shared-UI typecheck and lint pass; production build passes;
+`git diff --check` clean. Chrome-verified live on the NVIDIA event at desktop
+(populated), dark mode, and mobile (~400px) with a clean console. Tests are
+82/85 — the three failures are all pre-existing and unrelated: the two Concept
+navigation/breadcrumb expectations and `open-items-panel` ResolutionEngine
+(proven by stashing only my two files and re-running the planning test, which
+still fails on the clean baseline). The handoff's stated "83/85" baseline was
+optimistic by one; none of the failures are mine. Not browser-reached with live
+data: the non-TO_SOURCE phase tones, the phase filter, and the empty/error
+states (the NVIDIA event has a single package with three TO_SOURCE needs) —
+their logic is typechecked and the shared components they use are verified
+elsewhere. Only `planner-language.ts` and `services-view.tsx` were changed;
+`master-plan-view.tsx` remains the owner's pre-existing dirty change, untouched.
+
+### Follow-up — Vendors auto-selects the deep-linked service
+
+Wired the `?serviceId=` hand-off into `vendors-view.tsx` so the Services
+register's Source / View sourcing action lands the planner directly on the right
+service. An effect seeds `selectedNeedId` from the URL param once per distinct
+id, only after the packages load and the id matches a real need, so it never
+overrides a manual selection the planner makes afterwards (`needs` is now
+memoised on `commercial.data?.packages` to keep the effect's dependency stable).
+Chrome-verified live: clicking Source on "Security" opened Vendors with Security
+selected in the rail and its brief in the panel — not the default first item
+(Venue hire) — with a clean console. Typecheck, lint, build pass; tests remain
+82/85 (same three pre-existing, unrelated failures); `git diff --check` clean.
+Only `vendors-view.tsx` changed for this follow-up.
+
+### Follow-up — Un-costed services flagged in the danger tone
+
+Owner request: a service whose estimate is 0 should read as an error. A provider
+need with a null or 0 estimate both render as "US$0", so `services-view.tsx` now
+flags that figure — and its sublabel, changed from "estimated" to "Needs
+estimate" — in `text-danger` when `!estimatedAmount`. (The label change is a
+small judgment call to make the red meaningful rather than a bare red "US$0";
+easy to revert to colour-only if the owner prefers.) Verified live on the NVIDIA
+event, which by now carries 5 packages / 15 services (12 of them $0): the 12
+un-costed amounts + "Needs estimate" labels compute to the danger red
+(`lab(35.6 53.9 34.4)`) while the 3 real-valued Venue amounts stay in the
+foreground tone — confirmed by reading computed styles on the real payload, no
+data mutated. Typecheck, lint, build pass; tests 82/85 (same three pre-existing);
+`git diff --check` clean. Only `services-view.tsx` changed for this follow-up.
+
+### Follow-up — Filter chips overlapped (shared ToggleGroup fix)
+
+The Vendors stage filter rendered its labels on top of each other ("To
+prepar"/"Preparing RFP" colliding and spilling past the group border). Root
+cause was in the shared `packages/ui/src/components/toggle-group.tsx`:
+`ToggleGroupItem` forced `flex-1 min-w-0`, so with the group's `w-fit` every
+segment took an equal share and could collapse *below* its own text — invisible
+for uniform icon toggles (graph controls) but broken for variable-width text
+labels. Changed the item to `shrink-0` (natural content width); the `w-fit`
+group now sums the segments into a correct segmented control. Chrome-verified
+the Vendors filter (no overlap) and the Timeline graph toggles (Graph/Timeline,
+Capability/Timeline/Critical path, Rows/Columns, Risks/Blockers, Suggestions —
+no regression). `@eventorch/ui` typecheck, lint, test (19/19), build all pass;
+app typecheck passes. Only `toggle-group.tsx` changed for this fix. NB: the app
+lint is currently red on `delivery-package-workspace-dialog.tsx` (unused
+label imports) — the owner's in-progress edit, left untouched.
+
+## 2026-08-06 — Coordination Vendors rebuilt as the procurement workspace
+
+Reworked `vendors-view.tsx` (the RFP builder) into the procurement execution
+workspace — the action counterpart to the Services register. The old page was a
+flat 15-item rail with a hand-rolled header, inverted `bg-foreground` active
+rows, `Badge` pills, manual currency, and no procurement overview; it also had a
+component LAW violation (primitive `Button`) in the shortlist dialog and a
+hardcoded `NGN` default currency in the record-proposal dialog.
+
+New design, on the established system (PageHeader `display`, `shadow-xs`
+surfaces, `bg-surface-subtle`, mono figures via `NumericText`, `cn()` throughout):
+- **Procurement-position strip** — service needs, to prepare, in market,
+  evaluating, awarded (tone-coded: evaluating warns amber, awarded reads
+  success), the sibling of the Services sourcing strip.
+- **Worklist rail grouped by delivery package**, each service showing a quiet
+  procurement-stage label (no pills) with a calm `primary-subtle` + left-accent
+  active state, plus a stage **filter** that only appears when >1 stage has work.
+- **Working panel** reworked per RFP state: a tone-coded `InlineNotice` status
+  band, the stage's headline action, a clean vendor shortlist, and a proper
+  **proposal comparison** with `NumericText` money, quiet status text, and the
+  Recommend → Award decision (awarded proposal ringed success). The service
+  header carries the same `$0 → danger "needs estimate"` flag as the register.
+- **Responsive**: two-pane on desktop; on mobile the working panel comes first
+  (order utilities) so a tapped service's work is seen before the 15-row list.
+- **All states**: populated, loading (skeletons), error+retry (both queries),
+  true-empty (→ Master Plan), read-only (every mutation gated on
+  `GOVERN_COORDINATION`; a read-only viewer sees the worklist and proposals but
+  no action controls), dark/light, `?serviceId=` deep-link auto-select preserved.
+- Added `procurementStage()` / `PROCUREMENT_STAGES` + RFP/candidate/proposal
+  label maps to `planner-language.ts` (canonical, testable stage collapse).
+- Fixed the two adjacent defects: `shortlist-rfp-vendor-dialog.tsx` now uses
+  `MainButton` (was primitive `Button`); `record-rfp-proposal-dialog.tsx` takes
+  a `defaultCurrency` (was hardcoded `NGN`), fed the event currency.
+
+Verification: app+shared-UI typecheck and lint pass; production build passes;
+`git diff --check` clean; `next-env.d.ts` restored. Chrome-verified live on the
+NVIDIA event (15 services): the real to-prepare state, then the DRAFT/in-market/
+evaluation/awarded panels, the summary counts, the stage filter, dark mode, and
+mobile (panel-first) — the advanced RFP states were driven by a **client-side
+XHR interception that synthesised RFP data without mutating the backend** (the
+app's backend calls go through axios/XHR, not `window.fetch`), so no test RFPs
+were left on the owner's event. Clean console throughout. Tests 82/85 — the same
+three pre-existing, unrelated failures (two Concept nav/breadcrumb + one planning
+ResolutionEngine). Not live-verified with real data: the read-only permission
+path (current user can govern) — logic is typechecked and gates every mutation.
+Changed only the four coordination files + planner-language; `master-plan-view.tsx`
+remains the owner's pre-existing dirty change, untouched.
+
 ## 2026-08-05 — Apply the /events design system to the Overview page
 
 Studied the `/events` portfolio landing as the canonical reference for the

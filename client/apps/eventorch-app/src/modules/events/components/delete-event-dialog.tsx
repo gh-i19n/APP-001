@@ -108,7 +108,7 @@ export function DeleteEventDialog({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <MainButton size="sm" variant="outline">
+        <MainButton size="sm" variant="destructiveOutline">
           <Icon name={config.icon} size={14} />
           {config.triggerLabel}
         </MainButton>
@@ -123,7 +123,7 @@ export function DeleteEventDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction asChild>
-            <MainButton disabled={isLoading} onClick={handleConfirm}>
+            <MainButton className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={isLoading} onClick={handleConfirm}>
               {isLoading ? 'Processing…' : config.confirmText}
             </MainButton>
           </AlertDialogAction>

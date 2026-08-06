@@ -78,10 +78,10 @@ export function AppDialog({
         )}
       >
         <DialogHeader
-          className={cn("shrink-0 border-b border-border bg-surface px-5 py-4")}
+          className={cn("shrink-0 border-b border-border bg-surface p-5")}
         >
           <DialogTitle
-            className={cn("text-sm font-semibold leading-none text-foreground")}
+            className={cn("text-xl font-semibold leading-none text-foreground")}
           >
             {title}
           </DialogTitle>

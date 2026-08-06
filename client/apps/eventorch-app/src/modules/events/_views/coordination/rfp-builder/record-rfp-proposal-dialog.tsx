@@ -12,6 +12,8 @@ interface RecordRfpProposalDialogProps {
   readonly open: boolean;
   readonly vendorName: string;
   readonly isPending: boolean;
+  /** The event's own currency, so a quote defaults to it rather than a fixed code. */
+  readonly defaultCurrency?: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: {
     readonly amount: number;
@@ -27,11 +29,12 @@ export function RecordRfpProposalDialog({
   open,
   vendorName,
   isPending,
+  defaultCurrency = "USD",
   onOpenChange,
   onSubmit,
 }: RecordRfpProposalDialogProps) {
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("NGN");
+  const [currency, setCurrency] = useState(defaultCurrency);
   const [summary, setSummary] = useState("");
   const [terms, setTerms] = useState("");
   const [validUntil, setValidUntil] = useState("");

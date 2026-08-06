@@ -14,7 +14,6 @@ import {
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
 } from '../../hooks/use-corporate-plan'
-import { useEventActivity } from '../../hooks/use-collaboration'
 import {
   useEventAuthorization,
   useEventTeamMembers,
@@ -102,99 +101,6 @@ function CommercialControl({
   )
 }
 
-/** Renders the latest package audit entries without turning an empty log into another large card. */
-function PackageHistory({
-  eventId,
-  entries,
-  isLoading,
-}: {
-  readonly eventId?: string
-  readonly entries: readonly {
-    readonly id: string
-    readonly summary: string
-    readonly createdAt: string
-  }[]
-  readonly isLoading: boolean
-}) {
-  return (
-    <section className={cn('mt-10 border-t border-border pt-7')}>
-      <div className={cn('flex flex-wrap items-end justify-between gap-3')}>
-        <div>
-          <h2
-            className={cn(
-              'm-0 text-lg font-semibold tracking-tight text-foreground',
-            )}
-          >
-            Recent plan activity
-          </h2>
-          <p className={cn('m-0 mt-1 text-sm font-light')}>
-            Package lifecycle and commercial changes are retained in the event
-            record.
-          </p>
-        </div>
-        {eventId ? (
-          <MainButton
-            href={`/events/${eventId}/activity`}
-            size='sm'
-            variant='ghost'
-          >
-            View all activity
-          </MainButton>
-        ) : null}
-      </div>
-      {isLoading ? (
-        <div className={cn('mt-4 space-y-3')}>
-          <Skeleton className={cn('h-4 w-3/5')} />
-          <Skeleton className={cn('h-4 w-2/5')} />
-        </div>
-      ) : entries.length ? (
-        <ol
-          className={cn(
-            'm-0 mt-4 divide-y divide-border rounded-xl bg-surface px-5 shadow-xs',
-          )}
-        >
-          {entries.map((entry) => (
-            <li className={cn('flex items-start gap-3 py-4')} key={entry.id}>
-              <Icon
-                className={cn('mt-0.5 shrink-0 text-primary')}
-                name='Clock'
-                size={15}
-              />
-              <div className={cn('min-w-0')}>
-                <p className={cn('m-0 text-sm text-foreground')}>
-                  {entry.summary}
-                </p>
-                {/* Timestamp digits go through NumericText so the date/time
-                    numerals render as tabular mono data while "Jun"/"PM" stay
-                    on the sans stack — the same number treatment used across
-                    the concept lifecycle pages. */}
-                <p className={cn('m-0 mt-1 text-xs')}>
-                  <NumericText>
-                    {new Intl.DateTimeFormat(undefined, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(entry.createdAt))}
-                  </NumericText>
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <InlineNotice
-          className={cn('mt-4')}
-          icon={<Icon name='Clock' size={15} />}
-          title='Activity will build with the plan'
-          tone='neutral'
-        >
-          Package creation, ownership, budget and provider changes will appear
-          here.
-        </InlineNotice>
-      )}
-    </section>
-  )
-}
-
 /**
  * Coordination mission control. It rolls approved Concept intent into owned,
  * costed delivery packages and routes detailed execution into each package's
@@ -206,7 +112,6 @@ export function MasterPlanView() {
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
-  const activityQuery = useEventActivity(eventId)
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
   const actor = authorization.data
@@ -236,10 +141,6 @@ export function MasterPlanView() {
     workspace?.packages.filter(
       (item) => item.lifecycleStatus === 'CANCELLED',
     ) ?? []
-  const packageActivity =
-    activityQuery.data
-      ?.filter((entry) => entry.entityType === 'DELIVERY_PACKAGE')
-      .slice(0, 5) ?? []
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
@@ -377,7 +278,7 @@ export function MasterPlanView() {
                   isLeftIconVisible
                   onClick={() => setTemplatesOpen(true)}
                   size='sm'
-                  variant='outline'
+                  variant='ghost'
                 >
                   Add another package
                 </MainButton>
@@ -488,12 +389,6 @@ export function MasterPlanView() {
               </MainButton>
             </section>
           ) : null}
-
-          <PackageHistory
-            entries={packageActivity}
-            eventId={eventId}
-            isLoading={activityQuery.isLoading}
-          />
 
           <DeliveryPackageBlueprintPanel
             open={templatesOpen}

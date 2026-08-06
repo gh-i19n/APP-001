@@ -584,7 +584,7 @@ function BuilderSection({
             isLeftIconVisible
             size="sm"
             type="button"
-            variant="outline"
+            variant="primary"
             onClick={onAdd}
           >
             {actionLabel}

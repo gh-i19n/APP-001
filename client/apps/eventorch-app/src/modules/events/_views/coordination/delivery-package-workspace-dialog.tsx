@@ -1,48 +1,47 @@
-"use client";
+'use client'
 
-
-import { cn } from "@eventorch/ui/lib/utils";
-import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Badge } from "@eventorch/ui/components/badge";
-import { NumericText } from "@eventorch/ui/components/numeric-text";
-import { MainButton } from "@eventorch/ui/lib/button";
+import { cn } from '@eventorch/ui/lib/utils'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { Badge } from '@eventorch/ui/components/badge'
+import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { MainButton } from '@eventorch/ui/lib/button'
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@eventorch/ui/components/tabs";
-import { DatePicker } from "@eventorch/ui/lib/inputs";
+} from '@eventorch/ui/components/tabs'
+import { DatePicker } from '@eventorch/ui/lib/inputs'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@eventorch/ui/components/select";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useEffect, useState } from "react";
-import { useSession } from "@/lib/session";
-import { feedback } from "@/lib/tools/feedback";
-import { useEventAuthorization } from "../../hooks/use-planner-event";
-import { canEventAction, canPackage } from "../../lib/event-authorization";
+} from '@eventorch/ui/components/select'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { useEffect, useState } from 'react'
+import { useSession } from '@/lib/session'
+import { feedback } from '@/lib/tools/feedback'
+import { useEventAuthorization } from '../../hooks/use-planner-event'
+import { canEventAction, canPackage } from '../../lib/event-authorization'
 import {
   useAssignDeliveryPackageMutation,
   useAcceptPackageDeliverableMutation,
   useSetDeliveryPackageHealthMutation,
   useTransitionDeliveryPackageMutation,
   useScheduleDeliveryPackageMutation,
-} from "../../hooks/use-corporate-plan";
-import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+} from '../../hooks/use-corporate-plan'
+import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
   DeliveryPackage,
   DeliveryPackageStatus,
   PackageHealth,
-} from "../../types/coordination-commercial";
+} from '../../types/coordination-commercial'
 import {
   AddPackageRecordDialog,
   type PackageRecordKind,
-} from "./add-package-record-dialog";
+} from './add-package-record-dialog'
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERABLE_STATUS_LABELS,
@@ -50,23 +49,23 @@ import {
   PACKAGE_HEALTH_LABELS,
   PACKAGE_STATUS_LABELS,
   plannerLabel,
-} from "./planner-language";
-import { CancelProviderServiceDialog } from "./cancel-provider-service-dialog";
-import { EditPackageBudgetDialog } from "./edit-package-budget-dialog";
-import { EditProviderServiceDialog } from "./edit-provider-service-dialog";
-import { RemoveDeliveryPackageDialog } from "./remove-delivery-package-dialog";
+} from './planner-language'
+import { CancelProviderServiceDialog } from './cancel-provider-service-dialog'
+import { EditPackageBudgetDialog } from './edit-package-budget-dialog'
+import { EditProviderServiceDialog } from './edit-provider-service-dialog'
+import { RemoveDeliveryPackageDialog } from './remove-delivery-package-dialog'
 
 interface DeliveryPackageWorkspaceDialogProps {
-  readonly eventId: string;
-  readonly deliveryPackage: DeliveryPackage;
-  readonly teamMembers: readonly EventTeamMemberResponse[];
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
+  readonly eventId: string
+  readonly deliveryPackage: DeliveryPackage
+  readonly teamMembers: readonly EventTeamMemberResponse[]
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
   readonly onPackageRemoved?: (
-    action: "deleted" | "cancelled",
+    action: 'deleted' | 'cancelled',
     packageName: string,
-  ) => void;
-  readonly page?: boolean;
+  ) => void
+  readonly page?: boolean
 }
 
 /** Returns the team member name used throughout the package workspace. */
@@ -77,14 +76,14 @@ function memberName(
   return (
     teamMembers.find(
       (member) => member.id === memberId || member.userId === memberId,
-    )?.name ?? "Unassigned"
-  );
+    )?.name ?? 'Unassigned'
+  )
 }
 
 interface PackageReadinessCheck {
-  readonly label: string;
-  readonly complete: boolean;
-  readonly detail: string;
+  readonly label: string
+  readonly complete: boolean
+  readonly detail: string
 }
 
 /**
@@ -95,57 +94,57 @@ function packageReadinessChecks(
   deliveryPackage: DeliveryPackage,
 ): readonly PackageReadinessCheck[] {
   const requiresService =
-    deliveryPackage.deliveryStrategy === "EXTERNAL" ||
-    deliveryPackage.deliveryStrategy === "HYBRID";
+    deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
+    deliveryPackage.deliveryStrategy === 'HYBRID'
   return [
     {
-      label: "Owner assigned",
+      label: 'Owner assigned',
       complete: deliveryPackage.assignments.some(
-        (item) => item.role === "ACCOUNTABLE",
+        (item) => item.role === 'ACCOUNTABLE',
       ),
-      detail: "One accountable planner owns the package outcome.",
+      detail: 'One accountable planner owns the package outcome.',
     },
     {
-      label: "Delivery approach confirmed",
-      complete: deliveryPackage.deliveryStrategy !== "UNDECIDED",
-      detail: "Choose who will deliver the package and how.",
+      label: 'Delivery approach confirmed',
+      complete: deliveryPackage.deliveryStrategy !== 'UNDECIDED',
+      detail: 'Choose who will deliver the package and how.',
     },
     {
-      label: "Budget treatment confirmed",
-      complete: deliveryPackage.budgetTreatment !== "TO_BE_ESTIMATED",
-      detail: "Connect the package to an approved funding approach.",
+      label: 'Budget treatment confirmed',
+      complete: deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED',
+      detail: 'Connect the package to an approved funding approach.',
     },
     {
-      label: "Target date set",
+      label: 'Target date set',
       complete: Boolean(deliveryPackage.targetEndDate),
-      detail: "Set the date by which the outcome must be ready.",
+      detail: 'Set the date by which the outcome must be ready.',
     },
     {
-      label: "Accepted output defined",
+      label: 'Accepted output defined',
       complete: deliveryPackage.deliverables.length > 0,
-      detail: "Describe what the client or lead planner will accept.",
+      detail: 'Describe what the client or lead planner will accept.',
     },
     {
       label: requiresService
-        ? "Provider service engaged"
-        : "Delivery work defined",
+        ? 'Provider service engaged'
+        : 'Delivery work defined',
       complete: requiresService
         ? deliveryPackage.serviceEngagements.length > 0
         : deliveryPackage.tasks.length > 0,
       detail: requiresService
-        ? "Create at least one service engagement for external delivery."
-        : "Add the first task that turns the outcome into accountable work.",
+        ? 'Create at least one service engagement for external delivery.'
+        : 'Add the first task that turns the outcome into accountable work.',
     },
-  ];
+  ]
 }
 
 /** Identifies the first missing decision so the owner always has a clear next action. */
 function nextPackageAction(checks: readonly PackageReadinessCheck[]): string {
-  const next = checks.find((check) => !check.complete);
+  const next = checks.find((check) => !check.complete)
   return (
     next?.detail ??
-    "All setup decisions are complete. This package can enter delivery."
-  );
+    'All setup decisions are complete. This package can enter delivery.'
+  )
 }
 
 /**
@@ -161,120 +160,119 @@ export function DeliveryPackageWorkspaceDialog({
   onPackageRemoved,
   page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
-  const assign = useAssignDeliveryPackageMutation(eventId);
-  const transition = useTransitionDeliveryPackageMutation(eventId);
-  const schedule = useScheduleDeliveryPackageMutation(eventId);
-  const setHealth = useSetDeliveryPackageHealthMutation(eventId);
-  const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId);
-  const { data: session } = useSession();
-  const authorization = useEventAuthorization(eventId);
-  const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null);
-  const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null);
-  const [serviceToCancel, setServiceToCancel] = useState<string | null>(null);
-  const [serviceToEdit, setServiceToEdit] = useState<string | null>(null);
-  const [removalOpen, setRemovalOpen] = useState(false);
+  const assign = useAssignDeliveryPackageMutation(eventId)
+  const transition = useTransitionDeliveryPackageMutation(eventId)
+  const schedule = useScheduleDeliveryPackageMutation(eventId)
+  const setHealth = useSetDeliveryPackageHealthMutation(eventId)
+  const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
+  const { data: session } = useSession()
+  const authorization = useEventAuthorization(eventId)
+  const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null)
+  const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null)
+  const [serviceToCancel, setServiceToCancel] = useState<string | null>(null)
+  const [serviceToEdit, setServiceToEdit] = useState<string | null>(null)
+  const [removalOpen, setRemovalOpen] = useState(false)
   const [targetStartDate, setTargetStartDate] = useState(
-    deliveryPackage.targetStartDate ?? "",
-  );
+    deliveryPackage.targetStartDate ?? '',
+  )
   const [targetEndDate, setTargetEndDate] = useState(
-    deliveryPackage.targetEndDate ?? "",
-  );
+    deliveryPackage.targetEndDate ?? '',
+  )
   const packageAllocationAmount = deliveryPackage.allocations.reduce(
     (total, item) => total + item.amount,
     0,
-  );
+  )
   const serviceEstimateTotal = deliveryPackage.serviceEngagements.reduce(
     (total, item) => total + (item.estimatedAmount ?? 0),
     0,
-  );
-  const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal;
+  )
+  const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
   const hasUnsavedTargetDates =
-    targetStartDate !== (deliveryPackage.targetStartDate ?? "") ||
-    targetEndDate !== (deliveryPackage.targetEndDate ?? "");
+    targetStartDate !== (deliveryPackage.targetStartDate ?? '') ||
+    targetEndDate !== (deliveryPackage.targetEndDate ?? '')
   const accountable = deliveryPackage.assignments.find(
-    (item) => item.role === "ACCOUNTABLE",
-  );
+    (item) => item.role === 'ACCOUNTABLE',
+  )
   const allocated = deliveryPackage.allocations.reduce(
     (total, item) => total + item.amount,
     0,
-  );
-  const readinessChecks = packageReadinessChecks(deliveryPackage);
-  const readyForDelivery = readinessChecks.every((check) => check.complete);
-  const nextAction = nextPackageAction(readinessChecks);
-  const canEnterReadyStage = deliveryPackage.lifecycleStatus === "PLANNED";
+  )
+  const readinessChecks = packageReadinessChecks(deliveryPackage)
+  const readyForDelivery = readinessChecks.every((check) => check.complete)
+  const nextAction = nextPackageAction(readinessChecks)
+  const canEnterReadyStage = deliveryPackage.lifecycleStatus === 'PLANNED'
   const currentTeamMemberId =
-    teamMembers.find((member) => member.userId === session?.user.id)?.id ??
-    null;
+    teamMembers.find((member) => member.userId === session?.user.id)?.id ?? null
   const authorizationSnapshot = authorization.data
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
       }
-    : null;
+    : null
   const canManagePackage = canPackage(
     authorizationSnapshot,
     deliveryPackage,
     currentTeamMemberId,
-    "MANAGE_ASSIGNED_PACKAGE",
-  );
+    'MANAGE_ASSIGNED_PACKAGE',
+  )
   const canGovernPackageLifecycle = canEventAction(
     authorizationSnapshot,
-    "GOVERN_COORDINATION",
-  );
+    'GOVERN_COORDINATION',
+  )
   const canManageCommercials = canEventAction(
     authorizationSnapshot,
-    "MANAGE_COMMERCIALS",
-  );
+    'MANAGE_COMMERCIALS',
+  )
   const canManageDelivery = canPackage(
     authorizationSnapshot,
     deliveryPackage,
     currentTeamMemberId,
-    "MANAGE_ASSIGNED_DELIVERY",
-  );
+    'MANAGE_ASSIGNED_DELIVERY',
+  )
   const canAcceptOutputs = canPackage(
     authorizationSnapshot,
     deliveryPackage,
     currentTeamMemberId,
-    "ACCEPT_PACKAGE_OUTPUT",
-  );
-  const canCancelProviderService = canManageDelivery;
-  const canPermanentlyDelete = deliveryPackage.deletable;
+    'ACCEPT_PACKAGE_OUTPUT',
+  )
+  const canCancelProviderService = canManageDelivery
+  const canPermanentlyDelete = deliveryPackage.deletable
   const canRemovePackage =
     canGovernPackageLifecycle &&
-    deliveryPackage.lifecycleStatus !== "CANCELLED" &&
-    deliveryPackage.lifecycleStatus !== "CLOSED";
+    deliveryPackage.lifecycleStatus !== 'CANCELLED' &&
+    deliveryPackage.lifecycleStatus !== 'CLOSED'
   const nextStatuses: readonly DeliveryPackageStatus[] =
-    deliveryPackage.lifecycleStatus === "DRAFT"
-      ? ["PLANNED"]
-      : deliveryPackage.lifecycleStatus === "PLANNED"
-        ? ["READY"]
-        : deliveryPackage.lifecycleStatus === "READY"
-          ? ["ACTIVE"]
-          : deliveryPackage.lifecycleStatus === "ACTIVE"
-            ? ["DELIVERED"]
-            : deliveryPackage.lifecycleStatus === "DELIVERED"
-              ? ["ACCEPTED"]
-              : deliveryPackage.lifecycleStatus === "ACCEPTED"
-                ? ["CLOSED"]
-                : [];
+    deliveryPackage.lifecycleStatus === 'DRAFT'
+      ? ['PLANNED']
+      : deliveryPackage.lifecycleStatus === 'PLANNED'
+        ? ['READY']
+        : deliveryPackage.lifecycleStatus === 'READY'
+          ? ['ACTIVE']
+          : deliveryPackage.lifecycleStatus === 'ACTIVE'
+            ? ['DELIVERED']
+            : deliveryPackage.lifecycleStatus === 'DELIVERED'
+              ? ['ACCEPTED']
+              : deliveryPackage.lifecycleStatus === 'ACCEPTED'
+                ? ['CLOSED']
+                : []
   const previousStatus: DeliveryPackageStatus | null =
-    deliveryPackage.lifecycleStatus === "PLANNED"
-      ? "DRAFT"
-      : deliveryPackage.lifecycleStatus === "READY"
-        ? "PLANNED"
-        : deliveryPackage.lifecycleStatus === "ACTIVE"
-          ? "READY"
-          : deliveryPackage.lifecycleStatus === "DELIVERED"
-            ? "ACTIVE"
-            : deliveryPackage.lifecycleStatus === "ACCEPTED"
-              ? "DELIVERED"
-              : deliveryPackage.lifecycleStatus === "CANCELLED"
-                ? "PLANNED"
-                : null;
+    deliveryPackage.lifecycleStatus === 'PLANNED'
+      ? 'DRAFT'
+      : deliveryPackage.lifecycleStatus === 'READY'
+        ? 'PLANNED'
+        : deliveryPackage.lifecycleStatus === 'ACTIVE'
+          ? 'READY'
+          : deliveryPackage.lifecycleStatus === 'DELIVERED'
+            ? 'ACTIVE'
+            : deliveryPackage.lifecycleStatus === 'ACCEPTED'
+              ? 'DELIVERED'
+              : deliveryPackage.lifecycleStatus === 'CANCELLED'
+                ? 'PLANNED'
+                : null
   useEffect(() => {
-    setTargetStartDate(deliveryPackage.targetStartDate ?? "");
-    setTargetEndDate(deliveryPackage.targetEndDate ?? "");
-  }, [deliveryPackage.targetEndDate, deliveryPackage.targetStartDate]);
+    setTargetStartDate(deliveryPackage.targetStartDate ?? '')
+    setTargetEndDate(deliveryPackage.targetEndDate ?? '')
+  }, [deliveryPackage.targetEndDate, deliveryPackage.targetStartDate])
   const stageOptions = [
     deliveryPackage.lifecycleStatus,
     previousStatus,
@@ -282,26 +280,30 @@ export function DeliveryPackageWorkspaceDialog({
   ].filter(
     (status, index, statuses): status is DeliveryPackageStatus =>
       Boolean(status) && statuses.indexOf(status) === index,
-  );
+  )
 
   return (
     <>
       <AppDialog
-        className={page ? "w-full" : "sm:max-w-5xl"}
+        className={page ? 'w-full' : 'sm:max-w-5xl'}
         open={open}
-        presentation={page ? "page" : "dialog"}
+        presentation={page ? 'page' : 'dialog'}
         title={`${deliveryPackage.packageCode} · ${deliveryPackage.name}`}
         onOpenChange={onOpenChange}
       >
-        <div className={cn("space-y-4")}>
-          <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between")}>
-            <div className={cn("max-w-2xl")}>
+        <div className={cn('space-y-4')}>
+          <div
+            className={cn(
+              'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
+            )}
+          >
+            <div className={cn('max-w-2xl')}>
               {/* System eyebrow signature: capitalize + wide tracking in the
                   primary colour, matching every PageHeader/section eyebrow
                   across the lifecycle pages (was an all-caps literal). */}
               <p
                 className={cn(
-                  "text-xs font-semibold capitalize tracking-widest text-primary",
+                  'text-xs font-semibold capitalize tracking-widest text-primary',
                 )}
               >
                 Outcome
@@ -309,44 +311,48 @@ export function DeliveryPackageWorkspaceDialog({
               {/* The outcome statement deliberately overrides the muted `p`
                   default to full-strength foreground — it is the package's
                   headline promise. */}
-              <p className={cn("mt-2 text-sm text-foreground")}>
+              {/* <p className={cn('mt-2 text-base text-foreground')}>
                 {deliveryPackage.outcome}
-              </p>
+              </p> */}
               {/* Supporting scope sits at the muted `p` default (no explicit
                   token needed) in the lighter description weight. */}
-              <p className={cn("mt-3 text-sm font-light")}>
+              <p className={cn('mt-3 text-sm font-light')}>
                 {deliveryPackage.scope}
               </p>
             </div>
-            <div className={cn("flex flex-wrap gap-2")}>
+            <div className={cn('flex flex-wrap gap-2')}>
               <Badge
                 variant={
-                  deliveryPackage.health === "ON_TRACK"
-                    ? "success"
-                    : deliveryPackage.health === "AT_RISK"
-                      ? "warning"
-                      : "danger"
+                  deliveryPackage.health === 'ON_TRACK'
+                    ? 'success'
+                    : deliveryPackage.health === 'AT_RISK'
+                      ? 'warning'
+                      : 'danger'
                 }
               >
                 {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
               </Badge>
               {canRemovePackage ? (
                 <MainButton
-                  size="sm"
-                  variant="destructiveOutline"
-                  icon={<Icon name="Trash2" size={13} />}
+                  size='sm'
+                  variant='destructiveOutline'
+                  icon={<Icon name='Trash2' size={13} />}
                   isLeftIconVisible
                   onClick={() => setRemovalOpen(true)}
                 >
-                  {canPermanentlyDelete ? "Delete draft" : "Cancel package"}
+                  {canPermanentlyDelete ? 'Delete draft' : 'Cancel package'}
                 </MainButton>
               ) : null}
             </div>
           </div>
 
-          <div className={cn("grid gap-4 border-y border-border py-3 sm:grid-cols-3")}>
-            <div className={cn("space-y-2")}>
-              <p className={cn("text-xs")}>Package owner</p>
+          <div
+            className={cn(
+              'grid gap-4 border-y border-border py-3 sm:grid-cols-3',
+            )}
+          >
+            <div className={cn('space-y-2')}>
+              <p className={cn('text-xs')}>Package owner</p>
               <Select
                 disabled={!canGovernPackageLifecycle}
                 value={accountable?.teamMemberId}
@@ -354,12 +360,12 @@ export function DeliveryPackageWorkspaceDialog({
                   assign.mutate({
                     packageId: deliveryPackage.id,
                     teamMemberId,
-                    role: "ACCOUNTABLE",
+                    role: 'ACCOUNTABLE',
                   })
                 }
               >
-                <SelectTrigger className={cn("w-full")}>
-                  <SelectValue placeholder="Assign owner" />
+                <SelectTrigger className={cn('w-full')}>
+                  <SelectValue placeholder='Assign owner' />
                 </SelectTrigger>
                 <SelectContent>
                   {teamMembers.map((member) => (
@@ -370,12 +376,12 @@ export function DeliveryPackageWorkspaceDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className={cn("space-y-2")}>
-              <p className={cn("text-xs")}>Current stage</p>
+            <div className={cn('space-y-2')}>
+              <p className={cn('text-xs')}>Current stage</p>
               {canGovernPackageLifecycle ? (
                 <Select
                   value={deliveryPackage.lifecycleStatus}
-                  onValueChange={(status) => (
+                  onValueChange={(status) =>
                     transition.mutate(
                       {
                         packageId: deliveryPackage.id,
@@ -383,17 +389,17 @@ export function DeliveryPackageWorkspaceDialog({
                       },
                       {
                         onSuccess: () =>
-                          feedback.success("Package stage updated"),
+                          feedback.success('Package stage updated'),
                         onError: (error) =>
                           feedback.error(
                             error,
-                            "Unable to change the package stage.",
+                            'Unable to change the package stage.',
                           ),
                       },
                     )
-                  )}
+                  }
                 >
-                  <SelectTrigger className={cn("w-full")}>
+                  <SelectTrigger className={cn('w-full')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -405,24 +411,24 @@ export function DeliveryPackageWorkspaceDialog({
                       >
                         {PACKAGE_STATUS_LABELS[status as DeliveryPackageStatus]}
                         {status === deliveryPackage.lifecycleStatus
-                          ? " (current)"
+                          ? ' (current)'
                           : status === previousStatus
-                            ? deliveryPackage.lifecycleStatus === "CANCELLED"
-                              ? " (restore)"
-                              : " (move back)"
-                            : ""}
+                            ? deliveryPackage.lifecycleStatus === 'CANCELLED'
+                              ? ' (restore)'
+                              : ' (move back)'
+                            : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               ) : (
-                <p className={cn("text-sm font-medium text-foreground")}>
+                <p className={cn('text-sm font-medium text-foreground')}>
                   {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
                 </p>
               )}
             </div>
-            <div className={cn("space-y-2")}>
-              <p className={cn("text-xs")}>Delivery confidence</p>
+            <div className={cn('space-y-2')}>
+              <p className={cn('text-xs')}>Delivery confidence</p>
               <Select
                 disabled={!canManagePackage}
                 value={deliveryPackage.health}
@@ -434,61 +440,66 @@ export function DeliveryPackageWorkspaceDialog({
                     },
                     {
                       onSuccess: () =>
-                        feedback.success("Delivery confidence updated"),
+                        feedback.success('Delivery confidence updated'),
                       onError: (error) =>
                         feedback.error(
                           error,
-                          "Unable to update delivery confidence.",
+                          'Unable to update delivery confidence.',
                         ),
                     },
                   )
                 }
               >
-                <SelectTrigger className={cn("w-full")}>
+                <SelectTrigger className={cn('w-full')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ON_TRACK">On track</SelectItem>
-                  <SelectItem value="AT_RISK">Needs attention</SelectItem>
-                  <SelectItem value="BLOCKED">Cannot proceed</SelectItem>
+                  <SelectItem value='ON_TRACK'>On track</SelectItem>
+                  <SelectItem value='AT_RISK'>Needs attention</SelectItem>
+                  <SelectItem value='BLOCKED'>Cannot proceed</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
-          <Tabs className={cn("h-128")} defaultValue="overview">
-            <TabsList className={cn("w-full justify-start overflow-x-auto")}>
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="budget">Budget</TabsTrigger>
-              <TabsTrigger value="delivery">Delivery</TabsTrigger>
-              <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>
+          <Tabs defaultValue='overview'>
+            <TabsList className={cn('w-full mb-6 justify-start overflow-x-auto')}>
+              <TabsTrigger value='overview'>Overview</TabsTrigger>
+              <TabsTrigger value='budget'>Budget</TabsTrigger>
+              <TabsTrigger value='delivery'>Delivery</TabsTrigger>
+              <TabsTrigger value='outputs'>Tasks & outputs</TabsTrigger>
             </TabsList>
-            <TabsContent
-              className={cn("mt-3 h-full overflow-y-auto pr-1")}
-              value="overview"
-            >
-              <div className={cn("flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end")}>
-                <div className={cn("space-y-1.5")}>
-                  <p className={cn("text-xs")}>Target start date</p>
+            <TabsContent value='overview'>
+              <div
+                className={cn(
+                  'flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end',
+                )}
+              >
+                <div className={cn('space-y-1.5')}>
+                  <p className={cn('text-xs')}>Target start date</p>
                   <DatePicker
-                    className={cn("h-8 w-44 border-border bg-surface px-2.5 text-xs")}
+                    className={cn(
+                      'h-8 w-44 border-border bg-surface px-2.5 text-xs',
+                    )}
                     disabled={!canManagePackage}
                     onChange={setTargetStartDate}
-                    placeholder="Select start date"
+                    placeholder='Select start date'
                     value={targetStartDate}
                   />
                 </div>
-                <div className={cn("space-y-1.5")}>
-                  <p className={cn("text-xs")}>Target end date</p>
+                <div className={cn('space-y-1.5')}>
+                  <p className={cn('text-xs')}>Target end date</p>
                   <DatePicker
-                    className={cn("h-8 w-44 border-border bg-surface px-2.5 text-xs")}
+                    className={cn(
+                      'h-8 w-44 border-border bg-surface px-2.5 text-xs',
+                    )}
                     disabled={!canManagePackage}
                     onChange={setTargetEndDate}
-                    placeholder="Select end date"
+                    placeholder='Select end date'
                     value={targetEndDate}
                   />
                 </div>
                 <MainButton
-                  className={cn("h-8")}
+                  className={cn('h-8')}
                   isDisabled={
                     !canManagePackage ||
                     !hasUnsavedTargetDates ||
@@ -505,53 +516,63 @@ export function DeliveryPackageWorkspaceDialog({
                       scheduleWindow: deliveryPackage.scheduleWindow,
                     })
                   }
-                  variant="outline"
+                  variant='outline'
                 >
                   {schedule.isPending
-                    ? "Saving dates…"
+                    ? 'Saving dates…'
                     : hasUnsavedTargetDates
-                      ? "Save target dates"
-                      : "Dates saved"}
+                      ? 'Save target dates'
+                      : 'Dates saved'}
                 </MainButton>
               </div>
 
-              <section className={cn("pt-4")}>
-                <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between")}>
+              <section className={cn('pt-4')}>
+                <div
+                  className={cn(
+                    'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
+                  )}
+                >
                   <div>
-                    <h3 className={cn("text-sm font-semibold text-foreground")}>
+                    <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Package readiness
                     </h3>
-                    <p className={cn("mt-1 max-w-2xl text-xs font-light")}>
+                    <p className={cn('mt-1 max-w-2xl text-xs font-light')}>
                       Complete these decisions before the package owner moves it
                       from planning into delivery.
                     </p>
                   </div>
                   {/* Readiness ratio is data, so the digits render as tabular
                       mono via NumericText while "complete" stays sans. */}
-                  <Badge variant={readyForDelivery ? "success" : "outline"}>
+                  <Badge variant={readyForDelivery ? 'success' : 'outline'}>
                     <NumericText>
                       {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
                     </NumericText>
                   </Badge>
                 </div>
-                <div className={cn("mt-3 grid gap-1.5 sm:grid-cols-2")}>
+                <div className={cn('mt-3 grid gap-1.5 sm:grid-cols-2')}>
                   {readinessChecks.map((check) => (
                     <div
-                      className={cn("flex min-h-0 items-center gap-2 border-b border-border px-1 py-2")}
+                      className={cn(
+                        'flex min-h-0 items-center gap-2 border-b border-border px-1 py-2',
+                      )}
                       key={check.label}
                     >
                       <Icon
                         className={cn(
-                          check.complete ? "text-success" : "text-foreground-muted",
+                          check.complete
+                            ? 'text-success'
+                            : 'text-foreground-muted',
                         )}
-                        name={check.complete ? "CheckCircle" : "Circle"}
+                        name={check.complete ? 'CheckCircle' : 'Circle'}
                         size={15}
                       />
-                      <div className={cn("min-w-0")}>
-                        <p className={cn("text-xs font-medium text-foreground")}>
+                      <div className={cn('min-w-0')}>
+                        <p
+                          className={cn('text-xs font-medium text-foreground')}
+                        >
                           {check.label}
                         </p>
-                        <p className={cn("mt-0.5 line-clamp-1 text-xs")}>
+                        <p className={cn('mt-0.5 line-clamp-1 text-xs')}>
                           {check.detail}
                         </p>
                       </div>
@@ -564,14 +585,18 @@ export function DeliveryPackageWorkspaceDialog({
                     InlineNotice always carries a tinted background, which would
                     change this row's look — left as a typography-only cleanup
                     here and surfaced for a follow-up decision. */}
-                <p className={cn("mt-3 border-l-2 border-primary px-3 py-1.5 text-xs")}>
-                  <span className={cn("font-semibold text-foreground")}>
-                    Next action:{" "}
+                <p
+                  className={cn(
+                    'mt-3 border-l-2 border-primary px-3 py-1.5 text-xs',
+                  )}
+                >
+                  <span className={cn('font-semibold text-foreground')}>
+                    Next action:{' '}
                   </span>
                   {nextAction}
                 </p>
                 {canEnterReadyStage ? (
-                  <div className={cn("mt-4 flex flex-wrap items-center gap-3")}>
+                  <div className={cn('mt-4 flex flex-wrap items-center gap-3')}>
                     <MainButton
                       isDisabled={
                         !canGovernPackageLifecycle ||
@@ -582,71 +607,68 @@ export function DeliveryPackageWorkspaceDialog({
                         transition.mutate(
                           {
                             packageId: deliveryPackage.id,
-                            status: "READY",
+                            status: 'READY',
                           },
                           {
                             onSuccess: () =>
-                              feedback.success("Package marked ready"),
+                              feedback.success('Package marked ready'),
                             onError: (error) =>
                               feedback.error(
                                 error,
-                                "Unable to mark the package ready.",
+                                'Unable to mark the package ready.',
                               ),
                           },
-                        );
+                        )
                       }}
                     >
-                      <Icon name="CheckCircle" size={15} />
+                      <Icon name='CheckCircle' size={15} />
                       {transition.isPending
-                        ? "Marking package ready…"
-                        : "Mark package ready"}
+                        ? 'Marking package ready…'
+                        : 'Mark package ready'}
                     </MainButton>
                   </div>
                 ) : (
-                  <p className={cn("mt-4 text-xs")}>
-                    {deliveryPackage.lifecycleStatus === "DRAFT"
-                      ? "Move this package to Plan details in progress before marking it ready."
-                      : deliveryPackage.lifecycleStatus === "CANCELLED"
-                        ? "Restore this package to Plan details in progress from the stage selector before marking it ready."
-                        : "This package has already moved beyond readiness."}
+                  <p className={cn('mt-4 text-xs')}>
+                    {deliveryPackage.lifecycleStatus === 'DRAFT'
+                      ? 'Move this package to Plan details in progress before marking it ready.'
+                      : deliveryPackage.lifecycleStatus === 'CANCELLED'
+                        ? 'Restore this package to Plan details in progress from the stage selector before marking it ready.'
+                        : 'This package has already moved beyond readiness.'}
                   </p>
                 )}
               </section>
             </TabsContent>
 
-            <TabsContent
-              className={cn("mt-3 h-full overflow-y-auto pr-1")}
-              value="budget"
-            >
+            <TabsContent value='budget'>
               <section>
-                <div className={cn("flex items-center justify-between gap-3")}>
+                <div className={cn('flex items-center justify-between gap-3')}>
                   <div>
-                    <h3 className={cn("text-sm font-semibold text-foreground")}>
+                    <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Package budget
                     </h3>
-                    <p className={cn("mt-1 text-xs")}>
+                    <p className={cn('mt-1 text-xs')}>
                       <NumericText>
                         {`${allocated.toLocaleString()} planned · ${BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}`}
                       </NumericText>
                     </p>
                   </div>
                   {canManageCommercials ? (
-                    <div className={cn("flex flex-wrap gap-2")}>
+                    <div className={cn('flex flex-wrap gap-2')}>
                       <MainButton
-                        size="sm"
-                        variant="outline"
-                        icon={<Icon name="Plus" size={12} />}
+                        size='sm'
+                        variant='outline'
+                        icon={<Icon name='Plus' size={12} />}
                         isLeftIconVisible
-                        onClick={() => setRecordKind("allocation")}
+                        onClick={() => setRecordKind('allocation')}
                       >
                         Set aside budget
                       </MainButton>
                       <MainButton
-                        size="sm"
-                        variant="outline"
-                        icon={<Icon name="Plus" size={12} />}
+                        size='sm'
+                        variant='outline'
+                        icon={<Icon name='Plus' size={12} />}
                         isLeftIconVisible
-                        onClick={() => setRecordKind("ledger")}
+                        onClick={() => setRecordKind('ledger')}
                       >
                         Update cost estimate
                       </MainButton>
@@ -654,50 +676,85 @@ export function DeliveryPackageWorkspaceDialog({
                   ) : null}
                 </div>
                 {!canManageCommercials ? (
-                  <p className={cn("mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs")}>
+                  <p
+                    className={cn(
+                      'mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs',
+                    )}
+                  >
                     You can review this package budget. Allocation and cost
                     changes require Lead Planner or organization commercial
                     authority.
                   </p>
                 ) : null}
-                <div className={cn("mt-3 space-y-2")}>
-                  <div className={cn("grid gap-2 sm:grid-cols-3")}>
-                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
-                      <p className={cn("text-xs")}>Package allocation</p>
-                      <p className={cn("text-sm font-medium text-foreground")}>
-                        <NumericText>{packageAllocationAmount.toLocaleString()}</NumericText>
+                <div className={cn('mt-3 space-y-2')}>
+                  <div className={cn('grid gap-2 sm:grid-cols-3')}>
+                    <div
+                      className={cn(
+                        'rounded-md border border-border bg-surface px-3 py-2',
+                      )}
+                    >
+                      <p className={cn('text-xs')}>Package allocation</p>
+                      <p className={cn('text-sm font-medium text-foreground')}>
+                        <NumericText>
+                          {packageAllocationAmount.toLocaleString()}
+                        </NumericText>
                       </p>
                     </div>
-                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
-                      <p className={cn("text-xs")}>Provider estimates</p>
-                      <p className={cn("text-sm font-medium text-foreground")}>
-                        <NumericText>{serviceEstimateTotal.toLocaleString()}</NumericText>
+                    <div
+                      className={cn(
+                        'rounded-md border border-border bg-surface px-3 py-2',
+                      )}
+                    >
+                      <p className={cn('text-xs')}>Provider estimates</p>
+                      <p className={cn('text-sm font-medium text-foreground')}>
+                        <NumericText>
+                          {serviceEstimateTotal.toLocaleString()}
+                        </NumericText>
                       </p>
                     </div>
-                    <div className={cn("rounded-md border border-border bg-surface px-3 py-2")}>
-                      <p className={cn("text-xs")}>Unallocated headroom</p>
-                      <p className={cn("text-sm font-medium", packageBudgetHeadroom < 0 ? "text-danger" : "text-foreground")}>
-                        <NumericText>{packageBudgetHeadroom.toLocaleString()}</NumericText>
+                    <div
+                      className={cn(
+                        'rounded-md border border-border bg-surface px-3 py-2',
+                      )}
+                    >
+                      <p className={cn('text-xs')}>Unallocated headroom</p>
+                      <p
+                        className={cn(
+                          'text-sm font-medium',
+                          packageBudgetHeadroom < 0
+                            ? 'text-danger'
+                            : 'text-foreground',
+                        )}
+                      >
+                        <NumericText>
+                          {packageBudgetHeadroom.toLocaleString()}
+                        </NumericText>
                       </p>
                     </div>
                   </div>
                   {deliveryPackage.allocations.map((item) => (
                     <div
-                      className={cn("flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm")}
+                      className={cn(
+                        'flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm',
+                      )}
                       key={item.id}
                     >
-                      <span className={cn("text-foreground")}>{item.label}</span>
-                      <div className={cn("flex items-center gap-2")}>
-                        <span className={cn("font-medium text-foreground")}>
-                          <NumericText>{item.amount.toLocaleString()}</NumericText>
+                      <span className={cn('text-foreground')}>
+                        {item.label}
+                      </span>
+                      <div className={cn('flex items-center gap-2')}>
+                        <span className={cn('font-medium text-foreground')}>
+                          <NumericText>
+                            {item.amount.toLocaleString()}
+                          </NumericText>
                         </span>
                         {canManageCommercials ? (
                           <MainButton
                             aria-label={`Edit ${item.label} budget`}
-                            size="icon"
+                            size='icon'
                             title={`Edit ${item.label} budget`}
-                            variant="ghost"
-                            icon={<Icon name="Pencil" size={14} />}
+                            variant='ghost'
+                            icon={<Icon name='Pencil' size={14} />}
                             isIconOnly
                             onClick={() => setBudgetToEdit(item.id)}
                           />
@@ -709,52 +766,57 @@ export function DeliveryPackageWorkspaceDialog({
               </section>
             </TabsContent>
 
-            <TabsContent
-              className={cn("mt-3 h-full overflow-y-auto pr-1")}
-              value="delivery"
-            >
+            <TabsContent value='delivery'>
               <section>
-                <div className={cn("flex items-center justify-between gap-3")}>
+                <div className={cn('flex items-center justify-between gap-3')}>
                   <div>
-                    <h3 className={cn("text-sm font-semibold text-foreground")}>
+                    <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Provider services
                     </h3>
-                    <p className={cn("mt-1 text-xs font-light")}>
+                    <p className={cn('mt-1 text-xs font-light')}>
                       Add the outside services this package needs, then procure
                       a vendor from the Vendors page.
                     </p>
                   </div>
                   <MainButton
-                    size="sm"
-                    variant="outline"
-                    icon={<Icon name="Plus" size={12} />}
+                    size='sm'
+                    variant='primary'
+                    icon={<Icon name='Plus' size={12} />}
                     isLeftIconVisible
                     isDisabled={!canManageDelivery}
-                    onClick={() => setRecordKind("engagement")}
+                    onClick={() => setRecordKind('engagement')}
                   >
                     Add required service
                   </MainButton>
                 </div>
-                <div className={cn("mt-3 space-y-2")}>
+                <div className={cn('mt-3 space-y-2')}>
                   {deliveryPackage.serviceEngagements.map((item) => (
                     <div
-                      className={cn("rounded-md border border-border px-3 py-2")}
+                      className={cn(
+                        'rounded-md border border-border px-3 py-2',
+                      )}
                       key={item.id}
                     >
-                      <div className={cn("flex items-center justify-between gap-3")}>
-                        <p className={cn("text-sm font-medium text-foreground")}>
+                      <div
+                        className={cn(
+                          'flex items-center justify-between gap-3',
+                        )}
+                      >
+                        <p
+                          className={cn('text-sm font-medium text-foreground')}
+                        >
                           {item.name}
                         </p>
-                        <Badge variant="outline">
+                        {/* <Badge className="text" variant="warningOutline">
                           {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
-                        </Badge>
+                        </Badge> */}
                       </div>
-                      <p className={cn("mt-1 line-clamp-2 text-xs")}>
+                      <p className={cn('mt-1 line-clamp-2 text-xs')}>
                         {item.brief}
                       </p>
-                      <p className={cn("mt-2 text-xs")}>
+                      <p className={cn('mt-2 text-xs')}>
                         <NumericText>
-                          {`Estimated service cost: ${item.estimatedAmount?.toLocaleString() ?? "Not estimated"}`}
+                          {`Estimated service cost: ${item.estimatedAmount?.toLocaleString() ?? 'Not estimated'}`}
                         </NumericText>
                       </p>
                       {/*
@@ -762,73 +824,79 @@ export function DeliveryPackageWorkspaceDialog({
                         reaches a terminal state — closed and cancelled records
                         are procurement history, which is never rewritten.
                       */}
-                      {item.lifecycleStatus !== "CLOSED" &&
-                      item.lifecycleStatus !== "CANCELLED" ? (
-                        <div className={cn("mt-2 flex flex-wrap gap-2")}>
-                          {canManageDelivery ? (
-                            <MainButton
-                              size="sm"
-                              variant="outline"
-                              icon={<Icon name="Pencil" size={12} />}
-                              isLeftIconVisible
-                              onClick={() => setServiceToEdit(item.id)}
-                            >
-                              Edit service
-                            </MainButton>
-                          ) : null}
-                          {canCancelProviderService ? (
-                            <MainButton
-                              size="sm"
-                              variant="destructiveOutline"
-                              onClick={() => setServiceToCancel(item.id)}
-                            >
-                              Cancel service
-                            </MainButton>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      {item.lifecycleStatus !== 'CLOSED' &&
+                        item.lifecycleStatus !== 'CANCELLED' && (
+                          <div className={cn('mt-2 flex flex-wrap gap-2')}>
+                            {canCancelProviderService && (
+                              <MainButton
+                                size='sm'
+                                variant='ghost'
+                                className='text-danger'
+                                onClick={() => setServiceToCancel(item.id)}
+                              >
+                                Cancel service
+                              </MainButton>
+                            )}
+                            {canManageDelivery && (
+                              <MainButton
+                                size='sm'
+                                variant='primaryOutline'
+                                icon={<Icon name='Pencil' size={12} />}
+                                isLeftIconVisible
+                                onClick={() => setServiceToEdit(item.id)}
+                              >
+                                Edit service
+                              </MainButton>
+                            )}
+                          </div>
+                        )}
                     </div>
                   ))}
                 </div>
               </section>
             </TabsContent>
 
-            <TabsContent
-              className={cn("mt-3 h-full overflow-y-auto pr-1")}
-              value="outputs"
-            >
-              <div className={cn("grid gap-6 lg:grid-cols-2")}>
+            <TabsContent value='outputs'>
+              <div className={cn('grid gap-6 lg:grid-cols-2')}>
                 <section>
-                  <div className={cn("flex items-center justify-between gap-3")}>
-                    <h3 className={cn("text-sm font-semibold text-foreground")}>Tasks</h3>
+                  <div
+                    className={cn('flex items-center justify-between gap-3')}
+                  >
+                    <h3 className={cn('text-sm font-semibold text-foreground')}>
+                      Tasks
+                    </h3>
                     <MainButton
-                      size="sm"
-                      variant="outline"
-                      icon={<Icon name="Plus" size={12} />}
+                      size='sm'
+                      variant='primary'
+                      icon={<Icon name='Plus' size={12} />}
                       isLeftIconVisible
                       isDisabled={!canManageDelivery}
-                      onClick={() => setRecordKind("task")}
+                      onClick={() => setRecordKind('task')}
                     >
                       Add task
                     </MainButton>
                   </div>
-                  <div className={cn("mt-3 space-y-2")}>
+                  <div className={cn('mt-3 space-y-2')}>
                     {deliveryPackage.tasks.map((task) => (
                       <div
-                        className={cn("rounded-md border border-border px-3 py-2")}
+                        className={cn(
+                          'rounded-md border border-border px-3 py-2',
+                        )}
                         key={task.id}
                       >
-                        <p className={cn("text-sm font-medium text-foreground")}>
+                        <p
+                          className={cn('text-sm font-medium text-foreground')}
+                        >
                           {task.title}
                         </p>
                         {/* Owner + due date on one muted line; NumericText sets
                             the due-date digits as tabular mono. */}
-                        <p className={cn("mt-1 text-xs")}>
+                        <p className={cn('mt-1 text-xs')}>
                           <NumericText>
                             {`${memberName(teamMembers, task.assignedTo)}${
                               task.dueDate
                                 ? ` · due ${task.dueDate}`
-                                : " · no due date"
+                                : ' · no due date'
                             }`}
                           </NumericText>
                         </p>
@@ -838,48 +906,60 @@ export function DeliveryPackageWorkspaceDialog({
                 </section>
 
                 <section>
-                  <div className={cn("flex items-center justify-between gap-3")}>
-                    <h3 className={cn("text-sm font-semibold text-foreground")}>
+                  <div
+                    className={cn('flex items-center justify-between gap-3')}
+                  >
+                    <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Expected deliverables
                     </h3>
                     <MainButton
-                      size="sm"
-                      variant="outline"
-                      icon={<Icon name="Plus" size={12} />}
+                      size='sm'
+                      variant='primary'
+                      icon={<Icon name='Plus' size={12} />}
                       isLeftIconVisible
                       isDisabled={!canManageDelivery}
-                      onClick={() => setRecordKind("deliverable")}
+                      onClick={() => setRecordKind('deliverable')}
                     >
                       Add deliverable
                     </MainButton>
                   </div>
-                  <div className={cn("mt-3 space-y-2")}>
+                  <div className={cn('mt-3 space-y-2')}>
                     {deliveryPackage.deliverables.map((deliverable) => (
                       <div
-                        className={cn("rounded-md border border-border px-3 py-2")}
+                        className={cn(
+                          'rounded-md border border-border px-3 py-2',
+                        )}
                         key={deliverable.id}
                       >
-                        <div className={cn("flex items-center justify-between gap-3")}>
-                          <p className={cn("text-sm font-medium text-foreground")}>
+                        <div
+                          className={cn(
+                            'flex items-center justify-between gap-3',
+                          )}
+                        >
+                          <p
+                            className={cn(
+                              'text-sm font-medium text-foreground',
+                            )}
+                          >
                             {deliverable.name}
                           </p>
-                          <Badge variant="outline">
+                          {/* <Badge variant='outline'>
                             {plannerLabel(
                               DELIVERABLE_STATUS_LABELS,
                               deliverable.status,
                             )}
-                          </Badge>
+                          </Badge> */}
                         </div>
-                        <p className={cn("mt-1 text-xs")}>
+                        <p className={cn('mt-1 text-xs')}>
                           Approval requirement: {deliverable.acceptanceCriteria}
                         </p>
-                        {deliverable.status !== "ACCEPTED" &&
+                        {deliverable.status !== 'ACCEPTED' &&
                         canAcceptOutputs ? (
                           <MainButton
-                            className={cn("mt-2")}
+                            className={cn('mt-2')}
                             isDisabled={acceptDeliverable.isPending}
-                            size="sm"
-                            variant="ghost"
+                            size='sm'
+                            variant='ghost'
                             onClick={() =>
                               acceptDeliverable.mutate({
                                 packageId: deliveryPackage.id,
@@ -903,7 +983,7 @@ export function DeliveryPackageWorkspaceDialog({
       <AddPackageRecordDialog
         eventId={eventId}
         kind={
-          recordKind === "allocation" || recordKind === "ledger"
+          recordKind === 'allocation' || recordKind === 'ledger'
             ? canManageCommercials
               ? recordKind
               : null
@@ -918,7 +998,7 @@ export function DeliveryPackageWorkspaceDialog({
         teamMembers={teamMembers}
         onChangeKind={setRecordKind}
         onOpenChange={(next) => {
-          if (!next) setRecordKind(null);
+          if (!next) setRecordKind(null)
         }}
       />
       {canManageCommercials ? (
@@ -931,7 +1011,7 @@ export function DeliveryPackageWorkspaceDialog({
           eventId={eventId}
           packageId={deliveryPackage.id}
           onOpenChange={(next) => {
-            if (!next) setBudgetToEdit(null);
+            if (!next) setBudgetToEdit(null)
           }}
         />
       ) : null}
@@ -945,7 +1025,7 @@ export function DeliveryPackageWorkspaceDialog({
           eventId={eventId}
           packageId={deliveryPackage.id}
           onOpenChange={(next) => {
-            if (!next) setServiceToEdit(null);
+            if (!next) setServiceToEdit(null)
           }}
         />
       ) : null}
@@ -958,10 +1038,10 @@ export function DeliveryPackageWorkspaceDialog({
           serviceName={
             deliveryPackage.serviceEngagements.find(
               (item) => item.id === serviceToCancel,
-            )?.name ?? "provider service"
+            )?.name ?? 'provider service'
           }
           onOpenChange={(next) => {
-            if (!next) setServiceToCancel(null);
+            if (!next) setServiceToCancel(null)
           }}
         />
       ) : null}
@@ -973,12 +1053,12 @@ export function DeliveryPackageWorkspaceDialog({
           packageName={deliveryPackage.name}
           permanentDelete={canPermanentlyDelete}
           onRemoved={(action) => {
-            onOpenChange(false);
-            onPackageRemoved?.(action, deliveryPackage.name);
+            onOpenChange(false)
+            onPackageRemoved?.(action, deliveryPackage.name)
           }}
           onOpenChange={setRemovalOpen}
         />
       ) : null}
     </>
-  );
+  )
 }

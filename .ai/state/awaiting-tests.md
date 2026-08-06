@@ -8,6 +8,87 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+### Engagement sourcing-phase collapse
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/planner-language.ts`
+  (`engagementPhase`, `ENGAGEMENT_PHASES`).
+- **Behavior to cover:** every one of the 13 `ServiceEngagementStatus` values maps
+  to the expected phase (NEED_IDENTIFIED/BRIEF_READY → TO_SOURCE; SOURCING/
+  QUOTES_RECEIVED/RECOMMENDED/AWARD_PENDING → IN_MARKET; AWARDED/CONTRACTED →
+  SECURED; IN_DELIVERY → IN_DELIVERY; DELIVERED/ACCEPTED/CLOSED → DELIVERED;
+  CANCELLED → CANCELLED), and `ENGAGEMENT_PHASES` stays ordered by `order`.
+- **Why it matters:** this collapse drives the Services register's funnel summary,
+  per-row status tone, and the phase filter. A miscategorised status would put a
+  need in the wrong funnel bucket (e.g. counting an in-market service as "to
+  source"), and the map must stay exhaustive as backend statuses evolve.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Services register).
+
+### Services register grouping, summary, and states
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/services-view.tsx`.
+- **Behavior to cover:** provider needs group under their delivery package with a
+  correct `N services · $X estimated` subtotal; cancelled packages and cancelled
+  engagements are excluded; the sourcing-position strip sums estimated spend and
+  the funnel counts across active needs; the phase filter appears only when more
+  than one phase is present, filters the register, and its filtered-empty state
+  resets to All; missing-prerequisite (no packages) and true-empty (packages but
+  no external need) each route to Master Plan; the `Source`/`Start sourcing`
+  routes are hidden when the actor lacks `GOVERN_COORDINATION`.
+- **Why it matters:** this is the external-delivery register and sourcing hand-off;
+  a regression that mis-sums the funnel, shows controls for an empty collection,
+  or leaks sourcing routes to a read-only actor would misreport commitment or
+  break the projection/permission boundary.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Services register).
+
+### Procurement stage collapse
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/planner-language.ts`
+  (`procurementStage`, `PROCUREMENT_STAGES`).
+- **Behavior to cover:** a null/undefined RFP status → `TO_PREPARE`; `DRAFT` →
+  `DRAFTING`; `ISSUED` → `IN_MARKET`; `RESPONSES_RECEIVED`/`EVALUATION`/
+  `RECOMMENDED` → `EVALUATING`; `AWARDED`/`CLOSED` → `AWARDED`; `CANCELLED` →
+  `TO_PREPARE` (re-preparable). `PROCUREMENT_STAGES` stays ordered by `order`.
+- **Why it matters:** this drives the Vendors procurement-position counts, the
+  worklist stage labels/tones, and the stage filter. A miscategorised status
+  would misreport where sourcing stands (e.g. an issued RFP counted as "to
+  prepare"), and the map must stay exhaustive as RFP statuses evolve.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Vendors workspace).
+
+### Vendors procurement workspace states and gating
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/vendors-view.tsx`.
+- **Behavior to cover:** service needs group under their package; the position
+  strip counts each stage over active (non-cancelled) needs; the stage filter
+  appears only with >1 present stage and filters the worklist; a `?serviceId=`
+  deep link auto-selects that need once; the working panel renders the right
+  surface per RFP state (no RFP → prepare prompt; DRAFT → shortlist/issue;
+  ISSUED → record proposal; EVALUATION → recommend/award; AWARDED → contract
+  hand-off); every mutation control (Prepare RFP, Shortlist, Issue, Record,
+  Recommend, Award, Confirm contract) is hidden when the actor lacks
+  `GOVERN_COORDINATION`.
+- **Why it matters:** this is the procurement execution surface; a regression
+  that mis-stages a need, shows controls for an empty collection, or leaks
+  sourcing/award actions to a read-only actor would misreport procurement or
+  break the permission boundary.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Vendors workspace).
+
+### Record-proposal dialog defaults to the event currency
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/record-rfp-proposal-dialog.tsx`.
+- **Behavior to cover:** the currency field initialises from the `defaultCurrency`
+  prop (the event currency) rather than a fixed `NGN`, and still lets the planner
+  override it before submitting.
+- **Why it matters:** a hardcoded currency silently records vendor quotes in the
+  wrong denomination on any non-NGN event.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Vendors workspace).
+
+### Vendors auto-selects a deep-linked service
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/vendors-view.tsx`.
+- **Behavior to cover:** mounting with `?serviceId=<id>` where the id matches a
+  package service need selects that need (rail active + main panel), not the
+  default first need; an unknown/absent id leaves the default selection; the
+  seed applies once per distinct id and does not override a manual selection made
+  afterwards under the same param.
+- **Why it matters:** this is the Services → Vendors hand-off; a regression that
+  ignored the param, or that kept re-forcing the URL selection over the planner's
+  clicks, would break or hijack the sourcing entry point.
+- **Added:** 2026-08-06, during `refactor/modern-dashboard-shell` (Services register).
+
 ### EmptyState wrapper renders and omits parts correctly
 - **Where:** `client/packages/ui/src/components/empty-state.tsx`; piloted on
   `event-list.tsx`.

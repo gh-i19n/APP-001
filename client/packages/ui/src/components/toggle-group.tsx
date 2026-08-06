@@ -59,7 +59,14 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
-        'min-w-0 flex-1 shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l',
+        // Each segment sizes to its own label. The previous `flex-1 min-w-0`
+        // forced every item to an equal share and let it collapse *below* its
+        // text — fine for uniform icon toggles, but with variable-width text
+        // labels (e.g. "To prepare" vs "Preparing RFP") the items shrank past
+        // their content and the labels overlapped and spilled past the group.
+        // `shrink-0` keeps each segment at its natural width; the group's
+        // `w-fit` then sums them into a correct segmented control.
+        'shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l',
         className
       )}
       {...properties}

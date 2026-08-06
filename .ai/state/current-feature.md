@@ -1,5 +1,43 @@
 # Current Feature Context
 
+## 2026-08-06 — Coordination Vendors rebuilt as the procurement workspace
+
+Page-by-page Coordination refactor, next item after Services. `vendors-view.tsx`
+(RFP builder) went from a flat 15-item rail with no overview into the procurement
+execution workspace: a procurement-position strip (service needs · to prepare ·
+in market · evaluating · awarded), a worklist grouped by delivery package with a
+stage filter and quiet stage labels, and a working panel reworked per RFP state
+(tone-coded InlineNotice status band, vendor shortlist, proposal comparison with
+NumericText money and the Recommend → Award decision). Mobile puts the working
+panel first. All mutations gated on `GOVERN_COORDINATION`. Added
+`procurementStage()`/`PROCUREMENT_STAGES` + RFP label maps to
+`planner-language.ts`. Fixed two adjacent defects: primitive `Button` →
+`MainButton` in the shortlist dialog, and a hardcoded `NGN` default currency →
+`defaultCurrency` prop in the record-proposal dialog. All journey states covered.
+Verified live on the NVIDIA event (advanced RFP states via non-mutating XHR
+interception); typecheck, lint, build, `git diff --check` pass; tests 82/85 (same
+three pre-existing failures). Full detail in `last-output.md` (2026-08-06). Next
+Coordination item (Readiness) awaits owner approval of this result.
+
+## 2026-08-06 — Coordination Services rebuilt as the external-delivery register
+
+Page-by-page Coordination refactor, next item after Master Plan. `services-view.tsx`
+went from a generic 2-column card grid (no estimated value, no funnel position,
+no action, package name repeated per card) to a sourcing register: a quiet
+`bg-surface-subtle` sourcing-position strip (external services · estimated spend ·
+To source / In market / Secured & delivering), needs grouped under their delivery
+package with owner + estimated subtotal, per-row phase status + estimate + a
+`Source`/`View sourcing` hand-off to Vendors, and a phase filter that only offers
+phases with work. Services stays a projection + hand-off (Master Plan owns the
+package model; Vendors runs procurement) and never mutates the service model.
+Added `engagementPhase()`/`ENGAGEMENT_PHASES` to `planner-language.ts` as the
+canonical 13-status→5-phase collapse. All journey states covered (loading,
+error+retry, missing-prerequisite, true-empty, filtered-empty, read-only via
+`GOVERN_COORDINATION`, mobile/dark). Verified live on the NVIDIA event; typecheck,
+lint, build, `git diff --check` pass; tests 82/85 (all three failures pre-existing
+and unrelated — see `last-output.md`). Full detail in `last-output.md`
+(2026-08-06). Next Coordination item awaits owner approval of this result.
+
 ## 2026-08-04 — Coordination Timeline & Dependencies made honest
 
 The page presented a schedule that did not exist. Verified against the real

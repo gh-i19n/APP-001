@@ -320,23 +320,29 @@ export function ClientApprovalGate({
               The approved Concept is locked as the planning baseline for
               Coordination.
             </InlineNotice>
-            <div className={cn('flex flex-wrap gap-2')}>
-              <MainButton
-                onClick={() => setPreviewOpen(true)}
-                size='sm'
-                type='button'
-                variant='outline'
-              >
-                View approved package
-              </MainButton>
-              <MainButton
-                href={`/events/${eventId}/coordination`}
-                size='sm'
-                type='button'
-              >
-                Open Coordination
-              </MainButton>
-              {canManageApproval ? (
+            <section
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-2',
+              )}
+            >
+              <div className={cn('flex flex-wrap gap-2')}>
+                <MainButton
+                  onClick={() => setPreviewOpen(true)}
+                  size='sm'
+                  type='button'
+                  variant='outline'
+                >
+                  View approved package
+                </MainButton>
+                <MainButton
+                  href={`/events/${eventId}/coordination`}
+                  size='sm'
+                  type='button'
+                >
+                  Open Coordination
+                </MainButton>
+              </div>
+              {canManageApproval && (
                 <MainButton
                   onClick={() => setReopenOpen(true)}
                   size='sm'
@@ -345,8 +351,8 @@ export function ClientApprovalGate({
                 >
                   Reopen for amendment
                 </MainButton>
-              ) : null}
-            </div>
+              )}
+            </section>
           </div>
         ) : (
           <div className={cn('space-y-5')}>
