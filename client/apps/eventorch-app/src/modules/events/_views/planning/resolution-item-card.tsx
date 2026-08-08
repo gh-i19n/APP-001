@@ -1,24 +1,24 @@
-"use client";
+'use client'
 
-import { cn } from "@eventorch/ui/lib/utils";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { DatePicker } from "@eventorch/ui/lib/inputs";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from '@eventorch/ui/lib/utils'
+import { MainButton } from '@eventorch/ui/lib/button'
+import { DatePicker } from '@eventorch/ui/lib/inputs'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@eventorch/ui/components/dropdown-menu";
-import { FormProvider, useForm } from "react-hook-form";
-import { useState } from "react";
+} from '@eventorch/ui/components/dropdown-menu'
+import { FormProvider, useForm } from 'react-hook-form'
+import { useState } from 'react'
 import type {
   OpenItem,
   ResolvableOpenItem,
   ResolutionEngineProps,
-} from "./resolution-engine-types";
-import { isResolvedItem } from "./resolution-engine-types";
-import { ResolutionField } from "./resolution-field-registry";
+} from './resolution-engine-types'
+import { isResolvedItem } from './resolution-engine-types'
+import { ResolutionField } from './resolution-field-registry'
 import {
   answerValue,
   coerceResolutionValue,
@@ -26,105 +26,106 @@ import {
   parseResolutionSchema,
   type ResolutionFieldSchema,
   validateResolutionValue,
-} from "./resolution-schema";
-import { IssueAssigneeControl } from "./issue-assignee-control";
-import type { ClientContact } from "../../types/corporate-planning";
-import { PlanningIssueEscalationFlow } from "./planning-issue-escalation-flow";
+} from './resolution-schema'
+import { IssueAssigneeControl } from './issue-assignee-control'
+import type { ClientContact } from '../../types/corporate-planning'
+import { PlanningIssueEscalationFlow } from './planning-issue-escalation-flow'
+import { ConflictQuestion } from './conflict-question'
 
-const SEVERITY_DOT: Record<OpenItem["severity"], string> = {
-  LOW: "bg-foreground-muted",
-  MEDIUM: "bg-warning",
-  HIGH: "bg-warning",
-  CRITICAL: "bg-danger",
-};
+const SEVERITY_DOT: Record<OpenItem['severity'], string> = {
+  LOW: 'bg-foreground-muted',
+  MEDIUM: 'bg-warning',
+  HIGH: 'bg-warning',
+  CRITICAL: 'bg-danger',
+}
 
 function isPriorityItem(item: OpenItem): boolean {
-  return item.severity === "HIGH" || item.severity === "CRITICAL";
+  return item.severity === 'HIGH' || item.severity === 'CRITICAL'
 }
 
 /** Plain-language stand-in for "REQUIRED" — planners, not engineers, read this. */
 function NeedsThisFirstTag() {
   return (
-    <span className={cn("text-xs font-semibold text-warning")}>
+    <span className={cn('text-xs font-semibold text-warning')}>
       Needs this first
     </span>
-  );
+  )
 }
 
 function StatusPill({ children }: { readonly children: React.ReactNode }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium text-foreground-muted",
+        'inline-flex items-center gap-1.5 text-xs font-medium text-foreground-muted',
       )}
     >
       {children}
     </span>
-  );
+  )
 }
 
-const SEVERITY_HOVER: Record<OpenItem["severity"], string> = {
-  LOW: "hover:border-foreground-muted/30 hover:bg-surface-subtle",
-  MEDIUM: "hover:border-warning/40 hover:bg-warning-subtle/20",
-  HIGH: "hover:border-warning/40 hover:bg-warning-subtle/20",
-  CRITICAL: "hover:border-danger/30 hover:bg-danger-subtle/20",
-};
+const SEVERITY_HOVER: Record<OpenItem['severity'], string> = {
+  LOW: 'hover:border-foreground-muted/30 hover:bg-surface-subtle',
+  MEDIUM: 'hover:border-warning/40 hover:bg-warning-subtle/20',
+  HIGH: 'hover:border-warning/40 hover:bg-warning-subtle/20',
+  CRITICAL: 'hover:border-danger/30 hover:bg-danger-subtle/20',
+}
 
-const SEVERITY_ACTIVE: Record<OpenItem["severity"], string> = {
-  LOW: "border-foreground-muted/30 bg-surface-subtle",
-  MEDIUM: "border-warning/40 bg-warning-subtle/20",
-  HIGH: "border-warning/40 bg-warning-subtle/20",
-  CRITICAL: "border-danger/30 bg-danger-subtle/20",
-};
+const SEVERITY_ACTIVE: Record<OpenItem['severity'], string> = {
+  LOW: 'border-foreground-muted/30 bg-surface-subtle',
+  MEDIUM: 'border-warning/40 bg-warning-subtle/20',
+  HIGH: 'border-warning/40 bg-warning-subtle/20',
+  CRITICAL: 'border-danger/30 bg-danger-subtle/20',
+}
 
 function parseAffectedCategories(json?: string | null): string[] {
-  if (!json) return [];
+  if (!json) return []
   try {
-    const parsed = JSON.parse(json) as { serviceCategories?: string[] };
-    return parsed.serviceCategories ?? [];
+    const parsed = JSON.parse(json) as { serviceCategories?: string[] }
+    return parsed.serviceCategories ?? []
   } catch {
-    return [];
+    return []
   }
 }
 
 function formatCategory(slug: string): string {
-  if (slug === "all") return "All services";
+  if (slug === 'all') return 'All services'
   return slug
-    .split("_")
+    .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+    .join(' ')
 }
 
 const GAP_TYPE_LABEL: Record<string, string> = {
-  INFORMATION_GAP: "Info needed",
-  DECISION_GAP: "Decision required",
-  PLANNING_GAP: "Planning gap",
-};
+  INFORMATION_GAP: 'Info needed',
+  DECISION_GAP: 'Decision required',
+  PLANNING_GAP: 'Planning gap',
+}
 
 const GAP_TYPE_CLASS: Record<string, string> = {
-  INFORMATION_GAP: "bg-surface-subtle text-primary",
-  DECISION_GAP: "bg-warning-subtle/20 text-warning",
-  PLANNING_GAP: "bg-surface-subtle text-foreground-muted",
-};
+  INFORMATION_GAP: 'bg-surface-subtle text-primary',
+  DECISION_GAP: 'bg-warning-subtle/20 text-warning',
+  PLANNING_GAP: 'bg-surface-subtle text-foreground-muted',
+}
 
 const ITEM_TYPE_LABEL: Record<string, string> = {
-  MISSING_INFORMATION: "Missing",
-  AMBIGUOUS_INFORMATION: "Ambiguous",
-  CONFLICTING_INFORMATION: "Conflict",
-  INVALID_INFORMATION: "Invalid",
-  CLIENT_DECISION: "Client decision",
-  PLANNER_DECISION: "Planner decision",
-  BUDGET_DECISION: "Budget",
-  FEASIBILITY_CHECK: "Feasibility",
-  RISK_ACCEPTANCE: "Risk acceptance",
-};
+  MISSING_INFORMATION: 'Missing',
+  AMBIGUOUS_INFORMATION: 'Ambiguous',
+  CONFLICTING_INFORMATION: 'Conflict',
+  INVALID_INFORMATION: 'Invalid',
+  CLIENT_DECISION: 'Client decision',
+  PLANNER_DECISION: 'Planner decision',
+  BUDGET_DECISION: 'Budget',
+  FEASIBILITY_CHECK: 'Feasibility',
+  RISK_ACCEPTANCE: 'Risk acceptance',
+}
 
 function hasActionableAnswer(value: unknown): boolean {
-  if (value === null || value === undefined || value === false) return false;
-  if (typeof value === "string") return value.trim().length > 0;
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === "object") return Object.keys(value).length > 0;
-  return true;
+  if (value === null || value === undefined || value === false) return false
+  if (typeof value === 'string') return value.trim().length > 0
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'object') return Object.keys(value).length > 0
+  return true
 }
 
 export function resolutionFieldFor(
@@ -132,16 +133,16 @@ export function resolutionFieldFor(
 ): ResolutionFieldSchema {
   return (
     parseResolutionSchema(item.answerSchemaJson)?.field ?? {
-      key: "value",
+      key: 'value',
       label: item.label,
-      valueType: "STRING",
-      control: "INVALID_SCHEMA",
+      valueType: 'STRING',
+      control: 'INVALID_SCHEMA',
       required: true,
       placeholder: null,
       options: [],
       constraints: {},
     }
-  );
+  )
 }
 
 /**
@@ -183,78 +184,78 @@ function OpenItemActions({
   onApproveAnswer,
   onRejectAnswer,
 }: {
-  readonly assigned: boolean;
-  readonly escalated: boolean;
-  readonly canAssign: boolean;
-  readonly canEscalate: boolean;
-  readonly canResolveDecision: boolean;
-  readonly fieldDecision: boolean;
-  readonly resolved: boolean;
-  readonly disabled: boolean;
-  readonly canConvert: boolean;
-  readonly canConvertToConstraint: boolean;
-  readonly canConvertToRisk: boolean;
-  readonly canCheckBlastRadius: boolean;
-  readonly convertedServiceName?: string | null;
+  readonly assigned: boolean
+  readonly escalated: boolean
+  readonly canAssign: boolean
+  readonly canEscalate: boolean
+  readonly canResolveDecision: boolean
+  readonly fieldDecision: boolean
+  readonly resolved: boolean
+  readonly disabled: boolean
+  readonly canConvert: boolean
+  readonly canConvertToConstraint: boolean
+  readonly canConvertToRisk: boolean
+  readonly canCheckBlastRadius: boolean
+  readonly convertedServiceName?: string | null
   readonly convertedTargetType?:
-    | "SERVICE_REQUIREMENT"
-    | "CONSTRAINT"
-    | "RISK"
-    | null;
-  readonly convertedConstraintServiceName?: string | null;
-  readonly convertedRiskDescription?: string | null;
-  readonly hasDueDate: boolean;
-  readonly canSetDueDate: boolean;
-  readonly onAssign: () => void;
-  readonly onEscalate: () => void;
-  readonly onSetDueDate: () => void;
-  readonly onConvert: () => void;
-  readonly onConvertToConstraint: () => void;
-  readonly onConvertToRisk: () => void;
-  readonly onCheckBlastRadius: () => void;
-  readonly onResolveDecision: () => void;
-  readonly canReviewAnswer: boolean;
-  readonly onApproveAnswer: () => void;
-  readonly onRejectAnswer: () => void;
+    | 'SERVICE_REQUIREMENT'
+    | 'CONSTRAINT'
+    | 'RISK'
+    | null
+  readonly convertedConstraintServiceName?: string | null
+  readonly convertedRiskDescription?: string | null
+  readonly hasDueDate: boolean
+  readonly canSetDueDate: boolean
+  readonly onAssign: () => void
+  readonly onEscalate: () => void
+  readonly onSetDueDate: () => void
+  readonly onConvert: () => void
+  readonly onConvertToConstraint: () => void
+  readonly onConvertToRisk: () => void
+  readonly onCheckBlastRadius: () => void
+  readonly onResolveDecision: () => void
+  readonly canReviewAnswer: boolean
+  readonly onApproveAnswer: () => void
+  readonly onRejectAnswer: () => void
 }) {
   const alreadyConverted = Boolean(
     convertedServiceName ??
     convertedConstraintServiceName ??
     convertedRiskDescription,
-  );
+  )
   const convertedLabel =
-    convertedTargetType === "CONSTRAINT"
-      ? `Added as constraint to ${convertedConstraintServiceName ?? "service"}`
-      : convertedTargetType === "RISK"
-        ? "Added to risk graph"
+    convertedTargetType === 'CONSTRAINT'
+      ? `Added as constraint to ${convertedConstraintServiceName ?? 'service'}`
+      : convertedTargetType === 'RISK'
+        ? 'Added to risk graph'
         : convertedServiceName
           ? `Added to ${convertedServiceName}`
-          : null;
+          : null
 
   return (
     <div
-      className={cn("flex shrink-0 items-center gap-1.5")}
+      className={cn('flex shrink-0 items-center gap-1.5')}
       onClick={(event) => event.stopPropagation()}
     >
       {canReviewAnswer ? (
         <>
           <MainButton
-            className={cn("h-7 px-2.5 text-xs")}
+            className={cn('h-7 px-2.5 text-xs')}
             isDisabled={disabled}
             onClick={onRejectAnswer}
-            size="sm"
-            type="button"
-            variant="secondary"
+            size='sm'
+            type='button'
+            variant='secondary'
           >
             Reject change
           </MainButton>
           <MainButton
-            className={cn("h-7 px-2.5 text-xs")}
+            className={cn('h-7 px-2.5 text-xs')}
             isDisabled={disabled}
             onClick={onApproveAnswer}
-            size="sm"
-            type="button"
-            variant="primary"
+            size='sm'
+            type='button'
+            variant='primary'
           >
             Approve change
           </MainButton>
@@ -262,111 +263,111 @@ function OpenItemActions({
       ) : null}
       {canResolveDecision ? (
         <MainButton
-          className={cn("h-7 px-2.5 text-xs")}
+          className={cn('h-7 px-2.5 text-xs')}
           isDisabled={disabled}
           onClick={onResolveDecision}
-          size="sm"
-          type="button"
-          variant="primary"
+          size='sm'
+          type='button'
+          variant='primary'
         >
-          {fieldDecision ? "Resolve decision" : "Resolve"}
+          {fieldDecision ? 'Resolve decision' : 'Resolve'}
         </MainButton>
       ) : null}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <MainButton
-            ariaLabel="More actions"
+            ariaLabel='More actions'
             className={cn(
-              "size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground",
+              'size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
             )}
-            icon={<Icon name="MoreHorizontal" size={15} />}
+            icon={<Icon name='MoreHorizontal' size={15} />}
             isIconOnly
-            size="icon"
-            title="Assign internally, set a due date, or escalate to client"
-            type="button"
-            variant="outline"
+            size='icon'
+            title='Assign internally, set a due date, or escalate to client'
+            type='button'
+            variant='outline'
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          align="end"
-          className={cn("min-w-52 border-border bg-surface")}
+          align='end'
+          className={cn('min-w-52 border-border bg-surface')}
         >
           {canAssign ? (
             <DropdownMenuItem
               disabled={disabled}
-              className={cn("cursor-pointer text-xs")}
+              className={cn('cursor-pointer text-xs')}
               onSelect={onAssign}
             >
-              <Icon name="User" size={14} />
-              {assigned ? "Change assignment" : "Assign internally"}
+              <Icon name='User' size={14} />
+              {assigned ? 'Change assignment' : 'Assign internally'}
             </DropdownMenuItem>
           ) : null}
           {canSetDueDate ? (
             <DropdownMenuItem
               disabled={disabled}
-              className={cn("cursor-pointer text-xs")}
+              className={cn('cursor-pointer text-xs')}
               onSelect={onSetDueDate}
             >
-              <Icon name="Calendar" size={14} />
-              {hasDueDate ? "Change due date" : "Set due date"}
+              <Icon name='Calendar' size={14} />
+              {hasDueDate ? 'Change due date' : 'Set due date'}
             </DropdownMenuItem>
           ) : null}
           {canEscalate ? (
             <DropdownMenuItem
               disabled={disabled}
-              className={cn("cursor-pointer text-xs")}
+              className={cn('cursor-pointer text-xs')}
               onSelect={onEscalate}
             >
-              <Icon name="ExternalLink" size={14} />
-              {escalated ? "Resend to client" : "Escalate to client"}
+              <Icon name='ExternalLink' size={14} />
+              {escalated ? 'Resend to client' : 'Escalate to client'}
             </DropdownMenuItem>
           ) : null}
           {alreadyConverted ? (
-            <DropdownMenuItem disabled className={cn("text-xs")}>
-              <Icon name="Check" size={14} />
+            <DropdownMenuItem disabled className={cn('text-xs')}>
+              <Icon name='Check' size={14} />
               {convertedLabel}
             </DropdownMenuItem>
           ) : resolved ? (
             <>
               <DropdownMenuItem
                 disabled={!canConvert || disabled}
-                className={cn("cursor-pointer text-xs")}
+                className={cn('cursor-pointer text-xs')}
                 onSelect={onConvert}
               >
-                <Icon name="Plus" size={14} />
+                <Icon name='Plus' size={14} />
                 Convert to service requirement
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canConvertToConstraint || disabled}
-                className={cn("cursor-pointer text-xs")}
+                className={cn('cursor-pointer text-xs')}
                 onSelect={onConvertToConstraint}
               >
-                <Icon name="AlertTriangle" size={14} />
+                <Icon name='AlertTriangle' size={14} />
                 Convert to constraint
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!canConvertToRisk || disabled}
-                className={cn("cursor-pointer text-xs")}
+                className={cn('cursor-pointer text-xs')}
                 onSelect={onConvertToRisk}
               >
-                <Icon name="Flame" size={14} />
+                <Icon name='Flame' size={14} />
                 Convert to risk
               </DropdownMenuItem>
             </>
           ) : canCheckBlastRadius ? (
             <DropdownMenuItem
               disabled={disabled}
-              className={cn("cursor-pointer text-xs")}
+              className={cn('cursor-pointer text-xs')}
               onSelect={onCheckBlastRadius}
             >
-              <Icon name="Flame" size={14} />
+              <Icon name='Flame' size={14} />
               Check blast radius
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-  );
+  )
 }
 
 /**
@@ -379,7 +380,7 @@ function OpenItemActions({
  */
 export function ResolutionItemCard({
   item,
-  appearance = "cards",
+  appearance = 'cards',
   eventId,
   saving,
   currency,
@@ -403,95 +404,95 @@ export function ResolutionItemCard({
   onRejectAnswer,
   onResolved,
 }: {
-  readonly item: OpenItem;
-  readonly appearance?: "cards" | "workspace";
-  readonly eventId?: string;
-  readonly saving: boolean;
-  readonly currency?: ResolutionEngineProps["currency"];
-  readonly clientContacts?: ReadonlyArray<ClientContact>;
-  readonly briefConfirmed?: boolean;
-  readonly briefEdited?: boolean;
-  readonly currentUserId?: string | null;
-  readonly canManageQuestions?: boolean;
-  readonly canResolveAssignedQuestions?: boolean;
-  readonly onResolveIssue: ResolutionEngineProps["onResolveIssue"];
-  readonly onAddService: ResolutionEngineProps["onAddService"];
-  readonly onEscalateIssue?: ResolutionEngineProps["onEscalateIssue"];
-  readonly addingClientContact?: boolean;
-  readonly onAddClientContact?: ResolutionEngineProps["onAddClientContact"];
-  readonly internalAssignees?: ResolutionEngineProps["internalAssignees"];
-  readonly onAssignIssue?: ResolutionEngineProps["onAssignIssue"];
-  readonly onConvertToService?: ResolutionEngineProps["onConvertToService"];
-  readonly onConvertToConstraint?: ResolutionEngineProps["onConvertToConstraint"];
-  readonly onConvertToRisk?: ResolutionEngineProps["onConvertToRisk"];
-  readonly onCheckBlastRadius?: ResolutionEngineProps["onCheckBlastRadius"];
-  readonly onSetDueDate?: ResolutionEngineProps["onSetDueDate"];
-  readonly onApproveAnswer?: ResolutionEngineProps["onApproveAnswer"];
-  readonly onRejectAnswer?: ResolutionEngineProps["onRejectAnswer"];
+  readonly item: OpenItem
+  readonly appearance?: 'cards' | 'workspace'
+  readonly eventId?: string
+  readonly saving: boolean
+  readonly currency?: ResolutionEngineProps['currency']
+  readonly clientContacts?: ReadonlyArray<ClientContact>
+  readonly briefConfirmed?: boolean
+  readonly briefEdited?: boolean
+  readonly currentUserId?: string | null
+  readonly canManageQuestions?: boolean
+  readonly canResolveAssignedQuestions?: boolean
+  readonly onResolveIssue: ResolutionEngineProps['onResolveIssue']
+  readonly onAddService: ResolutionEngineProps['onAddService']
+  readonly onEscalateIssue?: ResolutionEngineProps['onEscalateIssue']
+  readonly addingClientContact?: boolean
+  readonly onAddClientContact?: ResolutionEngineProps['onAddClientContact']
+  readonly internalAssignees?: ResolutionEngineProps['internalAssignees']
+  readonly onAssignIssue?: ResolutionEngineProps['onAssignIssue']
+  readonly onConvertToService?: ResolutionEngineProps['onConvertToService']
+  readonly onConvertToConstraint?: ResolutionEngineProps['onConvertToConstraint']
+  readonly onConvertToRisk?: ResolutionEngineProps['onConvertToRisk']
+  readonly onCheckBlastRadius?: ResolutionEngineProps['onCheckBlastRadius']
+  readonly onSetDueDate?: ResolutionEngineProps['onSetDueDate']
+  readonly onApproveAnswer?: ResolutionEngineProps['onApproveAnswer']
+  readonly onRejectAnswer?: ResolutionEngineProps['onRejectAnswer']
   readonly onResolved: (
     item: ResolvableOpenItem,
     answer: Readonly<Record<string, unknown>>,
     resolvedAt: string,
-  ) => void;
+  ) => void
 }) {
-  const resolved = isResolvedItem(item);
-  const answered = item.status === "ANSWERED";
+  const resolved = isResolvedItem(item)
+  const answered = item.status === 'ANSWERED'
   const [mode, setMode] = useState<
-    "idle" | "resolve" | "decision" | "assign" | "escalate" | "due-date"
-  >("idle");
-  const [localEscalated, setLocalEscalated] = useState(false);
-  const isEscalated = item.status === "ESCALATED" || localEscalated;
-  const contacts = clientContacts ?? [];
+    'idle' | 'resolve' | 'decision' | 'assign' | 'escalate' | 'due-date'
+  >('idle')
+  const [localEscalated, setLocalEscalated] = useState(false)
+  const isEscalated = item.status === 'ESCALATED' || localEscalated
+  const contacts = clientContacts ?? []
   const field =
-    item.kind === "empty-workstream" ? null : resolutionFieldFor(item);
-  const affectedCategories = parseAffectedCategories(item.affectedObjectsJson);
+    item.kind === 'empty-workstream' ? null : resolutionFieldFor(item)
+  const affectedCategories = parseAffectedCategories(item.affectedObjectsJson)
   const gapLabel =
-    item.gapType != null ? (GAP_TYPE_LABEL[item.gapType] ?? null) : null;
+    item.gapType != null ? (GAP_TYPE_LABEL[item.gapType] ?? null) : null
   const gapClass =
     item.gapType != null
       ? (GAP_TYPE_CLASS[item.gapType] ??
-        "bg-surface-subtle text-foreground-muted")
-      : null;
+        'bg-surface-subtle text-foreground-muted')
+      : null
   const itemLabel =
     item.resolutionItemType != null
       ? (ITEM_TYPE_LABEL[item.resolutionItemType] ?? null)
-      : null;
+      : null
   const methods = useForm<Record<string, unknown>>({
     defaultValues: {
-      [field?.key ?? "value"]:
-        resolved && field ? answerValue(item.answerJson, field.key) : "",
+      [field?.key ?? 'value']:
+        resolved && field ? answerValue(item.answerJson, field.key) : '',
     },
-  });
+  })
   const assigneeControl =
-    item.kind !== "empty-workstream" && onAssignIssue ? (
+    item.kind !== 'empty-workstream' && onAssignIssue ? (
       <IssueAssigneeControl
         assignees={internalAssignees}
         value={item.assignedTo}
         disabled={saving}
         onValueChange={(assigneeId) => {
-          void onAssignIssue({ issueId: item.id, kind: item.kind, assigneeId });
+          void onAssignIssue({ issueId: item.id, kind: item.kind, assigneeId })
         }}
-        onClose={() => setMode("idle")}
+        onClose={() => setMode('idle')}
       />
-    ) : null;
+    ) : null
   const alreadyConverted = Boolean(
-    item.kind !== "empty-workstream" &&
+    item.kind !== 'empty-workstream' &&
     (item.convertedServiceName ??
       item.convertedConstraintServiceName ??
       item.convertedRiskId),
-  );
+  )
   const resolvedValue =
     (resolved || answered) && field
       ? answerValue(item.answerJson, field.key)
-      : null;
+      : null
   const submittedAnswer = formatResolutionAnswerValue(
     resolvedValue,
     field,
     currency,
-  );
-  const actionableAnswer = !resolved || hasActionableAnswer(resolvedValue);
+  )
+  const actionableAnswer = !resolved || hasActionableAnswer(resolvedValue)
   const actions =
-    item.kind !== "empty-workstream" ? (
+    item.kind !== 'empty-workstream' ? (
       <OpenItemActions
         assigned={Boolean(item.assignedTo)}
         escalated={isEscalated}
@@ -502,19 +503,19 @@ export function ResolutionItemCard({
         resolved={resolved}
         disabled={saving || !actionableAnswer}
         canConvert={
-          item.status === "RESOLVED" &&
+          item.status === 'RESOLVED' &&
           actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToService)
         }
         canConvertToConstraint={
-          item.status === "RESOLVED" &&
+          item.status === 'RESOLVED' &&
           actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToConstraint)
         }
         canConvertToRisk={
-          item.status === "RESOLVED" &&
+          item.status === 'RESOLVED' &&
           actionableAnswer &&
           !alreadyConverted &&
           Boolean(onConvertToRisk)
@@ -522,7 +523,7 @@ export function ResolutionItemCard({
         canCheckBlastRadius={
           !resolved &&
           Boolean(onCheckBlastRadius) &&
-          (item.severity === "HIGH" || item.severity === "CRITICAL")
+          (item.severity === 'HIGH' || item.severity === 'CRITICAL')
         }
         canResolveDecision={
           !resolved &&
@@ -545,181 +546,181 @@ export function ResolutionItemCard({
         convertedRiskDescription={item.convertedRiskDescription}
         hasDueDate={Boolean(item.dueDate)}
         canSetDueDate={
-          item.kind === "issue" &&
+          item.kind === 'issue' &&
           canManageQuestions &&
           Boolean(onSetDueDate) &&
           !resolved
         }
-        onAssign={() => setMode("assign")}
-        onEscalate={() => setMode("escalate")}
-        onSetDueDate={() => setMode("due-date")}
+        onAssign={() => setMode('assign')}
+        onEscalate={() => setMode('escalate')}
+        onSetDueDate={() => setMode('due-date')}
         onConvert={() => onConvertToService?.(item)}
         onResolveDecision={() =>
-          setMode(item.fieldDecision ? "decision" : "resolve")
+          setMode(item.fieldDecision ? 'decision' : 'resolve')
         }
         onConvertToConstraint={() => onConvertToConstraint?.(item)}
         onConvertToRisk={() => onConvertToRisk?.(item)}
         onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
       />
-    ) : null;
+    ) : null
 
   const resolve = methods.handleSubmit(async (values) => {
-    if (!field || item.kind === "empty-workstream") return;
-    const rawValue = values[field.key];
-    const error = validateResolutionValue(rawValue, field);
+    if (!field || item.kind === 'empty-workstream') return
+    const rawValue = values[field.key]
+    const error = validateResolutionValue(rawValue, field)
     if (error) {
-      methods.setError(field.key, { type: "validate", message: error });
-      return;
+      methods.setError(field.key, { type: 'validate', message: error })
+      return
     }
-    const value = coerceResolutionValue(rawValue, field.valueType);
-    const answer = { [field.key]: value };
-    await onResolveIssue({ issueId: item.id, answer });
-    const resolvedAt = new Date().toISOString();
-    onResolved(item, answer, resolvedAt);
-    setMode("idle");
-  });
+    const value = coerceResolutionValue(rawValue, field.valueType)
+    const answer = { [field.key]: value }
+    await onResolveIssue({ issueId: item.id, answer })
+    const resolvedAt = new Date().toISOString()
+    onResolved(item, answer, resolvedAt)
+    setMode('idle')
+  })
 
   if (resolved) {
     const resolvedAnswer = formatResolutionAnswerValue(
       resolvedValue,
       field,
       currency,
-    );
+    )
     return (
       <li
         className={cn(
-          "flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5",
+          'flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5',
         )}
       >
         <span
-          className={cn("mt-1 size-1.5 shrink-0 rounded-full bg-success")}
+          className={cn('mt-1 size-1.5 shrink-0 rounded-full bg-success')}
         />
-        <div className={cn("min-w-0 flex-1")}>
+        <div className={cn('min-w-0 flex-1')}>
           <div
             className={cn(
-              "font-medium text-foreground-muted leading-snug line-through decoration-ink-5",
-              appearance === "workspace" ? "text-sm" : "text-xs",
+              'font-medium text-foreground-muted leading-snug line-through decoration-ink-5',
+              appearance === 'workspace' ? 'text-sm' : 'text-xs',
             )}
           >
             {item.label}
           </div>
           {resolvedAnswer ? (
             <p
-              className={cn("m-0 mt-1 text-xs leading-relaxed text-foreground")}
+              className={cn('m-0 mt-1 text-xs leading-relaxed text-foreground')}
             >
-              <span className={cn("font-semibold text-foreground-muted")}>
-                Answer:{" "}
+              <span className={cn('font-semibold text-foreground-muted')}>
+                Answer:{' '}
               </span>
               {resolvedAnswer}
             </p>
           ) : null}
-          {item.convertedTargetType === "CONSTRAINT" &&
+          {item.convertedTargetType === 'CONSTRAINT' &&
           item.convertedConstraintServiceName ? (
             <span
-              className={cn("mt-0.5 block text-xs font-medium text-success")}
+              className={cn('mt-0.5 block text-xs font-medium text-success')}
             >
               Added as constraint to {item.convertedConstraintServiceName}
             </span>
-          ) : item.convertedTargetType === "RISK" ? (
+          ) : item.convertedTargetType === 'RISK' ? (
             <span
-              className={cn("mt-0.5 block text-xs font-medium text-success")}
+              className={cn('mt-0.5 block text-xs font-medium text-success')}
             >
               Added to risk graph
             </span>
           ) : item.convertedServiceName ? (
             <span
-              className={cn("mt-0.5 block text-xs font-medium text-success")}
+              className={cn('mt-0.5 block text-xs font-medium text-success')}
             >
               Added to {item.convertedServiceName}
             </span>
           ) : item.resolvedAt ? (
             <span
               className={cn(
-                "mt-0.5 block font-mono text-xs text-foreground-muted",
+                'mt-0.5 block font-mono text-xs text-foreground-muted',
               )}
             >
               resolved
             </span>
           ) : null}
-          {mode === "assign" && assigneeControl ? (
-            <div className={cn("mt-2")}>{assigneeControl}</div>
+          {mode === 'assign' && assigneeControl ? (
+            <div className={cn('mt-2')}>{assigneeControl}</div>
           ) : null}
         </div>
         {actions}
       </li>
-    );
+    )
   }
 
   if (answered) {
     return (
       <li
         className={cn(
-          "flex items-start gap-2.5 rounded-md border border-warning/30 bg-warning/5 p-2.5",
+          'flex items-start gap-2.5 rounded-md border border-warning/30 bg-warning/5 p-2.5',
         )}
       >
         <span
-          className={cn("mt-1 size-1.5 shrink-0 rounded-full bg-warning")}
+          className={cn('mt-1 size-1.5 shrink-0 rounded-full bg-warning')}
         />
-        <div className={cn("min-w-0 flex-1")}>
+        <div className={cn('min-w-0 flex-1')}>
           <div
             className={cn(
-              "font-medium leading-snug text-foreground",
-              appearance === "workspace" ? "text-sm" : "text-xs",
+              'font-medium leading-snug text-foreground',
+              appearance === 'workspace' ? 'text-sm' : 'text-xs',
             )}
           >
             {item.label}
           </div>
-          <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
+          <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
             Answer submitted — awaiting Concept approval. The plan has not
             changed yet.
           </p>
           {submittedAnswer ? (
             <div
               className={cn(
-                "mt-2 rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-foreground",
+                'mt-2 rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-foreground',
               )}
             >
-              <div className={cn("font-semibold text-foreground-muted")}>
+              <div className={cn('font-semibold text-foreground-muted')}>
                 Reviewer selected
               </div>
-              <div className={cn("mt-0.5")}>{submittedAnswer}</div>
+              <div className={cn('mt-0.5')}>{submittedAnswer}</div>
             </div>
           ) : item.proposedValue ? (
             <div
               className={cn(
-                "mt-2 rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-foreground",
+                'mt-2 rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-foreground',
               )}
             >
-              <div className={cn("font-semibold text-foreground-muted")}>
+              <div className={cn('font-semibold text-foreground-muted')}>
                 Proposed value
               </div>
-              <div className={cn("mt-0.5")}>{item.proposedValue}</div>
+              <div className={cn('mt-0.5')}>{item.proposedValue}</div>
             </div>
           ) : null}
           {actions}
         </div>
       </li>
-    );
+    )
   }
 
-  if (isEscalated && mode === "idle") {
+  if (isEscalated && mode === 'idle') {
     return (
       <li
-        className={cn("rounded-md border border-warning/20 bg-surface p-2.5")}
+        className={cn('rounded-md border border-warning/20 bg-surface p-2.5')}
       >
-        <div className={cn("flex items-start gap-2.5")}>
+        <div className={cn('flex items-start gap-2.5')}>
           <span
-            className={cn("mt-1 size-1.5 shrink-0 rounded-full bg-warning")}
+            className={cn('mt-1 size-1.5 shrink-0 rounded-full bg-warning')}
           />
-          <div className={cn("min-w-0 flex-1")}>
-            <div className={cn("mb-1 flex flex-wrap items-center gap-2")}>
+          <div className={cn('min-w-0 flex-1')}>
+            <div className={cn('mb-1 flex flex-wrap items-center gap-2')}>
               {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
               <StatusPill>Awaiting client response</StatusPill>
             </div>
             <div
               className={cn(
-                "font-medium text-foreground leading-snug",
-                appearance === "workspace" ? "text-sm" : "text-xs",
+                'font-medium text-foreground leading-snug',
+                appearance === 'workspace' ? 'text-sm' : 'text-xs',
               )}
             >
               {item.label}
@@ -728,112 +729,112 @@ export function ResolutionItemCard({
           {actions}
         </div>
       </li>
-    );
+    )
   }
 
-  if (item.kind === "empty-workstream") {
+  if (item.kind === 'empty-workstream') {
     return (
       <li
         className={cn(
-          "group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors",
+          'group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors',
           SEVERITY_HOVER[item.severity],
         )}
       >
         <span
           className={cn(
-            "mt-1 size-1.5 shrink-0 rounded-full",
+            'mt-1 size-1.5 shrink-0 rounded-full',
             SEVERITY_DOT[item.severity],
           )}
         />
-        <div className={cn("min-w-0 flex-1")}>
+        <div className={cn('min-w-0 flex-1')}>
           <div
             className={cn(
-              "font-medium text-foreground leading-snug",
-              appearance === "workspace" ? "text-sm" : "text-xs",
+              'font-medium text-foreground leading-snug',
+              appearance === 'workspace' ? 'text-sm' : 'text-xs',
             )}
           >
             {item.label}
           </div>
         </div>
         <MainButton
-          type="button"
-          variant="ghost"
+          type='button'
+          variant='ghost'
           isDisabled={saving}
           onClick={() => onAddService({ workstreamId: item.workstreamId! })}
           className={cn(
-            "mt-0.5 h-auto shrink-0 gap-1 p-0 text-xs font-semibold text-primary shadow-none hover:bg-transparent hover:text-primary",
+            'mt-0.5 h-auto shrink-0 gap-1 p-0 text-xs font-semibold text-primary shadow-none hover:bg-transparent hover:text-primary',
           )}
-          icon={<Icon name="Plus" size={10} />}
+          icon={<Icon name='Plus' size={10} />}
           isLeftIconVisible
         >
           Add service
         </MainButton>
       </li>
-    );
+    )
   }
 
-  if (!field) return null;
+  if (!field) return null
 
-  if (mode === "escalate") {
-    if (!eventId || item.kind !== "issue" || !onEscalateIssue) return null;
+  if (mode === 'escalate') {
+    if (!eventId || item.kind !== 'issue' || !onEscalateIssue) return null
 
     return (
-      <li className={cn("bg-surface")}>
+      <li className={cn('bg-surface')}>
         <PlanningIssueEscalationFlow
           addingContact={addingClientContact}
           clientContacts={contacts}
           onAddContact={onAddClientContact}
-          onCancel={() => setMode("idle")}
+          onCancel={() => setMode('idle')}
           onSend={async (contact) => {
             await onEscalateIssue({
               answerSchemaJson: item.answerSchemaJson,
               clientEmail: contact.email,
               clientName: contact.name,
               issueId: item.id,
-              kind: "issue",
-            });
+              kind: 'issue',
+            })
           }}
           onSent={() => {
-            setLocalEscalated(true);
-            setMode("idle");
+            setLocalEscalated(true)
+            setMode('idle')
           }}
           question={item.label}
         />
       </li>
-    );
+    )
   }
 
-  if (mode === "decision" && item.kind === "issue") {
+  if (mode === 'decision' && item.kind === 'issue') {
     const decide = async (value: string) => {
-      const answer = { [field.key]: value };
-      await onResolveIssue({ issueId: item.id, answer });
-      onResolved(item, answer, new Date().toISOString());
-      setMode("idle");
-    };
+      const answer = { [field.key]: value }
+      await onResolveIssue({ issueId: item.id, answer })
+      onResolved(item, answer, new Date().toISOString())
+      setMode('idle')
+    }
     return (
       <li
         className={cn(
-          "bg-surface border rounded-md p-2.5 flex flex-col gap-2.5",
+          'bg-surface border rounded-md p-2.5 flex flex-col gap-2.5',
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn("flex items-start gap-2.5")}>
+        <div className={cn('flex items-start gap-2.5')}>
           <span
             className={cn(
-              "mt-1 size-1.5 shrink-0 rounded-full",
+              'mt-1 size-1.5 shrink-0 rounded-full',
               SEVERITY_DOT[item.severity],
             )}
           />
-          <div className={cn("min-w-0 flex-1")}>
+          <div className={cn('min-w-0 flex-1')}>
             {isPriorityItem(item) ? (
-              <div className={cn("mb-1")}>
+              <div className={cn('mb-1')}>
                 <NeedsThisFirstTag />
               </div>
             ) : null}
             <div
               className={cn(
-                "font-medium text-foreground leading-snug",
-                appearance === "workspace" ? "text-sm" : "text-xs",
+                'font-medium text-foreground leading-snug',
+                appearance === 'workspace' ? 'text-sm' : 'text-xs',
               )}
             >
               {item.label}
@@ -841,117 +842,117 @@ export function ResolutionItemCard({
           </div>
           {actions}
         </div>
-        <div className={cn("grid gap-2 pl-4.5 sm:grid-cols-2")}>
+        <div className={cn('grid gap-2 pl-4.5 sm:grid-cols-2')}>
           <div
-            className={cn("rounded-md border border-border bg-surface p-2.5")}
+            className={cn('rounded-md border border-border bg-surface p-2.5')}
           >
-            <p className={cn("m-0 text-xs text-foreground-muted")}>
+            <p className={cn('m-0 text-xs text-foreground-muted')}>
               Uploaded brief
             </p>
             <p
               className={cn(
-                "m-0 mt-1 wrap-break-word text-xs font-medium text-foreground",
+                'm-0 mt-1 wrap-break-word text-xs font-medium text-foreground',
               )}
             >
               {formatResolutionAnswerValue(
                 item.proposedValue,
                 field,
                 currency,
-              ) ?? "—"}
+              ) ?? '—'}
             </p>
             <MainButton
-              className={cn("mt-2 h-6 px-2.5 text-xs")}
+              className={cn('mt-2 h-6 px-2.5 text-xs')}
               isDisabled={saving || !item.proposedValue}
               onClick={() => item.proposedValue && decide(item.proposedValue)}
-              size="sm"
-              type="button"
-              variant="outline"
+              size='sm'
+              type='button'
+              variant='outline'
             >
               Use brief value
             </MainButton>
           </div>
           <div
-            className={cn("rounded-md border border-border bg-surface p-2.5")}
+            className={cn('rounded-md border border-border bg-surface p-2.5')}
           >
-            <p className={cn("m-0 text-xs text-foreground-muted")}>
+            <p className={cn('m-0 text-xs text-foreground-muted')}>
               Current Understanding of the Brief
             </p>
             <p
               className={cn(
-                "m-0 mt-1 wrap-break-word text-xs font-medium text-foreground",
+                'm-0 mt-1 wrap-break-word text-xs font-medium text-foreground',
               )}
             >
               {formatResolutionAnswerValue(
                 item.fieldCurrentValue,
                 field,
                 currency,
-              ) ?? "—"}
+              ) ?? '—'}
             </p>
             <MainButton
-              className={cn("mt-2 h-6 px-2.5 text-xs")}
+              className={cn('mt-2 h-6 px-2.5 text-xs')}
               isDisabled={saving || item.fieldCurrentValue == null}
               onClick={() =>
                 item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
               }
-              size="sm"
-              type="button"
-              variant="outline"
+              size='sm'
+              type='button'
+              variant='outline'
             >
               Keep understanding value
             </MainButton>
           </div>
         </div>
-        <div className={cn("flex gap-1.5 pl-4.5")}>
+        <div className={cn('flex gap-1.5 pl-4.5')}>
           <MainButton
-            className={cn("h-6 px-2 text-xs")}
+            className={cn('h-6 px-2 text-xs')}
             isDisabled={saving}
-            onClick={() => setMode("resolve")}
-            size="sm"
-            type="button"
-            variant="ghost"
+            onClick={() => setMode('resolve')}
+            size='sm'
+            type='button'
+            variant='ghost'
           >
             Enter another value…
           </MainButton>
           <MainButton
-            className={cn("h-6 px-2 text-xs")}
+            className={cn('h-6 px-2 text-xs')}
             isDisabled={saving}
-            onClick={() => setMode("idle")}
-            size="sm"
-            type="button"
-            variant="ghost"
+            onClick={() => setMode('idle')}
+            size='sm'
+            type='button'
+            variant='ghost'
           >
             Cancel
           </MainButton>
         </div>
       </li>
-    );
+    )
   }
 
-  if (mode === "resolve") {
+  if (mode === 'resolve') {
     return (
       <li
         className={cn(
-          "bg-surface border rounded-md p-2.5 flex flex-col gap-2.5",
+          'bg-surface border rounded-md p-2.5 flex flex-col gap-2.5',
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn("flex items-start gap-2.5")}>
+        <div className={cn('flex items-start gap-2.5')}>
           <span
             className={cn(
-              "mt-1 size-1.5 shrink-0 rounded-full",
+              'mt-1 size-1.5 shrink-0 rounded-full',
               SEVERITY_DOT[item.severity],
             )}
           />
-          <div className={cn("min-w-0 flex-1")}>
+          <div className={cn('min-w-0 flex-1')}>
             {isPriorityItem(item) ? (
-              <div className={cn("mb-1")}>
+              <div className={cn('mb-1')}>
                 <NeedsThisFirstTag />
               </div>
             ) : null}
             <div
               className={cn(
-                "font-medium text-foreground leading-snug",
-                appearance === "workspace" ? "text-sm" : "text-xs",
+                'font-medium text-foreground leading-snug',
+                appearance === 'workspace' ? 'text-sm' : 'text-xs',
               )}
             >
               {item.label}
@@ -959,41 +960,41 @@ export function ResolutionItemCard({
             {item.reason ? (
               <p
                 className={cn(
-                  "m-0 mt-0.5 text-xs leading-snug text-foreground-muted",
+                  'm-0 mt-0.5 text-xs leading-snug text-foreground-muted',
                 )}
               >
                 {item.reason}
               </p>
             ) : null}
             {affectedCategories.length > 0 ? (
-              <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
-                Affects: {affectedCategories.map(formatCategory).join(" · ")}
+              <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
+                Affects: {affectedCategories.map(formatCategory).join(' · ')}
               </p>
             ) : null}
           </div>
           {actions}
         </div>
         <FormProvider {...methods}>
-          <form onSubmit={resolve} className={cn("flex flex-col gap-2 pl-4.5")}>
+          <form onSubmit={resolve} className={cn('flex flex-col gap-2 pl-4.5')}>
             <ResolutionField field={field} disabled={saving} />
-            <div className={cn("flex gap-1.5 flex-wrap")}>
+            <div className={cn('flex gap-1.5 flex-wrap')}>
               <MainButton
-                type="submit"
-                variant="primary"
-                size="sm"
-                className={cn("h-6 px-2.5 text-xs")}
+                type='submit'
+                variant='primary'
+                size='sm'
+                className={cn('h-6 px-2.5 text-xs')}
                 ariaLabel={`resolve-${item.id}`}
                 isDisabled={saving}
               >
                 Confirm
               </MainButton>
               <MainButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={cn("h-6 px-2 text-xs")}
+                type='button'
+                variant='ghost'
+                size='sm'
+                className={cn('h-6 px-2 text-xs')}
                 isDisabled={saving}
-                onClick={() => setMode("idle")}
+                onClick={() => setMode('idle')}
               >
                 Cancel
               </MainButton>
@@ -1001,34 +1002,34 @@ export function ResolutionItemCard({
           </form>
         </FormProvider>
       </li>
-    );
+    )
   }
 
-  if (mode === "assign") {
+  if (mode === 'assign') {
     return (
       <li
         className={cn(
-          "flex flex-col gap-2.5 rounded-md border bg-surface p-2.5",
+          'flex flex-col gap-2.5 rounded-md border bg-surface p-2.5',
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn("flex items-start gap-2.5")}>
+        <div className={cn('flex items-start gap-2.5')}>
           <span
             className={cn(
-              "mt-1 size-1.5 shrink-0 rounded-full",
+              'mt-1 size-1.5 shrink-0 rounded-full',
               SEVERITY_DOT[item.severity],
             )}
           />
-          <div className={cn("min-w-0 flex-1")}>
+          <div className={cn('min-w-0 flex-1')}>
             {isPriorityItem(item) ? (
-              <div className={cn("mb-1")}>
+              <div className={cn('mb-1')}>
                 <NeedsThisFirstTag />
               </div>
             ) : null}
             <div
               className={cn(
-                "font-medium leading-snug text-foreground",
-                appearance === "workspace" ? "text-sm" : "text-xs",
+                'font-medium leading-snug text-foreground',
+                appearance === 'workspace' ? 'text-sm' : 'text-xs',
               )}
             >
               {item.label}
@@ -1036,7 +1037,7 @@ export function ResolutionItemCard({
             {item.reason ? (
               <p
                 className={cn(
-                  "m-0 mt-0.5 text-xs leading-snug text-foreground-muted",
+                  'm-0 mt-0.5 text-xs leading-snug text-foreground-muted',
                 )}
               >
                 {item.reason}
@@ -1047,34 +1048,34 @@ export function ResolutionItemCard({
         </div>
         {assigneeControl}
       </li>
-    );
+    )
   }
 
-  if (mode === "due-date") {
+  if (mode === 'due-date') {
     return (
       <li
         className={cn(
-          "flex flex-col gap-2.5 rounded-md border bg-surface p-2.5",
+          'flex flex-col gap-2.5 rounded-md border bg-surface p-2.5',
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn("flex items-start gap-2.5")}>
+        <div className={cn('flex items-start gap-2.5')}>
           <span
             className={cn(
-              "mt-1 size-1.5 shrink-0 rounded-full",
+              'mt-1 size-1.5 shrink-0 rounded-full',
               SEVERITY_DOT[item.severity],
             )}
           />
-          <div className={cn("min-w-0 flex-1")}>
+          <div className={cn('min-w-0 flex-1')}>
             {isPriorityItem(item) ? (
-              <div className={cn("mb-1")}>
+              <div className={cn('mb-1')}>
                 <NeedsThisFirstTag />
               </div>
             ) : null}
             <div
               className={cn(
-                "font-medium leading-snug text-foreground",
-                appearance === "workspace" ? "text-sm" : "text-xs",
+                'font-medium leading-snug text-foreground',
+                appearance === 'workspace' ? 'text-sm' : 'text-xs',
               )}
             >
               {item.label}
@@ -1082,126 +1083,142 @@ export function ResolutionItemCard({
           </div>
           {actions}
         </div>
-        <div className={cn("flex flex-col gap-2 pl-4.5")}>
-          <div className={cn("text-xs font-semibold text-foreground-muted")}>
+        <div className={cn('flex flex-col gap-2 pl-4.5')}>
+          <div className={cn('text-xs font-semibold text-foreground-muted')}>
             Due date
           </div>
           <DatePicker
             value={item.dueDate ?? undefined}
-            placeholder="Select due date"
+            placeholder='Select due date'
             onChange={(iso) => {
-              void onSetDueDate?.({ issueId: item.id, dueDate: iso || null });
-              setMode("idle");
+              void onSetDueDate?.({ issueId: item.id, dueDate: iso || null })
+              setMode('idle')
             }}
           />
-          <div className={cn("flex gap-1.5")}>
+          <div className={cn('flex gap-1.5')}>
             {item.dueDate ? (
               <MainButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={cn("h-6 px-2 text-xs text-danger")}
+                type='button'
+                variant='ghost'
+                size='sm'
+                className={cn('h-6 px-2 text-xs text-danger')}
                 onClick={() => {
-                  void onSetDueDate?.({ issueId: item.id, dueDate: null });
-                  setMode("idle");
+                  void onSetDueDate?.({ issueId: item.id, dueDate: null })
+                  setMode('idle')
                 }}
               >
                 Clear
               </MainButton>
             ) : null}
             <MainButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={cn("h-6 px-2 text-xs")}
-              onClick={() => setMode("idle")}
+              type='button'
+              variant='ghost'
+              size='sm'
+              className={cn('h-6 px-2 text-xs')}
+              onClick={() => setMode('idle')}
             >
               Cancel
             </MainButton>
           </div>
         </div>
       </li>
-    );
+    )
   }
 
   return (
     <li
       className={cn(
-        "group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors",
+        'group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors',
         SEVERITY_HOVER[item.severity],
       )}
     >
       <span
         className={cn(
-          "mt-1 size-1.5 shrink-0 rounded-full",
+          'mt-1 size-1.5 shrink-0 rounded-full',
           SEVERITY_DOT[item.severity],
         )}
       />
-      <div className={cn("min-w-0 flex-1")}>
-        <div className={cn("mb-2 flex flex-wrap items-center gap-2")}>
+      <div className={cn('min-w-0 flex-1')}>
+        <div className={cn('mb-2 flex flex-wrap items-center gap-2')}>
           {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
-          <StatusPill>{item.assignedTo ? "Assigned" : "Unassigned"}</StatusPill>
+          <StatusPill>{item.assignedTo ? 'Assigned' : 'Unassigned'}</StatusPill>
         </div>
         <div
           className={cn(
-            "font-medium text-foreground leading-snug mb-4",
-            appearance === "workspace" ? "text-sm" : "text-xs",
+            'text-foreground leading-snug mb-4',
+            appearance === 'workspace' ? 'text-sm' : 'text-xs',
           )}
         >
-          {item.label}
+          {/* For a brief-vs-Understanding conflict the wordy question hides two
+              near-identical values behind quote marks. ConflictQuestion keeps
+              the sentence but highlights them: the incoming brief value as the
+              change, the current Understanding value as struck-through. Other
+              item kinds render the label plainly. */}
+          {item.kind === 'issue' && item.fieldDecision ? (
+            <ConflictQuestion
+              currentValue={item.fieldCurrentValue}
+              incomingValue={item.proposedValue}
+              text={item.label}
+            />
+          ) : (
+            item.label
+          )}
         </div>
-        {gapLabel !== null || itemLabel !== null ? (
-          <div className={cn("my-2 flex flex-wrap gap-2")}>
-            {gapLabel !== null && gapClass !== null ? (
-              <span
-                className={cn(
-                  "inline-flex items-center rounded px-1.5 py-px text-xs font-medium",
-                  gapClass,
-                )}
-              >
-                {gapLabel}
-              </span>
-            ) : null}
-            {itemLabel !== null ? (
-              <span
-                className={cn(
-                  "inline-flex items-center rounded bg-surface-subtle px-1.5 py-px text-xs font-medium text-foreground-muted",
-                )}
-              >
-                {itemLabel}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        {gapLabel !== null ||
+          (itemLabel !== null && (
+            <div className={cn('my-2 flex flex-wrap gap-2')}>
+              {gapLabel !== null && gapClass !== null && (
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded px-1.5 py-px text-xs font-medium',
+                    gapClass,
+                  )}
+                >
+                  {gapLabel}
+                </span>
+              )}
+              {itemLabel !== null && (
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded bg-surface-subtle px-1.5 py-px text-xs font-medium text-foreground-muted',
+                  )}
+                >
+                  {itemLabel}
+                </span>
+              )}
+            </div>
+          ))}
         {item.overdue ? (
           <span
             className={cn(
-              "mt-0.5 inline-block rounded-full bg-danger-subtle px-1.5 py-px text-xs font-semibold text-danger",
+              'mt-0.5 inline-block rounded-full bg-danger-subtle px-1.5 py-px text-xs font-semibold text-danger',
             )}
           >
             Overdue
           </span>
-        ) : item.dueDate ? (
-          <span className={cn("mt-0.5 block text-xs text-foreground-muted")}>
-            Due {item.dueDate}
-          </span>
-        ) : null}
-        {item.reason ? (
+        ) : (
+          item.dueDate && (
+            <span className={cn('mt-0.5 block text-xs text-foreground-muted')}>
+              Due {item.dueDate}
+            </span>
+          )
+        )}
+        {item.reason && (
           <p
             className={cn(
-              "m-0 mt-0.5 line-clamp-2 text-xs leading-snug text-foreground-muted",
+              'm-0 mt-0.5 line-clamp-2 text-xs leading-snug text-foreground-muted',
             )}
           >
             {item.reason}
           </p>
-        ) : null}
-        {affectedCategories.length > 0 ? (
-          <p className={cn("m-0 mt-1 text-xs italic")}>
-            Affects: {affectedCategories.map(formatCategory).join(" · ")}
+        )}
+        {affectedCategories.length > 0 && (
+          <p className={cn('m-0 mt-1 text-xs italic')}>
+            Affects: {affectedCategories.map(formatCategory).join(' · ')}
           </p>
-        ) : null}
+        )}
       </div>
       {actions}
     </li>
-  );
+  )
 }
