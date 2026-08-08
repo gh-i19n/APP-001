@@ -51,7 +51,7 @@ export function ApprovalPipelineStep({
   return (
     <section
       className={cn(
-        "scroll-mt-24 rounded-2xl bg-surface p-5 shadow-xs sm:p-6",
+        "scroll-mt-24 rounded-xl bg-surface p-5 shadow-xs sm:p-6",
         state === "active" && "ring-1 ring-primary/20",
       )}
       id={id}

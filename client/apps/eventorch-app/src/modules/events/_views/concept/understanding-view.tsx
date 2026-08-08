@@ -114,9 +114,9 @@ export function BriefUnderstandingMenu({
             size='icon'
             title='Share and download'
             type='button'
-            variant='primaryOutline'
+            variant='ghost'
           >
-            <Icon name='MoreHorizontal' provider='lucide' size={16} />
+            <Icon name='MoreVertical' provider='lucide' size={16} />
           </MainButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>

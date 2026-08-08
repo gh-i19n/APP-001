@@ -235,10 +235,10 @@ export function ConceptApprovalPipeline({
   if (isLoading) {
     return (
       <div className={cn("space-y-8")}>
-        <Skeleton className={cn("h-56 w-full rounded-2xl")} />
+        <Skeleton className={cn("h-56 w-full rounded-xl")} />
         <div className={cn("grid gap-8 lg:grid-cols-3")}>
-          <Skeleton className={cn("h-96 rounded-2xl lg:col-span-2")} />
-          <Skeleton className={cn("h-80 rounded-2xl")} />
+          <Skeleton className={cn("h-96 rounded-xl lg:col-span-2")} />
+          <Skeleton className={cn("h-80 rounded-xl")} />
         </div>
       </div>
     );
@@ -279,7 +279,7 @@ export function ConceptApprovalPipeline({
     <>
       <section
         className={cn(
-          "overflow-hidden rounded-2xl bg-primary-subtle shadow-xs",
+          "overflow-hidden rounded-xl bg-primary-subtle shadow-xs",
         )}
       >
         <div className={cn("grid lg:grid-cols-3")}>
@@ -397,7 +397,7 @@ export function ConceptApprovalPipeline({
 
         <aside
           aria-labelledby="approval-package-heading"
-          className={cn("rounded-2xl bg-surface p-5 shadow-xs sm:p-6")}
+          className={cn("rounded-xl bg-surface p-5 shadow-xs sm:p-6")}
         >
           <div className={cn("flex items-start gap-3")}>
             <Icon

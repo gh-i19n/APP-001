@@ -237,7 +237,7 @@ function OpenItemActions({
       className={cn('flex shrink-0 items-center gap-1.5')}
       onClick={(event) => event.stopPropagation()}
     >
-      {canReviewAnswer ? (
+      {canReviewAnswer && (
         <>
           <MainButton
             className={cn('h-7 px-2.5 text-xs')}
@@ -260,8 +260,8 @@ function OpenItemActions({
             Approve change
           </MainButton>
         </>
-      ) : null}
-      {canResolveDecision ? (
+      )}
+      {canResolveDecision && (
         <MainButton
           className={cn('h-7 px-2.5 text-xs')}
           isDisabled={disabled}
@@ -272,7 +272,7 @@ function OpenItemActions({
         >
           {fieldDecision ? 'Resolve decision' : 'Resolve'}
         </MainButton>
-      ) : null}
+      )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <MainButton
@@ -280,19 +280,19 @@ function OpenItemActions({
             className={cn(
               'size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
             )}
-            icon={<Icon name='MoreHorizontal' size={15} />}
+            icon={<Icon name='MoreVertical' size={15} />}
             isIconOnly
             size='icon'
             title='Assign internally, set a due date, or escalate to client'
             type='button'
-            variant='outline'
+            variant='ghost'
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align='end'
           className={cn('min-w-52 border-border bg-surface')}
         >
-          {canAssign ? (
+          {canAssign && (
             <DropdownMenuItem
               disabled={disabled}
               className={cn('cursor-pointer text-xs')}
@@ -301,8 +301,8 @@ function OpenItemActions({
               <Icon name='User' size={14} />
               {assigned ? 'Change assignment' : 'Assign internally'}
             </DropdownMenuItem>
-          ) : null}
-          {canSetDueDate ? (
+          )}
+          {canSetDueDate && (
             <DropdownMenuItem
               disabled={disabled}
               className={cn('cursor-pointer text-xs')}
@@ -311,8 +311,8 @@ function OpenItemActions({
               <Icon name='Calendar' size={14} />
               {hasDueDate ? 'Change due date' : 'Set due date'}
             </DropdownMenuItem>
-          ) : null}
-          {canEscalate ? (
+          )}
+          {canEscalate && (
             <DropdownMenuItem
               disabled={disabled}
               className={cn('cursor-pointer text-xs')}
@@ -321,7 +321,7 @@ function OpenItemActions({
               <Icon name='ExternalLink' size={14} />
               {escalated ? 'Resend to client' : 'Escalate to client'}
             </DropdownMenuItem>
-          ) : null}
+          )}
           {alreadyConverted ? (
             <DropdownMenuItem disabled className={cn('text-xs')}>
               <Icon name='Check' size={14} />
@@ -354,16 +354,18 @@ function OpenItemActions({
                 Convert to risk
               </DropdownMenuItem>
             </>
-          ) : canCheckBlastRadius ? (
-            <DropdownMenuItem
-              disabled={disabled}
-              className={cn('cursor-pointer text-xs')}
-              onSelect={onCheckBlastRadius}
-            >
-              <Icon name='Flame' size={14} />
-              Check blast radius
-            </DropdownMenuItem>
-          ) : null}
+          ) : (
+            canCheckBlastRadius && (
+              <DropdownMenuItem
+                disabled={disabled}
+                className={cn('cursor-pointer text-xs')}
+                onSelect={onCheckBlastRadius}
+              >
+                <Icon name='Flame' size={14} />
+                Check blast radius
+              </DropdownMenuItem>
+            )
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
