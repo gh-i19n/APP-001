@@ -1,0 +1,335 @@
+"use client";
+
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
+import { useMemo } from "react";
+import type {
+  DeliveryPackage,
+  ServiceEngagement,
+} from "../../../types/coordination-commercial";
+import type { ProcurementRfp, RfpCandidate } from "../../../types/procurement";
+import {
+  type ProcurementStageKey,
+  RFP_CANDIDATE_STATUS_LABELS,
+  RFP_PROPOSAL_STATUS_LABELS,
+  RFP_STATUS_LABELS,
+  procurementStage,
+} from "../planner-language";
+import { ServiceIdentityHeader } from "./service-identity-header";
+
+/** Formats a commercial figure with the given currency, no decimals. */
+function formatMoney(amount: number | null | undefined, currency: string): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount ?? 0);
+}
+
+/** Maps a procurement stage to the status band's tone in the working panel. */
+function stageBandTone(stage: ProcurementStageKey): "info" | "warn" | "ok" | "neutral" {
+  if (stage === "AWARDED") return "ok";
+  if (stage === "EVALUATING") return "warn";
+  if (stage === "IN_MARKET" || stage === "DRAFTING") return "info";
+  return "neutral";
+}
+
+export interface RfpWorkingPanelProps {
+  /** The selected service need — the external work being sourced. */
+  readonly need: {
+    readonly engagement: ServiceEngagement;
+    readonly deliveryPackage: DeliveryPackage;
+  };
+  /** The RFP for this need, or `null` if none has been prepared yet. */
+  readonly rfp: ProcurementRfp | null;
+  /** Currency for money display, resolved from the commercial workspace. */
+  readonly currency: string;
+  /** Whether the viewer holds `GOVERN_COORDINATION` — gates every action. */
+  readonly canManage: boolean;
+  /**
+   * Whether to render the service identity block at the top of the panel.
+   * Defaults to `true` (the Vendors worklist relies on it); the Service
+   * Workspace passes `false` because its page header already shows identity.
+   */
+  readonly showIdentity?: boolean;
+  /**
+   * Whether to repeat the RFP scope line inside the status band. Defaults to
+   * `true` (Vendors has no other place for it); the Service Workspace passes
+   * `false` because its page header already shows the brief, so printing the
+   * scope again here would just duplicate it.
+   */
+  readonly showScope?: boolean;
+  /** Open the "prepare RFP" dialog (owned by the caller). */
+  readonly onPrepareRfp: () => void;
+  /** Open the "shortlist vendors" dialog (owned by the caller). */
+  readonly onShortlist: () => void;
+  /** Open the "record proposal" dialog for a shortlisted candidate. */
+  readonly onRecordProposal: (candidate: RfpCandidate) => void;
+  /** Issue the drafted RFP to its shortlist. */
+  readonly onIssueRfp: (rfpId: string) => void;
+  /** Mark a received proposal as the recommended one. */
+  readonly onRecommend: (rfpId: string, proposalId: string) => void;
+  /** Award the recommended proposal. */
+  readonly onAward: (rfpId: string, proposalId: string) => void;
+  /** Confirm the signed contract, advancing the engagement to contracted. */
+  readonly onConfirmContract: () => void;
+  /** Per-action loading flags, so each button shows its own spinner. */
+  readonly pending: {
+    readonly issue: boolean;
+    readonly recommend: boolean;
+    readonly award: boolean;
+    readonly contract: boolean;
+  };
+}
+
+/**
+ * The per-service sourcing working panel — the single source of truth for the
+ * RFP UI. Given one service need and its RFP, it renders the whole sourcing
+ * story: identity header, RFP status band with the stage's headline action,
+ * the vendor shortlist, and the proposal comparison with the award decision.
+ *
+ * It is a pure, props-only component with no page context of its own: it raises
+ * every intent through `on*` callbacks and reads per-action spinners from
+ * `pending`, so both the Vendors procurement queue and the single-service
+ * Service Workspace render the exact same panel without duplicating this markup.
+ */
+export function RfpWorkingPanel({
+  need,
+  rfp,
+  currency,
+  canManage,
+  showIdentity = true,
+  showScope = true,
+  onPrepareRfp,
+  onShortlist,
+  onRecordProposal,
+  onIssueRfp,
+  onRecommend,
+  onAward,
+  onConfirmContract,
+  pending,
+}: RfpWorkingPanelProps) {
+  // Index this RFP's candidates by id so each proposal can name its vendor.
+  const candidateById = useMemo(
+    () =>
+      new Map((rfp?.candidates ?? []).map((candidate) => [candidate.id, candidate])),
+    [rfp?.candidates],
+  );
+
+  return (
+    <div className={cn("space-y-6")}>
+      {showIdentity ? (
+        <ServiceIdentityHeader
+          currency={currency}
+          deliveryPackage={need.deliveryPackage}
+          engagement={need.engagement}
+        />
+      ) : null}
+
+      {!rfp ? (
+        // No RFP yet — the first procurement decision.
+        <InlineNotice
+          icon={<Icon name="FileText" size={16} />}
+          title="Start with the service brief"
+          tone="info"
+        >
+          <div className={cn("mt-1 space-y-3")}>
+            <p className={cn("m-0 mb-4 max-w-2xl text-sm leading-relaxed font-light")}>
+              Prepare the requested scope, proposal deadline, and evaluation criteria.
+              Vendors are shortlisted only after the RFP has been reviewed.
+            </p>
+            {canManage ? (
+              <MainButton
+                icon={<Icon name="Plus" size={14} />}
+                isLeftIconVisible
+                onClick={onPrepareRfp}
+                variant="primary"
+                size="sm"
+              >
+                Prepare RFP
+              </MainButton>
+            ) : (
+              <p className={cn("m-0 text-xs text-foreground-muted")}>
+                You can view sourcing but not change it.
+              </p>
+            )}
+          </div>
+        </InlineNotice>
+      ) : (
+        <>
+          {/* RFP status band + the stage's headline action. */}
+          <InlineNotice
+            icon={<Icon name="Briefcase" size={16} />}
+            title={RFP_STATUS_LABELS[rfp.status]}
+            tone={stageBandTone(procurementStage(rfp.status))}
+          >
+            <div className={cn("mt-1 flex flex-wrap items-center gap-x-4 gap-y-2")}>
+              {showScope ? (
+                <p className={cn("m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
+                  {rfp.scope}
+                </p>
+              ) : null}
+              {canManage && rfp.status === "DRAFT" ? (
+                <div className={cn("flex flex-wrap gap-2")}>
+                  <MainButton onClick={onShortlist} size="sm" variant="outline">
+                    Shortlist vendors
+                  </MainButton>
+                  <MainButton
+                    isDisabled={pending.issue || rfp.candidates.length === 0}
+                    isLoading={pending.issue}
+                    onClick={() => onIssueRfp(rfp.id)}
+                    size="sm"
+                    variant="primary"
+                  >
+                    Issue RFP
+                  </MainButton>
+                </div>
+              ) : null}
+              {canManage &&
+              rfp.status === "AWARDED" &&
+              need.engagement.lifecycleStatus === "AWARDED" ? (
+                <MainButton
+                  isDisabled={pending.contract}
+                  isLoading={pending.contract}
+                  onClick={onConfirmContract}
+                  size="sm"
+                  variant="primary"
+                >
+                  Confirm contract signed
+                </MainButton>
+              ) : null}
+            </div>
+          </InlineNotice>
+
+          {/* Vendor shortlist. */}
+          <section>
+            <div className={cn("flex items-center justify-between gap-3")}>
+              <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
+                Vendor shortlist
+              </h3>
+              <span className={cn("text-xs text-foreground-muted")}>
+                <NumericText>{`${rfp.candidates.length} shortlisted`}</NumericText>
+              </span>
+            </div>
+            {rfp.candidates.length === 0 ? (
+              <p className={cn("mt-2 text-sm text-foreground-muted")}>
+                No vendors shortlisted yet.
+              </p>
+            ) : (
+              <div className={cn("mt-3 divide-y divide-border rounded-xl bg-surface-subtle px-4")}>
+                {rfp.candidates.map((candidate) => (
+                  <div
+                    className={cn("flex flex-wrap items-center justify-between gap-3 py-3")}
+                    key={candidate.id}
+                  >
+                    <div className={cn("min-w-0")}>
+                      <p className={cn("m-0 text-sm font-medium text-foreground")}>
+                        {candidate.providerName}
+                      </p>
+                      <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
+                        {RFP_CANDIDATE_STATUS_LABELS[candidate.status] ?? candidate.status}
+                      </p>
+                    </div>
+                    {canManage && candidate.status === "INVITED" ? (
+                      <MainButton
+                        onClick={() => onRecordProposal(candidate)}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Record proposal
+                      </MainButton>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Proposal comparison + the award decision. */}
+          {rfp.proposals.length > 0 ? (
+            <section>
+              <div className={cn("flex items-center justify-between gap-3")}>
+                <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
+                  Proposal comparison
+                </h3>
+                <span className={cn("text-xs text-foreground-muted")}>
+                  <NumericText>{`${rfp.proposals.length} received`}</NumericText>
+                </span>
+              </div>
+              <div className={cn("mt-3 space-y-3")}>
+                {rfp.proposals.map((proposal) => {
+                  const vendor = candidateById.get(proposal.candidateId);
+                  const selected =
+                    proposal.status === "RECOMMENDED" || proposal.status === "AWARDED";
+                  return (
+                    <div
+                      className={cn(
+                        "rounded-xl bg-surface-subtle p-4 shadow-xs",
+                        proposal.status === "AWARDED" && "ring-1 ring-success",
+                      )}
+                      key={proposal.id}
+                    >
+                      <div className={cn("flex flex-wrap items-start justify-between gap-3")}>
+                        <div className={cn("min-w-0")}>
+                          <p className={cn("m-0 text-sm font-semibold text-foreground")}>
+                            {vendor?.providerName ?? "Vendor proposal"}
+                          </p>
+                          <p className={cn("m-0 mt-1 text-lg font-semibold text-foreground")}>
+                            <NumericText>
+                              {formatMoney(proposal.proposedAmount, proposal.currency)}
+                            </NumericText>
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "text-xs font-medium",
+                            selected ? "text-success" : "text-foreground-muted",
+                          )}
+                        >
+                          {RFP_PROPOSAL_STATUS_LABELS[proposal.status] ?? proposal.status}
+                        </span>
+                      </div>
+                      <p className={cn("m-0 mt-3 text-sm leading-relaxed text-foreground-muted")}>
+                        {proposal.deliverySummary}
+                      </p>
+                      {canManage ? (
+                        <div className={cn("mt-4 flex justify-end gap-2")}>
+                          {proposal.status !== "RECOMMENDED" &&
+                          proposal.status !== "AWARDED" ? (
+                            <MainButton
+                              isDisabled={pending.recommend}
+                              isLoading={pending.recommend}
+                              onClick={() => onRecommend(rfp.id, proposal.id)}
+                              size="sm"
+                              variant="outline"
+                            >
+                              Recommend vendor
+                            </MainButton>
+                          ) : null}
+                          {proposal.status === "RECOMMENDED" ? (
+                            <MainButton
+                              isDisabled={pending.award}
+                              isLoading={pending.award}
+                              onClick={() => onAward(rfp.id, proposal.id)}
+                              size="sm"
+                              variant="primary"
+                            >
+                              Award vendor
+                            </MainButton>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

@@ -72,6 +72,13 @@ public interface CoordinationCommercialPort {
 
     PackageDeliverable saveDeliverable(PackageDeliverable deliverable);
 
+    /** Every SUBMITTED, deemed-enabled deliverable across all events, for the
+     *  daily deemed-acceptance sweep (which runs outside any tenant scope). */
+    List<PackageDeliverable> findSubmittedDeemedCandidates();
+
+    /** Loads a package by id alone; the sweep has no event context up front. */
+    Optional<DeliveryPackage> findPackageById(UUID packageId);
+
     List<CommercialLedgerEntry> findLedgerEntriesByBudgetId(UUID budgetId);
 
     CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry);

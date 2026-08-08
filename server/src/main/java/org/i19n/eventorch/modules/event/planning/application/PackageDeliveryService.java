@@ -9,8 +9,10 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
@@ -39,6 +41,7 @@ public class PackageDeliveryService {
     private final EventCollaborationPort eventPort;
     private final EventTeamMemberPort teamMemberPort;
     private final EventCollaborationService collaborationService;
+    private final AdvanceDeliveryLifecycleService advanceLifecycle;
     private final TenantContext tenantContext;
 
     /** Adds an external provider relationship only to a strategy that permits one. */
@@ -286,6 +289,18 @@ public class PackageDeliveryService {
         deliverable.setAcceptanceCriteria(command.acceptanceCriteria().trim());
         deliverable.setOwnerTeamMemberId(command.ownerTeamMemberId());
         deliverable.setDueDate(command.dueDate());
+        // Timing + deemed-acceptance config, defaulted when the caller omits them:
+        // pre-event timing, deemed-acceptance on, a 5-day window.
+        deliverable.setTimingProfile(
+            command.timingProfile() == null
+                ? PackageScheduleWindow.PRE_EVENT
+                : command.timingProfile());
+        deliverable.setDeemedAcceptanceEnabled(
+            command.deemedAcceptanceEnabled() == null || command.deemedAcceptanceEnabled());
+        deliverable.setDeemedAcceptanceDays(
+            command.deemedAcceptanceDays() == null || command.deemedAcceptanceDays() < 1
+                ? 5
+                : command.deemedAcceptanceDays());
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
@@ -305,12 +320,13 @@ public class PackageDeliveryService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         requirePackage(event, packageId);
-        PackageDeliverable deliverable = commercialPort
-            .findDeliverableByIdAndPackageId(deliverableId, packageId)
-            .orElseThrow(() -> new NoSuchElementException("Package deliverable not found."));
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        validateDeliverableTransition(
+            deliverable.getStatus(), PackageDeliverableStatus.ACCEPTED);
         deliverable.setStatus(PackageDeliverableStatus.ACCEPTED);
         deliverable.setAcceptedBy(tenantContext.getUserId());
         deliverable.setAcceptedAt(Instant.now());
+        deliverable.setAcceptanceMethod(DeliverableAcceptanceMethod.EXPLICIT);
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
@@ -318,7 +334,137 @@ public class PackageDeliveryService {
             "PACKAGE_DELIVERABLE_ACCEPTED",
             "Deliverable accepted: " + saved.getName()
         );
+        advanceLifecycle.onDeliverableSettled(event, saved, tenantContext.getUserId());
         return saved;
+    }
+
+    /**
+     * Records that the provider has handed a deliverable over for review, which
+     * starts the deemed-acceptance clock (stamps submittedAt). In this slice the
+     * planner hand-records the submission; vendor self-submit arrives in Slice 5.
+     */
+    @Transactional
+    public PackageDeliverable submitDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        validateDeliverableTransition(
+            deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
+        deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
+        deliverable.setSubmittedAt(Instant.now());
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_SUBMITTED",
+            "Deliverable submitted for review: " + saved.getName()
+        );
+        return saved;
+    }
+
+    /**
+     * Sends a submitted deliverable back for rework and stops its deemed clock
+     * (clears submittedAt), so a deliverable awaiting changes never auto-accepts.
+     */
+    @Transactional
+    public PackageDeliverable requestDeliverableChanges(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId,
+        String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Explain what changes are required.");
+        }
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        validateDeliverableTransition(
+            deliverable.getStatus(), PackageDeliverableStatus.CHANGES_REQUIRED);
+        deliverable.setStatus(PackageDeliverableStatus.CHANGES_REQUIRED);
+        deliverable.setSubmittedAt(null);
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_CHANGES_REQUESTED",
+            "Changes requested on " + saved.getName() + ": " + reason.trim()
+        );
+        return saved;
+    }
+
+    /**
+     * Waives a deliverable that is no longer required. A waived deliverable
+     * counts as "done" — it satisfies package acceptance and the delivery
+     * cascade — without ever having been accepted.
+     */
+    @Transactional
+    public PackageDeliverable waiveDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId,
+        String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requirePackage(event, packageId);
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Explain why this deliverable is waived.");
+        }
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        validateDeliverableTransition(
+            deliverable.getStatus(), PackageDeliverableStatus.WAIVED);
+        deliverable.setStatus(PackageDeliverableStatus.WAIVED);
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_WAIVED",
+            "Deliverable waived: " + saved.getName() + " — " + reason.trim()
+        );
+        advanceLifecycle.onDeliverableSettled(event, saved, tenantContext.getUserId());
+        return saved;
+    }
+
+    /** Resolves a deliverable within its package boundary. */
+    private PackageDeliverable requireDeliverable(UUID packageId, UUID deliverableId) {
+        return commercialPort.findDeliverableByIdAndPackageId(deliverableId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Package deliverable not found."));
+    }
+
+    /**
+     * Prevents deliverable states from being skipped or reversed. WAIVED is
+     * reachable from any non-terminal state; the two terminal states
+     * (ACCEPTED, WAIVED) are frozen. Mirrors the engagement transition guard.
+     */
+    private void validateDeliverableTransition(
+        PackageDeliverableStatus current,
+        PackageDeliverableStatus target
+    ) {
+        if (current == target) {
+            return;
+        }
+        if (target == PackageDeliverableStatus.WAIVED
+            && current != PackageDeliverableStatus.ACCEPTED
+            && current != PackageDeliverableStatus.WAIVED) {
+            return;
+        }
+        EnumSet<PackageDeliverableStatus> allowed = switch (current) {
+            case DEFINED -> EnumSet.of(
+                PackageDeliverableStatus.IN_PROGRESS, PackageDeliverableStatus.SUBMITTED);
+            case IN_PROGRESS -> EnumSet.of(PackageDeliverableStatus.SUBMITTED);
+            case SUBMITTED -> EnumSet.of(
+                PackageDeliverableStatus.ACCEPTED, PackageDeliverableStatus.CHANGES_REQUIRED);
+            case CHANGES_REQUIRED -> EnumSet.of(PackageDeliverableStatus.SUBMITTED);
+            case ACCEPTED, WAIVED -> EnumSet.noneOf(PackageDeliverableStatus.class);
+        };
+        if (!allowed.contains(target)) {
+            throw new IllegalStateException(
+                "Deliverable cannot move from " + current + " to " + target + ".");
+        }
     }
 
     /**
@@ -472,14 +618,21 @@ public class PackageDeliveryService {
         java.time.LocalDate targetDeliveryDate
     ) {}
 
-    /** Input for defining a package output and how it will be accepted. */
+    /**
+     * Input for defining a package output and how it will be accepted. The three
+     * timing/deemed fields are nullable so callers may omit them and take the
+     * defaults applied in {@link #createDeliverable} (pre-event, deemed on, 5 days).
+     */
     public record CreateDeliverableCommand(
         UUID serviceEngagementId,
         String name,
         String description,
         String acceptanceCriteria,
         UUID ownerTeamMemberId,
-        java.time.LocalDate dueDate
+        java.time.LocalDate dueDate,
+        PackageScheduleWindow timingProfile,
+        Boolean deemedAcceptanceEnabled,
+        Integer deemedAcceptanceDays
     ) {}
 
     /** Input for a person-level planning action beneath the package. */

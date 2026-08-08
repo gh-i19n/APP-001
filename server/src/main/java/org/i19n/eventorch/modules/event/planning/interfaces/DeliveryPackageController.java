@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.BaselineCoordinationService;
 import org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialMutationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialWorkspaceResponse;
@@ -36,6 +37,7 @@ public class DeliveryPackageController {
     private final CoordinationCommercialQueryService queryService;
     private final DeliveryPackageCommandService commandService;
     private final BaselineCoordinationService baselineService;
+    private final DeemedAcceptanceEvaluator deemedAcceptanceEvaluator;
 
     /** Returns the complete package-centred Coordination workspace. */
     @GetMapping("/workspace")
@@ -45,7 +47,7 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialWorkspaceResponse.from(
-                queryService.getWorkspace(eventId))));
+                queryService.getWorkspace(eventId), deemedAcceptanceEvaluator)));
     }
 
     /** Creates one accountable delivery outcome. */

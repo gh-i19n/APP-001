@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
@@ -33,7 +34,8 @@ public record CoordinationCommercialWorkspaceResponse(
 ) {
     /** Maps the application read model into the public API contract. */
     public static CoordinationCommercialWorkspaceResponse from(
-        CoordinationCommercialQueryService.Workspace workspace
+        CoordinationCommercialQueryService.Workspace workspace,
+        DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
     ) {
         return new CoordinationCommercialWorkspaceResponse(
             workspace.eventId(),
@@ -42,7 +44,10 @@ public record CoordinationCommercialWorkspaceResponse(
             CommercialBudgetDto.from(workspace.commercialBudget()),
             workspace.commercialPosition(),
             workspace.ledgerEntries().stream().map(CommercialLedgerEntryDto::from).toList(),
-            workspace.packages().stream().map(DeliveryPackageDto::from).toList(),
+            workspace.packages().stream()
+                .map(view -> DeliveryPackageDto.from(
+                    view, workspace.eventStartDate(), deemedAcceptanceEvaluator))
+                .toList(),
             workspace.dependencies().stream().map(PackageDependencyDto::from).toList()
         );
     }
@@ -140,10 +145,19 @@ public record CoordinationCommercialWorkspaceResponse(
         List<ServiceEngagementDto> serviceEngagements,
         List<PackageDeliverableDto> deliverables,
         List<PackageTaskDto> tasks,
-        boolean deletable
+        boolean deletable,
+        boolean readyToAccept
     ) {
-        /** Maps one package and all of its operational children. */
-        static DeliveryPackageDto from(CoordinationCommercialQueryService.PackageView view) {
+        /**
+         * Maps one package and all of its operational children. The event start
+         * date and evaluator are threaded down so each deliverable can carry its
+         * computed, event-aware deemed-acceptance deadline.
+         */
+        static DeliveryPackageDto from(
+            CoordinationCommercialQueryService.PackageView view,
+            java.time.LocalDate eventStart,
+            DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        ) {
             DeliveryPackage item = view.deliveryPackage();
             return new DeliveryPackageDto(
                 item.getId(),
@@ -165,9 +179,13 @@ public record CoordinationCommercialWorkspaceResponse(
                 view.assignments().stream().map(PackageAssignmentDto::from).toList(),
                 view.allocations().stream().map(PackageAllocationDto::from).toList(),
                 view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
-                view.deliverables().stream().map(PackageDeliverableDto::from).toList(),
+                view.deliverables().stream()
+                    .map(deliverable -> PackageDeliverableDto.from(
+                        deliverable, eventStart, deemedAcceptanceEvaluator))
+                    .toList(),
                 view.tasks().stream().map(PackageTaskDto::from).toList(),
-                view.deletable()
+                view.deletable(),
+                view.readyToAccept()
             );
         }
     }
@@ -279,10 +297,24 @@ public record CoordinationCommercialWorkspaceResponse(
         String status,
         UUID ownerTeamMemberId,
         java.time.LocalDate dueDate,
-        java.time.Instant acceptedAt
+        java.time.Instant acceptedAt,
+        String timingProfile,
+        java.time.Instant submittedAt,
+        boolean deemedAcceptanceEnabled,
+        int deemedAcceptanceDays,
+        String acceptanceMethod,
+        java.time.Instant deemedDeadline
     ) {
-        /** Maps one package deliverable. */
-        static PackageDeliverableDto from(PackageDeliverable item) {
+        /**
+         * Maps one package deliverable, computing its event-aware deemed deadline
+         * (null unless it is a live deemed-acceptance candidate — SUBMITTED,
+         * deemed-enabled, and with a submission time).
+         */
+        static PackageDeliverableDto from(
+            PackageDeliverable item,
+            java.time.LocalDate eventStart,
+            DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        ) {
             return new PackageDeliverableDto(
                 item.getId(),
                 item.getVersion(),
@@ -293,7 +325,13 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getStatus().name(),
                 item.getOwnerTeamMemberId(),
                 item.getDueDate(),
-                item.getAcceptedAt()
+                item.getAcceptedAt(),
+                item.getTimingProfile().name(),
+                item.getSubmittedAt(),
+                item.isDeemedAcceptanceEnabled(),
+                item.getDeemedAcceptanceDays(),
+                item.getAcceptanceMethod() == null ? null : item.getAcceptanceMethod().name(),
+                deemedAcceptanceEvaluator.deemedDeadline(item, eventStart).orElse(null)
             );
         }
     }

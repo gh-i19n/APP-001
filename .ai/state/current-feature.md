@@ -1,5 +1,41 @@
 # Current Feature Context
 
+## 2026-08-06 — Service Workspace (Coordination service-lifecycle redesign, Slice 1)
+
+Branch `feature/coordination-service-workspace`. First slice of the redesign in
+`docs/product/coordination-service-lifecycle-redesign.md`: gather one external
+service's whole life onto one page instead of scattering it across Master Plan,
+Services, and Vendors. **Frontend-only** — re-composes existing data and reuses
+existing sourcing mutations; nothing new is made mutable.
+
+New route `…/coordination/services/[serviceId]` → `ServiceWorkspaceView`, which
+renders, top to bottom: the shared `ServiceIdentityHeader` (package · name ·
+estimate · brief), a read-only **lifecycle rail** (`ServiceLifecycleRail`) that
+projects the 13-state engagement lifecycle onto 7 planner stages
+(Defined→Estimated→Sourcing→Awarded→Committed→Delivered→Accepted, each
+done/current/upcoming with a live detail line via `buildLifecycleStages`), the
+**Sourcing** section (the shared `RfpWorkingPanel`, `showIdentity={false}`), and
+a read-only **Deliverables** section (`ServiceDeliverablesPanel`).
+
+The DRY move: the Vendors working-panel JSX was extracted into a single
+props-only `RfpWorkingPanel` (in `rfp-builder/`) that both Vendors and the
+Workspace render — so there is one source of truth for the RFP UI. Its identity
+block was further extracted to `ServiceIdentityHeader` (shared by the panel and
+the Workspace header). Deep links repointed: the Services register row action and
+a new "Open service workspace" affordance on Vendors both route to the new
+per-service route.
+
+States covered: loading (skeletons), error+retry, not-found (unknown serviceId →
+EmptyState), populated, cancelled (neutral notice), read-only (`GOVERN_COORDINATION`).
+Verified live against a real backend on a seeded event (identity + rail +
+sourcing + deliverables render; Vendors unchanged; Services→Workspace and
+Vendors→Workspace deep links navigate; not-found renders; console clean).
+typecheck + lint + build all green; both routes registered. Also fixed a
+pre-existing lint failure (dead imports in `delivery-package-workspace-dialog.tsx`)
+that was keeping the app-wide lint gate red. Candidate tests logged in
+`awaiting-tests.md` (not written, per workflow). **Awaiting owner review of this
+slice before Slice 2 (award→delivery→acceptance) is detailed.**
+
 ## 2026-08-06 — Coordination Vendors rebuilt as the procurement workspace
 
 Page-by-page Coordination refactor, next item after Services. `vendors-view.tsx`

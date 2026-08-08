@@ -166,7 +166,7 @@ export function UnderstandingContent({
   return (
     <article
       className={cn(
-        "mx-auto w-full max-w-6xl",
+        "mx-auto w-full",
         embedded
           ? "pb-8 pt-8"
           : "px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12",

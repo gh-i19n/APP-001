@@ -44,11 +44,8 @@ import {
 } from './add-package-record-dialog'
 import {
   BUDGET_TREATMENT_LABELS,
-  DELIVERABLE_STATUS_LABELS,
-  ENGAGEMENT_STATUS_LABELS,
   PACKAGE_HEALTH_LABELS,
   PACKAGE_STATUS_LABELS,
-  plannerLabel,
 } from './planner-language'
 import { CancelProviderServiceDialog } from './cancel-provider-service-dialog'
 import { EditPackageBudgetDialog } from './edit-package-budget-dialog'

@@ -220,7 +220,7 @@ export function NeedsAttentionWidget({
     return (
       <EmptyState
         className='min-h-48 bg-surface p-6 shadow-xs'
-        icon={<Icon className='text-success' name='Check' />}
+        icon={<Icon size={16} className='text-success' name='CheckCircle' />}
         title='Portfolio is on track'
         description='No stalled gates, blocked services, or unresolved conflicts.'
       />
@@ -228,10 +228,15 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <ul className='m-0 grid list-none gap-2.5 p-0'>
-      {events.map((event) => (
-        <EventAttentionRow event={event} key={event.eventId} />
-      ))}
-    </ul>
+    <section className='rounded-xl bg-surface p-5 shadow-xs'>
+      <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
+        Needs attention
+      </h3>
+      <ul className='m-0 grid list-none gap-2.5 p-0'>
+        {events.map((event) => (
+          <EventAttentionRow event={event} key={event.eventId} />
+        ))}
+      </ul>
+    </section>
   )
 }

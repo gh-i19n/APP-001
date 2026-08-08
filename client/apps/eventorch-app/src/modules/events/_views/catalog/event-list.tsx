@@ -317,34 +317,6 @@ export function EventListView() {
             </div>
           </div>
 
-          <div
-            className='mt-5 flex gap-1 overflow-x-auto pb-1'
-            role='group'
-            aria-label='Filter events by lifecycle stage'
-          >
-            {stageFilters.map((filter) => {
-              const active = stageFilter === filter.value
-              return (
-                <MainButton
-                  aria-pressed={active}
-                  className={cn(
-                    'shrink-0 shadow-none font-normal',
-                    active && 'bg-primary-subtle text-primary font-medium',
-                  )}
-                  key={filter.value ?? 'all'}
-                  onClick={() => {
-                    setStageFilter(filter.value)
-                    setPage(0)
-                  }}
-                  size='sm'
-                  variant={'ghost'}
-                >
-                  {filter.label}
-                </MainButton>
-              )
-            })}
-          </div>
-
           <div className='mt-4' data-tour='event-list'>
             {isLoading ? (
               <EventDirectorySkeleton />
@@ -406,11 +378,41 @@ export function EventListView() {
                 }
               />
             ) : (
-              <div className='divide-y divide-border rounded-xl bg-surface shadow-xs'>
-                {items.map((item) => (
-                  <EventPortfolioRow item={item} key={item.id} />
-                ))}
-              </div>
+              <section className='rounded-xl bg-surface p-5 shadow-xs'>
+                <div
+                  className='flex gap-1 overflow-x-auto pb-5'
+                  role='group'
+                  aria-label='Filter events by lifecycle stage'
+                >
+                  {stageFilters.map((filter) => {
+                    const active = stageFilter === filter.value
+                    return (
+                      <MainButton
+                        aria-pressed={active}
+                        className={cn(
+                          'shrink-0 shadow-none font-normal',
+                          active &&
+                            'bg-primary-subtle text-primary font-medium',
+                        )}
+                        key={filter.value ?? 'all'}
+                        onClick={() => {
+                          setStageFilter(filter.value)
+                          setPage(0)
+                        }}
+                        size='sm'
+                        variant={'ghost'}
+                      >
+                        {filter.label}
+                      </MainButton>
+                    )
+                  })}
+                </div>
+                <div className='divide-y divide-border'>
+                  {items.map((item) => (
+                    <EventPortfolioRow item={item} key={item.id} />
+                  ))}
+                </div>
+              </section>
             )}
           </div>
 
@@ -451,24 +453,9 @@ export function EventListView() {
             </p>
           </div>
           <div className='mt-5 grid gap-6 lg:grid-cols-3'>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Coming up
-              </h3>
-              <UpcomingEvents items={portfolioItems} />
-            </div>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Needs attention
-              </h3>
-              <NeedsAttentionWidget items={portfolioItems} />
-            </div>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Your open work
-              </h3>
-              <OpenItemsWidget />
-            </div>
+            <UpcomingEvents items={portfolioItems} />
+            <NeedsAttentionWidget items={portfolioItems} />
+            <OpenItemsWidget />
           </div>
         </section>
       </main>

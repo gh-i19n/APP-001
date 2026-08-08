@@ -66,14 +66,18 @@ export function EmptyState({
   return (
     <Empty className={cn(start && 'items-start text-left', className)}>
       <EmptyHeader className={cn(start && 'items-start text-left')}>
-        {icon && <EmptyMedia variant='icon'>{icon}</EmptyMedia>}
+        {icon && (
+          <span className='p-2 rounded-xl bg-surface-subtle'>{icon}</span>
+        )}
         {title && (
-          <EmptyTitle className='font-medium tracking-tight'>
+          <EmptyTitle className='font-medium text-sm tracking-tight'>
             {title}
           </EmptyTitle>
         )}
         {description && (
-          <EmptyDescription className='text-xs'>{description}</EmptyDescription>
+          <EmptyDescription className='text-xs font-light text-foreground-muted/55'>
+            {description}
+          </EmptyDescription>
         )}
       </EmptyHeader>
       {actions && (

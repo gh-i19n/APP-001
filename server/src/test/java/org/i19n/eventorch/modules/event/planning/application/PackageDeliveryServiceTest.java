@@ -29,6 +29,8 @@ class PackageDeliveryServiceTest {
     private final EventTeamMemberPort teamMemberPort = mock(EventTeamMemberPort.class);
     private final EventCollaborationService collaborationService =
         mock(EventCollaborationService.class);
+    private final AdvanceDeliveryLifecycleService advanceLifecycle =
+        mock(AdvanceDeliveryLifecycleService.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
     private PackageDeliveryService service;
     private DeliveryPackage deliveryPackage;
@@ -42,6 +44,7 @@ class PackageDeliveryServiceTest {
             eventPort,
             teamMemberPort,
             collaborationService,
+            advanceLifecycle,
             tenantContext
         );
         UUID organizationId = UUID.randomUUID();

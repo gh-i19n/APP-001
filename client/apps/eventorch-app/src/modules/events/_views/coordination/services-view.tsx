@@ -156,8 +156,9 @@ interface ServiceRowProps {
 /**
  * One provider need in the register: what it is, what it supports, what it is
  * estimated to cost, and where it sits in the sourcing funnel. The compact
- * per-row action routes to Vendors to actually source it — Services projects
- * and hands off; it never mutates the service model itself.
+ * per-row action opens that service's own workspace — where its whole life
+ * (need → estimate → sourcing → award → delivery → acceptance) is worked in one
+ * place. Services projects and hands off; it never mutates the model itself.
  */
 function ServiceRow({ need, currency, sourceHref }: ServiceRowProps) {
   const { engagement } = need
@@ -241,7 +242,7 @@ interface PackageGroupProps {
   readonly currency: string
   readonly ownerName: string | null
   readonly masterPlanHref: string | null
-  readonly vendorsHref: (engagementId: string) => string | null
+  readonly workspaceHref: (engagementId: string) => string | null
 }
 
 /**
@@ -256,7 +257,7 @@ function PackageGroup({
   currency,
   ownerName,
   masterPlanHref,
-  vendorsHref,
+  workspaceHref,
 }: PackageGroupProps) {
   const subtotal = needs.reduce(
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
@@ -302,7 +303,7 @@ function PackageGroup({
             key={need.engagement.id}
             currency={currency}
             need={need}
-            sourceHref={vendorsHref(need.engagement.id)}
+            sourceHref={workspaceHref(need.engagement.id)}
           />
         ))}
       </div>
@@ -417,9 +418,12 @@ export function ServicesView() {
     (need) => engagementPhase(need.engagement.lifecycleStatus) === 'TO_SOURCE',
   ).length
 
-  const vendorsHref = (engagementId: string): string | null =>
+  // Each row opens the single-service workspace, where that service's whole life
+  // is worked in one place. Gated on coordination governance for now, matching
+  // who can act on the sourcing controls the workspace surfaces.
+  const workspaceHref = (engagementId: string): string | null =>
     canSource && eventId
-      ? `/events/${eventId}/coordination/vendors?serviceId=${engagementId}`
+      ? `/events/${eventId}/coordination/services/${engagementId}`
       : null
 
   const masterPlanHref = (packageId: string): string | null =>
@@ -602,7 +606,7 @@ export function ServicesView() {
                       ownerName={
                         owner ? (teamById.get(owner.teamMemberId) ?? null) : null
                       }
-                      vendorsHref={vendorsHref}
+                      workspaceHref={workspaceHref}
                     />
                   )
                 })

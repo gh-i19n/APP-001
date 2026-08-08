@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssi
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -281,6 +282,24 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
     @Override
     public PackageDeliverable saveDeliverable(PackageDeliverable deliverable) {
         return entityManager.merge(deliverable);
+    }
+
+    /** Every SUBMITTED, deemed-enabled deliverable across all events; the sweep
+     *  then filters these by each one's event-aware deemed deadline. */
+    @Override
+    public List<PackageDeliverable> findSubmittedDeemedCandidates() {
+        return entityManager.createQuery("""
+                select d from PackageDeliverable d
+                where d.status = :status and d.deemedAcceptanceEnabled = true
+                """, PackageDeliverable.class)
+            .setParameter("status", PackageDeliverableStatus.SUBMITTED)
+            .getResultList();
+    }
+
+    /** Loads a package by id alone; used by the tenant-agnostic sweep. */
+    @Override
+    public Optional<DeliveryPackage> findPackageById(UUID packageId) {
+        return Optional.ofNullable(entityManager.find(DeliveryPackage.class, packageId));
     }
 
     /** Returns the append-only facts used to calculate all commercial totals. */

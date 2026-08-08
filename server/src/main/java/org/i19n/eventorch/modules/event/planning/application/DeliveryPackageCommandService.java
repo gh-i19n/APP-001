@@ -158,7 +158,8 @@ public class DeliveryPackageCommandService {
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateDeliverableCommand(
                     null, deliverable.name(), null, deliverable.acceptanceCriteria(),
-                    ownerTeamMemberId, deliveryPackage.getTargetEndDate()
+                    ownerTeamMemberId, deliveryPackage.getTargetEndDate(),
+                    null, null, null
                 )
             );
         }

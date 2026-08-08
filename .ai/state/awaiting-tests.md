@@ -1800,3 +1800,52 @@ once the owner decides it's not worth covering.
   contradiction. A regression could silently re-couple the two, granting
   Delivery Leads concept-editing rights.
 - **Added:** 2026-08-05, during `refactor/modern-dashboard-shell`.
+
+---
+
+## Slice 1 — Service Workspace (2026-08-06, branch `feature/coordination-service-workspace`)
+
+### `RfpWorkingPanel` renders identically from both callers
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/rfp-builder/rfp-working-panel.tsx`.
+- **Behavior to cover:** given the same `need` / `rfp` / `canManage` / `pending`
+  props, the panel renders the same sourcing UI (RFP status band, shortlist,
+  proposal comparison + Recommend/Award) regardless of which surface hosts it;
+  each `on*` callback fires on the right control; `showIdentity` toggles the
+  `ServiceIdentityHeader` (default true for Vendors, false for the Workspace).
+- **Why it matters:** the panel is the single source of truth for the RFP UI
+  shared by Vendors and the Service Workspace — a regression that diverges the
+  two, or mis-wires a callback, silently breaks one surface while the other looks
+  fine. This is the DRY guarantee the extraction exists to protect.
+
+### `ServiceWorkspaceView` state matrix
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/service-workspace-view.tsx`.
+- **Behavior to cover:** loading (skeletons), error + retry (refetches both
+  queries), not-found (unknown `serviceId` → EmptyState back to Services),
+  populated (identity + rail + sourcing panel + deliverables), cancelled
+  engagement (neutral notice, no sourcing/deliverable actions), and read-only
+  (no action controls without `GOVERN_COORDINATION`).
+- **Why it matters:** the workspace is the spine every later slice docks into;
+  its non-happy states (not-found, cancelled, read-only) are the ones most likely
+  to regress unnoticed because the happy path dominates manual testing.
+
+### `buildLifecycleStages` status → rail projection
+- **Where:** `service-workspace-view.tsx` (`buildLifecycleStages` / `stageDetail`).
+- **Behavior to cover:** each `ServiceEngagementStatus` maps to the correct
+  reached rail index and done/current/upcoming states; the "estimated bump"
+  (a non-null `estimatedAmount` nudges reached to at least Estimated even at
+  `NEED_IDENTIFIED`); the current stage's detail line pulls live RFP/status text;
+  `CANCELLED` is handled without mis-marking later stages.
+- **Why it matters:** this is the projection that turns 13 raw engagement states
+  into the 7 planner-facing stages; an off-by-one or a wrong bump mislabels where
+  a service actually stands — the workspace's core claim.
+
+### Deep-link routing carries `serviceId`
+- **Where:** `services-view.tsx` (`workspaceHref`) and `rfp-builder/vendors-view.tsx`
+  ("Open service workspace" affordance).
+- **Behavior to cover:** the Services row action builds
+  `/events/{eventId}/coordination/services/{engagementId}` (gated on
+  `GOVERN_COORDINATION`), and the Vendors affordance builds the identical route
+  for the selected need.
+- **Why it matters:** the whole point of the slice is collapsing the four-screen
+  scatter into one per-service surface; a broken href silently reinstates the
+  dead-end the slice removes.

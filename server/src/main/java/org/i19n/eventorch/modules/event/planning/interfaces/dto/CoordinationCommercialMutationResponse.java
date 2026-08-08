@@ -181,7 +181,12 @@ public final class CoordinationCommercialMutationResponse {
         String name,
         String status,
         LocalDate dueDate,
-        Instant acceptedAt
+        Instant acceptedAt,
+        String timingProfile,
+        Instant submittedAt,
+        boolean deemedAcceptanceEnabled,
+        int deemedAcceptanceDays,
+        String acceptanceMethod
     ) {
         /** Maps a deliverable into its public response. */
         public static Deliverable from(PackageDeliverable item) {
@@ -192,7 +197,12 @@ public final class CoordinationCommercialMutationResponse {
                 item.getName(),
                 item.getStatus().name(),
                 item.getDueDate(),
-                item.getAcceptedAt()
+                item.getAcceptedAt(),
+                item.getTimingProfile().name(),
+                item.getSubmittedAt(),
+                item.isDeemedAcceptanceEnabled(),
+                item.getDeemedAcceptanceDays(),
+                item.getAcceptanceMethod() == null ? null : item.getAcceptanceMethod().name()
             );
         }
     }

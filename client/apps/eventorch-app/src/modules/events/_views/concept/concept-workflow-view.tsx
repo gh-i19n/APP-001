@@ -302,7 +302,7 @@ function ConceptCheckpoint({
             <Icon
               aria-label="Complete"
               className={cn("text-success")}
-              name="CheckCircle2"
+              name="Check"
               size={15}
             />
           ) : null}

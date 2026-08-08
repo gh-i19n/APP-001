@@ -9,7 +9,9 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
@@ -61,5 +63,34 @@ public class PackageDeliverable extends BaseEntity {
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;
-}
 
+    /**
+     * Where this output sits on the event timeline. The profile shapes the
+     * deemed-acceptance window: pre-event work is capped at event start so it
+     * never silently auto-accepts after the event has already relied on it.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "timing_profile", nullable = false, length = 20)
+    private PackageScheduleWindow timingProfile = PackageScheduleWindow.PRE_EVENT;
+
+    /** Stamped when the deliverable enters SUBMITTED; starts the deemed clock. */
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    /**
+     * When true (the default), a SUBMITTED deliverable left untouched
+     * auto-accepts once its window elapses. Set false to require an explicit
+     * human sign-off for high-stakes work.
+     */
+    @Column(name = "deemed_acceptance_enabled", nullable = false)
+    private boolean deemedAcceptanceEnabled = true;
+
+    /** Tunable N: days from submission before deemed-acceptance (per profile). */
+    @Column(name = "deemed_acceptance_days", nullable = false)
+    private int deemedAcceptanceDays = 5;
+
+    /** How this deliverable was accepted, once accepted; null until then. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "acceptance_method", length = 20)
+    private DeliverableAcceptanceMethod acceptanceMethod;
+}

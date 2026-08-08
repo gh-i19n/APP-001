@@ -101,7 +101,8 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateDeliverableCommand(
             request.serviceEngagementId(), request.name(), request.description(),
-            request.acceptanceCriteria(), request.ownerTeamMemberId(), request.dueDate());
+            request.acceptanceCriteria(), request.ownerTeamMemberId(), request.dueDate(),
+            request.timingProfile(), request.deemedAcceptanceEnabled(), request.deemedAcceptanceDays());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.createDeliverable(eventId, packageId, command))));
@@ -118,6 +119,49 @@ public class PackageDeliveryController {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.acceptDeliverable(eventId, packageId, deliverableId))));
+    }
+
+    /** Records the provider's submission of one output for review. */
+    @PostMapping("/deliverables/{deliverableId}/submit")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> submit(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.submitDeliverable(eventId, packageId, deliverableId))));
+    }
+
+    /** Sends one submitted output back for rework with a reason. */
+    @PostMapping("/deliverables/{deliverableId}/request-changes")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> requestChanges(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.RequestDeliverableChanges request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.requestDeliverableChanges(
+                    eventId, packageId, deliverableId, request.reason()))));
+    }
+
+    /** Waives one output that is no longer required, with a reason. */
+    @PostMapping("/deliverables/{deliverableId}/waive")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> waive(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.WaiveDeliverable request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.waiveDeliverable(
+                    eventId, packageId, deliverableId, request.reason()))));
     }
 
     /** Creates a person-level planning action beneath the package. */

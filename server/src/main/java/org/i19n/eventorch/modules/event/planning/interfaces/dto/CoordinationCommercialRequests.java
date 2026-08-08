@@ -187,8 +187,17 @@ public final class CoordinationCommercialRequests {
         String description,
         @NotBlank String acceptanceCriteria,
         UUID ownerTeamMemberId,
-        LocalDate dueDate
+        LocalDate dueDate,
+        PackageScheduleWindow timingProfile,
+        Boolean deemedAcceptanceEnabled,
+        Integer deemedAcceptanceDays
     ) {}
+
+    /** Sends a submitted deliverable back for rework with a reason. */
+    public record RequestDeliverableChanges(@NotBlank String reason) {}
+
+    /** Waives a deliverable that is no longer required, with a reason. */
+    public record WaiveDeliverable(@NotBlank String reason) {}
 
     /** Creates a person-level action inside a package. */
     public record CreateTask(

@@ -17,11 +17,14 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -75,6 +78,7 @@ public class CoordinationCommercialQueryService {
             : commercialPort.findDependenciesByPlanId(plan.getId());
         return new Workspace(
             event.getId(),
+            event.getStartDate(),
             guardrail,
             plan,
             budget,
@@ -93,17 +97,45 @@ public class CoordinationCommercialQueryService {
         List<WorkItem> tasks = packageTasks.stream()
             .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
             .toList();
+        List<ServiceEngagement> engagements =
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId());
+        List<PackageDeliverable> deliverables =
+            commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
+        boolean deletable = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DRAFT
+            && tasks.isEmpty()
+            && !commercialPort.hasPackageHistory(deliveryPackage.getId());
         return new PackageView(
             deliveryPackage,
             commercialPort.findActiveAssignments(deliveryPackage.getId()),
             commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
-            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()),
-            commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()),
+            engagements,
+            deliverables,
             tasks,
-            deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DRAFT
-                && tasks.isEmpty()
-                && !commercialPort.hasPackageHistory(deliveryPackage.getId())
+            deletable,
+            readyToAccept(deliveryPackage, engagements, deliverables)
         );
+    }
+
+    /**
+     * Derived signal for the guided package-acceptance action: true when the
+     * package is in the delivery span and every provider engagement and every
+     * deliverable is done, so a human can accept the accountable outcome. The
+     * package is never auto-accepted — this only tells the workspace to offer it.
+     */
+    private boolean readyToAccept(
+        DeliveryPackage deliveryPackage,
+        List<ServiceEngagement> engagements,
+        List<PackageDeliverable> deliverables
+    ) {
+        boolean inDeliverySpan = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACTIVE
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED;
+        boolean engagementsDone = engagements.stream()
+            .allMatch(item -> item.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
+                || item.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED);
+        boolean deliverablesDone = !deliverables.isEmpty() && deliverables.stream()
+            .allMatch(item -> item.getStatus() == PackageDeliverableStatus.ACCEPTED
+                || item.getStatus() == PackageDeliverableStatus.WAIVED);
+        return inDeliverySpan && engagementsDone && deliverablesDone;
     }
 
     /** Resolves an event inside the signed-in organization. */
@@ -121,12 +153,14 @@ public class CoordinationCommercialQueryService {
         List<ServiceEngagement> serviceEngagements,
         List<PackageDeliverable> deliverables,
         List<WorkItem> tasks,
-        boolean deletable
+        boolean deletable,
+        boolean readyToAccept
     ) {}
 
     /** Read model for the complete event-level Coordination commercial workspace. */
     public record Workspace(
         UUID eventId,
+        LocalDate eventStartDate,
         CommercialGuardrail guardrail,
         CoordinationPlan coordinationPlan,
         CommercialBudget commercialBudget,

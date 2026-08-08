@@ -1,3 +1,49 @@
+## 2026-08-06 — Service Workspace (service-lifecycle redesign, Slice 1)
+
+Branch `feature/coordination-service-workspace`. Slice 1 of
+`docs/product/coordination-service-lifecycle-redesign.md` — one external
+service's whole life on one page. Frontend-only; re-composes existing data and
+reuses existing sourcing mutations (nothing new made mutable).
+
+**Files created**
+- `app/(dashboard)/events/[eventId]/coordination/services/[serviceId]/page.tsx` — thin route → `ServiceWorkspaceView`.
+- `src/modules/events/_views/coordination/service-workspace-view.tsx` — the view (identity → rail → sourcing → deliverables + full state matrix; `buildLifecycleStages`/`stageDetail` project the 13-state lifecycle onto 7 planner stages).
+- `…/coordination/rfp-builder/rfp-working-panel.tsx` — the shared, props-only RFP working panel extracted from `vendors-view.tsx` (single source of truth for the RFP UI; `showIdentity` prop).
+- `…/rfp-builder/service-identity-header.tsx` — `ServiceIdentityHeader`, the shared identity block (package · name · estimate · brief), used by the panel and the Workspace header.
+- `…/rfp-builder/service-lifecycle-rail.tsx` — `ServiceLifecycleRail`, pure vertical stepper (done/current/upcoming).
+- `…/rfp-builder/service-deliverables-panel.tsx` — `ServiceDeliverablesPanel`, read-only deliverables list (Slice 2 makes it actionable).
+
+**Files changed**
+- `rfp-builder/vendors-view.tsx` — renders `<RfpWorkingPanel/>` instead of the inline working panel (behaviour unchanged); adds an "Open service workspace" affordance on the selected panel.
+- `coordination/services-view.tsx` — row action repointed from Vendors to the new per-service workspace (`vendorsHref` → `workspaceHref`).
+- `src/modules/events/index.ts` — exports `ServiceWorkspaceView`.
+- `coordination/delivery-package-workspace-dialog.tsx` — removed pre-existing dead imports (`DELIVERABLE_STATUS_LABELS`, `ENGAGEMENT_STATUS_LABELS`, `plannerLabel`) that were keeping the app-wide lint gate red. **Flagged** — pre-existing, not caused by this slice.
+
+**DRY note / flags:** money (`formatMoney`) and date (`formatDate`) formatters are
+duplicated across coordination views (services-view, the panel, identity header,
+deliverables panel) — pre-existing pattern, candidate for a shared util, not
+refactored in this slice to avoid touching unrelated files. The read-only
+deliverables case shows the empty state because `CreateDeliveryPackageInput`
+deliverables are package-level (no `serviceEngagementId`); engagement-linked
+deliverables arrive with Slice 2.
+
+**Verification:** typecheck + lint + build all green; both routes registered
+(`/coordination/services` and `/coordination/services/[serviceId]`). Driven live
+against a real backend on a seeded throwaway event (guardrail confirmed → package
+`Main Stage & AV Production` with an external `Main Stage AV Production` service,
+£25,000, `NEED_IDENTIFIED`): the workspace renders identity + rail (Defined done,
+Estimated current "Estimated at £25,000", rest upcoming) + Sourcing panel
+(to-prepare "Prepare RFP", identity correctly suppressed) + empty Deliverables;
+Vendors renders unchanged with the new affordance; Services→Workspace and
+Vendors→Workspace deep links navigate (pathname asserted); not-found renders;
+console clean (only the known silent `__`-route 404). Screenshots in the
+run-eventorch-app `screenshots/` dir (01–06). No servers started (drove the
+owner's running 3003/8080); a throwaway verification org/event was seeded in the
+dev DB. Candidate tests logged in `awaiting-tests.md`; none written (workflow
+step 4). **Awaiting owner review before Slice 2.**
+
+---
+
 ## 2026-08-06 — Coordination Services rebuilt as the external-delivery register
 
 Reworked `services-view.tsx` from a generic 2-column card grid into a sourcing

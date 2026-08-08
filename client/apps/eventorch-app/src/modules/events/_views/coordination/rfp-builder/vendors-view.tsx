@@ -36,23 +36,13 @@ import { DesignShell } from "../../dashboards/shared/design-shell";
 import {
   PROCUREMENT_STAGES,
   type ProcurementStageKey,
-  RFP_CANDIDATE_STATUS_LABELS,
-  RFP_PROPOSAL_STATUS_LABELS,
   RFP_STATUS_LABELS,
   procurementStage,
 } from "../planner-language";
 import { CreateRfpDialog } from "./create-rfp-dialog";
 import { RecordRfpProposalDialog } from "./record-rfp-proposal-dialog";
+import { RfpWorkingPanel } from "./rfp-working-panel";
 import { ShortlistRfpVendorDialog } from "./shortlist-rfp-vendor-dialog";
-
-/** Formats a commercial figure with the given currency, no decimals. */
-function formatMoney(amount: number | null | undefined, currency: string): string {
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount ?? 0);
-}
 
 // One restrained text colour per procurement stage — no pills. A backlog item
 // that still needs an RFP reads quiet; work in market reads primary; proposals
@@ -163,52 +153,6 @@ function WorklistItem({ need, isActive, onSelect }: WorklistItemProps) {
       </span>
     </button>
   );
-}
-
-interface ServiceHeaderProps {
-  readonly need: ProcurementNeed;
-  readonly currency: string;
-}
-
-/** The identity block at the top of the working panel: what is being sourced. */
-function ServiceHeader({ need, currency }: ServiceHeaderProps) {
-  const uncosted = !need.engagement.estimatedAmount;
-  return (
-    <div>
-      <p className={cn("m-0 text-xs font-semibold uppercase tracking-widest text-primary")}>
-        {need.deliveryPackage.name}
-      </p>
-      <div className={cn("mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1")}>
-        <h2 className={cn("m-0 text-2xl font-semibold tracking-tight text-foreground")}>
-          {need.engagement.name}
-        </h2>
-        <p
-          className={cn(
-            "m-0 text-sm font-semibold",
-            uncosted ? "text-danger" : "text-foreground",
-          )}
-        >
-          <NumericText>
-            {formatMoney(need.engagement.estimatedAmount, currency)}
-          </NumericText>
-          <span className={cn("ml-1 text-xs font-normal", uncosted ? "text-danger" : "text-foreground-muted")}>
-            {uncosted ? "needs estimate" : "estimated"}
-          </span>
-        </p>
-      </div>
-      <p className={cn("m-0 mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
-        {need.engagement.brief}
-      </p>
-    </div>
-  );
-}
-
-/** Maps a procurement stage to the status band's tone in the working panel. */
-function stageBandTone(stage: ProcurementStageKey): "info" | "warn" | "ok" | "neutral" {
-  if (stage === "AWARDED") return "ok";
-  if (stage === "EVALUATING") return "warn";
-  if (stage === "IN_MARKET" || stage === "DRAFTING") return "info";
-  return "neutral";
 }
 
 /**
@@ -341,16 +285,6 @@ export function VendorsView() {
     procurement.data?.rfps.find(
       (rfp) => rfp.serviceEngagementId === selectedNeed?.engagement.id,
     ) ?? null;
-  const candidateById = useMemo(
-    () =>
-      new Map(
-        (selectedRfp?.candidates ?? []).map((candidate) => [
-          candidate.id,
-          candidate,
-        ]),
-      ),
-    [selectedRfp?.candidates],
-  );
 
   const loading = commercial.isLoading || procurement.isLoading;
   const isError = commercial.isError || procurement.isError;
@@ -517,337 +451,53 @@ export function VendorsView() {
                       description="Choose a service from the worklist to prepare or review its RFP."
                     />
                   ) : (
-                    <div className={cn("space-y-6")}>
-                      <ServiceHeader currency={currency} need={selectedNeed} />
-
-                      {!selectedRfp ? (
-                        // No RFP yet — the first procurement decision.
-                        <InlineNotice
-                          icon={<Icon name="FileText" size={16} />}
-                          title="Start with the service brief"
-                          tone="info"
-                        >
-                          <div className={cn("mt-1 space-y-3")}>
-                            <p
-                              className={cn(
-                                "m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted",
-                              )}
-                            >
-                              Prepare the requested scope, proposal deadline, and
-                              evaluation criteria. Vendors are shortlisted only
-                              after the RFP has been reviewed.
-                            </p>
-                            {canManage ? (
-                              <MainButton
-                                icon={<Icon name="Plus" size={14} />}
-                                isLeftIconVisible
-                                onClick={() => setCreateRfpOpen(true)}
-                                variant="primary"
-                              >
-                                Prepare RFP
-                              </MainButton>
-                            ) : (
-                              <p className={cn("m-0 text-xs text-foreground-muted")}>
-                                You can view sourcing but not change it.
-                              </p>
-                            )}
-                          </div>
-                        </InlineNotice>
-                      ) : (
-                        <>
-                          {/* RFP status band + the stage's headline action. */}
-                          <InlineNotice
-                            icon={<Icon name="Briefcase" size={16} />}
-                            title={RFP_STATUS_LABELS[selectedRfp.status]}
-                            tone={stageBandTone(
-                              procurementStage(selectedRfp.status),
-                            )}
+                    <>
+                      {/* Vendors is the cross-service procurement queue; this
+                          affordance jumps to the single-service workspace where
+                          this one service's whole life is worked in one place. */}
+                      {eventId ? (
+                        <div className={cn("mb-4 flex justify-end")}>
+                          <MainButton
+                            href={`/events/${eventId}/coordination/services/${selectedNeed.engagement.id}`}
+                            size="sm"
+                            variant="outline"
                           >
-                            <div
-                              className={cn(
-                                "mt-1 flex flex-wrap items-center gap-x-4 gap-y-2",
-                              )}
-                            >
-                              <p
-                                className={cn(
-                                  "m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted",
-                                )}
-                              >
-                                {selectedRfp.scope}
-                              </p>
-                              {canManage &&
-                              selectedRfp.status === "DRAFT" ? (
-                                <div className={cn("flex flex-wrap gap-2")}>
-                                  <MainButton
-                                    onClick={() => setShortlistOpen(true)}
-                                    size="sm"
-                                    variant="outline"
-                                  >
-                                    Shortlist vendors
-                                  </MainButton>
-                                  <MainButton
-                                    isDisabled={
-                                      issueRfp.isPending ||
-                                      selectedRfp.candidates.length === 0
-                                    }
-                                    isLoading={issueRfp.isPending}
-                                    onClick={() =>
-                                      issueRfp.mutate(selectedRfp.id)
-                                    }
-                                    size="sm"
-                                    variant="primary"
-                                  >
-                                    Issue RFP
-                                  </MainButton>
-                                </div>
-                              ) : null}
-                              {canManage &&
-                              selectedRfp.status === "AWARDED" &&
-                              selectedNeed.engagement.lifecycleStatus ===
-                                "AWARDED" ? (
-                                <MainButton
-                                  isDisabled={transitionEngagement.isPending}
-                                  isLoading={transitionEngagement.isPending}
-                                  onClick={() =>
-                                    transitionEngagement.mutate({
-                                      packageId: selectedNeed.deliveryPackage.id,
-                                      engagementId: selectedNeed.engagement.id,
-                                      status: "CONTRACTED",
-                                    })
-                                  }
-                                  size="sm"
-                                  variant="primary"
-                                >
-                                  Confirm contract signed
-                                </MainButton>
-                              ) : null}
-                            </div>
-                          </InlineNotice>
-
-                          {/* Vendor shortlist. */}
-                          <section>
-                            <div
-                              className={cn(
-                                "flex items-center justify-between gap-3",
-                              )}
-                            >
-                              <h3
-                                className={cn(
-                                  "m-0 text-sm font-semibold text-foreground",
-                                )}
-                              >
-                                Vendor shortlist
-                              </h3>
-                              <span
-                                className={cn("text-xs text-foreground-muted")}
-                              >
-                                <NumericText>
-                                  {`${selectedRfp.candidates.length} shortlisted`}
-                                </NumericText>
-                              </span>
-                            </div>
-                            {selectedRfp.candidates.length === 0 ? (
-                              <p
-                                className={cn(
-                                  "mt-2 text-sm text-foreground-muted",
-                                )}
-                              >
-                                No vendors shortlisted yet.
-                              </p>
-                            ) : (
-                              <div
-                                className={cn(
-                                  "mt-3 divide-y divide-border rounded-xl bg-surface-subtle px-4",
-                                )}
-                              >
-                                {selectedRfp.candidates.map((candidate) => (
-                                  <div
-                                    className={cn(
-                                      "flex flex-wrap items-center justify-between gap-3 py-3",
-                                    )}
-                                    key={candidate.id}
-                                  >
-                                    <div className={cn("min-w-0")}>
-                                      <p
-                                        className={cn(
-                                          "m-0 text-sm font-medium text-foreground",
-                                        )}
-                                      >
-                                        {candidate.providerName}
-                                      </p>
-                                      <p
-                                        className={cn(
-                                          "m-0 mt-0.5 text-xs text-foreground-muted",
-                                        )}
-                                      >
-                                        {RFP_CANDIDATE_STATUS_LABELS[
-                                          candidate.status
-                                        ] ?? candidate.status}
-                                      </p>
-                                    </div>
-                                    {canManage &&
-                                    candidate.status === "INVITED" ? (
-                                      <MainButton
-                                        onClick={() =>
-                                          setProposalCandidate(candidate)
-                                        }
-                                        size="sm"
-                                        variant="outline"
-                                      >
-                                        Record proposal
-                                      </MainButton>
-                                    ) : null}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </section>
-
-                          {/* Proposal comparison + the award decision. */}
-                          {selectedRfp.proposals.length > 0 ? (
-                            <section>
-                              <div
-                                className={cn(
-                                  "flex items-center justify-between gap-3",
-                                )}
-                              >
-                                <h3
-                                  className={cn(
-                                    "m-0 text-sm font-semibold text-foreground",
-                                  )}
-                                >
-                                  Proposal comparison
-                                </h3>
-                                <span
-                                  className={cn(
-                                    "text-xs text-foreground-muted",
-                                  )}
-                                >
-                                  <NumericText>
-                                    {`${selectedRfp.proposals.length} received`}
-                                  </NumericText>
-                                </span>
-                              </div>
-                              <div className={cn("mt-3 space-y-3")}>
-                                {selectedRfp.proposals.map((proposal) => {
-                                  const vendor = candidateById.get(
-                                    proposal.candidateId,
-                                  );
-                                  const selected =
-                                    proposal.status === "RECOMMENDED" ||
-                                    proposal.status === "AWARDED";
-                                  return (
-                                    <div
-                                      className={cn(
-                                        "rounded-xl bg-surface-subtle p-4 shadow-xs",
-                                        proposal.status === "AWARDED" &&
-                                          "ring-1 ring-success",
-                                      )}
-                                      key={proposal.id}
-                                    >
-                                      <div
-                                        className={cn(
-                                          "flex flex-wrap items-start justify-between gap-3",
-                                        )}
-                                      >
-                                        <div className={cn("min-w-0")}>
-                                          <p
-                                            className={cn(
-                                              "m-0 text-sm font-semibold text-foreground",
-                                            )}
-                                          >
-                                            {vendor?.providerName ??
-                                              "Vendor proposal"}
-                                          </p>
-                                          <p
-                                            className={cn(
-                                              "m-0 mt-1 text-lg font-semibold text-foreground",
-                                            )}
-                                          >
-                                            <NumericText>
-                                              {formatMoney(
-                                                proposal.proposedAmount,
-                                                proposal.currency,
-                                              )}
-                                            </NumericText>
-                                          </p>
-                                        </div>
-                                        <span
-                                          className={cn(
-                                            "text-xs font-medium",
-                                            selected
-                                              ? "text-success"
-                                              : "text-foreground-muted",
-                                          )}
-                                        >
-                                          {RFP_PROPOSAL_STATUS_LABELS[
-                                            proposal.status
-                                          ] ?? proposal.status}
-                                        </span>
-                                      </div>
-                                      <p
-                                        className={cn(
-                                          "m-0 mt-3 text-sm leading-relaxed text-foreground-muted",
-                                        )}
-                                      >
-                                        {proposal.deliverySummary}
-                                      </p>
-                                      {canManage ? (
-                                        <div
-                                          className={cn(
-                                            "mt-4 flex justify-end gap-2",
-                                          )}
-                                        >
-                                          {proposal.status !== "RECOMMENDED" &&
-                                          proposal.status !== "AWARDED" ? (
-                                            <MainButton
-                                              isDisabled={
-                                                recommendProposal.isPending
-                                              }
-                                              isLoading={
-                                                recommendProposal.isPending
-                                              }
-                                              onClick={() =>
-                                                recommendProposal.mutate({
-                                                  rfpId: selectedRfp.id,
-                                                  proposalId: proposal.id,
-                                                })
-                                              }
-                                              size="sm"
-                                              variant="outline"
-                                            >
-                                              Recommend vendor
-                                            </MainButton>
-                                          ) : null}
-                                          {proposal.status === "RECOMMENDED" ? (
-                                            <MainButton
-                                              isDisabled={
-                                                awardProposal.isPending
-                                              }
-                                              isLoading={awardProposal.isPending}
-                                              onClick={() =>
-                                                awardProposal.mutate({
-                                                  rfpId: selectedRfp.id,
-                                                  proposalId: proposal.id,
-                                                })
-                                              }
-                                              size="sm"
-                                              variant="primary"
-                                            >
-                                              Award vendor
-                                            </MainButton>
-                                          ) : null}
-                                        </div>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </section>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
+                            Open service workspace
+                          </MainButton>
+                        </div>
+                      ) : null}
+                      <RfpWorkingPanel
+                        canManage={canManage}
+                        currency={currency}
+                        need={selectedNeed}
+                        pending={{
+                          issue: issueRfp.isPending,
+                          recommend: recommendProposal.isPending,
+                          award: awardProposal.isPending,
+                          contract: transitionEngagement.isPending,
+                        }}
+                        onAward={(rfpId, proposalId) =>
+                          awardProposal.mutate({ rfpId, proposalId })
+                        }
+                        onConfirmContract={() =>
+                          transitionEngagement.mutate({
+                            packageId: selectedNeed.deliveryPackage.id,
+                            engagementId: selectedNeed.engagement.id,
+                            status: "CONTRACTED",
+                          })
+                        }
+                        onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
+                        onPrepareRfp={() => setCreateRfpOpen(true)}
+                        onRecommend={(rfpId, proposalId) =>
+                          recommendProposal.mutate({ rfpId, proposalId })
+                        }
+                        onRecordProposal={(candidate) =>
+                          setProposalCandidate(candidate)
+                        }
+                        onShortlist={() => setShortlistOpen(true)}
+                        rfp={selectedRfp}
+                      />
+                    </>
                   )}
                 </main>
               </div>
