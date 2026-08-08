@@ -5,6 +5,7 @@ import { AiSuggestionCard } from "@eventorch/ui/components/ai-suggestion-card";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { cn } from "@eventorch/ui/lib/utils";
+import { ObjectiveRow, ObjectiveRowList } from "./objective-row";
 import {
   useObjectives,
   useObjectivesDraft,
@@ -62,27 +63,22 @@ export function ObjectivesDraftBanner({
         isDismissing={dismissMutation.isPending}
         actionsEnabled={canEdit}
         items={
-          <ul className={cn("space-y-2")}>
+          // The draft objectives use the same quiet divided rows as the
+          // applied Objectives list (ObjectiveRow), so a suggestion and the
+          // real thing it becomes look identical — no boxed cards or
+          // width-stealing right-pinned badges in the narrow rail.
+          <ObjectiveRowList>
             {draft.items.map((item, index) => (
-              <li
-                className={cn("flex items-start justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm")}
+              <ObjectiveRow
                 key={index}
-              >
-                <div className={cn("min-w-0")}>
-                  <p className={cn("m-0 text-foreground")}>{item.text}</p>
-                  {item.target ? (
-                    <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
-                      {item.metric ? `${item.metric}: ` : ""}
-                      {item.target}
-                    </p>
-                  ) : null}
-                </div>
-                <span className={cn("shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary")}>
-                  P{item.priority}
-                </span>
-              </li>
+                measurementMethod={item.measurementMethod}
+                metric={item.metric}
+                priority={item.priority}
+                target={item.target}
+                text={item.text}
+              />
             ))}
-          </ul>
+          </ObjectiveRowList>
         }
         onApply={handleApply}
         onDismiss={() => dismissMutation.mutate(undefined)}

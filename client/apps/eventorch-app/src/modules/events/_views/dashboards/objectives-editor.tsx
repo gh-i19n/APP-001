@@ -18,6 +18,7 @@ import {
   useSaveObjectivesMutation,
 } from "../../hooks/use-corporate-plan";
 import type { ObjectiveDto } from "../../types/corporate-planning";
+import { ObjectiveRow } from "./objective-row";
 
 interface ObjectivesEditorProps {
   readonly planId: string;
@@ -45,13 +46,23 @@ const PRIORITY_OPTIONS = [
   { value: 5, label: "P5" },
 ] as const;
 
-const PRIORITY_TONE: Record<number, string> = {
-  1: "text-primary",
-  2: "text-primary",
-  3: "text-foreground-muted",
-  4: "text-foreground-muted",
-  5: "text-foreground-muted",
-};
+// One source of truth for the compact edit-field look, so the four inputs and
+// two selects in a row stay identical instead of each carrying its own copy of
+// the same class string (which is how they silently drift apart). Fields are
+// small (h-8) and quiet to suit the narrow objectives rail; callers add only
+// what differs (width, text size) after this base.
+const EDIT_FIELD_BASE = "h-8 min-w-0 rounded-md bg-surface-subtle shadow-none";
+// `placeholder:text-xs` overrides the Input primitive's built-in
+// `placeholder:text-sm` so the placeholder matches the small field text; the
+// `data-[placeholder]` variant does the same for the metric/priority selects.
+const EDIT_INPUT_CLASS = cn(
+  EDIT_FIELD_BASE,
+  "px-2.5 text-xs placeholder:text-xs",
+);
+const EDIT_SELECT_CLASS = cn(
+  EDIT_FIELD_BASE,
+  "px-2 text-xs data-[placeholder]:text-xs",
+);
 
 interface DraftRow {
   text: string;
@@ -245,41 +256,26 @@ export function ObjectivesEditor({
               </span>
               {editing ? (
                 <div className={cn("flex min-w-0 flex-col gap-2 sm:col-span-11")}>
+                  {/* Line 1: the objective statement takes the full width, with
+                      the priority select and delete kept compact beside it so
+                      the text isn't squeezed by two dropdowns in a narrow rail. */}
                   <div className={cn("flex items-center gap-2")}>
                     <Input
-                      className={cn("flex-1 h-10 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted shadow-none")}
+                      className={cn(EDIT_INPUT_CLASS, "flex-1")}
                       onChange={(e) => updateRow(index, "text", e.target.value)}
                       placeholder="Objective text"
                       value={obj.text}
                     />
                     <Select
                       onValueChange={(val) =>
-                        updateRow(
-                          index,
-                          "metric",
-                          val === "__none__" ? "" : val,
-                        )
-                      }
-                      value={obj.metric || undefined}
-                    >
-                      <SelectTrigger className={cn("w-40 h-10 rounded-md border border-border bg-surface-subtle px-2 text-xs text-foreground shadow-none")}>
-                        <SelectValue placeholder="No metric" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {METRIC_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select
-                      onValueChange={(val) =>
                         updateRow(index, "priority", Number(val))
                       }
                       value={String(obj.priority)}
                     >
-                      <SelectTrigger className={cn("w-20 h-10 rounded-md border border-border bg-surface-subtle px-2 text-xs text-foreground shadow-none")}>
+                      <SelectTrigger
+                        className={cn(EDIT_SELECT_CLASS, "w-16")}
+                        size="sm"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -291,7 +287,7 @@ export function ObjectivesEditor({
                       </SelectContent>
                     </Select>
                     <MainButton
-                      className={cn("shrink-0")}
+                      className={cn("size-8 shrink-0")}
                       onClick={() => removeRow(index)}
                       size="icon"
                       type="button"
@@ -300,9 +296,32 @@ export function ObjectivesEditor({
                       <Icon name="CloseCircle" size={14} />
                     </MainButton>
                   </div>
+                  {/* Line 2: metric select gets its own full-width line rather
+                      than fighting the objective text for space. */}
+                  <Select
+                    onValueChange={(val) =>
+                      updateRow(index, "metric", val === "__none__" ? "" : val)
+                    }
+                    value={obj.metric || undefined}
+                  >
+                    <SelectTrigger
+                      className={cn(EDIT_SELECT_CLASS, "w-full")}
+                      size="sm"
+                    >
+                      <SelectValue placeholder="No metric" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {METRIC_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {/* Line 3: the two measurement fields share a row. */}
                   <div className={cn("flex items-center gap-2")}>
                     <Input
-                      className={cn("flex-1 h-9 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-foreground-muted shadow-none")}
+                      className={cn(EDIT_INPUT_CLASS, "flex-1")}
                       onChange={(e) =>
                         updateRow(index, "target", e.target.value)
                       }
@@ -310,7 +329,7 @@ export function ObjectivesEditor({
                       value={obj.target}
                     />
                     <Input
-                      className={cn("flex-1 h-9 min-w-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-xs text-foreground placeholder:text-foreground-muted shadow-none")}
+                      className={cn(EDIT_INPUT_CLASS, "flex-1")}
                       onChange={(e) =>
                         updateRow(index, "measurementMethod", e.target.value)
                       }
@@ -320,23 +339,17 @@ export function ObjectivesEditor({
                   </div>
                 </div>
               ) : (
-                <div className={cn("min-w-0 sm:col-span-11")}>
-                  <span
-                    className={cn("text-xs font-semibold", PRIORITY_TONE[obj.priority] ?? "text-foreground-muted")}
-                  >
-                    Priority {obj.priority}
-                  </span>
-                  <p className={cn("m-0 mt-1 font-medium text-sm leading-relaxed text-foreground")}>
-                    {obj.text}
-                  </p>
-                  {obj.metric || obj.target || obj.measurementMethod ? (
-                    <p className={cn("m-0 mt-1.5 text-xs leading-relaxed text-foreground-muted")}>
-                      {[obj.metric, obj.target, obj.measurementMethod]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  ) : null}
-                </div>
+                // Read-only objectives share the exact row shape used by the
+                // AI draft preview (ObjectiveRow), so a drafted objective and
+                // an applied one are visually the same thing.
+                <ObjectiveRow
+                  className={cn("sm:col-span-11")}
+                  measurementMethod={obj.measurementMethod}
+                  metric={obj.metric}
+                  priority={obj.priority}
+                  target={obj.target}
+                  text={obj.text}
+                />
               )}
             </li>
           ))}

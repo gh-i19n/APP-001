@@ -55,6 +55,12 @@ interface ShareForReviewFlowProperties {
    */
   readonly subjectNoun?: string
   readonly disabled?: boolean
+  /**
+   * Extra classes for the trigger button, so a caller can control its width or
+   * emphasis in context — e.g. a full-width primary CTA on mobile that becomes
+   * auto-width on desktop. Merged after the button's own classes via cn().
+   */
+  readonly triggerClassName?: string
 }
 
 /**
@@ -88,6 +94,7 @@ export function ShareForReviewFlow({
   subjectDescription,
   subjectNoun = 'brief',
   disabled = false,
+  triggerClassName,
 }: ShareForReviewFlowProperties) {
   const [step, setStep] = useState<Step>('closed')
   const [selectedEmails, setSelectedEmails] = useState<readonly string[]>([])
@@ -169,6 +176,7 @@ export function ShareForReviewFlow({
   return (
     <>
       <MainButton
+        className={cn(triggerClassName)}
         isDisabled={disabled}
         onClick={() => setStep('recipients')}
         size="default"
