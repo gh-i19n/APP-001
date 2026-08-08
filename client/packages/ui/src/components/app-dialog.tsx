@@ -1,24 +1,24 @@
-"use client";
+'use client'
 
-import { type ReactNode } from "react";
-import { cn } from "@eventorch/ui/lib/utils";
+import { type ReactNode } from 'react'
+import { cn } from '@eventorch/ui/lib/utils'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "./dialog";
+} from './dialog'
 
 interface AppDialogProps {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly title: string;
-  readonly description?: string;
-  readonly children: ReactNode;
-  readonly footer?: ReactNode;
-  readonly className?: string;
-  readonly presentation?: "dialog" | "page";
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly title: string
+  readonly description?: string
+  readonly children: ReactNode
+  readonly footer?: ReactNode
+  readonly className?: string
+  readonly presentation?: 'dialog' | 'page'
 }
 
 /** Renders shared content either as an overlay dialog or a full workspace page. */
@@ -30,12 +30,12 @@ export function AppDialog({
   children,
   footer,
   className,
-  presentation = "dialog",
+  presentation = 'dialog',
 }: AppDialogProps) {
-  if (presentation === "page") {
+  if (presentation === 'page') {
     return (
       <main
-        className={cn("min-h-screen bg-surface text-foreground", className)}
+        className={cn('min-h-screen bg-surface text-foreground', className)}
       >
         {/*
           Page-mode title: this is the page's `h1`, so it uses the same serif
@@ -46,66 +46,66 @@ export function AppDialog({
           the title sits directly above the content instead of hard against the
           viewport edge.
         */}
-        <header className={cn("border-b border-border bg-surface")}>
-          <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+        <header className={cn('border-b border-border bg-surface')}>
+          <div className={cn('mx-auto w-full max-w-6xl px-5 py-6')}>
             <h1
               className={cn(
-                "m-0 font-serif text-4xl font-normal leading-tight tracking-tight text-foreground",
+                'm-0 font-serif text-4xl font-normal leading-tight tracking-tight text-foreground',
               )}
             >
               {title}
             </h1>
           </div>
         </header>
-        <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+        <div className={cn('mx-auto w-full max-w-6xl px-5 py-6')}>
           {children}
         </div>
-        {footer ? (
-          <div className={cn("border-t border-border bg-surface px-5 py-4")}>
+        {footer && (
+          <div className={cn('border-t border-border bg-surface px-5 py-4')}>
             {footer}
           </div>
-        ) : null}
+        )}
       </main>
-    );
+    )
   }
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         className={cn(
-          "flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0",
+          'flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0',
           className,
         )}
       >
         <DialogHeader
-          className={cn("shrink-0 border-b border-border bg-surface p-5")}
+          className={cn('shrink-0 border-b border-border bg-surface p-5')}
         >
           <DialogTitle
-            className={cn("text-xl font-semibold leading-none text-foreground")}
+            className={cn('text-xl font-semibold leading-none text-foreground')}
           >
             {title}
           </DialogTitle>
-          <DialogDescription className={cn("sr-only")}>
+          <DialogDescription className={cn('sr-only')}>
             {description ?? title}
           </DialogDescription>
         </DialogHeader>
         <div
           className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+            'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5',
           )}
         >
           {children}
         </div>
-        {footer ? (
+        {footer && (
           <div
             className={cn(
-              "shrink-0 border-t border-border bg-surface px-5 py-4",
+              'shrink-0 border-t border-border bg-surface px-5 py-4',
             )}
           >
             {footer}
           </div>
-        ) : null}
+        )}
       </DialogContent>
     </Dialog>
-  );
+  )
 }

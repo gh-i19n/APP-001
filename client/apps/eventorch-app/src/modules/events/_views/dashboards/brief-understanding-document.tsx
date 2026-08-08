@@ -812,45 +812,55 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className={cn('space-y-3')}>
       {changesNotice}
-      <div className={cn('flex flex-col gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between')}>
-        <div>
-          <div className={cn('text-sm font-medium text-foreground')}>Client confirmation</div>
-          <p className={cn('m-0 mt-0.5 text-xs text-foreground-muted')}>
+      {/*
+       * The "share this brief with the client" prompt is an in-place status
+       * notice, so it uses the shared InlineNotice rather than a hand-rolled
+       * tinted panel: `warn` while sharing is still blocked (chapters left to
+       * confirm), `info` once it can proceed. The CTA lives inside the notice
+       * as rich children so the call to action sits with the status it acts on.
+       */}
+      <InlineNotice
+        icon={<Icon name='Send' size={14} />}
+        title='Client confirmation'
+        tone={blockedReason ? 'warn' : 'info'}
+      >
+        <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between')}>
+          <p className={cn('m-0 mt-1 text-xs leading-relaxed text-foreground-muted')}>
             {blockedReason === 'Confirm all chapters first'
               ? 'Confirm every chapter before sharing this brief with the client.'
               : latestVersionNumber > 0
                 ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
                 : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
           </p>
+          {/*
+           * Sending the brief for client review is a major request lifecycle — it
+           * leaves the app and creates an obligation for someone outside the team
+           * — so it runs as a guided modal journey rather than an inline form.
+           * The flow owns recipient selection, the add-a-contact detour,
+           * confirmation and the terminal acknowledgement; this component only
+           * supplies the data and the send call. See ShareForReviewFlow for the
+           * step contract.
+           */}
+          <ShareForReviewFlow
+            clientContacts={clientContacts}
+            disabled={Boolean(blockedReason)}
+            eventId={eventId}
+            isSending={sendReview.isPending}
+            onSend={(emails) => sendReview.mutateAsync([...emails])}
+            subjectDescription={
+              latestVersionNumber > 0
+                ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
+                : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
+            }
+            triggerLabel={
+              blockedReason ??
+              (latestVersionNumber > 0
+                ? 'Share revised brief with client'
+                : 'Share with client for review')
+            }
+          />
         </div>
-        {/*
-         * Sending the brief for client review is a major request lifecycle — it
-         * leaves the app and creates an obligation for someone outside the team
-         * — so it runs as a guided modal journey rather than an inline form.
-         * The flow owns recipient selection, the add-a-contact detour,
-         * confirmation and the terminal acknowledgement; this component only
-         * supplies the data and the send call. See ShareForReviewFlow for the
-         * step contract.
-         */}
-        <ShareForReviewFlow
-          clientContacts={clientContacts}
-          disabled={Boolean(blockedReason)}
-          eventId={eventId}
-          isSending={sendReview.isPending}
-          onSend={(emails) => sendReview.mutateAsync([...emails])}
-          subjectDescription={
-            latestVersionNumber > 0
-              ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
-              : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
-          }
-          triggerLabel={
-            blockedReason ??
-            (latestVersionNumber > 0
-              ? 'Share revised brief with client'
-              : 'Share with client for review')
-          }
-        />
-      </div>
+      </InlineNotice>
     </div>
   )
 }

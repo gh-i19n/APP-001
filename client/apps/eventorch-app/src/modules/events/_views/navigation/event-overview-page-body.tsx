@@ -13,6 +13,7 @@ import type {
   EventorchData,
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
+import Link from 'next/dist/client/link';
 
 interface EventOverviewPageBodyProps {
   readonly eventId?: string
@@ -250,7 +251,8 @@ export function EventOverviewPageBody({
               ? 'Approved and handed over'
               : 'Not ready for Coordination'}
           </p>
-          <p
+          <Link
+          href={`concept/approval`}
             className={cn('mt-4 text-sm leading-relaxed text-foreground-muted')}
           >
             <NumericText>
@@ -264,7 +266,7 @@ export function EventOverviewPageBody({
                         : 'blockers remain'
                     } before Coordination.`}
             </NumericText>
-          </p>
+          </Link>
         </aside>
       </section>
 

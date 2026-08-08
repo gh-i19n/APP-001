@@ -3,7 +3,6 @@
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import { Progress } from '@eventorch/ui/components/progress'
 import {
   Tabs,
   TabsContent,
@@ -27,6 +26,7 @@ import {
   UnderstandingContent,
 } from './understanding-view'
 import { UNDERSTANDING_CHAPTER_COUNT } from '../dashboards/brief-understanding-document'
+import { BriefStatusPanel } from '../dashboards/brief-status-panel'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
 
@@ -57,10 +57,6 @@ export function BriefView() {
   const briefVersions = useBriefVersions(eventId).data ?? []
   const confirmedChapterCount =
     understandingQuery.data?.confirmedChapters?.length ?? 0
-  const chapterProgress = Math.min(
-    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
-    100,
-  )
   const status = understandingQuery.data
     ? (understandingStatusLabel[understandingQuery.data.status] ??
       understandingQuery.data.status)
@@ -72,7 +68,7 @@ export function BriefView() {
         const overview = snapshotQuery.data?.overview
         return (
           <>
-            {overview && eventId ? (
+            {overview && eventId && (
               <EditEventForm
                 defaults={{
                   name: overview.eventName ?? '',
@@ -100,9 +96,9 @@ export function BriefView() {
                 open={editOpen}
                 planActive={data.capabilities.length > 0}
               />
-            ) : null}
+            )}
 
-            {eventId ? (
+            {eventId && (
               <AppDialog
                 className={cn('sm:max-w-4xl')}
                 description='Add the client source material used to build the Brief Understanding.'
@@ -130,14 +126,14 @@ export function BriefView() {
                   }}
                 />
               </AppDialog>
-            ) : null}
+            )}
 
             <div
               className={cn(
                 'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
               )}
             >
-              {briefFeedback ? (
+              {briefFeedback && (
                 <InlineNotice
                   className={cn('mb-7')}
                   title='Brief saved'
@@ -145,7 +141,7 @@ export function BriefView() {
                 >
                   {briefFeedback}
                 </InlineNotice>
-              ) : null}
+              )}
 
               {/* Same header as /events and the Concept overview: the serif
                   display title via the shared PageHeader (`display`), with the
@@ -160,69 +156,38 @@ export function BriefView() {
                     <MainButton
                       onClick={() => setBriefDialogOpen(true)}
                       type='button'
-                      variant={hasUnderstanding ? 'outline' : 'primary'}
-                      size="sm"
-                      className={cn("h-9")}
+                      variant={hasUnderstanding ? 'primaryOutline' : 'primary'}
+                      size='sm'
+                      className={cn('h-9')}
                     >
                       <Icon className={cn('mr-2 size-4')} name='Upload' />
                       {hasUnderstanding ? 'Add new source' : 'Upload brief'}
                     </MainButton>
-                    {hasUnderstanding ? (
+                    {hasUnderstanding && (
                       <BriefUnderstandingMenu planId={planId} />
-                    ) : null}
+                    )}
                   </>
                 }
               />
 
-              <section
-                aria-label='Brief status'
-                className={cn(
-                  'mt-9 grid gap-5 rounded-2xl bg-surface-subtle p-5 shadow-xs sm:grid-cols-3 sm:items-center',
-                )}
-              >
-                <BriefStatusFact label='Document status' value={status} />
-                <BriefStatusFact
-                  label='Current version'
-                  value={
-                    understandingQuery.data
-                      ? `Version ${understandingQuery.data.latestVersionNumber}`
-                      : 'Not generated'
-                  }
-                />
-                <div>
-                  <div
-                    className={cn(
-                      'mb-2 flex items-baseline justify-between gap-3',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'text-xs font-medium text-foreground-muted',
-                      )}
-                    >
-                      Chapter confirmation
-                    </span>
-                    <span
-                      className={cn(
-                        'text-sm font-medium tabular-nums text-foreground',
-                      )}
-                    >
-                      {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT}
-                    </span>
-                  </div>
-                  <Progress
-                    aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
-                    className={cn('h-1.5 bg-surface')}
-                    indicatorClassName={cn('bg-primary')}
-                    value={chapterProgress}
-                  />
-                </div>
-              </section>
+              {/* One quiet reference band: the document's live status over a
+                  hairline over the static event facts. This replaces the two
+                  competing filled cards that previously stacked here and pulled
+                  attention off the chapter list below. */}
+              <BriefStatusPanel
+                confirmedChapterCount={confirmedChapterCount}
+                overview={snapshotQuery.data?.overview}
+                status={status}
+                totalChapterCount={UNDERSTANDING_CHAPTER_COUNT}
+                versionLabel={
+                  understandingQuery.data
+                    ? `Version ${understandingQuery.data.latestVersionNumber}`
+                    : 'Not generated'
+                }
+              />
 
-              <Tabs className={cn('mt-10 gap-0')} defaultValue='understanding'>
-                <TabsList
-                  className={cn('w-full justify-start overflow-x-auto')}
-                >
+              <Tabs className={cn('mt-20 gap-0')} defaultValue='understanding'>
+                <TabsList className={cn('mx-auto')} variant='pill'>
                   <TabsTrigger value='understanding'>
                     Brief Understanding
                   </TabsTrigger>
@@ -242,21 +207,5 @@ export function BriefView() {
         )
       }}
     </DesignShell>
-  )
-}
-
-/** Displays one compact piece of document metadata in the shared status band. */
-function BriefStatusFact({
-  label,
-  value,
-}: {
-  readonly label: string
-  readonly value: string
-}) {
-  return (
-    <div>
-      <p className={cn('text-xs font-medium text-foreground-muted')}>{label}</p>
-      <p className={cn('mt-1 text-sm font-medium text-foreground')}>{value}</p>
-    </div>
   )
 }

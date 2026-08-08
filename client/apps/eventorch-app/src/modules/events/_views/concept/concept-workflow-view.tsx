@@ -125,7 +125,7 @@ export function ConceptWorkflowView() {
           }
         />
 
-        <section className={cn("mt-10 overflow-hidden rounded-2xl bg-primary-subtle shadow-xs")}>
+        <section className={cn("mt-10 overflow-hidden rounded-xl bg-primary-subtle shadow-xs")}>
           <div className={cn("grid lg:grid-cols-3 p-4")}>
             <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
@@ -187,7 +187,7 @@ export function ConceptWorkflowView() {
           </section>
 
           <aside className={cn("space-y-7")} aria-label="Concept handover status">
-            <section className={cn("rounded-2xl bg-surface-subtle p-5 shadow-xs")}>
+            <section className={cn("rounded-xl bg-surface-subtle p-5 shadow-xs")}>
               <div className={cn("flex items-start gap-3")}>
                 <Icon className={cn("mt-0.5 text-primary")} name="Shield" size={18} />
                 <div>
@@ -302,7 +302,7 @@ function ConceptCheckpoint({
             <Icon
               aria-label="Complete"
               className={cn("text-success")}
-              name="Check"
+              name="CheckCircle"
               size={15}
             />
           ) : null}
