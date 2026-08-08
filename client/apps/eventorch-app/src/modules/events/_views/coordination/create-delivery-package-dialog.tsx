@@ -221,7 +221,7 @@ export function CreateDeliveryPackageDialog({
       onOpenChange={onOpenChange}
     >
       <Tabs className="w-full" defaultValue="overview">
-        <TabsList className="mb-4 grid w-full grid-cols-3">
+        <TabsList className="mb-4" variant="pill">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="budget-delivery">Budget & delivery</TabsTrigger>
           <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>

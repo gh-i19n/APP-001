@@ -459,7 +459,7 @@ export function DeliveryPackageWorkspaceDialog({
             </div>
           </div>
           <Tabs defaultValue='overview'>
-            <TabsList className={cn('w-full mb-6 justify-start overflow-x-auto')}>
+            <TabsList className={cn('mb-6 max-w-full overflow-x-auto')} variant='pill'>
               <TabsTrigger value='overview'>Overview</TabsTrigger>
               <TabsTrigger value='budget'>Budget</TabsTrigger>
               <TabsTrigger value='delivery'>Delivery</TabsTrigger>

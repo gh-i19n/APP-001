@@ -49,7 +49,7 @@ export function PanelHeader({
   className,
 }: PanelHeaderProperties) {
   return (
-    <div className={cn('flex items-center gap-3 bg-primary-subtle p-2 rounded-xl', className)}>
+    <div className={cn('flex items-start gap-3', className)}>
       {/* The medallion: a fixed tinted chip that keeps every panel header's
           icon at the same size and tone regardless of the glyph inside it. */}
       {icon && (

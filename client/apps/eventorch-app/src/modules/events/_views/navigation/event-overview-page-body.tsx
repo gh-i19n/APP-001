@@ -3,7 +3,7 @@
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import { PanelHeader } from '@eventorch/ui/components/panel-header'
+import { FactPanel } from '@eventorch/ui/components/fact-panel'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
@@ -13,7 +13,7 @@ import type {
   EventorchData,
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
-import Link from 'next/dist/client/link';
+import Link from 'next/dist/client/link'
 
 interface EventOverviewPageBodyProps {
   readonly eventId?: string
@@ -252,7 +252,7 @@ export function EventOverviewPageBody({
               : 'Not ready for Coordination'}
           </p>
           <Link
-          href={`concept/approval`}
+            href={`concept/approval`}
             className={cn('mt-4 text-sm leading-relaxed text-foreground-muted')}
           >
             <NumericText>
@@ -270,90 +270,86 @@ export function EventOverviewPageBody({
         </aside>
       </section>
 
+      {/*
+        Planning record and Accountability now use the shared FactPanel, which
+        gives each the Budget estimate's substantial banded treatment — a tinted
+        bg-surface-subtle fact band framed and divided by borders — instead of a
+        thin nested block. The wide record shows two fact columns; the narrow
+        accountability column stacks its people in one.
+      */}
       <section
         aria-labelledby='overview-event-record'
-        className={cn('mt-5 grid gap-5 lg:grid-cols-3')}
+        className={cn('mt-5 grid items-start gap-5 lg:grid-cols-3')}
       >
-        <div
-          className={cn(
-            'rounded-xl bg-surface p-6 shadow-xs sm:p-8 lg:col-span-2',
-          )}
-        >
-          <PanelHeader
-            eyebrow='Planning record'
-            icon={<Icon name='FileCheck' size={17} />}
-            title='Event essentials'
-            titleId='overview-event-record'
-          />
+        <FactPanel
+          className={cn('lg:col-span-2')}
+          columns={2}
+          eyebrow='Planning record'
+          facts={eventFacts}
+          footer={
+            <PanelFootnote
+              missingCount={eventFacts.filter((fact) => fact.missing).length}
+              completeText='Every event essential is confirmed and ready to plan against.'
+              incompleteText={(count) =>
+                `${count} event essential${count === 1 ? '' : 's'} still to confirm before this record is complete.`
+              }
+            />
+          }
+          title='Event essentials'
+          titleId='overview-event-record'
+        />
 
-          <dl className={cn('mt-7 grid gap-6 sm:grid-cols-2')}>
-            {eventFacts.map((fact) => (
-              <div
-                className={cn('flex min-w-0 items-start gap-3')}
-                key={fact.label}
-              >
-                <span
-                  className={cn(
-                    'mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-subtle text-foreground-muted',
-                  )}
-                >
-                  <Icon name={fact.icon} size={15} />
-                </span>
-                <div className={cn('min-w-0')}>
-                  <dt
-                    className={cn('text-xs font-normal text-foreground-muted')}
-                  >
-                    {fact.label}
-                  </dt>
-                  <dd
-                    className={cn(
-                      'mt-1 truncate text-sm font-medium text-foreground',
-                      fact.missing && 'text-warning',
-                    )}
-                  >
-                    <NumericText>{fact.value}</NumericText>
-                  </dd>
-                </div>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <aside className={cn('rounded-xl bg-surface p-6 shadow-xs sm:p-8')}>
-          <PanelHeader
-            eyebrow='Accountability'
-            icon={<Icon name='People' size={17} />}
-            title='People responsible'
-          />
-
-          <dl className={cn('mt-7 space-y-5')}>
-            {ownershipFacts.map((fact) => (
-              <div className={cn('flex items-start gap-3')} key={fact.label}>
-                <Icon
-                  className={cn('mt-0.5 shrink-0 text-foreground-muted')}
-                  name={fact.icon}
-                  size={15}
-                />
-                <div className={cn('min-w-0')}>
-                  <dt
-                    className={cn('text-xs font-normal text-foreground-muted')}
-                  >
-                    {fact.label}
-                  </dt>
-                  <dd
-                    className={cn(
-                      'mt-1 truncate text-sm font-medium text-foreground',
-                      fact.missing && 'text-warning',
-                    )}
-                  >
-                    <NumericText>{fact.value}</NumericText>
-                  </dd>
-                </div>
-              </div>
-            ))}
-          </dl>
-        </aside>
+        <FactPanel
+          columns={1}
+          eyebrow='Accountability'
+          facts={ownershipFacts}
+          footer={
+            <PanelFootnote
+              missingCount={ownershipFacts.filter((fact) => fact.missing).length}
+              completeText='Everyone accountable for this event is on record.'
+              incompleteText={(count) =>
+                `${count} ${count === 1 ? 'role is' : 'roles are'} unassigned — assign an owner so responsibility is clear.`
+              }
+            />
+          }
+          title='People responsible'
+        />
       </section>
     </div>
+  )
+}
+
+/**
+ * The quiet closing line inside a record panel's white footer. It gives the
+ * banded card a finished bottom edge (so the tinted fact grid doesn't butt
+ * against the card and read like a disabled button) while saying something
+ * useful: whether the record is complete, or exactly how much is left. The tone
+ * follows the state — a muted success line when done, a warning-tinted prompt
+ * when something is still missing.
+ */
+function PanelFootnote({
+  missingCount,
+  completeText,
+  incompleteText,
+}: {
+  readonly missingCount: number
+  readonly completeText: string
+  readonly incompleteText: (count: number) => string
+}) {
+  const complete = missingCount === 0
+  return (
+    <p
+      className={cn(
+        'm-0 flex items-start gap-2 text-xs leading-relaxed',
+        complete ? 'text-foreground-muted' : 'text-warning',
+      )}
+    >
+      <Icon
+        className={cn('mt-0.5 shrink-0')}
+        name={complete ? 'CheckCircle2' : 'AlertCircle'}
+        size={14}
+      />
+      <span>{complete ? completeText : incompleteText(missingCount)}</span>
+    </p>
   )
 }

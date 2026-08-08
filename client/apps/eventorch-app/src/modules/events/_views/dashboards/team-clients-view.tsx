@@ -33,19 +33,12 @@ export function EventTeamAndClientsView() {
             </p>
           </div>
           <Tabs defaultValue="team" className="mx-auto max-w-7xl gap-0">
-            <TabsList className="h-11 w-full justify-start gap-1 rounded-none border-b border-border bg-transparent px-4 sm:px-6">
-              <TabsTrigger
-                value="team"
-                className="h-full rounded-none border-b-2 border-transparent px-4 text-sm font-medium text-foreground-muted data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=inactive]:border-transparent"
-              >
-                Planning team
-              </TabsTrigger>
-              <TabsTrigger
-                value="clients"
-                className="h-full rounded-none border-b-2 border-transparent px-4 text-sm font-medium text-foreground-muted data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=inactive]:border-transparent"
-              >
-                Client contacts
-              </TabsTrigger>
+            {/* Pill segmented control (the app-wide tab style). The variant owns
+                the track and active-pill treatment, so no per-trigger styling is
+                repeated here — see tabs.tsx. */}
+            <TabsList className="mt-2" variant="pill">
+              <TabsTrigger value="team">Planning team</TabsTrigger>
+              <TabsTrigger value="clients">Client contacts</TabsTrigger>
             </TabsList>
             <TabsContent value="team" className="mt-0">
               {eventId ? <TeamRosterTab eventId={eventId} /> : null}

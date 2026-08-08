@@ -1,5 +1,6 @@
 "use client";
 
+import { FactPanel } from "@eventorch/ui/components/fact-panel";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Progress } from "@eventorch/ui/components/progress";
@@ -165,8 +166,19 @@ export function ConceptWorkflowView() {
         </section>
 
         <div className={cn("mt-12 grid gap-12 lg:grid-cols-3")}>
-          <section aria-labelledby="concept-path-heading" className={cn("lg:col-span-2")}>
-            <div>
+          {/*
+            The approval path is now one substantial banded card — the same
+            bg-surface + border treatment as the Budget estimate and Overview
+            record panels — instead of checkpoint rows floating on the page.
+            The header sits on the white card; the steps live in a tinted
+            bg-surface-subtle band, divided by hairline borders so the sequence
+            reads as one integrated record.
+          */}
+          <section
+            aria-labelledby="concept-path-heading"
+            className={cn("overflow-hidden rounded-xl bg-surface shadow-xs lg:col-span-2")}
+          >
+            <div className={cn("px-5 pt-5 sm:px-6")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
                 Approval path
               </p>
@@ -175,7 +187,11 @@ export function ConceptWorkflowView() {
               </h2>
             </div>
 
-            <div className={cn("mt-6 space-y-1")}>
+            {/* The tinted band is a tray: each checkpoint floats on it as its
+                own white cell with a gap between, so the rows read as the
+                navigable links they are (with real hover) rather than a flat,
+                inert list. Padding on the tray gives the cells room to lift. */}
+            <div className={cn("mt-4 space-y-2 border-t border-border bg-surface-subtle p-3 sm:p-4")}>
               {model.steps.map((step, index) => (
                 <ConceptCheckpoint
                   index={index}
@@ -187,57 +203,57 @@ export function ConceptWorkflowView() {
           </section>
 
           <aside className={cn("space-y-7")} aria-label="Concept handover status">
-            <section className={cn("rounded-xl bg-surface-subtle p-5 shadow-xs")}>
-              <div className={cn("flex items-start gap-3")}>
-                <Icon className={cn("mt-0.5 text-primary")} name="Shield" size={18} />
-                <div>
-                  <p className={cn("text-sm font-medium text-foreground")}>
-                    Coordination handover
-                  </p>
-                  <p className={cn("mt-1 text-xs leading-relaxed text-foreground-muted")}>
-                    Opens when all seven Concept decisions are complete.
-                  </p>
-                </div>
-              </div>
-
-              <dl className={cn("mt-6 space-y-5")}>
-                <StatusFact
-                  label="Internal review"
-                  value={
-                    review.data?.current
-                      ? reviewStatusLabel[review.data.status]
-                      : "Not requested"
-                  }
-                />
-                <StatusFact
-                  label="Client approval"
-                  value={latestApproval ? approvalStatusLabel[latestApproval.status] : "Not requested"}
-                />
-                <StatusFact
-                  label="Open questions"
-                  value={String(openQuestionCount)}
-                />
-              </dl>
-            </section>
-
-            {model.blockerCount > 0 ? (
-              <InlineNotice
-                icon={<Icon name="AlertCircle" size={15} />}
-                title={`${model.blockerCount} planning blocker${model.blockerCount === 1 ? "" : "s"}`}
-                tone="warn"
-              >
-                Resolve the earliest blocker in the approval path before
-                moving the Concept forward.
-              </InlineNotice>
-            ) : (
-              <InlineNotice
-                icon={<Icon name="CheckCircle2" size={15} />}
-                title="Planning evidence is aligned"
-                tone="ok"
-              >
-                Continue through governance to complete the handover.
-              </InlineNotice>
-            )}
+            {/*
+              The handover status uses the shared FactPanel in its plain variant:
+              an icon header over a quiet divide-y list of governance facts. The
+              overall-state InlineNotice rides in the panel's `footer` so it sits
+              inside the card as part of the same record, matching the approval
+              package panel — rather than floating as a separate block below it.
+            */}
+            <FactPanel
+              eyebrow="Coordination handover"
+              variant="plain"
+              facts={[
+                {
+                  label: "Internal review",
+                  value: review.data?.current
+                    ? reviewStatusLabel[review.data.status]
+                    : "Not requested",
+                },
+                {
+                  label: "Client approval",
+                  value: latestApproval
+                    ? approvalStatusLabel[latestApproval.status]
+                    : "Not requested",
+                },
+                {
+                  label: "Open questions",
+                  value: String(openQuestionCount),
+                },
+              ]}
+              footer={
+                model.blockerCount > 0 ? (
+                  <InlineNotice
+                    icon={<Icon name="AlertCircle" size={15} />}
+                    title={`${model.blockerCount} planning blocker${model.blockerCount === 1 ? "" : "s"}`}
+                    tone="warn"
+                  >
+                    Resolve the earliest blocker in the approval path before
+                    moving the Concept forward.
+                  </InlineNotice>
+                ) : (
+                  <InlineNotice
+                    icon={<Icon name="CheckCircle2" size={15} />}
+                    title="Planning evidence is aligned"
+                    tone="ok"
+                  >
+                    Continue through governance to complete the handover.
+                  </InlineNotice>
+                )
+              }
+              icon={<Icon name="Shield" size={18} />}
+              title="Opens when all seven Concept decisions are complete."
+            />
           </aside>
         </div>
       </div>
@@ -246,9 +262,20 @@ export function ConceptWorkflowView() {
 }
 
 /**
- * Renders one checkpoint as a calm, full-width decision row. The row remains
- * navigable for evidence review without pretending every checkpoint is a
- * separate dashboard card.
+ * Renders one checkpoint as a navigable white cell floating on the tinted tray.
+ *
+ * Every checkpoint is a link, so every row reads as clickable — a white
+ * bg-surface cell with a real hover (border + lift). The four statuses each get
+ * a distinct treatment so the planner can tell at a glance what's done, what's
+ * next, and what's still ahead:
+ *
+ * - `current` (the next action): the emphasised cell — a primary left accent,
+ *   primary border and a primary-coloured "Continue". This is the one row meant
+ *   to pull the eye.
+ * - `waiting`: like current but the action is "View status" (blocked on an
+ *   external response rather than the planner).
+ * - `complete`: a quiet full-strength cell with a green check and "Review".
+ * - `upcoming`: dimmed, "Preview" — reachable but clearly not yet in play.
  */
 function ConceptCheckpoint({
   index,
@@ -258,32 +285,48 @@ function ConceptCheckpoint({
   readonly step: ConceptWorkflowStep;
 }) {
   const isComplete = step.status === "complete";
-  const isCurrent = step.status === "current" || step.status === "waiting";
+  const isCurrent = step.status === "current";
+  const isWaiting = step.status === "waiting";
+  const isUpcoming = step.status === "upcoming";
+  // The next action (current) and the blocked-but-active (waiting) rows share
+  // the emphasised look; they differ only in the action verb.
+  const isActive = isCurrent || isWaiting;
   const action = isComplete
     ? "Review"
-    : step.status === "waiting"
+    : isWaiting
       ? "View status"
-      : step.status === "current"
+      : isCurrent
         ? "Continue"
         : "Preview";
 
   return (
     <Link
       className={cn(
-        "group flex items-start gap-3 rounded-xl px-3 py-4 no-underline transition-colors sm:items-center",
-        isCurrent
-          ? "bg-surface shadow-xs"
-          : "hover:bg-surface-subtle",
-        step.status === "upcoming" && "text-foreground-muted",
+        // The base cell: white, bordered, rounded, with a hover lift so it is
+        // unmistakably a link. A left accent bar is reserved for the active row.
+        "group relative flex items-start gap-3 overflow-hidden rounded-lg border bg-surface px-4 py-3.5 no-underline shadow-xs transition-all sm:items-center",
+        isActive
+          ? "border-primary/40 ring-1 ring-primary/15"
+          : "border-border hover:border-primary/30 hover:shadow-sm",
+        isUpcoming && "opacity-70 hover:opacity-100",
       )}
       href={step.href}
     >
+      {/* Left accent bar marks the active checkpoint — the one thing on the
+          tray meant to draw the eye. */}
+      {isActive ? (
+        <span
+          aria-hidden
+          className={cn("absolute inset-y-0 left-0 w-1 bg-primary")}
+        />
+      ) : null}
+
       <span
         className={cn(
           "font-mono text-xs font-medium tabular-nums tracking-wider",
           isComplete
             ? "text-success"
-            : isCurrent
+            : isActive
               ? "text-primary"
               : "text-foreground-muted",
         )}
@@ -296,8 +339,8 @@ function ConceptCheckpoint({
           <span className={cn("text-sm font-medium text-foreground")}>
             {step.label}
           </span>
-          {/* Completed checkpoints get a quiet success check; in-focus,
-              waiting, and upcoming steps carry no status marker at all. */}
+          {/* Completed checkpoints get a quiet success check; active and
+              upcoming steps carry no status marker. */}
           {isComplete ? (
             <Icon
               aria-label="Complete"
@@ -312,26 +355,19 @@ function ConceptCheckpoint({
         </span>
       </span>
 
-      <span className={cn("hidden shrink-0 items-center gap-1.5 text-xs font-medium text-foreground-muted transition-colors group-hover:text-primary sm:flex")}>
+      {/* The action label carries the clickability at rest: primary and bold on
+          the active row, quiet-but-present elsewhere, brightening on hover. */}
+      <span
+        className={cn(
+          "hidden shrink-0 items-center gap-1.5 text-xs font-medium transition-colors sm:flex",
+          isActive
+            ? "text-primary"
+            : "text-foreground-muted group-hover:text-primary",
+        )}
+      >
         {action}
         <Icon name="ArrowRight" size={14} />
       </span>
     </Link>
-  );
-}
-
-/** Displays one governance fact without introducing another boxed card. */
-function StatusFact({
-  label,
-  value,
-}: {
-  readonly label: string;
-  readonly value: string;
-}) {
-  return (
-    <div>
-      <dt className={cn("text-xs font-medium text-foreground-muted")}>{label}</dt>
-      <dd className={cn("mt-1 text-sm font-medium text-foreground")}>{value}</dd>
-    </div>
   );
 }

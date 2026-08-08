@@ -360,7 +360,7 @@ export function DeliveryPackageBlueprintPanel({
                 <MainButton
                   isDisabled={accepted && !incomplete}
                   size="sm"
-                  variant={accepted ? "outline" : "primary"}
+                  variant={accepted ? "outline" : "primaryOutline"}
                   onClick={() => {
                     if (acceptedPackage && incomplete) {
                       onCompleteBlueprint(acceptedPackage.id, blueprint.draft);

@@ -161,7 +161,7 @@ export function MasterPlanView() {
                     href={`/events/${eventId}/coordination/timeline`}
                     icon={<Icon name='Diagram' size={14} />}
                     isLeftIconVisible
-                    variant='outline'
+                    variant='primaryOutline'
                   >
                     Timeline & dependencies
                   </MainButton>
