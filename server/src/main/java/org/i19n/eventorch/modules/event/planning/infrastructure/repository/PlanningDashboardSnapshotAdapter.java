@@ -2,6 +2,10 @@ package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -24,8 +28,8 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
     private final PlannerAssumptionRepository assumptionRepository;
     private final EventRepository eventRepository;
     private final PlanningIssueRepository planningIssueRepository;
-    private final ServiceTaskRepository serviceTaskRepository;
-    private final DeliverableRepository deliverableRepository;
+    private final CoordinationCommercialPort coordinationCommercialPort;
+    private final TaskRepository taskRepository;
     private final ApprovalRepository approvalRepository;
     private final EventBudgetRepository eventBudgetRepository;
     private final BudgetLineRepository budgetLineRepository;
@@ -50,6 +54,20 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
         Event event = eventId != null ? eventRepository.findById(eventId).orElse(null) : null;
         List<ServiceRequirement> services =
             serviceRequirementRepository.findByPlanIdAndActiveTrueOrderByCategoryAscServiceNameAsc(planId);
+        List<DeliveryPackage> packages = coordinationCommercialPort.findPlanByEventId(eventId)
+            .map(coordinationPlan -> coordinationCommercialPort.findPackagesByPlanId(coordinationPlan.getId()))
+            .orElseGet(List::of);
+        List<PackageDeliverable> packageDeliverables = packages.stream()
+            .flatMap(deliveryPackage -> coordinationCommercialPort
+                .findDeliverablesByPackageId(deliveryPackage.getId()).stream())
+            .toList();
+        List<Task> packageTasks = eventId == null || event == null
+            ? List.of()
+            : taskRepository
+                .findByOrganizationIdAndEventIdAndContextType(event.getOrganizationId(), eventId, "COORDINATION")
+                .stream()
+                .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+                .toList();
         List<BudgetLine> budgetLines = eventId == null
             ? List.of()
             : eventBudgetRepository.findByEventId(eventId)
@@ -75,16 +93,9 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
             eventId != null
                 ? planningIssueRepository.findByEventIdOrderByCreatedAtDesc(eventId)
                 : List.of(),
-            services.stream()
-                .flatMap(service -> serviceTaskRepository
-                    .findByServiceRequirementIdOrderBySortOrderAscCreatedAtAsc(service.getId())
-                    .stream())
-                .toList(),
-            services.stream()
-                .flatMap(service -> deliverableRepository
-                    .findByServiceRequirementIdOrderBySortOrderAscCreatedAtAsc(service.getId())
-                    .stream())
-                .toList(),
+            packages,
+            packageDeliverables,
+            packageTasks,
             eventId != null
                 ? approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId)
                 : List.of(),

@@ -5,8 +5,8 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { CollaborationService } from "../services/collaboration.service";
 import type {
-  CreateWorkItemPayload,
-  UpdateWorkItemPayload,
+  CreateTaskPayload,
+  UpdateTaskPayload,
 } from "../types/collaboration";
 
 const { useServiceQuery, useServiceMutation } =
@@ -103,10 +103,10 @@ export function useEventNotifications(eventId?: string) {
   );
 }
 
-export function useEventWorkItems(eventId?: string, stage?: string) {
+export function useEventTasks(eventId?: string, stage?: string) {
   return useServiceQuery(
-    queryKeyRegistry.collaboration.workItems(eventId ?? "", stage ?? "all"),
-    (service) => service.listWorkItems(eventId!, stage),
+    queryKeyRegistry.collaboration.tasks(eventId ?? "", stage ?? "all"),
+    (service) => service.listTasks(eventId!, stage),
     { enabled: Boolean(eventId), refetchInterval: 30_000 },
   );
 }
@@ -138,14 +138,14 @@ export function useMarkAllNotificationsRead(eventId?: string) {
   );
 }
 
-export function useCreateWorkItem(eventId?: string) {
+export function useCreateTask(eventId?: string) {
   return useServiceMutation(
-    (service, payload: CreateWorkItemPayload) =>
-      service.createWorkItem(eventId!, payload),
+    (service, payload: CreateTaskPayload) =>
+      service.createTask(eventId!, payload),
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        ["collaboration", eventId ?? "", "work-items"],
+        ["collaboration", eventId ?? "", "tasks"],
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],
@@ -153,14 +153,14 @@ export function useCreateWorkItem(eventId?: string) {
   );
 }
 
-export function useUpdateWorkItem(eventId?: string) {
+export function useUpdateTask(eventId?: string) {
   return useServiceMutation(
-    (service, payload: UpdateWorkItemPayload) =>
-      service.updateWorkItem(eventId!, payload),
+    (service, payload: UpdateTaskPayload) =>
+      service.updateTask(eventId!, payload),
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        ["collaboration", eventId ?? "", "work-items"],
+        ["collaboration", eventId ?? "", "tasks"],
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],

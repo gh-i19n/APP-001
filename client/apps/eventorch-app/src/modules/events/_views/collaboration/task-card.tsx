@@ -2,12 +2,12 @@ import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
-import type { WorkItemDto } from "../../types/collaboration";
+import type { TaskDto } from "../../types/collaboration";
 
-interface WorkItemCardProps {
-  readonly item: WorkItemDto;
+interface TaskCardProps {
+  readonly item: TaskDto;
   readonly selected?: boolean;
-  readonly onSelect: (item: WorkItemDto) => void;
+  readonly onSelect: (item: TaskDto) => void;
 }
 
 function statusLabel(status: string): string {
@@ -15,7 +15,7 @@ function statusLabel(status: string): string {
 }
 
 function badgeVariant(
-  item: WorkItemDto,
+  item: TaskDto,
 ): "success" | "warning" | "danger" | "info" {
   if (item.status === "RESOLVED") return "success";
   if (item.priority === "CRITICAL" || item.priority === "HIGH") return "danger";
@@ -23,11 +23,11 @@ function badgeVariant(
   return "info";
 }
 
-export function WorkItemCard({
+export function TaskCard({
   item,
   selected = false,
   onSelect,
-}: WorkItemCardProps) {
+}: TaskCardProps) {
   return (
     <Button
       aria-pressed={selected}

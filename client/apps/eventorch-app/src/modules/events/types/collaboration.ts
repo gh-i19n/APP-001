@@ -1,4 +1,4 @@
-export interface WorkItemDto {
+export interface TaskDto {
   readonly id: string;
   readonly eventId: string;
   readonly conversationId: string | null;
@@ -21,8 +21,8 @@ export interface WorkItemDto {
   readonly version: number;
 }
 
-/** Same shape as WorkItemDto, plus the owning event's identity — backs the org-wide "your open items" view on the Events list. */
-export interface OrgWorkItemDto extends WorkItemDto {
+/** Same shape as TaskDto, plus the owning event's identity — backs the org-wide "your open items" view on the Events list. */
+export interface OrgTaskDto extends TaskDto {
   readonly eventName: string | null;
   readonly eventSlug: string | null;
   readonly eventStatus: string | null;
@@ -48,7 +48,7 @@ export interface OrgPlanningIssueDto {
   readonly createdAt: string;
 }
 
-export interface CreateWorkItemPayload {
+export interface CreateTaskPayload {
   readonly title: string;
   readonly description?: string | null;
   readonly stage?: string | null;
@@ -57,8 +57,8 @@ export interface CreateWorkItemPayload {
   readonly priority?: string | null;
 }
 
-export interface UpdateWorkItemPayload {
-  readonly workItemId: string;
+export interface UpdateTaskPayload {
+  readonly taskId: string;
   readonly expectedVersion?: number;
   readonly title?: string;
   readonly description?: string | null;

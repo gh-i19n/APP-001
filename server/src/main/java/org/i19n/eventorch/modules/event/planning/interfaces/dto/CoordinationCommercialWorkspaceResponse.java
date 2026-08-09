@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
@@ -347,8 +347,8 @@ public record CoordinationCommercialWorkspaceResponse(
         UUID assignedTo,
         java.time.LocalDate dueDate
     ) {
-        /** Maps one shared WorkItem beneath the package. */
-        static PackageTaskDto from(WorkItem item) {
+        /** Maps one shared Task beneath the package. */
+        static PackageTaskDto from(Task item) {
             return new PackageTaskDto(
                 item.getId(),
                 item.getVersion(),

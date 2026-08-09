@@ -7,11 +7,11 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.realtime.SseEmitterRegistry;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ActivityEntryResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AddWorkCommentRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateWorkItemRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateWorkItemRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateTaskRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateTaskRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UserNotificationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkCommentResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkItemResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.TaskResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.HttpStatus;
@@ -49,7 +49,7 @@ public class CollaborationController {
 
     @GetMapping("/my-work")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
-    public ResponseEntity<ApiResponse<List<WorkItemResponse>>> myWork(
+    public ResponseEntity<ApiResponse<List<TaskResponse>>> myWork(
         @PathVariable String eventId
     ) {
         UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
@@ -58,22 +58,22 @@ public class CollaborationController {
             resolvedId,
             tenantContext.getUserId()
         );
-        return ResponseEntity.ok(ApiResponse.success(items.stream().map(WorkItemResponse::from).toList()));
+        return ResponseEntity.ok(ApiResponse.success(items.stream().map(TaskResponse::from).toList()));
     }
 
-    @GetMapping("/work-items")
+    @GetMapping("/tasks")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
-    public ResponseEntity<ApiResponse<List<WorkItemResponse>>> workItems(
+    public ResponseEntity<ApiResponse<List<TaskResponse>>> tasks(
         @PathVariable String eventId,
         @RequestParam(required = false) String stage
     ) {
         UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
-        var items = collaborationService.listWorkItems(
+        var items = collaborationService.listTasks(
             tenantContext.getOrganizationId(),
             resolvedId,
             stage
         );
-        return ResponseEntity.ok(ApiResponse.success(items.stream().map(WorkItemResponse::from).toList()));
+        return ResponseEntity.ok(ApiResponse.success(items.stream().map(TaskResponse::from).toList()));
     }
 
     @GetMapping("/activity")
@@ -132,14 +132,14 @@ public class CollaborationController {
         return ResponseEntity.ok(ApiResponse.success(marked));
     }
 
-    @PostMapping("/work-items")
+    @PostMapping("/tasks")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
-    public ResponseEntity<ApiResponse<WorkItemResponse>> createWorkItem(
+    public ResponseEntity<ApiResponse<TaskResponse>> createTask(
         @PathVariable String eventId,
-        @Valid @RequestBody CreateWorkItemRequest request
+        @Valid @RequestBody CreateTaskRequest request
     ) {
         var event = eventService.findEventByIdOrSlug(eventId);
-        var workItem = collaborationService.createWorkItem(
+        var task = collaborationService.createTask(
             event,
             tenantContext.getUserId(),
             request.title(),
@@ -150,22 +150,22 @@ public class CollaborationController {
             request.priority()
         );
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.success(WorkItemResponse.from(workItem)));
+            .body(ApiResponse.success(TaskResponse.from(task)));
     }
 
-    @PatchMapping("/work-items/{workItemId}")
-    @PreAuthorize("@eventPerms.canUpdateWorkItem(#eventId, #workItemId)")
-    public ResponseEntity<ApiResponse<WorkItemResponse>> updateWorkItem(
+    @PatchMapping("/tasks/{taskId}")
+    @PreAuthorize("@eventPerms.canUpdateTask(#eventId, #taskId)")
+    public ResponseEntity<ApiResponse<TaskResponse>> updateTask(
         @PathVariable String eventId,
-        @PathVariable UUID workItemId,
-        @Valid @RequestBody UpdateWorkItemRequest request
+        @PathVariable UUID taskId,
+        @Valid @RequestBody UpdateTaskRequest request
     ) {
         var event = eventService.findEventByIdOrSlug(eventId);
-        var workItem = collaborationService.updateWorkItem(
+        var task = collaborationService.updateTask(
             tenantContext.getOrganizationId(),
             event,
             tenantContext.getUserId(),
-            workItemId,
+            taskId,
             request.expectedVersion(),
             request.title(),
             request.description(),
@@ -177,7 +177,7 @@ public class CollaborationController {
             request.clearDueDate(),
             request.priority()
         );
-        return ResponseEntity.ok(ApiResponse.success(WorkItemResponse.from(workItem)));
+        return ResponseEntity.ok(ApiResponse.success(TaskResponse.from(task)));
     }
 
     @GetMapping("/conversations/{contextType}/{contextId}/comments")

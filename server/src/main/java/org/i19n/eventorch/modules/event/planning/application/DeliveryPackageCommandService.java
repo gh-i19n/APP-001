@@ -312,7 +312,7 @@ public class DeliveryPackageCommandService {
             deliveryPackage,
             reason.trim()
         );
-        cancelPackageWorkItems(event, deliveryPackage);
+        cancelPackageTasks(event, deliveryPackage);
         deliveryPackage.setLifecycleStatus(DeliveryPackageStatus.CANCELLED);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackActivity(
@@ -332,9 +332,9 @@ public class DeliveryPackageCommandService {
      * Closes active work projected directly beneath the cancelled package.
      * Rows remain for comments and history, but leave the active My Work queue.
      */
-    private void cancelPackageWorkItems(Event event, DeliveryPackage deliveryPackage) {
+    private void cancelPackageTasks(Event event, DeliveryPackage deliveryPackage) {
         collaborationService
-            .findWorkItemsByParent(
+            .findTasksByParent(
                 event.getOrganizationId(), event.getId(), ENTITY_TYPE, deliveryPackage.getId())
             .stream()
             .filter(item -> !"DONE".equals(item.getStatus())
@@ -342,7 +342,7 @@ public class DeliveryPackageCommandService {
             .forEach(item -> {
                 item.setStatus("CANCELLED");
                 item.setCompletedAt(Instant.now());
-                collaborationService.saveWorkItem(item);
+                collaborationService.saveTask(item);
             });
     }
 
@@ -359,7 +359,7 @@ public class DeliveryPackageCommandService {
                 "Only an unused draft package can be deleted. Cancel this package instead.");
         }
         boolean hasTasks = collaborationService
-            .listWorkItems(event.getOrganizationId(), event.getId(), "COORDINATION")
+            .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION")
             .stream()
             .anyMatch(item -> packageId.equals(item.getParentContextId()));
         if (hasTasks || commercialPort.hasPackageHistory(packageId)) {

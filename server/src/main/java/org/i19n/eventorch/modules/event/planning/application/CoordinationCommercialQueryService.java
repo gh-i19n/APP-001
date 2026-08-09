@@ -5,7 +5,7 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Event
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
@@ -63,8 +63,8 @@ public class CoordinationCommercialQueryService {
         CommercialPositionCalculator.CommercialPosition position = budget == null
             ? null
             : positionCalculator.calculate(budget, allocations, ledgerEntries);
-        List<WorkItem> packageTasks = collaborationService
-            .listWorkItems(event.getOrganizationId(), event.getId(), "COORDINATION")
+        List<Task> packageTasks = collaborationService
+            .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION")
             .stream()
             .filter(item -> PACKAGE_TASK.equals(item.getContextType()))
             .toList();
@@ -92,9 +92,9 @@ public class CoordinationCommercialQueryService {
     /** Loads every record that belongs to one package workspace. */
     private PackageView packageView(
         DeliveryPackage deliveryPackage,
-        List<WorkItem> packageTasks
+        List<Task> packageTasks
     ) {
-        List<WorkItem> tasks = packageTasks.stream()
+        List<Task> tasks = packageTasks.stream()
             .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
             .toList();
         List<ServiceEngagement> engagements =
@@ -152,7 +152,7 @@ public class CoordinationCommercialQueryService {
         List<PackageAllocation> allocations,
         List<ServiceEngagement> serviceEngagements,
         List<PackageDeliverable> deliverables,
-        List<WorkItem> tasks,
+        List<Task> tasks,
         boolean deletable,
         boolean readyToAccept
     ) {}

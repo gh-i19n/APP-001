@@ -2,13 +2,13 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
-  CreateWorkItemPayload,
+  CreateTaskPayload,
   OrgPlanningIssueDto,
-  OrgWorkItemDto,
-  UpdateWorkItemPayload,
+  OrgTaskDto,
+  UpdateTaskPayload,
   UserNotificationDto,
   WorkCommentDto,
-  WorkItemDto,
+  TaskDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -21,17 +21,17 @@ function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
 export class CollaborationService {
   constructor(private readonly http: HttpAdapter) {}
 
-  async getMyWork(eventId: string): Promise<readonly WorkItemDto[]> {
-    const response = await this.http.get<ApiResponse<readonly WorkItemDto[]>>(
+  async getMyWork(eventId: string): Promise<readonly TaskDto[]> {
+    const response = await this.http.get<ApiResponse<readonly TaskDto[]>>(
       `/api/v1/events/${eventId}/collaboration/my-work`,
     );
     return unwrap(response?.data, "Unable to load assigned work.");
   }
 
   /** Org-wide counterpart to getMyWork — every event in the current org, not just one. */
-  async getMyWorkAcrossOrg(): Promise<readonly OrgWorkItemDto[]> {
+  async getMyWorkAcrossOrg(): Promise<readonly OrgTaskDto[]> {
     const response = await this.http.get<
-      ApiResponse<readonly OrgWorkItemDto[]>
+      ApiResponse<readonly OrgTaskDto[]>
     >(`/api/v1/organization/collaboration/my-work`);
     return unwrap(response?.data, "Unable to load your open items.");
   }
@@ -99,12 +99,12 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to load notifications.");
   }
 
-  async listWorkItems(eventId: string, stage?: string): Promise<WorkItemDto[]> {
+  async listTasks(eventId: string, stage?: string): Promise<TaskDto[]> {
     const suffix = stage ? `?stage=${encodeURIComponent(stage)}` : "";
-    const response = await this.http.get<ApiResponse<WorkItemDto[]>>(
-      `/api/v1/events/${eventId}/collaboration/work-items${suffix}`,
+    const response = await this.http.get<ApiResponse<TaskDto[]>>(
+      `/api/v1/events/${eventId}/collaboration/tasks${suffix}`,
     );
-    return unwrap(response?.data, "Unable to load work items.");
+    return unwrap(response?.data, "Unable to load tasks.");
   }
 
   async markNotificationRead(
@@ -132,26 +132,26 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to mark notifications read.");
   }
 
-  async createWorkItem(
+  async createTask(
     eventId: string,
-    payload: CreateWorkItemPayload,
-  ): Promise<WorkItemDto> {
-    const response = await this.http.post<ApiResponse<WorkItemDto>>(
-      `/api/v1/events/${eventId}/collaboration/work-items`,
+    payload: CreateTaskPayload,
+  ): Promise<TaskDto> {
+    const response = await this.http.post<ApiResponse<TaskDto>>(
+      `/api/v1/events/${eventId}/collaboration/tasks`,
       payload,
     );
-    return unwrap(response?.data, "Unable to create the work item.");
+    return unwrap(response?.data, "Unable to create the task.");
   }
 
-  async updateWorkItem(
+  async updateTask(
     eventId: string,
-    { workItemId, ...payload }: UpdateWorkItemPayload,
-  ): Promise<WorkItemDto> {
-    const response = await this.http.patch<ApiResponse<WorkItemDto>>(
-      `/api/v1/events/${eventId}/collaboration/work-items/${workItemId}`,
+    { taskId, ...payload }: UpdateTaskPayload,
+  ): Promise<TaskDto> {
+    const response = await this.http.patch<ApiResponse<TaskDto>>(
+      `/api/v1/events/${eventId}/collaboration/tasks/${taskId}`,
       payload,
     );
-    return unwrap(response?.data, "Unable to update the work item.");
+    return unwrap(response?.data, "Unable to update the task.");
   }
 
 }

@@ -3892,6 +3892,19 @@ depend on them. Backend `./gradlew check`, frontend lint, typecheck, and build
 pass. Frontend tests remain 82/85 with the pre-existing stale navigation and
 readiness assertions.
 
+## 2026-08-09 — Legacy task/output projection removal
+
+Migrated the remaining lifecycle read paths from `ServiceTask` and
+`Deliverable` to package-owned `WorkItem` and `PackageDeliverable`. Control now
+reports package task/output/package exceptions, Closeout checks package outputs,
+and the planning snapshot loads package data through the existing Coordination
+port. Deleted both legacy entities and repositories and added the forward
+`V135__remove_legacy_service_task_deliverable_tables.sql` migration. Existing
+targeted tests and the full backend `./gradlew check` pass. The broader
+`ServiceRequirement` model remains active in Concept generation/service graph,
+budget, provider, and conversion paths and requires a separate larger
+replacement before it can be deleted safely.
+
 ## 2026-08-04 — Color-system research handoff
 
 Completed a repository-backed color audit and professional design-system
@@ -3903,3 +3916,19 @@ truth is 17 semantic color tokens; shadcn/Tailwind names should map directly to
 those roles instead of defining a second palette. Flagged the current light
 primary button pair as inaccessible at 2.67:1 and documented a phased migration
 that preserves the active dirty worktree. No application files were changed.
+## 2026-08-09 — Coordination `WorkItem` → `Task` rename
+
+Renamed the coordination responsibility aggregate from `WorkItem` to `Task`
+across the active application. Updated the domain entity, port, repository,
+application services, controllers, DTOs, API routes, frontend service wrappers,
+hooks, types, views, and tests. Renamed the three collaboration UI files and
+the request/response DTO files as well.
+
+Added `V136__rename_work_items_to_tasks.sql` to rename the persisted table
+forward without editing applied Flyway migrations. The user-facing **My Work**
+route/name remains intentionally unchanged as a personal queue destination.
+
+Verification: server `./gradlew check` passed; client lint, typecheck, and
+build passed. Client tests are 82/85, unchanged at the known three failures:
+two Concept navigation/breadcrumb expectations and one open-items readiness
+expectation. `git diff --check` is clean.

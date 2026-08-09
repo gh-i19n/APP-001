@@ -14,15 +14,15 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Represents accountable work that can begin unassigned and later project
+ * Represents a coordination task that can begin unassigned and later project
  * into My Work once a named user owns it.
  */
 @Entity
-@Table(name = "work_items")
+@Table(name = "tasks")
 @Getter
 @Setter
 @NoArgsConstructor
-public class WorkItem extends TenantAwareEntity {
+public class Task extends TenantAwareEntity {
 
     @Version
     @Column(nullable = false)

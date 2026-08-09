@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
@@ -40,7 +40,7 @@ public class EventPermissions {
     private final EventRepository eventRepository;
     private final PlanningIssuePort planningIssueRepository;
     private final ServiceRequirementPort serviceRequirementPort;
-    private final WorkItemPort workItemPort;
+    private final TaskPort taskPort;
     private final ConceptInternalReviewRepository conceptInternalReviewRepository;
     private final CoordinationCommercialPort coordinationCommercialPort;
     private final ProcurementPort procurementPort;
@@ -305,7 +305,7 @@ public class EventPermissions {
     }
 
     /**
-     * A work item is a delivery artifact, so it may be updated by anyone who
+     * A task is a delivery artifact, so it may be updated by anyone who
      * governs delivery (Lead Planner, Delivery Lead) or by its own assignee —
      * completing the work assigned to you must not require any governing role.
      *
@@ -315,7 +315,7 @@ public class EventPermissions {
      * updating delivery work is not concept editing, and a Delivery Lead
      * governs delivery without holding concept-editing rights.
      */
-    public boolean canUpdateWorkItem(String idOrSlug, UUID workItemId) {
+    public boolean canUpdateTask(String idOrSlug, UUID taskId) {
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
         if (canEventAction(
@@ -323,8 +323,8 @@ public class EventPermissions {
             EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())) return true;
         if (!canByEventIdOrSlug(idOrSlug, EventPermission.READ.name())) return false;
 
-        return workItemPort
-            .findByIdAndOrganizationId(workItemId, tenantContext.getOrganizationId())
+        return taskPort
+            .findByIdAndOrganizationId(taskId, tenantContext.getOrganizationId())
             .map(item -> userId.equals(item.getAssignedTo()))
             .orElse(false);
     }

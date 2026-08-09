@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.PortfolioWorkService;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.OrgPlanningIssueResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.OrgWorkItemResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.OrgTaskResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
@@ -33,13 +33,13 @@ public class OrgCollaborationController {
 
     @GetMapping("/my-work")
     @PreAuthorize("@organizationPerms.isMember()")
-    public ResponseEntity<ApiResponse<List<OrgWorkItemResponse>>> myWork() {
+    public ResponseEntity<ApiResponse<List<OrgTaskResponse>>> myWork() {
         var items = portfolioWorkService.listMyWorkAcrossOrg(
             tenantContext.getOrganizationId(),
             tenantContext.getUserId()
         );
         return ResponseEntity.ok(
-            ApiResponse.success(items.stream().map(OrgWorkItemResponse::from).toList())
+            ApiResponse.success(items.stream().map(OrgTaskResponse::from).toList())
         );
     }
 

@@ -7,19 +7,19 @@ import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { feedback } from "@/lib/tools/feedback";
 import {
-  useEventWorkItems,
-  useUpdateWorkItem,
+  useEventTasks,
+  useUpdateTask,
 } from "../../hooks/use-collaboration";
-import type { WorkItemDto } from "../../types/collaboration";
+import type { TaskDto } from "../../types/collaboration";
 
 function LiveTaskRow({
   eventId,
   item,
 }: {
   readonly eventId: string;
-  readonly item: WorkItemDto;
+  readonly item: TaskDto;
 }) {
-  const updateWorkItem = useUpdateWorkItem(eventId);
+  const updateTask = useUpdateTask(eventId);
   const blocked = item.status === "BLOCKED";
   const adHoc = item.contextType === "AD_HOC";
 
@@ -42,11 +42,11 @@ function LiveTaskRow({
       </span>
       {adHoc ? (
         <Button
-          disabled={updateWorkItem.isPending}
+          disabled={updateTask.isPending}
           onClick={() =>
-            updateWorkItem.mutate(
+            updateTask.mutate(
               {
-                workItemId: item.id,
+                taskId: item.id,
                 expectedVersion: item.version,
                 status: "DONE",
               },
@@ -70,7 +70,7 @@ function LiveTaskRow({
 }
 
 /**
- * Live delivery work during the event: open Culmination-stage work items
+ * Live delivery work during the event: open Culmination-stage tasks
  * with in-place completion. Refetches on an interval — first step toward
  * the real-time command centre.
  */
@@ -79,8 +79,8 @@ export function LiveTasksPanel({
 }: {
   readonly eventId: string | undefined;
 }) {
-  const workItems = useEventWorkItems(eventId, "CULMINATION");
-  const open = (workItems.data ?? []).filter((item) => item.status !== "DONE");
+  const tasks = useEventTasks(eventId, "CULMINATION");
+  const open = (tasks.data ?? []).filter((item) => item.status !== "DONE");
 
   return (
     <section className="mb-8 overflow-hidden rounded-xl border border-border bg-surface">

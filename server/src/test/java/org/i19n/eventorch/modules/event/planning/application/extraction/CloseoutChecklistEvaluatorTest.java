@@ -2,12 +2,13 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.CloseoutChecklistEvaluator.ChecklistItem;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CloseoutChecklistEvaluator.ChecklistReport;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -23,9 +24,9 @@ class CloseoutChecklistEvaluatorTest {
     @Test
     void aFullyClosedEventPassesEveryCheck() {
         Event event = eventWithDeliveryStagesComplete();
-        ServiceTask done = new ServiceTask();
-        done.setStatus("COMPLETED");
-        WorkItem closed = new WorkItem();
+        PackageDeliverable done = new PackageDeliverable();
+        done.setStatus(PackageDeliverableStatus.ACCEPTED);
+        Task closed = new Task();
         closed.setStatus("DONE");
         Approval decided = new Approval();
         decided.setStatus(ApprovalStatus.APPROVED);
@@ -41,9 +42,9 @@ class CloseoutChecklistEvaluatorTest {
     @Test
     void openWorkOutstandingInvoicesAndOvercommitmentFailTheirChecks() {
         Event event = eventWithDeliveryStagesComplete();
-        ServiceTask open = new ServiceTask();
-        open.setStatus("PENDING");
-        WorkItem blocked = new WorkItem();
+        PackageDeliverable open = new PackageDeliverable();
+        open.setStatus(PackageDeliverableStatus.DEFINED);
+        Task blocked = new Task();
         blocked.setStatus("BLOCKED");
         Approval pending = new Approval();
         pending.setStatus(ApprovalStatus.SENT);
@@ -53,8 +54,8 @@ class CloseoutChecklistEvaluatorTest {
             new BigDecimal("12000"), new BigDecimal("3000"), "EUR");
 
         assertThat(byId(report, "STAGES_CLOSED").complete()).isTrue();
-        assertThat(byId(report, "SERVICE_TASKS_COMPLETE").complete()).isFalse();
-        assertThat(byId(report, "WORK_ITEMS_COMPLETE").complete()).isFalse();
+        assertThat(byId(report, "PACKAGE_OUTPUTS_COMPLETE").complete()).isFalse();
+        assertThat(byId(report, "TASKS_COMPLETE").complete()).isFalse();
         assertThat(byId(report, "APPROVALS_DECIDED").complete()).isFalse();
         assertThat(byId(report, "INVOICES_SETTLED").complete()).isFalse();
         assertThat(byId(report, "INVOICES_SETTLED").detail()).contains("12000");

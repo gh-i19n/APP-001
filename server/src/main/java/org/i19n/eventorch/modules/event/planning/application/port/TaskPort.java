@@ -1,28 +1,28 @@
 package org.i19n.eventorch.modules.event.planning.application.port;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Application boundary for reading and persisting lifecycle-wide work items. */
-public interface WorkItemPort {
-    Optional<WorkItem> findByIdAndOrganizationId(UUID id, UUID organizationId);
+/** Application boundary for reading and persisting lifecycle-wide coordination tasks. */
+public interface TaskPort {
+    Optional<Task> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
-    Optional<WorkItem> findByOrganizationIdAndContextTypeAndContextId(
+    Optional<Task> findByOrganizationIdAndContextTypeAndContextId(
         UUID organizationId,
         String contextType,
         UUID contextId
     );
 
-    List<WorkItem> findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+    List<Task> findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
         UUID organizationId,
         UUID eventId,
         UUID assignedTo
     );
 
-    List<WorkItem> findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+    List<Task> findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
         UUID organizationId,
         UUID eventId,
         String contextType,
@@ -30,38 +30,38 @@ public interface WorkItemPort {
     );
 
     /** Org-wide, unscoped to one event — backs the portfolio-level "my work" view. */
-    List<WorkItem> findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+    List<Task> findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
         UUID organizationId,
         UUID assignedTo
     );
 
     /** Org-wide counterpart to findByOrganizationIdAndEventIdAndContextTypeAndReportedBy. */
-    List<WorkItem> findByOrganizationIdAndContextTypeAndReportedBy(
+    List<Task> findByOrganizationIdAndContextTypeAndReportedBy(
         UUID organizationId,
         String contextType,
         UUID reportedBy
     );
 
-    List<WorkItem> findByOrganizationIdAndEventIdAndContextType(
+    List<Task> findByOrganizationIdAndEventIdAndContextType(
         UUID organizationId,
         UUID eventId,
         String contextType
     );
 
     /** Finds all work projected beneath one parent, including completed history. */
-    List<WorkItem> findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
+    List<Task> findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
         UUID organizationId,
         UUID eventId,
         String parentContextType,
         UUID parentContextId
     );
 
-    List<WorkItem> findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
+    List<Task> findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
         UUID organizationId,
         UUID eventId
     );
 
-    List<WorkItem> findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
+    List<Task> findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
         UUID organizationId,
         UUID eventId,
         String stage
@@ -74,8 +74,8 @@ public interface WorkItemPort {
         String contextType
     );
 
-    /** Deletes one responsibility or ad-hoc work item through the port boundary. */
-    void deleteWorkItem(WorkItem workItem);
+    /** Deletes one coordination or ad-hoc task through the port boundary. */
+    void deleteTask(Task task);
 
-    WorkItem saveWorkItem(WorkItem workItem);
+    Task saveTask(Task task);
 }

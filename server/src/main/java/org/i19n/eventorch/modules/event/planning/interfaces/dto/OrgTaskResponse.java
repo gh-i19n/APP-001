@@ -7,12 +7,12 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Same shape as {@link WorkItemResponse}, plus the owning event's
+ * Same shape as {@link TaskResponse}, plus the owning event's
  * name/slug/status — kept as a separate record rather than widening
- * WorkItemResponse, since every per-event endpoint using that DTO has no
+ * TaskResponse, since every per-event endpoint using that DTO has no
  * reason to carry event identity on each row.
  */
-public record OrgWorkItemResponse(
+public record OrgTaskResponse(
     UUID id,
     UUID eventId,
     String eventName,
@@ -37,9 +37,9 @@ public record OrgWorkItemResponse(
     Instant updatedAt,
     long version
 ) {
-    public static OrgWorkItemResponse from(PortfolioWorkService.MyWorkItem enriched) {
-        var item = enriched.workItem();
-        return new OrgWorkItemResponse(
+    public static OrgTaskResponse from(PortfolioWorkService.MyTask enriched) {
+        var item = enriched.task();
+        return new OrgTaskResponse(
             item.getId(),
             item.getEventId(),
             enriched.eventName(),

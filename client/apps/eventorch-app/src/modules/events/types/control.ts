@@ -3,8 +3,6 @@ export type ControlExceptionSeverity = "CRITICAL" | "WARNING";
 export type ControlExceptionType =
   | "OVERDUE_TASK"
   | "BLOCKED_TASK"
-  | "OVERDUE_WORK_ITEM"
-  | "BLOCKED_WORK_ITEM"
   | "SERVICE_AT_RISK"
   | "APPROVAL_OVERDUE"
   | "APPROVAL_EXPIRED"

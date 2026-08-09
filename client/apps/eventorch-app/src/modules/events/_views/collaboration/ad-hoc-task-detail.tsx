@@ -4,8 +4,8 @@ import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { feedback } from "@/lib/tools/feedback";
-import { useUpdateWorkItem } from "../../hooks/use-collaboration";
-import type { WorkItemDto } from "../../types/collaboration";
+import { useUpdateTask } from "../../hooks/use-collaboration";
+import type { TaskDto } from "../../types/collaboration";
 
 function stageLabel(stage: string | null): string {
   if (!stage) return "Unstaged";
@@ -13,30 +13,30 @@ function stageLabel(stage: string | null): string {
 }
 
 /**
- * Detail panel for planner-authored (ad-hoc) work items. Completion carries
+ * Detail panel for planner-authored (ad-hoc) tasks. Completion carries
  * the item's version so a concurrent edit surfaces as a conflict instead of
  * a silent overwrite.
  */
-export function AdHocWorkItemDetail({
+export function AdHocTaskDetail({
   eventId,
   item,
 }: {
   readonly eventId: string;
-  readonly item: WorkItemDto;
+  readonly item: TaskDto;
 }) {
-  const updateWorkItem = useUpdateWorkItem(eventId);
+  const updateTask = useUpdateTask(eventId);
   const done = item.status === "DONE";
 
   function setStatus(status: string) {
-    updateWorkItem.mutate(
-      { workItemId: item.id, expectedVersion: item.version, status },
+    updateTask.mutate(
+      { taskId: item.id, expectedVersion: item.version, status },
       {
         onSuccess: () =>
           feedback.success(
-            status === "DONE" ? "Work item completed" : "Work item reopened",
+            status === "DONE" ? "Task completed" : "Task reopened",
           ),
         onError: (mutationError) =>
-          feedback.error(mutationError, "Unable to update the work item."),
+          feedback.error(mutationError, "Unable to update the task."),
       },
     );
   }
@@ -46,7 +46,7 @@ export function AdHocWorkItemDetail({
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="m-0 text-xs font-semibold text-foreground-muted">
-            Work item · {stageLabel(item.stage)}
+            Task · {stageLabel(item.stage)}
           </p>
           <h2 className="mt-1 text-lg font-semibold text-foreground">
             {item.title}
@@ -77,7 +77,7 @@ export function AdHocWorkItemDetail({
       <div className="flex gap-2">
         {done ? (
           <Button
-            disabled={updateWorkItem.isPending}
+            disabled={updateTask.isPending}
             onClick={() => setStatus("OPEN")}
             size="sm"
             type="button"
@@ -87,14 +87,14 @@ export function AdHocWorkItemDetail({
           </Button>
         ) : (
           <Button
-            disabled={updateWorkItem.isPending}
+            disabled={updateTask.isPending}
             onClick={() => setStatus("DONE")}
             size="sm"
             type="button"
             variant="primary"
           >
             <Icon className="mr-1.5" name="Check" size={13} />
-            {updateWorkItem.isPending ? "Saving…" : "Mark complete"}
+            {updateTask.isPending ? "Saving…" : "Mark complete"}
           </Button>
         )}
       </div>

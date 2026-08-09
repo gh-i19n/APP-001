@@ -4,12 +4,11 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.ControlE
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator.ControlExceptionReport;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator.FinancialTotals;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator.Severity;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -26,56 +25,46 @@ class ControlExceptionEvaluatorTest {
 
     @Test
     void flagsOverdueAndBlockedTasksButNotCompletedOnes() {
-        UUID serviceId = UUID.randomUUID();
-        ServiceRequirement service = new ServiceRequirement();
-        service.setId(serviceId);
-        service.setServiceName("Breakout Rooms");
+        UUID packageId = UUID.randomUUID();
+        DeliveryPackage deliveryPackage = packageItem(packageId, "Breakout Rooms");
 
-        ServiceTask overdue = task(serviceId, "Order signage", "HIGH",
-            today.minusDays(3), null);
-        ServiceTask blocked = task(serviceId, "Book crew", "MEDIUM",
-            null, "Waiting on venue access list");
-        ServiceTask done = task(serviceId, "Send invites", "HIGH",
-            today.minusDays(10), null);
-        done.setStatus("COMPLETED");
-        ServiceTask future = task(serviceId, "Final checks", "LOW",
-            today.plusDays(5), null);
+        Task overdue = packageTask(packageId, "Order signage", "HIGH", "OPEN", today.minusDays(3));
+        Task blocked = packageTask(packageId, "Book crew", "MEDIUM", "BLOCKED", null);
+        Task done = packageTask(packageId, "Send invites", "HIGH", "DONE", today.minusDays(10));
+        Task future = packageTask(packageId, "Final checks", "LOW", "OPEN", today.plusDays(5));
 
         ControlExceptionReport report = evaluator.evaluate(
-            today, List.of(service), List.of(overdue, blocked, done, future),
+            today, List.of(deliveryPackage), List.of(), List.of(overdue, blocked, done, future),
             List.of(), List.of(), noFinancials());
 
         assertThat(report.exceptions()).extracting(ControlException::type)
             .containsExactlyInAnyOrder("OVERDUE_TASK", "BLOCKED_TASK");
         assertThat(report.criticalCount()).isEqualTo(2);
-        assertThat(report.exceptions())
-            .allSatisfy(e -> assertThat(e.detail()).contains("Breakout Rooms"));
+        assertThat(report.exceptions()).allSatisfy(e -> assertThat(e.detail()).contains("Breakout Rooms"));
     }
 
     @Test
-    void lowPriorityOverdueIsAWarningAndBlockedWorkItemsAreCritical() {
-        WorkItem overdueLow = workItem("Collect badges", "LOW", "OPEN",
+    void lowPriorityOverdueIsAWarningAndBlockedTasksAreCritical() {
+        Task overdueLow = task("Collect badges", "LOW", "OPEN",
             today.minusDays(1));
-        WorkItem blocked = workItem("Confirm caterer", "HIGH", "BLOCKED", null);
-        WorkItem done = workItem("Old chore", "HIGH", "DONE", today.minusDays(9));
+        Task blocked = task("Confirm caterer", "HIGH", "BLOCKED", null);
+        Task done = task("Old chore", "HIGH", "DONE", today.minusDays(9));
 
         ControlExceptionReport report = evaluator.evaluate(
-            today, List.of(), List.of(), List.of(overdueLow, blocked, done),
+            today, List.of(), List.of(), List.of(), List.of(overdueLow, blocked, done),
             List.of(), noFinancials());
 
         assertThat(report.exceptions()).hasSize(2);
-        assertThat(byType(report, "OVERDUE_WORK_ITEM").severity())
+        assertThat(byType(report, "OVERDUE_TASK").severity())
             .isEqualTo(Severity.WARNING);
-        assertThat(byType(report, "BLOCKED_WORK_ITEM").severity())
+        assertThat(byType(report, "BLOCKED_TASK").severity())
             .isEqualTo(Severity.CRITICAL);
     }
 
     @Test
     void flagsAtRiskServicesAndStalledApprovals() {
-        ServiceRequirement atRisk = new ServiceRequirement();
-        atRisk.setId(UUID.randomUUID());
-        atRisk.setServiceName("Event Technology");
-        atRisk.setLifecycleStatus(ServiceRequirementLifecycle.AT_RISK);
+        DeliveryPackage blockedPackage = packageItem(UUID.randomUUID(), "Event Technology");
+        blockedPackage.setHealth(PackageHealth.BLOCKED);
 
         Approval overdueApproval = new Approval();
         overdueApproval.setStatus(ApprovalStatus.SENT);
@@ -87,27 +76,27 @@ class ControlExceptionEvaluatorTest {
         pendingOnTime.setDueDate(today.plusDays(3));
 
         ControlExceptionReport report = evaluator.evaluate(
-            today, List.of(atRisk), List.of(), List.of(),
+            today, List.of(blockedPackage), List.of(), List.of(), List.of(),
             List.of(overdueApproval, pendingOnTime), noFinancials());
 
         assertThat(report.exceptions()).extracting(ControlException::type)
-            .containsExactlyInAnyOrder("SERVICE_AT_RISK", "APPROVAL_OVERDUE");
-        assertThat(byType(report, "SERVICE_AT_RISK").severity())
+            .containsExactlyInAnyOrder("PACKAGE_BLOCKED", "APPROVAL_OVERDUE");
+        assertThat(byType(report, "PACKAGE_BLOCKED").severity())
             .isEqualTo(Severity.CRITICAL);
     }
 
     @Test
     void budgetVarianceSeverityScalesWithTheOvercommitmentShare() {
         ControlExceptionReport small = evaluator.evaluate(
-            today, List.of(), List.of(), List.of(), List.of(),
+            today, List.of(), List.of(), List.of(), List.of(), List.of(),
             new FinancialTotals(new BigDecimal("100000"), new BigDecimal("101000"),
                 new BigDecimal("1000"), "EUR"));
         ControlExceptionReport large = evaluator.evaluate(
-            today, List.of(), List.of(), List.of(), List.of(),
+            today, List.of(), List.of(), List.of(), List.of(), List.of(),
             new FinancialTotals(new BigDecimal("100000"), new BigDecimal("110000"),
                 new BigDecimal("10000"), "EUR"));
         ControlExceptionReport none = evaluator.evaluate(
-            today, List.of(), List.of(), List.of(), List.of(),
+            today, List.of(), List.of(), List.of(), List.of(), List.of(),
             new FinancialTotals(new BigDecimal("100000"), new BigDecimal("90000"),
                 new BigDecimal("-10000"), "EUR"));
 
@@ -120,11 +109,11 @@ class ControlExceptionEvaluatorTest {
 
     @Test
     void criticalExceptionsSortAheadOfWarnings() {
-        WorkItem warning = workItem("Minor chore", "LOW", "OPEN", today.minusDays(1));
-        WorkItem critical = workItem("Blocked setup", "HIGH", "BLOCKED", null);
+        Task warning = task("Minor chore", "LOW", "OPEN", today.minusDays(1));
+        Task critical = task("Blocked setup", "HIGH", "BLOCKED", null);
 
         ControlExceptionReport report = evaluator.evaluate(
-            today, List.of(), List.of(), List.of(warning, critical),
+            today, List.of(), List.of(), List.of(), List.of(warning, critical),
             List.of(), noFinancials());
 
         assertThat(report.exceptions().get(0).severity()).isEqualTo(Severity.CRITICAL);
@@ -132,21 +121,23 @@ class ControlExceptionEvaluatorTest {
         assertThat(report.warningCount()).isEqualTo(1);
     }
 
-    private ServiceTask task(UUID serviceId, String title, String priority,
-        LocalDate dueDate, String blockedReason) {
-        ServiceTask task = new ServiceTask();
-        task.setId(UUID.randomUUID());
-        task.setServiceRequirementId(serviceId);
-        task.setTitle(title);
-        task.setPriority(priority);
-        task.setDueDate(dueDate);
-        task.setBlockedReason(blockedReason);
-        return task;
+    private DeliveryPackage packageItem(UUID id, String name) {
+        DeliveryPackage item = new DeliveryPackage();
+        item.setId(id);
+        item.setName(name);
+        return item;
     }
 
-    private WorkItem workItem(String title, String priority, String status,
+    private Task packageTask(UUID packageId, String title, String priority,
+        String status, LocalDate dueDate) {
+        Task item = task(title, priority, status, dueDate);
+        item.setParentContextId(packageId);
+        return item;
+    }
+
+    private Task task(String title, String priority, String status,
         LocalDate dueDate) {
-        WorkItem item = new WorkItem();
+        Task item = new Task();
         item.setId(UUID.randomUUID());
         item.setTitle(title);
         item.setPriority(priority);

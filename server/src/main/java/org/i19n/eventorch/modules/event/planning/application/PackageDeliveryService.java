@@ -5,7 +5,7 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Event
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
@@ -468,11 +468,11 @@ public class PackageDeliveryService {
     }
 
     /**
-     * Creates a real WorkItem beneath the package. Unlike the abandoned sibling
+     * Creates a real Task beneath the package. Unlike the abandoned sibling
      * rule, this lets internal planning work support an external engagement.
      */
     @Transactional
-    public WorkItem createTask(
+    public Task createTask(
         String eventIdOrSlug,
         UUID packageId,
         CreatePackageTaskCommand command
@@ -488,8 +488,8 @@ public class PackageDeliveryService {
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Task assignee must belong to the event planning team."));
         UUID taskContextId = UUID.randomUUID();
-        WorkItem saved = collaborationService.synchronizeWorkItem(
-            new EventCollaborationService.WorkItemProjection(
+        Task saved = collaborationService.synchronizeTask(
+            new EventCollaborationService.TaskProjection(
                 event.getOrganizationId(),
                 event.getId(),
                 PACKAGE_TASK,

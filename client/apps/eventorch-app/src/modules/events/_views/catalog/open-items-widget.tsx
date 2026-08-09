@@ -12,7 +12,7 @@ import {
 } from '../../hooks/use-collaboration'
 import type {
   OrgPlanningIssueDto,
-  OrgWorkItemDto,
+  OrgTaskDto,
 } from '../../types/collaboration'
 
 interface OpenItemRow {
@@ -29,8 +29,8 @@ function eventDisplayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
 }
 
-/** Returns whether an unfinished work item has passed its due date. */
-function isWorkItemOverdue(item: OrgWorkItemDto): boolean {
+/** Returns whether an unfinished task has passed its due date. */
+function isTaskOverdue(item: OrgTaskDto): boolean {
   if (!item.dueDate || item.status === 'DONE') return false
   return new Date(item.dueDate) < new Date(new Date().toDateString())
 }
@@ -48,14 +48,14 @@ function isIssueOverdue(issue: OrgPlanningIssueDto): boolean {
 }
 
 /** Adapts cross-event work into the shared compact row model. */
-function workItemToRow(item: OrgWorkItemDto): OpenItemRow {
+function taskToRow(item: OrgTaskDto): OpenItemRow {
   return {
     key: `work-${item.id}`,
     title: item.title,
     eventName: eventDisplayName(item.eventName),
     href: `/events/${item.eventSlug ?? item.eventId}/my-work`,
     dueDate: item.dueDate,
-    overdue: isWorkItemOverdue(item),
+    overdue: isTaskOverdue(item),
   }
 }
 
@@ -147,7 +147,7 @@ export function OpenItemsWidget() {
   }
 
   const rows = [
-    ...(myWork.data ?? []).map(workItemToRow),
+    ...(myWork.data ?? []).map(taskToRow),
     ...(myIssues.data ?? []).map(issueToRow),
   ]
 

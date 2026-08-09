@@ -57,38 +57,35 @@ public class EventController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<PaginatedResponse<EventListResponse>>> list(
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "20") int size,
-        @RequestParam(defaultValue = "createdAt,desc") String sort,
-        @RequestParam(required = false) EventStatus status,
-        @RequestParam(required = false) String search
-                                                                                 ) {
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort,
+            @RequestParam(required = false) EventStatus status,
+            @RequestParam(required = false) String search) {
         PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search);
         return ResponseEntity.ok(ApiResponse.success(toEventListResponse(result)));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<EventResponse>> create(
-        @Valid @RequestBody CreateEventRequest request
-                                                            ) {
+            @Valid @RequestBody CreateEventRequest request) {
         Event event = eventService.createEvent(new CreateEventCommand(
-            request.name(),
-            request.description(),
-            request.eventType(),
-            request.venueName(),
-            request.venueAddress(),
-            request.timezone(),
-            request.startDate(),
-            request.endDate(),
-            request.attendeeCount(),
-            request.planningBudget(),
-            request.corporateClient(),
-            request.leadPlannerName(),
-            request.leadPlannerId(),
-            request.planningDeadline(),
-            request.planningCurrency(),
-            Boolean.TRUE.equals(request.createdFromBrief())
-        ));
+                request.name(),
+                request.description(),
+                request.eventType(),
+                request.venueName(),
+                request.venueAddress(),
+                request.timezone(),
+                request.startDate(),
+                request.endDate(),
+                request.attendeeCount(),
+                request.planningBudget(),
+                request.corporateClient(),
+                request.leadPlannerName(),
+                request.leadPlannerId(),
+                request.planningDeadline(),
+                request.planningCurrency(),
+                Boolean.TRUE.equals(request.createdFromBrief())));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(EventResponse.from(event)));
     }
 
@@ -99,35 +96,33 @@ public class EventController {
         UUID userId = tenantContext.getUserId();
         var role = eventPermissions.roleOf(event.getId(), userId);
         List<String> permissions = eventPermissions.permissionsOf(event.getId(), userId).stream()
-            .map(Enum::name).toList();
+                .map(Enum::name).toList();
         return ResponseEntity.ok(ApiResponse.success(
-            EventResponse.from(event, role != null ? role.name() : null, permissions)));
+                EventResponse.from(event, role != null ? role.name() : null, permissions)));
     }
 
     @PutMapping("/{eventId}")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<EventResponse>> update(
-        @PathVariable String eventId,
-        @Valid @RequestBody UpdateEventRequest request
-                                                            ) {
+            @PathVariable String eventId,
+            @Valid @RequestBody UpdateEventRequest request) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         Event event = eventService.updateEvent(resolvedId, new UpdateEventCommand(
-            request.name(),
-            request.description(),
-            request.eventType(),
-            request.venueName(),
-            request.venueAddress(),
-            request.timezone(),
-            request.startDate(),
-            request.endDate(),
-            request.attendeeCount(),
-            request.planningBudget(),
-            request.corporateClient(),
-            request.leadPlannerName(),
-            request.leadPlannerId(),
-            request.planningDeadline(),
-            request.planningCurrency()
-        ));
+                request.name(),
+                request.description(),
+                request.eventType(),
+                request.venueName(),
+                request.venueAddress(),
+                request.timezone(),
+                request.startDate(),
+                request.endDate(),
+                request.attendeeCount(),
+                request.planningBudget(),
+                request.corporateClient(),
+                request.leadPlannerName(),
+                request.leadPlannerId(),
+                request.planningDeadline(),
+                request.planningCurrency()));
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 
@@ -142,9 +137,8 @@ public class EventController {
     @PatchMapping("/{eventId}/status")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<EventResponse>> changeStatus(
-        @PathVariable String eventId,
-        @Valid @RequestBody ChangeEventStatusRequest request
-                                                                  ) {
+            @PathVariable String eventId,
+            @Valid @RequestBody ChangeEventStatusRequest request) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         Event event = eventService.changeStatusOfAnEvent(resolvedId, request.newStatus());
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
@@ -153,9 +147,8 @@ public class EventController {
     @PatchMapping("/{eventId}/phases/{phase}/activate")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> activatePhase(
-        @PathVariable String eventId,
-        @PathVariable EventPhase phase
-                                                                   ) {
+            @PathVariable String eventId,
+            @PathVariable EventPhase phase) {
         Event event = eventService.activatePhase(eventId, phase);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
@@ -163,9 +156,8 @@ public class EventController {
     @PatchMapping("/{eventId}/phases/{phase}/complete")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> completePhase(
-        @PathVariable String eventId,
-        @PathVariable EventPhase phase
-                                                                   ) {
+            @PathVariable String eventId,
+            @PathVariable EventPhase phase) {
         Event event = eventService.completePhase(eventId, phase);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
@@ -173,9 +165,8 @@ public class EventController {
     @PatchMapping("/{eventId}/stages/{stage}/start")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> startStage(
-        @PathVariable String eventId,
-        @PathVariable EventStage stage
-                                                                ) {
+            @PathVariable String eventId,
+            @PathVariable EventStage stage) {
         Event event = eventService.startStage(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
@@ -183,9 +174,8 @@ public class EventController {
     @PatchMapping("/{eventId}/stages/{stage}/ready")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> markStageReady(
-        @PathVariable String eventId,
-        @PathVariable EventStage stage
-                                                                    ) {
+            @PathVariable String eventId,
+            @PathVariable EventStage stage) {
         Event event = markStageReadyService.markStageReady(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
@@ -193,9 +183,8 @@ public class EventController {
     @PatchMapping("/{eventId}/stages/{stage}/complete")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_LIFECYCLE')")
     public ResponseEntity<ApiResponse<EventResponse>> completeStage(
-        @PathVariable String eventId,
-        @PathVariable EventStage stage
-                                                                   ) {
+            @PathVariable String eventId,
+            @PathVariable EventStage stage) {
         Event event = completeStageService.completeStage(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
@@ -203,9 +192,8 @@ public class EventController {
     @GetMapping("/{eventId}/stages/{stage}/readiness")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<StageReadinessResponse>> stageReadiness(
-        @PathVariable String eventId,
-        @PathVariable EventStage stage
-                                                                             ) {
+            @PathVariable String eventId,
+            @PathVariable EventStage stage) {
         StageReadinessResponse readiness = stageReadinessService.evaluate(eventId, stage);
         return ResponseEntity.ok(ApiResponse.success(readiness));
     }
@@ -213,8 +201,7 @@ public class EventController {
     @GetMapping("/{eventId}/concept/reopen-impact")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<EventImpactService.ConceptReopenImpact>> reopenImpact(
-        @PathVariable String eventId
-    ) {
+            @PathVariable String eventId) {
         UUID resolvedId = eventIdResolver.resolve(eventId);
         return ResponseEntity.ok(ApiResponse.success(eventImpactService.reopenImpactSummary(resolvedId)));
     }
@@ -222,24 +209,23 @@ public class EventController {
     @PostMapping("/{eventId}/concept/reopen")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<EventResponse>> reopenConcept(
-        @PathVariable String eventId,
-        @RequestBody ReopenConceptRequest request
-    ) {
+            @PathVariable String eventId,
+            @RequestBody ReopenConceptRequest request) {
         Event event = conceptAmendmentService.reopenForAmendment(eventId, request.reason());
         return ResponseEntity.ok(ApiResponse.success(EventResponse.from(event)));
     }
 
-    public record ReopenConceptRequest(String reason) {}
+    public record ReopenConceptRequest(String reason) {
+    }
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
         return new PaginatedResponse<>(
-            result.content().stream().map(EventListResponse::from).toList(),
-            result.page(),
-            result.size(),
-            result.totalElements(),
-            result.totalPages(),
-            result.first(),
-            result.last()
-        );
+                result.content().stream().map(EventListResponse::from).toList(),
+                result.page(),
+                result.size(),
+                result.totalElements(),
+                result.totalPages(),
+                result.first(),
+                result.last());
     }
 }

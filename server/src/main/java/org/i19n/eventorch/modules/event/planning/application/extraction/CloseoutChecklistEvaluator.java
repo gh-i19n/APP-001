@@ -1,11 +1,12 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -36,8 +37,8 @@ public class CloseoutChecklistEvaluator {
 
     public ChecklistReport evaluate(
         Event event,
-        List<ServiceTask> tasks,
-        List<WorkItem> workItems,
+        List<PackageDeliverable> deliverables,
+        List<Task> tasks,
         List<Approval> approvals,
         BigDecimal outstandingTotal,
         BigDecimal variance,
@@ -48,10 +49,11 @@ public class CloseoutChecklistEvaluator {
         boolean stagesClosed =
             event.getStageStatus(EventStage.CONTROL) == StageStatus.COMPLETE
                 && event.getStageStatus(EventStage.CULMINATION) == StageStatus.COMPLETE;
-        long openTasks = safe(tasks).stream()
-            .filter(task -> !"COMPLETED".equalsIgnoreCase(task.getStatus()))
+        long openDeliverables = safe(deliverables).stream()
+            .filter(deliverable -> deliverable.getStatus() != PackageDeliverableStatus.ACCEPTED
+                && deliverable.getStatus() != PackageDeliverableStatus.WAIVED)
             .count();
-        long openWork = safe(workItems).stream()
+        long openWork = safe(tasks).stream()
             .filter(item -> !"DONE".equalsIgnoreCase(item.getStatus()))
             .count();
         long pendingApprovals = safe(approvals).stream()
@@ -73,21 +75,21 @@ public class CloseoutChecklistEvaluator {
                 base + "/overview"
             ),
             new ChecklistItem(
-                "SERVICE_TASKS_COMPLETE",
-                "Service tasks completed",
-                openTasks == 0,
-                openTasks == 0
-                    ? "Every service task is completed."
-                    : openTasks + " task(s) still open across services.",
+                "PACKAGE_OUTPUTS_COMPLETE",
+                "Package outputs accepted",
+                openDeliverables == 0,
+                openDeliverables == 0
+                    ? "Every package output is accepted or waived."
+                    : openDeliverables + " package output(s) still need acceptance.",
                 base + "/coordination/services"
             ),
             new ChecklistItem(
-                "WORK_ITEMS_COMPLETE",
-                "Work items closed",
+                "TASKS_COMPLETE",
+                "Tasks closed",
                 openWork == 0,
                 openWork == 0
-                    ? "No open work items remain."
-                    : openWork + " work item(s) still open.",
+                    ? "No open tasks remain."
+                    : openWork + " task(s) still open.",
                 base + "/my-work"
             ),
             new ChecklistItem(

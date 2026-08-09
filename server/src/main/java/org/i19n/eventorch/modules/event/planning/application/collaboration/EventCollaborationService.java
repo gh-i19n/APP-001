@@ -5,12 +5,12 @@ import org.i19n.eventorch.modules.event.planning.application.port.ActivityEntryP
 import org.i19n.eventorch.modules.event.planning.application.port.ConversationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.UserNotificationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkCommentPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.ActivityEntry;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.UserNotification;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkComment;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -42,15 +42,15 @@ public class EventCollaborationService {
     /** Planner-created work with no owning source record; spans all stages. */
     public static final String AD_HOC = "AD_HOC";
 
-    private static final Set<String> WORK_ITEM_STATUSES =
+    private static final Set<String> TASK_STATUSES =
         Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED");
-    private static final Set<String> WORK_ITEM_PRIORITIES =
+    private static final Set<String> TASK_PRIORITIES =
         Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
-    private static final Set<String> WORK_ITEM_STAGES =
+    private static final Set<String> TASK_STAGES =
         Set.of("CONCEPT", "COORDINATION", "CONTROL", "CULMINATION", "CLOSEOUT");
 
     private final ConversationPort conversationPort;
-    private final WorkItemPort workItemPort;
+    private final TaskPort taskPort;
     private final WorkCommentPort commentPort;
     private final ActivityEntryPort activityPort;
     private final UserNotificationPort notificationPort;
@@ -61,14 +61,14 @@ public class EventCollaborationService {
      * otherwise an item created unassigned would be visible to no one.
      */
     @Transactional(readOnly = true)
-    public List<WorkItem> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
+    public List<Task> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
         return mergeAssignedAndReported(
-            workItemPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+            taskPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
                 eventId,
                 userId
             ),
-            workItemPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+            taskPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
                 organizationId,
                 eventId,
                 AD_HOC,
@@ -83,13 +83,13 @@ public class EventCollaborationService {
      * "your open items" view across every event in the organization.
      */
     @Transactional(readOnly = true)
-    public List<WorkItem> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+    public List<Task> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
         return mergeAssignedAndReported(
-            workItemPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
+            taskPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
                 userId
             ),
-            workItemPort.findByOrganizationIdAndContextTypeAndReportedBy(
+            taskPort.findByOrganizationIdAndContextTypeAndReportedBy(
                 organizationId,
                 AD_HOC,
                 userId
@@ -97,51 +97,51 @@ public class EventCollaborationService {
         ).stream().filter(item -> !"CANCELLED".equals(item.getStatus())).toList();
     }
 
-    /** Finds work items belonging directly to a package or other parent record. */
+    /** Finds tasks belonging directly to a package or other parent record. */
     @Transactional(readOnly = true)
-    public List<WorkItem> findWorkItemsByParent(
+    public List<Task> findTasksByParent(
         UUID organizationId,
         UUID eventId,
         String parentContextType,
         UUID parentContextId
     ) {
-        return workItemPort.findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
+        return taskPort.findByOrganizationIdAndEventIdAndParentContextTypeAndParentContextId(
             organizationId, eventId, parentContextType, parentContextId);
     }
 
     /** Saves a lifecycle update while keeping persistence behind the collaboration boundary. */
     @Transactional
-    public WorkItem saveWorkItem(WorkItem workItem) {
-        return workItemPort.saveWorkItem(workItem);
+    public Task saveTask(Task task) {
+        return taskPort.saveTask(task);
     }
 
-    private List<WorkItem> mergeAssignedAndReported(
-        List<WorkItem> assigned,
-        List<WorkItem> reported
+    private List<Task> mergeAssignedAndReported(
+        List<Task> assigned,
+        List<Task> reported
     ) {
-        var byId = new LinkedHashMap<UUID, WorkItem>();
+        var byId = new LinkedHashMap<UUID, Task>();
         assigned.forEach(item -> byId.put(item.getId(), item));
         reported.forEach(item -> byId.putIfAbsent(item.getId(), item));
         return byId.values().stream()
             .sorted(Comparator
-                .comparing(WorkItem::getDueDate,
+                .comparing(Task::getDueDate,
                     Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(WorkItem::getCreatedAt, Comparator.reverseOrder()))
+                .thenComparing(Task::getCreatedAt, Comparator.reverseOrder()))
             .toList();
     }
 
     /** Event-wide work list, optionally scoped to one lifecycle stage. */
     @Transactional(readOnly = true)
-    public List<WorkItem> listWorkItems(UUID organizationId, UUID eventId, String stage) {
+    public List<Task> listTasks(UUID organizationId, UUID eventId, String stage) {
         String normalizedStage = stage == null || stage.isBlank()
             ? null
-            : normalizeChoice(stage, WORK_ITEM_STAGES, null);
+            : normalizeChoice(stage, TASK_STAGES, null);
         if (normalizedStage == null) {
-            return workItemPort
+            return taskPort
                 .findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
                     organizationId, eventId);
         }
-        return workItemPort
+        return taskPort
             .findByOrganizationIdAndEventIdAndStageOrderByDueDateAscCreatedAtDesc(
                 organizationId, eventId, normalizedStage);
     }
@@ -201,7 +201,7 @@ public class EventCollaborationService {
             "Comment added",
             null
         );
-        notifyWorkItemParticipants(
+        notifyTaskParticipants(
             organizationId,
             eventId,
             contextType,
@@ -216,7 +216,7 @@ public class EventCollaborationService {
      * Comments notify the people attached to the work: the item's assignee
      * and its reporter, never the comment author.
      */
-    private void notifyWorkItemParticipants(
+    private void notifyTaskParticipants(
         UUID organizationId,
         UUID eventId,
         String contextType,
@@ -224,19 +224,19 @@ public class EventCollaborationService {
         UUID authorId,
         String body
     ) {
-        WorkItem workItem = workItemPort
+        Task task = taskPort
             .findByOrganizationIdAndContextTypeAndContextId(
                 organizationId,
                 contextType,
                 contextId
             )
             .orElse(null);
-        if (workItem == null) return;
+        if (task == null) return;
 
         String preview = body.length() > 200 ? body.substring(0, 200) + "…" : body;
         Set<UUID> recipients = new LinkedHashSet<>();
-        if (workItem.getAssignedTo() != null) recipients.add(workItem.getAssignedTo());
-        if (workItem.getReportedBy() != null) recipients.add(workItem.getReportedBy());
+        if (task.getAssignedTo() != null) recipients.add(task.getAssignedTo());
+        if (task.getReportedBy() != null) recipients.add(task.getReportedBy());
         recipients.remove(authorId);
         for (UUID recipientId : recipients) {
             createNotificationRaw(
@@ -244,7 +244,7 @@ public class EventCollaborationService {
                 eventId,
                 recipientId,
                 "COMMENT_ADDED",
-                "New comment on \"" + workItem.getTitle() + "\"",
+                "New comment on \"" + task.getTitle() + "\"",
                 preview,
                 contextType,
                 contextId
@@ -285,12 +285,12 @@ public class EventCollaborationService {
 
     /**
      * Creates planner-authored work with no owning source record — the
-     * lifecycle-spanning half of the unified WorkItem model (a closeout
+     * lifecycle-spanning half of the unified Task model (a closeout
      * action or a run-of-show duty is the same kind of record as a planning
      * task).
      */
     @Transactional
-    public WorkItem createWorkItem(
+    public Task createTask(
         Event event,
         UUID actorId,
         String title,
@@ -301,10 +301,10 @@ public class EventCollaborationService {
         String priority
     ) {
         if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("A work item title is required.");
+            throw new IllegalArgumentException("A task title is required.");
         }
-        String normalizedStage = normalizeChoice(stage, WORK_ITEM_STAGES, "COORDINATION");
-        String normalizedPriority = normalizeChoice(priority, WORK_ITEM_PRIORITIES, "MEDIUM");
+        String normalizedStage = normalizeChoice(stage, TASK_STAGES, "COORDINATION");
+        String normalizedPriority = normalizeChoice(priority, TASK_PRIORITIES, "MEDIUM");
 
         UUID contextId = UUID.randomUUID();
         Conversation conversation = ensureConversation(
@@ -314,40 +314,40 @@ public class EventCollaborationService {
             contextId
         );
 
-        WorkItem workItem = new WorkItem();
-        workItem.setOrganizationId(event.getOrganizationId());
-        workItem.setEventId(event.getId());
-        workItem.setConversationId(conversation.getId());
-        workItem.setContextType(AD_HOC);
-        workItem.setContextId(contextId);
-        workItem.setItemType("TASK");
-        workItem.setTitle(title.trim());
-        workItem.setDescription(description != null && !description.isBlank()
+        Task task = new Task();
+        task.setOrganizationId(event.getOrganizationId());
+        task.setEventId(event.getId());
+        task.setConversationId(conversation.getId());
+        task.setContextType(AD_HOC);
+        task.setContextId(contextId);
+        task.setItemType("TASK");
+        task.setTitle(title.trim());
+        task.setDescription(description != null && !description.isBlank()
             ? description.trim()
             : null);
-        workItem.setStage(normalizedStage);
-        workItem.setStatus("OPEN");
-        workItem.setPriority(normalizedPriority);
-        workItem.setAssignedTo(assignedTo);
-        workItem.setReportedBy(actorId);
-        workItem.setDueDate(dueDate);
-        WorkItem saved = workItemPort.saveWorkItem(workItem);
+        task.setStage(normalizedStage);
+        task.setStatus("OPEN");
+        task.setPriority(normalizedPriority);
+        task.setAssignedTo(assignedTo);
+        task.setReportedBy(actorId);
+        task.setDueDate(dueDate);
+        Task saved = taskPort.saveTask(task);
 
         recordActivity(
             event.getOrganizationId(),
             event.getId(),
-            "WORK_ITEM_CREATED",
+            "TASK_CREATED",
             AD_HOC,
             saved.getContextId(),
             actorId,
-            "Work item created: " + saved.getTitle(),
+            "Task created: " + saved.getTitle(),
             null
         );
         notifyUser(
             event,
             assignedTo,
             actorId,
-            "WORK_ITEM_ASSIGNED",
+            "TASK_ASSIGNED",
             "Work assigned to you",
             saved.getTitle(),
             AD_HOC,
@@ -362,11 +362,11 @@ public class EventCollaborationService {
      * there — the next sync would overwrite direct edits.
      */
     @Transactional
-    public WorkItem updateWorkItem(
+    public Task updateTask(
         UUID organizationId,
         Event event,
         UUID actorId,
-        UUID workItemId,
+        UUID taskId,
         Long expectedVersion,
         String title,
         String description,
@@ -378,62 +378,62 @@ public class EventCollaborationService {
         Boolean clearDueDate,
         String priority
     ) {
-        WorkItem workItem = workItemPort
-            .findByIdAndOrganizationId(workItemId, organizationId)
-            .orElseThrow(() -> new NoSuchElementException("Work item not found."));
-        if (!workItem.getEventId().equals(event.getId())) {
-            throw new IllegalArgumentException("Work item does not belong to this event.");
+        Task task = taskPort
+            .findByIdAndOrganizationId(taskId, organizationId)
+            .orElseThrow(() -> new NoSuchElementException("Task not found."));
+        if (!task.getEventId().equals(event.getId())) {
+            throw new IllegalArgumentException("Task does not belong to this event.");
         }
-        if (!AD_HOC.equals(workItem.getContextType())) {
+        if (!AD_HOC.equals(task.getContextType())) {
             throw new IllegalArgumentException(
-                "This work item is managed by its source record. Edit the clarification, service, or task it belongs to."
+                "This task is managed by its source record. Edit the clarification, service, or task it belongs to."
             );
         }
-        if (expectedVersion != null && workItem.getVersion() != expectedVersion) {
+        if (expectedVersion != null && task.getVersion() != expectedVersion) {
             throw new OptimisticLockingFailureException(
-                "This work item was just changed by someone else. Review the latest version and retry."
+                "This task was just changed by someone else. Review the latest version and retry."
             );
         }
 
-        UUID previousAssignee = workItem.getAssignedTo();
-        if (title != null && !title.isBlank()) workItem.setTitle(title.trim());
+        UUID previousAssignee = task.getAssignedTo();
+        if (title != null && !title.isBlank()) task.setTitle(title.trim());
         if (description != null) {
-            workItem.setDescription(description.isBlank() ? null : description.trim());
+            task.setDescription(description.isBlank() ? null : description.trim());
         }
         if (stage != null) {
-            workItem.setStage(normalizeChoice(stage, WORK_ITEM_STAGES, workItem.getStage()));
+            task.setStage(normalizeChoice(stage, TASK_STAGES, task.getStage()));
         }
         if (priority != null) {
-            workItem.setPriority(
-                normalizeChoice(priority, WORK_ITEM_PRIORITIES, workItem.getPriority()));
+            task.setPriority(
+                normalizeChoice(priority, TASK_PRIORITIES, task.getPriority()));
         }
         if (Boolean.TRUE.equals(clearAssignedTo)) {
-            workItem.setAssignedTo(null);
+            task.setAssignedTo(null);
         } else if (assignedTo != null) {
-            workItem.setAssignedTo(assignedTo);
+            task.setAssignedTo(assignedTo);
         }
         if (Boolean.TRUE.equals(clearDueDate)) {
-            workItem.setDueDate(null);
+            task.setDueDate(null);
         } else if (dueDate != null) {
-            workItem.setDueDate(dueDate);
+            task.setDueDate(dueDate);
         }
         if (status != null) {
             String normalizedStatus =
-                normalizeChoice(status, WORK_ITEM_STATUSES, workItem.getStatus());
-            workItem.setStatus(normalizedStatus);
-            workItem.setCompletedAt("DONE".equals(normalizedStatus) ? Instant.now() : null);
+                normalizeChoice(status, TASK_STATUSES, task.getStatus());
+            task.setStatus(normalizedStatus);
+            task.setCompletedAt("DONE".equals(normalizedStatus) ? Instant.now() : null);
         }
-        WorkItem saved = workItemPort.saveWorkItem(workItem);
+        Task saved = taskPort.saveTask(task);
 
         boolean completed = "DONE".equals(saved.getStatus());
         recordActivity(
             organizationId,
             event.getId(),
-            completed ? "WORK_ITEM_COMPLETED" : "WORK_ITEM_UPDATED",
+            completed ? "TASK_COMPLETED" : "TASK_UPDATED",
             AD_HOC,
             saved.getContextId(),
             actorId,
-            (completed ? "Work item completed: " : "Work item updated: ") + saved.getTitle(),
+            (completed ? "Task completed: " : "Task updated: ") + saved.getTitle(),
             null
         );
         if (saved.getAssignedTo() != null
@@ -442,7 +442,7 @@ public class EventCollaborationService {
                 event,
                 saved.getAssignedTo(),
                 actorId,
-                "WORK_ITEM_ASSIGNED",
+                "TASK_ASSIGNED",
                 "Work assigned to you",
                 saved.getTitle(),
                 AD_HOC,
@@ -454,8 +454,8 @@ public class EventCollaborationService {
                 event,
                 saved.getReportedBy(),
                 actorId,
-                "WORK_ITEM_COMPLETED",
-                "Work item completed",
+                "TASK_COMPLETED",
+                "Task completed",
                 saved.getTitle(),
                 AD_HOC,
                 saved.getContextId()
@@ -477,44 +477,44 @@ public class EventCollaborationService {
 
     /**
      * Creates or refreshes a collaboration projection by stable context
-     * identity, preserving one WorkItem model across lifecycle stages.
+     * identity, preserving one Task model across lifecycle stages.
      */
     @Transactional
-    public WorkItem synchronizeWorkItem(WorkItemProjection projection) {
+    public Task synchronizeTask(TaskProjection projection) {
         Conversation conversation = ensureConversation(
             projection.organizationId(),
             projection.eventId(),
             projection.contextType(),
             projection.contextId()
         );
-        WorkItem workItem = workItemPort
+        Task task = taskPort
             .findByOrganizationIdAndContextTypeAndContextId(
                 projection.organizationId(),
                 projection.contextType(),
                 projection.contextId()
             )
-            .orElseGet(WorkItem::new);
-        workItem.setOrganizationId(projection.organizationId());
-        workItem.setEventId(projection.eventId());
-        workItem.setConversationId(conversation.getId());
-        workItem.setContextType(projection.contextType());
-        workItem.setContextId(projection.contextId());
-        workItem.setParentContextType(projection.parentContextType());
-        workItem.setParentContextId(projection.parentContextId());
-        workItem.setParentContextKey(projection.parentContextKey());
-        workItem.setItemType(projection.itemType());
-        workItem.setSourceType(projection.sourceType());
-        workItem.setSuggestedOwnerRole(projection.suggestedOwnerRole());
-        workItem.setTitle(projection.title());
-        workItem.setDescription(projection.description());
-        workItem.setStage(projection.stage());
-        workItem.setStatus(projection.status());
-        workItem.setPriority(projection.priority());
-        workItem.setAssignedTo(projection.assignedTo());
-        workItem.setReportedBy(projection.reportedBy());
-        workItem.setDueDate(projection.dueDate());
-        workItem.setCompletedAt(projection.completedAt());
-        return workItemPort.saveWorkItem(workItem);
+            .orElseGet(Task::new);
+        task.setOrganizationId(projection.organizationId());
+        task.setEventId(projection.eventId());
+        task.setConversationId(conversation.getId());
+        task.setContextType(projection.contextType());
+        task.setContextId(projection.contextId());
+        task.setParentContextType(projection.parentContextType());
+        task.setParentContextId(projection.parentContextId());
+        task.setParentContextKey(projection.parentContextKey());
+        task.setItemType(projection.itemType());
+        task.setSourceType(projection.sourceType());
+        task.setSuggestedOwnerRole(projection.suggestedOwnerRole());
+        task.setTitle(projection.title());
+        task.setDescription(projection.description());
+        task.setStage(projection.stage());
+        task.setStatus(projection.status());
+        task.setPriority(projection.priority());
+        task.setAssignedTo(projection.assignedTo());
+        task.setReportedBy(projection.reportedBy());
+        task.setDueDate(projection.dueDate());
+        task.setCompletedAt(projection.completedAt());
+        return taskPort.saveTask(task);
     }
 
     @Transactional
@@ -666,37 +666,37 @@ public class EventCollaborationService {
             )
             .orElseGet(() -> createConversation(issue, event));
 
-        WorkItem workItem = workItemPort
+        Task task = taskPort
             .findByOrganizationIdAndContextTypeAndContextId(
                 event.getOrganizationId(),
                 PLANNING_ISSUE,
                 issue.getId()
             )
-            .orElseGet(WorkItem::new);
-        workItem.setOrganizationId(event.getOrganizationId());
-        workItem.setEventId(event.getId());
-        workItem.setConversationId(conversation.getId());
-        workItem.setContextType(PLANNING_ISSUE);
-        workItem.setContextId(issue.getId());
-        workItem.setParentContextType(null);
-        workItem.setParentContextId(null);
-        workItem.setItemType("CLARIFICATION");
-        workItem.setStage("CONCEPT");
-        // WorkItem.title is a short display label (VARCHAR(500)), unlike
+            .orElseGet(Task::new);
+        task.setOrganizationId(event.getOrganizationId());
+        task.setEventId(event.getId());
+        task.setConversationId(conversation.getId());
+        task.setContextType(PLANNING_ISSUE);
+        task.setContextId(issue.getId());
+        task.setParentContextType(null);
+        task.setParentContextId(null);
+        task.setItemType("CLARIFICATION");
+        task.setStage("CONCEPT");
+        // Task.title is a short display label (VARCHAR(500)), unlike
         // PlanningIssue.question (TEXT, unlimited) — a conflict over a long
         // free-text field (e.g. description) embeds the full value twice in
         // the generated question and can exceed 500 characters. Truncate
         // defensively so a long question can never fail this insert; the full
         // text remains intact on the issue itself and in the UOB contradiction.
-        workItem.setTitle(truncate(issue.getQuestion(), 500));
-        workItem.setDescription(issue.getReason());
-        workItem.setStatus(issue.getStatus().name());
-        workItem.setPriority(issue.getSeverity().name());
-        workItem.setAssignedTo(issue.getAssignedTo());
-        workItem.setReportedBy(issue.getAssignedBy());
-        workItem.setDueDate(issue.getDueDate());
-        workItem.setCompletedAt(issue.getResolvedAt());
-        workItemPort.saveWorkItem(workItem);
+        task.setTitle(truncate(issue.getQuestion(), 500));
+        task.setDescription(issue.getReason());
+        task.setStatus(issue.getStatus().name());
+        task.setPriority(issue.getSeverity().name());
+        task.setAssignedTo(issue.getAssignedTo());
+        task.setReportedBy(issue.getAssignedBy());
+        task.setDueDate(issue.getDueDate());
+        task.setCompletedAt(issue.getResolvedAt());
+        taskPort.saveTask(task);
 
         recordActivity(
             event.getOrganizationId(),
@@ -822,7 +822,7 @@ public class EventCollaborationService {
         eventPublisher.publishEvent(RealtimeSignal.notification(eventId, recipientId));
     }
 
-    public record WorkItemProjection(
+    public record TaskProjection(
         UUID organizationId,
         UUID eventId,
         String contextType,
@@ -850,7 +850,7 @@ public class EventCollaborationService {
         String suggestedOwnerRole
     ) {
         /** Projection whose parent is a fixed heading (a capability) rather than a row. */
-        public WorkItemProjection(
+        public TaskProjection(
             UUID organizationId,
             UUID eventId,
             String contextType,
@@ -882,7 +882,7 @@ public class EventCollaborationService {
          * Keeps existing collaboration projections source-compatible; only
          * generated responsibilities need provenance and a suggested role.
          */
-        public WorkItemProjection(
+        public TaskProjection(
             UUID organizationId,
             UUID eventId,
             String contextType,

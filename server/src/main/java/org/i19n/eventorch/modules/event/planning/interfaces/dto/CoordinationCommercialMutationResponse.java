@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
@@ -207,7 +207,7 @@ public final class CoordinationCommercialMutationResponse {
         }
     }
 
-    /** Package work-item command result. */
+    /** Package task command result. */
     public record Task(
         UUID id,
         long version,
@@ -218,8 +218,8 @@ public final class CoordinationCommercialMutationResponse {
         UUID assignedTo,
         LocalDate dueDate
     ) {
-        /** Maps a shared WorkItem into its package-task response. */
-        public static Task from(WorkItem item) {
+        /** Maps a shared Task into its package-task response. */
+        public static Task from(org.i19n.eventorch.modules.event.planning.domain.collaboration.Task item) {
             return new Task(
                 item.getId(),
                 item.getVersion(),

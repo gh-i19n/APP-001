@@ -1,5 +1,26 @@
 # Current Feature Context
 
+## 2026-08-09 — Coordination `WorkItem` → `Task` rename
+
+The coordination responsibility concept is now named `Task` everywhere in the
+active application. This is a semantic rename, not a display-label change:
+the JPA aggregate, application port, repository, services, controllers, DTOs,
+API paths, client services/hooks/types/views, and server/client tests all use
+`Task`. The personal queue remains named **My Work** because that is a user
+destination, not the domain entity name.
+
+Persistence uses a forward migration,
+`V136__rename_work_items_to_tasks.sql`, which renames the live
+`eventorch.work_items` table to `eventorch.tasks`. Earlier applied migrations
+were left immutable. No active Java/TypeScript source or test reference to
+`WorkItem` remains; old names in applied migration history are historical and
+were not edited.
+
+Verification: server `./gradlew check` passes. Client lint, typecheck, and
+production build pass. Client tests remain **82/85**, with the same three
+pre-existing failures in Concept navigation/breadcrumb expectations and the
+planning ResolutionEngine readiness assertion; none is caused by this rename.
+
 ## 2026-08-09 — Coordination Slice 2 FRONTEND (award → delivery → acceptance)
 
 Branch `feature/coordination-service-workspace`. Slice 2 of
@@ -6919,3 +6940,23 @@ Frontend lint, typecheck, 85 tests, and production build pass.
   typecheck, and production build pass. Frontend Vitest remains at the known
   82/85 baseline failures (two stale event-navigation assertions and one
   stale readiness-display assertion).
+
+## 2026-08-09 — Legacy task/output projection removal
+
+- Replaced the remaining lifecycle reads of `ServiceTask` and `Deliverable`
+  with package-owned `WorkItem` and `PackageDeliverable` data.
+- The Planning dashboard snapshot now loads package portfolios, package
+  outputs, and package tasks through `CoordinationCommercialPort` and the
+  collaboration repository. Control reads package tasks, outputs, blocked
+  packages, approvals, and ad-hoc work. Closeout checks accepted/waived
+  package outputs and lifecycle-wide work items.
+- Deleted the legacy `ServiceTask` and `Deliverable` entities and repositories.
+  Added `V135__remove_legacy_service_task_deliverable_tables.sql`; prior
+  migrations remain unchanged.
+- Updated readiness, Control, Closeout, and their existing tests to the new
+  package/work-item vocabulary. No active Java source or test source still
+  references the deleted task/output entities.
+- `./gradlew check` passes. `ServiceRequirement` remains active elsewhere in
+  Concept plan generation, the current Concept service graph, budget linking,
+  provider invitation/assignment, and service-conversion APIs; it is not yet
+  safe to delete without replacing that larger active model.

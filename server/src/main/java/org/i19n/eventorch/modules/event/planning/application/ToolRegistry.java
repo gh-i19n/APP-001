@@ -63,7 +63,7 @@ public class ToolRegistry {
         register(VENUE_SOURCING,       "Venue Sourcing",         "Source and evaluate venue options",
             EventCapability.VENUE_AND_PRODUCTION, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(PRODUCTION_CHECKLIST, "Production Checklist",   "Track AV, staging and production tasks",
-            EventCapability.VENUE_AND_PRODUCTION, allPlanningRoles(), "ServiceTask");
+            EventCapability.VENUE_AND_PRODUCTION, allPlanningRoles(), "Task");
         register(GUEST_LIST,           "Guest List",             "Manage attendees and invitations",
             EventCapability.GUEST_MANAGEMENT, allPlanningRoles(), null);
         register(RSVP_TRACKER,         "RSVP Tracker",           "Track responses and attendance confirmations",
@@ -87,7 +87,7 @@ public class ToolRegistry {
         register(TEAM_MANAGER,         "Team Manager",           "Manage event team members and delivery leads",
             EventCapability.TEAM_AND_DELIVERY, roles(EventRole.LEAD_PLANNER), "EventTeamMember");
         register(TASK_BOARD,           "Task Board",             "Track delivery tasks across capabilities",
-            EventCapability.TEAM_AND_DELIVERY, allPlanningRoles(), "ServiceTask");
+            EventCapability.TEAM_AND_DELIVERY, allPlanningRoles(), "Task");
     }
 
     public Collection<ToolDefinition> getAll() {

@@ -5,17 +5,18 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Deliverable;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
@@ -45,8 +46,9 @@ public class PlanReadinessEvaluator {
         List<PlanObjective> objectives,
         List<ServiceRequirement> services,
         List<PlanningIssue> issues,
-        List<ServiceTask> tasks,
-        List<Deliverable> deliverables,
+        List<DeliveryPackage> packages,
+        List<PackageDeliverable> packageDeliverables,
+        List<Task> packageTasks,
         List<Approval> approvals,
         List<BudgetLine> budgetLines,
         List<DependencyEdge> dependencies,
@@ -166,8 +168,9 @@ public class PlanReadinessEvaluator {
             .filter(issue -> OPEN_ISSUE_STATUSES.contains(issue.getStatus()))
             .filter(this::isConceptQuestion)
             .toList();
-        Map<UUID, List<ServiceTask>> tasksByService = safeList(context.tasks()).stream()
-            .collect(Collectors.groupingBy(ServiceTask::getServiceRequirementId));
+        List<Task> openPackageTasks = safeList(context.packageTasks()).stream()
+            .filter(task -> task.getStatus() == null || !"DONE".equalsIgnoreCase(task.getStatus()))
+            .toList();
 
         List<PlanningDashboardSnapshotResponse.ReadinessGroup> groups = new ArrayList<>();
         groups.add(new PlanningDashboardSnapshotResponse.ReadinessGroup(
@@ -360,12 +363,7 @@ public class PlanReadinessEvaluator {
         List<ServiceRequirement> unassignedCriticalServices = criticalServices.stream()
             .filter(service -> service.getAssignedTeamMemberId() == null)
             .toList();
-        List<ServiceTask> criticalTasks = tasksByService.entrySet().stream()
-            .filter(entry -> criticalServices.stream().anyMatch(service -> service.getId().equals(entry.getKey())))
-            .flatMap(entry -> entry.getValue().stream())
-            .filter(task -> task.getStatus() == null || !"COMPLETED".equalsIgnoreCase(task.getStatus()))
-            .toList();
-        List<ServiceTask> criticalTasksMissingOwnership = criticalTasks.stream()
+        List<Task> criticalTasksMissingOwnership = openPackageTasks.stream()
             .filter(task -> task.getAssignedTo() == null || task.getDueDate() == null)
             .toList();
 
@@ -398,7 +396,7 @@ public class PlanReadinessEvaluator {
                         : criticalTasksMissingOwnership.isEmpty()
                         ? "All coordination-critical tasks have assignees and due dates."
                         : describeTasksMissingOwnership(criticalTasksMissingOwnership),
-                    serviceWorkspaceRoute(eventId, firstTaskServiceId(criticalTasksMissingOwnership, tasksByService)),
+                    servicesRoute(eventId),
                     taskReferences(criticalTasksMissingOwnership)
                 )
             )
@@ -412,11 +410,10 @@ public class PlanReadinessEvaluator {
                 || edge.getFromId() == null || edge.getFromId().isBlank()
                 || edge.getToId() == null || edge.getToId().isBlank())
             .toList();
-        List<Deliverable> criticalDeliverablesMissingDates = safeList(context.deliverables()).stream()
-            .filter(deliverable -> criticalServices.stream().anyMatch(service ->
-                service.getId().equals(deliverable.getServiceRequirementId())))
+        List<PackageDeliverable> criticalDeliverablesMissingDates = safeList(context.packageDeliverables()).stream()
             .filter(deliverable -> deliverable.getStatus() == null
-                || !"COMPLETED".equalsIgnoreCase(deliverable.getStatus()))
+                || (!"ACCEPTED".equalsIgnoreCase(deliverable.getStatus().name())
+                    && !"WAIVED".equalsIgnoreCase(deliverable.getStatus().name())))
             .filter(deliverable -> deliverable.getDueDate() == null)
             .toList();
 
@@ -463,7 +460,7 @@ public class PlanReadinessEvaluator {
                         : criticalDeliverablesMissingDates.isEmpty()
                         ? "Every active critical deliverable has a target date."
                         : describeUndatedDeliverables(criticalDeliverablesMissingDates),
-                    serviceWorkspaceRoute(eventId, firstDeliverableServiceId(criticalDeliverablesMissingDates)),
+                    servicesRoute(eventId),
                     deliverableReferences(criticalDeliverablesMissingDates)
                 )
             )
@@ -673,8 +670,8 @@ public class PlanReadinessEvaluator {
             : names.size() + " critical service(s) are unassigned: " + String.join(", ", names) + ".";
     }
 
-    private String describeTasksMissingOwnership(List<ServiceTask> tasks) {
-        List<String> names = tasks.stream().map(ServiceTask::getTitle).toList();
+    private String describeTasksMissingOwnership(List<Task> tasks) {
+        List<String> names = tasks.stream().map(Task::getTitle).toList();
         return names.isEmpty()
             ? "All coordination-critical tasks have assignees and due dates."
             : names.size() + " task(s) need an assignee and/or due date: " + String.join(", ", names) + ".";
@@ -689,8 +686,8 @@ public class PlanReadinessEvaluator {
             : labels.size() + " critical dependency(ies) need reasons or valid endpoints: " + String.join(", ", labels) + ".";
     }
 
-    private String describeUndatedDeliverables(List<Deliverable> deliverables) {
-        List<String> labels = deliverables.stream().map(Deliverable::getDescription).toList();
+    private String describeUndatedDeliverables(List<PackageDeliverable> deliverables) {
+        List<String> labels = deliverables.stream().map(PackageDeliverable::getName).toList();
         return labels.isEmpty()
             ? "Every active critical deliverable has a target date."
             : labels.size() + " deliverable(s) are missing target dates: " + String.join(", ", labels) + ".";
@@ -843,7 +840,7 @@ public class PlanReadinessEvaluator {
             .toList();
     }
 
-    private List<PlanningDashboardSnapshotResponse.ReadinessReference> taskReferences(List<ServiceTask> tasks) {
+    private List<PlanningDashboardSnapshotResponse.ReadinessReference> taskReferences(List<Task> tasks) {
         return safeList(tasks).stream()
             .map(task -> new PlanningDashboardSnapshotResponse.ReadinessReference(
                 "task",
@@ -853,12 +850,12 @@ public class PlanReadinessEvaluator {
             .toList();
     }
 
-    private List<PlanningDashboardSnapshotResponse.ReadinessReference> deliverableReferences(List<Deliverable> deliverables) {
+    private List<PlanningDashboardSnapshotResponse.ReadinessReference> deliverableReferences(List<PackageDeliverable> deliverables) {
         return safeList(deliverables).stream()
             .map(deliverable -> new PlanningDashboardSnapshotResponse.ReadinessReference(
                 "deliverable",
                 deliverable.getId(),
-                deliverable.getDescription()
+                deliverable.getName()
             ))
             .toList();
     }
@@ -964,20 +961,6 @@ public class PlanReadinessEvaluator {
             .filter(service -> !hasServiceDefinition(service))
             .findFirst()
             .orElse(firstCriticalService(services));
-    }
-
-    private UUID firstTaskServiceId(List<ServiceTask> tasks, Map<UUID, List<ServiceTask>> tasksByService) {
-        return safeList(tasks).stream()
-            .findFirst()
-            .map(ServiceTask::getServiceRequirementId)
-            .orElse(tasksByService.keySet().stream().findFirst().orElse(null));
-    }
-
-    private UUID firstDeliverableServiceId(List<Deliverable> deliverables) {
-        return safeList(deliverables).stream()
-            .map(Deliverable::getServiceRequirementId)
-            .findFirst()
-            .orElse(null);
     }
 
     private boolean hasText(String value) {

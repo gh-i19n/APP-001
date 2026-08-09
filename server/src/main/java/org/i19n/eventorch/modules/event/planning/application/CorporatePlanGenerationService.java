@@ -22,7 +22,7 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.domain.enums.*;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
@@ -32,7 +32,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanG
 import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.shared.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -98,7 +98,7 @@ public class CorporatePlanGenerationService {
     private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
-    private final WorkItemPort workItemPort;
+    private final TaskPort taskPort;
     private final BudgetEstimateService budgetEstimateService;
     private final BudgetService budgetService;
     private final TenantContext tenantContext;
@@ -1059,7 +1059,7 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Materializes each capability's internal tasks as unassigned WorkItems.
+     * Materializes each capability's internal tasks as unassigned Tasks.
      *
      * <p>Tasks are read from the catalog rather than from the generated payload,
      * and they are <strong>unconditional</strong>: internal work is not purchased,
@@ -1078,12 +1078,12 @@ public class CorporatePlanGenerationService {
      */
     private void persistTasks(CorporateEventPlan plan, List<CapabilityPlan> capabilityPlans) {
         UUID organizationId = tenantContext.getOrganizationId();
-        List<WorkItem> existingTasks = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+        List<Task> existingTasks = taskPort.findByOrganizationIdAndEventIdAndContextType(
                 organizationId,
                 plan.getEventId(),
                 "TASK");
-        Map<UUID, WorkItem> existingByContextId = new LinkedHashMap<>();
-        for (WorkItem existing : existingTasks) {
+        Map<UUID, Task> existingByContextId = new LinkedHashMap<>();
+        for (Task existing : existingTasks) {
             existingByContextId.put(existing.getContextId(), existing);
         }
         Set<UUID> generatedContextIds = new HashSet<>();
@@ -1095,9 +1095,9 @@ public class CorporatePlanGenerationService {
                         (plan.getId() + ":" + capability.name() + ":" + task.slug())
                                 .getBytes(StandardCharsets.UTF_8));
                 generatedContextIds.add(contextId);
-                WorkItem existing = existingByContextId.get(contextId);
-                collaborationService.synchronizeWorkItem(
-                        new EventCollaborationService.WorkItemProjection(
+                Task existing = existingByContextId.get(contextId);
+                collaborationService.synchronizeTask(
+                        new EventCollaborationService.TaskProjection(
                                 organizationId,
                                 plan.getEventId(),
                                 "TASK",
@@ -1121,10 +1121,10 @@ public class CorporatePlanGenerationService {
 
         // Tasks the catalog no longer defines are removed, but a planner-added one
         // is never swept away by a regeneration it had nothing to do with.
-        for (WorkItem existing : existingTasks) {
+        for (Task existing : existingTasks) {
             if (!"PLANNER_ADDED".equals(existing.getSourceType())
                     && !generatedContextIds.contains(existing.getContextId())) {
-                workItemPort.deleteWorkItem(existing);
+                taskPort.deleteTask(existing);
             }
         }
     }

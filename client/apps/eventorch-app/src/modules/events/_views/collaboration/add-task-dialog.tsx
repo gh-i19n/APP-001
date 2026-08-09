@@ -14,13 +14,13 @@ import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
-import { useCreateWorkItem } from "../../hooks/use-collaboration";
+import { useCreateTask } from "../../hooks/use-collaboration";
 import { EVENT_LIFECYCLE_NAVIGATION } from "../../lib/event-navigation";
 import type { OrganizationMember } from "../../types/orchestration";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 
-interface AddWorkItemDialogProperties {
+interface AddTaskDialogProperties {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly eventId: string | undefined;
@@ -28,16 +28,16 @@ interface AddWorkItemDialogProperties {
 }
 
 /**
- * Creates lifecycle-spanning ad-hoc work: the same WorkItem record whether it
+ * Creates lifecycle-spanning ad-hoc work: the same Task record whether it
  * is a planning task, a run-of-show duty, or a closeout action.
  */
-export function AddWorkItemDialog({
+export function AddTaskDialog({
   open,
   onOpenChange,
   eventId,
   members,
-}: AddWorkItemDialogProperties) {
-  const createWorkItem = useCreateWorkItem(eventId);
+}: AddTaskDialogProperties) {
+  const createTask = useCreateTask(eventId);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [stage, setStage] = useState("COORDINATION");
@@ -57,7 +57,7 @@ export function AddWorkItemDialog({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    createWorkItem.mutate(
+    createTask.mutate(
       {
         title: title.trim(),
         description: description.trim() || null,
@@ -70,16 +70,16 @@ export function AddWorkItemDialog({
         onSuccess: () => {
           reset();
           onOpenChange(false);
-          feedback.success("Work item created");
+          feedback.success("Task created");
         },
         onError: (mutationError) =>
-          feedback.error(mutationError, "Unable to create the work item."),
+          feedback.error(mutationError, "Unable to create the task."),
       },
     );
   }
 
   return (
-    <AppDialog onOpenChange={onOpenChange} open={open} title="Add work item">
+    <AppDialog onOpenChange={onOpenChange} open={open} title="Add task">
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div>
           <p className="mb-1.5 text-xs text-foreground-muted">Title</p>
@@ -166,11 +166,11 @@ export function AddWorkItemDialog({
             Cancel
           </Button>
           <Button
-            disabled={!title.trim() || createWorkItem.isPending}
+            disabled={!title.trim() || createTask.isPending}
             type="submit"
             variant="primary"
           >
-            {createWorkItem.isPending ? "Creating…" : "Create work item"}
+            {createTask.isPending ? "Creating…" : "Create task"}
           </Button>
         </div>
       </form>

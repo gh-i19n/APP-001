@@ -17,7 +17,7 @@ function exceptionHref(
 ): string {
   if (exception.serviceId)
     return `/events/${eventId}/coordination/services`;
-  if (exception.entityType === "WORK_ITEM") return `/events/${eventId}/my-work`;
+  if (exception.entityType === "TASK") return `/events/${eventId}/my-work`;
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;
   if (exception.entityType === "BUDGET")
@@ -28,8 +28,6 @@ function exceptionHref(
 const TYPE_LABELS: Record<string, string> = {
   OVERDUE_TASK: "Overdue task",
   BLOCKED_TASK: "Blocked task",
-  OVERDUE_WORK_ITEM: "Overdue work item",
-  BLOCKED_WORK_ITEM: "Blocked work item",
   SERVICE_AT_RISK: "Service at risk",
   APPROVAL_OVERDUE: "Approval overdue",
   APPROVAL_EXPIRED: "Approval expired",

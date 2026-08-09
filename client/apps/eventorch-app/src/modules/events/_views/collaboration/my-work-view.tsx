@@ -19,14 +19,14 @@ import {
   useOrganizationMembers,
   useEventAuthorization,
 } from "../../hooks/use-planner-event";
-import type { WorkItemDto } from "../../types/collaboration";
+import type { TaskDto } from "../../types/collaboration";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
-import { AddWorkItemDialog } from "./add-work-item-dialog";
-import { AdHocWorkItemDetail } from "./ad-hoc-work-item-detail";
-import { WorkItemCard } from "./work-item-card";
+import { AddTaskDialog } from "./add-task-dialog";
+import { AdHocTaskDetail } from "./ad-hoc-task-detail";
+import { TaskCard } from "./task-card";
 import { canEventAction } from "../../lib/event-authorization";
 
 /** Returns the package records assigned to the signed-in planner for this event. */
@@ -56,7 +56,7 @@ function initials(firstName?: string, lastName?: string): string {
 
 /**
  * The signed-in planner's personal workspace: everything currently assigned
- * to them (clarification questions, service tasks, ad-hoc work items) plus
+ * to them (clarification questions, service tasks, ad-hoc tasks) plus
  * any delivery packages they are accountable for in Coordination. Selecting
  * an item on the left shows its detail and comment thread on the right, so
  * discussion and resolution stay attached to the same piece of work.
@@ -67,7 +67,7 @@ export function MyWorkView() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const { data: session } = useSession();
   const authorization = useEventAuthorization(eventId);
-  const canCreateWorkItem = canEventAction(
+  const canCreateTask = canEventAction(
     authorization.data
       ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
       : null,
@@ -92,7 +92,7 @@ export function MyWorkView() {
     selectedItem?.contextType,
     selectedItem?.contextId,
   );
-  const [addWorkItemOpen, setAddWorkItemOpen] = useState(false);
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
   const packages = useMemo(
     () =>
       assignedPackages(
@@ -154,22 +154,22 @@ export function MyWorkView() {
               and resolution context kept together.
             </p>
           </div>
-          {canCreateWorkItem ? <MainButton
-            onClick={() => setAddWorkItemOpen(true)}
+          {canCreateTask ? <MainButton
+            onClick={() => setAddTaskOpen(true)}
             size="sm"
             type="button"
             variant="outline"
             icon={<Icon className="mr-1.5" name="Plus" size={13} />}
             isLeftIconVisible
           >
-            Add work item
+            Add task
           </MainButton> : null}
         </div>
-        <AddWorkItemDialog
+        <AddTaskDialog
           eventId={eventId}
           members={members.data ?? []}
-          onOpenChange={setAddWorkItemOpen}
-          open={addWorkItemOpen}
+          onOpenChange={setAddTaskOpen}
+          open={addTaskOpen}
         />
 
         {packages.length ? (
@@ -254,10 +254,10 @@ export function MyWorkView() {
                 </span>
               </div>
               {myWork.data.map((item) => (
-                <WorkItemCard
+                <TaskCard
                   item={item}
                   key={item.id}
-                  onSelect={(next: WorkItemDto) => setSelectedId(next.id)}
+                  onSelect={(next: TaskDto) => setSelectedId(next.id)}
                   selected={item.id === selectedId}
                 />
               ))}
@@ -266,7 +266,7 @@ export function MyWorkView() {
             {selectedItem ? (
               <div className="grid min-w-0 gap-5 2xl:grid-cols-2">
                 {selectedItem.contextType === "AD_HOC" ? (
-                  <AdHocWorkItemDetail eventId={eventId!} item={selectedItem} />
+                  <AdHocTaskDetail eventId={eventId!} item={selectedItem} />
                 ) : selectedItem.itemType === "CLARIFICATION" ? (
                   <section className="rounded-xl border border-border bg-surface p-4">
                     <div className="mb-4">
@@ -278,14 +278,14 @@ export function MyWorkView() {
                       </h2>
                     </div>
                     <ClarificationQuestionsPanel
-                      emptyMessage="This work item is no longer available."
+                      emptyMessage="This task is no longer available."
                       eventId={eventId!}
                       issueIds={[selectedItem.contextId]}
                       showHeader={false}
                     />
                   </section>
                 ) : (
-                  <AdHocWorkItemDetail eventId={eventId!} item={selectedItem} />
+                  <AdHocTaskDetail eventId={eventId!} item={selectedItem} />
                 )}
                 <CommentThread
                   comments={commentsForDisplay}

@@ -768,7 +768,7 @@ export function useWaivePackageDeliverableMutation(eventId?: string) {
   );
 }
 
-/** Creates a person-level WorkItem within the package outcome. */
+/** Creates a person-level Task within the package outcome. */
 export function useCreatePackageTaskMutation(eventId?: string) {
   return useServiceMutation(
     (
@@ -789,7 +789,7 @@ export function useCreatePackageTaskMutation(eventId?: string) {
               queryKeyRegistry.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
-              queryKeyRegistry.collaboration.workItems(eventId, "COORDINATION"),
+              queryKeyRegistry.collaboration.tasks(eventId, "COORDINATION"),
             ]
           : [],
     },

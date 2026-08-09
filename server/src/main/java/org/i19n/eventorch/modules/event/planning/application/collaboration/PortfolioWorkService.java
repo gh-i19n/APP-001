@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.collaboration;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * Orchestrates the org-wide "my work" view: joins {@link EventCollaborationService}'s
- * work-item union and clarification/conflict {@link PlanningIssue}s to
+ * task union and clarification/conflict {@link PlanningIssue}s to
  * {@link EventService}'s event lookup so the portfolio (Events list) page
  * can show which event each item belongs to. Kept as a separate service —
  * rather than folding this into either side — because {@link EventService}
@@ -37,9 +37,9 @@ public class PortfolioWorkService {
         PlanningIssue.PlanningIssueStatus.ESCALATED
     );
 
-    /** One work item enriched with the event it belongs to, for cross-event rendering. */
-    public record MyWorkItem(
-        WorkItem workItem,
+    /** One task enriched with the event it belongs to, for cross-event rendering. */
+    public record MyTask(
+        Task task,
         String eventName,
         String eventSlug,
         EventStatus eventStatus
@@ -60,12 +60,12 @@ public class PortfolioWorkService {
     private final PlanningIssuePort planningIssuePort;
 
     @Transactional(readOnly = true)
-    public List<MyWorkItem> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
-        List<WorkItem> items = collaborationService.listMyWorkAcrossOrg(organizationId, userId);
+    public List<MyTask> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+        List<Task> items = collaborationService.listMyWorkAcrossOrg(organizationId, userId);
         Map<UUID, Event> eventsById = eventService.findEventsByIds(
-            items.stream().map(WorkItem::getEventId).distinct().toList());
+            items.stream().map(Task::getEventId).distinct().toList());
         return items.stream()
-            .map(item -> new MyWorkItem(
+            .map(item -> new MyTask(
                 item,
                 eventNameOf(eventsById, item.getEventId()),
                 eventSlugOf(eventsById, item.getEventId()),

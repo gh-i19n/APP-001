@@ -65,7 +65,7 @@ class GeneratePlanConceptApprovalGateTest {
     @Autowired
     private CorporateEventPlanRepository planRepository;
     @Autowired
-    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.WorkItemRepository workItemRepository;
+    private org.i19n.eventorch.modules.event.planning.infrastructure.repository.TaskRepository taskRepository;
     @Autowired
     private EventRepository eventRepository;
     @Autowired
@@ -900,7 +900,7 @@ class GeneratePlanConceptApprovalGateTest {
 
         service.commitCoordinationPlan(plan.getId());
 
-        assertThat(workItemRepository.findAll())
+        assertThat(taskRepository.findAll())
                 .filteredOn(item -> "TASK".equals(item.getContextType()))
                 .as("Team & Delivery buys nothing, so only its tasks can put it on the plan")
                 .anySatisfy(item -> assertThat(item.getParentContextKey())

@@ -1,13 +1,13 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Maps the shared WorkItem aggregate into its transport-safe HTTP shape. */
-public record WorkItemResponse(
+/** Maps the shared Task aggregate into its transport-safe HTTP shape. */
+public record TaskResponse(
     UUID id,
     UUID eventId,
     UUID conversationId,
@@ -31,9 +31,9 @@ public record WorkItemResponse(
     Instant updatedAt,
     long version
 ) {
-    /** Copies persisted work-item state without exposing the JPA entity itself. */
-    public static WorkItemResponse from(WorkItem item) {
-        return new WorkItemResponse(
+    /** Copies persisted task state without exposing the JPA entity itself. */
+    public static TaskResponse from(Task item) {
+        return new TaskResponse(
             item.getId(),
             item.getEventId(),
             item.getConversationId(),

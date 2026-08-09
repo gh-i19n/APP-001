@@ -3,9 +3,9 @@ package org.i19n.eventorch.modules.event.planning.application;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequirementPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ConceptInternalReview;
@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class EventPermissionsWorkItemTest {
+class EventPermissionsTaskTest {
 
     private final TenantContext tenantContext = mock(TenantContext.class);
     private final MembershipService membershipService = mock(MembershipService.class);
@@ -38,7 +38,7 @@ class EventPermissionsWorkItemTest {
     private final PlanningIssuePort planningIssuePort = mock(PlanningIssuePort.class);
     private final ServiceRequirementPort serviceRequirementPort =
         mock(ServiceRequirementPort.class);
-    private final WorkItemPort workItemPort = mock(WorkItemPort.class);
+    private final TaskPort taskPort = mock(TaskPort.class);
     private final ConceptInternalReviewRepository conceptInternalReviewRepository =
         mock(ConceptInternalReviewRepository.class);
     private final CoordinationCommercialPort coordinationCommercialPort =
@@ -46,7 +46,7 @@ class EventPermissionsWorkItemTest {
 
     private final EventPermissions permissions = new EventPermissions(
         tenantContext, membershipService, teamMemberRepository, planRepository,
-        eventRepository, planningIssuePort, serviceRequirementPort, workItemPort,
+        eventRepository, planningIssuePort, serviceRequirementPort, taskPort,
         conceptInternalReviewRepository, coordinationCommercialPort,
         mock(ProcurementPort.class), mock(AuthorizationAuditService.class)
     );
@@ -54,7 +54,7 @@ class EventPermissionsWorkItemTest {
     private final UUID userId = UUID.randomUUID();
     private final UUID organizationId = UUID.randomUUID();
     private final UUID eventId = UUID.randomUUID();
-    private final UUID workItemId = UUID.randomUUID();
+    private final UUID taskId = UUID.randomUUID();
     private final UUID reviewId = UUID.randomUUID();
 
     @BeforeEach
@@ -68,30 +68,30 @@ class EventPermissionsWorkItemTest {
     }
 
     @Test
-    void collaboratorAssigneeMayUpdateTheirOwnWorkItem() {
+    void collaboratorAssigneeMayUpdateTheirOwnTask() {
         onTeamAs(EventRole.COLLABORATOR);
-        when(workItemPort.findByIdAndOrganizationId(workItemId, organizationId))
-            .thenReturn(Optional.of(workItemAssignedTo(userId)));
+        when(taskPort.findByIdAndOrganizationId(taskId, organizationId))
+            .thenReturn(Optional.of(taskAssignedTo(userId)));
 
-        assertThat(permissions.canUpdateWorkItem(eventId.toString(), workItemId))
+        assertThat(permissions.canUpdateTask(eventId.toString(), taskId))
             .isTrue();
     }
 
     @Test
-    void collaboratorMayNotUpdateSomeoneElsesWorkItem() {
+    void collaboratorMayNotUpdateSomeoneElsesTask() {
         onTeamAs(EventRole.COLLABORATOR);
-        when(workItemPort.findByIdAndOrganizationId(workItemId, organizationId))
-            .thenReturn(Optional.of(workItemAssignedTo(UUID.randomUUID())));
+        when(taskPort.findByIdAndOrganizationId(taskId, organizationId))
+            .thenReturn(Optional.of(taskAssignedTo(UUID.randomUUID())));
 
-        assertThat(permissions.canUpdateWorkItem(eventId.toString(), workItemId))
+        assertThat(permissions.canUpdateTask(eventId.toString(), taskId))
             .isFalse();
     }
 
     @Test
-    void planEditorMayUpdateAnyWorkItemWithoutBeingAssignee() {
+    void planEditorMayUpdateAnyTaskWithoutBeingAssignee() {
         onTeamAs(EventRole.DELIVERY_LEAD);
 
-        assertThat(permissions.canUpdateWorkItem(eventId.toString(), workItemId))
+        assertThat(permissions.canUpdateTask(eventId.toString(), taskId))
             .isTrue();
     }
 
@@ -129,8 +129,8 @@ class EventPermissionsWorkItemTest {
             .thenReturn(Optional.of(membership));
     }
 
-    private WorkItem workItemAssignedTo(UUID assignee) {
-        WorkItem item = new WorkItem();
+    private Task taskAssignedTo(UUID assignee) {
+        Task item = new Task();
         item.setAssignedTo(assignee);
         return item;
     }

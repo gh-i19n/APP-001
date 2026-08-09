@@ -4,10 +4,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.ActivityEntryP
 import org.i19n.eventorch.modules.event.planning.application.port.ConversationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.UserNotificationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkCommentPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.UserNotification;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,10 +27,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class EventCollaborationWorkItemTest {
+class EventCollaborationTaskTest {
 
     private final ConversationPort conversationPort = mock(ConversationPort.class);
-    private final WorkItemPort workItemPort = mock(WorkItemPort.class);
+    private final TaskPort taskPort = mock(TaskPort.class);
     private final WorkCommentPort commentPort = mock(WorkCommentPort.class);
     private final ActivityEntryPort activityPort = mock(ActivityEntryPort.class);
     private final UserNotificationPort notificationPort = mock(UserNotificationPort.class);
@@ -39,7 +39,7 @@ class EventCollaborationWorkItemTest {
         mock(org.springframework.context.ApplicationEventPublisher.class);
 
     private final EventCollaborationService service = new EventCollaborationService(
-        conversationPort, workItemPort, commentPort, activityPort, notificationPort,
+        conversationPort, taskPort, commentPort, activityPort, notificationPort,
         eventPublisher
     );
 
@@ -59,7 +59,7 @@ class EventCollaborationWorkItemTest {
             Conversation conversation = invocation.getArgument(0);
             return conversation;
         });
-        when(workItemPort.saveWorkItem(any()))
+        when(taskPort.saveTask(any()))
             .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -68,7 +68,7 @@ class EventCollaborationWorkItemTest {
         UUID assignee = UUID.randomUUID();
         UUID actor = UUID.randomUUID();
 
-        WorkItem created = service.createWorkItem(
+        Task created = service.createTask(
             event, actor, "Collect venue sign-off", "Closeout acceptance",
             "closeout", assignee, LocalDate.now().plusDays(7), "high"
         );
@@ -85,18 +85,18 @@ class EventCollaborationWorkItemTest {
         verify(notificationPort).saveNotification(notification.capture());
         assertThat(notification.getValue().getRecipientId()).isEqualTo(assignee);
         assertThat(notification.getValue().getNotificationType())
-            .isEqualTo("WORK_ITEM_ASSIGNED");
+            .isEqualTo("TASK_ASSIGNED");
     }
 
     @Test
     void refusesDirectEditsToSyncedProjections() {
-        WorkItem synced = new WorkItem();
+        Task synced = new Task();
         synced.setEventId(event.getId());
         synced.setContextType(EventCollaborationService.SERVICE_TASK);
-        when(workItemPort.findByIdAndOrganizationId(any(), any()))
+        when(taskPort.findByIdAndOrganizationId(any(), any()))
             .thenReturn(Optional.of(synced));
 
-        assertThatThrownBy(() -> service.updateWorkItem(
+        assertThatThrownBy(() -> service.updateTask(
             organizationId, event, UUID.randomUUID(), UUID.randomUUID(),
             null, null, null, null, "DONE", null, null, null, null, null
         )).isInstanceOf(IllegalArgumentException.class)
@@ -105,13 +105,13 @@ class EventCollaborationWorkItemTest {
 
     @Test
     void staleVersionEditRaisesAConflictInsteadOfLastWriteWins() {
-        WorkItem item = adHocItem();
+        Task item = adHocItem();
         // Someone else already bumped the version to 3.
         setVersion(item, 3);
-        when(workItemPort.findByIdAndOrganizationId(any(), any()))
+        when(taskPort.findByIdAndOrganizationId(any(), any()))
             .thenReturn(Optional.of(item));
 
-        assertThatThrownBy(() -> service.updateWorkItem(
+        assertThatThrownBy(() -> service.updateTask(
             organizationId, event, UUID.randomUUID(), UUID.randomUUID(),
             2L, "New title", null, null, null, null, null, null, null, null
         )).isInstanceOf(OptimisticLockingFailureException.class);
@@ -121,12 +121,12 @@ class EventCollaborationWorkItemTest {
     void completingWorkSetsCompletionAndNotifiesTheReporter() {
         UUID reporter = UUID.randomUUID();
         UUID actor = UUID.randomUUID();
-        WorkItem item = adHocItem();
+        Task item = adHocItem();
         item.setReportedBy(reporter);
-        when(workItemPort.findByIdAndOrganizationId(any(), any()))
+        when(taskPort.findByIdAndOrganizationId(any(), any()))
             .thenReturn(Optional.of(item));
 
-        WorkItem updated = service.updateWorkItem(
+        Task updated = service.updateTask(
             organizationId, event, actor, UUID.randomUUID(),
             null, null, null, null, "done", null, null, null, null, null
         );
@@ -139,38 +139,38 @@ class EventCollaborationWorkItemTest {
         verify(notificationPort).saveNotification(notification.capture());
         assertThat(notification.getValue().getRecipientId()).isEqualTo(reporter);
         assertThat(notification.getValue().getNotificationType())
-            .isEqualTo("WORK_ITEM_COMPLETED");
+            .isEqualTo("TASK_COMPLETED");
     }
 
     @Test
     void myWorkIncludesUnassignedAdHocItemsTheUserReported() {
         UUID userId = UUID.randomUUID();
-        WorkItem assigned = adHocItem();
+        Task assigned = adHocItem();
         assigned.setId(UUID.randomUUID());
         assigned.setCreatedAt(Instant.now());
         assigned.setAssignedTo(userId);
-        WorkItem reportedUnassigned = adHocItem();
+        Task reportedUnassigned = adHocItem();
         reportedUnassigned.setId(UUID.randomUUID());
         reportedUnassigned.setCreatedAt(Instant.now().minusSeconds(60));
         reportedUnassigned.setReportedBy(userId);
 
-        when(workItemPort
+        when(taskPort
             .findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId, event.getId(), userId))
             .thenReturn(List.of(assigned));
         // The reporter query also returns the assigned item: dedupe must hold.
-        when(workItemPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
+        when(taskPort.findByOrganizationIdAndEventIdAndContextTypeAndReportedBy(
             organizationId, event.getId(), EventCollaborationService.AD_HOC, userId))
             .thenReturn(List.of(reportedUnassigned, assigned));
 
-        List<WorkItem> myWork =
+        List<Task> myWork =
             service.listMyWork(organizationId, event.getId(), userId);
 
         assertThat(myWork).containsExactly(assigned, reportedUnassigned);
     }
 
-    private WorkItem adHocItem() {
-        WorkItem item = new WorkItem();
+    private Task adHocItem() {
+        Task item = new Task();
         item.setEventId(event.getId());
         item.setOrganizationId(organizationId);
         item.setContextType(EventCollaborationService.AD_HOC);
@@ -183,9 +183,9 @@ class EventCollaborationWorkItemTest {
         return item;
     }
 
-    private void setVersion(WorkItem item, long version) {
+    private void setVersion(Task item, long version) {
         try {
-            var field = WorkItem.class.getDeclaredField("version");
+            var field = Task.class.getDeclaredField("version");
             field.setAccessible(true);
             field.set(item, version);
         } catch (ReflectiveOperationException exception) {

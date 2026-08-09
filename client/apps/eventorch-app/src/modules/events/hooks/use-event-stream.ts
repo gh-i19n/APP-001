@@ -70,7 +70,7 @@ export function useEventStream(eventId: string | undefined) {
       // Event-wide change: refresh the collaboration + planning surfaces.
       invalidate(queryKeyRegistry.collaboration.activity(eventId));
       invalidate(queryKeyRegistry.collaboration.myWork(eventId));
-      invalidate(["collaboration", eventId, "work-items"]);
+      invalidate(["collaboration", eventId, "tasks"]);
       invalidate(queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId));
       invalidate(queryKeyRegistry.corporate.planningIssues(eventId));
       invalidate(["events", eventId, "stage-readiness"]);

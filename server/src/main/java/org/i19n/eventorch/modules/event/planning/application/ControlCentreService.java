@@ -3,9 +3,8 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
-import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +23,11 @@ import java.util.List;
 public class ControlCentreService {
 
     private final EventService eventService;
-    private final PlanningDashboardSnapshotPort snapshotPort;
-    private final WorkItemPort workItemPort;
+    private final TaskPort taskPort;
+    private final ApprovalService approvalService;
     private final FinancialControlService financialControlService;
     private final ControlExceptionEvaluator exceptionEvaluator;
+    private final CoordinationCommercialQueryService coordinationQueryService;
 
     public record ControlCentreData(
         ControlExceptionEvaluator.ControlExceptionReport report,
@@ -37,15 +37,15 @@ public class ControlCentreService {
     @Transactional(readOnly = true)
     public ControlCentreData getControlCentre(String idOrSlug) {
         Event event = eventService.findEventByIdOrSlug(idOrSlug);
-        PlanningDashboardSnapshotPort.SnapshotData data =
-            snapshotPort.findByEventId(event.getId()).orElse(null);
-        List<WorkItem> adHocItems = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+        List<Task> adHocItems = taskPort.findByOrganizationIdAndEventIdAndContextType(
             event.getOrganizationId(),
             event.getId(),
             EventCollaborationService.AD_HOC
         );
         FinancialControlService.FinancialSnapshot financialSnapshot =
             financialControlService.getSnapshot(idOrSlug);
+        CoordinationCommercialQueryService.Workspace coordination =
+            coordinationQueryService.getWorkspace(idOrSlug);
         ControlExceptionEvaluator.FinancialTotals totals =
             new ControlExceptionEvaluator.FinancialTotals(
                 financialSnapshot.allocatedTotal(),
@@ -56,10 +56,17 @@ public class ControlCentreService {
 
         ControlExceptionEvaluator.ControlExceptionReport report = exceptionEvaluator.evaluate(
             LocalDate.now(),
-            data == null ? List.of() : data.services(),
-            data == null ? List.of() : data.tasks(),
+            coordination.packages().stream()
+                .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
+                .toList(),
+            coordination.packages().stream()
+                .flatMap(item -> item.deliverables().stream())
+                .toList(),
+            coordination.packages().stream()
+                .flatMap(item -> item.tasks().stream())
+                .toList(),
             adHocItems,
-            data == null ? List.of() : data.approvals(),
+            approvalService.listByEvent(event.getId()),
             totals
         );
         return new ControlCentreData(report, totals);

@@ -9,18 +9,19 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
-import org.i19n.eventorch.modules.event.planning.domain.planning.Deliverable;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +56,7 @@ class PlanReadinessEvaluatorTest {
                 false,
                 false,
                 false,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -99,6 +101,7 @@ class PlanReadinessEvaluatorTest {
                 true,
                 true,
                 false,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -209,8 +212,8 @@ class PlanReadinessEvaluatorTest {
             base.plan(), base.event(), base.briefGenerated(), base.briefConfirmed(),
             briefContent,
             base.bigIdeaGenerated(), base.bigIdeaApproved(), base.workspaceInitialized(),
-            base.objectives(), base.services(), base.issues(), base.tasks(),
-            base.deliverables(), base.approvals(), base.budgetLines(), base.dependencies(), base.risks(),
+            base.objectives(), base.services(), base.issues(), base.packages(),
+            base.packageDeliverables(), base.packageTasks(), base.approvals(), base.budgetLines(), base.dependencies(), base.risks(),
             base.graphValid(), base.graphIssues(), base.planProgressPercent(),
             base.commercialGuardrailConfirmed()
         );
@@ -505,8 +508,8 @@ class PlanReadinessEvaluatorTest {
     private PlanReadinessEvaluator.PlanReadinessContext readyContext(
         List<PlanningIssue> issues,
         List<ServiceRequirement> services,
-        List<ServiceTask> tasks,
-        List<Deliverable> deliverables,
+        List<?> ignoredLegacyTasks,
+        List<?> ignoredLegacyDeliverables,
         List<RiskItem> risks,
         List<DependencyEdge> dependencies,
         List<Approval> approvals,
@@ -563,8 +566,9 @@ class PlanReadinessEvaluatorTest {
             List.of(objective),
             services,
             issues,
-            tasks,
-            deliverables,
+            List.of(),
+            List.of(),
+            List.of(),
             allApprovals,
             List.of(budgetLine),
             dependencies,

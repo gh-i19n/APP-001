@@ -190,10 +190,10 @@ const ASSIGNMENT_ACCESS_RULES: readonly AssignmentAccessRule[] = [
     condition: "RFP belongs to an accessible package",
   },
   {
-    area: "Work item",
+    area: "Task",
     actor: "Assigned person",
-    access: "Update the assigned work item",
-    condition: "The person is the work item assignee",
+    access: "Update the assigned task",
+    condition: "The person is the task assignee",
   },
   {
     area: "Planning issue",
@@ -359,7 +359,7 @@ export function RolesPermissionsView() {
       <section>
         <h2 className="mb-1 text-sm font-semibold text-foreground">Assignment-scoped access</h2>
         <p className="mb-3 text-xs text-foreground-muted">
-          These controls apply to a specific package, service, work item, issue,
+          These controls apply to a specific package, service, task, issue,
           or review. An assignment narrows access to that record; it does not
           grant broad event editing rights.
         </p>
