@@ -27,8 +27,6 @@ import type {
   CapabilityCatalogResult,
   CapabilityCatalogListResult,
   EventCapability,
-  DeliverableItem,
-  TaskItem,
   BriefDocumentVersion,
   FieldProvenance,
 } from "../types/corporate-planning";
@@ -462,10 +460,22 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     input: {
+      // The provider engagement this output belongs to, when it is a service's
+      // deliverable rather than package-level internal work. Optional because an
+      // internal-strategy package legitimately owns deliverables with no service.
+      readonly serviceEngagementId?: string;
       readonly name: string;
       readonly description?: string;
       readonly acceptanceCriteria: string;
       readonly dueDate?: string;
+      // Where this output sits on the event timeline; the backend defaults it to
+      // PRE_EVENT if omitted. Shapes how long it may sit before deemed accept.
+      readonly timingProfile?: PackageScheduleWindow;
+      // When false, this output requires an explicit human sign-off (no
+      // auto-accept). Backend default is true.
+      readonly deemedAcceptanceEnabled?: boolean;
+      // Days from submission before deemed-acceptance; backend default is 5.
+      readonly deemedAcceptanceDays?: number;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -473,6 +483,57 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package deliverable.");
+  }
+
+  /**
+   * Records that the provider has handed a deliverable over for review. This
+   * starts its deemed-acceptance clock (the backend stamps submittedAt), so an
+   * unreviewed output can auto-accept once its window elapses.
+   */
+  async submitPackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/submit`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to submit the deliverable.");
+  }
+
+  /**
+   * Sends a submitted deliverable back for rework with a reason. The backend
+   * stops its deemed clock, so a deliverable awaiting changes never auto-accepts.
+   */
+  async requestPackageDeliverableChanges(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/request-changes`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to request changes on the deliverable.");
+  }
+
+  /**
+   * Waives a deliverable that is no longer required, with a reason. A waived
+   * output counts as "done" for package acceptance without ever being accepted.
+   */
+  async wavePackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/waive`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to waive the deliverable.");
   }
 
   /** Records explicit acceptance of one inspectable package output. */
@@ -1392,131 +1453,4 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to revert changes.");
   }
 
-  // ---- Deliverables ----
-
-  async listDeliverables(
-    planId: string,
-    serviceId: string,
-  ): Promise<DeliverableItem[]> {
-    const response = await this.http.get<ApiResponse<DeliverableItem[]>>(
-      `/api/v1/planning/services/${serviceId}/deliverables`,
-    );
-    return unwrap(response?.data, "Unable to load deliverables.");
-  }
-
-  async createDeliverable(
-    planId: string,
-    serviceId: string,
-    payload: {
-      description: string;
-      dueDate?: string | null;
-      assignedTo?: string | null;
-      acceptanceCriteria?: string | null;
-    },
-  ): Promise<DeliverableItem> {
-    const response = await this.http.post<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/services/${serviceId}/deliverables`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create deliverable.");
-  }
-
-  async updateDeliverable(
-    planId: string,
-    serviceId: string,
-    deliverableId: string,
-    payload: {
-      description: string;
-      dueDate?: string | null;
-      assignedTo?: string | null;
-      acceptanceCriteria?: string | null;
-    },
-  ): Promise<DeliverableItem> {
-    const response = await this.http.patch<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update deliverable.");
-  }
-
-  async deleteDeliverable(
-    planId: string,
-    serviceId: string,
-    deliverableId: string,
-  ): Promise<void> {
-    await this.http.delete<void>(
-      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
-    );
-  }
-
-  // ---- Tasks ----
-
-  async listTasks(planId: string, serviceId: string): Promise<TaskItem[]> {
-    const response = await this.http.get<ApiResponse<TaskItem[]>>(
-      `/api/v1/planning/services/${serviceId}/tasks`,
-    );
-    return unwrap(response?.data, "Unable to load tasks.");
-  }
-
-  async createTask(
-    planId: string,
-    serviceId: string,
-    payload: {
-      title: string;
-      description?: string | null;
-      priority?: string | null;
-      assignedTo?: string | null;
-      dueDate?: string | null;
-    },
-  ): Promise<TaskItem> {
-    const response = await this.http.post<ApiResponse<TaskItem>>(
-      `/api/v1/planning/services/${serviceId}/tasks`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create task.");
-  }
-
-  async updateTask(
-    planId: string,
-    serviceId: string,
-    taskId: string,
-    payload: {
-      title?: string | null;
-      description?: string | null;
-      priority?: string | null;
-      assignedTo?: string | null;
-      dueDate?: string | null;
-    },
-  ): Promise<TaskItem> {
-    const response = await this.http.patch<ApiResponse<TaskItem>>(
-      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update task.");
-  }
-
-  async deleteTask(
-    planId: string,
-    serviceId: string,
-    taskId: string,
-  ): Promise<void> {
-    await this.http.delete<void>(
-      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
-    );
-  }
-
-  // ---- Lifecycle Transition ----
-
-  async transitionLifecycle(
-    planId: string,
-    serviceId: string,
-    lifecycleStatus: string,
-  ): Promise<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]> {
-    const response = await this.http.patch<
-      ApiResponse<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]>
-    >(`/api/v1/planning/services/${serviceId}/lifecycle`, {
-      lifecycleStatus,
-    });
-    return unwrap(response?.data, "Unable to transition lifecycle.");
-  }
 }

@@ -16,7 +16,7 @@ function exceptionHref(
   exception: ControlExceptionDto,
 ): string {
   if (exception.serviceId)
-    return `/events/${eventId}/services/${exception.serviceId}`;
+    return `/events/${eventId}/coordination/services`;
   if (exception.entityType === "WORK_ITEM") return `/events/${eventId}/my-work`;
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;

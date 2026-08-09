@@ -104,8 +104,6 @@ export const queryKeyRegistry = {
       ["collaboration", eventId, "activity"] as const,
     notifications: (eventId: string) =>
       ["collaboration", eventId, "notifications"] as const,
-    serviceWorkspace: (eventId: string, serviceId: string) =>
-      ["collaboration", eventId, "service-workspace", serviceId] as const,
   },
 
   corporate: {

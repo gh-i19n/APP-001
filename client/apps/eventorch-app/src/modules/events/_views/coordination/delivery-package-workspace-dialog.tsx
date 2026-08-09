@@ -28,20 +28,30 @@ import { canEventAction, canPackage } from '../../lib/event-authorization'
 import {
   useAssignDeliveryPackageMutation,
   useAcceptPackageDeliverableMutation,
+  useRequestPackageDeliverableChangesMutation,
   useSetDeliveryPackageHealthMutation,
+  useSubmitPackageDeliverableMutation,
   useTransitionDeliveryPackageMutation,
   useScheduleDeliveryPackageMutation,
+  useWaivePackageDeliverableMutation,
 } from '../../hooks/use-corporate-plan'
 import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
   DeliveryPackage,
   DeliveryPackageStatus,
+  PackageDeliverable,
   PackageHealth,
 } from '../../types/coordination-commercial'
+import { AcceptPackageFlow } from './accept-package-flow'
 import {
   AddPackageRecordDialog,
   type PackageRecordKind,
 } from './add-package-record-dialog'
+import {
+  DeliverableReasonDialog,
+  type DeliverableReasonKind,
+} from './rfp-builder/deliverable-reason-dialog'
+import { ServiceDeliverablesPanel } from './rfp-builder/service-deliverables-panel'
 import {
   BUDGET_TREATMENT_LABELS,
   PACKAGE_HEALTH_LABELS,
@@ -162,9 +172,20 @@ export function DeliveryPackageWorkspaceDialog({
   const schedule = useScheduleDeliveryPackageMutation(eventId)
   const setHealth = useSetDeliveryPackageHealthMutation(eventId)
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
+  const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
+  const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
+  const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const { data: session } = useSession()
   const authorization = useEventAuthorization(eventId)
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null)
+  // The reason-capturing decision (request changes / waive) currently open, and
+  // which deliverable it targets. Null closes the shared reason dialog.
+  const [reasonKind, setReasonKind] = useState<DeliverableReasonKind | null>(
+    null,
+  )
+  const [reasonTarget, setReasonTarget] = useState<PackageDeliverable | null>(
+    null,
+  )
   const [budgetToEdit, setBudgetToEdit] = useState<string | null>(null)
   const [serviceToCancel, setServiceToCancel] = useState<string | null>(null)
   const [serviceToEdit, setServiceToEdit] = useState<string | null>(null)
@@ -182,6 +203,11 @@ export function DeliveryPackageWorkspaceDialog({
   const serviceEstimateTotal = deliveryPackage.serviceEngagements.reduce(
     (total, item) => total + (item.estimatedAmount ?? 0),
     0,
+  )
+  // Resolves a deliverable's serviceEngagementId to the provider name, so each
+  // output row can say which service it belongs to (or read as package-level).
+  const engagementNameById = new Map(
+    deliveryPackage.serviceEngagements.map((item) => [item.id, item.name]),
   )
   const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
   const hasUnsavedTargetDates =
@@ -232,6 +258,57 @@ export function DeliveryPackageWorkspaceDialog({
     currentTeamMemberId,
     'ACCEPT_PACKAGE_OUTPUT',
   )
+  // True while any deliverable lifecycle mutation is in flight, to lock the
+  // panel's per-row actions against double submission.
+  const deliverablePending =
+    submitDeliverable.isPending ||
+    acceptDeliverable.isPending ||
+    requestChanges.isPending ||
+    waiveDeliverable.isPending
+
+  /** Fires the open reason-decision (request changes / waive) with its reason. */
+  function confirmDeliverableReason(reason: string) {
+    if (!reasonKind || !reasonTarget) return
+    const input = {
+      packageId: deliveryPackage.id,
+      deliverableId: reasonTarget.id,
+      reason,
+    }
+    const onSettled = {
+      onSuccess: () => {
+        setReasonKind(null)
+        setReasonTarget(null)
+      },
+      onError: (error: unknown) =>
+        feedback.error(
+          error,
+          'Unable to record that decision. Please try again.',
+        ),
+    }
+    if (reasonKind === 'request-changes') requestChanges.mutate(input, onSettled)
+    else waiveDeliverable.mutate(input, onSettled)
+  }
+
+  /**
+   * Walks a ready package to ACCEPTED. The backend transition guard allows only
+   * one lifecycle stage per call, and a ready package may still sit at ACTIVE
+   * (one stage short of DELIVERED, two short of ACCEPTED), so step through
+   * DELIVERED first when needed. Awaiting each keeps the guided flow's success
+   * state honest.
+   */
+  const acceptPackageToAccepted = async () => {
+    if (deliveryPackage.lifecycleStatus === 'ACTIVE') {
+      await transition.mutateAsync({
+        packageId: deliveryPackage.id,
+        status: 'DELIVERED',
+      })
+    }
+    await transition.mutateAsync({
+      packageId: deliveryPackage.id,
+      status: 'ACCEPTED',
+    })
+  }
+
   const canCancelProviderService = canManageDelivery
   const canPermanentlyDelete = deliveryPackage.deletable
   const canRemovePackage =
@@ -902,13 +979,21 @@ export function DeliveryPackageWorkspaceDialog({
                   </div>
                 </section>
 
-                <section>
-                  <div
-                    className={cn('flex items-center justify-between gap-3')}
-                  >
-                    <h3 className={cn('text-sm font-semibold text-foreground')}>
-                      Expected deliverables
-                    </h3>
+                {/*
+                  The package's outputs, across every service, driven by the
+                  same shared panel the single-service Service Workspace uses —
+                  one source of truth for the deliverable UI. `engagementNameById`
+                  turns on the per-row service label because this list spans
+                  services; the header action carries "Add deliverable".
+                */}
+                <ServiceDeliverablesPanel
+                  canAcceptOutputs={canAcceptOutputs}
+                  canManageDelivery={canManageDelivery}
+                  deliverables={deliveryPackage.deliverables}
+                  engagementNameById={engagementNameById}
+                  heading='Expected deliverables'
+                  pending={deliverablePending}
+                  headerAction={
                     <MainButton
                       size='sm'
                       variant='primary'
@@ -919,58 +1004,49 @@ export function DeliveryPackageWorkspaceDialog({
                     >
                       Add deliverable
                     </MainButton>
+                  }
+                  onAccept={(deliverable) =>
+                    acceptDeliverable.mutate({
+                      packageId: deliveryPackage.id,
+                      deliverableId: deliverable.id,
+                    })
+                  }
+                  onRequestChanges={(deliverable) => {
+                    setReasonTarget(deliverable)
+                    setReasonKind('request-changes')
+                  }}
+                  onSubmit={(deliverable) =>
+                    submitDeliverable.mutate({
+                      packageId: deliveryPackage.id,
+                      deliverableId: deliverable.id,
+                    })
+                  }
+                  onWaive={(deliverable) => {
+                    setReasonTarget(deliverable)
+                    setReasonKind('waive')
+                  }}
+                />
+
+                {/*
+                  Guided package sign-off. The flow itself stays mounted (so its
+                  terminal success modal survives the accept, which flips
+                  readiness off); its `ready` prop decides whether the trigger
+                  shows — only when the backend marks the package ready and it is
+                  not already terminal.
+                */}
+                {canAcceptOutputs ? (
+                  <div className={cn('flex justify-end')}>
+                    <AcceptPackageFlow
+                      deliveryPackage={deliveryPackage}
+                      ready={
+                        deliveryPackage.readyToAccept &&
+                        deliveryPackage.lifecycleStatus !== 'ACCEPTED' &&
+                        deliveryPackage.lifecycleStatus !== 'CLOSED'
+                      }
+                      onAccept={acceptPackageToAccepted}
+                    />
                   </div>
-                  <div className={cn('mt-3 space-y-2')}>
-                    {deliveryPackage.deliverables.map((deliverable) => (
-                      <div
-                        className={cn(
-                          'rounded-md border border-border px-3 py-2',
-                        )}
-                        key={deliverable.id}
-                      >
-                        <div
-                          className={cn(
-                            'flex items-center justify-between gap-3',
-                          )}
-                        >
-                          <p
-                            className={cn(
-                              'text-sm font-medium text-foreground',
-                            )}
-                          >
-                            {deliverable.name}
-                          </p>
-                          {/* <Badge variant='outline'>
-                            {plannerLabel(
-                              DELIVERABLE_STATUS_LABELS,
-                              deliverable.status,
-                            )}
-                          </Badge> */}
-                        </div>
-                        <p className={cn('mt-1 text-xs')}>
-                          Approval requirement: {deliverable.acceptanceCriteria}
-                        </p>
-                        {deliverable.status !== 'ACCEPTED' &&
-                        canAcceptOutputs ? (
-                          <MainButton
-                            className={cn('mt-2')}
-                            isDisabled={acceptDeliverable.isPending}
-                            size='sm'
-                            variant='ghost'
-                            onClick={() =>
-                              acceptDeliverable.mutate({
-                                packageId: deliveryPackage.id,
-                                deliverableId: deliverable.id,
-                              })
-                            }
-                          >
-                            Accept output
-                          </MainButton>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </section>
+                ) : null}
               </div>
             </TabsContent>
           </Tabs>
@@ -992,10 +1068,24 @@ export function DeliveryPackageWorkspaceDialog({
         packageName={deliveryPackage.name}
         packageScope={deliveryPackage.scope}
         allocations={deliveryPackage.allocations}
+        serviceEngagements={deliveryPackage.serviceEngagements}
         teamMembers={teamMembers}
         onChangeKind={setRecordKind}
         onOpenChange={(next) => {
           if (!next) setRecordKind(null)
+        }}
+      />
+      {/* Shared reason capture for the request-changes / waive decisions. */}
+      <DeliverableReasonDialog
+        deliverableName={reasonTarget?.name ?? null}
+        kind={reasonKind}
+        pending={requestChanges.isPending || waiveDeliverable.isPending}
+        onConfirm={confirmDeliverableReason}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReasonKind(null)
+            setReasonTarget(null)
+          }
         }}
       />
       {canManageCommercials ? (

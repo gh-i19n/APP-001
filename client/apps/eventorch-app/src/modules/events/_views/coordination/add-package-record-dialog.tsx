@@ -24,11 +24,17 @@ import {
   useCreatePackageTaskMutation,
 } from "../../hooks/use-corporate-plan";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+import { Switch } from "@eventorch/ui/components/switch";
 import type {
   PackageAllocation,
   PackageBudgetTreatment,
+  PackageScheduleWindow,
+  ServiceEngagement,
 } from "../../types/coordination-commercial";
-import { BUDGET_TREATMENT_LABELS } from "./planner-language";
+import {
+  BUDGET_TREATMENT_LABELS,
+  DELIVERABLE_TIMING_LABELS,
+} from "./planner-language";
 
 export type PackageRecordKind =
   | "allocation"
@@ -45,6 +51,12 @@ interface AddPackageRecordDialogProps {
   readonly kind: PackageRecordKind | null;
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly allocations: readonly PackageAllocation[];
+  /**
+   * The package's provider engagements, offered when adding a deliverable so a
+   * planner can tie an output to the service that produces it. Empty on an
+   * internal-strategy package, in which case the picker is simply not shown.
+   */
+  readonly serviceEngagements: readonly ServiceEngagement[];
   readonly onOpenChange: (open: boolean) => void;
   /**
    * Switches the dialog to a different record kind without closing it.
@@ -76,6 +88,7 @@ export function AddPackageRecordDialog({
   kind,
   teamMembers,
   allocations,
+  serviceEngagements,
   onOpenChange,
   onChangeKind,
 }: AddPackageRecordDialogProps) {
@@ -93,6 +106,21 @@ export function AddPackageRecordDialog({
   const [fundingTreatment, setFundingTreatment] =
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [allocationId, setAllocationId] = useState<string | undefined>();
+  /**
+   * Which provider engagement a deliverable belongs to. Undefined means the
+   * planner has not linked it to a service — a legitimate package-level output.
+   */
+  const [engagementId, setEngagementId] = useState<string | undefined>();
+  /**
+   * Deliverable timing + deemed-acceptance config (Slice 2). Defaults mirror the
+   * backend: before the event, auto-accept on, five days. The planner tunes
+   * these per output because when work is due — and how long it may sit before
+   * it is deemed accepted — depends on where it lands on the event timeline.
+   */
+  const [timingProfile, setTimingProfile] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
+  const [deemedEnabled, setDeemedEnabled] = useState(true);
+  const [deemedDays, setDeemedDays] = useState("5");
 
   /**
    * Clears the shared draft whenever the record kind changes. The five kinds
@@ -108,6 +136,10 @@ export function AddPackageRecordDialog({
     setDate("");
     setOwnerId(undefined);
     setAllocationId(undefined);
+    setEngagementId(undefined);
+    setTimingProfile("PRE_EVENT");
+    setDeemedEnabled(true);
+    setDeemedDays("5");
   }, [kind]);
   const pending =
     allocate.isPending ||
@@ -145,6 +177,10 @@ export function AddPackageRecordDialog({
     setDate("");
     setOwnerId(undefined);
     setAllocationId(undefined);
+    setEngagementId(undefined);
+    setTimingProfile("PRE_EVENT");
+    setDeemedEnabled(true);
+    setDeemedDays("5");
     onOpenChange(false);
     feedback.success(`Package ${kind} added`);
   }
@@ -201,10 +237,20 @@ export function AddPackageRecordDialog({
       deliver.mutate(
         {
           packageId,
+          // Only sent when the planner tied this output to a service; a
+          // package-level deliverable leaves it undefined.
+          serviceEngagementId: engagementId,
           name,
           description: description || undefined,
           acceptanceCriteria: criteria,
           dueDate: date || undefined,
+          timingProfile,
+          deemedAcceptanceEnabled: deemedEnabled,
+          // Only meaningful when deemed-acceptance is on; the backend clamps to
+          // a minimum of 1 and falls back to 5 for a non-numeric value.
+          deemedAcceptanceDays: deemedEnabled
+            ? Number(deemedDays) || 5
+            : undefined,
         },
         { onSuccess: complete, onError },
       );
@@ -403,6 +449,103 @@ export function AddPackageRecordDialog({
               onChange={(event) => setCriteria(event.target.value)}
             />
           </div>
+        ) : null}
+
+        {/*
+          Ties a deliverable to the provider engagement that produces it, so the
+          Service Workspace can show a service's outputs (it filters on this
+          link). Only offered when the package has engagements; an internal
+          package's package-level output stays "Not tied to a service".
+        */}
+        {kind === "deliverable" && serviceEngagements.length > 0 ? (
+          <div className="space-y-2">
+            <Label>For which service?</Label>
+            <Select
+              value={engagementId ?? "none"}
+              onValueChange={(value) =>
+                setEngagementId(value === "none" ? undefined : value)
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">
+                  Not tied to a service (package-level)
+                </SelectItem>
+                {serviceEngagements.map((engagement) => (
+                  <SelectItem key={engagement.id} value={engagement.id}>
+                    {engagement.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+
+        {/*
+          Slice 2 timing + deemed-acceptance config. The timing profile decides
+          how the deemed-acceptance window is computed (pre-event work is capped
+          at the event start); the switch turns off auto-accept for high-stakes
+          outputs that must be signed off by a person; the N-days field tunes the
+          window when auto-accept is on.
+        */}
+        {kind === "deliverable" ? (
+          <>
+            <div className="space-y-2">
+              <Label>When is this due on the event timeline?</Label>
+              <Select
+                value={timingProfile}
+                onValueChange={(value) =>
+                  setTimingProfile(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(DELIVERABLE_TIMING_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="package-record-deemed">
+                  Auto-accept if left unreviewed
+                </Label>
+                <p className="text-xs text-foreground-muted">
+                  Turn off for work that must be signed off by a person.
+                </p>
+              </div>
+              <Switch
+                id="package-record-deemed"
+                checked={deemedEnabled}
+                onCheckedChange={setDeemedEnabled}
+              />
+            </div>
+
+            {deemedEnabled ? (
+              <div className="space-y-2">
+                <Label htmlFor="package-record-deemed-days">
+                  Days before auto-accept
+                </Label>
+                <Input
+                  id="package-record-deemed-days"
+                  min="1"
+                  type="number"
+                  value={deemedDays}
+                  onChange={(event) => setDeemedDays(event.target.value)}
+                />
+              </div>
+            ) : null}
+          </>
         ) : null}
 
         {kind === "task" ? (

@@ -8,6 +8,85 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+## 2026-08-09 — Coordination Slice 2 frontend (award → delivery → acceptance)
+
+### `deemedCountdown` / `formatDate` helpers (deliverables panel)
+- **Where:** `service-deliverables-panel.tsx` (`deemedCountdown`).
+- **Behavior to cover:** a deadline >1 day out reads "Auto-accepts in N days";
+  exactly 1 day → "tomorrow"; 0 or past → "today"; null / invalid ISO → null.
+- **Why it matters:** this is the headline of the slice; an off-by-one or a
+  wrong "today/tomorrow" boundary misstates how long a planner has to intervene.
+
+### Deliverable panel action gating by status + permission
+- **Where:** `service-deliverables-panel.tsx` (the `canSubmit` / `canDecide` /
+  `canWaive` derivation).
+- **Behavior to cover:** DEFINED/IN_PROGRESS/CHANGES_REQUIRED show "Mark
+  submitted" only with `canManageDelivery`; SUBMITTED shows Accept + Request
+  changes only with `canAcceptOutputs`; Waive shows from any non-terminal with
+  `canAcceptOutputs`; ACCEPTED/WAIVED show no actions; the countdown shows only
+  for SUBMITTED + deemed-enabled + a deadline.
+- **Why it matters:** mirrors the backend transition guard and the two package
+  authorities; a wrong gate either offers an action the backend will reject or
+  hides one the planner needs.
+
+### Acceptance-method + timing labels render
+- **Where:** `service-deliverables-panel.tsx`, `planner-language.ts`
+  (`DELIVERABLE_ACCEPTANCE_METHOD_LABELS`, `DELIVERABLE_TIMING_LABELS`,
+  the `CHANGES_REQUIRED` fix in `DELIVERABLE_STATUS_LABELS`).
+- **Behavior to cover:** an ACCEPTED deliverable shows "Accepted by a person"
+  (EXPLICIT) vs "Auto-accepted" (DEEMED); timing profile renders the plain
+  label; a CHANGES_REQUIRED status reads "Changes requested" (not the old,
+  wrong "REJECTED" key).
+- **Why it matters:** the REJECTED→CHANGES_REQUIRED key was a real mismatch —
+  the backend never emits REJECTED, so the label silently fell through.
+
+### `AcceptPackageFlow` step machine + success-modal survival
+- **Where:** `accept-package-flow.tsx`.
+- **Behavior to cover:** trigger shows only when `ready`; confirm step names
+  the affected engagements + deliverables; a failed accept keeps the confirm
+  step (toast, no success); a successful accept shows the terminal success
+  modal AND that modal survives `ready` flipping to false (the flow stays
+  mounted, gated by `ready` on the trigger only, not the whole component).
+- **Why it matters:** the guided-lifecycle law requires a dismissible success
+  modal; the naive parent-gated render tore it down on success (caught in
+  browser verification).
+
+### Stepwise package accept (`acceptPackageToAccepted`)
+- **Where:** `service-workspace-view.tsx` and
+  `delivery-package-workspace-dialog.tsx` (`acceptPackageToAccepted`).
+- **Behavior to cover:** an ACTIVE package transitions DELIVERED then ACCEPTED
+  (two awaited calls); a DELIVERED package transitions ACCEPTED only (one).
+- **Why it matters:** the backend transition guard allows one stage per call
+  while `readyToAccept` is true from ACTIVE — a direct ACTIVE→ACCEPTED 409s.
+  **NB backend seam flagged separately** (see current-feature.md 2026-08-09).
+
+## 2026-08-08 — Deliverable ↔ service-engagement link (create form + display)
+
+### Deliverable create form offers and sends `serviceEngagementId`
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/add-package-record-dialog.tsx`
+  (deliverable branch of `submit`; the "For which service?" `Select`).
+- **Behavior to cover:** when `serviceEngagements` is non-empty, the deliverable
+  kind renders the picker with a "Not tied to a service (package-level)" option
+  plus one option per engagement; selecting an engagement sends its id as
+  `serviceEngagementId`; leaving the default sends `undefined` (the `"none"`
+  sentinel maps to `undefined`, never the string `"none"`); when
+  `serviceEngagements` is empty the picker is not rendered and no
+  `serviceEngagementId` is sent; the field resets on kind-change and on success.
+- **Why it matters:** without the id the Service Workspace can never show a
+  service's deliverables (it filters on this link), and Slice 2's whole
+  submit→accept→cascade chain would be built on unlinkable deliverables. A
+  regression here silently reinstates the empty-deliverables dead-end.
+
+### Deliverable row shows its linked service (or package-level)
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/delivery-package-workspace-dialog.tsx`
+  (the `engagementNameById` lookup + the deliverable row in Tasks & outputs).
+- **Behavior to cover:** a deliverable with a `serviceEngagementId` renders
+  `Service: <engagement name>`; an unknown/stale id renders
+  `Service: Unknown service`; a null id renders `Package-level output`.
+- **Why it matters:** the package view must mirror the same link the Service
+  Workspace reads, so a planner can see at a glance which outputs belong to a
+  service vs. the package itself.
+
 ### Engagement sourcing-phase collapse
 - **Where:** `client/apps/eventorch-app/src/modules/events/_views/coordination/planner-language.ts`
   (`engagementPhase`, `ENGAGEMENT_PHASES`).

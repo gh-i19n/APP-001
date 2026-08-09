@@ -72,7 +72,7 @@ export function RunOfShowView() {
                             variant="outline"
                           >
                             <Link
-                              href={`/events/${eventId}/services/${item.id}`}
+                              href={`/events/${eventId}/coordination/services`}
                             >
                               Open service
                               <Icon name="ChevronRight" size={13} />

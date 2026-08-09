@@ -9,7 +9,6 @@ import type {
   UserNotificationDto,
   WorkCommentDto,
   WorkItemDto,
-  ServiceCoordinationWorkspaceDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -155,86 +154,4 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to update the work item.");
   }
 
-  async getServiceWorkspace(
-    eventId: string,
-    serviceId: string,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.get<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination`);
-    return unwrap(response?.data, "Unable to load service workspace.");
-  }
-
-  async assignServiceOwner(
-    eventId: string,
-    serviceId: string,
-    teamMemberId: string | null,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/owner`, {
-      teamMemberId,
-    });
-    return unwrap(response?.data, "Unable to assign service owner.");
-  }
-
-  async saveServiceBrief(
-    eventId: string,
-    serviceId: string,
-    briefJson: string,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/brief`, {
-      briefJson,
-    });
-    return unwrap(response?.data, "Unable to save service brief.");
-  }
-
-  async createServiceTask(
-    eventId: string,
-    serviceId: string,
-    payload: {
-      readonly title: string;
-      readonly description?: string | null;
-      readonly priority?: string | null;
-      readonly assignedTo?: string | null;
-      readonly dueDate?: string | null;
-    },
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.post<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(
-      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create service task.");
-  }
-
-  async updateServiceTask(
-    eventId: string,
-    serviceId: string,
-    taskId: string,
-    payload: {
-      readonly title?: string;
-      readonly description?: string | null;
-      readonly clearDescription?: boolean;
-      readonly status?: string;
-      readonly blockedReason?: string | null;
-      readonly clearBlockedReason?: boolean;
-      readonly priority?: string;
-      readonly assignedTo?: string | null;
-      readonly clearAssignedTo?: boolean;
-      readonly dueDate?: string | null;
-      readonly clearDueDate?: boolean;
-    },
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(
-      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks/${taskId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update service task.");
-  }
 }

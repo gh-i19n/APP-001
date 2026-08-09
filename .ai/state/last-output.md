@@ -3880,6 +3880,18 @@ Wide-screen form rows now use deliberate 12-column proportions across every
 tab, so descriptive inputs fill available space while numeric and destructive
 controls remain compact.
 
+## 2026-08-09 — Whole-application cleanup pass
+
+Deleted the redirect-only legacy route families, the standalone legacy service
+workspace surface, its client hooks/types/service methods, the unused Proposal
+planner API, and the orphaned server service coordination/task/deliverable/
+lifecycle controllers and application services. Removed the now-orphaned
+request DTOs, ServiceTaskPort, and backend test. Kept old ServiceTask and
+Deliverable persistence/read models because current lifecycle projections still
+depend on them. Backend `./gradlew check`, frontend lint, typecheck, and build
+pass. Frontend tests remain 82/85 with the pre-existing stale navigation and
+readiness assertions.
+
 ## 2026-08-04 — Color-system research handoff
 
 Completed a repository-backed color audit and professional design-system

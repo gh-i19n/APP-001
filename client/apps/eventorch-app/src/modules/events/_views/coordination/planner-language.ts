@@ -1,7 +1,9 @@
 import type {
+  DeliverableAcceptanceMethod,
   DeliveryPackageStatus,
   DeliveryStrategy,
   PackageBudgetTreatment,
+  PackageDeliverableStatus,
   PackageDependencyStatus,
   PackageHealth,
   PackageScheduleWindow,
@@ -250,13 +252,40 @@ export function procurementStageMeta(
 }
 
 /** Labels deliverable states as review outcomes instead of system constants. */
-export const DELIVERABLE_STATUS_LABELS: Record<string, string> = {
+export const DELIVERABLE_STATUS_LABELS: Record<
+  PackageDeliverableStatus,
+  string
+> = {
   DEFINED: "Output defined",
   IN_PROGRESS: "Being prepared",
   SUBMITTED: "Ready for review",
+  CHANGES_REQUIRED: "Changes requested",
   ACCEPTED: "Approved",
-  REJECTED: "Changes requested",
   WAIVED: "No longer required",
+};
+
+/**
+ * Plain-language names for where a deliverable sits on the event timeline. The
+ * same three windows a package uses, but chosen per-deliverable — a service
+ * reads as "hybrid" when its outputs span more than one of these.
+ */
+export const DELIVERABLE_TIMING_LABELS: Record<PackageScheduleWindow, string> = {
+  PRE_EVENT: "Before the event",
+  EVENT_DAY: "On event day",
+  POST_EVENT: "After the event",
+};
+
+/**
+ * Explains how an accepted output came to be accepted. DEEMED means the
+ * automatic sweep signed it off after its review window elapsed untouched;
+ * EXPLICIT means a person accepted it.
+ */
+export const DELIVERABLE_ACCEPTANCE_METHOD_LABELS: Record<
+  DeliverableAcceptanceMethod,
+  string
+> = {
+  EXPLICIT: "Accepted by a person",
+  DEEMED: "Auto-accepted",
 };
 
 /** Returns a safe human-readable fallback for values added by a future backend release. */

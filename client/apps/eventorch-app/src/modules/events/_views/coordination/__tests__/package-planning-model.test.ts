@@ -35,6 +35,7 @@ function packageFixture(
     deliverables: [],
     tasks: [],
     deletable: false,
+    readyToAccept: false,
     ...overrides,
   };
 }

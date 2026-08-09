@@ -9,7 +9,6 @@ import { useSession } from "@/lib/session";
 import {
   useAddWorkComment,
   useMyWork,
-  useUpdateServiceTask,
   useWorkComments,
 } from "../../hooks/use-collaboration";
 import {
@@ -27,7 +26,6 @@ import { DesignShell } from "../dashboards/shared/design-shell";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
 import { AddWorkItemDialog } from "./add-work-item-dialog";
 import { AdHocWorkItemDetail } from "./ad-hoc-work-item-detail";
-import { ServiceWorkItemDetail } from "./service-work-item-detail";
 import { WorkItemCard } from "./work-item-card";
 import { canEventAction } from "../../lib/event-authorization";
 
@@ -93,10 +91,6 @@ export function MyWorkView() {
     eventId,
     selectedItem?.contextType,
     selectedItem?.contextId,
-  );
-  const updateServiceTask = useUpdateServiceTask(
-    eventId,
-    selectedItem?.parentContextId ?? undefined,
   );
   const [addWorkItemOpen, setAddWorkItemOpen] = useState(false);
   const packages = useMemo(
@@ -291,17 +285,7 @@ export function MyWorkView() {
                     />
                   </section>
                 ) : (
-                  <ServiceWorkItemDetail
-                    eventId={eventId!}
-                    item={selectedItem}
-                    onCompleteTask={(item) =>
-                      updateServiceTask.mutate({
-                        taskId: item.contextId,
-                        status: "COMPLETED",
-                      })
-                    }
-                    updating={updateServiceTask.isPending}
-                  />
+                  <AdHocWorkItemDetail eventId={eventId!} item={selectedItem} />
                 )}
                 <CommentThread
                   comments={commentsForDisplay}

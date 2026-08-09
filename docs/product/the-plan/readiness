@@ -1,8 +1,0 @@
-concept commmercial readiness
-=============================
-
-For commercial readiness, it is promising but not fully polished. I would not call Concept “commercial-grade” until these are handled:
-Refactor non-trivial application services that still import infrastructure repositories directly, especially ConceptApprovalSnapshotService and ApprovalService.
-Clean remaining legacy terminology/routes like active references to planning, UOB, and /concept/understanding redirects.
-Do a frontend browser verification pass of the full Concept journey: brief → understanding confirmation → big idea → budget estimate acceptance → internal review → client approval → stage complete.
-Tighten error UX around blockers so planners see clear next actions, not raw backend messages.

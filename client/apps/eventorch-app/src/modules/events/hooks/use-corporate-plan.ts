@@ -651,10 +651,18 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
       service,
       input: {
         readonly packageId: string;
+        // Links this output to the provider engagement it belongs to; omitted
+        // for package-level internal deliverables (see the service wrapper).
+        readonly serviceEngagementId?: string;
         readonly name: string;
         readonly description?: string;
         readonly acceptanceCriteria: string;
         readonly dueDate?: string;
+        // Slice 2 timing + deemed-acceptance config (backend supplies defaults
+        // when omitted: PRE_EVENT, enabled, 5 days).
+        readonly timingProfile?: PackageScheduleWindow;
+        readonly deemedAcceptanceEnabled?: boolean;
+        readonly deemedAcceptanceDays?: number;
       },
     ) => service.createPackageDeliverable(eventId!, input.packageId, input),
     {
@@ -677,6 +685,79 @@ export function useAcceptPackageDeliverableMutation(eventId?: string) {
         eventId!,
         input.packageId,
         input.deliverableId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Records a deliverable as handed over for review (starts the deemed clock). */
+export function useSubmitPackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly packageId: string; readonly deliverableId: string },
+    ) =>
+      service.submitPackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Sends a submitted deliverable back for rework with a required reason. */
+export function useRequestPackageDeliverableChangesMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.requestPackageDeliverableChanges(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.reason,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Waives a no-longer-required deliverable with a required reason. */
+export function useWaivePackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.wavePackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.reason,
       ),
     {
       invalidateQueries: () =>

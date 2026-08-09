@@ -11,6 +11,7 @@ import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import {
+  useAcceptPackageDeliverableMutation,
   useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
@@ -18,11 +19,23 @@ import {
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
   useRecordRfpProposalMutation,
+  useRequestPackageDeliverableChangesMutation,
   useShortlistRfpVendorMutation,
+  useSubmitPackageDeliverableMutation,
+  useTransitionDeliveryPackageMutation,
   useTransitionPackageEngagementMutation,
+  useWaivePackageDeliverableMutation,
 } from '../../hooks/use-corporate-plan'
-import { useEventAuthorization } from '../../hooks/use-planner-event'
-import { canEventAction } from '../../lib/event-authorization'
+import { useEventAuthorization, useEventTeamMembers } from '../../hooks/use-planner-event'
+import { useSession } from '@/lib/session'
+import { canEventAction, canPackage } from '../../lib/event-authorization'
+import { feedback } from '@/lib/tools/feedback'
+import type { PackageDeliverable } from '../../types/coordination-commercial'
+import { AcceptPackageFlow } from './accept-package-flow'
+import {
+  DeliverableReasonDialog,
+  type DeliverableReasonKind,
+} from './rfp-builder/deliverable-reason-dialog'
 import type {
   DeliveryPackage,
   ServiceEngagement,
@@ -157,11 +170,27 @@ export function ServiceWorkspaceView() {
   const recommendProposal = useRecommendRfpProposalMutation(eventId)
   const awardProposal = useAwardRfpProposalMutation(eventId)
   const transitionEngagement = useTransitionPackageEngagementMutation(eventId)
+  // Slice 2 deliverable lifecycle mutations, driven from the deliverables panel.
+  const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
+  const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
+  const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
+  const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
+  const acceptPackage = useTransitionDeliveryPackageMutation(eventId)
+  const team = useEventTeamMembers(eventId ?? '')
+  const { data: session } = useSession()
 
   const [createRfpOpen, setCreateRfpOpen] = useState(false)
   const [shortlistOpen, setShortlistOpen] = useState(false)
   const [proposalCandidate, setProposalCandidate] =
     useState<RfpCandidate | null>(null)
+  // The reason-capturing decision (request changes / waive) currently open, and
+  // which deliverable it applies to. Null closes the shared dialog.
+  const [reasonKind, setReasonKind] = useState<DeliverableReasonKind | null>(
+    null,
+  )
+  const [reasonTarget, setReasonTarget] = useState<PackageDeliverable | null>(
+    null,
+  )
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -198,6 +227,71 @@ export function ServiceWorkspaceView() {
       ),
     [resolved?.deliveryPackage.deliverables, serviceId],
   )
+
+  // Deliverable actions use the finer package-scoped authorities (not the broad
+  // GOVERN_COORDINATION gate that sourcing uses): recording a submission is
+  // delivery work; accepting / requesting changes / waiving are acceptance
+  // decisions. Both fall back to false without a resolved package.
+  const currentTeamMemberId =
+    team.data?.find((member) => member.userId === session?.user.id)?.id ?? null
+  const canManageDelivery = resolved
+    ? canPackage(
+        actor,
+        resolved.deliveryPackage,
+        currentTeamMemberId,
+        'MANAGE_ASSIGNED_DELIVERY',
+      )
+    : false
+  const canAcceptOutputs = resolved
+    ? canPackage(
+        actor,
+        resolved.deliveryPackage,
+        currentTeamMemberId,
+        'ACCEPT_PACKAGE_OUTPUT',
+      )
+    : false
+  const deliverablePending =
+    submitDeliverable.isPending ||
+    acceptDeliverable.isPending ||
+    requestChanges.isPending ||
+    waiveDeliverable.isPending
+
+  /** Fires the open reason-decision (request changes / waive) with its reason. */
+  const confirmReason = (reason: string) => {
+    if (!resolved || !reasonKind || !reasonTarget) return
+    const input = {
+      packageId: resolved.deliveryPackage.id,
+      deliverableId: reasonTarget.id,
+      reason,
+    }
+    const onSettled = {
+      onSuccess: () => {
+        setReasonKind(null)
+        setReasonTarget(null)
+      },
+      onError: (error: unknown) =>
+        feedback.error(error, 'Unable to record that decision. Please try again.'),
+    }
+    if (reasonKind === 'request-changes') requestChanges.mutate(input, onSettled)
+    else waiveDeliverable.mutate(input, onSettled)
+  }
+
+  /**
+   * Walks a ready package to ACCEPTED. The backend transition guard only allows
+   * one lifecycle stage at a time, and a package that is ready to accept may sit
+   * at ACTIVE — one stage short of DELIVERED, two short of ACCEPTED. So we step
+   * through DELIVERED first when needed, then ACCEPTED, awaiting each so the
+   * guided flow only reports success once the package is truly signed off.
+   */
+  const acceptPackageToAccepted = async (pkg: DeliveryPackage) => {
+    if (pkg.lifecycleStatus === 'ACTIVE') {
+      await acceptPackage.mutateAsync({
+        packageId: pkg.id,
+        status: 'DELIVERED',
+      })
+    }
+    await acceptPackage.mutateAsync({ packageId: pkg.id, status: 'ACCEPTED' })
+  }
 
   const loading = commercial.isLoading || procurement.isLoading
   const isError = commercial.isError || procurement.isError
@@ -382,7 +476,32 @@ export function ServiceWorkspaceView() {
                     no longer available for a cancelled engagement.
                   </InlineNotice>
                   <div className={cn('mt-10')}>
-                    <ServiceDeliverablesPanel deliverables={deliverables} />
+                    <ServiceDeliverablesPanel
+                      canAcceptOutputs={canAcceptOutputs}
+                      canManageDelivery={canManageDelivery}
+                      deliverables={deliverables}
+                      pending={deliverablePending}
+                      onAccept={(deliverable) =>
+                        acceptDeliverable.mutate({
+                          packageId: deliveryPackage.id,
+                          deliverableId: deliverable.id,
+                        })
+                      }
+                      onRequestChanges={(deliverable) => {
+                        setReasonTarget(deliverable)
+                        setReasonKind('request-changes')
+                      }}
+                      onSubmit={(deliverable) =>
+                        submitDeliverable.mutate({
+                          packageId: deliveryPackage.id,
+                          deliverableId: deliverable.id,
+                        })
+                      }
+                      onWaive={(deliverable) => {
+                        setReasonTarget(deliverable)
+                        setReasonKind('waive')
+                      }}
+                    />
                   </div>
                 </>
               ) : (
@@ -466,10 +585,72 @@ export function ServiceWorkspaceView() {
 
                   {/* Deliverables: what the provider must hand over. */}
                   <div className={cn('mt-10 bg-surface p-6 shadow-xs rounded-xl')}>
-                    <ServiceDeliverablesPanel deliverables={deliverables} />
+                    <ServiceDeliverablesPanel
+                      canAcceptOutputs={canAcceptOutputs}
+                      canManageDelivery={canManageDelivery}
+                      deliverables={deliverables}
+                      pending={deliverablePending}
+                      onAccept={(deliverable) =>
+                        acceptDeliverable.mutate({
+                          packageId: deliveryPackage.id,
+                          deliverableId: deliverable.id,
+                        })
+                      }
+                      onRequestChanges={(deliverable) => {
+                        setReasonTarget(deliverable)
+                        setReasonKind('request-changes')
+                      }}
+                      onSubmit={(deliverable) =>
+                        submitDeliverable.mutate({
+                          packageId: deliveryPackage.id,
+                          deliverableId: deliverable.id,
+                        })
+                      }
+                      onWaive={(deliverable) => {
+                        setReasonTarget(deliverable)
+                        setReasonKind('waive')
+                      }}
+                    />
+
+                    {/*
+                      The guided package sign-off appears only once the backend
+                      says the package is ready (every engagement accepted, every
+                      output accepted or waived) and the viewer can accept
+                      outputs. The backend never auto-advances the package — this
+                      human action is the last word.
+                    */}
+                    {canAcceptOutputs ? (
+                      <div className={cn('mt-6 flex justify-end')}>
+                        <AcceptPackageFlow
+                          deliveryPackage={deliveryPackage}
+                          ready={
+                            deliveryPackage.readyToAccept &&
+                            deliveryPackage.lifecycleStatus !== 'ACCEPTED' &&
+                            deliveryPackage.lifecycleStatus !== 'CLOSED'
+                          }
+                          onAccept={() =>
+                            acceptPackageToAccepted(deliveryPackage)
+                          }
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 </>
               )}
+
+              {/* Shared reason capture for request-changes / waive decisions. */}
+              <DeliverableReasonDialog
+                deliverableName={reasonTarget?.name ?? null}
+                kind={reasonKind}
+                pending={requestChanges.isPending || waiveDeliverable.isPending}
+                onConfirm={confirmReason}
+                onOpenChange={(open) => {
+                  if (!open) {
+                    setReasonKind(null)
+                    setReasonTarget(null)
+                  }
+                }}
+              />
 
               {!isCancelled ? (
                 <CreateRfpDialog

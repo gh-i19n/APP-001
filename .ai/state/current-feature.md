@@ -1,5 +1,95 @@
 # Current Feature Context
 
+## 2026-08-09 — Coordination Slice 2 FRONTEND (award → delivery → acceptance)
+
+Branch `feature/coordination-service-workspace`. Slice 2 of
+`docs/product/coordination-service-lifecycle-redesign.md`, per the design in
+`docs/superpowers/specs/2026-08-07-coordination-slice2-…-design.md`.
+
+**Status correction:** the roadmap table in the redesign doc is stale. Slice 2's
+**backend was already built and committed** (enum `DeliverableAcceptanceMethod`,
+`PackageDeliverable` +5 fields, `V134`, `submit`/`request-changes`/`waive` verbs
++ guard, `DeemedAcceptanceEvaluator`, `DeemedAcceptanceJob`/`Service`,
+`AdvanceDeliveryLifecycleService` cascade, controller endpoints,
+`readyToAccept` on the workspace DTO). Only the **frontend was missing** — this
+work. **Frontend-only; no backend change.**
+
+Files: **new** `accept-package-flow.tsx` (guided modal, Step union
+closed→confirm→accepted), `rfp-builder/deliverable-reason-dialog.tsx` (shared
+request-changes / waive reason capture). **Modified** `types/coordination-commercial.ts`
+(+`PackageDeliverableStatus`, `DeliverableAcceptanceMethod`, deliverable
+timing/deemed/method/deemedDeadline fields, `readyToAccept` on `DeliveryPackage`),
+`corporate-event-plan.service.ts` + `use-corporate-plan.ts` (submit/request-changes/
+waive wrappers+hooks; createDeliverable gains timing/deemed), `planner-language.ts`
+(timing + acceptance-method labels; **fixed the REJECTED→CHANGES_REQUIRED key**),
+`service-deliverables-panel.tsx` (now actionable: submit/accept/request-changes/
+waive, deemed countdown, timing, acceptance-method marker; gained `heading`/
+`engagementNameById`/`headerAction` props so the package dialog reuses it — one
+source of truth), `add-package-record-dialog.tsx` (timing profile select + deemed
+switch + N-days), `service-workspace-view.tsx` + `delivery-package-workspace-dialog.tsx`
+(wire panel actions + reason dialog + `AcceptPackageFlow`; the dialog's inline
+deliverables list was replaced by the shared panel), and the
+`package-planning-model.test.ts` fixture (+`readyToAccept: false`).
+
+Verified live end-to-end on a throwaway event (HMR against the owner's :3003):
+mark-submitted → "Auto-accepts in 2 days" countdown → request-changes (reason
+dialog, clock stops) → resubmit → accept ("Accepted by a person") → **cascade
+auto-advanced the engagement CONTRACTED→…→ACCEPTED** → package made ACTIVE →
+guided Accept-package flow (confirm names the service + output → terminal
+"Package accepted" success modal). Package dialog renders the same shared panel
+with the "Service: …" cross-service label. typecheck + lint + build green; tests
+82/85 (same three pre-existing failures; touched test passes); throwaway event
+deleted; `next-env.d.ts` restored. Candidate tests logged (awaiting-tests.md
+2026-08-09). **Nothing committed.**
+
+**⚠ Backend seam flagged (Slice 2 backend, committed — not my code):**
+`CoordinationCommercialQueryService.readyToAccept` returns true when the package
+is `ACTIVE` **or** `DELIVERED`, but `DeliveryPackageCommandService.validateTransition`
+only allows **one lifecycle stage per call** — so a direct `ACTIVE → ACCEPTED`
+is rejected ("Move the package one stage at a time"), 409. The frontend works
+around this by stepping `ACTIVE → DELIVERED → ACCEPTED` (`acceptPackageToAccepted`).
+The backend should reconcile these two rules (either let `readyToAccept` require
+DELIVERED, or let the accept transition span ACTIVE→ACCEPTED when ready). Worth
+a backend fix so the frontend workaround can be removed.
+
+---
+
+## 2026-08-08 — Deliverable ↔ service-engagement link (Coordination)
+
+Branch `feature/coordination-service-workspace`. A gap surfaced from the owner's
+review: `PackageDeliverable.serviceEngagementId` exists on the entity, the
+backend create path fully accepts it (DTO → controller → command → service →
+entity), yet the frontend never collected it and never displayed it — so every
+deliverable was created package-only, and the Service Workspace (which filters
+deliverables by `serviceEngagementId === serviceId`) could **never** show a
+service's outputs no matter how many were added. Fixed the two missing frontend
+links. **Frontend-only; zero backend change** (backend already supports it).
+
+Scope chosen with the owner: **deliverables only, now** (tasks/`WorkItem` linking
+deferred — it has no engagement FK and needs a design decision).
+
+Files changed:
+- `services/corporate-event-plan.service.ts` + `hooks/use-corporate-plan.ts` —
+  `createPackageDeliverable` input gains optional `serviceEngagementId`.
+- `_views/coordination/add-package-record-dialog.tsx` — takes
+  `serviceEngagements`; the deliverable form shows a **"For which service?"**
+  `Select` (offered only when the package has engagements; default "Not tied to
+  a service (package-level)"), passing the chosen id; resets with the other
+  fields. Optional link by design — internal packages own package-level outputs.
+- `_views/coordination/delivery-package-workspace-dialog.tsx` — passes the
+  package's `serviceEngagements` to the dialog; each deliverable row now reads
+  `Service: <name>` (or `Package-level output`) via an `engagementNameById` map.
+
+Verified live end-to-end on a throwaway EXTERNAL package (two engagements):
+added "Signed venue agreement" linked to "Main venue hire" → the picker rendered,
+the row showed `Service: Main venue hire`, the backend persisted
+`serviceEngagementId`, and the **Service Workspace deliverables section went from
+empty to "1 defined"** showing the deliverable. typecheck + lint + build green;
+`diff --check` clean; `next-env.d.ts` restored; throwaway event deleted.
+Candidate tests logged in `awaiting-tests.md` (2026-08-08 section); none written.
+
+---
+
 ## 2026-08-06 — Service Workspace (Coordination service-lifecycle redesign, Slice 1)
 
 Branch `feature/coordination-service-workspace`. First slice of the redesign in
@@ -6783,3 +6873,49 @@ Frontend lint, typecheck, 85 tests, and production build pass.
   more than deliverable names, and task titles consume all non-action space.
 - Chrome verified Overview and Budget & delivery at the reported 815×768
   compact desktop size, plus the existing mobile journey, with no overlap.
+
+## 2026-08-09 — Coordination lifecycle coherence audit in progress
+
+- Owner reports that Coordination feels disconnected and requests a plain-
+  language reconstruction of the planner/team journey, role hierarchy,
+  package/service/task/deliverable relationships, happy path, fault tolerance,
+  and current code smells.
+- Governing access model supplied by owner: event-wide Lead Planner and
+  Delivery Lead authority; package-scoped Accountable/Responsible and
+  Contributor delivery authority; Reviewer/Observer view-only; service
+  assignee delivery plus output acceptance; package-authorized procurement;
+  work-item assignee update; issue assignee resolve; assigned reviewer decide.
+  Assignment narrows access and never grants broad event editing rights.
+- Initial code evidence: the newer DeliveryPackage/ServiceEngagement/
+  PackageDeliverable/WorkItem model exists alongside active legacy
+  ServiceRequirement/ServiceTask/legacy service coordination controllers and
+  projections. This dual model is the primary source of disconnected journeys
+  and must be resolved before treating Coordination as production-complete.
+- Additional seams found: package acceptance readiness allows ACTIVE while the
+  package transition guard requires adjacent stages; the frontend works around
+  this with ACTIVE -> DELIVERED -> ACCEPTED. The current package authorization
+  path also does not yet express the supplied service-assignee acceptance rule.
+
+## 2026-08-09 — Whole-application legacy surface cleanup
+
+- Removed the redirect-only route families for the old plan, planning,
+  workspace, delivery, and duplicate stage aliases. Canonical Concept,
+  Coordination, Control, Culmination, and Closeout routes remain.
+- Removed the old standalone service workspace UI, its service-task/
+  service-deliverable hooks and DTOs, and the unused planner Proposal client
+  and server endpoint. My Work now uses the package WorkItem path for these
+  records.
+- Removed orphaned server service coordination, service-task,
+  service-deliverable, and service-lifecycle controllers and application
+  services, plus their unused request DTOs and ServiceTaskPort.
+- Removed the obsolete client methods/types and the orphaned backend test that
+  targeted those deleted APIs. The live legacy ServiceTask/Deliverable reads
+  remain because Concept/Control/Closeout projections still consume them;
+  deleting those records now would break active lifecycle reads.
+- Removed the unused EmptyMedia import and repaired three links that still
+  targeted the deleted service workspace by routing them to canonical
+  Coordination services.
+- Verification: backend compile and `./gradlew check` pass; frontend lint,
+  typecheck, and production build pass. Frontend Vitest remains at the known
+  82/85 baseline failures (two stale event-navigation assertions and one
+  stale readiness-display assertion).
