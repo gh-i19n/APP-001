@@ -76,9 +76,10 @@ public class AdvanceDeliveryLifecycleService {
         advanceToAccepted(engagement);
         if (engagement.getLifecycleStatus() != before) {
             commercialPort.saveEngagement(engagement);
-            collaborationService.trackActivity(
+            collaborationService.trackPackageActivity(
                 event.getOrganizationId(),
                 event.getId(),
+                deliverable.getDeliveryPackageId(),
                 "SERVICE_ENGAGEMENT_AUTO_ACCEPTED",
                 ENTITY_TYPE,
                 engagement.getId(),

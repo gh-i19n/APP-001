@@ -39,7 +39,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
             request.name(), request.brief(), request.estimatedAmount(), request.status(), request.providerId(),
-            request.targetDeliveryDate());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.createEngagement(eventId, packageId, command))));
@@ -55,7 +55,8 @@ public class PackageDeliveryController {
         @Valid @RequestBody CoordinationCommercialRequests.UpdateEngagement request
     ) {
         var command = new PackageDeliveryService.UpdateEngagementCommand(
-            request.name(), request.brief(), request.estimatedAmount(), request.targetDeliveryDate());
+            request.name(), request.brief(), request.estimatedAmount(),
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
@@ -101,11 +102,32 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateDeliverableCommand(
             request.serviceEngagementId(), request.name(), request.description(),
-            request.acceptanceCriteria(), request.ownerTeamMemberId(), request.dueDate(),
+            request.acceptanceCriteria(), request.ownerPackageMemberId(), request.dueDate(),
             request.timingProfile(), request.deemedAcceptanceEnabled(), request.deemedAcceptanceDays());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.createDeliverable(eventId, packageId, command))));
+    }
+
+    /** Reassigns preparation of one unfinished output within the package team. */
+    @PatchMapping("/deliverables/{deliverableId}/owner")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> assignDeliverableOwner(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignDeliverableOwner request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.assignDeliverableOwner(
+                    eventId,
+                    packageId,
+                    deliverableId,
+                    request.ownerPackageMemberId()
+                )
+            )
+        ));
     }
 
     /** Explicitly accepts one package output. */
@@ -174,7 +196,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreatePackageTaskCommand(
             request.title(), request.description(), request.priority(),
-            request.assignedTo(), request.dueDate());
+            request.assignedPackageMemberId(), request.dueDate());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Task.from(
                 deliveryService.createTask(eventId, packageId, command))));

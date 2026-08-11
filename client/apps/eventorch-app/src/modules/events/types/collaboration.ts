@@ -11,8 +11,10 @@ export interface TaskDto {
   readonly title: string;
   readonly description: string | null;
   readonly status: string;
+  readonly blockedReason: string | null;
   readonly priority: string;
   readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
   readonly reportedBy: string | null;
   readonly dueDate: string | null;
   readonly completedAt: string | null;
@@ -64,7 +66,10 @@ export interface UpdateTaskPayload {
   readonly description?: string | null;
   readonly stage?: string | null;
   readonly status?: string;
+  readonly blockedReason?: string | null;
   readonly assignedTo?: string | null;
+  /** Exact package-team responsibility used when updating a package task. */
+  readonly assignedPackageMemberId?: string | null;
   readonly clearAssignedTo?: boolean;
   readonly dueDate?: string | null;
   readonly clearDueDate?: boolean;
@@ -91,6 +96,49 @@ export interface ActivityEntryDto {
   readonly summary: string;
   readonly detailsJson: string | null;
   readonly createdAt: string;
+}
+
+/** One saved package discussion update attached to a validated subject. */
+export interface PackageCommentDto {
+  readonly id: string;
+  readonly version: number;
+  readonly authorId: string;
+  readonly contextType: string;
+  readonly contextId: string;
+  readonly replyToCommentId: string | null;
+  readonly body: string | null;
+  readonly mentionedPackageMemberIds: readonly string[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly editedAt: string | null;
+  readonly deletedAt: string | null;
+}
+
+/** One automatic package lifecycle fact, separate from human discussion. */
+export interface PackageActivityDto {
+  readonly id: string;
+  readonly activityType: string;
+  readonly entityType: string;
+  readonly entityId: string;
+  readonly actorId: string | null;
+  readonly summary: string;
+  readonly detailsJson: string | null;
+  readonly createdAt: string;
+}
+
+/** Complete package collaboration feed loaded over the durable REST path. */
+export interface PackageCollaborationDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly activity: readonly PackageActivityDto[];
+}
+
+/** Contextual comment command; mentions use exact package membership IDs. */
+export interface AddPackageCommentPayload {
+  readonly contextType: string;
+  readonly contextId: string;
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
+  readonly mentionedPackageMemberIds: readonly string[];
 }
 
 export interface UserNotificationDto {

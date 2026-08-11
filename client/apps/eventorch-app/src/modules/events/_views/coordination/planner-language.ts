@@ -7,8 +7,18 @@ import type {
   PackageDependencyStatus,
   PackageHealth,
   PackageScheduleWindow,
+  PackageTeamRole,
   ServiceEngagementStatus,
 } from "../../types/coordination-commercial";
+
+/** Gives each stable package-team authority a planner-facing explanation. */
+export const PACKAGE_TEAM_ROLE_LABELS: Record<PackageTeamRole, string> = {
+  ACCOUNTABLE: "Accountable for the package",
+  RESPONSIBLE: "Responsible for package delivery",
+  CONTRIBUTOR: "Contributor to package delivery",
+  REVIEWER: "Reviews package work",
+  OBSERVER: "Observes package work",
+};
 
 /** Gives planners plain-language descriptions for each way a package can be delivered. */
 export const DELIVERY_STRATEGY_LABELS: Record<DeliveryStrategy, string> = {

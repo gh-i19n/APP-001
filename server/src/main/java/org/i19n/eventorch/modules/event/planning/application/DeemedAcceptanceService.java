@@ -59,11 +59,12 @@ public class DeemedAcceptanceService {
             deliverable.setAcceptedAt(now);
             deliverable.setAcceptanceMethod(DeliverableAcceptanceMethod.DEEMED);
             PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
-            collaborationService.trackActivity(
+            collaborationService.trackPackageActivity(
                 event.getOrganizationId(),
                 event.getId(),
+                deliveryPackage.getId(),
                 "PACKAGE_DELIVERABLE_DEEMED_ACCEPTED",
-                "DELIVERY_PACKAGE",
+                "PACKAGE_DELIVERABLE",
                 saved.getId(),
                 null,
                 "Deliverable deemed accepted after its window elapsed: " + saved.getName(),

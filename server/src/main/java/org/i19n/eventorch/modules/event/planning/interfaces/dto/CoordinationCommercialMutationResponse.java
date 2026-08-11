@@ -1,11 +1,11 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 
@@ -83,6 +83,7 @@ public final class CoordinationCommercialMutationResponse {
         long version,
         UUID predecessorPackageId,
         UUID successorPackageId,
+        UUID ownerPackageMemberId,
         String dependencyType,
         int lagDays,
         boolean blocking,
@@ -96,11 +97,34 @@ public final class CoordinationCommercialMutationResponse {
                 item.getVersion(),
                 item.getPredecessorPackageId(),
                 item.getSuccessorPackageId(),
+                item.getOwnerPackageMemberId(),
                 item.getDependencyType().name(),
                 item.getLagDays(),
                 item.isBlocking(),
                 item.getCriticality().name(),
                 item.getStatus().name()
+            );
+        }
+    }
+
+    /** Package decision command result. */
+    public record Decision(
+        UUID id,
+        long version,
+        UUID deliveryPackageId,
+        UUID ownerPackageMemberId,
+        String title,
+        LocalDate dueDate,
+        String status,
+        String resolution,
+        Instant resolvedAt
+    ) {
+        /** Maps one operational decision into its mutation response. */
+        public static Decision from(PackageDecision item) {
+            return new Decision(
+                item.getId(), item.getVersion(), item.getDeliveryPackageId(),
+                item.getOwnerPackageMemberId(), item.getTitle(), item.getDueDate(),
+                item.getStatus().name(), item.getResolution(), item.getResolvedAt()
             );
         }
     }
@@ -157,7 +181,8 @@ public final class CoordinationCommercialMutationResponse {
         String name,
         java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
-        UUID providerId
+        UUID providerId,
+        UUID coordinatorPackageMemberId
     ) {
         /** Maps a provider engagement into its public response. */
         public static Engagement from(ServiceEngagement item) {
@@ -168,7 +193,8 @@ public final class CoordinationCommercialMutationResponse {
                 item.getName(),
                 item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
-                item.getProviderId()
+                item.getProviderId(),
+                item.getCoordinatorPackageMemberId()
             );
         }
     }
@@ -180,6 +206,7 @@ public final class CoordinationCommercialMutationResponse {
         UUID deliveryPackageId,
         String name,
         String status,
+        UUID ownerPackageMemberId,
         LocalDate dueDate,
         Instant acceptedAt,
         String timingProfile,
@@ -196,6 +223,7 @@ public final class CoordinationCommercialMutationResponse {
                 item.getDeliveryPackageId(),
                 item.getName(),
                 item.getStatus().name(),
+                item.getOwnerPackageMemberId(),
                 item.getDueDate(),
                 item.getAcceptedAt(),
                 item.getTimingProfile().name(),
@@ -214,8 +242,10 @@ public final class CoordinationCommercialMutationResponse {
         UUID deliveryPackageId,
         String title,
         String status,
+        String blockedReason,
         String priority,
         UUID assignedTo,
+        UUID assignedPackageMemberId,
         LocalDate dueDate
     ) {
         /** Maps a shared Task into its package-task response. */
@@ -226,8 +256,10 @@ public final class CoordinationCommercialMutationResponse {
                 item.getParentContextId(),
                 item.getTitle(),
                 item.getStatus(),
+                item.getBlockedReason(),
                 item.getPriority(),
                 item.getAssignedTo(),
+                item.getAssignedPackageMemberId(),
                 item.getDueDate()
             );
         }

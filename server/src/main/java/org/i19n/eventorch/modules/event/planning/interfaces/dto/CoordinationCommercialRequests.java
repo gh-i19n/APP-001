@@ -8,7 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerSt
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
@@ -88,10 +88,11 @@ public final class CoordinationCommercialRequests {
         List<InitialTask> tasks
     ) {}
 
-    /** Assigns a planning-team member to package accountability. */
-    public record AssignPackage(
+    /** Adds an event-team member to a defined package responsibility. */
+    public record AddPackageTeamMember(
         @NotNull UUID teamMemberId,
-        @NotNull PackageAssignmentRole role
+        @NotNull PackageTeamRole role,
+        @NotBlank String responsibility
     ) {}
 
     /** Advances a package's business lifecycle. */
@@ -115,8 +116,26 @@ public final class CoordinationCommercialRequests {
         Integer lagDays,
         Boolean blocking,
         Priority criticality,
-        String reason
+        String reason,
+        UUID ownerPackageMemberId
     ) {}
+
+    /** Reassigns follow-through for an active dependency. */
+    public record AssignPackageDependencyOwner(@NotNull UUID ownerPackageMemberId) {}
+
+    /** Opens one operational decision inside a package. */
+    public record CreatePackageDecision(
+        @NotBlank String title,
+        String context,
+        @NotNull UUID ownerPackageMemberId,
+        @NotNull LocalDate dueDate
+    ) {}
+
+    /** Reassigns an unresolved package decision. */
+    public record AssignPackageDecisionOwner(@NotNull UUID ownerPackageMemberId) {}
+
+    /** Records either the decision outcome or why the decision was waived. */
+    public record ResolvePackageDecision(@NotBlank String resolution) {}
 
     /** Changes whether a dependency is still active in the package graph. */
     public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
@@ -160,6 +179,7 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
+        @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate
     ) {}
 
@@ -168,6 +188,7 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         @NotBlank String brief,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate
     ) {}
 
@@ -186,12 +207,15 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         String description,
         @NotBlank String acceptanceCriteria,
-        UUID ownerTeamMemberId,
+        @NotNull UUID ownerPackageMemberId,
         LocalDate dueDate,
         PackageScheduleWindow timingProfile,
         Boolean deemedAcceptanceEnabled,
         Integer deemedAcceptanceDays
     ) {}
+
+    /** Moves an unfinished output to another executing package member. */
+    public record AssignDeliverableOwner(@NotNull UUID ownerPackageMemberId) {}
 
     /** Sends a submitted deliverable back for rework with a reason. */
     public record RequestDeliverableChanges(@NotBlank String reason) {}
@@ -204,7 +228,7 @@ public final class CoordinationCommercialRequests {
         @NotBlank String title,
         String description,
         String priority,
-        UUID assignedTo,
+        UUID assignedPackageMemberId,
         LocalDate dueDate
     ) {}
 }

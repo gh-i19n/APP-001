@@ -8,11 +8,14 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMembe
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
@@ -35,7 +38,7 @@ import java.util.UUID;
 public class PackageDeliveryService {
 
     private static final String PACKAGE_ENTITY = "DELIVERY_PACKAGE";
-    private static final String PACKAGE_TASK = "DELIVERY_PACKAGE_TASK";
+    private static final String PACKAGE_TASK = EventCollaborationService.PACKAGE_TASK;
 
     private final CoordinationCommercialPort commercialPort;
     private final EventCollaborationPort eventPort;
@@ -52,7 +55,7 @@ public class PackageDeliveryService {
         CreateEngagementCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.EXTERNAL
             && deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.HYBRID
             && deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.CLIENT_DIRECT
@@ -64,6 +67,23 @@ public class PackageDeliveryService {
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
         }
+        // A service may be created before its internal coordinator is chosen —
+        // this is what lets a package be assembled from a template (which
+        // prefills provider needs) before anyone has been made Accountable, and
+        // it matches how deliverables and tasks in the same flow accept a null
+        // owner. When a coordinator IS named, it must still be an eligible
+        // Accountable/Responsible member. The service stays unassigned and
+        // cannot advance until a coordinator is assigned, because
+        // transitionEngagement re-checks the coordinator on every non-cancel
+        // move — so allowing null here does not let uncoordinated work progress.
+        PackageTaskOwner coordinator =
+            command.coordinatorPackageMemberId() == null
+                ? null
+                : requireServiceCoordinator(
+                    event,
+                    deliveryPackage,
+                    command.coordinatorPackageMemberId()
+                );
         validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount());
         ServiceEngagement engagement = new ServiceEngagement();
         engagement.setDeliveryPackageId(deliveryPackage.getId());
@@ -75,10 +95,13 @@ public class PackageDeliveryService {
                 ? ServiceEngagementStatus.NEED_IDENTIFIED
                 : command.status());
         engagement.setProviderId(command.providerId());
+        engagement.setCoordinatorPackageMemberId(
+            coordinator == null ? null : coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
+            packageId,
             saved.getId(),
             "SERVICE_ENGAGEMENT_CREATED",
             "External service engagement created: " + saved.getName()
@@ -141,12 +164,19 @@ public class PackageDeliveryService {
         ServiceEngagementStatus targetStatus
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (targetStatus == null) {
             throw new IllegalArgumentException("Service engagement status is required.");
+        }
+        if (targetStatus != ServiceEngagementStatus.CANCELLED) {
+            requireServiceCoordinator(
+                event,
+                deliveryPackage,
+                engagement.getCoordinatorPackageMemberId()
+            );
         }
         validateEngagementTransition(engagement.getLifecycleStatus(), targetStatus);
         engagement.setLifecycleStatus(targetStatus);
@@ -162,6 +192,7 @@ public class PackageDeliveryService {
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
+            packageId,
             saved.getId(),
             "SERVICE_ENGAGEMENT_STATUS_CHANGED",
             saved.getName() + " moved to " + targetStatus
@@ -191,7 +222,7 @@ public class PackageDeliveryService {
         UpdateEngagementCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -204,15 +235,22 @@ public class PackageDeliveryService {
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
         }
+        PackageTaskOwner coordinator = requireServiceCoordinator(
+            event,
+            deliveryPackage,
+            command.coordinatorPackageMemberId()
+        );
         // Exclude this engagement's stored amount so a re-estimate is not counted twice.
         validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount(), engagementId);
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
         engagement.setEstimatedAmount(command.estimatedAmount());
+        engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
+            packageId,
             saved.getId(),
             "SERVICE_ENGAGEMENT_UPDATED",
             "Provider service details updated: " + saved.getName()
@@ -245,6 +283,7 @@ public class PackageDeliveryService {
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
+            packageId,
             saved.getId(),
             "SERVICE_ENGAGEMENT_CANCELLED",
             saved.getName() + " cancelled: " + reason.trim()
@@ -260,20 +299,18 @@ public class PackageDeliveryService {
         CreateDeliverableCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.name() == null || command.name().isBlank()
             || command.acceptanceCriteria() == null
             || command.acceptanceCriteria().isBlank()) {
             throw new IllegalArgumentException(
                 "Deliverable name and acceptance criteria are required.");
         }
-        if (command.ownerTeamMemberId() != null) {
-            teamMemberPort.findTeamMemberByIdAndEventId(
-                    command.ownerTeamMemberId(),
-                    event.getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                    "Deliverable owner must belong to the event planning team."));
-        }
+        PackageTaskOwner owner = requirePackageTaskOwner(
+            event,
+            deliveryPackage,
+            command.ownerPackageMemberId()
+        );
         if (command.serviceEngagementId() != null) {
             commercialPort.findEngagementByIdAndPackageId(
                     command.serviceEngagementId(),
@@ -287,7 +324,7 @@ public class PackageDeliveryService {
         deliverable.setName(command.name().trim());
         deliverable.setDescription(trimToNull(command.description()));
         deliverable.setAcceptanceCriteria(command.acceptanceCriteria().trim());
-        deliverable.setOwnerTeamMemberId(command.ownerTeamMemberId());
+        deliverable.setOwnerPackageMemberId(owner.packageMember().getId());
         deliverable.setDueDate(command.dueDate());
         // Timing + deemed-acceptance config, defaulted when the caller omits them:
         // pre-event timing, deemed-acceptance on, a 5-day window.
@@ -304,6 +341,7 @@ public class PackageDeliveryService {
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
+            packageId,
             saved.getId(),
             "PACKAGE_DELIVERABLE_CREATED",
             "Deliverable defined: " + saved.getName()
@@ -319,8 +357,13 @@ public class PackageDeliveryService {
         UUID deliverableId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        requirePackageTaskOwner(
+            event,
+            deliveryPackage,
+            deliverable.getOwnerPackageMemberId()
+        );
         validateDeliverableTransition(
             deliverable.getStatus(), PackageDeliverableStatus.ACCEPTED);
         deliverable.setStatus(PackageDeliverableStatus.ACCEPTED);
@@ -330,11 +373,46 @@ public class PackageDeliveryService {
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
+            packageId,
             saved.getId(),
             "PACKAGE_DELIVERABLE_ACCEPTED",
             "Deliverable accepted: " + saved.getName()
         );
         advanceLifecycle.onDeliverableSettled(event, saved, tenantContext.getUserId());
+        return saved;
+    }
+
+    /** Reassigns preparation of an unfinished output within its package team. */
+    @Transactional
+    public PackageDeliverable assignDeliverableOwner(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId,
+        UUID ownerPackageMemberId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getStatus() == PackageDeliverableStatus.ACCEPTED
+            || deliverable.getStatus() == PackageDeliverableStatus.WAIVED) {
+            throw new IllegalStateException(
+                "An accepted or waived deliverable keeps its recorded owner."
+            );
+        }
+        PackageTaskOwner owner = requirePackageTaskOwner(
+            event,
+            deliveryPackage,
+            ownerPackageMemberId
+        );
+        deliverable.setOwnerPackageMemberId(owner.packageMember().getId());
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_OWNER_CHANGED",
+            "Deliverable responsibility reassigned: " + saved.getName()
+        );
         return saved;
     }
 
@@ -350,8 +428,13 @@ public class PackageDeliveryService {
         UUID deliverableId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        requirePackageTaskOwner(
+            event,
+            deliveryPackage,
+            deliverable.getOwnerPackageMemberId()
+        );
         validateDeliverableTransition(
             deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
         deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
@@ -359,6 +442,7 @@ public class PackageDeliveryService {
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
+            packageId,
             saved.getId(),
             "PACKAGE_DELIVERABLE_SUBMITTED",
             "Deliverable submitted for review: " + saved.getName()
@@ -378,7 +462,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        requireMutablePackage(event, packageId);
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Explain what changes are required.");
         }
@@ -390,6 +474,7 @@ public class PackageDeliveryService {
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
+            packageId,
             saved.getId(),
             "PACKAGE_DELIVERABLE_CHANGES_REQUESTED",
             "Changes requested on " + saved.getName() + ": " + reason.trim()
@@ -410,7 +495,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        requireMutablePackage(event, packageId);
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Explain why this deliverable is waived.");
         }
@@ -421,6 +506,7 @@ public class PackageDeliveryService {
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
+            packageId,
             saved.getId(),
             "PACKAGE_DELIVERABLE_WAIVED",
             "Deliverable waived: " + saved.getName() + " — " + reason.trim()
@@ -478,15 +564,17 @@ public class PackageDeliveryService {
         CreatePackageTaskCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.title() == null || command.title().isBlank()) {
             throw new IllegalArgumentException("Task title is required.");
         }
-        EventTeamMember assignee = command.assignedTo() == null
+        PackageTaskOwner assignee = command.assignedPackageMemberId() == null
             ? null
-            : teamMemberPort.findTeamMemberByIdAndEventId(command.assignedTo(), event.getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                    "Task assignee must belong to the event planning team."));
+            : requirePackageTaskOwner(
+                event,
+                deliveryPackage,
+                command.assignedPackageMemberId()
+            );
         UUID taskContextId = UUID.randomUUID();
         Task saved = collaborationService.synchronizeTask(
             new EventCollaborationService.TaskProjection(
@@ -502,7 +590,8 @@ public class PackageDeliveryService {
                 trimToNull(command.description()),
                 "OPEN",
                 normalizePriority(command.priority()),
-                assignee == null ? null : assignee.getUserId(),
+                assignee == null ? null : assignee.eventTeamMember().getUserId(),
+                assignee == null ? null : assignee.packageMember().getId(),
                 tenantContext.getUserId(),
                 command.dueDate(),
                 null
@@ -510,6 +599,7 @@ public class PackageDeliveryService {
         );
         track(
             event,
+            packageId,
             saved.getContextId(),
             "PACKAGE_TASK_CREATED",
             "Package task created: " + saved.getTitle()
@@ -517,13 +607,97 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Resolves the exact package membership submitted by a task assignment. */
+    private PackageTaskOwner requirePackageTaskOwner(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        UUID packageMemberId
+    ) {
+        if (packageMemberId == null) {
+            throw new IllegalArgumentException(
+                "Choose an active package-team member to own this responsibility."
+            );
+        }
+        return requireAcceptedPackageMember(
+            event,
+            deliveryPackage,
+            packageMemberId,
+            false
+        );
+    }
+
+    /** Resolves the Accountable or Responsible member coordinating a service. */
+    private PackageTaskOwner requireServiceCoordinator(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        UUID packageMemberId
+    ) {
+        if (packageMemberId == null) {
+            throw new IllegalArgumentException(
+                "Choose an accountable or responsible package member to coordinate this service."
+            );
+        }
+        return requireAcceptedPackageMember(
+            event,
+            deliveryPackage,
+            packageMemberId,
+            true
+        );
+    }
+
+    /** Resolves one accepted event user through their active package responsibility. */
+    private PackageTaskOwner requireAcceptedPackageMember(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        UUID packageMemberId,
+        boolean serviceCoordinator
+    ) {
+        PackageTeamMember packageMember = commercialPort
+            .findActivePackageTeamMember(deliveryPackage.getId(), packageMemberId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Choose an active member of this package delivery team."));
+        boolean allowed = serviceCoordinator
+            ? packageMember.getRole() == PackageTeamRole.ACCOUNTABLE
+                || packageMember.getRole() == PackageTeamRole.RESPONSIBLE
+            : packageMember.getRole().canOwnTask();
+        if (!allowed) {
+            throw new IllegalArgumentException(
+                serviceCoordinator
+                    ? "A service coordinator must be Accountable or Responsible for this package."
+                    : "Reviewers and observers cannot own package responsibilities."
+            );
+        }
+        EventTeamMember eventTeamMember = teamMemberPort
+            .findTeamMemberByIdAndEventId(packageMember.getTeamMemberId(), event.getId())
+            .orElseThrow(() -> new IllegalStateException(
+                "This package membership no longer belongs to the event team."));
+        if (eventTeamMember.getUserId() == null) {
+            throw new IllegalArgumentException(
+                "This package member must accept their event invitation before work can be assigned to them."
+            );
+        }
+        return new PackageTaskOwner(packageMember, eventTeamMember);
+    }
+
     /** Emits a standard event activity for package delivery mutations. */
-    private void track(Event event, UUID entityId, String type, String summary) {
-        collaborationService.trackActivity(
+    private void track(
+        Event event,
+        UUID packageId,
+        UUID entityId,
+        String type,
+        String summary
+    ) {
+        String entityType = type.startsWith("SERVICE_ENGAGEMENT")
+            ? "SERVICE_ENGAGEMENT"
+            : type.startsWith("PACKAGE_DELIVERABLE")
+                ? "PACKAGE_DELIVERABLE"
+                : PACKAGE_TASK;
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            packageId,
             type,
-            PACKAGE_ENTITY,
+            entityType,
             entityId,
             tenantContext.getUserId(),
             summary,
@@ -535,6 +709,25 @@ public class PackageDeliveryService {
     private DeliveryPackage requirePackage(Event event, UUID packageId) {
         return commercialPort.findPackageByIdAndEventId(packageId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+    }
+
+    /**
+     * Resolves a package and refuses any operational change once it is archived
+     * (CANCELLED) or closed. New provider engagements, deliverables, tasks, and
+     * every mutation of them are frozen once a package leaves active
+     * coordination — only its own already-created records may reach a terminal
+     * cancel through their own guarded transitions. Enforced here in one place
+     * so no create/edit path can silently write to archived history.
+     */
+    private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException(
+                "Archived or closed packages cannot be changed."
+            );
+        }
+        return deliveryPackage;
     }
 
     /** Prevents provider sourcing and delivery states from being skipped or reversed. */
@@ -601,6 +794,7 @@ public class PackageDeliveryService {
         BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
+        UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate
     ) {}
 
@@ -615,6 +809,7 @@ public class PackageDeliveryService {
         String name,
         String brief,
         BigDecimal estimatedAmount,
+        UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate
     ) {}
 
@@ -628,7 +823,7 @@ public class PackageDeliveryService {
         String name,
         String description,
         String acceptanceCriteria,
-        UUID ownerTeamMemberId,
+        UUID ownerPackageMemberId,
         java.time.LocalDate dueDate,
         PackageScheduleWindow timingProfile,
         Boolean deemedAcceptanceEnabled,
@@ -640,7 +835,13 @@ public class PackageDeliveryService {
         String title,
         String description,
         String priority,
-        UUID assignedTo,
+        UUID assignedPackageMemberId,
         java.time.LocalDate dueDate
+    ) {}
+
+    /** Keeps package authority and the linked My Work recipient together. */
+    private record PackageTaskOwner(
+        PackageTeamMember packageMember,
+        EventTeamMember eventTeamMember
     ) {}
 }

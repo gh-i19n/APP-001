@@ -8,22 +8,23 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Connects a planning-team member to package accountability without granting
- * product permissions or replacing person-level task assignment.
+ * Makes an event-team member part of one package's operating team. Child work
+ * refers to this membership so event membership alone can never grant package
+ * responsibility.
  */
 @Entity
-@Table(name = "package_assignments")
+@Table(name = "package_team_members")
 @Getter
 @Setter
 @NoArgsConstructor
-public class PackageAssignment extends BaseEntity {
+public class PackageTeamMember extends BaseEntity {
 
     @Column(name = "delivery_package_id", nullable = false)
     private UUID deliveryPackageId;
@@ -32,16 +33,19 @@ public class PackageAssignment extends BaseEntity {
     private UUID teamMemberId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "assignment_role", nullable = false, length = 30)
-    private PackageAssignmentRole assignmentRole;
+    @Column(name = "authority_role", nullable = false, length = 30)
+    private PackageTeamRole role;
+
+    /** Explains what this person is expected to coordinate or contribute. */
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String responsibility;
 
     @Column(nullable = false)
     private boolean active = true;
 
     @Column(name = "assigned_at", nullable = false)
-    private Instant assignedAt;
+    private Instant joinedAt;
 
     @Column(name = "ended_at")
     private Instant endedAt;
 }
-

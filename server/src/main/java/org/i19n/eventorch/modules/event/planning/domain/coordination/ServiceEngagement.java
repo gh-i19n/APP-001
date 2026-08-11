@@ -52,6 +52,10 @@ public class ServiceEngagement extends BaseEntity {
     @Column(name = "provider_id")
     private UUID providerId;
 
+    /** Internal package member accountable for coordinating this provider relationship. */
+    @Column(name = "coordinator_package_member_id")
+    private UUID coordinatorPackageMemberId;
+
     @Column(name = "selected_proposal_id")
     private UUID selectedProposalId;
 

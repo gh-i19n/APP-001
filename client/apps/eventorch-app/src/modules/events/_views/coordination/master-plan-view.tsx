@@ -166,10 +166,9 @@ export function MasterPlanView() {
                     Timeline & dependencies
                   </MainButton>
                 ) : null}
-                {activePackages.length ? (
+                {activePackages.length && canCreatePackage ? (
                   <MainButton
                     icon={<Icon name='Plus' size={14} />}
-                    isDisabled={!canCreatePackage}
                     isLeftIconVisible
                     onClick={() => setTemplatesOpen(true)}
                     variant='primary'
@@ -271,10 +270,9 @@ export function MasterPlanView() {
                   </NumericText>
                 </p>
               </div>
-              {activePackages.length ? (
+              {activePackages.length && canCreatePackage ? (
                 <MainButton
                   icon={<Icon name='Plus' size={14} />}
-                  isDisabled={!canCreatePackage}
                   isLeftIconVisible
                   onClick={() => setTemplatesOpen(true)}
                   size='sm'

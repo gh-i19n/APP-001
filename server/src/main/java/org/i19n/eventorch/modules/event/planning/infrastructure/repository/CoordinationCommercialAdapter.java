@@ -10,10 +10,12 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialL
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.springframework.stereotype.Component;
 
@@ -105,7 +107,9 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return countByPackage(PackageAllocation.class, "deliveryPackageId", packageId) > 0
             || countByPackage(ServiceEngagement.class, "deliveryPackageId", packageId) > 0
             || countByPackage(PackageDeliverable.class, "deliveryPackageId", packageId) > 0
+            || countByPackage(PackageDecision.class, "deliveryPackageId", packageId) > 0
             || countByPackage(CommercialLedgerEntry.class, "deliveryPackageId", packageId) > 0
+            || countByPackage(Conversation.class, "deliveryPackageId", packageId) > 0
             || dependencyCount(packageId) > 0;
     }
 
@@ -152,22 +156,86 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return entityManager.merge(dependency);
     }
 
-    /** Loads the current accountability team for one package. */
+    /** Returns package decisions in due-date order so attention is predictable. */
     @Override
-    public List<PackageAssignment> findActiveAssignments(UUID packageId) {
+    public List<PackageDecision> findDecisionsByPackageId(UUID packageId) {
         return entityManager.createQuery("""
-                select a from PackageAssignment a
-                where a.deliveryPackageId = :packageId and a.active = true
-                order by a.assignedAt asc
-                """, PackageAssignment.class)
+                select decision from PackageDecision decision
+                where decision.deliveryPackageId = :packageId
+                order by decision.dueDate asc, decision.createdAt asc
+                """, PackageDecision.class)
             .setParameter("packageId", packageId)
             .getResultList();
     }
 
-    /** Persists assignment start/end history instead of deleting accountability. */
+    /** Resolves a decision only inside its owning package boundary. */
     @Override
-    public PackageAssignment saveAssignment(PackageAssignment assignment) {
-        return entityManager.merge(assignment);
+    public Optional<PackageDecision> findDecisionByIdAndPackageId(
+        UUID decisionId,
+        UUID packageId
+    ) {
+        return entityManager.createQuery("""
+                select decision from PackageDecision decision
+                where decision.id = :decisionId
+                  and decision.deliveryPackageId = :packageId
+                """, PackageDecision.class)
+            .setParameter("decisionId", decisionId)
+            .setParameter("packageId", packageId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Persists an independently versioned package decision. */
+    @Override
+    public PackageDecision saveDecision(PackageDecision decision) {
+        return entityManager.merge(decision);
+    }
+
+    /** Loads the current accountability team for one package. */
+    @Override
+    public List<PackageTeamMember> findActivePackageTeam(UUID packageId) {
+        return entityManager.createQuery("""
+                select member from PackageTeamMember member
+                where member.deliveryPackageId = :packageId and member.active = true
+                order by member.joinedAt asc
+                """, PackageTeamMember.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
+    /** Resolves one active membership inside its package boundary. */
+    @Override
+    public Optional<PackageTeamMember> findActivePackageTeamMember(
+        UUID packageId,
+        UUID packageMemberId
+    ) {
+        return entityManager.createQuery("""
+                select member from PackageTeamMember member
+                where member.id = :packageMemberId
+                  and member.deliveryPackageId = :packageId
+                  and member.active = true
+                """, PackageTeamMember.class)
+            .setParameter("packageMemberId", packageMemberId)
+            .setParameter("packageId", packageId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    /** Persists package membership history instead of deleting responsibility. */
+    @Override
+    public PackageTeamMember savePackageTeamMember(PackageTeamMember member) {
+        return entityManager.merge(member);
+    }
+
+    /**
+     * Pushes queued membership changes to the database in issue order. Used
+     * when a role change must deactivate the old membership row before the
+     * replacement row is inserted, so the "one active row per person per
+     * package" partial unique index never sees two active rows at once.
+     */
+    @Override
+    public void flushTeamMembership() {
+        entityManager.flush();
     }
 
     /** Finds the event's replacement commercial budget. */

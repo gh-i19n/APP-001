@@ -28,26 +28,40 @@ import { AddTaskDialog } from "./add-task-dialog";
 import { AdHocTaskDetail } from "./ad-hoc-task-detail";
 import { TaskCard } from "./task-card";
 import { canEventAction } from "../../lib/event-authorization";
+import { PACKAGE_TEAM_ROLE_LABELS } from "../coordination/planner-language";
+import { cn } from "@eventorch/ui/lib/utils";
 
-/** Returns the package records assigned to the signed-in planner for this event. */
+interface AssignedPackage {
+  readonly deliveryPackage: DeliveryPackage;
+  readonly role: DeliveryPackage["packageTeam"][number]["role"];
+  readonly packageMemberId: string;
+}
+
+/** Returns package responsibilities assigned to the signed-in planner. */
 function assignedPackages(
   packages: readonly DeliveryPackage[],
   teamMembers: readonly { id: string; userId: string | null }[],
   userId: string | undefined,
-): readonly DeliveryPackage[] {
+): readonly AssignedPackage[] {
   const memberIds = new Set(
     teamMembers
       .filter((member) => member.userId === userId)
       .map((member) => member.id),
   );
-  return packages.filter((deliveryPackage) =>
-    deliveryPackage.lifecycleStatus !== "CANCELLED" &&
-    deliveryPackage.assignments.some(
-      (assignment) =>
-        memberIds.has(assignment.teamMemberId) &&
-        assignment.role === "ACCOUNTABLE",
-    ),
-  );
+  return packages.flatMap((deliveryPackage) => {
+    if (deliveryPackage.lifecycleStatus === "CANCELLED") return [];
+    const packageMember = deliveryPackage.packageTeam.find(
+      (item) =>
+        memberIds.has(item.teamMemberId) && item.role !== "OBSERVER",
+    );
+    return packageMember
+      ? [{
+          deliveryPackage,
+          role: packageMember.role,
+          packageMemberId: packageMember.id,
+        }]
+      : [];
+  });
 }
 
 function initials(firstName?: string, lastName?: string): string {
@@ -101,6 +115,47 @@ export function MyWorkView() {
         session?.user.id,
       ),
     [commercialWorkspace.data?.packages, eventTeam.data, session?.user.id],
+  );
+  const packageNameById = useMemo(
+    () =>
+      new Map(
+        (commercialWorkspace.data?.packages ?? []).map((deliveryPackage) => [
+          deliveryPackage.id,
+          deliveryPackage.name,
+        ]),
+      ),
+    [commercialWorkspace.data?.packages],
+  );
+  const assignedCoordinationActions = useMemo(
+    () =>
+      packages.flatMap(({ deliveryPackage, packageMemberId }) => [
+        ...deliveryPackage.decisions
+          .filter(
+            (decision) =>
+              decision.status === "OPEN" &&
+              decision.ownerPackageMemberId === packageMemberId,
+          )
+          .map((decision) => ({
+            id: decision.id,
+            title: decision.title,
+            detail: `Decision needed ${decision.dueDate}`,
+            deliveryPackage,
+          })),
+        ...deliveryPackage.dependencies
+          .filter(
+            (dependency) =>
+              dependency.status === "ACTIVE" &&
+              dependency.predecessorPackageId === deliveryPackage.id &&
+              dependency.ownerPackageMemberId === packageMemberId,
+          )
+          .map((dependency) => ({
+            id: dependency.id,
+            title: `Enable ${packageNameById.get(dependency.successorPackageId) ?? "the waiting package"}`,
+            detail: dependency.reason ?? "Dependency follow-through required",
+            deliveryPackage,
+          })),
+      ]),
+    [packageNameById, packages],
   );
 
   useEffect(() => {
@@ -172,6 +227,51 @@ export function MyWorkView() {
           open={addTaskOpen}
         />
 
+        {assignedCoordinationActions.length ? (
+          <section
+            aria-label="Package coordination actions assigned to you"
+            className={cn("mb-6 rounded-xl bg-warning-subtle p-4 shadow-xs")}
+          >
+            <div className={cn("flex items-baseline justify-between gap-3")}>
+              <div>
+                <p className={cn("m-0 text-xs font-semibold text-warning")}>
+                  Coordination waiting on you
+                </p>
+                <h2 className={cn("m-0 mt-1 text-lg font-semibold text-foreground")}>
+                  Decisions and dependencies needing action
+                </h2>
+              </div>
+              <span className={cn("text-xs text-foreground-muted")}>
+                {assignedCoordinationActions.length} open
+              </span>
+            </div>
+            <div className={cn("mt-3 divide-y divide-border rounded-lg bg-surface px-3")}>
+              {assignedCoordinationActions.map((action) => (
+                <div
+                  className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between")}
+                  key={action.id}
+                >
+                  <div className={cn("min-w-0")}>
+                    <p className={cn("m-0 text-sm font-medium text-foreground")}>
+                      {action.title}
+                    </p>
+                    <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
+                      {action.deliveryPackage.name} · {action.detail}
+                    </p>
+                  </div>
+                  <MainButton
+                    href={`/events/${eventId}/coordination/packages/${action.deliveryPackage.id}`}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Open Coordination
+                  </MainButton>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         {packages.length ? (
           <section className="mb-6 rounded-xl border border-primary/25 bg-primary/5 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -188,7 +288,7 @@ export function MyWorkView() {
               </span>
             </div>
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
-              {packages.map((deliveryPackage) => (
+              {packages.map(({ deliveryPackage, role }) => (
                 <div
                   className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-3"
                   key={deliveryPackage.id}
@@ -198,10 +298,11 @@ export function MyWorkView() {
                       {deliveryPackage.name}
                     </p>
                     <p className="mt-1 text-xs text-foreground-muted">
+                      {PACKAGE_TEAM_ROLE_LABELS[role]}{" "}·{" "}
                       {deliveryPackage.lifecycleStatus
                         .replaceAll("_", " ")
                         .toLowerCase()}{" "}·{" "}
-                      {deliveryPackage.deliverables.length} output
+                        {deliveryPackage.deliverables.length} output
                       {deliveryPackage.deliverables.length === 1 ? "" : "s"}
                     </p>
                   </div>
@@ -239,7 +340,7 @@ export function MyWorkView() {
             className="border border-border bg-surface"
             icon={<Icon name="Check" size={20} />}
             title="You are clear for now"
-            description="New clarification assignments will appear here."
+            description="New tasks, package responsibilities, and review requests will appear here."
           />
         ) : (
           <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
@@ -259,6 +360,11 @@ export function MyWorkView() {
                   key={item.id}
                   onSelect={(next: TaskDto) => setSelectedId(next.id)}
                   selected={item.id === selectedId}
+                  contextLabel={
+                    item.contextType === "DELIVERY_PACKAGE_TASK"
+                      ? `Package task · ${packageNameById.get(item.parentContextId ?? "") ?? "Coordination"}`
+                      : undefined
+                  }
                 />
               ))}
             </aside>
@@ -266,7 +372,10 @@ export function MyWorkView() {
             {selectedItem ? (
               <div className="grid min-w-0 gap-5 2xl:grid-cols-2">
                 {selectedItem.contextType === "AD_HOC" ? (
-                  <AdHocTaskDetail eventId={eventId!} item={selectedItem} />
+                  <AdHocTaskDetail
+                    eventId={eventId!}
+                    item={selectedItem}
+                  />
                 ) : selectedItem.itemType === "CLARIFICATION" ? (
                   <section className="rounded-xl border border-border bg-surface p-4">
                     <div className="mb-4">
@@ -285,7 +394,15 @@ export function MyWorkView() {
                     />
                   </section>
                 ) : (
-                  <AdHocTaskDetail eventId={eventId!} item={selectedItem} />
+                  <AdHocTaskDetail
+                    contextLabel={
+                      selectedItem.contextType === "DELIVERY_PACKAGE_TASK"
+                        ? "Package task"
+                        : undefined
+                    }
+                    eventId={eventId!}
+                    item={selectedItem}
+                  />
                 )}
                 <CommentThread
                   comments={commentsForDisplay}

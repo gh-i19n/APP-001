@@ -1,6 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { MainButton } from "@eventorch/ui/lib/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
@@ -43,6 +47,27 @@ export function PackageWorkspacePage() {
             This package may have been removed or is not part of this event.
           </p>
         </div>
+      </DesignShell>
+    );
+  }
+
+  if (deliveryPackage.lifecycleStatus === "CANCELLED") {
+    return (
+      <DesignShell active="coordination">
+        <EmptyState
+          className={cn("mx-auto mt-8 max-w-2xl bg-surface shadow-xs")}
+          icon={<Icon name="Briefcase" size={20} />}
+          title="This package is archived"
+          description="Its tasks, outputs, team responsibilities, and provider work are no longer active. Open Master Plan to review the event's archived package history."
+          actions={
+            <MainButton
+              href={`/events/${eventId}/coordination/master-plan`}
+              variant="primary"
+            >
+              Back to Master Plan
+            </MainButton>
+          }
+        />
       </DesignShell>
     );
   }

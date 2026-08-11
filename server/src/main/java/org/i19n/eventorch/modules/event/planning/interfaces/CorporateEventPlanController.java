@@ -10,7 +10,6 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Pl
 import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
-import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;

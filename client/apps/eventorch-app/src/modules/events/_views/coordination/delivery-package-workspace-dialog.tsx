@@ -4,7 +4,7 @@ import { cn } from '@eventorch/ui/lib/utils'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { Badge } from '@eventorch/ui/components/badge'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
-import { MainButton } from '@eventorch/ui/lib/button'
+import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
   Tabs,
   TabsContent,
@@ -26,8 +26,10 @@ import { feedback } from '@/lib/tools/feedback'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction, canPackage } from '../../lib/event-authorization'
 import {
-  useAssignDeliveryPackageMutation,
+  useAddPackageTeamMemberMutation,
   useAcceptPackageDeliverableMutation,
+  useCoordinationCommercialWorkspace,
+  useAssignPackageDeliverableOwnerMutation,
   useRequestPackageDeliverableChangesMutation,
   useSetDeliveryPackageHealthMutation,
   useSubmitPackageDeliverableMutation,
@@ -35,6 +37,7 @@ import {
   useScheduleDeliveryPackageMutation,
   useWaivePackageDeliverableMutation,
 } from '../../hooks/use-corporate-plan'
+import { useUpdateTask } from '../../hooks/use-collaboration'
 import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
   DeliveryPackage,
@@ -61,6 +64,15 @@ import { CancelProviderServiceDialog } from './cancel-provider-service-dialog'
 import { EditPackageBudgetDialog } from './edit-package-budget-dialog'
 import { EditProviderServiceDialog } from './edit-provider-service-dialog'
 import { RemoveDeliveryPackageDialog } from './remove-delivery-package-dialog'
+import { PackageTeamPanel } from './package-team-panel'
+import { PackageAttentionPanel } from './package-attention-panel'
+import { EditPackageTaskDialog } from './edit-package-task-dialog'
+import {
+  packageExecutionOwners,
+  packageServiceCoordinators,
+} from './package-team-options'
+import { PackageDecisionsDependenciesPanel } from './package-decisions-dependencies-panel'
+import { PackageCollaborationPanel } from './package-collaboration-panel'
 
 interface DeliveryPackageWorkspaceDialogProps {
   readonly eventId: string
@@ -106,7 +118,7 @@ function packageReadinessChecks(
   return [
     {
       label: 'Owner assigned',
-      complete: deliveryPackage.assignments.some(
+      complete: deliveryPackage.packageTeam.some(
         (item) => item.role === 'ACCOUNTABLE',
       ),
       detail: 'One accountable planner owns the package outcome.',
@@ -132,6 +144,15 @@ function packageReadinessChecks(
       detail: 'Describe what the client or lead planner will accept.',
     },
     {
+      label: 'Output preparation owned',
+      complete:
+        deliveryPackage.deliverables.length > 0 &&
+        deliveryPackage.deliverables.every(
+          (deliverable) => Boolean(deliverable.ownerPackageMemberId),
+        ),
+      detail: 'Assign every deliverable to a package team member who will prepare it.',
+    },
+    {
       label: requiresService
         ? 'Provider service engaged'
         : 'Delivery work defined',
@@ -142,6 +163,20 @@ function packageReadinessChecks(
         ? 'Create at least one service engagement for external delivery.'
         : 'Add the first task that turns the outcome into accountable work.',
     },
+    ...(requiresService
+      ? [
+          {
+            label: 'Provider coordination owned',
+            complete:
+              deliveryPackage.serviceEngagements.length > 0 &&
+              deliveryPackage.serviceEngagements.every((engagement) =>
+                Boolean(engagement.coordinatorPackageMemberId),
+              ),
+            detail:
+              'Name the package lead or responsible coordinator for every provider service.',
+          },
+        ]
+      : []),
   ]
 }
 
@@ -167,17 +202,21 @@ export function DeliveryPackageWorkspaceDialog({
   onPackageRemoved,
   page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
-  const assign = useAssignDeliveryPackageMutation(eventId)
+  const addTeamMember = useAddPackageTeamMemberMutation(eventId)
+  const workspace = useCoordinationCommercialWorkspace(eventId)
+  const updateTask = useUpdateTask(eventId)
   const transition = useTransitionDeliveryPackageMutation(eventId)
   const schedule = useScheduleDeliveryPackageMutation(eventId)
   const setHealth = useSetDeliveryPackageHealthMutation(eventId)
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
+  const assignDeliverableOwner = useAssignPackageDeliverableOwnerMutation(eventId)
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const { data: session } = useSession()
   const authorization = useEventAuthorization(eventId)
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null)
+  const [taskToEdit, setTaskToEdit] = useState<string | null>(null)
   // The reason-capturing decision (request changes / waive) currently open, and
   // which deliverable it targets. Null closes the shared reason dialog.
   const [reasonKind, setReasonKind] = useState<DeliverableReasonKind | null>(
@@ -209,12 +248,34 @@ export function DeliveryPackageWorkspaceDialog({
   const engagementNameById = new Map(
     deliveryPackage.serviceEngagements.map((item) => [item.id, item.name]),
   )
+  const packageMemberNameById = new Map(
+    (workspace.data?.packages ?? [deliveryPackage]).flatMap((item) =>
+      item.packageTeam.map((member) => [
+        member.id,
+        memberName(teamMembers, member.teamMemberId),
+      ] as const),
+    ),
+  )
+  const packageNameById = new Map(
+    (workspace.data?.packages ?? [deliveryPackage]).map((item) => [
+      item.id,
+      item.name,
+    ]),
+  )
   const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
   const hasUnsavedTargetDates =
     targetStartDate !== (deliveryPackage.targetStartDate ?? '') ||
     targetEndDate !== (deliveryPackage.targetEndDate ?? '')
-  const accountable = deliveryPackage.assignments.find(
+  const accountable = deliveryPackage.packageTeam.find(
     (item) => item.role === 'ACCOUNTABLE',
+  )
+  const taskAssigneeOptions = packageExecutionOwners(
+    deliveryPackage.packageTeam,
+    teamMembers,
+  )
+  const serviceCoordinatorOptions = packageServiceCoordinators(
+    deliveryPackage.packageTeam,
+    teamMembers,
   )
   const allocated = deliveryPackage.allocations.reduce(
     (total, item) => total + item.amount,
@@ -238,6 +299,12 @@ export function DeliveryPackageWorkspaceDialog({
     currentTeamMemberId,
     'MANAGE_ASSIGNED_PACKAGE',
   )
+  const canManagePackageTeam = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    'MANAGE_PACKAGE_TEAM',
+  )
   const canGovernPackageLifecycle = canEventAction(
     authorizationSnapshot,
     'GOVERN_COORDINATION',
@@ -245,6 +312,10 @@ export function DeliveryPackageWorkspaceDialog({
   const canManageCommercials = canEventAction(
     authorizationSnapshot,
     'MANAGE_COMMERCIALS',
+  )
+  const canManageDependencies = canEventAction(
+    authorizationSnapshot,
+    'MANAGE_DEPENDENCIES',
   )
   const canManageDelivery = canPackage(
     authorizationSnapshot,
@@ -258,13 +329,20 @@ export function DeliveryPackageWorkspaceDialog({
     currentTeamMemberId,
     'ACCEPT_PACKAGE_OUTPUT',
   )
+  const canPostToPackage = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    'POST_TO_FEED',
+  )
   // True while any deliverable lifecycle mutation is in flight, to lock the
   // panel's per-row actions against double submission.
   const deliverablePending =
     submitDeliverable.isPending ||
     acceptDeliverable.isPending ||
     requestChanges.isPending ||
-    waiveDeliverable.isPending
+    waiveDeliverable.isPending ||
+    assignDeliverableOwner.isPending
 
   /** Fires the open reason-decision (request changes / waive) with its reason. */
   function confirmDeliverableReason(reason: string) {
@@ -359,7 +437,7 @@ export function DeliveryPackageWorkspaceDialog({
   return (
     <>
       <AppDialog
-        className={page ? 'w-full' : 'sm:max-w-5xl'}
+        className={cn(page ? 'w-full' : 'sm:max-w-5xl')}
         open={open}
         presentation={page ? 'page' : 'dialog'}
         title={`${deliveryPackage.packageCode} · ${deliveryPackage.name}`}
@@ -427,28 +505,14 @@ export function DeliveryPackageWorkspaceDialog({
           >
             <div className={cn('space-y-2')}>
               <p className={cn('text-xs')}>Package owner</p>
-              <Select
-                disabled={!canGovernPackageLifecycle}
-                value={accountable?.teamMemberId}
-                onValueChange={(teamMemberId) =>
-                  assign.mutate({
-                    packageId: deliveryPackage.id,
-                    teamMemberId,
-                    role: 'ACCOUNTABLE',
-                  })
-                }
-              >
-                <SelectTrigger className={cn('w-full')}>
-                  <SelectValue placeholder='Assign owner' />
-                </SelectTrigger>
-                <SelectContent>
-                  {teamMembers.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <p className={cn('text-sm font-medium text-foreground')}>
+                {accountable
+                  ? memberName(teamMembers, accountable.teamMemberId)
+                  : 'Owner needed'}
+              </p>
+              <p className={cn('text-xs text-foreground-muted')}>
+                Managed with the package delivery team below.
+              </p>
             </div>
             <div className={cn('space-y-2')}>
               <p className={cn('text-xs')}>Current stage</p>
@@ -535,12 +599,48 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </div>
           </div>
+          <PackageTeamPanel
+            packageTeam={deliveryPackage.packageTeam}
+            canManage={canManagePackageTeam}
+            onSave={async (teamMemberId, role, responsibility) => {
+              try {
+                await addTeamMember.mutateAsync({
+                  packageId: deliveryPackage.id,
+                  teamMemberId,
+                  role,
+                  responsibility,
+                })
+                feedback.success('Package responsibility saved')
+              } catch (error) {
+                feedback.error(
+                  error,
+                  'Unable to change this package responsibility.',
+                )
+                throw error
+              }
+            }}
+            pending={addTeamMember.isPending}
+            eventTeam={teamMembers}
+          />
+          <PackageAttentionPanel
+            attention={deliveryPackage.attention}
+            canReviewTasks={canManagePackage}
+            tasks={deliveryPackage.tasks}
+            teamMembers={teamMembers}
+            onReviewTask={(attentionTask) => {
+              if (deliveryPackage.tasks.some((task) => task.id === attentionTask.id)) {
+                setTaskToEdit(attentionTask.id)
+              }
+            }}
+          />
           <Tabs defaultValue='overview'>
             <TabsList className={cn('mb-6 max-w-full overflow-x-auto')} variant='pill'>
               <TabsTrigger value='overview'>Overview</TabsTrigger>
               <TabsTrigger value='budget'>Budget</TabsTrigger>
               <TabsTrigger value='delivery'>Delivery</TabsTrigger>
               <TabsTrigger value='outputs'>Tasks & outputs</TabsTrigger>
+              <TabsTrigger value='decisions'>Decisions & dependencies</TabsTrigger>
+              <TabsTrigger value='activity'>Activity & discussion</TabsTrigger>
             </TabsList>
             <TabsContent value='overview'>
               <div
@@ -669,7 +769,7 @@ export function DeliveryPackageWorkspaceDialog({
                   </span>
                   {nextAction}
                 </p>
-                {canEnterReadyStage ? (
+                {canEnterReadyStage && canGovernPackageLifecycle ? (
                   <div className={cn('mt-4 flex flex-wrap items-center gap-3')}>
                     <MainButton
                       isDisabled={
@@ -702,12 +802,19 @@ export function DeliveryPackageWorkspaceDialog({
                     </MainButton>
                   </div>
                 ) : (
+                  // Explains why the "Mark package ready" action is not shown.
+                  // Only a lifecycle governor (Lead Planner) can move a package's
+                  // stage, so a package member without that authority must be told
+                  // who progresses it rather than be instructed to move a stage
+                  // selector they cannot see — a dead-end this branch avoids.
                   <p className={cn('mt-4 text-xs')}>
-                    {deliveryPackage.lifecycleStatus === 'DRAFT'
-                      ? 'Move this package to Plan details in progress before marking it ready.'
-                      : deliveryPackage.lifecycleStatus === 'CANCELLED'
-                        ? 'Restore this package to Plan details in progress from the stage selector before marking it ready.'
-                        : 'This package has already moved beyond readiness.'}
+                    {!canGovernPackageLifecycle
+                      ? 'Progressing this package between stages is a lead planner decision. Complete the outstanding readiness items above so the lead planner can move it into delivery.'
+                      : deliveryPackage.lifecycleStatus === 'DRAFT'
+                        ? 'Move this package to Plan details in progress before marking it ready.'
+                        : deliveryPackage.lifecycleStatus === 'CANCELLED'
+                          ? 'Restore this package to Plan details in progress from the stage selector before marking it ready.'
+                          : 'This package has already moved beyond readiness.'}
                   </p>
                 )}
               </section>
@@ -852,16 +959,17 @@ export function DeliveryPackageWorkspaceDialog({
                       a vendor from the Vendors page.
                     </p>
                   </div>
-                  <MainButton
-                    size='sm'
-                    variant='primary'
-                    icon={<Icon name='Plus' size={12} />}
-                    isLeftIconVisible
-                    isDisabled={!canManageDelivery}
-                    onClick={() => setRecordKind('engagement')}
-                  >
-                    Add required service
-                  </MainButton>
+                  {canManageDelivery ? (
+                    <MainButton
+                      size='sm'
+                      variant='primary'
+                      icon={<Icon name='Plus' size={12} />}
+                      isLeftIconVisible
+                      onClick={() => setRecordKind('engagement')}
+                    >
+                      Add required service
+                    </MainButton>
+                  ) : null}
                 </div>
                 <div className={cn('mt-3 space-y-2')}>
                   {deliveryPackage.serviceEngagements.map((item) => (
@@ -881,9 +989,6 @@ export function DeliveryPackageWorkspaceDialog({
                         >
                           {item.name}
                         </p>
-                        {/* <Badge className="text" variant="warningOutline">
-                          {ENGAGEMENT_STATUS_LABELS[item.lifecycleStatus]}
-                        </Badge> */}
                       </div>
                       <p className={cn('mt-1 line-clamp-2 text-xs')}>
                         {item.brief}
@@ -892,6 +997,14 @@ export function DeliveryPackageWorkspaceDialog({
                         <NumericText>
                           {`Estimated service cost: ${item.estimatedAmount?.toLocaleString() ?? 'Not estimated'}`}
                         </NumericText>
+                      </p>
+                      <p className={cn('mt-1 text-xs text-foreground-muted')}>
+                        Coordinator:{' '}
+                        {item.coordinatorPackageMemberId
+                          ? packageMemberNameById.get(
+                              item.coordinatorPackageMemberId,
+                            ) ?? 'Former package member'
+                          : 'Not assigned'}
                       </p>
                       {/*
                         Editing and cancelling are both refused once a service
@@ -905,7 +1018,7 @@ export function DeliveryPackageWorkspaceDialog({
                               <MainButton
                                 size='sm'
                                 variant='ghost'
-                                className='text-danger'
+                                className={cn('text-danger')}
                                 onClick={() => setServiceToCancel(item.id)}
                               >
                                 Cancel service
@@ -939,16 +1052,17 @@ export function DeliveryPackageWorkspaceDialog({
                     <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Tasks
                     </h3>
-                    <MainButton
-                      size='sm'
-                      variant='primary'
-                      icon={<Icon name='Plus' size={12} />}
-                      isLeftIconVisible
-                      isDisabled={!canManageDelivery}
-                      onClick={() => setRecordKind('task')}
-                    >
-                      Add task
-                    </MainButton>
+                    {canManageDelivery ? (
+                      <MainButton
+                        size='sm'
+                        variant='primary'
+                        icon={<Icon name='Plus' size={12} />}
+                        isLeftIconVisible
+                        onClick={() => setRecordKind('task')}
+                      >
+                        Add task
+                      </MainButton>
+                    ) : null}
                   </div>
                   <div className={cn('mt-3 space-y-2')}>
                     {deliveryPackage.tasks.map((task) => (
@@ -958,11 +1072,71 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                         key={task.id}
                       >
-                        <p
-                          className={cn('text-sm font-medium text-foreground')}
-                        >
-                          {task.title}
-                        </p>
+                        <div className={cn('flex items-start justify-between gap-3')}>
+                          <p
+                            className={cn('text-sm font-medium text-foreground')}
+                          >
+                            {task.title}
+                          </p>
+                          <Badge
+                            variant={
+                              task.status === 'DONE'
+                                ? 'successOutline'
+                                : task.status === 'BLOCKED'
+                                  ? 'dangerOutline'
+                                  : 'warningOutline'
+                            }
+                          >
+                            {task.status.replaceAll('_', ' ').toLowerCase()}
+                          </Badge>
+                          {canManagePackage ? (
+                            <MainButton
+                              aria-label={`Edit ${task.title}`}
+                              icon={<Icon name='Pencil' size={13} />}
+                              isIconOnly
+                              onClick={() => setTaskToEdit(task.id)}
+                              size='icon'
+                              title={`Edit ${task.title}`}
+                              variant='ghost'
+                            />
+                          ) : null}
+                        </div>
+                        <div className={cn('mt-2 flex items-center gap-2')}>
+                          <Select
+                            disabled={!canManagePackage || updateTask.isPending}
+                            value={task.assignedPackageMemberId ?? '__none__'}
+                            onValueChange={(value) => {
+                              updateTask.mutate(
+                                {
+                                  taskId: task.id,
+                                  expectedVersion: task.version,
+                                  assignedPackageMemberId:
+                                    value === '__none__' ? null : value,
+                                  clearAssignedTo: value === '__none__',
+                                },
+                                {
+                                  onSuccess: () => feedback.success('Task assignment updated'),
+                                  onError: (error) => feedback.error(error, 'Unable to update task assignment.'),
+                                },
+                              )
+                            }}
+                          >
+                            <SelectTrigger className={cn('h-7 w-full text-xs')}>
+                              <SelectValue placeholder='Unassigned' />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value='__none__'>Unassigned</SelectItem>
+                              {taskAssigneeOptions.map((assignee) => (
+                                <SelectItem
+                                  key={assignee.packageMemberId}
+                                  value={assignee.packageMemberId}
+                                >
+                                  {assignee.name} — {assignee.responsibility}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         {/* Owner + due date on one muted line; NumericText sets
                             the due-date digits as tabular mono. */}
                         <p className={cn('mt-1 text-xs')}>
@@ -974,6 +1148,11 @@ export function DeliveryPackageWorkspaceDialog({
                             }`}
                           </NumericText>
                         </p>
+                        {task.status === 'BLOCKED' && task.blockedReason ? (
+                          <p className={cn('mt-2 text-xs text-danger')}>
+                            Blocked: {task.blockedReason}
+                          </p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -992,24 +1171,41 @@ export function DeliveryPackageWorkspaceDialog({
                   deliverables={deliveryPackage.deliverables}
                   engagementNameById={engagementNameById}
                   heading='Expected deliverables'
+                  ownerNameById={packageMemberNameById}
+                  ownerOptions={taskAssigneeOptions}
                   pending={deliverablePending}
                   headerAction={
-                    <MainButton
-                      size='sm'
-                      variant='primary'
-                      icon={<Icon name='Plus' size={12} />}
-                      isLeftIconVisible
-                      isDisabled={!canManageDelivery}
-                      onClick={() => setRecordKind('deliverable')}
-                    >
-                      Add deliverable
-                    </MainButton>
+                    canManageDelivery ? (
+                      <MainButton
+                        size='sm'
+                        variant='primary'
+                        icon={<Icon name='Plus' size={12} />}
+                        isLeftIconVisible
+                        onClick={() => setRecordKind('deliverable')}
+                      >
+                        Add deliverable
+                      </MainButton>
+                    ) : null
                   }
                   onAccept={(deliverable) =>
                     acceptDeliverable.mutate({
                       packageId: deliveryPackage.id,
                       deliverableId: deliverable.id,
                     })
+                  }
+                  onAssignOwner={(deliverable, ownerPackageMemberId) =>
+                    assignDeliverableOwner.mutate(
+                      {
+                        packageId: deliveryPackage.id,
+                        deliverableId: deliverable.id,
+                        ownerPackageMemberId,
+                      },
+                      {
+                        onSuccess: () => feedback.success('Deliverable owner updated'),
+                        onError: (error) =>
+                          feedback.error(error, 'Unable to reassign the deliverable.'),
+                      },
+                    )
                   }
                   onRequestChanges={(deliverable) => {
                     setReasonTarget(deliverable)
@@ -1049,6 +1245,27 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
               </div>
             </TabsContent>
+            <TabsContent value='decisions'>
+              <PackageDecisionsDependenciesPanel
+                canManageDependencies={canManageDependencies}
+                canManagePackage={canManagePackage}
+                coordinators={serviceCoordinatorOptions}
+                deliveryPackage={deliveryPackage}
+                eventId={eventId}
+                ownerNameById={packageMemberNameById}
+                packageNameById={packageNameById}
+              />
+            </TabsContent>
+            <TabsContent value='activity'>
+              <PackageCollaborationPanel
+                canPost={canPostToPackage}
+                currentUserId={session?.user.id}
+                deliveryPackage={deliveryPackage}
+                eventId={eventId}
+                eventTeam={teamMembers}
+                packageNames={packageNameById}
+              />
+            </TabsContent>
           </Tabs>
         </div>
       </AppDialog>
@@ -1069,11 +1286,21 @@ export function DeliveryPackageWorkspaceDialog({
         packageScope={deliveryPackage.scope}
         allocations={deliveryPackage.allocations}
         serviceEngagements={deliveryPackage.serviceEngagements}
-        teamMembers={teamMembers}
+        serviceCoordinators={serviceCoordinatorOptions}
+        taskAssignees={taskAssigneeOptions}
         onChangeKind={setRecordKind}
         onOpenChange={(next) => {
           if (!next) setRecordKind(null)
         }}
+      />
+      <EditPackageTaskDialog
+        eventId={eventId}
+        open={Boolean(taskToEdit)}
+        onOpenChange={(next) => {
+          if (!next) setTaskToEdit(null)
+        }}
+        task={deliveryPackage.tasks.find((task) => task.id === taskToEdit) ?? null}
+        taskAssignees={taskAssigneeOptions}
       />
       {/* Shared reason capture for the request-changes / waive decisions. */}
       <DeliverableReasonDialog
@@ -1104,6 +1331,7 @@ export function DeliveryPackageWorkspaceDialog({
       ) : null}
       {canManageDelivery ? (
         <EditProviderServiceDialog
+          coordinators={serviceCoordinatorOptions}
           engagement={
             deliveryPackage.serviceEngagements.find(
               (item) => item.id === serviceToEdit,

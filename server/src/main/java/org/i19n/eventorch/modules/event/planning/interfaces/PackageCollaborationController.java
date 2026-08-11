@@ -1,0 +1,90 @@
+package org.i19n.eventorch.modules.event.planning.interfaces;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.collaboration.PackageCollaborationService;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationRequests;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationResponse;
+import org.i19n.eventorch.shared.ApiResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/** HTTP boundary for one delivery package's discussion and activity history. */
+@RestController
+@RequestMapping(
+    "/api/v1/events/{eventId}/coordination/packages/{packageId}/collaboration")
+@RequiredArgsConstructor
+public class PackageCollaborationController {
+
+    private final PackageCollaborationService collaborationService;
+
+    /** Returns readable package history to any event member with read access. */
+    @GetMapping
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse>> view(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.from(
+                collaborationService.view(eventId, packageId))));
+    }
+
+    /** Posts an update only for package members allowed to participate. */
+    @PostMapping("/comments")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'POST_TO_FEED')")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> addComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody PackageCollaborationRequests.AddComment request
+    ) {
+        var saved = collaborationService.addComment(
+            eventId, packageId, request.contextType(), request.contextId(),
+            request.replyToCommentId(), request.body(),
+            request.mentionedPackageMemberIds());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(saved)));
+    }
+
+    /** Corrects the author's saved update without accepting stale state. */
+    @PatchMapping("/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'POST_TO_FEED')")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> editComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.EditComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.editComment(
+                    eventId, packageId, commentId,
+                    request.expectedVersion(), request.body()))));
+    }
+
+    /** Removes the author's update while retaining an auditable tombstone. */
+    @DeleteMapping("/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'POST_TO_FEED')")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> deleteComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.DeleteComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.deleteComment(
+                    eventId, packageId, commentId, request.expectedVersion()))));
+    }
+}

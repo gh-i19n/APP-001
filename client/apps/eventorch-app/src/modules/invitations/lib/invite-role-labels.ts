@@ -7,7 +7,7 @@ import type { EventRole } from "@/modules/events/types/corporate-planning";
  */
 export const INVITE_ROLE_LABELS: Record<EventRole, string> = {
   LEAD_PLANNER: "Lead planner",
-  DELIVERY_LEAD: "Editor",
+  DELIVERY_LEAD: "Delivery lead",
   COLLABORATOR: "Collaborator",
   REVIEWER: "Reviewer",
   OBSERVER: "Observer",
@@ -31,7 +31,7 @@ export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
   {
     value: "DELIVERY_LEAD",
     label: INVITE_ROLE_LABELS.DELIVERY_LEAD,
-    description: "Can build and edit the plan",
+    description: "Coordinates delivery across packages",
   },
   {
     value: "COLLABORATOR",

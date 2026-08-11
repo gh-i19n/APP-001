@@ -12,12 +12,15 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialL
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
@@ -68,14 +71,14 @@ public class CoordinationCommercialQueryService {
             .stream()
             .filter(item -> PACKAGE_TASK.equals(item.getContextType()))
             .toList();
-        List<PackageView> packages = plan == null
-            ? List.of()
-            : commercialPort.findPackagesByPlanId(plan.getId()).stream()
-                .map(item -> packageView(item, packageTasks))
-                .toList();
         List<PackageDependency> dependencies = plan == null
             ? List.of()
             : commercialPort.findDependenciesByPlanId(plan.getId());
+        List<PackageView> packages = plan == null
+            ? List.of()
+            : commercialPort.findPackagesByPlanId(plan.getId()).stream()
+                .map(item -> packageView(item, packageTasks, dependencies))
+                .toList();
         return new Workspace(
             event.getId(),
             event.getStartDate(),
@@ -92,27 +95,43 @@ public class CoordinationCommercialQueryService {
     /** Loads every record that belongs to one package workspace. */
     private PackageView packageView(
         DeliveryPackage deliveryPackage,
-        List<Task> packageTasks
+        List<Task> packageTasks,
+        List<PackageDependency> dependencies
     ) {
+        boolean archived = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED;
         List<Task> tasks = packageTasks.stream()
             .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
             .toList();
+        if (archived) {
+            tasks = List.of();
+        }
         List<ServiceEngagement> engagements =
-            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId());
+            archived ? List.of() : commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId());
         List<PackageDeliverable> deliverables =
-            commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
+            archived ? List.of() : commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
+        List<PackageDecision> decisions =
+            archived ? List.of() : commercialPort.findDecisionsByPackageId(deliveryPackage.getId());
+        List<PackageDependency> relatedDependencies = archived
+            ? List.of()
+            : dependencies.stream()
+                .filter(item -> deliveryPackage.getId().equals(item.getPredecessorPackageId())
+                    || deliveryPackage.getId().equals(item.getSuccessorPackageId()))
+                .toList();
         boolean deletable = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DRAFT
             && tasks.isEmpty()
             && !commercialPort.hasPackageHistory(deliveryPackage.getId());
         return new PackageView(
             deliveryPackage,
-            commercialPort.findActiveAssignments(deliveryPackage.getId()),
-            commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
+            archived ? List.of() : commercialPort.findActivePackageTeam(deliveryPackage.getId()),
+            archived ? List.of() : commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
             engagements,
             deliverables,
             tasks,
+            decisions,
+            relatedDependencies,
             deletable,
-            readyToAccept(deliveryPackage, engagements, deliverables)
+            readyToAccept(
+                deliveryPackage, engagements, deliverables, decisions, relatedDependencies)
         );
     }
 
@@ -125,7 +144,9 @@ public class CoordinationCommercialQueryService {
     private boolean readyToAccept(
         DeliveryPackage deliveryPackage,
         List<ServiceEngagement> engagements,
-        List<PackageDeliverable> deliverables
+        List<PackageDeliverable> deliverables,
+        List<PackageDecision> decisions,
+        List<PackageDependency> dependencies
     ) {
         boolean inDeliverySpan = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACTIVE
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED;
@@ -135,7 +156,16 @@ public class CoordinationCommercialQueryService {
         boolean deliverablesDone = !deliverables.isEmpty() && deliverables.stream()
             .allMatch(item -> item.getStatus() == PackageDeliverableStatus.ACCEPTED
                 || item.getStatus() == PackageDeliverableStatus.WAIVED);
-        return inDeliverySpan && engagementsDone && deliverablesDone;
+        boolean decisionsDone = decisions.stream()
+            .noneMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN);
+        boolean blockersSettled = dependencies.stream()
+            .noneMatch(item -> item.isBlocking()
+                && item.getStatus() == PackageDependencyStatus.ACTIVE);
+        return inDeliverySpan
+            && engagementsDone
+            && deliverablesDone
+            && decisionsDone
+            && blockersSettled;
     }
 
     /** Resolves an event inside the signed-in organization. */
@@ -148,11 +178,13 @@ public class CoordinationCommercialQueryService {
     /** Read model for one package and its operational children. */
     public record PackageView(
         DeliveryPackage deliveryPackage,
-        List<PackageAssignment> assignments,
+        List<PackageTeamMember> packageTeam,
         List<PackageAllocation> allocations,
         List<ServiceEngagement> serviceEngagements,
         List<PackageDeliverable> deliverables,
         List<Task> tasks,
+        List<PackageDecision> decisions,
+        List<PackageDependency> dependencies,
         boolean deletable,
         boolean readyToAccept
     ) {}

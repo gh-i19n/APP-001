@@ -48,6 +48,7 @@ import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/
 interface MemberFormValues {
   name: string;
   email: string;
+  role: string;
   eventRole: EventRole;
 }
 
@@ -139,6 +140,21 @@ function MemberDialog({
             </div>
           </>
         )}
+        <div className="grid gap-1.5">
+          <label className="text-xs font-medium text-foreground-muted">
+            Role name or title
+          </label>
+          <Input
+            value={values.role}
+            onChange={(e) => set({ role: e.target.value })}
+            placeholder="e.g. Technical Producer"
+            className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
+          />
+          <p className="text-xs leading-relaxed text-foreground-muted">
+            This is the team&rsquo;s language. The access role below controls
+            what this person is allowed to do.
+          </p>
+        </div>
         <div className="grid gap-1.5">
           <label className="text-xs font-medium text-foreground-muted">
             Access role
@@ -235,6 +251,7 @@ function MemberRow({
         initial={{
           name: member.name,
           email: member.email ?? "",
+          role: member.role ?? "",
           eventRole: member.eventRole,
         }}
         hasAccount={member.userId != null}
@@ -246,6 +263,7 @@ function MemberRow({
               memberId: member.id,
               name: hasAccount ? undefined : values.name,
               email: hasAccount ? undefined : values.email || null,
+              role: values.role.trim() || null,
               eventRole: values.eventRole,
             },
             { onSuccess: () => setEditing(false) },
@@ -381,7 +399,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                 </div>
                 <div className="text-xs text-foreground-muted">
                   Members added during setup. Add them to this event to assign
-                  workstreams and services.
+                  package and service responsibilities.
                 </div>
               </div>
               <div className="bg-surface border border-dashed border-primary/40 rounded-lg overflow-hidden divide-y divide-rule">
@@ -426,7 +444,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
               className="bg-surface border border-border"
               icon={<Icon name="Users" size={20} />}
               title="No team members added yet"
-              description="Add members to assign workstream leads and service owners."
+              description="Add members to assign package and service responsibilities."
             />
           ) : null}
 

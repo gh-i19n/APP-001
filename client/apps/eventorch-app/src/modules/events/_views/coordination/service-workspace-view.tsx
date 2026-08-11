@@ -12,6 +12,7 @@ import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import {
   useAcceptPackageDeliverableMutation,
+  useAssignPackageDeliverableOwnerMutation,
   useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
@@ -54,6 +55,7 @@ import {
   type ServiceLifecycleStage,
   type ServiceLifecycleStageState,
 } from './rfp-builder/service-lifecycle-rail'
+import { packageExecutionOwners } from './package-team-options'
 
 /** Formats a commercial figure with the given currency, no decimals. */
 function formatMoney(
@@ -173,6 +175,7 @@ export function ServiceWorkspaceView() {
   // Slice 2 deliverable lifecycle mutations, driven from the deliverables panel.
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
+  const assignDeliverableOwner = useAssignPackageDeliverableOwnerMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const acceptPackage = useTransitionDeliveryPackageMutation(eventId)
@@ -228,6 +231,32 @@ export function ServiceWorkspaceView() {
     [resolved?.deliveryPackage.deliverables, serviceId],
   )
 
+  // Package membership is the identity used by delivery responsibility. These
+  // projections keep names current while preserving the scoped membership id
+  // sent back to the server for reassignment.
+  const deliverableOwnerOptions = useMemo(
+    () =>
+      resolved
+        ? packageExecutionOwners(
+            resolved.deliveryPackage.packageTeam,
+            team.data ?? [],
+          )
+        : [],
+    [resolved, team.data],
+  )
+  const packageMemberNameById = useMemo(
+    () =>
+      new Map(
+        (resolved?.deliveryPackage.packageTeam ?? []).map((packageMember) => [
+          packageMember.id,
+          team.data?.find(
+            (eventMember) => eventMember.id === packageMember.teamMemberId,
+          )?.name ?? 'Former package member',
+        ]),
+      ),
+    [resolved?.deliveryPackage.packageTeam, team.data],
+  )
+
   // Deliverable actions use the finer package-scoped authorities (not the broad
   // GOVERN_COORDINATION gate that sourcing uses): recording a submission is
   // delivery work; accepting / requesting changes / waiving are acceptance
@@ -254,7 +283,8 @@ export function ServiceWorkspaceView() {
     submitDeliverable.isPending ||
     acceptDeliverable.isPending ||
     requestChanges.isPending ||
-    waiveDeliverable.isPending
+    waiveDeliverable.isPending ||
+    assignDeliverableOwner.isPending
 
   /** Fires the open reason-decision (request changes / waive) with its reason. */
   const confirmReason = (reason: string) => {
@@ -312,6 +342,10 @@ export function ServiceWorkspaceView() {
 
   const engagement = resolved?.engagement ?? null
   const deliveryPackage = resolved?.deliveryPackage ?? null
+  const coordinatorName = engagement?.coordinatorPackageMemberId
+    ? packageMemberNameById.get(engagement.coordinatorPackageMemberId) ??
+      'Former package member'
+    : 'Not assigned'
   const isCancelled = engagement?.lifecycleStatus === 'CANCELLED'
   const uncosted = !engagement?.estimatedAmount
   const targetDate = engagement
@@ -451,6 +485,18 @@ export function ServiceWorkspaceView() {
                   </div>
                   <div>
                     <p className={cn('m-0 text-xs text-foreground-muted')}>
+                      Internal coordinator
+                    </p>
+                    <p
+                      className={cn(
+                        'm-0 mt-2 text-sm font-semibold text-foreground',
+                      )}
+                    >
+                      {coordinatorName}
+                    </p>
+                  </div>
+                  <div>
+                    <p className={cn('m-0 text-xs text-foreground-muted')}>
                       Current stage
                     </p>
                     <p
@@ -477,8 +523,8 @@ export function ServiceWorkspaceView() {
                   </InlineNotice>
                   <div className={cn('mt-10')}>
                     <ServiceDeliverablesPanel
-                      canAcceptOutputs={canAcceptOutputs}
-                      canManageDelivery={canManageDelivery}
+                      canAcceptOutputs={false}
+                      canManageDelivery={false}
                       deliverables={deliverables}
                       pending={deliverablePending}
                       onAccept={(deliverable) =>
@@ -589,12 +635,32 @@ export function ServiceWorkspaceView() {
                       canAcceptOutputs={canAcceptOutputs}
                       canManageDelivery={canManageDelivery}
                       deliverables={deliverables}
+                      ownerNameById={packageMemberNameById}
+                      ownerOptions={deliverableOwnerOptions}
                       pending={deliverablePending}
                       onAccept={(deliverable) =>
                         acceptDeliverable.mutate({
                           packageId: deliveryPackage.id,
                           deliverableId: deliverable.id,
                         })
+                      }
+                      onAssignOwner={(deliverable, ownerPackageMemberId) =>
+                        assignDeliverableOwner.mutate(
+                          {
+                            packageId: deliveryPackage.id,
+                            deliverableId: deliverable.id,
+                            ownerPackageMemberId,
+                          },
+                          {
+                            onSuccess: () =>
+                              feedback.success('Deliverable owner updated'),
+                            onError: (error) =>
+                              feedback.error(
+                                error,
+                                'Unable to reassign the deliverable.',
+                              ),
+                          },
+                        )
                       }
                       onRequestChanges={(deliverable) => {
                         setReasonTarget(deliverable)

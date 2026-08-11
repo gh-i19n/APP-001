@@ -4,6 +4,7 @@ import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
@@ -1107,60 +1108,72 @@ function PackageInspector({
             </div>
           ) : null}
 
+          {!canManageDependencies ? (
+            <InlineNotice
+              className="mt-4"
+              icon={<Icon name="Info" size={14} />}
+              title="Read-only dependency plan"
+              tone="neutral"
+            >
+              You can review the sequence and suggestions. A planner with
+              dependency authority must add or satisfy dependencies.
+            </InlineNotice>
+          ) : null}
+
           <InspectorSection title="Add blocker">
             <p className="text-xs leading-relaxed text-foreground-muted">
               This package must finish before the selected package can begin.
             </p>
-            <Select value={successorId} onValueChange={setSuccessorId}>
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue placeholder="Package waiting on this" />
-              </SelectTrigger>
-              <SelectContent>
-                {packages
-                  .filter((item) => item.id !== selectedPackage.id)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            <Textarea
-              className="min-h-16 text-xs"
-              placeholder="Why is this dependency needed?"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <MainButton
-              className="h-8 w-full px-3 text-xs"
-              icon={<Icon name="Plus" size={14} />}
-              isDisabled={
-                !canManageDependencies ||
-                !successorId ||
-                createDependency.isPending
-              }
-              isLeftIconVisible
-              onClick={() =>
-                createDependency.mutate(
-                  {
-                    predecessorPackageId: selectedPackage.id,
-                    successorPackageId: successorId,
-                    dependencyType: "FS",
-                    blocking: true,
-                    criticality: "HIGH",
-                    reason: reason || undefined,
-                  },
-                  {
-                    onSuccess: () => {
-                      setSuccessorId("");
-                      setReason("");
-                    },
-                  },
-                )
-              }
-            >
-              Add dependency
-            </MainButton>
+            {canManageDependencies ? (
+              <>
+                <Select value={successorId} onValueChange={setSuccessorId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Package waiting on this" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {packages
+                      .filter((item) => item.id !== selectedPackage.id)
+                      .map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Textarea
+                  className="min-h-16 text-xs"
+                  placeholder="Why is this dependency needed?"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <MainButton
+                  className="h-8 w-full px-3 text-xs"
+                  icon={<Icon name="Plus" size={14} />}
+                  isDisabled={!successorId || createDependency.isPending}
+                  isLeftIconVisible
+                  onClick={() =>
+                    createDependency.mutate(
+                      {
+                        predecessorPackageId: selectedPackage.id,
+                        successorPackageId: successorId,
+                        dependencyType: "FS",
+                        blocking: true,
+                        criticality: "HIGH",
+                        reason: reason || undefined,
+                      },
+                      {
+                        onSuccess: () => {
+                          setSuccessorId("");
+                          setReason("");
+                        },
+                      },
+                    )
+                  }
+                >
+                  Add dependency
+                </MainButton>
+              </>
+            ) : null}
           </InspectorSection>
 
           <InspectorSection
@@ -1189,11 +1202,11 @@ function PackageInspector({
                     >
                       {dependency.status.toLowerCase()}
                     </Badge>
-                    {dependency.status === "ACTIVE" ? (
+                    {dependency.status === "ACTIVE" && canManageDependencies ? (
                       <MainButton
                         className="h-7 px-2 text-xs"
                         icon={<Icon name="Check" size={13} />}
-                        isDisabled={!canManageDependencies || setStatus.isPending}
+                        isDisabled={setStatus.isPending}
                         isLeftIconVisible
                         size="sm"
                         variant="ghost"
@@ -1252,40 +1265,40 @@ function PackageInspector({
                       the upstream edge exactly as the inferred rule described
                       it — the selected package stays the successor.
                     */}
-                    <MainButton
-                      className="mt-3 h-8 w-full px-2 text-xs"
-                      icon={<Icon name="Plus" size={13} />}
-                      isDisabled={
-                        !canManageDependencies || createDependency.isPending
-                      }
-                      isLeftIconVisible
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        onAcceptSuggestion(suggestion.id);
-                        createDependency.mutate(
-                          {
-                            predecessorPackageId:
-                              suggestion.predecessorPackageId,
-                            successorPackageId: suggestion.successorPackageId,
-                            dependencyType: "FS",
-                            blocking: true,
-                            criticality:
-                              suggestion.confidence === "HIGH"
-                                ? "HIGH"
-                                : "MEDIUM",
-                            reason: suggestion.reason,
-                          },
-                          {
-                            onError: () => onRestoreSuggestion(suggestion.id),
-                          },
-                        );
-                      }}
-                    >
-                      {outgoing
-                        ? "Add suggested dependency"
-                        : "Add suggested blocker"}
-                    </MainButton>
+                    {canManageDependencies ? (
+                      <MainButton
+                        className="mt-3 h-8 w-full px-2 text-xs"
+                        icon={<Icon name="Plus" size={13} />}
+                        isDisabled={createDependency.isPending}
+                        isLeftIconVisible
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          onAcceptSuggestion(suggestion.id);
+                          createDependency.mutate(
+                            {
+                              predecessorPackageId:
+                                suggestion.predecessorPackageId,
+                              successorPackageId: suggestion.successorPackageId,
+                              dependencyType: "FS",
+                              blocking: true,
+                              criticality:
+                                suggestion.confidence === "HIGH"
+                                  ? "HIGH"
+                                  : "MEDIUM",
+                              reason: suggestion.reason,
+                            },
+                            {
+                              onError: () => onRestoreSuggestion(suggestion.id),
+                            },
+                          );
+                        }}
+                      >
+                        {outgoing
+                          ? "Add suggested dependency"
+                          : "Add suggested blocker"}
+                      </MainButton>
+                    ) : null}
                   </div>
                 );
               })

@@ -52,8 +52,9 @@ public class PackageDeliverable extends BaseEntity {
     @Column(nullable = false, length = 30)
     private PackageDeliverableStatus status = PackageDeliverableStatus.DEFINED;
 
-    @Column(name = "owner_team_member_id")
-    private UUID ownerTeamMemberId;
+    /** Package responsibility that owns preparation of this accepted output. */
+    @Column(name = "owner_package_member_id")
+    private UUID ownerPackageMemberId;
 
     @Column(name = "due_date")
     private LocalDate dueDate;

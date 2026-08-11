@@ -14,7 +14,7 @@ import type {
   DeliveryPackageTemplateContents,
   CommercialLedgerEntryType,
   DeliveryPackageStatus,
-  PackageAssignmentRole,
+  PackageTeamRole,
   PackageBudgetTreatment,
   PackageDependencyStatus,
   PackageDependencyType,
@@ -270,20 +270,22 @@ export function useApplyDeliveryPackageTemplateMutation(eventId?: string) {
   );
 }
 
-/** Changes package accountability independently from team membership/access. */
-export function useAssignDeliveryPackageMutation(eventId?: string) {
+/** Adds one event-team member to an explicit package responsibility. */
+export function useAddPackageTeamMemberMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
       input: {
         readonly packageId: string;
         readonly teamMemberId: string;
-        readonly role: PackageAssignmentRole;
+        readonly role: PackageTeamRole;
+        readonly responsibility: string;
       },
     ) =>
-      service.assignDeliveryPackage(eventId!, input.packageId, {
+      service.addPackageTeamMember(eventId!, input.packageId, {
         teamMemberId: input.teamMemberId,
         role: input.role,
+        responsibility: input.responsibility,
       }),
     {
       invalidateQueries: () =>
@@ -423,8 +425,98 @@ export function useCreatePackageDependencyMutation(eventId?: string) {
         readonly blocking?: boolean;
         readonly criticality?: string;
         readonly reason?: string;
+        readonly ownerPackageMemberId?: string;
       },
     ) => service.createPackageDependency(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns dependency follow-through within its enabling package. */
+export function useAssignPackageDependencyOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly dependencyId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) => service.assignPackageDependencyOwner(
+      eventId!, input.packageId, input.dependencyId, input.ownerPackageMemberId,
+    ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Opens a package decision with a named coordinator and deadline. */
+export function useCreatePackageDecisionMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly title: string;
+        readonly context?: string;
+        readonly ownerPackageMemberId: string;
+        readonly dueDate: string;
+      },
+    ) => service.createPackageDecision(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns one unresolved package decision. */
+export function useAssignPackageDecisionOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly decisionId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) => service.assignPackageDecisionOwner(
+      eventId!, input.packageId, input.decisionId, input.ownerPackageMemberId,
+    ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Records the outcome of one open package decision. */
+export function useResolvePackageDecisionMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly decisionId: string;
+        readonly action: "decide" | "waive";
+        readonly resolution: string;
+      },
+    ) => service.resolvePackageDecision(
+      eventId!, input.packageId, input.decisionId, input.action, input.resolution,
+    ),
     {
       invalidateQueries: () =>
         eventId
@@ -546,6 +638,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly name: string;
         readonly brief: string;
         readonly estimatedAmount: number;
+        readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
       },
     ) => service.createPackageEngagement(eventId!, input.packageId, input),
@@ -569,6 +662,7 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly name: string;
         readonly brief: string;
         readonly estimatedAmount: number;
+        readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
       },
     ) =>
@@ -657,6 +751,7 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
         readonly name: string;
         readonly description?: string;
         readonly acceptanceCriteria: string;
+        readonly ownerPackageMemberId: string;
         readonly dueDate?: string;
         // Slice 2 timing + deemed-acceptance config (backend supplies defaults
         // when omitted: PRE_EVENT, enabled, 5 days).
@@ -665,6 +760,31 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
         readonly deemedAcceptanceDays?: number;
       },
     ) => service.createPackageDeliverable(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns preparation of one unfinished accepted output. */
+export function useAssignPackageDeliverableOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) => service.assignPackageDeliverableOwner(
+      eventId!,
+      input.packageId,
+      input.deliverableId,
+      input.ownerPackageMemberId,
+    ),
     {
       invalidateQueries: () =>
         eventId
@@ -768,7 +888,7 @@ export function useWaivePackageDeliverableMutation(eventId?: string) {
   );
 }
 
-/** Creates a person-level Task within the package outcome. */
+/** Creates a task whose assignee is an active executing package-team member. */
 export function useCreatePackageTaskMutation(eventId?: string) {
   return useServiceMutation(
     (
@@ -778,7 +898,7 @@ export function useCreatePackageTaskMutation(eventId?: string) {
         readonly title: string;
         readonly description?: string;
         readonly priority?: string;
-        readonly assignedTo?: string;
+        readonly assignedPackageMemberId?: string;
         readonly dueDate?: string;
       },
     ) => service.createPackageTask(eventId!, input.packageId, input),

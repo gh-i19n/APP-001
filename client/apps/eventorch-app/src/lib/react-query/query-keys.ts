@@ -102,6 +102,8 @@ export const queryKeyRegistry = {
       ["collaboration", eventId, "comments", contextType, contextId] as const,
     activity: (eventId: string) =>
       ["collaboration", eventId, "activity"] as const,
+    packageCollaboration: (eventId: string, packageId: string) =>
+      ["collaboration", eventId, "package", packageId] as const,
     notifications: (eventId: string) =>
       ["collaboration", eventId, "notifications"] as const,
   },

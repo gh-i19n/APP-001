@@ -312,10 +312,11 @@ export function RolesPermissionsView() {
       <section>
         <h2 className="mb-1 text-sm font-semibold text-foreground">Event roles</h2>
         <p className="mb-3 text-xs text-foreground-muted">
-          Event roles are assigned on each event&rsquo;s People page. Organization
-          Admin access is managed separately through organization membership and
-          grants full event access; package and service assignments further scope
-          what collaborators can edit.
+          These are stable authority profiles, assigned on each event&rsquo;s
+          People page. The planner&rsquo;s local title—such as Technical Producer
+          or Workstream Lead—can be customised there without changing the
+          authority rules. Package and service assignments further scope what
+          collaborators can edit.
         </p>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-sm">

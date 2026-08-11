@@ -2,9 +2,11 @@ import type { EventPermission, EventRole } from "../types/orchestration";
 import type { DeliveryPackage } from "../types/coordination-commercial";
 
 export type PackageAuthorizationAction =
+  | "MANAGE_PACKAGE_TEAM"
   | "MANAGE_ASSIGNED_PACKAGE"
   | "MANAGE_ASSIGNED_DELIVERY"
-  | "ACCEPT_PACKAGE_OUTPUT";
+  | "ACCEPT_PACKAGE_OUTPUT"
+  | "POST_TO_FEED";
 
 /** Event-level actions shared with the backend policy vocabulary. */
 export type EventAuthorizationAction =
@@ -71,23 +73,35 @@ export function canPackage(
   if (action === "ACCEPT_PACKAGE_OUTPUT") return false;
   if (
     authorization.role === "DELIVERY_LEAD" &&
-    action === "MANAGE_ASSIGNED_DELIVERY"
+    action === "POST_TO_FEED"
+  )
+    return true;
+  if (
+    authorization.role === "DELIVERY_LEAD" &&
+    (action === "MANAGE_PACKAGE_TEAM" ||
+      action === "MANAGE_ASSIGNED_DELIVERY")
   )
     return true;
   if (!currentTeamMemberId) return false;
-  const assignment = deliveryPackage.assignments.find(
+  const packageMember = deliveryPackage.packageTeam.find(
     (item) =>
       item.teamMemberId === currentTeamMemberId && item.role !== "OBSERVER",
   );
-  if (!assignment) return false;
+  if (!packageMember) return false;
+  if (action === "POST_TO_FEED") return packageMember.role !== "OBSERVER";
   if (
-    (assignment.role === "ACCOUNTABLE" || assignment.role === "RESPONSIBLE") &&
+    packageMember.role === "ACCOUNTABLE" &&
+    action === "MANAGE_PACKAGE_TEAM"
+  ) {
+    return true;
+  }
+  if (
+    (packageMember.role === "ACCOUNTABLE" ||
+      packageMember.role === "RESPONSIBLE") &&
     (action === "MANAGE_ASSIGNED_PACKAGE" ||
       action === "MANAGE_ASSIGNED_DELIVERY")
   ) {
     return true;
   }
-  return (
-    assignment.role === "CONTRIBUTOR" && action === "MANAGE_ASSIGNED_DELIVERY"
-  );
+  return false;
 }

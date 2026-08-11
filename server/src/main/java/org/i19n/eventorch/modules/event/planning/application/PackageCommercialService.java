@@ -84,9 +84,10 @@ public class PackageCommercialService {
         PackageAllocation saved = commercialPort.saveAllocation(allocation);
         deliveryPackage.setBudgetTreatment(command.fundingTreatment());
         commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "PACKAGE_BUDGET_ALLOCATED",
             PACKAGE_ENTITY,
             deliveryPackage.getId(),
@@ -134,9 +135,10 @@ public class PackageCommercialService {
         allocation.setAmount(command.amount());
         allocation.setNotes(trimToNull(command.notes()));
         PackageAllocation saved = commercialPort.saveAllocation(allocation);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "PACKAGE_BUDGET_REVISED",
             PACKAGE_ENTITY,
             deliveryPackage.getId(),
@@ -225,9 +227,10 @@ public class PackageCommercialService {
             entry.setApprovedAt(Instant.now());
         }
         CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(entry);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "COMMERCIAL_LEDGER_ENTRY_APPENDED",
             LEDGER_ENTITY,
             saved.getId(),
@@ -288,9 +291,10 @@ public class PackageCommercialService {
         );
 
         if (!allocations.isEmpty() || !planningEntries.isEmpty()) {
-            collaborationService.trackActivity(
+            collaborationService.trackPackageActivity(
                 event.getOrganizationId(),
                 event.getId(),
+                deliveryPackage.getId(),
                 "PACKAGE_COMMERCIAL_RELEASED",
                 PACKAGE_ENTITY,
                 deliveryPackage.getId(),

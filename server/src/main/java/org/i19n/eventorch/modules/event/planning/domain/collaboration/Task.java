@@ -89,6 +89,13 @@ public class Task extends TenantAwareEntity {
     @Column(name = "assigned_to")
     private UUID assignedTo;
 
+    /**
+     * The package membership that authorises a package-task assignment.
+     * {@code assignedTo} is the linked user's My Work delivery address.
+     */
+    @Column(name = "assigned_package_member_id")
+    private UUID assignedPackageMemberId;
+
     @Column(name = "reported_by")
     private UUID reportedBy;
 
@@ -97,4 +104,8 @@ public class Task extends TenantAwareEntity {
 
     @Column(name = "completed_at")
     private Instant completedAt;
+
+    /** Plain-language explanation required while this responsibility is blocked. */
+    @Column(name = "blocked_reason", columnDefinition = "TEXT")
+    private String blockedReason;
 }

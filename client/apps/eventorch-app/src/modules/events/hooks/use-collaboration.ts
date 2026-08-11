@@ -5,6 +5,7 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { CollaborationService } from "../services/collaboration.service";
 import type {
+  AddPackageCommentPayload,
   CreateTaskPayload,
   UpdateTaskPayload,
 } from "../types/collaboration";
@@ -92,6 +93,91 @@ export function useEventActivity(eventId?: string) {
   );
 }
 
+/** Loads the package's contextual conversation and factual history. */
+export function usePackageCollaboration(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageCollaboration(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageCollaboration(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Posts a package update and refreshes both package and event histories. */
+export function useAddPackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddPackageCommentPayload) =>
+      service.addPackageComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one comment without discarding the editor draft on failure. */
+export function useEditPackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editPackageComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Removes one current comment version through the same package boundary. */
+export function useDeletePackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deletePackageComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
 export function useEventNotifications(eventId?: string) {
   const queryKey = eventId
     ? queryKeyRegistry.collaboration.notifications(eventId)
@@ -146,6 +232,7 @@ export function useCreateTask(eventId?: string) {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
         ["collaboration", eventId ?? "", "tasks"],
+        queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId ?? ""),
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],
@@ -161,6 +248,7 @@ export function useUpdateTask(eventId?: string) {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
         ["collaboration", eventId ?? "", "tasks"],
+        queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId ?? ""),
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],

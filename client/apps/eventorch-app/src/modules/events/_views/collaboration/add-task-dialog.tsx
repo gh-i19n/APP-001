@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import {
   Select,
@@ -158,20 +158,20 @@ export function AddTaskDialog({
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <Button
+          <MainButton
             onClick={() => onOpenChange(false)}
             type="button"
             variant="outline"
           >
             Cancel
-          </Button>
-          <Button
+          </MainButton>
+          <MainButton
             disabled={!title.trim() || createTask.isPending}
             type="submit"
             variant="primary"
           >
             {createTask.isPending ? "Creating…" : "Create task"}
-          </Button>
+          </MainButton>
         </div>
       </form>
     </AppDialog>

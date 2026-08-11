@@ -53,10 +53,11 @@ export type PackageDeliverableStatus =
 export type DeliverableAcceptanceMethod = "EXPLICIT" | "DEEMED";
 
 export type PackageDependencyStatus = "ACTIVE" | "SATISFIED" | "WAIVED";
+export type PackageDecisionStatus = "OPEN" | "DECIDED" | "WAIVED";
 
 export type PackageDependencyType = "FS" | "SS" | "FF" | "SF";
 
-export type PackageAssignmentRole =
+export type PackageTeamRole =
   | "ACCOUNTABLE"
   | "RESPONSIBLE"
   | "CONTRIBUTOR"
@@ -115,11 +116,12 @@ export interface CommercialPosition {
   readonly variance: number;
 }
 
-export interface PackageAssignment {
+export interface PackageTeamMember {
   readonly id: string;
   readonly teamMemberId: string;
-  readonly role: PackageAssignmentRole;
-  readonly assignedAt: string;
+  readonly role: PackageTeamRole;
+  readonly responsibility: string;
+  readonly joinedAt: string;
 }
 
 export interface PackageAllocation {
@@ -139,6 +141,7 @@ export interface ServiceEngagement {
   readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;
   readonly providerId: string | null;
+  readonly coordinatorPackageMemberId: string | null;
   readonly targetDeliveryDate: string | null;
 }
 
@@ -150,7 +153,7 @@ export interface PackageDeliverable {
   readonly description: string | null;
   readonly acceptanceCriteria: string;
   readonly status: PackageDeliverableStatus;
-  readonly ownerTeamMemberId: string | null;
+  readonly ownerPackageMemberId: string | null;
   readonly dueDate: string | null;
   readonly acceptedAt: string | null;
   /** Where this output sits on the event timeline; shapes the deemed window. */
@@ -173,13 +176,53 @@ export interface PackageDeliverable {
 
 export interface PackageTask {
   readonly id: string;
+  /** Stable discussion identity shared with My Work for this package task. */
+  readonly contextId: string;
   readonly version: number;
   readonly title: string;
   readonly description: string | null;
   readonly status: string;
+  readonly blockedReason: string | null;
   readonly priority: string;
   readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
   readonly dueDate: string | null;
+}
+
+/** One internal package decision with its responsible coordinator and outcome. */
+export interface PackageDecision {
+  readonly id: string;
+  readonly version: number;
+  readonly title: string;
+  readonly context: string | null;
+  readonly ownerPackageMemberId: string;
+  readonly dueDate: string;
+  readonly status: PackageDecisionStatus;
+  readonly resolution: string | null;
+  readonly resolvedBy: string | null;
+  readonly resolvedAt: string | null;
+}
+
+export interface PackageAttentionTask {
+  readonly id: string;
+  readonly title: string;
+  readonly status: string;
+  readonly blockedReason: string | null;
+  readonly priority: string;
+  readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
+  readonly dueDate: string | null;
+}
+
+export interface PackageAttention {
+  readonly state: "CLEAR" | "IN_PROGRESS" | "NEEDS_ATTENTION" | "BLOCKED";
+  readonly totalTasks: number;
+  readonly completedTasks: number;
+  readonly inProgressTasks: number;
+  readonly blockedTasks: number;
+  readonly unassignedTasks: number;
+  readonly nextAction: string;
+  readonly items: readonly PackageAttentionTask[];
 }
 
 export interface DeliveryPackage {
@@ -199,11 +242,14 @@ export interface DeliveryPackage {
   readonly targetStartDate: string | null;
   readonly targetEndDate: string | null;
   readonly scheduleWindow: PackageScheduleWindow;
-  readonly assignments: readonly PackageAssignment[];
+  readonly packageTeam: readonly PackageTeamMember[];
   readonly allocations: readonly PackageAllocation[];
   readonly serviceEngagements: readonly ServiceEngagement[];
   readonly deliverables: readonly PackageDeliverable[];
   readonly tasks: readonly PackageTask[];
+  readonly decisions: readonly PackageDecision[];
+  readonly dependencies: readonly PackageDependency[];
+  readonly attention: PackageAttention;
   readonly deletable: boolean;
   /**
    * True when every active engagement is accepted and every deliverable is
@@ -219,6 +265,7 @@ export interface PackageDependency {
   readonly version: number;
   readonly predecessorPackageId: string;
   readonly successorPackageId: string;
+  readonly ownerPackageMemberId: string | null;
   readonly dependencyType: PackageDependencyType;
   readonly lagDays: number;
   readonly blocking: boolean;

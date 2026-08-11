@@ -38,16 +38,16 @@ function healthVariant(
   return "success";
 }
 
-/** Resolves the accountable planner without leaking assignment identifiers into the UI. */
+/** Resolves the accountable planner from the package's operating team. */
 function accountableOwner(
   deliveryPackage: DeliveryPackage,
   teamMembers: readonly EventTeamMemberResponse[],
 ): string {
-  const assignment = deliveryPackage.assignments.find(
+  const accountable = deliveryPackage.packageTeam.find(
     (item) => item.role === "ACCOUNTABLE",
   );
   return (
-    teamMembers.find((member) => member.id === assignment?.teamMemberId)
+    teamMembers.find((member) => member.id === accountable?.teamMemberId)
       ?.name ?? "Owner needed"
   );
 }
@@ -121,15 +121,17 @@ export function DeliveryPackageBoard({
         className="mt-5 min-h-72 bg-surface shadow-xs"
         icon={<Icon name="Briefcase" size={20} />}
         title="Build the first delivery package"
-        description="Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
+        description={
+          canCreate
+            ? "Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
+            : "There are no delivery packages to review yet. The Lead Planner or coordination authority must create the first package."
+        }
         actions={
-          <MainButton
-            isDisabled={!canCreate}
-            onClick={onCreate}
-            variant="primary"
-          >
-            Choose a starting point
-          </MainButton>
+          canCreate ? (
+            <MainButton onClick={onCreate} variant="primary">
+              Choose a starting point
+            </MainButton>
+          ) : undefined
         }
       />
     );

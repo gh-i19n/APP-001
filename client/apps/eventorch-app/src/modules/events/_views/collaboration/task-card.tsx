@@ -1,5 +1,5 @@
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import type { TaskDto } from "../../types/collaboration";
@@ -8,6 +8,7 @@ interface TaskCardProps {
   readonly item: TaskDto;
   readonly selected?: boolean;
   readonly onSelect: (item: TaskDto) => void;
+  readonly contextLabel?: string;
 }
 
 function statusLabel(status: string): string {
@@ -17,7 +18,7 @@ function statusLabel(status: string): string {
 function badgeVariant(
   item: TaskDto,
 ): "success" | "warning" | "danger" | "info" {
-  if (item.status === "RESOLVED") return "success";
+  if (item.status === "DONE") return "success";
   if (item.priority === "CRITICAL" || item.priority === "HIGH") return "danger";
   if (item.dueDate && new Date(item.dueDate) < new Date()) return "warning";
   return "info";
@@ -27,9 +28,10 @@ export function TaskCard({
   item,
   selected = false,
   onSelect,
+  contextLabel,
 }: TaskCardProps) {
   return (
-    <Button
+    <MainButton
       aria-pressed={selected}
       className={cn(
         "h-auto w-full items-start whitespace-normal rounded-xl border p-4 text-left",
@@ -57,6 +59,11 @@ export function TaskCard({
               {item.stage.toLowerCase()}
             </span>
           ) : null}
+          {contextLabel ? (
+            <span className="text-xs font-medium text-foreground-muted">
+              {contextLabel}
+            </span>
+          ) : null}
         </span>
         <span className="mt-2 block text-sm font-semibold leading-snug">
           {item.title}
@@ -80,6 +87,6 @@ export function TaskCard({
         name="ChevronRight"
         size={14}
       />
-    </Button>
+    </MainButton>
   );
 }

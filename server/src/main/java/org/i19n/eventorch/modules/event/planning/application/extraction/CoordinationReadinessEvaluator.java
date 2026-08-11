@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
@@ -73,6 +73,24 @@ public class CoordinationReadinessEvaluator {
             eventRoute(workspace, "/coordination/services")
         ));
         checks.add(check(
+            "SERVICE_COORDINATION_OWNED",
+            "Every provider service has an internal coordinator",
+            activePackages.stream()
+                .flatMap(item -> item.serviceEngagements().stream())
+                .allMatch(engagement -> engagement.getCoordinatorPackageMemberId() != null),
+            "Every provider relationship must name the package lead or responsible coordinator who manages it.",
+            eventRoute(workspace, "/coordination/services")
+        ));
+        checks.add(check(
+            "PACKAGE_OUTPUTS_OWNED",
+            "Every deliverable has a preparation owner",
+            activePackages.stream()
+                .flatMap(item -> item.deliverables().stream())
+                .allMatch(deliverable -> deliverable.getOwnerPackageMemberId() != null),
+            "Every expected output must name the package member responsible for preparing it.",
+            eventRoute(workspace, "/coordination/master-plan")
+        ));
+        checks.add(check(
             "PACKAGE_FUNDING_DEFINED",
             "Controlled-budget packages have allocations",
             activePackages.stream().allMatch(this::hasRequiredAllocation),
@@ -105,7 +123,8 @@ public class CoordinationReadinessEvaluator {
             "Coordination tasks have owners and due dates",
             activePackages.stream()
                 .flatMap(item -> item.tasks().stream())
-                .allMatch(task -> task.getAssignedTo() != null && task.getDueDate() != null),
+                .allMatch(task ->
+                    task.getAssignedPackageMemberId() != null && task.getDueDate() != null),
             "Every package task must identify who acts and by when.",
             eventRoute(workspace, "/my-work")
         ));
@@ -124,8 +143,8 @@ public class CoordinationReadinessEvaluator {
 
     /** Checks the single-accountable-owner package invariant. */
     private boolean hasAccountableOwner(CoordinationCommercialQueryService.PackageView item) {
-        return item.assignments().stream()
-            .filter(assignment -> assignment.getAssignmentRole() == PackageAssignmentRole.ACCOUNTABLE)
+        return item.packageTeam().stream()
+            .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
             .count() == 1;
     }
 

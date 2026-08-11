@@ -593,8 +593,8 @@ export function ServicesView() {
                 />
               ) : (
                 groups.map((group) => {
-                  const owner = group.deliveryPackage.assignments.find(
-                    (assignment) => assignment.role === 'ACCOUNTABLE',
+                  const owner = group.deliveryPackage.packageTeam.find(
+                    (member) => member.role === 'ACCOUNTABLE',
                   )
                   return (
                     <PackageGroup

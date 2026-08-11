@@ -67,6 +67,15 @@ export function useEventStream(eventId: string | undefined) {
         invalidate(["events", eventId, "stage-readiness"]);
         return;
       }
+      if (topic === "package-collaboration") {
+        // The signal intentionally carries no package data. Invalidate the
+        // event's package-feed prefix and let authenticated REST refetch it.
+        invalidate(["collaboration", eventId, "package"]);
+        invalidate(queryKeyRegistry.collaboration.activity(eventId));
+        invalidate(queryKeyRegistry.collaboration.notifications(eventId));
+        invalidate(queryKeyRegistry.notifications.list());
+        return;
+      }
       // Event-wide change: refresh the collaboration + planning surfaces.
       invalidate(queryKeyRegistry.collaboration.activity(eventId));
       invalidate(queryKeyRegistry.collaboration.myWork(eventId));

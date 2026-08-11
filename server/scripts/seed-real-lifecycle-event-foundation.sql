@@ -6,6 +6,8 @@
 SELECT set_config('seed.event_id', :'event_id', false) \gset
 SELECT set_config('seed.owner_id', :'owner_id', false) \gset
 SELECT set_config('seed.reviewer_id', :'reviewer_id', false) \gset
+SELECT set_config('seed.owner_email', :'owner_email', false) \gset
+SELECT set_config('seed.reviewer_email', :'reviewer_email', false) \gset
 SELECT set_config('seed.event_name', :'event_name', false) \gset
 
 DO $$
@@ -23,6 +25,8 @@ DECLARE
     v_brief TEXT;
     v_uob JSONB;
     v_big_idea JSONB;
+    v_person RECORD;
+    v_team_user_id UUID;
 BEGIN
     SELECT id INTO v_plan_id
       FROM eventorch.corporate_event_plans
@@ -33,6 +37,83 @@ BEGIN
     IF v_plan_id IS NULL THEN
         RAISE EXCEPTION 'No CorporateEventPlan exists for event %; create the event through /api/v1/events first.', v_event_id;
     END IF;
+
+    -- Seed a real cross-functional planning team. Functional titles are kept
+    -- flexible for planner language, while event_role uses the application's
+    -- stable authorization roles. The shell has already created these users.
+    FOR v_person IN
+        SELECT * FROM (VALUES
+            (LOWER(current_setting('seed.owner_email')), 'Lead Planner', 'GOVERNANCE', 'LEAD_PLANNER'),
+            (LOWER(current_setting('seed.reviewer_email')), 'Concept Reviewer', 'GOVERNANCE', 'REVIEWER'),
+            ('event.coordinator@example.com', 'Event Coordinator', 'PLANNING', 'COLLABORATOR'),
+            ('project.manager@example.com', 'Project Manager', 'PLANNING', 'DELIVERY_LEAD'),
+            ('operations.manager@example.com', 'Operations Manager', 'DELIVERY', 'DELIVERY_LEAD'),
+            ('production.manager@example.com', 'Production Manager', 'DELIVERY', 'COLLABORATOR'),
+            ('technical.director@example.com', 'Technical Director', 'DELIVERY', 'COLLABORATOR'),
+            ('logistics.lead@example.com', 'Logistics Lead', 'DELIVERY', 'COLLABORATOR'),
+            ('budget.manager@example.com', 'Budget Manager', 'PLANNING', 'COLLABORATOR'),
+            ('vendor.manager@example.com', 'Vendor Manager', 'PLANNING', 'COLLABORATOR'),
+            ('creative.director@example.com', 'Creative Director', 'PLANNING', 'COLLABORATOR'),
+            ('marketing.comms@example.com', 'Marketing and Communications', 'PLANNING', 'COLLABORATOR'),
+            ('content.programme@example.com', 'Content and Programme Coordinator', 'PLANNING', 'COLLABORATOR'),
+            ('guest.services@example.com', 'Guest Services Lead', 'DELIVERY', 'COLLABORATOR'),
+            ('sponsorship.manager@example.com', 'Sponsorship Manager', 'PLANNING', 'COLLABORATOR'),
+            ('event.technologist@example.com', 'Event Technologist', 'DELIVERY', 'COLLABORATOR'),
+            ('staffing.coordinator@example.com', 'Staffing and Volunteer Coordinator', 'DELIVERY', 'COLLABORATOR'),
+            ('risk.security@example.com', 'Risk and Security Manager', 'GOVERNANCE', 'COLLABORATOR'),
+            ('speaker.coordinator@example.com', 'Speaker Coordinator', 'PLANNING', 'COLLABORATOR'),
+            ('venue.coordinator@example.com', 'Venue Coordinator', 'DELIVERY', 'COLLABORATOR'),
+            ('accessibility.coordinator@example.com', 'Accessibility Coordinator', 'GOVERNANCE', 'COLLABORATOR'),
+            ('travel.hospitality@example.com', 'Travel and Hospitality Coordinator', 'DELIVERY', 'COLLABORATOR'),
+            ('entertainment.coordinator@example.com', 'Entertainment Coordinator', 'PLANNING', 'COLLABORATOR'),
+            ('registration.lead@example.com', 'Registration Lead', 'DELIVERY', 'COLLABORATOR'),
+            ('broadcast.producer@example.com', 'Broadcast Producer', 'DELIVERY', 'DELIVERY_LEAD'),
+            ('stakeholder.manager@example.com', 'Stakeholder Manager', 'PLANNING', 'COLLABORATOR'),
+            ('onsite.staff.lead@example.com', 'On-site Staff Lead', 'DELIVERY', 'COLLABORATOR'),
+            ('data.insights.manager@example.com', 'Data and Insights Manager', 'PLANNING', 'COLLABORATOR'),
+            ('sustainability.lead@example.com', 'Sustainability Lead', 'GOVERNANCE', 'COLLABORATOR'),
+            ('executive.protocol@example.com', 'Executive Protocol Lead', 'GOVERNANCE', 'COLLABORATOR')
+        ) AS people(email, role_name, layer_name, event_role_name)
+    LOOP
+        SELECT u.id INTO v_team_user_id
+          FROM eventorch.users u
+         WHERE LOWER(u.email) = v_person.email
+         LIMIT 1;
+
+        IF v_team_user_id IS NULL THEN
+            RAISE EXCEPTION 'Seeded planner % was not created before the foundation SQL ran.', v_person.email;
+        END IF;
+
+        UPDATE eventorch.event_team_members
+           SET name = CONCAT_WS(' ', u.first_name, u.last_name),
+               email = u.email,
+               role = v_person.role_name,
+               org_type = 'INTERNAL',
+               layer = v_person.layer_name,
+               event_role = v_person.event_role_name,
+               updated_at = NOW()
+          FROM eventorch.users u
+         WHERE event_team_members.event_id = v_event_id
+           AND event_team_members.user_id = v_team_user_id
+           AND u.id = v_team_user_id;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM eventorch.event_team_members
+             WHERE event_id = v_event_id
+               AND user_id = v_team_user_id
+        ) THEN
+            INSERT INTO eventorch.event_team_members (
+                id, event_id, user_id, name, email, role, org_type, layer,
+                event_role, created_at, updated_at
+            )
+            SELECT gen_random_uuid(), v_event_id, u.id,
+                   CONCAT_WS(' ', u.first_name, u.last_name), u.email,
+                   v_person.role_name, 'INTERNAL', v_person.layer_name,
+                   v_person.event_role_name, NOW(), NOW()
+              FROM eventorch.users u
+             WHERE u.id = v_team_user_id;
+        END IF;
+    END LOOP;
 
     v_brief := 'CLIENT BRIEF - ' || v_name || E'\n\n'
         || 'Northwind Industries needs a three-day residential leadership summit at The Brewery, London, for 320 senior leaders from 14 countries. '

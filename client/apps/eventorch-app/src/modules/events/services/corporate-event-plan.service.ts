@@ -40,7 +40,7 @@ import type {
   DeliveryPackageStatus,
   PackageDependencyStatus,
   PackageDependencyType,
-  PackageAssignmentRole,
+  PackageTeamRole,
   PackageBudgetTreatment,
   PackageHealth,
   PackageScheduleWindow,
@@ -198,20 +198,21 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to complete the package setup.");
   }
 
-  /** Adds or replaces one package accountability relationship. */
-  async assignDeliveryPackage(
+  /** Adds an event-team member to one defined package responsibility. */
+  async addPackageTeamMember(
     eventId: string,
     packageId: string,
     input: {
       readonly teamMemberId: string;
-      readonly role: PackageAssignmentRole;
+      readonly role: PackageTeamRole;
+      readonly responsibility: string;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
-      `/api/v1/events/${eventId}/coordination/packages/${packageId}/assignments`,
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/team`,
       input,
     );
-    return unwrap(response?.data, "Unable to assign the delivery package.");
+    return unwrap(response?.data, "Unable to add this person to the package team.");
   }
 
   /** Advances the package's business lifecycle after backend readiness checks. */
@@ -295,6 +296,7 @@ export class CorporateEventPlanService {
       readonly blocking?: boolean;
       readonly criticality?: string;
       readonly reason?: string;
+      readonly ownerPackageMemberId?: string;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -302,6 +304,67 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package dependency.");
+  }
+
+  /** Reassigns follow-through for an active dependency in its enabling package. */
+  async assignPackageDependencyOwner(
+    eventId: string,
+    packageId: string,
+    dependencyId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/dependencies/${dependencyId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to reassign dependency follow-through.");
+  }
+
+  /** Opens one dated operational decision inside a package. */
+  async createPackageDecision(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly title: string;
+      readonly context?: string;
+      readonly ownerPackageMemberId: string;
+      readonly dueDate: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to open the package decision.");
+  }
+
+  /** Reassigns one unresolved package decision. */
+  async assignPackageDecisionOwner(
+    eventId: string,
+    packageId: string,
+    decisionId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions/${decisionId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to reassign the package decision.");
+  }
+
+  /** Records or waives an open decision while retaining its explanation. */
+  async resolvePackageDecision(
+    eventId: string,
+    packageId: string,
+    decisionId: string,
+    action: "decide" | "waive",
+    resolution: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions/${decisionId}/${action}`,
+      { resolution },
+    );
+    return unwrap(response?.data, "Unable to resolve the package decision.");
   }
 
   /** Marks a package dependency active, satisfied, or waived without deleting it. */
@@ -387,6 +450,7 @@ export class CorporateEventPlanService {
       readonly name: string;
       readonly brief: string;
       readonly estimatedAmount: number;
+      readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
     },
   ): Promise<{ readonly id: string }> {
@@ -413,6 +477,7 @@ export class CorporateEventPlanService {
       readonly name: string;
       readonly brief: string;
       readonly estimatedAmount: number;
+      readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
     },
   ): Promise<{ readonly id: string }> {
@@ -467,6 +532,7 @@ export class CorporateEventPlanService {
       readonly name: string;
       readonly description?: string;
       readonly acceptanceCriteria: string;
+      readonly ownerPackageMemberId: string;
       readonly dueDate?: string;
       // Where this output sits on the event timeline; the backend defaults it to
       // PRE_EVENT if omitted. Shapes how long it may sit before deemed accept.
@@ -483,6 +549,20 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package deliverable.");
+  }
+
+  /** Moves preparation of an unfinished output to another package member. */
+  async assignPackageDeliverableOwner(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to reassign the deliverable.");
   }
 
   /**
@@ -549,7 +629,7 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to accept the package deliverable.");
   }
 
-  /** Creates a person-level task within the package outcome. */
+  /** Creates a package task owned by an exact active package-team membership. */
   async createPackageTask(
     eventId: string,
     packageId: string,
@@ -557,7 +637,7 @@ export class CorporateEventPlanService {
       readonly title: string;
       readonly description?: string;
       readonly priority?: string;
-      readonly assignedTo?: string;
+      readonly assignedPackageMemberId?: string;
       readonly dueDate?: string;
     },
   ): Promise<{ readonly id: string }> {

@@ -2,6 +2,7 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
+  AddPackageCommentPayload,
   CreateTaskPayload,
   OrgPlanningIssueDto,
   OrgTaskDto,
@@ -9,6 +10,8 @@ import type {
   UserNotificationDto,
   WorkCommentDto,
   TaskDto,
+  PackageCollaborationDto,
+  PackageCommentDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -85,6 +88,59 @@ export class CollaborationService {
       ApiResponse<readonly ActivityEntryDto[]>
     >(`/api/v1/events/${eventId}/collaboration/activity`);
     return unwrap(response?.data, "Unable to load event activity.");
+  }
+
+  /** Loads one package's contextual discussion and factual activity history. */
+  async getPackageCollaboration(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageCollaborationDto> {
+    const response = await this.http.get<ApiResponse<PackageCollaborationDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration`,
+    );
+    return unwrap(response?.data, "Unable to load package activity and discussion.");
+  }
+
+  /** Posts one durable package discussion update. */
+  async addPackageComment(
+    eventId: string,
+    packageId: string,
+    payload: AddPackageCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the discussion update.");
+  }
+
+  /** Corrects the author's current comment version. */
+  async editPackageComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the discussion update.");
+  }
+
+  /** Removes the author's current comment while retaining its audit tombstone. */
+  async deletePackageComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the discussion update.");
   }
 
   async getNotifications(

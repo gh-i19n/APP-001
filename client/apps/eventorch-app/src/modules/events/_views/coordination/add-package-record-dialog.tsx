@@ -14,6 +14,7 @@ import {
 } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
@@ -23,7 +24,6 @@ import {
   useCreatePackageEngagementMutation,
   useCreatePackageTaskMutation,
 } from "../../hooks/use-corporate-plan";
-import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import { Switch } from "@eventorch/ui/components/switch";
 import type {
   PackageAllocation,
@@ -35,6 +35,7 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERABLE_TIMING_LABELS,
 } from "./planner-language";
+import type { PackageMemberOption } from "./package-team-options";
 
 export type PackageRecordKind =
   | "allocation"
@@ -49,7 +50,8 @@ interface AddPackageRecordDialogProps {
   readonly packageName: string;
   readonly packageScope: string;
   readonly kind: PackageRecordKind | null;
-  readonly teamMembers: readonly EventTeamMemberResponse[];
+  readonly taskAssignees: readonly PackageMemberOption[];
+  readonly serviceCoordinators: readonly PackageMemberOption[];
   readonly allocations: readonly PackageAllocation[];
   /**
    * The package's provider engagements, offered when adding a deliverable so a
@@ -86,7 +88,8 @@ export function AddPackageRecordDialog({
   packageName,
   packageScope,
   kind,
-  teamMembers,
+  taskAssignees,
+  serviceCoordinators,
   allocations,
   serviceEngagements,
   onOpenChange,
@@ -102,7 +105,11 @@ export function AddPackageRecordDialog({
   const [criteria, setCriteria] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
-  const [ownerId, setOwnerId] = useState<string | undefined>();
+  const [taskOwnerId, setTaskOwnerId] = useState<string | undefined>();
+  const [serviceCoordinatorId, setServiceCoordinatorId] =
+    useState<string | undefined>();
+  const [deliverableOwnerId, setDeliverableOwnerId] =
+    useState<string | undefined>();
   const [fundingTreatment, setFundingTreatment] =
     useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [allocationId, setAllocationId] = useState<string | undefined>();
@@ -134,7 +141,9 @@ export function AddPackageRecordDialog({
     setCriteria("");
     setAmount("");
     setDate("");
-    setOwnerId(undefined);
+    setTaskOwnerId(undefined);
+    setServiceCoordinatorId(undefined);
+    setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
     setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
@@ -175,7 +184,9 @@ export function AddPackageRecordDialog({
     setCriteria("");
     setAmount("");
     setDate("");
-    setOwnerId(undefined);
+    setTaskOwnerId(undefined);
+    setServiceCoordinatorId(undefined);
+    setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
     setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
@@ -225,9 +236,10 @@ export function AddPackageRecordDialog({
         {
           packageId,
           name,
-          brief: description,
-          estimatedAmount: Number(amount),
-          targetDeliveryDate: date || undefined,
+        brief: description,
+        estimatedAmount: Number(amount),
+        coordinatorPackageMemberId: serviceCoordinatorId!,
+        targetDeliveryDate: date || undefined,
         },
         { onSuccess: complete, onError },
       );
@@ -243,6 +255,7 @@ export function AddPackageRecordDialog({
           name,
           description: description || undefined,
           acceptanceCriteria: criteria,
+          ownerPackageMemberId: deliverableOwnerId!,
           dueDate: date || undefined,
           timingProfile,
           deemedAcceptanceEnabled: deemedEnabled,
@@ -261,7 +274,7 @@ export function AddPackageRecordDialog({
         packageId,
         title: name,
         description: description || undefined,
-        assignedTo: ownerId,
+        assignedPackageMemberId: taskOwnerId,
         dueDate: date || undefined,
       },
       { onSuccess: complete, onError },
@@ -270,9 +283,9 @@ export function AddPackageRecordDialog({
 
   return (
     <AppDialog
-      className="sm:max-w-lg"
+      className={cn("sm:max-w-lg")}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={cn("flex justify-end gap-2")}>
           <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </MainButton>
@@ -287,7 +300,9 @@ export function AddPackageRecordDialog({
               pending ||
               !name.trim() ||
               (kind === "engagement" && !description.trim()) ||
-              (kind === "deliverable" && !criteria.trim()) ||
+              (kind === "engagement" && !serviceCoordinatorId) ||
+              (kind === "deliverable" &&
+                (!criteria.trim() || !deliverableOwnerId)) ||
               ((kind === "allocation" || kind === "ledger") &&
                 (!amount || Number.isNaN(Number(amount)))) ||
               (kind === "engagement" &&
@@ -319,8 +334,8 @@ export function AddPackageRecordDialog({
           estimate against it.
         </InlineNotice>
       ) : (
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className={cn("space-y-4")}>
+        <div className={cn("space-y-2")}>
           <Label htmlFor="package-record-name">
             {kind === "task"
               ? "Task"
@@ -336,7 +351,7 @@ export function AddPackageRecordDialog({
             onChange={(event) => setName(event.target.value)}
           />
           {allocationNeedsExplanation ? (
-            <p className="text-xs leading-relaxed text-warning">
+            <p className={cn("text-xs leading-relaxed text-warning")}>
               This purpose does not appear in the package direction. Explain
               why it belongs here, or add it to a more suitable package.
             </p>
@@ -345,7 +360,7 @@ export function AddPackageRecordDialog({
 
         {kind === "allocation" ? (
           <>
-            <div className="space-y-2">
+            <div className={cn("space-y-2")}>
               <Label>How will this be paid for?</Label>
               <Select
                 value={fundingTreatment}
@@ -367,7 +382,7 @@ export function AddPackageRecordDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className={cn("space-y-2")}>
               <Label htmlFor="package-record-amount">Amount</Label>
               <Input
                 id="package-record-amount"
@@ -382,7 +397,7 @@ export function AddPackageRecordDialog({
 
         {kind === "ledger" ? (
           <>
-            <div className="space-y-2">
+            <div className={cn("space-y-2")}>
               <Label>Which budget purpose does this estimate belong to?</Label>
               <Select value={allocationId} onValueChange={setAllocationId}>
                 <SelectTrigger>
@@ -397,7 +412,7 @@ export function AddPackageRecordDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className={cn("space-y-2")}>
               <Label htmlFor="package-record-ledger-amount">Amount</Label>
               <Input
                 id="package-record-ledger-amount"
@@ -411,7 +426,7 @@ export function AddPackageRecordDialog({
         ) : null}
 
         {kind === "engagement" ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2")}>
             <Label htmlFor="package-record-service-estimate">Service estimate</Label>
             <Input
               id="package-record-service-estimate"
@@ -423,7 +438,7 @@ export function AddPackageRecordDialog({
           </div>
         ) : null}
 
-        <div className="space-y-2">
+        <div className={cn("space-y-2")}>
           <Label htmlFor="package-record-description">
             {kind === "engagement"
               ? "What must the provider deliver?"
@@ -441,13 +456,79 @@ export function AddPackageRecordDialog({
         </div>
 
         {kind === "deliverable" ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2")}>
             <Label htmlFor="package-record-criteria">Acceptance criteria</Label>
             <Textarea
               id="package-record-criteria"
               value={criteria}
               onChange={(event) => setCriteria(event.target.value)}
             />
+          </div>
+        ) : null}
+
+        {kind === "engagement" ? (
+          <div className={cn("space-y-2")}>
+            <Label>Internal service coordinator</Label>
+            {serviceCoordinators.length ? (
+              <Select
+                value={serviceCoordinatorId}
+                onValueChange={setServiceCoordinatorId}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose an accountable coordinator" />
+                </SelectTrigger>
+                <SelectContent>
+                  {serviceCoordinators.map((coordinator) => (
+                    <SelectItem
+                      key={coordinator.packageMemberId}
+                      value={coordinator.packageMemberId}
+                    >
+                      {coordinator.name} — {coordinator.responsibility}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <InlineNotice
+                title="Add a package coordinator first"
+                tone="info"
+              >
+                A provider relationship needs an Accountable or Responsible
+                package member to coordinate it. Add that responsibility in
+                the package Team section, then return here.
+              </InlineNotice>
+            )}
+          </div>
+        ) : null}
+
+        {kind === "deliverable" ? (
+          <div className={cn("space-y-2")}>
+            <Label>Output owner</Label>
+            {taskAssignees.length ? (
+              <Select
+                value={deliverableOwnerId}
+                onValueChange={setDeliverableOwnerId}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose who prepares this output" />
+                </SelectTrigger>
+                <SelectContent>
+                  {taskAssignees.map((owner) => (
+                    <SelectItem
+                      key={owner.packageMemberId}
+                      value={owner.packageMemberId}
+                    >
+                      {owner.name} — {owner.responsibility}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <InlineNotice title="Establish the package team first" tone="info">
+                Add an Accountable, Responsible, or Contributor member in the
+                Team section before defining an owned output.
+              </InlineNotice>
+            )}
           </div>
         ) : null}
 
@@ -458,7 +539,7 @@ export function AddPackageRecordDialog({
           package's package-level output stays "Not tied to a service".
         */}
         {kind === "deliverable" && serviceEngagements.length > 0 ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2")}>
             <Label>For which service?</Label>
             <Select
               value={engagementId ?? "none"}
@@ -492,7 +573,7 @@ export function AddPackageRecordDialog({
         */}
         {kind === "deliverable" ? (
           <>
-            <div className="space-y-2">
+            <div className={cn("space-y-2")}>
               <Label>When is this due on the event timeline?</Label>
               <Select
                 value={timingProfile}
@@ -515,12 +596,12 @@ export function AddPackageRecordDialog({
               </Select>
             </div>
 
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-0.5">
+            <div className={cn("flex items-start justify-between gap-3")}>
+              <div className={cn("space-y-0.5")}>
                 <Label htmlFor="package-record-deemed">
                   Auto-accept if left unreviewed
                 </Label>
-                <p className="text-xs text-foreground-muted">
+                <p className={cn("text-xs text-foreground-muted")}>
                   Turn off for work that must be signed off by a person.
                 </p>
               </div>
@@ -532,7 +613,7 @@ export function AddPackageRecordDialog({
             </div>
 
             {deemedEnabled ? (
-              <div className="space-y-2">
+              <div className={cn("space-y-2")}>
                 <Label htmlFor="package-record-deemed-days">
                   Days before auto-accept
                 </Label>
@@ -549,16 +630,19 @@ export function AddPackageRecordDialog({
         ) : null}
 
         {kind === "task" ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2")}>
             <Label>Assignee</Label>
-            <Select value={ownerId} onValueChange={setOwnerId}>
+            <Select value={taskOwnerId} onValueChange={setTaskOwnerId}>
               <SelectTrigger>
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
-                {teamMembers.map((member) => (
-                  <SelectItem key={member.id} value={member.id}>
-                    {member.name}
+                {taskAssignees.map((assignee) => (
+                  <SelectItem
+                    key={assignee.packageMemberId}
+                    value={assignee.packageMemberId}
+                  >
+                    {assignee.name} — {assignee.responsibility}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -567,7 +651,7 @@ export function AddPackageRecordDialog({
         ) : null}
 
         {kind !== "allocation" ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2")}>
             <Label htmlFor="package-record-date">
               {kind === "engagement"
                 ? "Target delivery date"

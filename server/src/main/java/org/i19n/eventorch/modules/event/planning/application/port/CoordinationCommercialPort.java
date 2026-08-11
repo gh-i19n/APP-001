@@ -7,8 +7,9 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialL
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 
@@ -46,9 +47,32 @@ public interface CoordinationCommercialPort {
 
     PackageDependency saveDependency(PackageDependency dependency);
 
-    List<PackageAssignment> findActiveAssignments(UUID packageId);
+    List<PackageDecision> findDecisionsByPackageId(UUID packageId);
 
-    PackageAssignment saveAssignment(PackageAssignment assignment);
+    Optional<PackageDecision> findDecisionByIdAndPackageId(UUID decisionId, UUID packageId);
+
+    PackageDecision saveDecision(PackageDecision decision);
+
+    List<PackageTeamMember> findActivePackageTeam(UUID packageId);
+
+    Optional<PackageTeamMember> findActivePackageTeamMember(
+        UUID packageId,
+        UUID packageMemberId
+    );
+
+    PackageTeamMember savePackageTeamMember(PackageTeamMember member);
+
+    /**
+     * Forces any pending package-team-membership writes to reach the database
+     * now, in the order they were issued. Changing a member's role ends their
+     * current membership (active = false) and inserts a replacement row; both
+     * touch the same person and package, and a partial unique index only allows
+     * one active row per person per package. Without an explicit flush between
+     * the two, the persistence provider is free to run the INSERT before the
+     * deactivating UPDATE, momentarily leaving two active rows and tripping that
+     * index. Flushing after the deactivation keeps the two statements ordered.
+     */
+    void flushTeamMembership();
 
     Optional<CommercialBudget> findBudgetByEventId(UUID eventId);
 

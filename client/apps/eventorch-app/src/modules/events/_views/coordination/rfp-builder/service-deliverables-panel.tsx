@@ -4,6 +4,13 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { cn } from "@eventorch/ui/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import type { ReactNode } from "react";
 import type {
   PackageDeliverable,
@@ -15,6 +22,7 @@ import {
   DELIVERABLE_TIMING_LABELS,
   plannerLabel,
 } from "../planner-language";
+import type { PackageMemberOption } from "../package-team-options";
 
 /** Turns an ISO date into a short human month/day/year, or null if absent. */
 function formatDate(iso: string | null): string | null {
@@ -86,6 +94,15 @@ export interface ServiceDeliverablesPanelProps {
    * waive)? Backed by ACCEPT_PACKAGE_OUTPUT.
    */
   readonly canAcceptOutputs: boolean;
+  /** Active package members who may prepare an unfinished output. */
+  readonly ownerOptions?: readonly PackageMemberOption[];
+  /** Resolves membership identity to the person's display name. */
+  readonly ownerNameById?: ReadonlyMap<string, string>;
+  /** Moves preparation responsibility without changing deliverable state. */
+  readonly onAssignOwner?: (
+    deliverable: PackageDeliverable,
+    ownerPackageMemberId: string,
+  ) => void;
   /** Marks the provider's output as handed over for review. */
   readonly onSubmit: (deliverable: PackageDeliverable) => void;
   /** Signs the output off against its acceptance criteria. */
@@ -118,6 +135,9 @@ export function ServiceDeliverablesPanel({
   headerAction,
   canManageDelivery,
   canAcceptOutputs,
+  ownerOptions = [],
+  ownerNameById,
+  onAssignOwner,
   onSubmit,
   onAccept,
   onRequestChanges,
@@ -272,6 +292,39 @@ export function ServiceDeliverablesPanel({
                       }`
                     : null}
                 </p>
+
+                <div className={cn("mt-2")}>
+                  {canManageDelivery && !isTerminal && onAssignOwner ? (
+                    <Select
+                      disabled={pending}
+                      value={deliverable.ownerPackageMemberId ?? undefined}
+                      onValueChange={(value) => onAssignOwner(deliverable, value)}
+                    >
+                      <SelectTrigger className={cn("w-full text-xs")}>
+                        <SelectValue placeholder="Choose output owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ownerOptions.map((owner) => (
+                          <SelectItem
+                            key={owner.packageMemberId}
+                            value={owner.packageMemberId}
+                          >
+                            {owner.name} — {owner.responsibility}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className={cn("m-0 text-xs text-foreground-muted")}>
+                      Owner:{' '}
+                      {deliverable.ownerPackageMemberId
+                        ? ownerNameById?.get(
+                            deliverable.ownerPackageMemberId,
+                          ) ?? "Former package member"
+                        : "Not assigned"}
+                    </p>
+                  )}
+                </div>
 
                 {showActions ? (
                   <div className={cn("mt-3 flex flex-wrap gap-2")}>

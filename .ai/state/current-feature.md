@@ -1,5 +1,427 @@
 # Current Feature Context
 
+## 2026-08-10 — Coordination journey browser-test & repair ("Venue & site readiness")
+
+Exercised the complete Coordination package operating model in a real browser
+(Chrome DevTools) against the running client+server, as all eight authority
+perspectives, using the existing "Venue & site readiness" package on the
+Northwind event. Confirmed working end-to-end: role-scoped control visibility
+(stage transition = Lead Planner only; health/assigned-package = Accountable/
+Responsible; accept-output = Lead Planner), server 403 enforcement for every
+unauthorized action, assignment restricted to eligible active package members
+with clear messages, task block→attention/derived-health→recovery, deliverable
+request-changes→resubmit→accept, decision record, provider-service coordinator
+assignment, contextual activity/discussion with exact-member mentions, the
+member-with-open-responsibilities guard (precise counts), and archived-package
+read-only handling and the not-found/archived empty states. Immediate,
+no-refresh updates and My Work↔workspace consistency held throughout.
+
+Three defects found and fixed:
+
+1. **Package-task edit 500 for package-scoped coordinators (backend).**
+   `EventPermissions.canUpdateTask` self-invokes `canPackageAction` (a
+   raw-EntityManager read) but lacked `@Transactional`. With `open-in-view:false`
+   the self-invocation bypassed `canPackageAction`'s own transaction, so an
+   Accountable/Responsible/Contributor editing a *teammate's* package task ran
+   the lookup with no session → unmapped 500 that also rolled back the write.
+   The assignee-self and Lead/Delivery-Lead paths short-circuit earlier, which is
+   why it only hit package-scoped members acting on others' tasks. Fixed by
+   annotating `canUpdateTask` `@Transactional(readOnly=true)` — the same pattern
+   `canRfpAction` already documents.
+
+2. **Archived/closed packages accepted operational mutations (backend).**
+   `setHealth`, `schedule`, `addTeamMember`, `applyTemplateContents`, and all
+   provider-service/deliverable create/mutate paths resolved the package with
+   the unguarded `requirePackage`, so a CANCELLED package still returned 200 and
+   mutated (verified: `PATCH .../health` on an archived package succeeded). Only
+   `createTask` and the decision paths were guarded. Fixed by routing every
+   operational mutation through a `requireMutablePackage` guard in both
+   `DeliveryPackageCommandService` and `PackageDeliveryService` ("Archived or
+   closed packages cannot be changed."), while `transition` (restore) and
+   `cancel` deliberately keep the unguarded resolver.
+
+3. **Readiness "next action" dead-end for non-governors (frontend).**
+   `delivery-package-workspace-dialog.tsx` told a package member without
+   GOVERN_COORDINATION to "Move this package to Plan details in progress" even
+   though the stage selector is hidden from them. Now non-governors are told
+   stage progression is the lead planner's decision; the Lead Planner still sees
+   the actionable copy.
+
+The two backend fixes are compiled and covered by `./gradlew check`
+(BUILD SUCCESSFUL) but the owner's running server was NOT restarted, so they
+take effect on the next backend start; the backend 500 and the archived-health
+200 were reproduced against the live server before fixing. The frontend fix was
+verified live via HMR. Frontend lint/typecheck/build pass and tests stay at the
+unchanged 82/85 baseline (the same two Concept-navigation + one open-items
+readiness-percentage failures, all pre-existing and unrelated). Proposed
+regression tests for all three fixes are logged in `awaiting-tests.md`. No
+commit, push, or PR was made.
+
+## 2026-08-10 — Package activity and discussion
+
+The package workspace now has one Activity & discussion area combining factual
+lifecycle history with contextual team communication. A planner can discuss the
+whole package or select a package task, provider service, output, decision, or
+dependency. Replies stay attached to the original update, exact package-team
+members can be notified, and the responsible owner of the selected record is
+notified automatically. Discussion remains explanatory: it never substitutes
+for the controlled action that changes status, acceptance, or a decision.
+
+Participation is enforced through the package operating model. Lead Planners
+and Delivery Leads can post across the portfolio; active Accountable,
+Responsible, Contributor, and Reviewer package members can post inside their
+package; Observers read only. Context IDs and mention memberships are validated
+inside the package on the server and by database constraints. Archived packages
+retain a readable history but reject new, edited, or removed comments.
+
+Authors can reply, correct their own current comment, or remove it after a
+confirmation step. Optimistic version checks reject stale edits, removed
+comments become visible audit tombstones, and every failed write keeps the
+planner's draft or editor open for retry. My Work comments on package tasks are
+stamped into the same package discussion instead of creating a parallel thread.
+
+Automatic package, team, budget, service, task, deliverable, decision, and
+dependency events now carry durable package identity. Dependency activity is
+recorded in both affected packages. V143 backfilled every package relationship
+that could be proven: two task conversations and sixteen activity entries on
+the current database. Package discussions prevent permanent deletion of an
+otherwise-empty draft because they are substantive planning history.
+
+REST remains authoritative for reads and writes. The existing SSE stream sends
+only a post-commit package-collaboration nudge; the client refetches secured
+REST data immediately and retains a 60-second polling fallback if the stream is
+interrupted.
+
+Verification: server `./gradlew check`, client lint, typecheck, and production
+build pass. Client tests remain at the unchanged 82/85 baseline with the same
+two Concept-navigation failures and one readiness-percentage failure. V143 was
+transaction-tested, applied by Flyway, and its four package-identity constraints
+were inspected. The backend restarted successfully on port 8080. Browser
+verification remains unavailable because no browser connector is present. No
+commit was created.
+
+Two pre-existing repository issues were surfaced: `DeliveryPackageController`
+is 326 lines, above the repository's 300-line hard limit, so no discussion
+endpoint was added to it; a separate controller owns this use case. Also,
+`CLAUDE.md` points to `docs/product/event-lifecycle-workspace.md`, which is
+currently absent from the worktree.
+
+## 2026-08-10 — Package decisions and dependency responsibility
+
+Package decisions are now explicit coordination obligations rather than notes
+hidden among tasks. Every open decision names an active Accountable or
+Responsible package member, carries its context and due date, and ends only
+through a recorded outcome or a reasoned waiver. The package workspace provides
+the complete decision journey, while My Work shows the decision to the exact
+member expected to act.
+
+Dependencies retain their canonical graph authority and cycle validation, but
+now also name an Accountable or Responsible member in the enabling package who
+owns the follow-through. The enabling package sees what it must provide; the
+waiting package sees what is blocking it. Only planners with dependency
+authority can create or satisfy the relationship, while package coordinators
+can reassign its follow-through within the accountable package team.
+
+Package attention, readiness, team hand-off, acceptance, and cancellation now
+react to these obligations. Incoming blockers stop delivery, overdue decisions
+and unowned legacy dependencies demand attention, ownership cannot be removed
+while follow-through remains open, and a package cannot be accepted with an
+open decision or active related blocker. Cancelling a package waives its open
+decisions and active dependencies so archived work cannot continue blocking
+live coordination.
+
+V142 is applied and its same-package ownership constraints were inspected.
+Backend `./gradlew check`, frontend lint, typecheck, and production build pass.
+Frontend tests remain at the unchanged 82/85 baseline with the same two
+Concept-navigation failures and one readiness-percentage failure. The backend
+restarted successfully on port 8080 and validated all 142 migrations. Browser
+verification remains unavailable because no browser connector is present. No
+commit was created.
+
+## 2026-08-10 — Service, deliverable, and team hand-off continuity
+
+External service coordination and deliverable preparation now reference exact
+package-team memberships, matching package tasks. A service coordinator must
+be an active Accountable or Responsible member. A deliverable owner must be an
+active Accountable, Responsible, or Contributor member. The same package-scoped
+identity is used from database constraints through API commands, readiness,
+package workspace, and the single-service workspace.
+
+Changing a member's authority or replacing the Accountable member is refused
+while that membership owns open tasks, active provider services, or unfinished
+deliverables. The error names the outstanding counts, the team editor preserves
+the attempted change, and the service/output interfaces provide reassignment so
+the planner can resolve the blocker instead of reaching a dead end.
+
+V141 is applied. The three existing provider services and two existing
+deliverables had no package-team ownership that could be proven, so they remain
+intact but visibly unassigned; they cannot advance until a planner assigns the
+correct package responsibility. Database foreign keys prevent cross-package
+service or output ownership.
+
+Verification: server `./gradlew check`, client lint, typecheck, and production
+build pass. Client tests remain at the unchanged 82/85 baseline with the same
+two Concept-navigation failures and one readiness-percentage failure. Flyway
+validates all 141 migrations and the backend restarted on port 8080. Browser
+verification remains unavailable because no browser connector is present.
+
+## 2026-08-10 — Package task membership identity
+
+Package tasks now reference the exact active membership that grants package
+responsibility. The linked application user remains a derived delivery address
+for My Work and notifications; it is no longer the authority submitted by the
+package UI. Create, inline reassign, and full task editing all use the same
+package-member identity and immediately invalidate the shared workspace.
+
+The server resolves that identity inside the task's own package and rejects a
+membership from another package, an inactive membership, Reviewer/Observer
+membership, or a planner whose event invitation has not produced a user. Raw
+user-id assignment is rejected for package tasks. Archived or closed packages
+reject both new tasks and every stale task mutation, not only reassignment.
+
+Forward migration V140 added the direct membership foreign key and cleared
+legacy assignments that could not be proven to belong to an active executing
+member of the same package. On the live Venue and Site Readiness case study,
+both existing tasks were safely retained but returned to the package as
+unassigned work; no invalid or user/membership-mismatched links remain.
+
+Verification: server `./gradlew check` passes. Client lint, direct TypeScript,
+and production build pass. Client tests remain at the unchanged 82/85 baseline
+with the same two Concept-navigation failures and one readiness-percentage
+failure. Flyway validates all 140 migrations, schema constraints were inspected,
+and the backend restarted successfully on port 8080. Browser verification is
+still unavailable because no browser connector is present.
+
+## 2026-08-10 — Coordination package operating-model refactor, foundation slice
+
+Started the production Coordination restructure on branch
+`refactor/coordination-package-operating-model`. This is not a picker or
+permission patch. The active product model now defines the Delivery Package as
+the enforced outcome boundary for its team, internal tasks, external services,
+deliverables, decisions, dependencies, activity, and discussion. Venue and Site
+Readiness is the first complete proof package; every rule remains package-generic.
+
+The first implementation boundary now replaces loose package assignments with
+active package-team memberships. Each member has one stable authority role and
+an explicit package responsibility; duplicate active legacy roles are ended by
+forward migration, one active member row is enforced per person/package, and
+exactly one active Accountable member remains enforced per package.
+
+The API and frontend now call this `packageTeam` consistently. The package Team
+panel displays responsibility and is the sole place to change package
+accountability; the duplicate owner selector was removed. Lead Planners,
+Delivery Leads, and the Accountable package member may manage the package team.
+Responsible members coordinate package delivery, while Contributors no longer
+receive package-wide mutation authority and continue to act through their own
+assigned work.
+
+Creating or reassigning a package task, and assigning a deliverable owner, now
+requires an active Accountable, Responsible, or Contributor member of that same
+package. Reviewers and Observers cannot own executable work. Task pickers only
+show those eligible package members; manipulated requests are rejected by the
+server with a corrective explanation.
+
+Verification: server `./gradlew check`, client lint, direct TypeScript check,
+and production build pass. Client tests remain at the known 82/85 baseline with
+the same unrelated Concept navigation and readiness-percentage failures. V138
+and its V139 constraint-name cleanup were applied and inspected on PostgreSQL
+16; Flyway validates all 139 migrations. The backend was safely restarted on
+port 8080 with the new model. Browser verification remains outstanding because
+no browser connector is available.
+
+## 2026-08-10 — Expanded planning team to 30
+
+Added ten more functional planner identities to the lifecycle seed and attached
+them to the existing Northwind event. The live event now has 30 planner users
+and 30 event-team memberships. All ten new accounts authenticated successfully
+with the local default password `0000000000`.
+
+## 2026-08-10 — Seeded 20-person planning team
+
+Extended `server/scripts/seed-concept-ready-event.sh` and
+`server/scripts/seed-real-lifecycle-event-foundation.sql` to create 20 local
+planner identities, reset each password to the configured demo password
+(`0000000000` by default), add active organization memberships, and attach all
+20 to the seeded event with functional titles plus application event roles.
+
+The seed run proved 20 users, 20 event-team rows, active memberships, and
+BCrypt hashes. The existing lifecycle script then stopped later at the
+Concept-ready transition because this local API returned 422 for an event
+already in `COMPLETE`; that unrelated lifecycle failure did not affect the
+team fixture. The reviewer overwrite in the existing script was corrected so
+the reviewer remains `REVIEWER` on future runs.
+
+## 2026-08-10 — Archived package isolation
+
+Fixed the archive boundary. Cancelling a package now marks every attached
+package task `CANCELLED`, including tasks that had already reached `DONE`, so
+completed work cannot remain active in My Work. My Work also re-checks the
+parent package state, which removes older completed package tasks that were
+archived before this cascade fix.
+
+Archived package projections no longer expose active assignments, allocations,
+provider engagements, deliverables, or tasks. Direct navigation to an archived
+package now shows an archive summary and returns the planner to Master Plan;
+archived history remains reachable only through the deliberate archived-package
+section. The underlying cancellation record remains available for audit rather
+than becoming active operational work again.
+
+Verification: server `./gradlew check` passes. Client lint, typecheck, and
+production build pass. Browser verification was unavailable. Candidate tests
+are logged; no new tests were written.
+
+## 2026-08-10 — Package attention runtime guard
+
+The package attention panel now tolerates workspace responses from an older or
+partially refreshed server that do not yet include the new `attention` field.
+When that field is absent, it derives the same summary from the existing
+canonical package task list. This prevents a rolling-update/HMR response from
+crashing the entire package workspace while the backend projection catches up.
+
+Verification: client lint and typecheck pass; `git diff --check` is clean.
+
+## 2026-08-10 — Package attention and readiness
+
+The package workspace now has a server-projected attention summary derived from
+its canonical package tasks. It reports complete, in-progress, blocked, and
+unassigned work, names the next action, and lists open task reasons and
+assignees. A blocked package task makes the package's effective workspace health
+`BLOCKED`, so the package portfolio and workspace immediately explain the risk;
+resuming the task removes the task-derived block while preserving any deliberate
+manual `AT_RISK` state.
+
+When a package task first enters `BLOCKED`, the accountable package planner is
+notified through the existing collaboration notification path. The package
+attention panel links the accountable planner to the existing task editor,
+which now allows status changes, blocked-reason capture, reassignment, and due
+date changes in one place. No separate task or escalation model was introduced.
+
+Verification: server `./gradlew check` passes. Client lint, typecheck, and
+production build pass. Client tests remain 82/85 with the same three unrelated
+baseline failures. Browser verification was unavailable. Candidate tests are
+logged; no new tests were written.
+
+## 2026-08-10 — Coordination authority CTA audit
+
+Continued the UX debt repair across the remaining Coordination control
+surfaces. The dependency workspace now treats `MANAGE_DEPENDENCIES` as a real
+authority boundary: planners without it can inspect the graph, existing
+dependencies, and suggestions, but do not see Add dependency, Satisfy, or
+accept-suggestion actions. They receive a read-only explanation instead.
+
+Master Plan package creation now follows the same rule. Read-only planners do
+not see Add package controls or a disabled creation button in an empty package
+portfolio; the empty state explains who must create the first package.
+
+Verification for this chunk: client lint and typecheck pass; `git diff
+--check` is clean. Browser verification remains unavailable. No new tests were
+written; candidate coverage is recorded in `awaiting-tests.md`.
+
+## 2026-08-10 — Coordination UX debt repair
+
+Repaired the interaction defects reported during the task responsibility
+journey. Task mutations now invalidate the open Coordination workspace as well
+as My Work, so a reassignment appears immediately without a page refresh. The
+package workspace now offers the same task editor as My Work for title,
+description, assignee, and due date.
+
+Visible actions were tightened in the package workspace: add-service, add-task,
+add-deliverable, and mark-ready controls are only rendered for planners who
+have the corresponding authority. The server remains the final authority, but
+the UI no longer advertises actions that the current planner cannot perform.
+
+Verification: client lint, typecheck, and production build pass; `git
+diff --check` is clean. Server check remains green from the preceding
+Coordination task slice. Browser verification was unavailable in this session.
+The existing client baseline remains 82/85; no new tests were written.
+
+## 2026-08-09 — Coordination Foundation: task exceptions and handoff
+
+Tasks now carry a durable `blockedReason`. A person can start work, complete
+it, or mark it blocked through My Work; blocking requires a plain-language
+reason, and resuming clears the blocked state. The package workspace shows the
+same reason and status, so the accountable planner can understand the problem
+without asking the assignee to repeat it.
+
+Package owners can reassign package tasks from the package workspace. The
+server permits reassignment only to event delivery authorities or package
+accountable/responsible people; an ordinary assignee can update progress but
+cannot silently transfer ownership. Existing optimistic-version checks,
+notifications, and source-projection protection remain active.
+
+The HTTP permission gate now recognizes the package owner path as well as the
+assignee path, so package accountability is enforced consistently before the
+application service runs.
+
+Added forward migration `V137__task_blocked_reason.sql`; earlier migrations
+were not edited. Verification: server `./gradlew check`, client lint,
+typecheck, and production build pass. Client tests remain 82/85 with the same
+three unrelated baseline failures. Browser verification was unavailable.
+
+## 2026-08-09 — Coordination Foundation: task responsibility flow
+
+Package tasks now use the shared collaboration lifecycle instead of being
+display-only rows in the package workspace. The existing package-owned Task
+record remains the source of truth: assigning it to a planning-team member
+stores that member's user id, which makes it appear in My Work. The assignee
+can move it between OPEN and DONE, and the package workspace is invalidated so
+the same status is visible there too. Source-managed projections remain
+protected and must still be changed through their owning record.
+
+My Work now identifies package tasks and their package context, uses the
+correct DONE success state, and the package workspace shows task status. The
+shared update path preserves optimistic-version conflict handling, assignee
+permissions, activity, and notifications for both ad-hoc and package tasks.
+
+Verification: server `./gradlew check` passes. Client lint, typecheck, and
+production build pass. Client tests remain 82/85 with the same three unrelated
+baseline failures in Concept navigation/breadcrumb expectations and the
+ResolutionEngine readiness assertion. Browser verification was unavailable in
+this session. Candidate tests are logged; no new tests were written.
+
+## 2026-08-09 — Coordination Foundation: custom role language
+
+The existing team-member model already separates two different ideas: a
+free-text functional title (`role`) and a stable authority role
+(`eventRole`). This slice exposes the functional title in the People roster so
+planners can use their own language, such as “Technical Producer” or
+“Workstream Lead”, without changing the permission model.
+
+Package responsibility surfaces now show the custom title together with the
+stable responsibility meaning. The permissions view explains that authority
+profiles remain stable while package and service assignments further narrow
+what a person can change. The invitation copy now names Delivery Lead rather
+than the misleading generic “Editor”. No reusable custom role-profile catalog
+was introduced; that remains a later design slice if the team needs reusable
+bundles.
+
+Verification: client lint, typecheck, and production build pass; `git
+diff --check` is clean. The full client test result remains the known 82/85
+baseline, with no new tests written. Browser verification was unavailable in
+this session.
+
+## 2026-08-09 — Coordination Foundation refactor in progress
+
+The first refactor slice is focused on the authority/assignment journey rather
+than broad deletion: a package has stable semantic assignment roles, people
+must see the package responsibilities assigned to them in My Work, and the
+package workspace remains the shared collaboration context. The existing
+backend already has package-scoped assignments and permission checks; this
+slice is making that model explicit and closing the visibility gap where My
+Work showed only ACCOUNTABLE packages.
+
+Implemented in this chunk: added the package delivery-team assignment panel
+for RESPONSIBLE, CONTRIBUTOR, REVIEWER, and OBSERVER roles; retained the
+accountable-owner control separately; added canonical planner-facing labels
+for the stable assignment roles; and changed My Work to surface all actionable
+package assignments (everything except OBSERVER), with the role meaning shown
+beside the package and a direct link back to the package workspace. Candidate
+tests are logged in `awaiting-tests.md`; no new tests were written.
+
+Verification: client lint, typecheck, and build pass. Client tests remain 82/85
+with the same three unrelated baseline failures. Browser verification was not
+available in this session.
+
 ## 2026-08-09 — Coordination `WorkItem` → `Task` rename
 
 The coordination responsibility concept is now named `Task` everywhere in the

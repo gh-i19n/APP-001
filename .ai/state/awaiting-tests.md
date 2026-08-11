@@ -8,6 +8,353 @@ repository owner reviews this list and explicitly asks for specific entries.
 Remove an entry once its test has been written (and note the commit/PR), or
 once the owner decides it's not worth covering.
 
+## Package activity and discussion (2026-08-10)
+
+### Migration backfills and constrains package history
+
+- **Where:** `V143__package_activity_and_discussion.sql`.
+- **Behavior to cover:** package-task conversations and provable child activity
+  receive the correct package ID; comment/conversation and mention/member
+  composite foreign keys reject cross-package rows; existing event-wide
+  collaboration remains valid with null package identity.
+- **Why it matters:** the feed must never mix another package's conversation or
+  lose old package history during the migration.
+
+### Package participation policy is enforced
+
+- **Where:** `EventPermissions.canPackageAction`,
+  `PackageCollaborationController`.
+- **Behavior to cover:** Lead Planner and Delivery Lead can post; active
+  Accountable, Responsible, Contributor, and Reviewer members can post only in
+  their package; Observer and unrelated event members can only read; direct API
+  requests cannot bypass the same policy.
+- **Why it matters:** discussion is part of the package operating team, not an
+  unrestricted event chatroom.
+
+### Every discussion context belongs to the package
+
+- **Where:** `PackageCollaborationService.resolveContext`.
+- **Behavior to cover:** package, task, service, deliverable, decision, and
+  related dependency contexts are accepted; another package's IDs, unknown
+  context types, and unrelated dependencies are rejected without saving a
+  conversation or comment.
+- **Why it matters:** contextual collaboration is trustworthy only when the
+  server proves what the message is attached to.
+
+### Mentions notify exact package responsibility
+
+- **Where:** `PackageCollaborationService.resolveMentions` and
+  `notifyParticipants`.
+- **Behavior to cover:** duplicate mentions notify once, cross-package and
+  inactive memberships are rejected, invitation-pending members receive a
+  corrective error, the selected record owner is included automatically, and
+  the author is never notified about their own post.
+- **Why it matters:** package notifications must reach the people who can act
+  without becoming broad event noise.
+
+### Comment correction and removal tolerate concurrent work
+
+- **Where:** `PackageCollaborationService.editComment`, `deleteComment`, and
+  `PackageCollaborationPanel`.
+- **Behavior to cover:** only the author can mutate an active comment, stale
+  versions are rejected, deleted comments cannot be edited or replied to,
+  removal returns a tombstone without exposing the original body, and failed
+  edit/delete requests keep their interface state for retry.
+- **Why it matters:** collaborators need safe correction without silently
+  overwriting another session or destroying package history.
+
+### Archived packages are readable but inert
+
+- **Where:** `PackageCollaborationService.requireMutablePackage`, generic task
+  comment compatibility, and `PackageCollaborationPanel`.
+- **Behavior to cover:** cancelled and closed packages return existing comments
+  and activity but reject add/edit/delete from both the package endpoint and My
+  Work's task-comment endpoint; the composer and author actions are absent.
+- **Why it matters:** archived coordination must remain explainable without
+  becoming active work again.
+
+### My Work and the package share one task conversation
+
+- **Where:** `EventCollaborationService.synchronizeTask`, `addComment`, and the
+  package feed query.
+- **Behavior to cover:** a new or migrated package task stamps its conversation
+  with the package ID, a comment posted from My Work appears in the package
+  feed, and package posting authority is enforced even through the generic task
+  endpoint.
+- **Why it matters:** planners must not encounter two disconnected discussions
+  for the same responsibility.
+
+### Lifecycle activity stays with the correct package
+
+- **Where:** package command, delivery, commercial, deemed-acceptance, and task
+  update services.
+- **Behavior to cover:** package/team/budget/service/task/output/decision events
+  carry package identity, dependencies appear in both affected package feeds,
+  comment audit activity is not duplicated in the visible feed, and deleting a
+  truly empty draft retains its event-wide deletion audit.
+- **Why it matters:** the package timeline must remain complete even when its
+  child records change state or ownership.
+
+### SSE accelerates but never owns package state
+
+- **Where:** `RealtimeSignal`, `use-event-stream.ts`, package collaboration
+  hooks.
+- **Behavior to cover:** a committed package change invalidates package and
+  notification queries, an uncommitted transaction emits nothing, reconnecting
+  refetches through REST, and the 60-second query interval refreshes data when
+  SSE is unavailable.
+- **Why it matters:** live collaboration must degrade safely instead of losing
+  durable updates when a connection drops.
+
+### Composer preserves planner input through failures
+
+- **Where:** `package-collaboration-panel.tsx`.
+- **Behavior to cover:** subject, body, mentions, and reply target clear only
+  after success; failed post retains them; successful post clears them; loading
+  failure provides retry; permission and archive states explain why posting is
+  unavailable.
+- **Why it matters:** a transient error must not make a planner reconstruct a
+  detailed coordination update.
+
+## Package decisions and dependency responsibility (2026-08-10)
+
+### Migration preserves only provable dependency ownership
+
+- **Where:** `V142__package_decisions_and_dependency_responsibility.sql`.
+- **Behavior to cover:** an active predecessor Accountable/Responsible member
+  is selected deterministically for an existing dependency, the same-package
+  foreign keys reject unrelated memberships, and terminal decisions require
+  both resolution text and a resolution time.
+- **Why it matters:** migrated coordination must not invent ownership outside
+  the package that owes the follow-through.
+
+### Decision lifecycle enforces accountable action
+
+- **Where:** `DeliveryPackageCommandService`, `DeliveryPackageController`,
+  `PackageDecisionsDependenciesPanel`.
+- **Behavior to cover:** create and reassign accept only active, invitation-
+  accepted Accountable/Responsible members in the same package; decide and
+  waive require explanations; terminal decisions reject later mutation; a
+  failed request leaves the dialog populated for retry.
+- **Why it matters:** a decision is useful only when one eligible person owns
+  it and its final outcome remains trustworthy.
+
+### Dependency follow-through owner is enforced
+
+- **Where:** `DeliveryPackageCommandService`, dependency command endpoints,
+  `PackageDecisionsDependenciesPanel`.
+- **Behavior to cover:** create uses a valid supplied owner or the deterministic
+  package default; cross-package, inactive, ineligible, and invitation-pending
+  owners are rejected; an unowned legacy edge cannot be satisfied until it is
+  assigned.
+- **Why it matters:** the waiting package must always know which enabling-team
+  member is expected to act.
+
+### Open coordination blocks unsafe hand-off and acceptance
+
+- **Where:** `DeliveryPackageCommandService` member updates and package
+  acceptance.
+- **Behavior to cover:** an owner with open decisions or active dependency
+  follow-through cannot lose the relevant package role, and package acceptance
+  refuses open decisions or active related blockers with corrective feedback.
+- **Why it matters:** neither a role edit nor a terminal package transition may
+  orphan unfinished coordination.
+
+### Package attention explains decisions and dependencies
+
+- **Where:** `CoordinationCommercialWorkspaceResponse`,
+  `PackageAttentionPanel`.
+- **Behavior to cover:** an incoming active blocking dependency produces
+  BLOCKED attention, an overdue open decision or unowned outgoing dependency
+  produces NEEDS_ATTENTION, and clearing the obligation restores the correct
+  package state and next action.
+- **Why it matters:** the control centre must translate records into what the
+  accountable planner needs to do next.
+
+### My Work follows exact package membership
+
+- **Where:** `my-work-view.tsx`.
+- **Behavior to cover:** only the exact member assigned to an open decision or
+  outgoing dependency sees it in "Coordination waiting on you", and the link
+  returns to the correct package workspace.
+- **Why it matters:** responsibility must reach the person who can act without
+  becoming a broad event-wide queue.
+
+### Cancelling a package removes its live coordination effects
+
+- **Where:** `DeliveryPackageCommandService.cancelPackage`.
+- **Behavior to cover:** cancellation waives every open package decision and
+  active related dependency with an audit reason, leaving no archived record
+  blocking another live package.
+- **Why it matters:** archived packages must be historically visible but
+  operationally inert.
+
+## Service, deliverable, and team hand-off continuity (2026-08-10)
+
+### Migration preserves valid package ownership
+
+- **Where:** `V141__package_service_and_deliverable_responsibility.sql`.
+- **Behavior to cover:** a deliverable's valid historical event-team owner is
+  mapped to the newest matching package membership, invalid ownership remains
+  unassigned, and both service/output foreign keys reject another package's
+  membership.
+- **Why it matters:** migration must preserve only responsibility the package
+  can prove without deleting operational history.
+
+### Service coordinator roles are enforced
+
+- **Where:** `PackageDeliveryService` engagement create, edit, and transition.
+- **Behavior to cover:** active Accountable/Responsible members in the same
+  package can coordinate a service; Contributor, Reviewer, Observer, inactive,
+  cross-package, and invitation-pending memberships are rejected. A legacy
+  unassigned service cannot advance until it is assigned.
+- **Why it matters:** an external obligation must always have an internal
+  coordinator with enough package authority to manage it.
+
+### Deliverable ownership and reassignment are enforced
+
+- **Where:** `PackageDeliveryService`, `PackageDeliveryController`,
+  `ServiceDeliverablesPanel`.
+- **Behavior to cover:** create/reassign accepts active executable package
+  members only; unassigned output cannot be submitted or accepted; accepted or
+  waived output cannot be reassigned; both package and service workspaces update
+  after successful reassignment and explain failure.
+- **Why it matters:** every promised output needs one responsible preparer while
+  preserving the ownership history of terminal decisions.
+
+### Team handoff cannot orphan open responsibility
+
+- **Where:** `DeliveryPackageCommandService`, `PackageTeamPanel`.
+- **Behavior to cover:** role change or Accountable replacement is blocked while
+  the membership owns open tasks, active services, or unfinished deliverables;
+  the error contains each blocking count, the form retains its edit, and retry
+  succeeds after reassignment or terminal completion.
+- **Why it matters:** changing a title must never silently detach real work from
+  the package operating team.
+
+### Readiness names missing operational ownership
+
+- **Where:** `CoordinationReadinessEvaluator`, package readiness checklist.
+- **Behavior to cover:** missing service coordinator or deliverable owner blocks
+  readiness with a corrective action; fully assigned records clear the blocker.
+- **Why it matters:** a package is not executable merely because records exist;
+  its people must know who acts.
+
+## Package task membership identity (2026-08-10)
+
+### Migration preserves valid responsibility and clears invalid ownership
+
+- **Where:** `V140__package_task_membership.sql`.
+- **Behavior to cover:** existing package tasks backfill the active executable
+  membership in their own package; loose assignments outside that boundary are
+  cleared without deleting the task or its history.
+- **Why it matters:** migrated production work must never silently preserve an
+  ownership claim the package team does not grant.
+
+### Package membership is enforced at create and reassign
+
+- **Where:** `PackageDeliveryService`, `EventCollaborationService`.
+- **Behavior to cover:** valid Accountable, Responsible, and Contributor
+  memberships derive the My Work user; cross-package, inactive,
+  Reviewer/Observer, invitation-pending, and raw-user assignments are rejected.
+- **Why it matters:** the server must enforce the same package boundary even
+  when a stale or manipulated client bypasses the picker.
+
+### Package task selectors submit membership identity
+
+- **Where:** `package-team-options.ts`, `add-package-record-dialog.tsx`,
+  `edit-package-task-dialog.tsx`, `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** every package task picker uses the package membership
+  id while showing the person's name and responsibility; query invalidation
+  updates both package workspace and My Work without refresh.
+- **Why it matters:** all task surfaces must describe and mutate one ownership
+  fact rather than drifting between event-person and package-team ids.
+
+### Archived package work is inert
+
+- **Where:** `PackageDeliveryService.createTask`,
+  `EventCollaborationService.updateTask`.
+- **Behavior to cover:** cancelled or closed packages reject new tasks and all
+  task changes, including status-only edits through stale requests.
+- **Why it matters:** archived work must not re-enter active coordination by a
+  cached screen or direct API call.
+
+## Coordination UX debt repair (2026-08-10)
+
+### Assignment changes appear without refresh
+- **Where:** `useUpdateTask`, `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** assigning or unassigning a package task refreshes the
+  package row and My Work from the same mutation without a full-page reload.
+- **Why it matters:** stale ownership is operationally dangerous; people may
+  believe they own work that has already moved.
+
+### Task details can be edited from both task surfaces
+- **Where:** `ad-hoc-task-detail.tsx`, `edit-package-task-dialog.tsx`.
+- **Behavior to cover:** title, description, assignee, and due date save from
+  My Work and the package workspace; validation or optimistic-version failure
+  keeps the editor open and explains the failure.
+- **Why it matters:** a task that can only be created or completed cannot be
+  maintained as real coordination work.
+
+### Unauthorized package CTAs are absent
+- **Where:** `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** a read-only or non-delivery planner does not receive
+  add-task, add-service, add-deliverable, or mark-ready actions, while the
+  package information remains visible.
+- **Why it matters:** an unavailable action is a misleading promise and makes
+  authority boundaries feel broken.
+
+## Coordination Foundation — task exceptions and handoff (2026-08-09)
+
+### Blocked work requires a reason
+- **Where:** `Task`, `EventCollaborationService.updateTask`,
+  `ad-hoc-task-detail.tsx`.
+- **Behavior to cover:** OPEN/IN_PROGRESS work can be marked BLOCKED only with
+  a non-blank reason; the reason is returned, shown in My Work and the package
+  workspace, and clears when work resumes or completes.
+- **Why it matters:** “blocked” must create an actionable coordination signal,
+  not just a red status.
+
+### Reassignment respects authority scope
+- **Where:** `EventPermissions`, `EventCollaborationService.updateTask`,
+  `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** package accountable/responsible people and event
+  delivery authorities can reassign; contributors and ordinary assignees can
+  update progress but cannot transfer ownership; reassignment notifies the new
+  assignee.
+- **Why it matters:** responsibility can move deliberately without allowing
+  an assignee to silently abandon or transfer work.
+
+## Coordination Foundation — task responsibility flow (2026-08-09)
+
+### Package tasks are actionable from My Work
+- **Where:** `EventCollaborationService.updateTask`, `my-work-view.tsx`,
+  `ad-hoc-task-detail.tsx`.
+- **Behavior to cover:** an assigned `DELIVERY_PACKAGE_TASK` appears in My
+  Work, the assignee can mark it DONE or reopen it, and a source-managed task
+  still refuses direct editing.
+- **Why it matters:** package responsibility must be executable work, not a
+  read-only summary or a second task model.
+
+### Package and personal views converge after a task update
+- **Where:** `useUpdateTask`, `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** after completion or reopening, both My Work and the
+  package workspace receive the updated status; version conflicts stay on the
+  current detail state and show the existing error feedback.
+- **Why it matters:** two stale representations of one responsibility recreate
+  the coordination disconnect this slice is removing.
+
+## Coordination Foundation — custom role language (2026-08-09)
+
+### Functional title is separate from authority role
+- **Where:** `team-roster-tab.tsx`, `package-assignment-panel.tsx`.
+- **Behavior to cover:** a planner can save a title such as “Technical
+  Producer” while independently selecting the stable access role; the title
+  appears in the roster and package assignment context while the stable
+  authority meaning remains visible.
+- **Why it matters:** planning teams use different language, but authorization
+  must not depend on free text.
+
 ## 2026-08-09 — Coordination Slice 2 frontend (award → delivery → acceptance)
 
 ### `deemedCountdown` / `formatDate` helpers (deliverables panel)
@@ -1928,3 +2275,214 @@ once the owner decides it's not worth covering.
 - **Why it matters:** the whole point of the slice is collapsing the four-screen
   scatter into one per-service surface; a broken href silently reinstates the
   dead-end the slice removes.
+## Coordination Foundation — package assignment visibility (2026-08-09)
+
+### My Work includes every actionable package assignment
+- **Where:** `client/apps/eventorch-app/src/modules/events/_views/collaboration/my-work-view.tsx`.
+- **Behavior to cover:** an authenticated team member sees a package in My
+  Work when assigned ACCOUNTABLE, RESPONSIBLE, CONTRIBUTOR, or REVIEWER;
+  OBSERVER assignments do not create an actionable My Work entry; each entry
+  displays the assignment meaning and links to the package workspace.
+- **Why it matters:** package ownership is broader than the accountable owner.
+  If My Work only shows ACCOUNTABLE assignments, contributors and reviewers
+  cannot discover their responsibilities from their personal entry point.
+
+### Package delivery team assignment surface
+- **Where:** `package-assignment-panel.tsx` and
+  `delivery-package-workspace-dialog.tsx`.
+- **Behavior to cover:** the package workspace lists current non-accountable
+  assignments, lets an authorised planner add RESPONSIBLE, CONTRIBUTOR,
+  REVIEWER, or OBSERVER assignments, and hides the assignment form from a
+  read-only viewer; the server remains the authority for the mutation.
+- **Why it matters:** the shared package workspace must make the collaboration
+  structure visible instead of exposing only a single package-owner selector.
+## Coordination authority CTA audit — 2026-08-10
+
+### Dependency workspace hides mutation controls for viewers
+
+- **Where:** `package-planning-workspace.tsx`
+- **Behavior:** a planner without `MANAGE_DEPENDENCIES` can see the graph,
+  existing dependencies, and suggestions, but cannot see Add dependency,
+  Satisfy, or suggestion-acceptance controls; the read-only explanation is
+  visible instead.
+- **Why it matters:** disabled mutation buttons still advertise an action the
+  planner is not allowed to perform and make authority feel inconsistent.
+
+### Master Plan hides package creation for viewers
+
+- **Where:** `master-plan-view.tsx`, `delivery-package-board.tsx`
+- **Behavior:** a planner without package-creation authority does not see Add
+  package or Choose a starting point controls; an empty portfolio explains
+  who owns creation.
+- **Why it matters:** package creation is an event-wide planning authority,
+  not a package assignment privilege.
+## Package attention and readiness — 2026-08-10
+
+### Package attention derives from task outcomes
+
+- **Where:** `CoordinationCommercialWorkspaceResponse`,
+  `package-attention-panel.tsx`
+- **Behavior:** package tasks produce complete, in-progress, blocked, and
+  unassigned counts; open tasks show their reason and assignee; the next action
+  explains whether the planner must resolve a blocker, assign work, or keep
+  delivery moving.
+- **Why it matters:** the package workspace must be a coordination control
+  centre, not separate task and output lists with no interpretation.
+
+### Blocked package task changes effective package health
+
+- **Where:** `CoordinationCommercialWorkspaceResponse`
+- **Behavior:** any active blocked package task projects effective package
+  health as `BLOCKED`; changing the task back to an active state removes the
+  task-derived block without overwriting deliberate manual `AT_RISK` health.
+- **Why it matters:** a blocked responsibility must be visible at the outcome
+  boundary immediately.
+
+### Accountable planner receives a blocked-task notification
+
+- **Where:** `EventCollaborationService.updateTask`
+- **Behavior:** the first transition of a package task into `BLOCKED` creates a
+  notification for the package's active ACCOUNTABLE assignment; repeated edits
+  while already blocked do not spam the planner.
+- **Why it matters:** the accountable person must be alerted, not required to
+  discover every blocked task by opening every package.
+
+### Attention action reassigns or resumes the same task
+
+- **Where:** `PackageAttentionPanel`, `EditPackageTaskDialog`
+- **Behavior:** the accountable planner can open a blocked task from the
+  package attention list, change its assignee/status/reason/due date, and see
+  the package query refresh after save.
+- **Why it matters:** the attention view must lead to a decision and recovery,
+  not stop at reporting a problem.
+## Archived package isolation — 2026-08-10
+
+### Archive removes package tasks from My Work
+
+- **Where:** `DeliveryPackageCommandService.cancel`,
+  `EventCollaborationService.listMyWork`
+- **Behavior:** cancelling a package changes every attached task, including
+  completed tasks, to `CANCELLED`; My Work also excludes package tasks whose
+  parent package is already cancelled.
+- **Why it matters:** archived package responsibilities must not remain active
+  personal work, including records created before the cascade fix.
+
+### Archived packages do not expose live children
+
+- **Where:** `CoordinationCommercialQueryService.packageView`,
+  `package-workspace-page.tsx`
+- **Behavior:** archived package projections contain no active assignments,
+  allocations, provider engagements, deliverables, or tasks; direct navigation
+  renders an archive summary and sends the planner back to Master Plan.
+- **Why it matters:** archive is a boundary between operational work and
+  deliberate historical review.
+## Seeded planning team — 2026-08-10
+
+### Seed creates and authenticates all 20 planning identities
+
+- **Where:** `seed-concept-ready-event.sh`,
+  `seed-real-lifecycle-event-foundation.sql`
+- **Behavior:** a lifecycle seed creates or repairs 20 planner users with the
+  default password, active organization membership, event-team membership,
+  functional title, and supported event role; every account must authenticate
+  before the lifecycle seed continues.
+- **Why it matters:** browser collaboration testing is invalid if the team
+  roster cannot represent real people with independent logins.
+## Expanded seeded planning team — 2026-08-10
+
+### Seed remains idempotent with 30 planners
+
+- **Where:** `seed-concept-ready-event.sh`,
+  `seed-real-lifecycle-event-foundation.sql`
+- **Behavior:** rerunning the lifecycle seed repairs or creates all 30 local
+  planner identities and event-team memberships without duplicates, and every
+  account can authenticate with the configured default password.
+- **Why it matters:** the collaboration test team must remain stable as the
+  seeded event grows beyond the original 20-person fixture.
+## Package-team responsibility boundary — 2026-08-10
+
+### Package membership migration preserves one active authority
+
+- **Where:** `V138__package_team_membership.sql`
+- **Behavior:** existing package assignments become package-team memberships;
+  duplicate active roles for one person are ended in authority order; one active
+  membership per person/package and one active Accountable member are enforced.
+- **Why it matters:** existing production data must migrate without leaving an
+  ambiguous or invalid package team.
+
+### Package work cannot escape its package team
+
+- **Where:** `PackageDeliveryService`, `EventCollaborationService`
+- **Behavior:** task creation, task reassignment, and deliverable ownership
+  reject event-team members who are not active Accountable, Responsible, or
+  Contributor members of the same package; Reviewer and Observer are rejected.
+- **Why it matters:** event membership is availability, not package responsibility.
+
+### Package-team authority is narrow and consistent
+
+- **Where:** `EventPermissions`, `event-authorization.ts`
+- **Behavior:** Lead Planner, Delivery Lead, and package Accountable can manage
+  package membership; Responsible can coordinate package delivery; Contributor
+  can update assigned work but cannot mutate the package generally; Reviewer
+  and Observer remain non-executing.
+- **Why it matters:** visible actions and server authorization must describe the
+  same professional responsibility model.
+
+### Package team editor captures responsibility
+
+- **Where:** `package-team-panel.tsx`, `delivery-package-workspace-dialog.tsx`
+- **Behavior:** package members show their authority and explicit responsibility;
+  selecting an existing person edits that one membership; the duplicate owner
+  selector is absent; task controls list only executable package members.
+- **Why it matters:** planners need one understandable place to establish who
+  does what before assigning work.
+
+## Coordination journey repair — browser test pass (2026-08-10, refactor/coordination-package-operating-model)
+
+### canUpdateTask must open a session for its self-invoked package check
+
+- **Where:** `EventPermissions.canUpdateTask`.
+- **Behavior to cover:** a package-scoped member (Accountable/Responsible/
+  Contributor) updating a package task assigned to a *different* teammate is
+  allowed and returns 200 — it must NOT 500. Regression: `canUpdateTask`
+  self-invokes `canPackageAction`, which reads through a raw-EntityManager port;
+  without `@Transactional(readOnly=true)` on `canUpdateTask`, `open-in-view:false`
+  leaves no session and the call threw an unmapped 500 that also rolled back the
+  task write. Cover: (a) Accountable edits a Contributor-owned task → 200 and the
+  change persists; (b) the assignee editing their own task still short-circuits
+  (no package lookup); (c) Lead/Delivery Lead still short-circuit on
+  MANAGE_ASSIGNED_DELIVERY.
+- **Why it matters:** editing/reassigning/completing a teammate's package task is
+  a core accountable-coordinator capability; it was completely broken (opaque 500)
+  for the exact role meant to do it.
+
+### Archived (CANCELLED)/CLOSED packages reject every operational mutation
+
+- **Where:** `DeliveryPackageCommandService` (setHealth, schedule, addTeamMember,
+  applyTemplateContents via `requireMutablePackage`) and `PackageDeliveryService`
+  (createEngagement, updateEngagement, createDeliverable, acceptDeliverable,
+  assignDeliverableOwner, submitDeliverable, requestDeliverableChanges,
+  waiveDeliverable, createTask via a new `requireMutablePackage`).
+- **Behavior to cover:** each of these on a CANCELLED or CLOSED package returns a
+  409/4xx with "Archived or closed packages cannot be changed." and writes
+  nothing. Regression: `setHealth` (and the others) previously used the unguarded
+  `requirePackage` and returned 200 while mutating archived history; only
+  createTask/decision paths were guarded. Also assert `transition` (restore
+  CANCELLED→PLANNED) and `cancel` still work — those deliberately keep the
+  unguarded resolver.
+- **Why it matters:** archiving must remove all active obligations; a package
+  whose tasks/decisions/dependencies are frozen must not still accept health,
+  schedule, team, service, or deliverable changes.
+
+### Readiness panel explains stage progression to non-governors
+
+- **Where:** `delivery-package-workspace-dialog.tsx` (readiness "next action"
+  fallback).
+- **Behavior to cover:** when the package is DRAFT and the viewer lacks
+  GOVERN_COORDINATION (Accountable/Responsible/Contributor/Delivery Lead), the
+  panel says progressing between stages is the lead planner's decision rather
+  than instructing the viewer to move a stage selector they cannot see. Lead
+  Planner still sees the actionable "Move this package to Plan details in
+  progress" copy.
+- **Why it matters:** removes a dead-end that told a package member to perform an
+  action only the lead planner can perform.

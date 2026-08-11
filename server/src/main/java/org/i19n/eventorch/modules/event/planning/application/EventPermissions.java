@@ -9,7 +9,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPor
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventAuthorizationAction;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -19,6 +19,7 @@ import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -131,7 +132,7 @@ public class EventPermissions {
             case DELIVERY_LEAD -> switch (action) {
                 case VIEW_EVENT, COMMENT, POST_TO_FEED,
                      MANAGE_DEPENDENCIES, MANAGE_RISKS,
-                     MANAGE_ASSIGNED_DELIVERY -> true;
+                     MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY -> true;
                 case EDIT_CONCEPT, MANAGE_TEAM, GOVERN_COORDINATION,
                      MANAGE_ASSIGNED_PACKAGE,
                      ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
@@ -165,7 +166,17 @@ public class EventPermissions {
      * receive authority from the package assignment they hold,
      * so an invitation does not accidentally grant access to every package in
      * the event.</p>
+     *
+     * <p>Runs read-only transactional because it is invoked from
+     * {@code @PreAuthorize} SpEL, which executes before the controller opens
+     * its own transaction. With open-in-view disabled, the raw-EntityManager
+     * package/team lookups below have no session to run in and would throw
+     * (surfacing as a 500 instead of a clean allow/deny). Opening a read-only
+     * transaction here gives the whole permission evaluation one session; when
+     * this method is reached from an already-transactional caller it simply
+     * joins that transaction.</p>
      */
+    @Transactional(readOnly = true)
     public boolean canPackageAction(
         String idOrSlug,
         UUID packageId,
@@ -187,6 +198,12 @@ public class EventPermissions {
             || requested == EventAuthorizationAction.COMMENT) {
             return true;
         }
+        EventRole eventRole = roleOf(eventId, userId);
+        if (requested == EventAuthorizationAction.POST_TO_FEED
+            && eventRole != null
+            && grantsEventAction(eventRole, requested)) {
+            return true;
+        }
         if (hasPortfolioAuthority(eventId, requested)) return true;
 
         var deliveryPackage = coordinationCommercialPort
@@ -194,22 +211,28 @@ public class EventPermissions {
             .orElse(null);
         if (deliveryPackage == null) return false;
 
-        var assignment = coordinationCommercialPort.findActiveAssignments(packageId).stream()
+        var packageMember = coordinationCommercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getTeamMemberId() != null)
             .filter(item -> teamMemberRepository.findById(item.getTeamMemberId())
                 .map(member -> userId.equals(member.getUserId()))
                 .orElse(false))
             .findFirst()
             .orElse(null);
-        if (assignment == null) return false;
+        if (packageMember == null) return false;
 
-        return switch (assignment.getAssignmentRole()) {
-            case ACCOUNTABLE, RESPONSIBLE ->
+        return switch (packageMember.getRole()) {
+            case ACCOUNTABLE ->
+                requested == EventAuthorizationAction.MANAGE_PACKAGE_TEAM
+                    || requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
+                    || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
+                    || requested == EventAuthorizationAction.POST_TO_FEED;
+            case RESPONSIBLE ->
                 requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
-                    || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
-            case CONTRIBUTOR ->
-                requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
-            case REVIEWER, OBSERVER -> false;
+                    || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
+                    || requested == EventAuthorizationAction.POST_TO_FEED;
+            case CONTRIBUTOR, REVIEWER ->
+                requested == EventAuthorizationAction.POST_TO_FEED;
+            case OBSERVER -> false;
         };
     }
 
@@ -221,7 +244,8 @@ public class EventPermissions {
         EventRole role = roleOf(eventId, tenantContext.getUserId());
         if (role == EventRole.LEAD_PLANNER) return true;
         return role == EventRole.DELIVERY_LEAD
-            && action == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY;
+            && (action == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
+                || action == EventAuthorizationAction.MANAGE_PACKAGE_TEAM);
     }
 
     /** Resolves either an event UUID or an organization-scoped event slug. */
@@ -294,7 +318,16 @@ public class EventPermissions {
             .orElse(false);
     }
 
-    /** Applies package ownership rules to an RFP and all of its mutations. */
+    /**
+     * Applies package ownership rules to an RFP and all of its mutations.
+     *
+     * <p>Read-only transactional for the same reason as
+     * {@link #canPackageAction}: it is invoked from {@code @PreAuthorize} and
+     * reads the RFP through a raw-EntityManager port that needs a session, then
+     * delegates package authority to {@code canPackageAction}. The transaction
+     * opened here covers that nested lookup too.</p>
+     */
+    @Transactional(readOnly = true)
     public boolean canRfpAction(String idOrSlug, UUID rfpId, String action) {
         UUID eventId = resolveEventId(idOrSlug);
         if (eventId == null || rfpId == null) return false;
@@ -314,7 +347,21 @@ public class EventPermissions {
      * Delivery Lead. It deliberately does <em>not</em> require EDIT_CONCEPT:
      * updating delivery work is not concept editing, and a Delivery Lead
      * governs delivery without holding concept-editing rights.
+     *
+     * <p>Read-only transactional for the same reason as
+     * {@link #canRfpAction}: it is invoked from {@code @PreAuthorize} SpEL
+     * (before the controller opens its own transaction, with open-in-view
+     * disabled), reads the task through a session-backed port, and then
+     * self-invokes {@link #canPackageAction} for a package member acting on a
+     * teammate's task. Because that nested call is a self-invocation it bypasses
+     * the proxy, so {@code canPackageAction}'s own {@code @Transactional} does
+     * <em>not</em> apply; without a transaction opened here its
+     * raw-EntityManager package/team lookups would run with no session and throw
+     * (surfacing as an opaque 500 instead of a clean allow/deny). Opening the
+     * transaction on this method gives the whole evaluation — including the
+     * nested lookup — one session.
      */
+    @Transactional(readOnly = true)
     public boolean canUpdateTask(String idOrSlug, UUID taskId) {
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
@@ -325,7 +372,17 @@ public class EventPermissions {
 
         return taskPort
             .findByIdAndOrganizationId(taskId, tenantContext.getOrganizationId())
-            .map(item -> userId.equals(item.getAssignedTo()))
+            .map(item -> {
+                if (userId.equals(item.getAssignedTo())) return true;
+                if (!"DELIVERY_PACKAGE_TASK".equals(item.getContextType())
+                    || item.getParentContextId() == null) return false;
+                UUID eventId = resolveEventId(idOrSlug);
+                return eventId != null && canPackageAction(
+                    eventId.toString(),
+                    item.getParentContextId(),
+                    EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE.name()
+                );
+            })
             .orElse(false);
     }
 

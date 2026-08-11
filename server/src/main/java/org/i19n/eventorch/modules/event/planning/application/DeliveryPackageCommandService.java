@@ -9,17 +9,20 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMembe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
@@ -91,18 +95,20 @@ public class DeliveryPackageCommandService {
             : command.scheduleWindow());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
 
+        PackageTeamMember accountable = null;
         if (command.accountableTeamMemberId() != null) {
-            assign(
+            accountable = addOrUpdateTeamMember(
                 event,
                 saved,
                 command.accountableTeamMemberId(),
-                PackageAssignmentRole.ACCOUNTABLE
+                PackageTeamRole.ACCOUNTABLE,
+                "Accountable for the package outcome"
             );
         }
         createTemplateContents(
             eventIdOrSlug,
             saved,
-            command.accountableTeamMemberId(),
+            accountable,
             new TemplateContentsCommand(
                 command.budgetPurposes(),
                 command.providerServices(),
@@ -110,9 +116,10 @@ public class DeliveryPackageCommandService {
                 command.tasks()
             )
         );
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            saved.getId(),
             "DELIVERY_PACKAGE_CREATED",
             ENTITY_TYPE,
             saved.getId(),
@@ -127,7 +134,7 @@ public class DeliveryPackageCommandService {
     private void createTemplateContents(
         String eventIdOrSlug,
         DeliveryPackage deliveryPackage,
-        UUID ownerTeamMemberId,
+        PackageTeamMember accountable,
         TemplateContentsCommand command
     ) {
         for (InitialBudgetPurpose purpose : command.budgetPurposes()) {
@@ -148,6 +155,7 @@ public class DeliveryPackageCommandService {
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateEngagementCommand(
                     service.name(), service.brief(), service.estimatedAmount(), null, null,
+                    accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate()
                 )
             );
@@ -158,7 +166,8 @@ public class DeliveryPackageCommandService {
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateDeliverableCommand(
                     null, deliverable.name(), null, deliverable.acceptanceCriteria(),
-                    ownerTeamMemberId, deliveryPackage.getTargetEndDate(),
+                    accountable == null ? null : accountable.getId(),
+                    deliveryPackage.getTargetEndDate(),
                     null, null, null
                 )
             );
@@ -168,7 +177,8 @@ public class DeliveryPackageCommandService {
                 eventIdOrSlug,
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreatePackageTaskCommand(
-                    task.title(), null, "MEDIUM", ownerTeamMemberId,
+                    task.title(), null, "MEDIUM",
+                    accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate()
                 )
             );
@@ -183,10 +193,11 @@ public class DeliveryPackageCommandService {
         TemplateContentsCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        UUID ownerId = commercialPort.findActiveAssignments(packageId).stream()
-            .filter(item -> item.getAssignmentRole() == PackageAssignmentRole.ACCOUNTABLE)
-            .map(PackageAssignment::getTeamMemberId)
+        // Seeding template contents is operational setup, so it is refused on an
+        // archived package the same as any other change.
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageTeamMember accountable = commercialPort.findActivePackageTeam(packageId).stream()
+            .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .findFirst()
             .orElse(null);
         boolean hasDeliverables =
@@ -201,10 +212,11 @@ public class DeliveryPackageCommandService {
             !hasDeliverables
                 ? command.tasks() : List.of()
         );
-        createTemplateContents(eventIdOrSlug, deliveryPackage, ownerId, missingOnly);
-        collaborationService.trackActivity(
+        createTemplateContents(eventIdOrSlug, deliveryPackage, accountable, missingOnly);
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "DELIVERY_PACKAGE_TEMPLATE_COMPLETED",
             ENTITY_TYPE,
             deliveryPackage.getId(),
@@ -215,24 +227,33 @@ public class DeliveryPackageCommandService {
         return deliveryPackage;
     }
 
-    /** Adds or replaces package accountability while preserving ended history. */
+    /** Adds or updates one package-team member while preserving ended history. */
     @Transactional
-    public DeliveryPackage assign(
+    public DeliveryPackage addTeamMember(
         String eventIdOrSlug,
         UUID packageId,
-        AssignPackageCommand command
+        AddPackageTeamMemberCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        assign(event, deliveryPackage, command.teamMemberId(), command.role());
-        collaborationService.trackActivity(
+        // Team membership on an archived package is frozen history — refuse
+        // add/update/change so archived work cannot silently gain live owners.
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        addOrUpdateTeamMember(
+            event,
+            deliveryPackage,
+            command.teamMemberId(),
+            command.role(),
+            command.responsibility()
+        );
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
-            "PACKAGE_ASSIGNMENT_CHANGED",
+            deliveryPackage.getId(),
+            "PACKAGE_TEAM_CHANGED",
             ENTITY_TYPE,
             deliveryPackage.getId(),
             tenantContext.getUserId(),
-            command.role() + " assigned for " + deliveryPackage.getName(),
+            command.role() + " joined " + deliveryPackage.getName(),
             null
         );
         return deliveryPackage;
@@ -265,16 +286,17 @@ public class DeliveryPackageCommandService {
             deliveryPackage.setAcceptedAt(null);
         }
         if (target == DeliveryPackageStatus.ACCEPTED) {
-            ensureDeliverablesAccepted(deliveryPackage.getId());
+            ensurePackageCanBeAccepted(deliveryPackage);
             deliveryPackage.setAcceptedAt(Instant.now());
         }
         if (target == DeliveryPackageStatus.CLOSED) {
             deliveryPackage.setClosedAt(Instant.now());
         }
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            saved.getId(),
             "DELIVERY_PACKAGE_STATUS_CHANGED",
             ENTITY_TYPE,
             saved.getId(),
@@ -313,11 +335,13 @@ public class DeliveryPackageCommandService {
             reason.trim()
         );
         cancelPackageTasks(event, deliveryPackage);
+        settleCancelledPackageCoordination(deliveryPackage, reason.trim());
         deliveryPackage.setLifecycleStatus(DeliveryPackageStatus.CANCELLED);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            saved.getId(),
             "DELIVERY_PACKAGE_CANCELLED",
             ENTITY_TYPE,
             saved.getId(),
@@ -329,20 +353,44 @@ public class DeliveryPackageCommandService {
     }
 
     /**
-     * Closes active work projected directly beneath the cancelled package.
-     * Rows remain for comments and history, but leave the active My Work queue.
+     * Closes every task projected directly beneath the cancelled package.
+     * Completed rows are closed too: an archived package must not leave any
+     * attached responsibility active in My Work.
      */
     private void cancelPackageTasks(Event event, DeliveryPackage deliveryPackage) {
         collaborationService
             .findTasksByParent(
                 event.getOrganizationId(), event.getId(), ENTITY_TYPE, deliveryPackage.getId())
             .stream()
-            .filter(item -> !"DONE".equals(item.getStatus())
-                && !"CANCELLED".equals(item.getStatus()))
+            .filter(item -> !"CANCELLED".equals(item.getStatus()))
             .forEach(item -> {
                 item.setStatus("CANCELLED");
                 item.setCompletedAt(Instant.now());
                 collaborationService.saveTask(item);
+            });
+    }
+
+    /** Waives open choices and graph edges so archived work cannot keep blocking live packages. */
+    private void settleCancelledPackageCoordination(
+        DeliveryPackage deliveryPackage,
+        String cancellationReason
+    ) {
+        commercialPort.findDecisionsByPackageId(deliveryPackage.getId()).stream()
+            .filter(item -> item.getStatus() == PackageDecisionStatus.OPEN)
+            .forEach(item -> {
+                item.setStatus(PackageDecisionStatus.WAIVED);
+                item.setResolution("Package cancelled: " + cancellationReason);
+                item.setResolvedBy(tenantContext.getUserId());
+                item.setResolvedAt(Instant.now());
+                commercialPort.saveDecision(item);
+            });
+        commercialPort.findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId()).stream()
+            .filter(item -> item.getStatus() == PackageDependencyStatus.ACTIVE)
+            .filter(item -> item.getPredecessorPackageId().equals(deliveryPackage.getId())
+                || item.getSuccessorPackageId().equals(deliveryPackage.getId()))
+            .forEach(item -> {
+                item.setStatus(PackageDependencyStatus.WAIVED);
+                commercialPort.saveDependency(item);
             });
     }
 
@@ -387,15 +435,18 @@ public class DeliveryPackageCommandService {
         PackageHealth health
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        // An archived package's delivery confidence is frozen history — refuse
+        // the change here rather than silently mutating an inactive package.
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (health == null) {
             throw new IllegalArgumentException("Package health is required.");
         }
         deliveryPackage.setHealth(health);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            saved.getId(),
             "DELIVERY_PACKAGE_HEALTH_CHANGED",
             ENTITY_TYPE,
             saved.getId(),
@@ -414,7 +465,9 @@ public class DeliveryPackageCommandService {
         SchedulePackageCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        // Scheduling is operational work; an archived package cannot be
+        // re-placed on the timeline.
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         validateSchedule(command.targetStartDate(), command.targetEndDate());
         if (command.scheduleWindow() == null) {
             throw new IllegalArgumentException("Package schedule window is required.");
@@ -423,9 +476,10 @@ public class DeliveryPackageCommandService {
         deliveryPackage.setTargetEndDate(command.targetEndDate());
         deliveryPackage.setScheduleWindow(command.scheduleWindow());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            saved.getId(),
             "DELIVERY_PACKAGE_SCHEDULE_CHANGED",
             ENTITY_TYPE,
             saved.getId(),
@@ -462,6 +516,10 @@ public class DeliveryPackageCommandService {
         dependency.setEventId(event.getId());
         dependency.setPredecessorPackageId(predecessor.getId());
         dependency.setSuccessorPackageId(successor.getId());
+        PackageTeamMember owner = command.ownerPackageMemberId() == null
+            ? defaultCoordinationOwner(event, predecessor)
+            : requireCoordinationOwner(event, predecessor, command.ownerPackageMemberId());
+        dependency.setOwnerPackageMemberId(owner.getId());
         dependency.setDependencyType(command.dependencyType() == null
             ? DependencyType.FS
             : command.dependencyType());
@@ -472,9 +530,10 @@ public class DeliveryPackageCommandService {
             : command.criticality());
         dependency.setReason(trimToNull(command.reason()));
         PackageDependency saved = commercialPort.saveDependency(dependency);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            predecessor.getId(),
             "PACKAGE_DEPENDENCY_CREATED",
             "PACKAGE_DEPENDENCY",
             saved.getId(),
@@ -482,6 +541,11 @@ public class DeliveryPackageCommandService {
             predecessor.getName() + " blocks " + successor.getName(),
             null
         );
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), successor.getId(),
+            "PACKAGE_DEPENDENCY_CREATED", "PACKAGE_DEPENDENCY", saved.getId(),
+            tenantContext.getUserId(), predecessor.getName() + " blocks "
+                + successor.getName(), null);
         return saved;
     }
 
@@ -496,11 +560,17 @@ public class DeliveryPackageCommandService {
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+        if (status == PackageDependencyStatus.SATISFIED
+            && dependency.getOwnerPackageMemberId() == null) {
+            throw new IllegalStateException(
+                "Assign the enabling package member before satisfying this dependency.");
+        }
         dependency.setStatus(status);
         PackageDependency saved = commercialPort.saveDependency(dependency);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            dependency.getPredecessorPackageId(),
             "PACKAGE_DEPENDENCY_STATUS_CHANGED",
             "PACKAGE_DEPENDENCY",
             saved.getId(),
@@ -508,45 +578,337 @@ public class DeliveryPackageCommandService {
             "Package dependency marked " + saved.getStatus(),
             null
         );
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(),
+            dependency.getSuccessorPackageId(),
+            "PACKAGE_DEPENDENCY_STATUS_CHANGED", "PACKAGE_DEPENDENCY",
+            saved.getId(), tenantContext.getUserId(),
+            "Package dependency marked " + saved.getStatus(), null);
         return saved;
     }
 
-    /** Applies an assignment and ends a previous accountable owner when necessary. */
-    private void assign(
+    /** Reassigns dependency follow-through inside the enabling package. */
+    @Transactional
+    public PackageDependency assignDependencyOwner(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID dependencyId,
+        UUID ownerPackageMemberId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage predecessor = requirePackage(event, packageId);
+        PackageDependency dependency = commercialPort
+            .findDependencyByIdAndEventId(dependencyId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+        if (!dependency.getPredecessorPackageId().equals(predecessor.getId())) {
+            throw new IllegalArgumentException(
+                "Dependency follow-through belongs to the enabling package team.");
+        }
+        if (dependency.getStatus() != PackageDependencyStatus.ACTIVE) {
+            throw new IllegalStateException("A settled dependency keeps its recorded owner.");
+        }
+        PackageTeamMember owner = requireCoordinationOwner(
+            event, predecessor, ownerPackageMemberId);
+        dependency.setOwnerPackageMemberId(owner.getId());
+        PackageDependency saved = commercialPort.saveDependency(dependency);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), predecessor.getId(),
+            "PACKAGE_DEPENDENCY_OWNER_CHANGED", "PACKAGE_DEPENDENCY",
+            saved.getId(), tenantContext.getUserId(),
+            "Dependency follow-through reassigned", null);
+        return saved;
+    }
+
+    /** Opens a dated operational decision with one accountable coordinator. */
+    @Transactional
+    public PackageDecision createDecision(
+        String eventIdOrSlug,
+        UUID packageId,
+        CreateDecisionCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        if (command.title() == null || command.title().isBlank() || command.dueDate() == null) {
+            throw new IllegalArgumentException("Decision and needed-by date are required.");
+        }
+        PackageTeamMember owner = requireCoordinationOwner(
+            event, deliveryPackage, command.ownerPackageMemberId());
+        PackageDecision decision = new PackageDecision();
+        decision.setDeliveryPackageId(deliveryPackage.getId());
+        decision.setTitle(command.title().trim());
+        decision.setContext(trimToNull(command.context()));
+        decision.setOwnerPackageMemberId(owner.getId());
+        decision.setDueDate(command.dueDate());
+        PackageDecision saved = commercialPort.saveDecision(decision);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), packageId,
+            "PACKAGE_DECISION_OPENED",
+            "PACKAGE_DECISION", saved.getId(), tenantContext.getUserId(),
+            "Decision needed: " + saved.getTitle(), null);
+        return saved;
+    }
+
+    /** Reassigns an open decision without changing its question or due date. */
+    @Transactional
+    public PackageDecision assignDecisionOwner(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID decisionId,
+        UUID ownerPackageMemberId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageDecision decision = requireOpenDecision(packageId, decisionId);
+        PackageTeamMember owner = requireCoordinationOwner(
+            event, deliveryPackage, ownerPackageMemberId);
+        decision.setOwnerPackageMemberId(owner.getId());
+        PackageDecision saved = commercialPort.saveDecision(decision);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
+            "PACKAGE_DECISION_OWNER_CHANGED", "PACKAGE_DECISION", saved.getId(),
+            tenantContext.getUserId(), "Decision responsibility reassigned", null);
+        return saved;
+    }
+
+    /** Records a decision or waiver as immutable package coordination history. */
+    @Transactional
+    public PackageDecision resolveDecision(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID decisionId,
+        PackageDecisionStatus status,
+        String resolution
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireMutablePackage(event, packageId);
+        if (status != PackageDecisionStatus.DECIDED && status != PackageDecisionStatus.WAIVED) {
+            throw new IllegalArgumentException("Decision must be recorded or waived.");
+        }
+        if (resolution == null || resolution.isBlank()) {
+            throw new IllegalArgumentException(
+                status == PackageDecisionStatus.DECIDED
+                    ? "Record the decision that was made."
+                    : "Explain why this decision is no longer required.");
+        }
+        PackageDecision decision = requireOpenDecision(packageId, decisionId);
+        decision.setStatus(status);
+        decision.setResolution(resolution.trim());
+        decision.setResolvedBy(tenantContext.getUserId());
+        decision.setResolvedAt(Instant.now());
+        PackageDecision saved = commercialPort.saveDecision(decision);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), packageId,
+            "PACKAGE_DECISION_RESOLVED",
+            "PACKAGE_DECISION", saved.getId(), tenantContext.getUserId(),
+            saved.getTitle() + " marked " + saved.getStatus(), null);
+        return saved;
+    }
+
+    /**
+     * Maintains one active membership per person and one accountable member per
+     * package while retaining every ended membership as responsibility history.
+     */
+    private PackageTeamMember addOrUpdateTeamMember(
         Event event,
         DeliveryPackage deliveryPackage,
         UUID teamMemberId,
-        PackageAssignmentRole role
+        PackageTeamRole role,
+        String responsibility
     ) {
         if (teamMemberId == null || role == null) {
             throw new IllegalArgumentException("Team member and package role are required.");
         }
+        if (responsibility == null || responsibility.isBlank()) {
+            throw new IllegalArgumentException(
+                "Explain what this person is responsible for in the package.");
+        }
         teamMemberPort.findTeamMemberByIdAndEventId(teamMemberId, event.getId())
             .orElseThrow(() -> new IllegalArgumentException(
-                "The assignee must belong to this event's planning team."));
-        List<PackageAssignment> assignments =
-            commercialPort.findActiveAssignments(deliveryPackage.getId());
-        if (role == PackageAssignmentRole.ACCOUNTABLE) {
-            assignments.stream()
-                .filter(item -> item.getAssignmentRole() == PackageAssignmentRole.ACCOUNTABLE)
-                .filter(item -> !item.getTeamMemberId().equals(teamMemberId))
-                .forEach(item -> {
-                    item.setActive(false);
-                    item.setEndedAt(Instant.now());
-                    commercialPort.saveAssignment(item);
-                });
+                "Add this person to the event planning team before adding them to a package."));
+        List<PackageTeamMember> packageTeam =
+            commercialPort.findActivePackageTeam(deliveryPackage.getId());
+        boolean deactivatedExisting = false;
+        if (role == PackageTeamRole.ACCOUNTABLE) {
+            for (PackageTeamMember item : packageTeam) {
+                if (item.getRole() != PackageTeamRole.ACCOUNTABLE
+                    || item.getTeamMemberId().equals(teamMemberId)) {
+                    continue;
+                }
+                assertMembershipCanEnd(event, deliveryPackage, item);
+                item.setActive(false);
+                item.setEndedAt(Instant.now());
+                commercialPort.savePackageTeamMember(item);
+                deactivatedExisting = true;
+            }
         }
-        boolean alreadyAssigned = assignments.stream()
-            .anyMatch(item -> item.getTeamMemberId().equals(teamMemberId)
-                && item.getAssignmentRole() == role);
-        if (!alreadyAssigned) {
-            PackageAssignment assignment = new PackageAssignment();
-            assignment.setDeliveryPackageId(deliveryPackage.getId());
-            assignment.setTeamMemberId(teamMemberId);
-            assignment.setAssignmentRole(role);
-            assignment.setAssignedAt(Instant.now());
-            commercialPort.saveAssignment(assignment);
+        PackageTeamMember current = packageTeam.stream()
+            .filter(item -> item.getTeamMemberId().equals(teamMemberId))
+            .findFirst()
+            .orElse(null);
+        if (current != null && current.getRole() == role) {
+            current.setResponsibility(responsibility.trim());
+            return commercialPort.savePackageTeamMember(current);
         }
+        if (current != null) {
+            assertMembershipCanEnd(event, deliveryPackage, current);
+            current.setActive(false);
+            current.setEndedAt(Instant.now());
+            commercialPort.savePackageTeamMember(current);
+            deactivatedExisting = true;
+        }
+        // Ending a membership sets active = false; the replacement row below is
+        // inserted active = true for the same person and package. A partial
+        // unique index allows only one active row per (package, member), so the
+        // deactivating UPDATE must hit the database before the INSERT — flush it
+        // explicitly, because Hibernate would otherwise order the INSERT first
+        // and momentarily create two active rows (a false duplicate-key 409).
+        if (deactivatedExisting) {
+            commercialPort.flushTeamMembership();
+        }
+        PackageTeamMember member = new PackageTeamMember();
+        member.setDeliveryPackageId(deliveryPackage.getId());
+        member.setTeamMemberId(teamMemberId);
+        member.setRole(role);
+        member.setResponsibility(responsibility.trim());
+        member.setJoinedAt(Instant.now());
+        return commercialPort.savePackageTeamMember(member);
+    }
+
+    /** Prevents a role edit from orphaning open work that still names this membership. */
+    private void assertMembershipCanEnd(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        PackageTeamMember packageMember
+    ) {
+        long openTasks = collaborationService.findTasksByParent(
+                event.getOrganizationId(),
+                event.getId(),
+                ENTITY_TYPE,
+                deliveryPackage.getId()
+            ).stream()
+            .filter(task -> packageMember.getId().equals(task.getAssignedPackageMemberId()))
+            .filter(task -> !"DONE".equals(task.getStatus())
+                && !"CANCELLED".equals(task.getStatus()))
+            .count();
+        long activeServices = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId())
+            .stream()
+            .filter(service -> packageMember.getId().equals(
+                service.getCoordinatorPackageMemberId()))
+            .filter(service -> service.getLifecycleStatus() != ServiceEngagementStatus.CLOSED
+                && service.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED)
+            .count();
+        long openDeliverables = commercialPort
+            .findDeliverablesByPackageId(deliveryPackage.getId())
+            .stream()
+            .filter(deliverable -> packageMember.getId().equals(
+                deliverable.getOwnerPackageMemberId()))
+            .filter(deliverable -> deliverable.getStatus() != PackageDeliverableStatus.ACCEPTED
+                && deliverable.getStatus() != PackageDeliverableStatus.WAIVED)
+            .count();
+        long openDecisions = commercialPort.findDecisionsByPackageId(deliveryPackage.getId())
+            .stream()
+            .filter(decision -> packageMember.getId().equals(
+                decision.getOwnerPackageMemberId()))
+            .filter(decision -> decision.getStatus() == PackageDecisionStatus.OPEN)
+            .count();
+        long activeDependencies = commercialPort
+            .findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId())
+            .stream()
+            .filter(dependency -> packageMember.getId().equals(
+                dependency.getOwnerPackageMemberId()))
+            .filter(dependency -> dependency.getStatus() == PackageDependencyStatus.ACTIVE)
+            .count();
+        if (openTasks + activeServices + openDeliverables
+            + openDecisions + activeDependencies > 0) {
+            throw new IllegalStateException(
+                "Reassign this member's open responsibilities before changing their package authority: "
+                    + openTasks + " task(s), "
+                    + activeServices + " service(s), and "
+                    + openDeliverables + " deliverable(s), "
+                    + openDecisions + " decision(s), and "
+                    + activeDependencies + " dependency follow-up(s)."
+            );
+        }
+    }
+
+    /**
+     * Resolves a package and refuses any operational change once it is archived
+     * (CANCELLED) or closed. An archived package's tasks, health, schedule,
+     * team, services, outputs, decisions, and dependencies are frozen history —
+     * only lifecycle restore (through {@code transition}) may touch it again, so
+     * that path deliberately resolves the package with the unguarded
+     * {@link #requirePackage} instead of this helper. Every other mutation runs
+     * through here so the read-only rule is enforced in one place rather than
+     * re-checked per command.
+     */
+    private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException(
+                "Archived or closed packages cannot be changed.");
+        }
+        return deliveryPackage;
+    }
+
+    /** Loads an unresolved decision inside the exact package being changed. */
+    private PackageDecision requireOpenDecision(UUID packageId, UUID decisionId) {
+        PackageDecision decision = commercialPort
+            .findDecisionByIdAndPackageId(decisionId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Package decision not found."));
+        if (decision.getStatus() != PackageDecisionStatus.OPEN) {
+            throw new IllegalStateException("A resolved package decision cannot be changed.");
+        }
+        return decision;
+    }
+
+    /** Resolves an accepted Accountable or Responsible package member. */
+    private PackageTeamMember requireCoordinationOwner(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        UUID packageMemberId
+    ) {
+        if (packageMemberId == null) {
+            throw new IllegalArgumentException(
+                "Choose an accountable or responsible package member.");
+        }
+        PackageTeamMember member = commercialPort
+            .findActivePackageTeamMember(deliveryPackage.getId(), packageMemberId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Choose an active member of the enabling package team."));
+        if (member.getRole() != PackageTeamRole.ACCOUNTABLE
+            && member.getRole() != PackageTeamRole.RESPONSIBLE) {
+            throw new IllegalArgumentException(
+                "Decision and dependency coordination requires an Accountable or Responsible member.");
+        }
+        var eventMember = teamMemberPort
+            .findTeamMemberByIdAndEventId(member.getTeamMemberId(), event.getId())
+            .orElseThrow(() -> new IllegalStateException(
+                "This package member no longer belongs to the event team."));
+        if (eventMember.getUserId() == null) {
+            throw new IllegalArgumentException(
+                "This package member must accept their event invitation before coordinating decisions.");
+        }
+        return member;
+    }
+
+    /** Defaults graph-created follow-through to the enabling package lead. */
+    private PackageTeamMember defaultCoordinationOwner(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        PackageTeamMember member = commercialPort.findActivePackageTeam(deliveryPackage.getId())
+            .stream()
+            .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .findFirst()
+            .orElseGet(() -> commercialPort.findActivePackageTeam(deliveryPackage.getId())
+                .stream()
+                .filter(item -> item.getRole() == PackageTeamRole.RESPONSIBLE)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                    "Assign an accountable or responsible member to the enabling package first.")));
+        return requireCoordinationOwner(event, deliveryPackage, member.getId());
     }
 
     /** Validates fields needed to create an outcome boundary. */
@@ -574,19 +936,31 @@ public class DeliveryPackageCommandService {
         if (deliveryPackage.getTargetEndDate() == null) {
             throw new IllegalStateException("Set the package target date.");
         }
-        boolean hasOwner = commercialPort.findActiveAssignments(deliveryPackage.getId()).stream()
-            .anyMatch(item -> item.getAssignmentRole() == PackageAssignmentRole.ACCOUNTABLE);
+        boolean hasOwner = commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
+            .anyMatch(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE);
         if (!hasOwner) {
             throw new IllegalStateException("Assign exactly one accountable package owner.");
         }
-        if (commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()).isEmpty()) {
+        var deliverables = commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
+        if (deliverables.isEmpty()) {
             throw new IllegalStateException("Define at least one accepted-output deliverable.");
         }
+        if (deliverables.stream().anyMatch(item -> item.getOwnerPackageMemberId() == null)) {
+            throw new IllegalStateException(
+                "Assign a preparation owner to every package deliverable.");
+        }
+        var engagements = commercialPort.findActiveEngagementsByPackageId(
+            deliveryPackage.getId());
         if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
                 || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
-            && commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()).isEmpty()) {
+            && engagements.isEmpty()) {
             throw new IllegalStateException(
                 "External and hybrid packages require a service engagement.");
+        }
+        if (engagements.stream()
+            .anyMatch(item -> item.getCoordinatorPackageMemberId() == null)) {
+            throw new IllegalStateException(
+                "Assign an internal coordinator to every provider service.");
         }
     }
 
@@ -627,14 +1001,32 @@ public class DeliveryPackageCommandService {
         }
     }
 
-    /** Ensures package acceptance reflects outputs, not task completion. */
-    private void ensureDeliverablesAccepted(UUID packageId) {
-        boolean incomplete = commercialPort.findDeliverablesByPackageId(packageId).stream()
+    /** Ensures sign-off has no unfinished output, decision, or package blocker. */
+    private void ensurePackageCanBeAccepted(DeliveryPackage deliveryPackage) {
+        boolean incomplete = commercialPort
+            .findDeliverablesByPackageId(deliveryPackage.getId()).stream()
             .anyMatch(item -> item.getStatus() != PackageDeliverableStatus.ACCEPTED
                 && item.getStatus() != PackageDeliverableStatus.WAIVED);
         if (incomplete) {
             throw new IllegalStateException(
                 "Accept or waive every required deliverable before accepting the package.");
+        }
+        boolean openDecision = commercialPort
+            .findDecisionsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN);
+        if (openDecision) {
+            throw new IllegalStateException(
+                "Record or waive every open package decision before accepting the package.");
+        }
+        boolean activeBlocker = commercialPort
+            .findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId()).stream()
+            .anyMatch(item -> item.getStatus() == PackageDependencyStatus.ACTIVE
+                && item.isBlocking()
+                && (item.getPredecessorPackageId().equals(deliveryPackage.getId())
+                    || item.getSuccessorPackageId().equals(deliveryPackage.getId())));
+        if (activeBlocker) {
+            throw new IllegalStateException(
+                "Satisfy or waive active package dependencies before accepting the package.");
         }
     }
 
@@ -714,8 +1106,12 @@ public class DeliveryPackageCommandService {
         List<InitialTask> tasks
     ) {}
 
-    /** Assigns one event-team member to a package responsibility. */
-    public record AssignPackageCommand(UUID teamMemberId, PackageAssignmentRole role) {}
+    /** Adds one event-team member to a defined package responsibility. */
+    public record AddPackageTeamMemberCommand(
+        UUID teamMemberId,
+        PackageTeamRole role,
+        String responsibility
+    ) {}
 
     /** Requests a valid package business-lifecycle transition. */
     public record TransitionPackageCommand(DeliveryPackageStatus status) {}
@@ -735,6 +1131,15 @@ public class DeliveryPackageCommandService {
         Integer lagDays,
         Boolean blocking,
         Priority criticality,
-        String reason
+        String reason,
+        UUID ownerPackageMemberId
+    ) {}
+
+    /** Opens one package decision with a named coordinator and deadline. */
+    public record CreateDecisionCommand(
+        String title,
+        String context,
+        UUID ownerPackageMemberId,
+        LocalDate dueDate
     ) {}
 }

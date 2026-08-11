@@ -45,6 +45,10 @@ public class PackageDependency extends BaseEntity {
     @Column(name = "successor_package_id", nullable = false)
     private UUID successorPackageId;
 
+    /** Active predecessor-package member coordinating the enabling condition. */
+    @Column(name = "owner_package_member_id")
+    private UUID ownerPackageMemberId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "dependency_type", nullable = false, length = 2)
     private DependencyType dependencyType = DependencyType.FS;
