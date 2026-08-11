@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * The serialized shape of a budget at a point in time: the payload of a
