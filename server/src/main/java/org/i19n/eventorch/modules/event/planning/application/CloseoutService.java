@@ -7,8 +7,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 /**
  * Closeout read model: loads the event's aggregates and the canonical
  * financial snapshot, then delegates completion evaluation to the

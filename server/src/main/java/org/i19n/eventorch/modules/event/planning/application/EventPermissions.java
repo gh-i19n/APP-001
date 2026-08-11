@@ -9,7 +9,6 @@ import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPor
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventAuthorizationAction;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;

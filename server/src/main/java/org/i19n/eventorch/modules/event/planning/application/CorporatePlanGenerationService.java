@@ -31,7 +31,6 @@ import org.i19n.eventorch.modules.event.planning.application.planning.SystemRule
 import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanGenerationStore;
 import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
-import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.shared.TenantContext;
 
