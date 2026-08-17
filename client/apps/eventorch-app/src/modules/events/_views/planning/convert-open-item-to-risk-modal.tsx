@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button/index';
 import { Checkbox } from '@eventorch/ui/components/checkbox';
 import {
   Dialog,
@@ -227,24 +227,24 @@ export function ConvertOpenItemToRiskModal({
           </Alert>
 
           <div className="flex justify-end gap-2">
-            <Button
+            <MainButton
               type="button"
               variant="primaryOutline"
               size="sm"
-              disabled={saving}
+              isDisabled={saving}
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant="primary"
               size="sm"
-              disabled={!canSubmit || saving}
+              isDisabled={!canSubmit || saving}
               onClick={submit}
             >
               {saving ? 'Converting...' : 'Convert'}
-            </Button>
+            </MainButton>
           </div>
         </div>
       </DialogContent>

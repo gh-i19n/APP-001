@@ -3,7 +3,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { feedback } from "@/lib/tools/feedback";
 import {
@@ -41,8 +41,8 @@ function LiveTaskRow({
         </span>
       </span>
       {adHoc ? (
-        <Button
-          disabled={updateTask.isPending}
+        <MainButton
+          isDisabled={updateTask.isPending}
           onClick={() =>
             updateTask.mutate(
               {
@@ -63,7 +63,7 @@ function LiveTaskRow({
         >
           <Icon className="mr-1" name="Check" size={12} />
           Done
-        </Button>
+        </MainButton>
       ) : null}
     </li>
   );

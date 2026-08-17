@@ -4,7 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { Switch } from "@eventorch/ui/components/switch";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useNotificationPreferences,
@@ -205,13 +205,13 @@ export function NotificationPreferencesForm() {
         ) : (
           <span />
         )}
-        <Button
+        <MainButton
           onClick={handleSave}
-          disabled={!dirty || update.isPending}
+          isDisabled={!dirty || update.isPending}
           size="sm"
         >
           {update.isPending ? "Saving…" : "Save preferences"}
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

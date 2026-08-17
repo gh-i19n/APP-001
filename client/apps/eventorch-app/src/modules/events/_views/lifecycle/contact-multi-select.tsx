@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Checkbox } from "@eventorch/ui/components/checkbox";
 import {
   Command,
@@ -52,7 +52,7 @@ export function ContactMultiSelect({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
+<MainButton
           className="h-8 justify-between text-xs font-normal"
           size="sm"
           type="button"
@@ -62,7 +62,7 @@ export function ContactMultiSelect({
             ? "Select recipients"
             : selected.map((item) => item.name).join(", ")}
           <Icon className="ml-1.5 shrink-0 text-foreground-muted" name="ChevronsUpDown" size={13} />
-        </Button>
+        </MainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">
         <Command>

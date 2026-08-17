@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { DesignShell } from "../dashboards/shared/design-shell";
@@ -96,15 +96,15 @@ export function DocumentViewerView() {
                   }).format(new Date(doc.uploadedAt))}
                 </p>
               </div>
-              <Button
-                disabled={!objectUrl}
+              <MainButton
+                isDisabled={!objectUrl}
                 onClick={handleDownload}
                 size="sm"
                 variant="outline"
               >
                 <Icon name="Download" size={13} />
                 Download original
-              </Button>
+              </MainButton>
             </div>
 
             <div className="mt-6 overflow-hidden rounded-xl border border-border bg-surface">

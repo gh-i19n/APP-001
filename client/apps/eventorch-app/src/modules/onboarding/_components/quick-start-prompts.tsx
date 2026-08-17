@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 
 interface QuickStartType {
   readonly label: string;
@@ -32,7 +32,7 @@ export function QuickStartPrompts({ onSelect }: QuickStartPromptsProps) {
       </p>
       <div className="flex flex-wrap gap-2">
         {QUICK_START_TYPES.map((type) => (
-          <Button
+          <MainButton
             className="h-auto whitespace-normal py-2 text-left"
             key={type.label}
             onClick={() => onSelect(type.seed)}
@@ -41,7 +41,7 @@ export function QuickStartPrompts({ onSelect }: QuickStartPromptsProps) {
             variant="outline"
           >
             {type.label}
-          </Button>
+          </MainButton>
         ))}
       </div>
     </div>

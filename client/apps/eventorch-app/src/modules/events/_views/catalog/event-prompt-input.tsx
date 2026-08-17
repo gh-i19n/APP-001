@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
@@ -161,19 +161,22 @@ export function EventPromptInput({
       />
       <div className="flex items-center justify-between border-t border-border px-4 py-2">
         <div className="flex items-center gap-2">
-          <Button
+          <MainButton
+            ariaLabel="Upload a brief file"
             className="size-7 p-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
-            disabled={isGenerating || isReadingFile}
+            isDisabled={isGenerating || isReadingFile}
+            isIconOnly
+            icon={
+              <Icon
+                name={isReadingFile ? "LucideSparkles" : "Upload"}
+                size={15}
+              />
+            }
             onClick={() => document.getElementById("brief-file-input")?.click()}
             size="icon"
             type="button"
             variant="ghost"
-          >
-            <Icon
-              name={isReadingFile ? "LucideSparkles" : "Upload"}
-              size={15}
-            />
-          </Button>
+          />
           <input
             accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
             className="hidden"
@@ -185,8 +188,8 @@ export function EventPromptInput({
             <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
               <Icon name="FileText" size={12} />
               {uploadedFile.name}
-              <Button
-                aria-label="Remove uploaded brief"
+              <MainButton
+                ariaLabel="Remove uploaded brief"
                 className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
                 onClick={() => setUploadedFile(null)}
                 size="icon"
@@ -194,7 +197,7 @@ export function EventPromptInput({
                 variant="ghost"
               >
                 &times;
-              </Button>
+              </MainButton>
             </span>
           ) : null}
           <span className="text-xs text-foreground-muted">
@@ -205,16 +208,17 @@ export function EventPromptInput({
                 : "Shift+Enter for new line"}
           </span>
         </div>
-        <Button
+        <MainButton
+          ariaLabel="Generate event plan"
           className="size-7 p-0"
-          disabled={!combinedBrief.trim() || isGenerating || isReadingFile}
+          isDisabled={!combinedBrief.trim() || isGenerating || isReadingFile}
+          isIconOnly
+          icon={<Icon name="ChevronRight" size={15} />}
           onClick={handleGenerate}
           size="icon"
           type="button"
           variant="primary"
-        >
-          <Icon name="ChevronRight" size={15} />
-        </Button>
+        />
       </div>
       {error ? (
         <p className="border-t border-border px-4 pb-3 pt-2 text-sm text-danger bg-danger-subtle/30">

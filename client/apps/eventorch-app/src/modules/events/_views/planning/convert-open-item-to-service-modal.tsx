@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button/index';
 import {
   Dialog,
   DialogContent,
@@ -136,24 +136,24 @@ export function ConvertOpenItemToServiceModal({
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <Button
+            <MainButton
               type="button"
               variant={mode === 'EXISTING_SERVICE' ? 'primary' : 'primaryOutline'}
               size="sm"
-              disabled={services.length === 0 || saving}
+              isDisabled={services.length === 0 || saving}
               onClick={() => setMode('EXISTING_SERVICE')}
             >
               Existing service
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant={mode === 'NEW_SERVICE' ? 'primary' : 'primaryOutline'}
               size="sm"
-              disabled={saving}
+              isDisabled={saving}
               onClick={() => setMode('NEW_SERVICE')}
             >
               New service
-            </Button>
+            </MainButton>
           </div>
 
           {mode === 'EXISTING_SERVICE' ? (
@@ -270,24 +270,24 @@ export function ConvertOpenItemToServiceModal({
           </Alert>
 
           <div className="flex justify-end gap-2">
-            <Button
+            <MainButton
               type="button"
               variant="primaryOutline"
               size="sm"
-              disabled={saving}
+              isDisabled={saving}
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant="primary"
               size="sm"
-              disabled={!canSubmit || saving}
+              isDisabled={!canSubmit || saving}
               onClick={submit}
             >
               {saving ? 'Converting...' : 'Convert'}
-            </Button>
+            </MainButton>
           </div>
         </div>
       </DialogContent>

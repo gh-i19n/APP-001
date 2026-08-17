@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -353,15 +353,17 @@ export function EditEventForm({
         className="max-w-2xl!"
         footer={
           <div className="flex justify-end gap-3">
-            <Button
+            <MainButton
               onClick={() => onOpenChange(false)}
+              size="default"
               type="button"
               variant="outline"
             >
               Cancel
-            </Button>
-            <Button
-              disabled={isSaving || isPreviewing}
+            </MainButton>
+            <MainButton
+              isDisabled={isSaving || isPreviewing}
+              size="default"
               type="submit"
               variant="primary"
               form="edit-event-form"
@@ -371,7 +373,7 @@ export function EditEventForm({
                 : isSaving
                   ? "Saving…"
                   : "Save changes"}
-            </Button>
+            </MainButton>
           </div>
         }
         onOpenChange={handleFormClose}
