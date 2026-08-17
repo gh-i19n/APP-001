@@ -4,8 +4,8 @@ package org.i19n.eventorch.modules.event.planning.domain.enums;
 public enum CommercialLedgerStatus {
     DRAFT,
     PENDING_APPROVAL,
+    REJECTED,
     APPROVED,
     POSTED,
     REVERSED
 }
-

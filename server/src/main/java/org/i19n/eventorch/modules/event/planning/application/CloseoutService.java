@@ -19,7 +19,6 @@ public class CloseoutService {
     private final EventService eventService;
     private final TaskPort taskPort;
     private final ApprovalService approvalService;
-    private final FinancialControlService financialControlService;
     private final CloseoutChecklistEvaluator checklistEvaluator;
     private final CoordinationCommercialQueryService coordinationQueryService;
 
@@ -29,10 +28,15 @@ public class CloseoutService {
         var tasks = taskPort
             .findByOrganizationIdAndEventIdOrderByDueDateAscCreatedAtDesc(
                 event.getOrganizationId(), event.getId());
-        FinancialControlService.FinancialSnapshot financials =
-            financialControlService.getSnapshot(idOrSlug);
         CoordinationCommercialQueryService.Workspace coordination =
             coordinationQueryService.getWorkspace(idOrSlug);
+        var position = coordination.commercialPosition();
+        long pendingInvoices = coordination.ledgerEntries().stream()
+            .filter(entry -> entry.getEntryType()
+                == org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType.INVOICE)
+            .filter(entry -> entry.getStatus()
+                == org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus.PENDING_APPROVAL)
+            .count();
         return checklistEvaluator.evaluate(
             event,
             coordination.packages().stream()
@@ -40,9 +44,12 @@ public class CloseoutService {
                 .toList(),
             tasks,
             approvalService.listByEvent(event.getId()),
-            financials.outstandingTotal(),
-            financials.variance(),
-            financials.currency()
+            position == null ? java.math.BigDecimal.ZERO : position.outstanding(),
+            pendingInvoices,
+            position == null ? java.math.BigDecimal.ZERO : position.variance(),
+            coordination.commercialBudget() == null
+                ? null
+                : coordination.commercialBudget().getCurrency()
         );
     }
 }

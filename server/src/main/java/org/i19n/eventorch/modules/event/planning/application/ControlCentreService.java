@@ -25,7 +25,6 @@ public class ControlCentreService {
     private final EventService eventService;
     private final TaskPort taskPort;
     private final ApprovalService approvalService;
-    private final FinancialControlService financialControlService;
     private final ControlExceptionEvaluator exceptionEvaluator;
     private final CoordinationCommercialQueryService coordinationQueryService;
 
@@ -42,16 +41,17 @@ public class ControlCentreService {
             event.getId(),
             EventCollaborationService.AD_HOC
         );
-        FinancialControlService.FinancialSnapshot financialSnapshot =
-            financialControlService.getSnapshot(idOrSlug);
         CoordinationCommercialQueryService.Workspace coordination =
             coordinationQueryService.getWorkspace(idOrSlug);
+        var position = coordination.commercialPosition();
         ControlExceptionEvaluator.FinancialTotals totals =
             new ControlExceptionEvaluator.FinancialTotals(
-                financialSnapshot.allocatedTotal(),
-                financialSnapshot.committedTotal(),
-                financialSnapshot.variance(),
-                financialSnapshot.currency()
+                position == null ? java.math.BigDecimal.ZERO : position.allocated(),
+                position == null ? java.math.BigDecimal.ZERO : position.committed(),
+                position == null ? java.math.BigDecimal.ZERO : position.variance(),
+                coordination.commercialBudget() == null
+                    ? null
+                    : coordination.commercialBudget().getCurrency()
             );
 
         ControlExceptionEvaluator.ControlExceptionReport report = exceptionEvaluator.evaluate(

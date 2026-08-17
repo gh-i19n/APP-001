@@ -859,7 +859,7 @@ export function DeliveryPackageWorkspaceDialog({
                 {!canManageCommercials ? (
                   <p
                     className={cn(
-                      'mt-3 rounded-md border border-border-strong bg-surface-subtle/40 px-3 py-2 text-xs',
+                      'mt-3 rounded-md border border-border bg-surface-subtle/40 px-3 py-2 text-xs',
                     )}
                   >
                     You can review this package budget. Allocation and cost

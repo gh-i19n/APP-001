@@ -19,7 +19,7 @@ export function AuthorizationAuditPanel({ eventId }: AuthorizationAuditPanelProp
   if (!canReview) return null
 
   return (
-    <Card className='mt-6 border border-border-strong bg-surface'>
+    <Card className='mt-6 border border-border bg-surface'>
       <CardHeader className='border-b border-border'>
         <CardTitle className='text-lg text-foreground'>Authorization activity</CardTitle>
         <p className='text-sm text-foreground-muted'>Recent access decisions for this event.</p>

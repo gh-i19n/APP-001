@@ -76,7 +76,7 @@ function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle'
+        className='flex items-start gap-3 py-3 transition-colors hover:bg-surface-subtle'
         href={row.href}
       >
         <span
@@ -167,7 +167,7 @@ export function OpenItemsWidget() {
       <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
         Your open work
       </h3>
-      <ul className='m-0 grid max-h-96 list-none gap-2.5 overflow-y-auto p-0'>
+      <ul className='m-0 max-h-96 list-none divide-y divide-border overflow-y-auto p-0'>
         {sortForDisplay(rows).map((row) => (
           <OpenItemRowView key={row.key} row={row} />
         ))}

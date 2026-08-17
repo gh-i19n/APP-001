@@ -63,9 +63,6 @@ public class CoordinationCommercialQueryService {
         List<CommercialLedgerEntry> ledgerEntries = budget == null
             ? List.of()
             : commercialPort.findLedgerEntriesByBudgetId(budget.getId());
-        CommercialPositionCalculator.CommercialPosition position = budget == null
-            ? null
-            : positionCalculator.calculate(budget, allocations, ledgerEntries);
         List<Task> packageTasks = collaborationService
             .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION")
             .stream()
@@ -77,8 +74,16 @@ public class CoordinationCommercialQueryService {
         List<PackageView> packages = plan == null
             ? List.of()
             : commercialPort.findPackagesByPlanId(plan.getId()).stream()
-                .map(item -> packageView(item, packageTasks, dependencies))
+                .map(item -> packageView(item, packageTasks, dependencies, ledgerEntries))
                 .toList();
+        CommercialPositionCalculator.CommercialPosition position = budget == null
+            ? null
+            : positionCalculator.calculate(
+                budget,
+                allocations,
+                ledgerEntries,
+                packages.stream().flatMap(item -> item.serviceEngagements().stream()).toList()
+            );
         return new Workspace(
             event.getId(),
             event.getStartDate(),
@@ -96,7 +101,8 @@ public class CoordinationCommercialQueryService {
     private PackageView packageView(
         DeliveryPackage deliveryPackage,
         List<Task> packageTasks,
-        List<PackageDependency> dependencies
+        List<PackageDependency> dependencies,
+        List<CommercialLedgerEntry> ledgerEntries
     ) {
         boolean archived = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED;
         List<Task> tasks = packageTasks.stream()
@@ -107,6 +113,9 @@ public class CoordinationCommercialQueryService {
         }
         List<ServiceEngagement> engagements =
             archived ? List.of() : commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId());
+        List<PackageAllocation> packageAllocations = archived
+            ? List.of()
+            : commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId());
         List<PackageDeliverable> deliverables =
             archived ? List.of() : commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
         List<PackageDecision> decisions =
@@ -123,12 +132,18 @@ public class CoordinationCommercialQueryService {
         return new PackageView(
             deliveryPackage,
             archived ? List.of() : commercialPort.findActivePackageTeam(deliveryPackage.getId()),
-            archived ? List.of() : commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
+            packageAllocations,
             engagements,
             deliverables,
             tasks,
             decisions,
             relatedDependencies,
+            positionCalculator.calculatePackage(
+                deliveryPackage.getId(),
+                packageAllocations,
+                ledgerEntries,
+                engagements
+            ),
             deletable,
             readyToAccept(
                 deliveryPackage, engagements, deliverables, decisions, relatedDependencies)
@@ -185,6 +200,7 @@ public class CoordinationCommercialQueryService {
         List<Task> tasks,
         List<PackageDecision> decisions,
         List<PackageDependency> dependencies,
+        CommercialPositionCalculator.PackageCommercialPosition commercialPosition,
         boolean deletable,
         boolean readyToAccept
     ) {}

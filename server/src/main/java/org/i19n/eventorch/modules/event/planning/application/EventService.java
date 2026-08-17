@@ -67,7 +67,6 @@ public class EventService {
     private final EventFieldAutoResolveService fieldAutoResolveService;
     private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
-    private final BudgetService budgetService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final MembershipService membershipService;
@@ -313,14 +312,6 @@ public class EventService {
         }
 
         Event saved = eventRepository.save(event);
-        // Budget stays a single source of truth. For manual (no-UOB) events the
-        // form still seeds/updates the canonical EventBudget. When a UOB owns
-        // the event, budget flows UOB -> EventBudget on confirm and the form
-        // never touches it here.
-        if (updatedFields.contains("planningBudget")
-            || updatedFields.contains("planningCurrency")) {
-            budgetService.syncFromEventPlanningFields(eventId);
-        }
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
         return saved;
     }

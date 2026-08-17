@@ -24,7 +24,7 @@ import java.util.Locale;
  * approval) so it can never be silently dropped or shrunk below the floor.
  *
  * <p>Also the single place that recognises a "Contingency" line by label, so
- * {@link org.i19n.eventorch.modules.event.planning.application.BudgetEstimateBridgeService}
+ * the package commercial workflow
  * and this class can never drift on what counts as the reserve line versus an
  * ordinary spendable cost line.
  */

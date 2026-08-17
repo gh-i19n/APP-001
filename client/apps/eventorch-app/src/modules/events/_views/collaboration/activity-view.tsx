@@ -31,7 +31,7 @@ export function ActivityView() {
           </p>
         </div>
 
-        <div className="max-w-3xl rounded-xl border border-border-strong bg-surface">
+        <div className="max-w-3xl rounded-xl border border-border bg-surface">
           {activity.isLoading ? (
             <p className="p-6 text-sm text-foreground-muted">Loading event activity...</p>
           ) : activity.isError ? (

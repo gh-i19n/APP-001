@@ -111,9 +111,6 @@ public class ServiceRequirement extends BaseEntity {
     @Column(name = "risk_ids_json", columnDefinition = "TEXT")
     private String riskIdsJson;
 
-    @Column(name = "budget_line_ids_json", columnDefinition = "TEXT")
-    private String budgetLineIdsJson;
-
     @Column(name = "programme_item_ids_json", columnDefinition = "TEXT")
     private String programmeItemIdsJson;
 
@@ -148,10 +145,6 @@ public class ServiceRequirement extends BaseEntity {
     @Column(name = "assigned_team_member_id")
     private UUID assignedTeamMemberId;
 
-    /** FK reference to the Budget tool's BudgetLine that funds this service. */
-    @Column(name = "budget_line_id")
-    private UUID budgetLineId;
-
     /**
      * How much of the funding line this service is costed at — its work-package
      * budget in control-account terms.
@@ -161,9 +154,6 @@ public class ServiceRequirement extends BaseEntity {
      * planning package: money committed to the lane but not yet decomposed, which
      * is a normal mid-planning state rather than an error.
      */
-    @Column(name = "allocated_amount", precision = 20, scale = 2)
-    private BigDecimal allocatedAmount;
-
     /** FK reference to the accepted Proposal for this service. Set by ProposalService.acceptProposal(). */
     @Column(name = "accepted_proposal_id")
     private UUID acceptedProposalId;

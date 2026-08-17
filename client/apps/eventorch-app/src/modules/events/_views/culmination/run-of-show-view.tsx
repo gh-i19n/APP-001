@@ -45,7 +45,7 @@ export function RunOfShowView() {
               <ol className="space-y-3">
                 {scheduledItems.map((item, index) => (
                   <li key={item.id}>
-                    <Card className="border border-border-strong bg-surface py-4">
+                    <Card className="border border-border bg-surface py-4">
                       <CardContent className="flex flex-col items-stretch gap-3 px-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-subtle font-mono text-xs font-semibold text-primary">
                           {index + 1}

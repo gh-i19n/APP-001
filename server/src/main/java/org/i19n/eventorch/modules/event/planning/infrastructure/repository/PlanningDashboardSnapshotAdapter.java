@@ -7,7 +7,6 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
-import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
@@ -31,8 +30,6 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
     private final CoordinationCommercialPort coordinationCommercialPort;
     private final TaskRepository taskRepository;
     private final ApprovalRepository approvalRepository;
-    private final EventBudgetRepository eventBudgetRepository;
-    private final BudgetLineRepository budgetLineRepository;
     private final EventTeamMemberRepository teamMemberRepository;
     private final EventClientContactRepository clientContactRepository;
     private final PlanObjectiveRepository objectiveRepository;
@@ -68,13 +65,6 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
                 .stream()
                 .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
                 .toList();
-        List<BudgetLine> budgetLines = eventId == null
-            ? List.of()
-            : eventBudgetRepository.findByEventId(eventId)
-                .map(budget -> budgetLineRepository
-                    .findByEventBudgetIdOrderBySortOrderAscCreatedAtAsc(budget.getId()))
-                .orElseGet(List::of);
-
         return new SnapshotData(
             plan,
             event,
@@ -98,8 +88,7 @@ public class PlanningDashboardSnapshotAdapter implements PlanningDashboardSnapsh
             packageTasks,
             eventId != null
                 ? approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId)
-                : List.of(),
-            budgetLines
+                : List.of()
         );
     }
 

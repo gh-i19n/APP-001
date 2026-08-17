@@ -160,7 +160,7 @@ export function BudgetView() {
             ["Paid", data?.position?.paid],
             ["Outstanding", data?.position?.outstanding],
           ].map(([label, amount]) => (
-            <Card className="border border-border-strong bg-surface py-4" key={label}>
+            <Card className="border border-border bg-surface py-4" key={label}>
               <CardHeader className="px-4">
                 <CardTitle className="text-xs font-medium text-foreground-muted">
                   {label}
@@ -175,7 +175,7 @@ export function BudgetView() {
           ))}
         </div>
 
-        <Card className="mt-6 border border-border-strong bg-surface">
+        <Card className="mt-6 border border-border bg-surface">
           <CardHeader>
             <CardTitle className="text-base text-foreground">
               Planned budget by package
@@ -221,7 +221,7 @@ export function BudgetView() {
         </Card>
 
         {cancelledPackages.length ? (
-          <Card className="mt-6 border border-border-strong bg-surface">
+          <Card className="mt-6 border border-border bg-surface">
             <CardHeader>
               <CardTitle className="text-base text-foreground">
                 Cancelled package records
@@ -272,7 +272,7 @@ export function BudgetView() {
           </Card>
         ) : null}
 
-        <Card className="mt-6 border border-border-strong bg-surface">
+        <Card className="mt-6 border border-border bg-surface">
           <CardHeader>
             <CardTitle className="text-base text-foreground">
               Estimates and payments

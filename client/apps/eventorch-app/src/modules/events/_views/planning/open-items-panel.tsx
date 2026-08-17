@@ -153,7 +153,7 @@ export function ResolutionEngine({
          */
         <EmptyState
           className={cn(
-            "border border-border-strong bg-surface",
+            "border border-border bg-surface",
             appearance === "workspace" && "shadow-xs",
           )}
           icon={<Icon name="ClipboardList" size={20} />}

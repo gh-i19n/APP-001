@@ -8,6 +8,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormField } from "@eventorch/ui/lib/inputs";
+import { FormSection } from "@eventorch/ui/components/form-section";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
@@ -27,7 +28,8 @@ import {
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
-  getSortedFields,
+  CreateEventFormGroups,
+  getGroupedFields,
   resolveFieldType,
   resolveFieldOptions,
 } from "../../form-schemas";
@@ -343,7 +345,7 @@ export function EditEventForm({
   );
 
   const rootError = form.formState.errors.root?.message;
-  const sortedFields = getSortedFields(CreateEventFormSchema);
+  const groupedFields = getGroupedFields(CreateEventFormSchema, CreateEventFormGroups);
   const isPreviewing = previewMutation.isPending;
   const isSaving = mutation.isPending;
 
@@ -406,29 +408,40 @@ export function EditEventForm({
 
         <FormProvider {...form}>
           <form
-            className="grid grid-cols-2 gap-4"
+            className="space-y-6"
             id="edit-event-form"
             onSubmit={submitForm}
           >
-            {sortedFields.map(([name, fieldSchema]) => (
-              <FormField
-                key={name}
-                name={name}
-                label={fieldSchema["x-label"]}
-                type={resolveFieldType(fieldSchema["x-source"], name)}
-                placeholder={fieldSchema["x-description"]}
-                required={false}
-                readOnly={
-                  ALWAYS_READ_ONLY_FIELDS.has(name) ||
-                  (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
-                }
-                options={
-                  name === "leadPlannerId"
-                    ? memberOptions
-                    : resolveFieldOptions(fieldSchema["x-source"])
-                }
-                className={cn(name === "description" && "col-span-2")}
-              />
+            {groupedFields.map(({ group, fields }, groupIndex) => (
+              <FormSection
+                key={group.key}
+                title={group.label}
+                headingLevel={3}
+                divider={groupIndex > 0}
+              >
+                <div className="grid grid-cols-2 gap-4">
+                  {fields.map(([name, fieldSchema]) => (
+                    <FormField
+                      key={name}
+                      name={name}
+                      label={fieldSchema["x-label"]}
+                      type={resolveFieldType(fieldSchema["x-source"], name)}
+                      placeholder={fieldSchema["x-description"]}
+                      required={false}
+                      readOnly={
+                        ALWAYS_READ_ONLY_FIELDS.has(name) ||
+                        (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
+                      }
+                      options={
+                        name === "leadPlannerId"
+                          ? memberOptions
+                          : resolveFieldOptions(fieldSchema["x-source"])
+                      }
+                      className={cn(name === "description" && "col-span-2")}
+                    />
+                  ))}
+                </div>
+              </FormSection>
             ))}
           </form>
         </FormProvider>

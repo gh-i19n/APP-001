@@ -27,7 +27,7 @@ public class EventImpactService {
     private final PlanningIssueRepository planningIssueRepository;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final PlanImpactAnalyzer planImpactAnalyzer;
-    private final FinancialControlService financialControlService;
+    private final CoordinationCommercialQueryService coordinationQueryService;
 
     private static final java.util.Set<ServiceRequirementLifecycle> SOURCING_OR_LATER =
         java.util.EnumSet.complementOf(java.util.EnumSet.of(
@@ -71,7 +71,12 @@ public class EventImpactService {
             .filter(java.util.Objects::nonNull)
             .distinct()
             .count();
-        BigDecimal committedTotal = financialControlService.getSnapshot(eventId.toString()).committedTotal();
+        var position = coordinationQueryService
+            .getWorkspace(eventId.toString())
+            .commercialPosition();
+        BigDecimal committedTotal = position == null
+            ? BigDecimal.ZERO
+            : position.committed();
         return new ConceptReopenImpact(sourcingOrLater, committedOrBeyond, committedTotal, capabilitiesInProgress);
     }
 

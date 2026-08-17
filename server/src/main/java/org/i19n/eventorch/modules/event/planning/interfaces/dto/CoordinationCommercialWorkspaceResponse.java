@@ -149,6 +149,7 @@ public record CoordinationCommercialWorkspaceResponse(
         List<PackageTaskDto> tasks,
         List<PackageDecisionDto> decisions,
         List<PackageDependencyDto> dependencies,
+        PackageCommercialPositionDto commercialPosition,
         PackageAttentionDto attention,
         boolean deletable,
         boolean readyToAccept
@@ -196,6 +197,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 view.tasks().stream().map(PackageTaskDto::from).toList(),
                 view.decisions().stream().map(PackageDecisionDto::from).toList(),
                 view.dependencies().stream().map(PackageDependencyDto::from).toList(),
+                PackageCommercialPositionDto.from(view.commercialPosition()),
                 attention,
                 view.deletable(),
                 view.readyToAccept()
@@ -418,6 +420,70 @@ public record CoordinationCommercialWorkspaceResponse(
         }
     }
 
+    /** Planner-facing package money position derived from funding and evidence. */
+    public record PackageCommercialPositionDto(
+        java.math.BigDecimal funding,
+        java.math.BigDecimal estimated,
+        java.math.BigDecimal quoted,
+        java.math.BigDecimal forecast,
+        java.math.BigDecimal committed,
+        java.math.BigDecimal invoiced,
+        java.math.BigDecimal paid,
+        java.math.BigDecimal outstanding,
+        java.math.BigDecimal remainingForecast,
+        List<ServiceCostPositionDto> services
+    ) {
+        /** Maps the canonical calculator result without repeating its formulas. */
+        static PackageCommercialPositionDto from(
+            CommercialPositionCalculator.PackageCommercialPosition position
+        ) {
+            return new PackageCommercialPositionDto(
+                position.funding(),
+                position.estimated(),
+                position.quoted(),
+                position.forecast(),
+                position.committed(),
+                position.invoiced(),
+                position.paid(),
+                position.outstanding(),
+                position.remainingForecast(),
+                position.services().stream().map(ServiceCostPositionDto::from).toList()
+            );
+        }
+    }
+
+    /** One provider service's contribution to the package forecast. */
+    public record ServiceCostPositionDto(
+        UUID serviceEngagementId,
+        String serviceName,
+        java.math.BigDecimal estimated,
+        java.math.BigDecimal quoted,
+        java.math.BigDecimal forecast,
+        java.math.BigDecimal committed,
+        java.math.BigDecimal invoiced,
+        java.math.BigDecimal paid,
+        java.math.BigDecimal outstanding,
+        String forecastBasis
+    ) {
+        /** Maps one canonical service-cost row. */
+        static ServiceCostPositionDto from(
+            CommercialPositionCalculator.ServiceCostPosition position
+        ) {
+            return new ServiceCostPositionDto(
+                position.serviceEngagementId(),
+                position.serviceName(),
+                position.estimated(),
+                position.quoted(),
+                position.forecast(),
+                position.committed(),
+                position.invoiced(),
+                position.paid(),
+                position.outstanding(),
+                position.forecastBasis()
+            );
+        }
+    }
+
     /** External provider relationship projection. */
     public record ServiceEngagementDto(
         UUID id,
@@ -460,6 +526,8 @@ public record CoordinationCommercialWorkspaceResponse(
         java.time.Instant acceptedAt,
         String timingProfile,
         java.time.Instant submittedAt,
+        String submissionEvidenceUrl,
+        String submissionNote,
         boolean deemedAcceptanceEnabled,
         int deemedAcceptanceDays,
         String acceptanceMethod,
@@ -488,6 +556,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getAcceptedAt(),
                 item.getTimingProfile().name(),
                 item.getSubmittedAt(),
+                item.getSubmissionEvidenceUrl(),
+                item.getSubmissionNote(),
                 item.isDeemedAcceptanceEnabled(),
                 item.getDeemedAcceptanceDays(),
                 item.getAcceptanceMethod() == null ? null : item.getAcceptanceMethod().name(),

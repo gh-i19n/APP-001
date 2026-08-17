@@ -77,7 +77,7 @@ public class ToolRegistry {
         register(SOCIAL_TRACKER,       "Social Media Tracker",   "Track social content and posting schedule",
             EventCapability.MARKETING_AND_COMMS, allPlanningRoles(), null);
         register(BUDGET_BUILDER,       "Budget Builder",         "Build and manage the event budget",
-            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), "EventBudget");
+            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), "CommercialBudget");
         register(RFP_BUILDER,          "RFP & Sourcing",         "Issue RFPs and manage supplier proposals",
             EventCapability.RISK_AND_COMPLIANCE, allPlanningRoles(), "Proposal");
         register(RISK_REGISTER,        "Risk Register",          "Identify and track event risks",

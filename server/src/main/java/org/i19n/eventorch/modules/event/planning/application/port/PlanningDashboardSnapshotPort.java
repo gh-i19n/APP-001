@@ -2,7 +2,6 @@ package org.i19n.eventorch.modules.event.planning.application.port;
 
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
@@ -41,7 +40,6 @@ public interface PlanningDashboardSnapshotPort {
         List<DeliveryPackage> packages,
         List<PackageDeliverable> packageDeliverables,
         List<Task> packageTasks,
-        List<Approval> approvals,
-        List<BudgetLine> budgetLines
+        List<Approval> approvals
     ) {}
 }

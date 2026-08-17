@@ -13,6 +13,13 @@ interface FormFieldSchema {
   type: string;
   'x-label': string;
   'x-order': number;
+  /**
+   * Optional group key that labels which form section this field belongs to.
+   * Forms that want grouped sections (e.g. create event) read it to split a
+   * long flat list of fields into labelled sections; forms without groups
+   * ignore it and render flat.
+   */
+  'x-group'?: string;
   'x-source': FieldSource;
   'x-description'?: string;
   minLength?: number;

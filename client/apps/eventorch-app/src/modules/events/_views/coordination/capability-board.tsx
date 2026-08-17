@@ -147,7 +147,7 @@ export function CapabilityBoard({
                         <ul className='mt-2 list-none space-y-2 p-0'>
                           {capabilityServices.map((service) => (
                             <li
-                              className='rounded-md border border-border-strong bg-surface px-3 py-2'
+                              className='rounded-md border border-border bg-surface px-3 py-2'
                               key={service.id}
                             >
                               <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -192,14 +192,14 @@ export function CapabilityBoard({
                         <ul className='mt-2 list-none space-y-2 p-0'>
                           {capability.tasks.map((task) => (
                             <li
-                              className='rounded-md border border-border-strong bg-surface px-3 py-2'
+                              className='rounded-md border border-border bg-surface px-3 py-2'
                               key={task.id}
                             >
                               <div className='flex flex-wrap items-center gap-2'>
                                 <p className='m-0 text-sm font-medium text-foreground'>
                                   {task.title}
                                 </p>
-                                <span className='rounded-full border border-border-strong px-2 py-0.5 text-xs text-foreground-muted'>
+                                <span className='rounded-full border border-border px-2 py-0.5 text-xs text-foreground-muted'>
                                   {task.status.toLowerCase()}
                                 </span>
                                 <span className='text-xs text-foreground-muted'>

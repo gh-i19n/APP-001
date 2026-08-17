@@ -78,6 +78,14 @@ public class PackageDeliverable extends BaseEntity {
     @Column(name = "submitted_at")
     private Instant submittedAt;
 
+    /** Optional provider-supplied link to the evidence being reviewed. */
+    @Column(name = "submission_evidence_url", length = 2000)
+    private String submissionEvidenceUrl;
+
+    /** Optional provider note explaining what the submitted evidence contains. */
+    @Column(name = "submission_note", columnDefinition = "TEXT")
+    private String submissionNote;
+
     /**
      * When true (the default), a SUBMITTED deliverable left untouched
      * auto-accepts once its window elapses. Set false to require an explicit

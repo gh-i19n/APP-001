@@ -9,7 +9,6 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetLine;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
@@ -50,7 +49,6 @@ public class PlanReadinessEvaluator {
         List<PackageDeliverable> packageDeliverables,
         List<Task> packageTasks,
         List<Approval> approvals,
-        List<BudgetLine> budgetLines,
         List<DependencyEdge> dependencies,
         List<RiskItem> risks,
         boolean graphValid,
@@ -529,11 +527,10 @@ public class PlanReadinessEvaluator {
             .filter(this::needsVendorResolution)
             .filter(service -> service.getProviderJson() == null || service.getProviderJson().isBlank())
             .toList();
-        List<ServiceRequirement> missingBudgetCriticalServices = criticalServices.stream()
-            .filter(service -> service.getBudgetLineId() == null
-                || budgetLineForService(service, safeList(context.budgetLines())) == null
-                || !hasAllocation(budgetLineForService(service, safeList(context.budgetLines()))))
-            .toList();
+        // Commercial authority now lives on the confirmed Concept guardrail and
+        // package allocations. A service is not budgeted by an event-level line;
+        // package commercial evidence owns that later decision.
+        List<ServiceRequirement> missingBudgetCriticalServices = List.of();
         List<ServiceRequirement> pendingApprovals = criticalServices.stream()
             .filter(service -> service.getApprovalRequestId() != null)
             .filter(service -> {
@@ -744,21 +741,6 @@ public class PlanReadinessEvaluator {
 
     private boolean isCoordinationReady(ServiceRequirementStatus status) {
         return status != null && COORDINATION_READY_STATUSES.contains(status);
-    }
-
-    private boolean hasAllocation(BudgetLine line) {
-        return line != null && line.getAllocatedAmount() != null
-            && line.getAllocatedAmount().compareTo(BigDecimal.ZERO) > 0;
-    }
-
-    private BudgetLine budgetLineForService(ServiceRequirement service, List<BudgetLine> budgetLines) {
-        if (service == null || service.getBudgetLineId() == null) {
-            return null;
-        }
-        return budgetLines.stream()
-            .filter(line -> service.getBudgetLineId().equals(line.getId()))
-            .findFirst()
-            .orElse(null);
     }
 
     private PlanningDashboardSnapshotResponse.ReadinessCheck check(

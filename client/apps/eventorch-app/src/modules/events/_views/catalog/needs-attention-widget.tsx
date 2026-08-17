@@ -181,7 +181,7 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle'
+        className='flex items-start gap-3 py-3 transition-colors hover:bg-surface-subtle'
         href={primary.href}
       >
         <div className='min-w-0 flex-1'>
@@ -232,7 +232,7 @@ export function NeedsAttentionWidget({
       <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
         Needs attention
       </h3>
-      <ul className='m-0 grid list-none gap-2.5 p-0'>
+      <ul className='m-0 list-none divide-y divide-border p-0'>
         {events.map((event) => (
           <EventAttentionRow event={event} key={event.eventId} />
         ))}

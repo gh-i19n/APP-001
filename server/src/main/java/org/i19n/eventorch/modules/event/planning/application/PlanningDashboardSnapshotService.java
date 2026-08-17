@@ -130,7 +130,6 @@ public class PlanningDashboardSnapshotService {
                         data.packageDeliverables(),
                         data.packageTasks(),
                         data.approvals(),
-                        data.budgetLines(),
                         dependencies,
                         risks,
                         graphValidation.valid(),
@@ -377,7 +376,7 @@ public class PlanningDashboardSnapshotService {
                         service.getConstraintsJson(),
                         PlanningPlanGeneration.ServiceConstraintDef.class),
                 deserializeStringList(service.getRiskIdsJson()),
-                deserializeStringList(service.getBudgetLineIdsJson()),
+                List.of(),
                 deserializeStringList(service.getProgrammeItemIdsJson()),
                 deserializeStringList(service.getMissingFieldIdsJson()),
                 deserializeList(
@@ -393,7 +392,7 @@ public class PlanningDashboardSnapshotService {
                 catalogEntry != null ? catalogEntry.finishByOffsetDays() : null,
                 toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId())),
                 service.getVersion(),
-                service.getBudgetLineId());
+                null);
     }
 
     private PlanningDashboardSnapshotResponse.TeamMemberRef toTeamMemberRef(EventTeamMember m) {

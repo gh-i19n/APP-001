@@ -69,7 +69,7 @@ export function CompletionChecklistView() {
                         aria-hidden
                         className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", item.complete
                             ? "bg-success text-surface"
-                            : "border border-border-strong text-transparent")}
+                            : "border border-border text-transparent")}
                       >
                         <Icon name="Check" size={11} />
                       </span>

@@ -192,7 +192,7 @@ export function StageGateView({
             <div className="space-y-4">
               {groups.map((group) => (
                 <Card
-                  className="border border-border-strong bg-surface"
+                  className="border border-border bg-surface"
                   key={group.code}
                 >
                   <CardHeader>
@@ -245,7 +245,7 @@ export function StageGateView({
               ))}
             </div>
           ) : (
-            <Card className="border border-border-strong bg-surface">
+            <Card className="border border-border bg-surface">
               <CardContent className="flex items-start gap-3 pt-6">
                 <Icon className="mt-0.5 text-foreground-muted" name="Info" size={16} />
                 <p className="m-0 text-sm leading-relaxed text-foreground-muted">

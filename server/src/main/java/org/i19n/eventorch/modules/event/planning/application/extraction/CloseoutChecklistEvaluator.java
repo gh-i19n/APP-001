@@ -15,8 +15,8 @@ import java.util.List;
 /**
  * Canonical Completion Checklist for the Closeout stage: the single owner of
  * "what must be true before this event can be closed". Callers pass
- * pre-loaded aggregates; financial totals come from FinancialControlService's
- * snapshot (the variance owner) — this component never recomputes money.
+ * pre-loaded aggregates; financial totals come from the package-commercial
+ * calculator (the variance owner) — this component never recomputes money.
  */
 @Component
 public class CloseoutChecklistEvaluator {
@@ -41,6 +41,7 @@ public class CloseoutChecklistEvaluator {
         List<Task> tasks,
         List<Approval> approvals,
         BigDecimal outstandingTotal,
+        long pendingInvoiceCount,
         BigDecimal variance,
         String currency
     ) {
@@ -59,8 +60,8 @@ public class CloseoutChecklistEvaluator {
         long pendingApprovals = safe(approvals).stream()
             .filter(Approval::isPending)
             .count();
-        boolean invoicesSettled = outstandingTotal == null
-            || outstandingTotal.signum() <= 0;
+        boolean invoicesSettled = (outstandingTotal == null
+            || outstandingTotal.signum() <= 0) && pendingInvoiceCount == 0;
         boolean withinAllocation = variance == null || variance.signum() <= 0;
         String money = currency == null ? "" : currency + " ";
 
@@ -106,17 +107,19 @@ public class CloseoutChecklistEvaluator {
                 "Invoices settled",
                 invoicesSettled,
                 invoicesSettled
-                    ? "Nothing is outstanding — invoiced amounts are paid."
-                    : money + plain(outstandingTotal) + " invoiced but not yet paid.",
+                    ? "Nothing is outstanding — invoices are matched and paid."
+                    : pendingInvoiceCount > 0
+                        ? pendingInvoiceCount + " invoice(s) still need planner matching."
+                        : money + plain(outstandingTotal) + " invoiced but not yet paid.",
                 base + "/closeout/reconciliation"
             ),
             new ChecklistItem(
                 "SPEND_WITHIN_ALLOCATION",
-                "Spend within allocation",
+                "Final cost within package budgets",
                 withinAllocation,
                 withinAllocation
-                    ? "Committed spend is within the allocated budget."
-                    : "Committed spend exceeds the allocation by "
+                    ? "Final package forecasts are within their approved budgets."
+                    : "Final package forecasts exceed their approved budgets by "
                         + money + plain(variance) + ".",
                 base + "/closeout/reconciliation"
             )
@@ -124,6 +127,20 @@ public class CloseoutChecklistEvaluator {
 
         int completed = (int) items.stream().filter(ChecklistItem::complete).count();
         return new ChecklistReport(items, completed, items.size());
+    }
+
+    /** Preserves the existing evaluator contract for callers without ledger detail. */
+    public ChecklistReport evaluate(
+        Event event,
+        List<PackageDeliverable> deliverables,
+        List<Task> tasks,
+        List<Approval> approvals,
+        BigDecimal outstandingTotal,
+        BigDecimal variance,
+        String currency
+    ) {
+        return evaluate(
+            event, deliverables, tasks, approvals, outstandingTotal, 0, variance, currency);
     }
 
     private String plain(BigDecimal amount) {

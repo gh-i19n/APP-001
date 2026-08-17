@@ -15,15 +15,18 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.UncataloguedResolution;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetComparisonBaseline;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDocument;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimatePort;
 import org.i19n.eventorch.modules.event.planning.application.port.BudgetEstimateVersionPort;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.BudgetEstimateStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimate;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BudgetEstimateVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,7 +66,8 @@ public class BudgetEstimateService {
     private final BudgetEstimatePort estimatePort;
     private final BudgetEstimateVersionPort versionPort;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final BudgetService budgetService;
+    private final CoordinationCommercialPort commercialPort;
+    private final EventCollaborationPort eventPort;
     private final CorporateEventPlanRepository planRepository;
     private final ConceptBaselineService conceptBaselineService;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -97,7 +101,7 @@ public class BudgetEstimateService {
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetComparisonBaseline givenBudget = comparisonBaseline(eventId);
         Instant currentUobUpdatedAt = briefUnderstandingService
             .currentDraftUpdatedAt(planId).orElse(null);
         return found.map(estimate -> toView(estimate, givenBudget, currentUobUpdatedAt));
@@ -153,7 +157,7 @@ public class BudgetEstimateService {
             .orElseThrow(() -> new IllegalStateException(
                 "Generate the Understanding of the Brief before estimating the budget."));
 
-        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetComparisonBaseline givenBudget = comparisonBaseline(eventId);
         Instant sourceUobUpdatedAt = briefUnderstandingService
             .currentDraftUpdatedAt(planId).orElse(null);
 
@@ -194,7 +198,7 @@ public class BudgetEstimateService {
         estimate.setEventId(eventId);
         estimate.setStatus(BudgetEstimateStatus.GENERATED);
         estimate.setDraftJson(serialize(document));
-        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.amount() : null);
         estimate.setSourceUobUpdatedAt(sourceUobUpdatedAt);
         estimate.setGeneratedBy(generatedBy);
         estimate.setContingencyRate(effectiveRate);
@@ -255,10 +259,10 @@ public class BudgetEstimateService {
         BudgetEstimateDraft enforcedDraft = contingencyCalculator.enforceFloor(
             editedDraft, estimate.getContingencyRate());
 
-        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetComparisonBaseline givenBudget = comparisonBaseline(eventId);
         BudgetEstimateAnalysis analysis = analyzer.analyze(enforcedDraft, givenBudget);
         estimate.setDraftJson(serialize(new BudgetEstimateDocument(enforcedDraft, analysis)));
-        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.amount() : null);
         estimate.setStatus(BudgetEstimateStatus.DRAFT);
         // A line edit does not re-read the brief, so the source-UOB marker is
         // left untouched — the estimate stays flagged stale if the brief moved.
@@ -339,7 +343,7 @@ public class BudgetEstimateService {
         BudgetEstimateDraft resolved = new BudgetEstimateDraft(
             draft.lines(), draft.assumptions(), draft.factorsConsidered(),
             draft.overallConfidence(), draft.currency(), List.copyOf(updated));
-        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetComparisonBaseline givenBudget = comparisonBaseline(eventId);
         BudgetEstimateAnalysis analysis = analyzer.analyze(resolved, givenBudget);
         estimate.setDraftJson(serialize(new BudgetEstimateDocument(resolved, analysis)));
         estimate.setStatus(BudgetEstimateStatus.DRAFT);
@@ -444,7 +448,7 @@ public class BudgetEstimateService {
         // Freeze the analysis against the current given budget so the approved
         // snapshot the client sees matches the live variance shown on the page,
         // even if the headline budget changed since generation.
-        EventBudget givenBudget = budgetService.getBudget(eventId).budget();
+        BudgetComparisonBaseline givenBudget = comparisonBaseline(eventId);
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
         BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
 
@@ -466,7 +470,7 @@ public class BudgetEstimateService {
         draft = contingencyCalculator.enforceFloor(draft, estimate.getContingencyRate());
         BudgetEstimateAnalysis analysis = analyzer.analyze(draft, givenBudget);
         estimate.setDraftJson(serialize(new BudgetEstimateDocument(draft, analysis)));
-        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.getTotalAmount() : null);
+        estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.amount() : null);
 
         int versionNumber = estimate.getLatestVersionNumber() + 1;
         Instant approvedAt = Instant.now();
@@ -593,7 +597,9 @@ public class BudgetEstimateService {
     }
 
     private CorporateEventAIPort.BudgetEstimatePrompt buildPrompt(
-            CorporateEventPlan plan, CorporateEventNormalization norm, EventBudget givenBudget) {
+            CorporateEventPlan plan,
+            CorporateEventNormalization norm,
+            BudgetComparisonBaseline givenBudget) {
         String eventName = null;
         String eventType = null;
         boolean multiDay = false;
@@ -641,9 +647,9 @@ public class BudgetEstimateService {
             eventType = plan.getPrimarySubtype().name();
         }
 
-        String currency = givenBudget != null ? givenBudget.getCurrency() : null;
-        Double givenTotal = givenBudget != null && givenBudget.getTotalAmount() != null
-            ? givenBudget.getTotalAmount().doubleValue()
+        String currency = givenBudget != null ? givenBudget.currency() : null;
+        Double givenTotal = givenBudget != null && givenBudget.amount() != null
+            ? givenBudget.amount().doubleValue()
             : null;
 
         return new CorporateEventAIPort.BudgetEstimatePrompt(
@@ -676,7 +682,9 @@ public class BudgetEstimateService {
     }
 
     private BudgetEstimateView toView(
-            BudgetEstimate estimate, EventBudget givenBudget, Instant currentUobUpdatedAt) {
+            BudgetEstimate estimate,
+            BudgetComparisonBaseline givenBudget,
+            Instant currentUobUpdatedAt) {
         BudgetEstimateDocument document = deserialize(estimate.getDraftJson());
         BudgetEstimateDraft draft = document != null ? document.draft() : BudgetEstimateDraft.empty();
         // Variance is pure math over the current given budget, so recompute it on
@@ -745,6 +753,27 @@ public class BudgetEstimateService {
 
     private UUID resolvePlanId(UUID eventId) {
         return requirePlan(eventId).getId();
+    }
+
+    /**
+     * Resolves the estimate comparison from the UOB planning amount, upgraded
+     * to the Concept commercial target once the planner has explicitly defined
+     * that boundary. No second mutable event-budget record is created.
+     */
+    private BudgetComparisonBaseline comparisonBaseline(UUID eventId) {
+        Event event = eventPort.findEventById(eventId)
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+        return commercialPort.findGuardrailByEventId(eventId)
+            .map(guardrail -> new BudgetComparisonBaseline(
+                guardrail.getTargetAmount() != null
+                    ? guardrail.getTargetAmount()
+                    : event.getPlanningBudget(),
+                guardrail.getCurrency() != null
+                    ? guardrail.getCurrency()
+                    : event.getPlanningCurrency()
+            ))
+            .orElseGet(() -> new BudgetComparisonBaseline(
+                event.getPlanningBudget(), event.getPlanningCurrency()));
     }
 
     private CorporateEventPlan requirePlan(UUID eventId) {

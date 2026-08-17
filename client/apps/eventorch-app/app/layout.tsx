@@ -6,8 +6,9 @@ import { ReactNode } from "react";
 import { fraunces, interTight, jetbrainsMono } from "./fonts";
 
 export const metadata: Metadata = {
-  title: "Starter App — eventorch",
-  description: "Built with eventorch",
+  title: "Eventorch",
+  description:
+    "Plan every event from Concept to Closeout in one lifecycle workspace.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

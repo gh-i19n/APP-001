@@ -5,6 +5,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
+import { FormSection } from "@eventorch/ui/components/form-section";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useCreateEventMutation,
@@ -13,7 +14,8 @@ import {
 import { createEventSchema, type CreateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
-  getSortedFields,
+  CreateEventFormGroups,
+  getGroupedFields,
   resolveFieldType,
   resolveFieldOptions,
   isRequired,
@@ -100,7 +102,7 @@ export function CreateEventForm({
   });
 
   const rootError = form.formState.errors.root?.message;
-  const sortedFields = getSortedFields(CreateEventFormSchema);
+  const groupedFields = getGroupedFields(CreateEventFormSchema, CreateEventFormGroups);
 
   return (
     <div className="space-y-5">
@@ -114,25 +116,34 @@ export function CreateEventForm({
       <Card>
         <CardContent className="p-4 sm:p-6">
           <FormProvider {...form}>
-            <form className="space-y-5" onSubmit={submitForm}>
-              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {sortedFields.map(([name, fieldSchema]) => (
-                  <FormField
-                    key={name}
-                    name={name}
-                    label={fieldSchema["x-label"]}
-                    type={resolveFieldType(fieldSchema["x-source"], name)}
-                    placeholder={fieldSchema["x-description"]}
-                    required={isRequired(CreateEventFormSchema, name)}
-                    options={
-                      name === "leadPlannerId"
-                        ? memberOptions
-                        : resolveFieldOptions(fieldSchema["x-source"])
-                    }
-                    className={cn(name === "description" && "sm:col-span-2")}
-                  />
-                ))}
-              </section>
+            <form className="space-y-6" onSubmit={submitForm}>
+              {groupedFields.map(({ group, fields }, groupIndex) => (
+                <FormSection
+                  key={group.key}
+                  title={group.label}
+                  description={group.description}
+                  divider={groupIndex > 0}
+                >
+                  <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {fields.map(([name, fieldSchema]) => (
+                      <FormField
+                        key={name}
+                        name={name}
+                        label={fieldSchema["x-label"]}
+                        type={resolveFieldType(fieldSchema["x-source"], name)}
+                        placeholder={fieldSchema["x-description"]}
+                        required={isRequired(CreateEventFormSchema, name)}
+                        options={
+                          name === "leadPlannerId"
+                            ? memberOptions
+                            : resolveFieldOptions(fieldSchema["x-source"])
+                        }
+                        className={cn(name === "description" && "sm:col-span-2")}
+                      />
+                    ))}
+                  </section>
+                </FormSection>
+              ))}
 
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                 <MainButton onClick={onCancel} type="button" variant="outline">

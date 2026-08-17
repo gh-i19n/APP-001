@@ -138,7 +138,7 @@ function PhaseRow({
         ) : (
           <span
             aria-hidden
-            className="size-2 rounded-full border border-border-strong bg-surface-subtle"
+            className="size-2 rounded-full border border-border bg-surface-subtle"
           />
         )}
       </span>

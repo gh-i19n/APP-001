@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.time.LocalDate;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -58,6 +59,29 @@ public class VendorPortalController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
+    /** Accepts one vendor invoice and leaves it pending planner approval. */
+    @PostMapping("/{token}/invoices")
+    public ResponseEntity<ApiResponse<Void>> submitInvoice(
+        @PathVariable String token,
+        @RequestBody SubmitInvoiceRequest request
+    ) {
+        vendorPortalService.submitInvoice(token, new VendorPortalService.SubmitInvoiceCommand(
+            request.engagementId(), request.amount(), request.reference(),
+            request.description(), request.invoiceDate()));
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    /** Accepts provider evidence for one awarded deliverable. */
+    @PostMapping("/{token}/deliverables")
+    public ResponseEntity<ApiResponse<Void>> submitDeliverable(
+        @PathVariable String token,
+        @RequestBody SubmitDeliverableRequest request
+    ) {
+        vendorPortalService.submitDeliverable(token, new VendorPortalService.SubmitDeliverableCommand(
+            request.deliverableId(), request.evidenceUrl(), request.note()));
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     public record SubmitQuoteRequest(
         String title,
         BigDecimal proposedAmount,
@@ -67,4 +91,18 @@ public class VendorPortalController {
     ) {}
 
     public record DeclineRequest(String comment) {}
+
+    public record SubmitInvoiceRequest(
+        UUID engagementId,
+        BigDecimal amount,
+        String reference,
+        String description,
+        LocalDate invoiceDate
+    ) {}
+
+    public record SubmitDeliverableRequest(
+        UUID deliverableId,
+        String evidenceUrl,
+        String note
+    ) {}
 }

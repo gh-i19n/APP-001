@@ -10,7 +10,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
  * organization can extend it without a code change. Two things still need
  * compile-time names for those seeded rows: the catalog, which maps each
  * service to the capability it reports under, and the backfill that translates
- * historical {@code budget_lines.capability_type} values.
+ * historical planning capability values.
  *
  * The seeded codes were chosen to match the enum constants exactly, so that
  * translation is an identity rather than a lookup table that could drift. This

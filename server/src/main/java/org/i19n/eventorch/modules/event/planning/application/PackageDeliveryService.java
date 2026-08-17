@@ -451,6 +451,58 @@ public class PackageDeliveryService {
     }
 
     /**
+     * Records a provider's evidence submission while keeping the same
+     * deliverable transition and package activity rules as planner submission.
+     */
+    @Transactional
+    public PackageDeliverable submitDeliverableForProvider(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId,
+        UUID providerId,
+        String evidenceUrl,
+        String note
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getServiceEngagementId() == null) {
+            throw new IllegalStateException("Only provider-owned deliverables can be submitted from the vendor portal.");
+        }
+        ServiceEngagement engagement = commercialPort.findEngagementByIdAndPackageId(
+                deliverable.getServiceEngagementId(), packageId)
+            .orElseThrow(() -> new IllegalArgumentException("Provider service for this deliverable was not found."));
+        if (!providerId.equals(engagement.getProviderId()) || !isProviderDeliveryActive(engagement.getLifecycleStatus())) {
+            throw new IllegalArgumentException("This deliverable is not assigned to the vendor portal provider.");
+        }
+        if ((evidenceUrl == null || evidenceUrl.isBlank()) && (note == null || note.isBlank())) {
+            throw new IllegalArgumentException("Add an evidence link or explain the handover in a note.");
+        }
+        validateDeliverableTransition(deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
+        deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
+        deliverable.setSubmittedAt(Instant.now());
+        deliverable.setSubmissionEvidenceUrl(trimToNull(evidenceUrl));
+        deliverable.setSubmissionNote(trimToNull(note));
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_SUBMITTED",
+            "Provider submitted delivery evidence: " + saved.getName()
+        );
+        return saved;
+    }
+
+    /** Identifies engagement states in which the provider may hand over work. */
+    private boolean isProviderDeliveryActive(ServiceEngagementStatus status) {
+        return status == ServiceEngagementStatus.AWARDED
+            || status == ServiceEngagementStatus.CONTRACTED
+            || status == ServiceEngagementStatus.IN_DELIVERY
+            || status == ServiceEngagementStatus.DELIVERED;
+    }
+
+    /**
      * Sends a submitted deliverable back for rework and stops its deemed clock
      * (clears submittedAt), so a deliverable awaiting changes never auto-accepts.
      */

@@ -511,22 +511,6 @@ create_delivery_package() {
                 dueDate: "2027-03-10"
             }')" >/dev/null
 
-    api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/commercial/ledger" "${OWNER_TOKEN}" \
-        "$(jq -n --arg allocationId "${allocation_id}" --arg engagementId "${engagement_id}" --argjson amount "${amount}" \
-            '{
-                packageAllocationId: $allocationId,
-                serviceEngagementId: ($engagementId | select(length > 0)),
-                parentEntryId: null,
-                supersedesEntryId: null,
-                entryType: "PACKAGE_ESTIMATE",
-                status: "APPROVED",
-                amount: $amount,
-                currency: "GBP",
-                reference: "SEED-CONCEPT-APPROVED",
-                description: "Package estimate seeded from the approved Concept commercial guardrail.",
-                effectiveDate: "2027-01-15"
-            }')" >/dev/null
-
     api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
         '{"status":"PLANNED"}' >/dev/null
 }

@@ -38,7 +38,7 @@ export function ScheduleItemCard({
   readonly item: ScheduleCardItem;
 }) {
   return (
-    <Card className="border border-border-strong bg-surface py-4">
+    <Card className="border border-border bg-surface py-4">
       <CardContent className="px-4">
         <div className="flex items-start gap-3">
           <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />

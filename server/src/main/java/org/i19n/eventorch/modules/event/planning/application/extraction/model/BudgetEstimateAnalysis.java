@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * The result of comparing a {@link BudgetEstimateDraft} against the planner's
- * given budget ({@code EventBudget.totalAmount}). This is the canonical
+ * UOB-derived given budget. This is the canonical
  * estimate-vs-given comparison owned by {@code BudgetEstimateAnalyzer} — no
  * other surface may compute variance with a parallel ad-hoc formula.
  */

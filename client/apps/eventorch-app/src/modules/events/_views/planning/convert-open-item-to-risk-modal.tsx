@@ -122,7 +122,7 @@ export function ConvertOpenItemToRiskModal({
               value={riskDescription}
               disabled={saving}
               onChange={(e) => setRiskDescription(e.target.value)}
-              className="min-h-24 border-border-strong bg-surface"
+              className="min-h-24 border-border bg-surface"
               placeholder="Describe the risk…"
             />
           </div>
@@ -137,7 +137,7 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-likelihood"
-                  className="w-full border-border-strong bg-surface"
+                  className="w-full border-border bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -159,7 +159,7 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-impact"
-                  className="w-full border-border-strong bg-surface"
+                  className="w-full border-border bg-surface"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -184,7 +184,7 @@ export function ConvertOpenItemToRiskModal({
               value={mitigation}
               disabled={saving}
               onChange={(e) => setMitigation(e.target.value)}
-              className="min-h-16 border-border-strong bg-surface"
+              className="min-h-16 border-border bg-surface"
               placeholder="Describe how this risk can be mitigated…"
             />
           </div>
@@ -195,7 +195,7 @@ export function ConvertOpenItemToRiskModal({
                 Linked services{' '}
                 <span className="font-normal text-foreground-muted">(optional)</span>
               </Label>
-              <ScrollArea className="h-28 rounded-md border border-border-strong bg-surface px-3 py-2">
+              <ScrollArea className="h-28 rounded-md border border-border bg-surface px-3 py-2">
                 <div className="flex flex-col gap-2">
                   {services.map((s) => (
                     <div key={s.id} className="flex items-center gap-2">

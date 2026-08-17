@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * baselined, this is the single owner of "what deviates from baseline" —
  * overdue and blocked work, services flagged at risk, stalled client
  * approvals, and budget overcommitment. Callers pass pre-loaded aggregates;
- * budget totals must come from FinancialControlService's snapshot (the
+ * budget totals must come from the package-commercial calculator (the
  * variance owner) — this component never recomputes financial math.
  */
 @Component
@@ -234,9 +234,11 @@ public class ControlExceptionEvaluator {
         out.add(new ControlException(
             "BUDGET_VARIANCE",
             critical ? Severity.CRITICAL : Severity.WARNING,
-            "Budget overcommitted by " + currency + variance.stripTrailingZeros().toPlainString(),
-            "Committed " + currency + safeAmount(financials.committedTotal())
-                + " against " + currency + safeAmount(allocated) + " allocated.",
+            "Package forecasts exceed budget by "
+                + currency + variance.stripTrailingZeros().toPlainString(),
+            "The current package forecast exceeds " + currency
+                + safeAmount(allocated) + " assigned across packages. Committed so far: "
+                + currency + safeAmount(financials.committedTotal()) + ".",
             "BUDGET", null, null, null
         ));
     }
