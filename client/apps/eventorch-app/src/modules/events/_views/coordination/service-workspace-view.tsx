@@ -376,7 +376,6 @@ export function ServiceWorkspaceView() {
           ) : isError ? (
             <>
               <PageHeader
-                display
                 description='We could not load this service just now.'
                 eyebrow='Coordination · Service'
                 title='Service workspace'
@@ -416,7 +415,6 @@ export function ServiceWorkspaceView() {
           ) : (
             <>
               <PageHeader
-                display
                 description={engagement.brief}
                 eyebrow='Coordination · Service'
                 title={engagement.name}

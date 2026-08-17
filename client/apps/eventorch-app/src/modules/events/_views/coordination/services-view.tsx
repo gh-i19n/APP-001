@@ -441,7 +441,6 @@ export function ServicesView() {
           className={cn('mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16')}
         >
           <PageHeader
-            display
             actions={
               canSource && eventId && toSourceCount > 0 ? (
                 <MainButton

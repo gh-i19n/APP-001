@@ -153,7 +153,6 @@ export function MasterPlanView() {
           )}
         >
           <PageHeader
-            display
             actions={
               <>
                 {eventId ? (

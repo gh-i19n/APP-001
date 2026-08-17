@@ -46,7 +46,14 @@
     --overlay: oklch(0 0 0);
 
     --radius: 0.5rem;
-    --text-xs: 0.75rem;
+    /*
+     * The xs token is the typographic floor of the whole system: raised from
+     * 0.75rem to 0.8125rem so that at the 15px mobile root scale it still
+     * renders at 12.2px (see the ladder comment in base.css). Labels, badges,
+     * and dense list metadata all use this token — a floor below ~12px is
+     * where an otherwise solid interface starts to look undersized.
+     */
+    --text-xs: 0.8125rem;
     --text-sm: 0.875rem;
     --text-base: 1rem;
     --text-lg: 1.125rem;

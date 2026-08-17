@@ -143,7 +143,6 @@ export function EventOverviewPageBody({
         permission-gated Edit control sits in the header's `actions` slot.
       */}
       <PageHeader
-        display
         eyebrow={`${event.classification} · ${currentStageLabel}`}
         title={event.name}
         description={

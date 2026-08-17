@@ -305,7 +305,6 @@ export function VendorsView() {
           )}
         >
           <PageHeader
-            display
             description="Prepare an RFP from each service need, shortlist and invite vendors, compare proposals, and record the award — one auditable decision at a time."
             eyebrow="Coordination · Vendors"
             title="Run vendor sourcing to a signed award"
