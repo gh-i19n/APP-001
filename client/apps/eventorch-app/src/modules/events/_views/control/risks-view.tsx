@@ -3,6 +3,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import {
   Table,
   TableBody,
@@ -12,7 +13,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { MainButton } from "@eventorch/ui/lib/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import type {
   EventorchData,
@@ -150,29 +151,24 @@ export function RisksView() {
       {}
       {(data: EventorchData) => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <AiGeneratedMarker className="mb-2" label="Risk register" />
-                <h1 className="font-sans text-3xl font-normal tracking-tight text-foreground mb-1.5 m-0">
-                  Risks
-                </h1>
-                <p className="text-foreground-muted text-sm max-w-2xl">
-                  Risk rows are rendered from the current server planning
-                  snapshot.
-                </p>
-              </div>
-              <div className="flex gap-2">
+          <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+            <AiGeneratedMarker className="mb-3" label="Risk register" />
+            <PageHeader
+              eyebrow="Control · Risks"
+              title="Risks"
+              description="Risk rows are rendered from the current server planning snapshot."
+              actions={
                 <MainButton
-                  className="h-10 justify-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground shadow-none transition-all duration-160 hover:border-foreground-muted hover:bg-surface-subtle sm:h-6 sm:px-2.5 sm:text-xs"
                   type="button"
-                  variant="ghost"
+                  variant="outline"
+                  size="sm"
+                  icon={<Icon name="Download" size={12} />}
+                  isLeftIconVisible
                 >
-                  <Icon name="Download" size={12} />
                   Export
                 </MainButton>
-              </div>
-            </div>
+              }
+            />
           </div>
           <div className="grid grid-cols-1 gap-6 px-4 pb-10 pt-5 sm:px-6 lg:grid-cols-12 lg:px-10 lg:pb-14 lg:pt-6">
             <div className="space-y-2 lg:hidden">

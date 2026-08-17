@@ -4,6 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -101,13 +102,12 @@ export function ControlCentreView() {
   return (
     <DesignShell active="control">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
-            Control Centre
-          </h1>
-          <p className="max-w-2xl text-sm text-foreground-muted">
-            Exceptions only. Anything on baseline stays out of this list.
-          </p>
+        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <PageHeader
+            eyebrow="Control · Centre"
+            title="Control Centre"
+            description="Exceptions only. Anything on baseline stays out of this list."
+          />
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">

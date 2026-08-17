@@ -2,7 +2,8 @@
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Button } from "@eventorch/ui/components/button";
+import { PageHeader } from "@eventorch/ui/components/page-header";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Table,
   TableBody,
@@ -62,8 +63,8 @@ function ApprovalActions({
 
   if (approval.status === "DRAFT") {
     return (
-      <Button
-        disabled={pending}
+      <MainButton
+        isDisabled={pending}
         onClick={() =>
           send.mutate(
             { approvalId: approval.id },
@@ -78,13 +79,13 @@ function ApprovalActions({
         variant="outline"
       >
         {send.isPending ? "Sending…" : "Send"}
-      </Button>
+      </MainButton>
     );
   }
   if (approval.status === "SENT") {
     return (
-      <Button
-        disabled={pending}
+      <MainButton
+        isDisabled={pending}
         onClick={() =>
           withdraw.mutate(approval.id, {
             onSuccess: () => feedback.success("Approval withdrawn"),
@@ -96,7 +97,7 @@ function ApprovalActions({
         variant="ghost"
       >
         {withdraw.isPending ? "Withdrawing…" : "Withdraw"}
-      </Button>
+      </MainButton>
     );
   }
   return null;
@@ -119,14 +120,12 @@ export function ApprovalsView() {
   return (
     <DesignShell active="control">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
-            Approvals
-          </h1>
-          <p className="max-w-2xl text-sm text-foreground-muted">
-            Client-facing decisions across the plan — services, budget,
-            proposals, and programme — with one lifecycle.
-          </p>
+        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <PageHeader
+            eyebrow="Control · Approvals"
+            title="Approvals"
+            description="Client-facing decisions across the plan — services, budget, proposals, and programme — with one lifecycle."
+          />
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           {approvals.isLoading ? (
@@ -193,14 +192,14 @@ export function ApprovalsView() {
                         <div className="flex justify-end gap-2">
                           {approval.subjectType === "EVENT_PLAN" &&
                           approval.snapshotJson ? (
-                            <Button
+                            <MainButton
                               onClick={() => setPreviewApproval(approval)}
                               size="sm"
                               type="button"
                               variant="ghost"
                             >
                               View summary
-                            </Button>
+                            </MainButton>
                           ) : null}
                           <ApprovalActions
                             approval={approval}
