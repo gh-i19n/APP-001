@@ -133,7 +133,7 @@ function PortfolioSummary({
           <Card
             key={metric.label}
             className={cn(
-              'min-h-36',
+              'min-h-36 px-0',
               metric.label === 'Next event' && 'sm:col-span-2 lg:col-span-2',
             )}
           >

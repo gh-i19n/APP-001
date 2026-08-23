@@ -15,14 +15,6 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      // Cache only the real production build output. Two exclusions matter:
-      //   !.next/cache/**  Next's own incremental build cache — regenerable,
-      //                    no value in Turbo re-caching it.
-      //   !.next/dev/**    the `next dev` server cache. `dev` and `build`
-      //                    share the same .next/ directory, so without this
-      //                    exclusion `turbo run build` sweeps the multi-GB
-      //                    dev folder into EVERY cache entry — that is what
-      //                    grew .turbo/cache to 118 GB and filled the disk.
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
     "lint": {

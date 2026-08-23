@@ -47,7 +47,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   if (upcoming.length === 0) {
     return (
       <EmptyState
-        className='bg-surface p-6 border border-border'
+        className='bg-surface p-6'
         icon={<Icon name='Calendar' />}
         title='No upcoming dates'
         description='Dated active events will appear here.'
@@ -56,17 +56,17 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   }
 
   return (
-    <Card className='h-full'>
-      <CardHeader className='gap-2 px-5 pb-0'>
-        <div className='flex items-center gap-2'>
-          <div className='grid size-8 place-items-center rounded-md bg-primary/10 text-primary'>
-            <Icon strokeWidth={1} name='Calendar' size={16} />
-          </div>
-          <CardTitle className='text-base'>Upcoming Events</CardTitle>
+    <Card className='h-full overflow-hidden'>
+      <CardHeader>
+        <div className='flex items-center gap-3'>
+          <Icon strokeWidth={1.5} name='Calendar' size={16} />
+          <CardTitle className='text-base font-semibold'>
+            Upcoming Events
+          </CardTitle>
         </div>
       </CardHeader>
-      <CardContent className='px-0 pt-4'>
-        <ul className='m-0 list-none divide-y divide-border-subtle'>
+      <CardContent className='px-0'>
+        <ul className='m-0 list-none space-y-2'>
           {upcoming.map((item) => {
             const days = daysUntil(item.startDate!)
             const typeLabel =
@@ -81,7 +81,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
             return (
               <li key={item.id}>
                 <Link
-                  className='flex items-center gap-3 px-5 py-3 text-left no-underline transition-colors hover:bg-surface-subtle'
+                  className='flex items-center gap-3 rounded-lg bg-muted p-3 text-left no-underline transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
                   href={getEventLifecyclePath(
                     item.id,
                     item.status ?? 'PLANNING',

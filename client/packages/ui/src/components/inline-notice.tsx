@@ -5,38 +5,38 @@ import * as React from 'react';
 /**
  * InlineNotice — the app's standard inline status notice.
  *
- * This is the "left accent bar over a tinted background" treatment used
- * throughout the product to tell the planner or client the state of something
- * in place: a brief confirmed, changes requested by a client, questions still
- * needing an owner, a source trail.
+ * This is the soft, rounded status strip used throughout the product to tell the
+ * planner or client the state of something in place: a brief confirmed, changes
+ * requested by a client, questions still needing an owner, or a source trail.
  *
- * It is deliberately NOT the shadcn `Alert` component. `Alert` is a rounded,
- * fully-bordered card with only default/destructive variants; this is a flat
- * accent-bar strip with a full tone range. Both exist: use `Alert` for boxed
- * dialog-level messages, and `InlineNotice` for status inside a page or panel.
+ * It is deliberately NOT the shadcn `Alert` component. `Alert` is a boxed
+ * dialog-level message; `InlineNotice` is a lighter inline status surface that
+ * keeps the page layout calm while still signalling tone clearly.
  *
  * Tones map onto the design tokens' notice families (ok / warn / risk / info),
- * so a tone change here propagates everywhere instead of being re-typed as
- * `border-l-2 border-<x> bg-<x>-tint/40 px-4 py-3` at each call site.
+ * so a tone change here propagates everywhere instead of being re-typed inline.
  */
-const inlineNoticeVariants = cva('border-l-2 px-4 py-3', {
-  variants: {
-    tone: {
-      ok: 'border-success bg-success-subtle/40',
-      warn: 'border-warning bg-warning-subtle/40',
-      risk: 'border-danger bg-danger-subtle/40',
-      info: 'border-primary bg-primary-subtle/40',
-      neutral: 'border-border bg-surface-subtle',
+const inlineNoticeVariants = cva(
+  'rounded-lg border px-4 py-3 ring-1 ring-inset ring-border/60',
+  {
+    variants: {
+      tone: {
+        ok: 'border-success/20 bg-success-subtle/60',
+        warn: 'border-warning/25 bg-warning-subtle/60',
+        risk: 'border-danger/25 bg-danger-subtle/60',
+        info: 'border-primary/25 bg-primary-subtle/60',
+        neutral: 'border-border bg-surface-subtle',
+      },
     },
-  },
-  defaultVariants: {
-    tone: 'info',
-  },
-});
+    defaultVariants: {
+      tone: 'info',
+    },
+  }
+);
 
 /** Title colour has to track the tone, so it lives in its own variant map. */
 const inlineNoticeTitleVariants = cva(
-  'flex items-center gap-2 text-sm font-semibold',
+  'flex items-center gap-2 text-sm font-medium tracking-tight',
   {
     variants: {
       tone: {
@@ -107,7 +107,7 @@ function InlineNoticeDescription({
   return (
     <p
       data-slot="inline-notice-description"
-      className={cn('m-0 text-xs leading-relaxed text-foreground-muted', className)}
+      className={cn('m-0 text-sm leading-relaxed', className)}
       {...properties}
     />
   );
