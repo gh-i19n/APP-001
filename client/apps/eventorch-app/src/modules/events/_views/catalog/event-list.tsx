@@ -15,7 +15,7 @@ import {
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
-import { cn, formatDateRange, formatDateTime } from '@eventorch/ui/lib/utils'
+import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useLogout } from '@/modules/auth'
