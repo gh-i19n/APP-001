@@ -23,6 +23,8 @@ export interface BreadcrumbTrailItem {
 interface BreadcrumbTrailProperties {
   readonly items: readonly BreadcrumbTrailItem[];
   readonly className?: string;
+  /** Distinguishes this breadcrumb landmark when a page renders more than one. */
+  readonly ariaLabel?: string;
   /**
    * Renders a back button before the trail. Set `true` for standard browser
    * back navigation, or pass a handler to fully control where "back" goes.
@@ -36,7 +38,12 @@ interface BreadcrumbTrailProperties {
  * regardless of whether it has an href, so callers don't need to
  * special-case the final entry.
  */
-export function BreadcrumbTrail({ items, className, onBack }: BreadcrumbTrailProperties) {
+export function BreadcrumbTrail({
+  items,
+  className,
+  ariaLabel = "Breadcrumb",
+  onBack,
+}: BreadcrumbTrailProperties) {
   const router = useRouter();
 
   if (items.length === 0) return null;
@@ -44,7 +51,7 @@ export function BreadcrumbTrail({ items, className, onBack }: BreadcrumbTrailPro
   const handleBack = onBack === true ? () => router.back() : onBack;
 
   return (
-    <Breadcrumb className={className}>
+    <Breadcrumb aria-label={ariaLabel} className={className}>
       <BreadcrumbList className="flex-nowrap">
         {handleBack ? (
           <BreadcrumbItem className="shrink-0">

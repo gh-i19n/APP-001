@@ -106,7 +106,9 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   }, [designData?.event.slug, eventId, pathname, router])
 
   return (
-    <SidebarProvider className={cn('bg-background text-foreground')}>
+    <SidebarProvider
+      className={cn('h-svh overflow-hidden bg-background text-foreground')}
+    >
       <a
         className={cn(
           'sr-only fixed left-4 top-4 z-60 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground',
@@ -137,6 +139,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
 
             <div className={cn('min-w-0 flex-1 overflow-hidden')}>
               <BreadcrumbTrail
+                ariaLabel='Event workspace'
                 className={cn(
                   'min-w-0 overflow-hidden',
                   '[&_[data-slot=breadcrumb-item]:not(:last-child)]:hidden',
@@ -183,7 +186,9 @@ export function DesignShell({ active, children }: DesignShellProperties) {
         </header>
 
         <div
-          className={cn('flex min-h-0 min-w-0 flex-1 overflow-y-auto')}
+          className={cn(
+            'flex min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
+          )}
           id='event-workspace-content'
         >
           {typeof children !== 'function' ? (
