@@ -121,10 +121,10 @@ export function DesignShell({ active, children }: DesignShellProperties) {
         eventId={eventId}
         stageStates={stageStates}
       />
-      <SidebarInset className={cn('min-w-0 bg-background')}>
+      <SidebarInset className={cn('flex min-h-0 min-w-0 flex-col bg-background overflow-hidden')}>
         <header
           className={cn(
-            'sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur-sm',
+            'sticky top-0 z-50 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm',
           )}
         >
           <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-5')}>
@@ -183,7 +183,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
         </header>
 
         <div
-          className={cn('flex min-w-0 flex-1')}
+          className={cn('flex min-h-0 min-w-0 flex-1 overflow-y-auto')}
           id='event-workspace-content'
         >
           {typeof children !== 'function' ? (

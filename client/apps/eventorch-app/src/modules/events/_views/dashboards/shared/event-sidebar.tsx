@@ -2,6 +2,13 @@
 
 import {
   Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
   useSidebar,
 } from "@eventorch/ui/components/sidebar";
@@ -19,7 +26,6 @@ import {
   deriveCurrentStage,
   eventStageNavigation,
   isNavigationPathActive,
-  stageStatusFor,
   type EventNavigationItem,
 } from "../../../lib/event-navigation";
 import type { EventStageStates } from "../../../types/orchestration";
@@ -65,49 +71,55 @@ const sharedIconById: Record<string, AnyIconName> = {
   activity: "Clock",
 };
 
-// Every destination uses the same quiet row grammar. A soft spatial state
-// marks the current location without adding another rule to the shell.
-const navRowBase =
-  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm no-underline transition-colors";
-const navRowActive =
-  "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
-const navRowInactive =
-  "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground";
+const hiddenWhenCollapsed = "group-data-[collapsible=icon]:hidden";
+const iconOnlyClass =
+  "group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-2!";
 
-/** Renders one destination with the shared sidebar hierarchy and active rule. */
-function NavRow({
+/** Renders one destination with the shared sidebar menu behavior. */
+function NavItem({
   href,
   icon,
   label,
   isActive,
   onNavigate,
-  trailing,
 }: {
   readonly href: string;
   readonly icon: AnyIconName;
   readonly label: string;
   readonly isActive: boolean;
   readonly onNavigate: () => void;
-  readonly trailing?: React.ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      onClick={onNavigate}
-      aria-current={isActive ? "page" : undefined}
-      className={cn(navRowBase, isActive ? navRowActive : navRowInactive)}
-    >
-      <Icon
-        name={icon}
-        size={15}
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        tooltip={label}
         className={cn(
-          "shrink-0",
-          isActive ? "text-sidebar-primary" : "text-sidebar-foreground/45",
+          "text-sm",
+          iconOnlyClass,
+          isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
         )}
-      />
-      <span className={cn("min-w-0 flex-1 truncate")}>{label}</span>
-      {trailing}
-    </Link>
+      >
+        <Link
+          href={href}
+          onClick={onNavigate}
+          aria-label={label}
+          aria-current={isActive ? "page" : undefined}
+          className="group w-full"
+        >
+          <Icon
+            name={icon}
+            size={15}
+            className={cn(
+              "shrink-0",
+              isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60",
+            )}
+          />
+          <span className={cn("truncate", hiddenWhenCollapsed)}>{label}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
@@ -142,177 +154,119 @@ export function EventSidebar({
   // page (Overview, My Work, Budget, ...). The other four stages stay inside
   // the compact lifecycle switcher instead of permanently filling the rail.
   const lifecycleCurrentStage = deriveCurrentStage(stageStates);
-  const lifecycleCurrentNavigation = eventStageNavigation(
-    lifecycleCurrentStage,
-  );
   const viewedStage =
     EVENT_LIFECYCLE_NAVIGATION.find((stage) => stage.id === active) ??
     eventStageNavigation(lifecycleCurrentStage);
 
   return (
-    <Sidebar
-      variant="sidebar"
-      collapsible="offcanvas"
-      className={cn("border-r border-sidebar-border")}
-    >
-      <nav
-        aria-label="Event workspace"
-        className={cn("flex h-full flex-col overflow-y-auto p-3 font-sans")}
-      >
-        {/* The wordmark stays compact so navigation, not branding, owns space. */}
-        <Link
-          href="/events"
-          onClick={handleNavigate}
-          className={cn("flex h-12 items-center gap-2 px-2 no-underline")}
-        >
-          <span
-            className={cn(
-              "grid size-7 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground",
-            )}
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarContent className="gap-1 bg-sidebar p-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
+        <div className="flex h-10 w-full items-center px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <Link
+            href="/events"
+            onClick={handleNavigate}
+            aria-label="Eventorch events"
+            className="group flex min-w-0 items-center gap-2 overflow-hidden rounded-md px-1.5 py-1.5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1"
           >
-            e
-          </span>
-          <span
-            className={cn(
-              "text-base font-semibold tracking-tight text-sidebar-foreground",
-            )}
-          >
-            Event
-            <span className={cn("font-normal text-sidebar-foreground/65")}>
-              orch
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-[10px] font-semibold text-sidebar-accent-foreground">
+              e
             </span>
-          </span>
-        </Link>
+            <span
+              className={cn(
+                "truncate text-sm font-medium tracking-tight",
+                hiddenWhenCollapsed,
+              )}
+            >
+              Event
+              <span className="font-normal text-sidebar-foreground/60">
+                orch
+              </span>
+            </span>
+          </Link>
+        </div>
 
-        <div className={cn("mt-1")}>
+        <div className="w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
           <OrgSwitcher variant="sidebar" />
         </div>
-        <div className={cn("mt-1")}>
+        <div className="w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
           <SidebarEventSwitcher />
         </div>
 
-        <div className={cn("mt-5")}>
-          <p
-            className={cn(
-              "mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40",
-            )}
-          >
-            Workspace
+        <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
+          <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
+            <span className={hiddenWhenCollapsed}>Workspace</span>
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+              {EVENT_WORKSPACE_NAVIGATION.map((item) => (
+                <NavItem
+                  key={item.id}
+                  href={eventId ? item.href(eventId) : "/events"}
+                  icon={workspaceIconById[item.id] ?? item.icon}
+                  label={item.label}
+                  isActive={isItemActive(item)}
+                  onNavigate={handleNavigate}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <div className="mt-3 flex h-8 items-center justify-between px-2 group-data-[collapsible=icon]:hidden">
+          <p className="text-sm font-medium text-sidebar-foreground">
+            {viewedStage.label}
           </p>
-          {EVENT_WORKSPACE_NAVIGATION.map((item) => (
-            <NavRow
-              key={item.id}
-              href={eventId ? item.href(eventId) : "/events"}
-              icon={workspaceIconById[item.id] ?? item.icon}
-              label={item.label}
-              isActive={isItemActive(item)}
-              onNavigate={handleNavigate}
-            />
-          ))}
-        </div>
-
-        <div className={cn("mt-5")}>
-          <div className={cn("mb-2 rounded-xl bg-sidebar-foreground/6 p-2.5")}>
-            <div className={cn("flex items-center justify-between gap-3")}>
-              <p
-                className={cn("text-sm font-semibold text-sidebar-foreground")}
-              >
-                {viewedStage.label}
-              </p>
-              <p
-                className={cn("text-xs font-medium text-sidebar-foreground/45")}
-              >
-                {viewedStage.stageNumber}/{EVENT_LIFECYCLE_NAVIGATION.length}
-              </p>
-            </div>
-            <div
-              aria-label={`Viewing ${viewedStage.label}; event currently at ${lifecycleCurrentNavigation.label}, stage ${lifecycleCurrentNavigation.stageNumber} of ${EVENT_LIFECYCLE_NAVIGATION.length}`}
-              className={cn("mt-2 grid grid-cols-5 gap-1")}
-              role="img"
-            >
-              {EVENT_LIFECYCLE_NAVIGATION.map((stage) => {
-                const status = stageStatusFor(stageStates, stage.id);
-                return (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "h-1 rounded-full bg-sidebar-foreground/15",
-                      status === "COMPLETE" && "bg-success",
-                      status === "READY_FOR_GATE" && "bg-primary",
-                      (stage.id === lifecycleCurrentStage ||
-                        status === "IN_PROGRESS") &&
-                        "bg-sidebar-primary",
-                    )}
-                    key={stage.id}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          {viewedStage.sections.length > 0 ? (
-            <div>
-              {viewedStage.sections.map((section) => {
-                const href = eventId ? section.href(eventId) : "/events";
-                const sectionIsActive =
-                  eventId !== undefined &&
-                  isNavigationPathActive(pathname, href, section.exact);
-                const sectionIcon = sectionIconById[section.id];
-                return (
-                  <Link
-                    key={section.id}
-                    href={href}
-                    onClick={handleNavigate}
-                    aria-current={sectionIsActive ? "page" : undefined}
-                    className={cn(
-                      navRowBase,
-                      sectionIsActive ? navRowActive : navRowInactive,
-                    )}
-                  >
-                    {sectionIcon ? (
-                      <Icon
-                        name={sectionIcon}
-                        size={14}
-                        className={cn(
-                          "shrink-0",
-                          sectionIsActive
-                            ? "text-sidebar-primary"
-                            : "text-sidebar-foreground/40",
-                        )}
-                      />
-                    ) : null}
-                    <span>{section.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <p className={cn("px-2.5 text-sm text-sidebar-foreground/50")}>
-              {viewedStage.label} views arrive in a later wave.
-            </p>
-          )}
-        </div>
-
-        <div className={cn("mt-5 pb-3")}>
-          <p
-            className={cn(
-              "mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40",
-            )}
-          >
-            Records
+          <p className="text-xs tabular-nums text-sidebar-foreground/45">
+            {viewedStage.stageNumber} of {EVENT_LIFECYCLE_NAVIGATION.length}
           </p>
-          {EVENT_SHARED_NAVIGATION.map((item) => (
-            <NavRow
-              key={item.id}
-              href={eventId ? item.href(eventId) : "/events"}
-              icon={sharedIconById[item.id] ?? item.icon}
-              label={item.label}
-              isActive={isItemActive(item)}
-              onNavigate={handleNavigate}
-            />
-          ))}
         </div>
-      </nav>
+
+        {viewedStage.sections.length > 0 ? (
+          <SidebarMenu className="mt-0.5 group-data-[collapsible=icon]:items-center">
+            {viewedStage.sections.map((section) => {
+              const href = eventId ? section.href(eventId) : "/events";
+              const sectionIsActive =
+                eventId !== undefined &&
+                isNavigationPathActive(pathname, href, section.exact);
+              const sectionIcon = sectionIconById[section.id];
+              return (
+                <NavItem
+                  key={section.id}
+                  href={href}
+                  icon={sectionIcon ?? viewedStage.icon}
+                  label={section.label}
+                  isActive={sectionIsActive}
+                  onNavigate={handleNavigate}
+                />
+              );
+            })}
+          </SidebarMenu>
+        ) : (
+          <p className="mt-2 px-2 text-sm text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
+            {viewedStage.label} views arrive in a later wave.
+          </p>
+        )}
+
+        <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
+          <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
+            <span className={hiddenWhenCollapsed}>Records</span>
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+              {EVENT_SHARED_NAVIGATION.map((item) => (
+                <NavItem
+                  key={item.id}
+                  href={eventId ? item.href(eventId) : "/events"}
+                  icon={sharedIconById[item.id] ?? item.icon}
+                  label={item.label}
+                  isActive={isItemActive(item)}
+                  onNavigate={handleNavigate}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
       <SidebarRail />
     </Sidebar>
   );

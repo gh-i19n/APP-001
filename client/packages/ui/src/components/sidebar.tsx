@@ -18,7 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "./sheet";
-import { Separator } from "@radix-ui/react-context-menu";
+import { Separator } from "./separator";
 import { Input } from "./input";
 import { Skeleton } from "./skeleton";
 import { MainButton } from "../lib/button";

@@ -143,7 +143,6 @@ export function EventOverviewPageBody({
         permission-gated Edit control sits in the header's `actions` slot.
       */}
       <PageHeader
-        eyebrow={`${event.classification} · ${currentStageLabel}`}
         title={event.name}
         description={
           event.description ??
@@ -304,7 +303,9 @@ export function EventOverviewPageBody({
           facts={ownershipFacts}
           footer={
             <PanelFootnote
-              missingCount={ownershipFacts.filter((fact) => fact.missing).length}
+              missingCount={
+                ownershipFacts.filter((fact) => fact.missing).length
+              }
               completeText='Everyone accountable for this event is on record.'
               incompleteText={(count) =>
                 `${count} ${count === 1 ? 'role is' : 'roles are'} unassigned — assign an owner so responsibility is clear.`
