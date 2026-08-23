@@ -38,7 +38,20 @@ import {
 import { NeedsAttentionWidget } from './needs-attention-widget'
 import { OpenItemsWidget } from './open-items-widget'
 import { UpcomingEvents } from './upcoming-events'
-import { Card } from '@eventorch/ui/components/card'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table'
 import { Badge } from '@eventorch/ui/components/badge'
 
 const PORTFOLIO_SIZE = 100
@@ -56,11 +69,6 @@ const stageOptions: { label: string; value: LifecycleStatus }[] = [
 /** Returns the planner-facing name used consistently across the portfolio. */
 function displayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
-}
-
-/** Formats a count with a singular or plural label without hiding zero values. */
-function countLabel(count: number, singular: string): string {
-  return `${count} ${singular}${count === 1 ? '' : 's'}`
 }
 
 /** Summarises the portfolio without introducing a chart whose segments repeat the directory below. */
@@ -86,55 +94,76 @@ function PortfolioSummary({
     )
     .sort((left, right) => left.startDate!.localeCompare(right.startDate!))[0]
 
+  const metrics = [
+    {
+      label: 'Events',
+      value: String(active.length),
+      context: 'Active across the portfolio',
+      icon: 'Briefcase',
+    },
+    {
+      label: 'Concept',
+      value: String(concept.length),
+      context: 'In the concept stage',
+      icon: 'ClipboardText',
+    },
+    {
+      label: 'Coordination',
+      value: String(coordination.length),
+      context: 'In the coordination stage',
+      icon: 'ArrowRotateRight',
+    },
+    {
+      label: 'Next event',
+      value: nextDate ? displayName(nextDate.name) : 'None scheduled',
+      context: nextDate
+        ? formatDateRange(nextDate.startDate, null)
+        : 'Add a date to surface the next event',
+      icon: 'Calendar',
+    },
+  ] as const
+
   return (
-    <section
-      aria-label='Portfolio summary'
-      className='grid gap-4 py-3 sm:grid-cols-2 lg:grid-cols-5'
-    >
-      <div className='eo-i2-card'>
-        <div className='eo-i2-tile'>
-          <Icon name='Briefcase' className='text-primary' />
-        </div>
-        <span className='eo-i2-label'>Events</span>
-        <span className='eo-i2-value'>
-          {/* {countLabel(active.length, 'event')} */}
-          {active.length}
-        </span>
-      </div>
-      <div className='eo-i2-card'>
-        <div className='eo-i2-tile'>
-          <Icon name='ClipboardText' className='text-primary' />
-        </div>
-        <span className='eo-i2-label'>Concept</span>
-        <span className='eo-i2-value'>{concept.length}</span>
-      </div>
-      <div className='eo-i2-card'>
-        <div className='eo-i2-tile'>
-          <Icon name='ArrowRotateRight' className='text-warning' />
-        </div>
-        <span className='eo-i2-label'>Coordination</span>
-        <span className='eo-i2-value'>{coordination.length}</span>
-      </div>
-      <div className='eo-i2-card eo-i2-card--dark col-span-2'>
-        <div className='eo-i2-head'>
-          <div className='eo-i2-tile'>
-            <Icon
-              variant='Bold'
-              name='Calendar'
-              className='eo-i2-icon'
-              aria-hidden='true'
-            />
-          </div>
-          <span className='eo-i2-label'>Current event</span>
-          {nextDate && (
-            <span className='eo-i2-date'>
-              {formatDateRange(nextDate.startDate, null)}
-            </span>
-          )}
-        </div>
-        <span className='eo-i2-name'>
-          {nextDate ? displayName(nextDate.name) : 'No date scheduled'}
-        </span>
+    <section aria-labelledby='portfolio-summary-title' className=''>
+      <h2 id='portfolio-summary-title' className='sr-only'>
+        Portfolio summary
+      </h2>
+      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-5'>
+        {metrics.map((metric) => (
+          <Card
+            key={metric.label}
+            className={cn(
+              'min-h-36',
+              metric.label === 'Next event' && 'sm:col-span-2 lg:col-span-2',
+            )}
+          >
+            <CardContent className='flex flex-1 flex-col justify-between gap-6'>
+              <div className='flex items-center justify-between gap-4'>
+                <h3 className='text-sm font-semibold text-foreground'>
+                  {metric.label}
+                </h3>
+                <div className="bg-muted p-2 rounded-lg">
+                  <Icon
+                    aria-hidden='true'
+                    className='size-4 shrink-0 text-foreground-muted'
+                    name={metric.icon}
+                  />
+                </div>
+              </div>
+              <div className='min-w-0'>
+                <p
+                  className='truncate text-2xl font-semibold tracking-tight text-foreground tabular-nums'
+                  title={metric.value}
+                >
+                  {metric.value}
+                </p>
+                <p className='mt-1 text-xs text-foreground-muted'>
+                  {metric.context}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
     </section>
   )
@@ -145,7 +174,7 @@ function EventDirectorySkeleton() {
   return (
     <div
       aria-label='Loading events'
-      className='divide-y divide-border rounded-xl bg-surface shadow-sm'
+      className='divide-y divide-border rounded-xl bg-surface '
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -231,7 +260,7 @@ export function EventListView() {
         </div>
       </header>
 
-      <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-10'>
+      <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-10 space-y-10'>
         <PageHeader
           display
           title='Events Overview'
@@ -247,24 +276,23 @@ export function EventListView() {
             </MainButton>
           }
         />
-
-        <div className='mt-8'>
+        <div className=''>
           <PortfolioSummary items={portfolioItems} />
         </div>
-        <section className='mt-10'>
-          <div className='mt-5 grid gap-6 lg:grid-cols-3'>
+        <section className=''>
+          <div className='grid gap-6 lg:grid-cols-3'>
             <NeedsAttentionWidget items={portfolioItems} />
             <UpcomingEvents items={portfolioItems} />
             <OpenItemsWidget />
           </div>
         </section>
-        <section className='mt-8'>
-          <Card className='py-10'>
-            <div className='flex flex-wrap justify-between items-center gap-3'>
-              <h2 className='text-xl font-semibold tracking-tight text-foreground'>
+        <section className=''>
+          <Card className='overflow-hidden'>
+            <CardHeader className='flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle/40 px-5 py-4'>
+              <CardTitle className='text-xl font-semibold tracking-tight text-foreground'>
                 My Events
-              </h2>
-              <div className='flex flex-wrap justify-end-safe items-center gap-3'>
+              </CardTitle>
+              <div className='flex flex-wrap items-center justify-end gap-3'>
                 <Select
                   onValueChange={(value) => {
                     setStageFilter(
@@ -312,9 +340,9 @@ export function EventListView() {
                   />
                 </div>
               </div>
-            </div>
+            </CardHeader>
 
-            <div className='mt-4' data-tour='event-list'>
+            <CardContent className='p-0' data-tour='event-list'>
               {isLoading ? (
                 <EventDirectorySkeleton />
               ) : isError ? (
@@ -339,7 +367,7 @@ export function EventListView() {
                 </InlineNotice>
               ) : items.length === 0 ? (
                 <EmptyState
-                  className='min-h-80 bg-surface shadow-sm'
+                  className='min-h-80 bg-surface border-0 rounded-none'
                   icon={
                     <Icon
                       name={
@@ -380,150 +408,114 @@ export function EventListView() {
                   }
                 />
               ) : (
-                <div className='overflow-hidden rounded-lg'>
-                  <table className='w-full border-collapse text-sm'>
-                    <thead>
-                      <tr>
-                        <th className='sticky top-0 z-10 border-b border-border bg-surface-subtle px-4 py-4 text-left font-mono text-xs font-semibold uppercase tracking-[0.08em] text-foreground-muted'>
-                          Event
-                        </th>
-
-                        <th className='sticky top-0 z-10 border-b border-border bg-surface-subtle px-4 py-4 text-left font-mono text-xs font-semibold uppercase tracking-[0.08em] text-foreground-muted'>
-                          Services
-                        </th>
-                        <th className='sticky top-0 z-10 border-b border-border bg-surface-subtle px-4 py-4 text-left font-mono text-xs font-semibold uppercase tracking-[0.08em] text-foreground-muted'>
-                          Stage
-                        </th>
-                        <th className='sticky top-0 z-10 border-b border-border bg-surface-subtle px-4 py-4 text-left font-mono text-xs font-semibold uppercase tracking-[0.08em] text-foreground-muted'>
-                          Date
-                        </th>
-                        <th className='sticky top-0 z-10 border-b border-border bg-surface-subtle px-4 py-4 text-left font-mono text-xs font-semibold uppercase tracking-[0.08em] text-foreground-muted'>
-                          <span className='sr-only'>Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item, index) => {
-                        const status = getEventLifecycleStatus(item)
-                        const isLast = index === items.length - 1
-                        return (
-                          <tr key={item.id} className='hover:bg-surface-subtle'>
-                            <td
-                              className={cn(
-                                'px-4 py-4',
-                                !isLast && 'border-b border-border',
+                <Table
+                  className='table-fixed'
+                  containerClassName='rounded-none border-0'
+                >
+                  <TableHeader>
+                    <TableRow className='bg-surface-subtle hover:bg-surface-subtle'>
+                      <TableHead className='w-[32%]'>Event</TableHead>
+                      <TableHead className='w-[22%]'>Services</TableHead>
+                      <TableHead className='w-[18%]'>Stage</TableHead>
+                      <TableHead className='w-[20%]'>Date</TableHead>
+                      <TableHead className='w-[8%] text-right'>
+                        <span className='sr-only'>Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => {
+                      const status = getEventLifecycleStatus(item)
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell className='py-4'>
+                            <Link
+                              className='no-underline'
+                              href={getEventLifecyclePath(
+                                item.id,
+                                item.status ?? 'PLANNING',
+                                item.slug,
                               )}
                             >
-                              <Link
-                                className='no-underline'
-                                href={getEventLifecyclePath(
-                                  item.id,
-                                  item.status ?? 'PLANNING',
-                                  item.slug,
-                                )}
-                              >
-                                <span className='block font-medium text-primary'>
-                                  {displayName(item.name)}
-                                </span>
-                                <span className='block text-xs text-muted/60'>
-                                  {eventTypeOptions.find(
-                                    (option) => option.value === item.eventType,
-                                  )?.label ??
-                                    item.eventType ??
-                                    'Event'}
-                                </span>
-                              </Link>
-                            </td>
-                            <td
+                              <span className='block font-medium text-primary'>
+                                {displayName(item.name)}
+                              </span>
+                              <span className='mt-0.5 block text-xs text-muted/60'>
+                                {eventTypeOptions.find(
+                                  (option) => option.value === item.eventType,
+                                )?.label ??
+                                  item.eventType ??
+                                  'Event'}
+                              </span>
+                            </Link>
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {item.totalServices > 0 ? (
+                              <span className='text-xs text-foreground'>
+                                {item.completedServices} of {item.totalServices}{' '}
+                                services
+                              </span>
+                            ) : (
+                              <span className='text-xs text-muted'>
+                                No services yet
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            <Badge
                               className={cn(
-                                'px-4 py-4',
-                                !isLast && 'border-b border-border',
+                                'inline-flex h-6 items-center rounded-md px-2 text-xs font-light!',
+                                statusPill[status],
                               )}
                             >
-                              {item.totalServices > 0 ? (
-                                <span className='text-xs text-foreground'>
-                                  {item.completedServices} of{' '}
-                                  {item.totalServices} services
-                                </span>
-                              ) : (
-                                <span className='text-xs text-muted'>
-                                  No services yet
-                                </span>
-                              )}
-                            </td>
-                            <td
-                              className={cn(
-                                'px-4 py-4',
-                                !isLast && 'border-b border-border',
-                              )}
-                            >
-                              <Badge
-                                className={cn(
-                                  'inline-flex h-6 items-center rounded-md px-2 text-xs font-light!',
-                                  statusPill[status],
-                                )}
-                              >
-                                {getEventStatusLabel(status)}
-                              </Badge>
-                            </td>
-                            <td
-                              className={cn(
-                                'px-4 py-4',
-                                !isLast && 'border-b border-border',
-                              )}
-                            >
-                              {formatDateRange(item.startDate, item.endDate)}
-                            </td>
-                            <td
-                              className={cn(
-                                'px-4 py-4',
-                                !isLast && 'border-b border-border',
-                              )}
-                            >
-                              <DeleteEventDialog
-                                eventId={item.id}
-                                eventName={displayName(item.name)}
-                                status={item.status ?? 'PLANNING'}
-                              />
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              {getEventStatusLabel(status)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {formatDateRange(item.startDate, item.endDate)}
+                          </TableCell>
+                          <TableCell className='py-4 text-right'>
+                            <DeleteEventDialog
+                              eventId={item.id}
+                              eventName={displayName(item.name)}
+                              status={item.status ?? 'PLANNING'}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
               )}
-            </div>
-
-            {(paginated?.totalPages ?? 0) > 1 ? (
-              <div className='mt-4 flex items-center justify-between'>
-                <p className='m-0 text-xs text-foreground-muted'>
-                  Page {page + 1} of {paginated?.totalPages}
-                </p>
-                <div className='flex gap-2'>
-                  <MainButton
-                    isDisabled={page === 0}
-                    onClick={() =>
-                      setPage((current) => Math.max(0, current - 1))
-                    }
-                    size='sm'
-                    variant='outline'
-                  >
-                    Previous
-                  </MainButton>
-                  <MainButton
-                    isDisabled={page + 1 >= (paginated?.totalPages ?? 0)}
-                    onClick={() => setPage((current) => current + 1)}
-                    size='sm'
-                    variant='outline'
-                  >
-                    Next
-                  </MainButton>
-                </div>
-              </div>
-            ) : null}
+            </CardContent>
           </Card>
         </section>
+
+        {(paginated?.totalPages ?? 0) > 1 ? (
+          <div className='mt-4 flex items-center justify-between'>
+            <p className='m-0 text-xs text-foreground-muted'>
+              Page {page + 1} of {paginated?.totalPages}
+            </p>
+            <div className='flex gap-2'>
+              <MainButton
+                isDisabled={page === 0}
+                onClick={() => setPage((current) => Math.max(0, current - 1))}
+                size='sm'
+                variant='outline'
+              >
+                Previous
+              </MainButton>
+              <MainButton
+                isDisabled={page + 1 >= (paginated?.totalPages ?? 0)}
+                onClick={() => setPage((current) => current + 1)}
+                size='sm'
+                variant='outline'
+              >
+                Next
+              </MainButton>
+            </div>
+          </div>
+        ) : null}
       </main>
     </div>
   )

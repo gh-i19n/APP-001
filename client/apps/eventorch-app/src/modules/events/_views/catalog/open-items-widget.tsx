@@ -1,10 +1,16 @@
 'use client'
 
-import { cn } from '@eventorch/ui/lib/utils'
 import { Badge } from '@eventorch/ui/components/badge'
-import { Icon } from '@eventorch/ui/lib/icons/icon'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import {
   useMyIssuesAcrossOrg,
@@ -130,19 +136,29 @@ export function OpenItemsWidget() {
 
   if (isLoading) {
     return (
-      <div className='min-h-48 space-y-3 rounded-xl bg-surface p-6 shadow-sm'>
-        <Skeleton className='h-4 w-2/3' />
-        <Skeleton className='h-4 w-full' />
-        <Skeleton className='h-4 w-4/5' />
-      </div>
+      <Card className='h-full'>
+        <CardHeader>
+          <CardTitle className='text-base'>Your open work</CardTitle>
+        </CardHeader>
+        <CardContent className='space-y-3'>
+          <Skeleton className='h-4 w-2/3' />
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-4/5' />
+        </CardContent>
+      </Card>
     )
   }
 
   if (isError) {
     return (
-      <div className='min-h-48 rounded-xl bg-surface p-6 text-sm text-danger shadow-sm'>
-        Unable to load your open items. Refresh to retry.
-      </div>
+      <Card className='h-full'>
+        <CardHeader>
+          <CardTitle className='text-base'>Your open work</CardTitle>
+        </CardHeader>
+        <CardContent className='text-sm text-danger'>
+          Unable to load your open items. Refresh to retry.
+        </CardContent>
+      </Card>
     )
   }
 
@@ -154,7 +170,7 @@ export function OpenItemsWidget() {
   if (rows.length === 0) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 shadow-sm'
+        className='min-h-48 bg-surface p-6 border border-border'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
         title='Your queue is clear'
         description='No open work is assigned to you across the portfolio.'
@@ -163,15 +179,17 @@ export function OpenItemsWidget() {
   }
 
   return (
-    <section className='rounded-xl bg-surface p-5 shadow-sm'>
-      <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-        Your open work
-      </h3>
-      <ul className='m-0 max-h-96 list-none divide-y divide-border overflow-y-auto p-0'>
-        {sortForDisplay(rows).map((row) => (
-          <OpenItemRowView key={row.key} row={row} />
-        ))}
-      </ul>
-    </section>
+    <Card className='h-full'>
+      <CardHeader className='pb-0'>
+        <CardTitle className='text-base'>Your open work</CardTitle>
+      </CardHeader>
+      <CardContent className='px-0 pt-4'>
+        <ul className='m-0 max-h-96 list-none divide-y divide-border overflow-y-auto p-0'>
+          {sortForDisplay(rows).map((row) => (
+            <OpenItemRowView key={row.key} row={row} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   )
 }

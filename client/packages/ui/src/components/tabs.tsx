@@ -11,8 +11,8 @@ import * as React from "react";
  * - `underline` (default): the flat, full-width ledger tabs with an accent
  *   underbar on the active trigger. This is the historical behavior, so every
  *   existing call site keeps working untouched.
- * - `pill`: a rounded segmented control — a tinted track with a raised,
- *   surface-filled pill sliding under the active trigger. Use it for a small
+ * - `pill`: a compact bordered segmented control with a surface-filled active
+ *   segment. Use it for a small
  *   set of peer views (e.g. Brief Understanding vs Source history) where a
  *   segmented toggle reads better than document-style tabs.
  *
@@ -29,7 +29,7 @@ const tabsListVariants = cva("inline-flex items-center", {
   variants: {
     variant: {
       underline: "h-9 w-fit justify-center border-b border-border",
-      pill: "h-10 w-fit justify-center gap-1 rounded-full bg-surface-subtle p-1",
+      pill: "h-9 w-fit justify-center rounded-md border border-border bg-surface-subtle p-0.5",
     },
   },
   defaultVariants: {
@@ -45,7 +45,7 @@ const tabsTriggerVariants = cva(
       variant: {
         underline:
           "text-foreground-muted h-full flex-1 border-b-2 border-transparent px-4 py-1 data-[state=inactive]:border-border data-[state=active]:border-primary data-[state=active]:text-primary",
-        pill: "text-foreground-muted h-full rounded-full px-4 py-1 data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-sm",
+        pill: "h-full rounded-sm border border-transparent px-3 py-1 text-foreground-muted data-[state=active]:border-border data-[state=active]:bg-surface data-[state=active]:text-foreground",
       },
     },
     defaultVariants: {

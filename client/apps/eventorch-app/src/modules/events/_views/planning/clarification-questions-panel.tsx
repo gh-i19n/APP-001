@@ -250,7 +250,7 @@ export function ClarificationQuestionsPanel({
       <div
         aria-busy="true"
         aria-label="Loading clarification questions"
-        className={cn("overflow-hidden rounded-xl bg-surface shadow-sm")}
+        className={cn("overflow-hidden rounded-xl bg-surface border border-border")}
       >
         {[0, 1, 2].map((row) => (
           <div
@@ -270,7 +270,7 @@ export function ClarificationQuestionsPanel({
   if (issuesQuery.isError) {
     return (
       <EmptyState
-        className="min-h-72 bg-surface shadow-sm"
+        className="min-h-72 bg-surface border border-border"
         icon={<Icon name="Warning2" size={20} />}
         title="Clarification questions are unavailable"
         description="The existing decision record is safe. Reconnect and try loading the queue again."

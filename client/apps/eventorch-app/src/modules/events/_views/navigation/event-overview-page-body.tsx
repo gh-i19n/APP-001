@@ -137,7 +137,7 @@ export function EventOverviewPageBody({
       {/*
         The overview is a working surface, not the marquee portfolio landing,
         so the shared PageHeader is used WITHOUT `display`: the event name is
-        set in Schibsted Grotesk at the header's standard scale, and hierarchy
+        set in Geist at the header's standard scale, and hierarchy
         comes from weight + colour rather than an oversized title. The eyebrow
         carries the event's classification and current lifecycle stage, and the
         permission-gated Edit control sits in the header's `actions` slot.
@@ -172,7 +172,7 @@ export function EventOverviewPageBody({
       <section
         aria-labelledby='overview-next-action'
         className={cn(
-          'mt-8 grid overflow-hidden rounded-xl bg-surface shadow-sm lg:grid-cols-3',
+          'mt-8 grid overflow-hidden rounded-xl bg-surface border border-border lg:grid-cols-3',
         )}
       >
         <div className={cn('p-6 sm:p-8 lg:col-span-2')}>

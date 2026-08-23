@@ -479,7 +479,7 @@ export function BriefUnderstandingDocument({
             outline has room to travel while the chapters scroll. */}
         <div className={cn('hidden lg:block')}>
           <DocumentOutline
-            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 shadow-sm')}
+            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 border border-border')}
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
@@ -504,7 +504,7 @@ export function BriefUnderstandingDocument({
               const fill = chapterFillCount(chapter, understanding.content)
               return (
                 <AccordionItem
-                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border-0 bg-surface shadow-sm')}
+                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface ')}
                   id={chapter.id}
                   key={chapter.id}
                   value={chapter.id}

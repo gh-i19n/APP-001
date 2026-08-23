@@ -291,7 +291,7 @@ export default function PlanningIssueReviewPage() {
         {screen === "form" && data && (
           <>
             {/* Question card */}
-            <div className="bg-surface rounded-2xl border border-border overflow-hidden mb-5 shadow-sm">
+            <div className="bg-surface rounded-2xl border border-border overflow-hidden mb-5 ">
               <div className="bg-foreground px-8 pt-8 pb-7">
                 <div className="text-xs font-semibold text-foreground-muted mb-4">
                   Planning Question &nbsp;·&nbsp; {data.eventName}
@@ -313,7 +313,7 @@ export default function PlanningIssueReviewPage() {
             </div>
 
             {/* Answer form */}
-            <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm">
+            <div className="bg-surface rounded-2xl border border-border p-6 ">
               <h2 className="text-sm font-semibold text-foreground mb-1">
                 Your answer
               </h2>

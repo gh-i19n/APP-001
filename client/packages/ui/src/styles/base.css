@@ -1,181 +1,162 @@
-/* Base Typography and Element Styles */
-
-/*
- * Density scaling via root font-size.
- * All rem values — Tailwind utilities, --text-* tokens, spacing — scale automatically.
- *
- * The ladder was raised one notch (was 14/15/16px) so that the smallest text
- * token never renders below ~12px: text-xs is 0.8125rem, which at the 15px
- * mobile floor equals 12.2px. The critique that preceded this change found
- * 10.5px labels across working pages — readable on a good display, failing
- * on an average laptop — and the fix had to live here, in the shared scale,
- * not in a hundred one-off overrides.
- *
- * Mobile default  (< 1024px) : 15px  — dense but readable floor
- * lg              (1024px+)  : 16px  — standard desktop
- * 2xl             (1536px+)  : 17px  — large display, restore full scale
- */
+/* Base typography and native element behavior for every Eventorch surface. */
 
 html {
-    font-size: 15px;
-    background: var(--background);
+  font-size: 16px;
+  background: var(--background);
+  color-scheme: light;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (min-width: 1024px) {
-    html {
-        font-size: 16px;
-    }
-}
-
-@media (min-width: 1536px) {
-    html {
-        font-size: 17px;
-    }
+html.dark {
+  color-scheme: dark;
 }
 
 @layer base {
-    * {
-        @apply border-border;
-    }
+  * {
+    @apply border-border;
+  }
 
-    /* Mobile-only iOS zoom-on-focus guard — see the matching note in
+  *:focus-visible {
+    scroll-margin-block: 1rem;
+  }
+
+  /* Mobile-only iOS zoom-on-focus guard — see the matching note in
        utilities.css. Scoped to phone widths so Tailwind text-size utilities
        (text-xs, text-sm) apply to inputs on larger screens. */
-    @media (max-width: 640px) {
-        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
-        select,
-        textarea {
-            font-size: 16px;
-        }
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+        [type="range"]
+      ):not([type="color"]),
+    select,
+    textarea {
+      font-size: 16px;
     }
+  }
 
-    body {
-        color: var(--foreground);
-        background: var(--background);
-    }
+  body {
+    color: var(--foreground);
+    background: var(--background);
+    font-family: var(--font-family-sans);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    line-height: var(--leading-normal);
+    letter-spacing: -0.005em;
+  }
 
-    /*body {*/
-    /*    min-height: 100vh;*/
-    /*    font-size: var(--text-base);*/
-    /*    line-height: var(--leading-normal);*/
-    /*    letter-spacing: 0;*/
-    /*    text-rendering: optimizeLegibility;*/
-    /*}*/
-    /*h1,*/
-    /*h2,*/
-    /*h3,*/
-    /*h4,*/
-    /*h5,*/
-    /*h6 {*/
-    /*    font-weight: 500;*/
-    /*    line-height: var(--leading-tight);*/
-    /*    color: var(--foreground);*/
-    /*    letter-spacing: 0;*/
-    /*}*/
-    /* Only h1 uses the display serif. Every other heading level and all body
-       copy stay on the sans stack, so the serif marks the single page title
-       rather than competing with it at three or four levels down the page. */
-    h1 {
-        font-family: var(--font-family-serif), sans-serif;
-        font-weight: 400;
-        /* The display slot now uses the Schibsted grotesque; size, weight, and
-           tracking carry the marquee voice instead of a second family. */
-    }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--foreground);
+    font-family: var(--font-family-sans);
+    font-weight: 600;
+    line-height: var(--leading-tight);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
 
-    h1 {
-        font-size: var(--text-5xl);
-    }
+  h1 {
+    font-size: var(--text-4xl);
+  }
 
-    h2 {
-        font-size: var(--text-4xl);
-    }
+  h2 {
+    font-size: var(--text-3xl);
+  }
 
-    h3 {
-        font-size: var(--text-3xl);
-    }
+  h3 {
+    font-size: var(--text-2xl);
+  }
 
-    h4 {
-        font-size: var(--text-2xl);
-    }
+  h4 {
+    font-size: var(--text-xl);
+  }
 
-    h5 {
-        font-size: var(--text-xl);
-    }
+  h5 {
+    font-size: var(--text-lg);
+  }
 
-    h6 {
-        font-size: var(--text-lg);
-    }
+  h6 {
+    font-size: var(--text-base);
+  }
 
-    p {
-        color: var(--foreground-muted);
-        letter-spacing: 0;
-        @apply leading-relaxed;
-    }
+  p {
+    color: var(--foreground-muted);
+    line-height: var(--leading-normal);
+  }
 
-    /*code,*/
-    /*pre,*/
-    /*.mono {*/
-    /*    font-family: var(--font-family-mono);*/
-    /*    font-size: var(--text-sm);*/
-    /*}*/
-    small,
-    .text-sm {
-        font-size: var(--text-sm);
-    }
+  code,
+  pre,
+  kbd,
+  samp,
+  .mono {
+    font-family: var(--font-family-mono);
+  }
 
-    .text-xs {
-        font-size: var(--text-xs);
-    }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  small,
+  .text-sm {
+    font-size: var(--text-sm);
+  }
 
-    .text-lg {
-        font-size: var(--text-lg);
-    }
+  .text-xs {
+    font-size: var(--text-xs);
+  }
 
-    .text-xl {
-        font-size: var(--text-xl);
-    }
+  .text-lg {
+    font-size: var(--text-lg);
+  }
 
-    .text-2xl {
-        font-size: var(--text-2xl);
-    }
+  .text-xl {
+    font-size: var(--text-xl);
+  }
 
-    .text-3xl {
-        font-size: var(--text-3xl);
-    }
+  .text-2xl {
+    font-size: var(--text-2xl);
+  }
 
-    .text-4xl {
-        font-size: var(--text-4xl);
-    }
+  .text-3xl {
+    font-size: var(--text-3xl);
+  }
 
-    .text-5xl {
-        font-size: var(--text-5xl);
-    }
+  .text-4xl {
+    font-size: var(--text-4xl);
+  }
 
-    .text-6xl {
-        font-size: var(--text-6xl);
-    }
+  .text-5xl {
+    font-size: var(--text-5xl);
+  }
 
-    .leading-none {
-        line-height: var(--leading-none);
-    }
+  .text-6xl {
+    font-size: var(--text-6xl);
+  }
 
-    .leading-tight {
-        line-height: var(--leading-tight);
-    }
+  .leading-none {
+    line-height: var(--leading-none);
+  }
 
-    .leading-snug {
-        line-height: var(--leading-snug);
-    }
+  .leading-tight {
+    line-height: var(--leading-tight);
+  }
 
-    .leading-normal {
-        line-height: var(--leading-normal);
-    }
+  .leading-snug {
+    line-height: var(--leading-snug);
+  }
 
-    .leading-relaxed {
-        line-height: var(--leading-relaxed);
-    }
+  .leading-normal {
+    line-height: var(--leading-normal);
+  }
 
-    .leading-loose {
-        line-height: var(--leading-loose);
-    }
+  .leading-relaxed {
+    line-height: var(--leading-relaxed);
+  }
+
+  .leading-loose {
+    line-height: var(--leading-loose);
+  }
 }

@@ -154,7 +154,7 @@ export function ResolutionEngine({
         <EmptyState
           className={cn(
             "border border-border bg-surface",
-            appearance === "workspace" && "shadow-sm",
+            appearance === "workspace" && "border border-border",
           )}
           icon={<Icon name="ClipboardText" size={20} />}
           description={
@@ -170,7 +170,7 @@ export function ResolutionEngine({
               : "m-0 flex list-none flex-col p-0",
             appearance === "cards" && layout === "list" && "gap-1.5 pb-6",
             appearance === "workspace" &&
-              "overflow-hidden rounded-xl bg-surface shadow-sm [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
+              "overflow-hidden rounded-xl bg-surface  [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
           )}
         >
           {visibleItems.map((item) => (

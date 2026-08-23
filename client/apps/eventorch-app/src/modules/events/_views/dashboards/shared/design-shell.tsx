@@ -124,7 +124,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
       <SidebarInset className={cn('min-w-0 bg-background')}>
         <header
           className={cn(
-            'sticky top-0 z-50 bg-surface/90 shadow-sm backdrop-blur-md',
+            'sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur-sm',
           )}
         >
           <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-5')}>

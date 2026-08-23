@@ -30,13 +30,13 @@ function OpenQuestionsLoading() {
       aria-busy='true'
       aria-label='Loading open questions'
     >
-      <div className={cn('rounded-xl bg-surface p-5 shadow-sm sm:p-6')}>
+      <div className={cn('rounded-xl bg-surface p-5 border border-border sm:p-6')}>
         <Skeleton className={cn('h-3 w-28')} />
         <Skeleton className={cn('mt-4 h-7 w-2/3')} />
         <Skeleton className={cn('mt-3 h-4 w-full max-w-xl')} />
         <Skeleton className={cn('mt-6 h-2 w-full')} />
       </div>
-      <div className={cn('overflow-hidden rounded-xl bg-surface shadow-sm')}>
+      <div className={cn('overflow-hidden rounded-xl bg-surface border border-border')}>
         {[0, 1, 2].map((row) => (
           <div
             className={cn('border-b border-border p-5 last:border-b-0')}
@@ -74,7 +74,7 @@ function DecisionOverview({
   const progress = Math.round((resolvedCount / totalCount) * 100)
 
   return (
-    <section className={cn('rounded-xl bg-surface p-6 shadow-sm sm:p-8')}>
+    <section className={cn('rounded-xl bg-surface p-6 border border-border sm:p-8')}>
       {/* The two-column-plus-aside idiom the reference pages use (overview's
           next-action band, concept's approval path): the working content takes
           two thirds, a quiet third column carries the supporting link. Using
@@ -234,7 +234,7 @@ export function OpenQuestionsView() {
             <OpenQuestionsLoading />
           ) : issues.isError ? (
             <EmptyState
-              className={cn('min-h-80 bg-surface shadow-sm')}
+              className={cn('min-h-80 bg-surface border border-border')}
               icon={<Icon name='Warning2' size={20} />}
               title='Open Questions could not be loaded'
               description='The decision queue is temporarily unavailable. Your existing questions and answers have not been changed.'
@@ -250,7 +250,7 @@ export function OpenQuestionsView() {
             />
           ) : questions.length === 0 ? (
             <EmptyState
-              className={cn('min-h-96 bg-surface shadow-sm')}
+              className={cn('min-h-96 bg-surface border border-border')}
               icon={<Icon name='TickCircle' size={20} />}
               title='The brief has no open decisions'
               description='When the Brief identifies missing information or a conflicting value, it will arrive here with its source context intact.'

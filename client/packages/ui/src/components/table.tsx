@@ -12,7 +12,7 @@ function Table({
     <div
       data-slot="table-container"
       className={cn(
-        "relative min-w-0 max-w-full overflow-x-auto",
+        "relative min-w-0 max-w-full overflow-x-auto rounded-lg border border-border bg-surface",
         containerClassName,
       )}
     >
@@ -85,7 +85,7 @@ function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "text-foreground-muted h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap text-foreground-muted [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...properties}

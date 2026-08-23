@@ -100,7 +100,7 @@ export function CapabilityBoard({
 
             return (
               <AccordionItem
-                className='overflow-hidden rounded-lg border border-border bg-surface shadow-sm last:border-border'
+                className='overflow-hidden rounded-lg border border-border bg-surface  last:border-border'
                 key={capability.id}
                 value={capability.id}
               >

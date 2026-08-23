@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { cn } from '../lib/utils';
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
-import { type VariantProps } from 'class-variance-authority';
-import * as React from 'react';
-import { toggleVariants } from './toggle';
+import { cn } from "../lib/utils";
+import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
+import { type VariantProps } from "class-variance-authority";
+import * as React from "react";
+import { toggleVariants } from "./toggle";
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants>
 >({
-  size: 'default',
-  variant: 'default',
+  size: "default",
+  variant: "default",
 });
 
 function ToggleGroup({
@@ -27,8 +27,8 @@ function ToggleGroup({
       data-variant={variant}
       data-size={size}
       className={cn(
-        'group/toggle-group flex w-fit items-center rounded-md data-[variant=outline]:shadow-sm',
-        className
+        "group/toggle-group flex w-fit items-center rounded-md",
+        className,
       )}
       {...properties}
     >
@@ -66,8 +66,8 @@ function ToggleGroupItem({
         // their content and the labels overlapped and spilled past the group.
         // `shrink-0` keeps each segment at its natural width; the group's
         // `w-fit` then sums them into a correct segmented control.
-        'shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l',
-        className
+        "shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l",
+        className,
       )}
       {...properties}
     >

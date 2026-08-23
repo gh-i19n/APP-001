@@ -369,7 +369,7 @@ function CollapsibleSection({
 
   return (
     <AccordionItem
-      className={cn('overflow-hidden rounded-xl border-0 bg-surface shadow-sm')}
+      className={cn('overflow-hidden rounded-xl border border-border bg-surface ')}
       value={value}
     >
       <AccordionTrigger
@@ -453,7 +453,7 @@ function ExecutiveSummaryCard({
   readonly readOnly?: boolean
 }) {
   return (
-    <section className={cn('overflow-hidden rounded-2xl bg-surface shadow-sm')}>
+    <section className={cn('overflow-hidden rounded-2xl bg-surface border border-border')}>
       {/* The dark north-star field gives the proposition one unmistakable focal point. */}
       <div
         className={cn(
@@ -1125,7 +1125,7 @@ export function BigIdeaBlueprintCard({
       {actions ? (
         <div
           className={cn(
-            'mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-end',
+            'mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 border border-border sm:flex-row sm:items-center sm:justify-end',
           )}
         >
           {actions}
@@ -1179,7 +1179,7 @@ export function BigIdeaBlueprintCard({
         {onRegenerate || onExport ? (
           <div
             className={cn(
-              'flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm sm:flex-row sm:items-center',
+              'flex flex-col gap-2 rounded-xl bg-surface p-4 border border-border sm:flex-row sm:items-center',
             )}
           >
             {onRegenerate && !readOnly ? (
@@ -1350,7 +1350,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     return (
       <div
         className={cn(
-          'mt-4 rounded-2xl bg-surface px-5 py-8 text-center shadow-sm sm:px-8 sm:py-10',
+          'mt-4 rounded-2xl bg-surface px-5 py-8 text-center border border-border sm:px-8 sm:py-10',
         )}
       >
         <div
@@ -1388,7 +1388,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
 
     return (
       <EmptyState
-        className='mt-4 rounded-2xl bg-surface shadow-sm'
+        className='mt-4 rounded-2xl bg-surface border border-border'
         icon={
           <Icon
             className={cn(

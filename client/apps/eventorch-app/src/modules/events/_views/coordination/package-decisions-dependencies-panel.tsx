@@ -185,7 +185,7 @@ export function PackageDecisionsDependenciesPanel({
               const isOpen = decision.status === 'OPEN'
               return (
                 <article
-                  className={cn('rounded-lg bg-surface-subtle p-4 shadow-sm')}
+                  className={cn('rounded-lg bg-surface-subtle p-4 border border-border')}
                   key={decision.id}
                 >
                   <div className={cn('flex items-start justify-between gap-3')}>
@@ -300,7 +300,7 @@ export function PackageDecisionsDependenciesPanel({
                 ? dependency.successorPackageId
                 : dependency.predecessorPackageId
               return (
-                <article className={cn('rounded-lg bg-surface-subtle p-4 shadow-sm')} key={dependency.id}>
+                <article className={cn('rounded-lg bg-surface-subtle p-4 border border-border')} key={dependency.id}>
                   <div className={cn('flex items-start justify-between gap-3')}>
                     <div>
                       <p className={cn('m-0 text-sm font-medium text-foreground')}>

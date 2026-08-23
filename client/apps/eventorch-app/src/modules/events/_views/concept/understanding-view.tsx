@@ -233,7 +233,7 @@ export function UnderstandingContent({
       {conceptLocked && hasUnderstanding ? (
         <div
           className={cn(
-            'mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 shadow-sm',
+            'mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 border border-border',
           )}
         >
           <Icon

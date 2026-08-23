@@ -904,7 +904,7 @@ function PackagePlanningCanvas({
                   <Panel position="bottom-left">
                     <div
                       aria-live="polite"
-                      className="max-w-sm rounded-md border border-danger/40 bg-surface px-3 py-2 text-xs leading-relaxed text-danger shadow-sm"
+                      className="max-w-sm rounded-md border border-danger/40 bg-surface px-3 py-2 text-xs leading-relaxed text-danger "
                       role="alert"
                     >
                       {connectionError}

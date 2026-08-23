@@ -267,7 +267,7 @@ export function RfpWorkingPanel({
                   return (
                     <div
                       className={cn(
-                        "rounded-xl bg-surface-subtle p-4 shadow-sm",
+                        "rounded-xl bg-surface-subtle p-4 border border-border",
                         proposal.status === "AWARDED" && "ring-1 ring-success",
                       )}
                       key={proposal.id}

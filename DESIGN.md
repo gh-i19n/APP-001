@@ -1,258 +1,224 @@
 ---
-name: Eventorch
-description: A quiet, high-signal operations room for running corporate events.
+name: Eventorch Flat Operations System
+description: A minimal, high-signal shadcn design system for operational event work.
 colors:
-  paper: "oklch(0.985 0.004 255)"
-  surface: "oklch(0.998 0.001 255)"
-  surface-subtle: "oklch(0.96 0.008 255)"
-  surface-hover: "oklch(0.925 0.01 255)"
-  ink: "oklch(0.225 0.018 260)"
-  ink-muted: "oklch(0.44 0.022 260)"
-  muted: "oklch(0.55 0.022 260)"
-  hairline: "oklch(0.86 0.014 255)"
-  hairline-strong: "oklch(0.76 0.018 260)"
-  decision-cobalt: "oklch(0.5 0.19 264)"
-  cobalt-deep: "oklch(0.44 0.18 264)"
-  cobalt-mist: "oklch(0.94 0.035 264)"
-  success: "oklch(0.41 0.12 150)"
-  success-subtle: "oklch(0.945 0.035 150)"
-  warning: "oklch(0.43 0.105 75)"
-  warning-subtle: "oklch(0.95 0.04 75)"
-  danger: "oklch(0.46 0.17 25)"
-  danger-hover: "oklch(0.4 0.16 25)"
-  danger-subtle: "oklch(0.95 0.04 25)"
-  inverse-surface: "oklch(0.18 0.014 260)"
-  inverse-ink: "oklch(0.94 0.008 255)"
-  inverse-muted: "oklch(0.72 0.018 255)"
-  inverse-cobalt: "oklch(0.72 0.14 264)"
+  background: "oklch(0.985 0 0)"
+  surface: "oklch(1 0 0)"
+  surface-subtle: "oklch(0.97 0 0)"
+  surface-hover: "oklch(0.945 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  foreground-muted: "oklch(0.455 0 0)"
+  border: "oklch(0.895 0 0)"
+  border-strong: "oklch(0.78 0 0)"
+  primary: "oklch(0.205 0 0)"
+  primary-hover: "oklch(0.269 0 0)"
+  primary-foreground: "oklch(0.985 0 0)"
+  success: "oklch(0.43 0.12 150)"
+  warning: "oklch(0.5 0.11 75)"
+  danger: "oklch(0.5 0.19 27)"
 typography:
-  display:
-    fontFamily: "'Schibsted Grotesk', Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 500
-    lineHeight: 1.1
-    letterSpacing: "normal"
+  title:
+    fontFamily: "Geist, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
   body:
-    fontFamily: "'Schibsted Grotesk', Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1rem"
+    fontFamily: "Geist, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "normal"
-  label:
-    fontFamily: "'IBM Plex Mono', ui-monospace, 'SF Mono', monospace"
+    letterSpacing: "-0.005em"
+  metadata:
+    fontFamily: "Geist Mono, SF Mono, ui-monospace, monospace"
     fontSize: "0.8125rem"
     fontWeight: 500
-    lineHeight: 1.25
-    letterSpacing: "0.08em"
-rounded:
-  sm: "4px"
-  md: "6px"
+    lineHeight: 1.35
+    letterSpacing: "0.04em"
+radius:
+  sm: "4.8px"
+  md: "6.4px"
   lg: "8px"
-  full: "9999px"
+  xl: "11.2px"
 components:
   button-primary:
-    backgroundColor: "{colors.decision-cobalt}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.md}"
-    padding: "0 1rem"
-    height: "2.25rem"
-  button-ghost:
-    backgroundColor: "transparent"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "0 1rem"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    border: "1px solid transparent"
+    radius: "{radius.md}"
     height: "2.25rem"
   card:
     backgroundColor: "{colors.surface}"
-    rounded: "{rounded.lg}"
-    padding: "1.5rem"
+    border: "1px solid {colors.border}"
+    radius: "{radius.lg}"
+    shadow: "none"
   input:
-    backgroundColor: "{colors.surface-subtle}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
+    backgroundColor: "{colors.surface}"
+    border: "1px solid {colors.border-strong}"
+    radius: "{radius.md}"
     height: "2.25rem"
-  badge:
-    backgroundColor: "{colors.decision-cobalt}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.full}"
+    shadow: "none"
 ---
 
-# Design System: Eventorch
+# Eventorch design system
 
-## Overview
+## North star
 
-**Creative North Star: "The Cobalt Operations Room"**
+Eventorch is a quiet operations workspace. The interface uses the flat, thin-border grammar associated with modern shadcn applications: neutral planes, crisp 1px boundaries, compact type, restrained corners, and no decorative elevation. Content and workflow state carry the hierarchy; chrome recedes.
 
-Eventorch follows the Linear strategy, not Linear's skin: an interface that is minimal, calm, keyboard-first, and opinionated to the pixel. The work is the protagonist; the interface recedes until a decision is required.
+The system is intentionally monochrome for navigation and action. Success, warning, and danger colors appear only when they communicate a real state. This makes color meaningful and keeps dense event-planning screens calm.
 
-Cool, near-achromatic neutral surfaces carry almost all of the visual weight. A single deep accent — **Decision Cobalt** — marks action, selection, and commitment, and nothing else. Success, warning, and danger hues surface only when they carry real meaning. Resting surfaces share one soft elevation (`shadow-sm`); only overlays (dialogs, popovers, tooltips) lift higher. Hairline borders divide where a heavier stroke would shout, and motion is brief and purposeful — a state change, never a spectacle.
+## Design principles
 
-Typography enforces the same economy: one family — Schibsted Grotesk, a calm editorial grotesque — does all the work, with hierarchy carried by size, weight, and tracking rather than a second face. The marquee title steps up to medium weight; everything operational stays regular; IBM Plex Mono handles metadata, eyebrows, timestamps, and labels.
+1. **Flat by default.** Every resting surface uses a fill plus a 1px border. Cards, fields, tables, headers, sidebars, and inline panels do not cast shadows.
+2. **Semantic tokens only.** Components consume roles such as `background`, `surface`, `border`, `primary`, and `danger`; they never own raw palette values.
+3. **One compact hierarchy.** Geist carries all product text. Geist Mono is limited to IDs, dates, timestamps, counts, and short metadata.
+4. **Neutral action.** Primary actions use near-black in light mode and near-white in dark mode. Color is reserved for status and recovery.
+5. **Purposeful boundaries.** Use one enclosing border for a group, then dividers inside it. Avoid cards nested inside cards.
+6. **Accessible states are part of the component.** Focus, hover, active, disabled, invalid, loading, empty, and error treatments are not left to feature code.
+7. **Icons orient; labels explain.** All icons come from the Eventorch registry and pair with visible text unless the action has an accessible name and is universally understood.
 
-**Key Characteristics:**
+## Color system
 
-- Cool, near-achromatic neutral field with Decision Cobalt as the sole accent
-- One consistent soft elevation (`shadow-sm`) for every resting card and container
-- Border or shadow, never both; elevation replaces the border for separation
-- Schibsted Grotesk as the single voice; IBM Plex Mono for data and metadata
-- Density ladder (15/16/17px root) that keeps the smallest text legible
-- Precise, quiet controls; no decorative sparkle, no emoji, no illustration noise
+### Neutral roles
 
-## Colors
+- `background`: the application canvas, slightly off-white in light mode.
+- `surface`: cards, menus, tables, fields, and the sidebar.
+- `surface-subtle`: selected rows, secondary controls, grouped tracks, and recessed editing regions.
+- `surface-hover`: hover and pressed feedback for neutral controls.
+- `foreground`: headings, primary values, and high-emphasis icons.
+- `foreground-muted`: descriptions, helper text, placeholders, and metadata.
+- `border`: the default 1px separator.
+- `border-strong`: form-control edges and emphasized boundaries.
 
-A single role-based language: neutrals do the work, cobalt decides, and three support hues signal state. All values are OKLCH so perceived lightness stays predictable across light and dark modes.
+### Action and status roles
 
-### Primary
+- `primary`: the sole high-emphasis action and selected-state color. It is neutral, not decorative.
+- `success`, `warning`, and `danger`: reserved for verified semantic states. Each may use its matching subtle background.
+- Do not introduce additional product accents at feature level. Charts may use the five shared chart roles only when multiple series genuinely need distinction.
 
-- **Decision Cobalt** (`oklch(0.5 0.19 264)`): The only accent. Reserved for actions, selection, focus, links, and active states. Its rarity is the point.
-- **Cobalt Deep** (`oklch(0.44 0.18 264)`): Hover/pressed state of Decision Cobalt.
-- **Cobalt Mist** (`oklch(0.94 0.035 264)`): Tinted fill behind selected rows, hover hints, and emphasis without commitment.
-- **Paper (on-cobalt ink)** (`oklch(0.985 0.004 255)`): Text and icons sitting on cobalt.
+### Dark mode
 
-### Neutral
-
-- **Paper** (`oklch(0.985 0.004 255)`): The application background — a cool, faintly blue off-white.
-- **Surface** (`oklch(0.998 0.001 255)`): Cards and raised panels; brighter than Paper so panels read against the field.
-- **Surface Subtle** (`oklch(0.96 0.008 255)`): Recessed fills, secondary buttons, disabled controls.
-- **Surface Hover** (`oklch(0.925 0.01 255)`): Hover fill for ghost/secondary controls and list rows.
-- **Ink** (`oklch(0.225 0.018 260)`): Primary text — a blue-tinted near-black, never pure black.
-- **Ink Muted** (`oklch(0.44 0.022 260)`): Secondary text, descriptions, placeholders.
-- **Muted** (`oklch(0.55 0.022 260)`): Tertiary text — timestamps, captions, faintest metadata; one step lighter than Ink Muted.
-- **Hairline** (`oklch(0.86 0.014 255)`): Default borders and dividers.
-- **Hairline Strong** (`oklch(0.76 0.018 260)`): Input strokes and emphasized edges.
-
-### Inverse (the permanent dark shell)
-
-- **Inverse Surface** (`oklch(0.18 0.014 260)`): The sidebar and auth shell stay dark in both modes, giving the app a fixed anchor.
-- **Inverse Ink / Muted** (`oklch(0.94 0.008 255)` / `oklch(0.72 0.018 255)`): Text on the inverse shell.
-- **Inverse Cobalt** (`oklch(0.72 0.14 264)`): Accent on the inverse shell, lifted for contrast.
-
-### Semantic
-
-- **Success** (`oklch(0.41 0.12 150)`): Green; only where something is confirmed healthy or accepted.
-- **Warning** (`oklch(0.43 0.105 75)`): Amber; only where attention is needed.
-- **Danger** (`oklch(0.46 0.17 25)`): Red; only where something is wrong or destructive.
-
-### Named Rules
-
-**The One Accent Rule.** Decision Cobalt is used on a small fraction of any screen. It is never a decorative wash; every cobalt pixel marks something the planner can act on. If a surface starts to feel colorful, a second accent has leaked in — remove it.
-
-**The Cool Ink Rule.** Text is never pure black (`oklch(0 0 0)`) or pure white; Ink and Paper carry a faint blue cast that keeps large text blocks from feeling harsh.
+Dark mode overrides the same semantic roles; components never branch to a second palette. Borders become translucent light edges, surfaces step up from the canvas, and primary action polarity reverses. Contrast and hierarchy must remain equivalent to light mode.
 
 ## Typography
 
-**UI / Display Font:** Schibsted Grotesk (with Inter, system-ui fallback)
-**Label/Mono Font:** IBM Plex Mono (with ui-monospace fallback)
+### Families
 
-**Character:** One family carries the whole interface. Schibsted Grotesk is a calm, editorial grotesque — neutral enough for dense operational reading, with enough character to give the wordmark and marquee title a considered voice. Hierarchy comes from size, weight, and tracking, never from adding a second face. IBM Plex Mono carries the technical, all-caps metadata.
+- **Geist:** UI, headings, controls, navigation, and product copy.
+- **Geist Mono:** timestamps, IDs, dates, tabular numerals, keyboard shortcuts, and compact metadata only.
 
-### Hierarchy
+### Weight contract
 
-- **Display** (Schibsted Grotesk 500, `3.5rem`/`1.1`): The one marquee/brand title. Medium weight and tight leading step it above the working surface.
-- **Title** (Schibsted Grotesk 400, `2.5rem`, tight): The working-page `h1` — regular weight, quiet.
-- **Headline** (Schibsted Grotesk 500–600, `1.875rem`–`1.5rem`): Section and card headings.
-- **Body** (Schibsted Grotesk 400, `1rem`/`1.5`): Default copy; muted descriptions at `0.875rem` with relaxed `1.625` leading.
-- **Label** (IBM Plex Mono 500–700, `0.8125rem`, `0.08em` tracking, uppercase): Eyebrows, timestamps, table metadata, and status labels.
+- `400` regular: body copy, descriptions, values, inactive navigation.
+- `500` medium: buttons, labels, table headers, active navigation, metadata.
+- `600` semibold: page, section, card, and dialog headings.
+- `700` bold: exceptional numeric emphasis only. Do not use bold as the default heading weight.
+- Do not use `300`, `800`, or `900` in application UI.
 
-### Named Rules
+### Type scale
 
-**The One Face Rule.** Schibsted Grotesk is the only text face; IBM Plex Mono appears only for data, measurement, and metadata. A second display face is a mistake — hierarchy comes from size, weight, and tracking.
+- Page title: `text-2xl` / 24px, semibold, tight tracking.
+- Marquee title: `text-3xl` / 30px, semibold; reserved for a true landing surface.
+- Section title: `text-lg` / 18px, semibold.
+- Card title and control label: `text-sm` / 14px, medium or semibold.
+- Body: `text-sm` / 14px, regular, 1.5 line height.
+- Metadata floor: `text-xs` / 13px. No product text renders smaller.
 
-**The 13px Floor Rule.** `0.8125rem` is the smallest text anywhere. The density ladder raises the root size (15px mobile → 16px desktop → 17px large display) so that floor never drops below ~12.2px rendered, even on a small phone.
+Use size and weight before color. Use uppercase only for short lifecycle eyebrows or technical metadata, never for paragraphs, buttons, or repeated card headings.
 
-## Layout
+## Shape and spacing
 
-Density is governed by a root font-size ladder rather than per-element tweaks: `15px` below 1024px, `16px` at 1024px+, `17px` at 1536px+. Every `rem`-based token scales with it, so the whole interface densifies or relaxes together.
+The base radius is `0.5rem` (8px), with the shadcn multiplicative radius scale. Buttons and fields use `rounded-md`; cards and dialogs use `rounded-lg`; only large containing surfaces may use `rounded-xl`. Pills are reserved for tags, statuses, avatars, and binary switches.
 
-Spacing follows a 4px base rhythm via the Tailwind scale, tightened for operational density: working pages prefer compact controls (`h-9` inputs and buttons, `px-3.5` field padding) and `gap-5`/`gap-6` vertical breathing room between sections. Page headers stack on narrow screens and become a title/actions row at `sm`, with the action cluster kept at natural width (`shrink-0`) so the title column absorbs overflow. Horizontal overflow is clipped globally; minimum viewport is 320px.
+Spacing follows Tailwind's 4px rhythm. Controls are 32–40px tall, working sections use 16–24px internal padding, and major page regions use 24–32px separation. Mobile controls that are primary to the task should provide at least a 44px touch target even when the visible control remains compact.
 
-## Elevation & Depth
+## Borders and elevation
 
-Elevation is expressed through **one** consistent shadow level, never through a mix of border and shadow. Every resting elevated surface — cards, panels, and table containers — carries the same soft elevation (`shadow-sm`) so the whole interface reads as a single plane system. A surface uses either a hairline border **or** a shadow, never both; shadow elevation is the preferred way to separate a `surface` from the `paper` background. Stronger shadows are reserved for transient overlays (popovers, dropdowns, dialogs).
+### Resting surfaces
 
-### Shadow Vocabulary
+- Cards, panels, tables, sidebars, sticky headers, form controls, segmented controls, and inline notices: `border border-border`, `shadow-none`.
+- Form controls use `border-input` and strengthen to `border-ring` on focus.
+- Selected groups change fill or border color; they do not rise off the page.
 
-- **Surface** (`shadow-sm`, `0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 2px 4px oklch(0 0 0 / 0.05)`): The one elevation for resting cards, panels, and table containers.
-- **Float** (`shadow-md`, `0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 8px 24px oklch(0 0 0 / 0.06)`): Raised transient surfaces — popovers and dropdowns.
-- **Overlay** (`shadow-lg`, `0 18px 38px -16px oklch(0 0 0 / 0.08), 0 2px 8px oklch(0 0 0 / 0.04)`): Dialogs and large floats.
+### Transient layers
 
-### Named Rules
+Only content that temporarily overlaps another interaction plane may use elevation:
 
-**The One Elevation Rule.** All resting surfaces share a single elevation level — `shadow-sm`. A component is either bordered or shadowed, never both. Mixing `shadow-xs` and `shadow-sm` across sibling surfaces on one screen is a defect: the resting elevation level is a system constant, not a per-component choice.
+- Dropdowns, selects, popovers, hover cards, and navigation menus: `shadow-md` plus a 1px border.
+- Dialogs, sheets, toasts, and large chart tooltips: `shadow-lg` or `shadow-xl` plus a 1px border.
+- The overlay shadow communicates stacking; it must not be copied to resting feature surfaces.
 
-## Shapes
+Focus rings are not elevation. They are interaction indicators and use the `ring` token with a 2px low-opacity ring and a visible border change.
 
-Corners are small and consistent. Buttons use a 6px radius; inputs and cards use 8px; badges, chips, and status dots are fully round. Borders are always 1px hairlines — the system never uses thick strokes or double rules. The form language is a rectangle softened just enough to read as tappable, never pill-shaped (except chips) and never sharp-cornered.
-
-## Components
-
-Controls are precise and quiet: neutral by default, cobalt when they demand a decision.
+## Component contract
 
 ### Buttons
 
-- **Shape:** 6px radius (`rounded-md`); `text-sm`, medium weight; `gap-2` between label and icon.
-- **Primary:** `Decision Cobalt` fill, `Paper` text; `h-9 px-4` default; hover `Cobalt Deep`.
-- **Ghost/Secondary:** `Surface Subtle` fill, `Ink` text; hover `Surface Hover`; no shadow.
-- **Outline:** 1px hairline border on the app background; hover fills `Surface Subtle`; `Accent Outline` turns the border and text cobalt on hover.
-- **Focus:** 1px `ring` in cobalt, never a heavy glow.
-- **Disabled:** `Surface Subtle` fill, `Ink Muted` text, `pointer-events-none`.
+- Default height is 36px; `sm` is 32px and `lg` is 40px.
+- Primary buttons are neutral filled controls. Secondary and outline buttons have a 1px border. Ghost and link variants have no resting container.
+- Labels use medium weight. Icons use the shared registry, 16px by default, with a 2-unit gap.
+- Disabled controls retain a visible boundary, reduce contrast, and use native disabled semantics.
+- Link actions render as links, never as a button nested inside an anchor.
 
-### Chips / Badges
+### Cards and panels
 
-- **Style:** Fully round (`rounded-full`), `text-xs` medium, `px-6 py-1.5`, hairline border, `gap-1`.
-- **State:** Semantic variants use a subtle tinted fill with matching text (success/warning/danger); the default is cobalt fill with paper text; outline variants keep a transparent fill with a colored border.
+- Use one `Card` for one coherent subject. The surface is white/neutral with one hairline border and 8px radius.
+- Use dividers and spacing inside a card before introducing another bordered region.
+- Card headings are 14px semibold; descriptions are 14px regular and muted.
 
-### Cards / Containers
+### Inputs, textareas, and selects
 
-- **Corner Style:** 12px radius (`rounded-xl`).
-- **Background:** `Surface`, `shadow-sm`; no border (elevation replaces the border for separation).
-- **Internal Padding:** `py-6`, `px-6` for header/footer; `gap-6` between card sections.
-
-### Inputs / Fields
-
-- **Style:** 8px radius (`rounded-lg`), `h-9`, `shadow-sm` elevation, `text-sm`. No border — the fill and elevation separate the field from its background (Material filled style).
-- **Fill:** `Surface Subtle` grey when the field sits inside a surface (card or dialog, `variant="inset"`, the default); `Surface` white when it sits directly on the app background (`variant="surface"`).
-- **Focus:** A 2px cobalt ring (`ring-2 ring-primary`); selection fill is cobalt with paper text.
-- **Error:** `aria-invalid` applies a subtle danger ring; no border is introduced.
+- Height is 36px, radius 6.4px, 1px `input` border, 14px regular text, and no shadow.
+- `surface` fields are white; `inset` fields use the subtle fill while keeping the border.
+- Focus changes both border and ring. Invalid state changes the border to danger and keeps the error message associated with the control.
+- Placeholders are muted but not italic and are never used as the only label.
 
 ### Navigation
 
-- **Inverse shell:** The sidebar sits on `Inverse Surface` (dark) in both modes, with `Inverse Ink` text, `Inverse Muted` for secondary items, and `Inverse Cobalt` for the active item. It is the fixed, contrast-safe anchor of the app.
+- The default shell is light and separated from content with a right border.
+- Active destinations use a subtle neutral fill, medium label weight, and `aria-current="page"`.
+- Sticky headers use a bottom border. Blur may support content scrolling, but a shadow may not.
+- Navigation icons use a consistent 15–16px size and inherit semantic foreground roles.
 
-### Page Header (signature)
+### Tables and lists
 
-Every working page opens the same way: a small all-caps cobalt eyebrow naming the lifecycle position ("COORDINATION · MASTER PLAN"), a sans title, one sentence of muted description, and an optional action cluster on the right. This is the surface's single place to orient the planner, and it never varies.
+- Data tables receive one rounded outer border and row dividers.
+- Headers use 13px medium muted text; cells use 14px regular text.
+- Hover and selection use subtle neutral fills. Do not box each cell.
 
-## Icons
+### Dialogs, sheets, menus, and toasts
 
-Icons are the interface's second language — the visual grammar that lets a planner scan instead of read. Every page and every surface uses the shared `Icon` component; a text-only screen is a defect.
+- Dialogs and sheets are modal by default: focus is trapped, background interaction is blocked, Escape closes when safe, and focus returns to the trigger.
+- Surfaces use one border and the appropriate transient shadow token.
+- Headers and footers use dividers instead of nested cards.
 
-- **Component:** `<Icon name='…' />` from `@eventorch/ui/lib/icons/icon` (props: `name`, `size`, `variant`, `color`, `strokeWidth`).
-- **Source of truth:** `client/packages/ui/src/lib/icons/`. Names are exported from `lucide.ts` (lucide-react) and `iconsax.ts` (iconsax-react). Add any new icon there; never hand-roll an inline `<svg>`, and never use emoji or Unicode glyphs in place of a drawn icon.
-- **Rendering defaults:** `size` 20, `variant` `Bulk` for Iconsax, `strokeWidth` for lucide; icons inherit `currentColor` and stay `shrink-0`.
+## Interaction and accessibility
 
-### Named Rule
+- Every interactive control has a visible keyboard focus state.
+- Text and controls meet WCAG 2.2 AA contrast; muted text remains readable and is never faded below the semantic token.
+- Do not convey status through color alone. Pair it with text and an icon.
+- Preserve logical heading order, landmarks, names, descriptions, and error associations.
+- Honor reduced motion. Motion is 120–180ms and limited to state transitions, disclosure, and overlay entry/exit.
+- Layout must reflow at 320px, 200% zoom, and narrow mobile widths without horizontal page scrolling.
+- Loading, empty, error, unauthorized, disabled, and success states use the same typography, borders, and focus rules as populated content.
 
-**The Icon Presence Rule (law).** Every page, view, and widget carries icon representation — buttons, nav items, empty states, page headers, list rows, summary metrics, and status all pair a label with an icon from the registry. Words are never the whole story: a surface that can only be described in text is unfinished. Icons identify and orient; they never replace a text label, and they always come from `client/packages/ui/src/lib/icons/` — never emoji, never a one-off SVG.
+## Implementation ownership
 
-## Do's and Don'ts
+- `client/packages/ui/src/styles/variables.css` owns semantic tokens and shadcn adapters.
+- `client/packages/ui/src/styles/base.css` owns global typography and native element behavior.
+- `client/packages/ui/src/components/` owns shadcn/Radix primitives and their complete states.
+- `client/packages/ui/src/lib/icons/` is the only icon source.
+- Feature modules compose these primitives and may not introduce raw color, radius, shadow, font, or focus values.
+- `components.json` uses the `new-york` style, neutral base, CSS variables, and the shared UI aliases.
 
-### Do:
+## Review checklist
 
-- **Do** divide with hairline borders (`oklch(0.86 0.014 255)`), not heavy strokes.
-- **Do** reserve Decision Cobalt for action, selection, focus, and links — and nothing decorative.
-- **Do** carry hierarchy through size, weight, and tracking within Schibsted Grotesk; reserve medium weight for the marquee title.
-- **Do** set eyebrows, timestamps, and metadata in IBM Plex Mono uppercase with `0.08em` tracking.
-- **Do** give every resting card, panel, and container the same `shadow-sm` elevation — one level across the interface.
-- **Do** scale density through the root font-size ladder, and never render text below `0.8125rem`.
-- **Do** place an `Icon` on every button, nav item, empty state, page header, list row, metric, and status; the icon names the thing and the label confirms it.
-
-### Don't:
-
-- **Don't** introduce a second accent, a rainbow palette, or gradients as decoration.
-- **Don't** introduce a second text face — Schibsted Grotesk and IBM Plex Mono are the entire set.
-- **Don't** add drop shadows to resting cards — they are `shadow-none`.
-- **Don't** add emoji, illustration, or marketing sparkle to an operational surface.
-- **Don't** ship text below the 13px floor, even in dense tables or metadata.
-- **Don't** animate for delight where it would slow a task; motion is a state cue, not a show.
-- **Don't** ship a page or widget whose only representation is words — a surface with no icon from `client/packages/ui/src/lib/icons/` is unfinished.
+- Every resting surface is flat and separated by a 1px semantic border.
+- Shadows appear only on transient overlapping layers.
+- Typography uses Geist/Geist Mono and only the approved weights.
+- The screen has one clear title, one primary action per context, and no decorative panels.
+- Controls expose hover, focus, active, disabled, loading, and invalid states.
+- Light and dark modes use the same semantic hierarchy.
+- Keyboard, zoom, reflow, contrast, reduced motion, empty/error states, and icon labeling have been checked.
+- No raw color, font, radius, shadow, or one-off SVG bypasses the shared system.

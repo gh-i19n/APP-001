@@ -126,7 +126,7 @@ export function ConceptWorkflowView() {
           }
         />
 
-        <section className={cn("mt-10 overflow-hidden rounded-xl bg-primary-subtle shadow-sm")}>
+        <section className={cn("mt-10 overflow-hidden rounded-xl bg-primary-subtle border border-border")}>
           <div className={cn("grid lg:grid-cols-3 p-4")}>
             <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
@@ -176,7 +176,7 @@ export function ConceptWorkflowView() {
           */}
           <section
             aria-labelledby="concept-path-heading"
-            className={cn("overflow-hidden rounded-xl bg-surface shadow-sm lg:col-span-2")}
+            className={cn("overflow-hidden rounded-xl bg-surface border border-border lg:col-span-2")}
           >
             <div className={cn("px-5 pt-5 sm:px-6")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
@@ -304,10 +304,10 @@ function ConceptCheckpoint({
       className={cn(
         // The base cell: white, bordered, rounded, with a hover lift so it is
         // unmistakably a link. A left accent bar is reserved for the active row.
-        "group relative flex items-start gap-3 overflow-hidden rounded-lg border bg-surface px-4 py-3.5 no-underline shadow-sm transition-all sm:items-center",
+        "group relative flex items-start gap-3 overflow-hidden rounded-lg border bg-surface px-4 py-3.5 no-underline  transition-all sm:items-center",
         isActive
           ? "border-primary/40 ring-1 ring-primary/15"
-          : "border-border hover:border-primary/30 hover:shadow-md",
+          : "border-border hover:border-border-strong",
         isUpcoming && "opacity-70 hover:opacity-100",
       )}
       href={step.href}

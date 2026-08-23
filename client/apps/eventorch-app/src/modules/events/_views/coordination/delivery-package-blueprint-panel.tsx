@@ -322,7 +322,7 @@ export function DeliveryPackageBlueprintPanel({
             Create custom package
           </MainButton>
         </div>
-        <div className="divide-y divide-border rounded-xl bg-surface px-5 shadow-sm">
+        <div className="divide-y divide-border rounded-xl bg-surface px-5 ">
           {BLUEPRINTS.map((blueprint) => {
             const acceptedPackage = packageByBlueprint.get(blueprint.id);
             const accepted = Boolean(acceptedPackage);

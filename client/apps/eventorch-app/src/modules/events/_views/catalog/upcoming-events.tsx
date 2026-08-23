@@ -1,15 +1,19 @@
 'use client'
 
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-// import { formatDateRange } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { getEventLifecyclePath } from '../../lib/event-routing'
 import {
   eventTypeOptions,
   type EventApiListItem,
 } from '../../types/orchestration'
-import { Card } from '@eventorch/ui/components/card'
 
 interface UpcomingEventsProps {
   readonly items: readonly EventApiListItem[]
@@ -43,7 +47,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   if (upcoming.length === 0) {
     return (
       <EmptyState
-        className='bg-surface p-6 shadow-sm'
+        className='bg-surface p-6 border border-border'
         icon={<Icon name='Calendar' />}
         title='No upcoming dates'
         description='Dated active events will appear here.'
@@ -52,67 +56,70 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   }
 
   return (
-    <Card className='py-4'>
-      <div className='flex items-center gap-2'>
-        {/* <div className='eo-i2-tile'> */}
-        <Icon strokeWidth={1} name='Calendar' size={18} />
-        {/* </div> */}
-        <h3 className=' text-base font-semibold'>
-          Upcoming Events
-        </h3>
-      </div>
-      <div className='divide-y divide-border-subtle'>
-        {upcoming.map((item) => {
-          const days = daysUntil(item.startDate!)
-          const typeLabel =
-            eventTypeOptions.find((option) => option.value === item.eventType)
-              ?.label ?? 'Event'
-          const name =
-            item.name && item.name !== 'Drafting event…'
-              ? item.name
-              : 'Untitled event'
-          const start = new Date(`${item.startDate}T00:00:00`)
+    <Card className='h-full'>
+      <CardHeader className='gap-2 px-5 pb-0'>
+        <div className='flex items-center gap-2'>
+          <div className='grid size-8 place-items-center rounded-md bg-primary/10 text-primary'>
+            <Icon strokeWidth={1} name='Calendar' size={16} />
+          </div>
+          <CardTitle className='text-base'>Upcoming Events</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className='px-0 pt-4'>
+        <ul className='m-0 list-none divide-y divide-border-subtle'>
+          {upcoming.map((item) => {
+            const days = daysUntil(item.startDate!)
+            const typeLabel =
+              eventTypeOptions.find((option) => option.value === item.eventType)
+                ?.label ?? 'Event'
+            const name =
+              item.name && item.name !== 'Drafting event…'
+                ? item.name
+                : 'Untitled event'
+            const start = new Date(`${item.startDate}T00:00:00`)
 
-          return (
-            <Link
-              className='eo-f2-link no-underline'
-              href={getEventLifecyclePath(
-                item.id,
-                item.status ?? 'PLANNING',
-                item.slug,
-              )}
-              key={item.id}
-            >
-              <div className='w-14 shrink-0 text-center'>
-                <span className='block text-xl font-semibold'>
-                  {start.getDate()}
-                </span>
-                <span className='block text-xs font-medium uppercase'>
-                  {start.toLocaleDateString(undefined, { month: 'short' })}
-                </span>
-              </div>
-              <div className='min-w-0 flex-1'>
-                <div className='truncate text-sm font-medium text-primary'>
-                  {name}
-                </div>
-                <div className='eo-f2-meta text-xs text-muted/65'>
-                  {typeLabel} ·{' '}
-                  <span>
-                    {days === 0
-                      ? 'Today'
-                      : `${days} day${days === 1 ? '' : 's'} away`}
-                  </span>
-                </div>
-              </div>
-              <Icon
-                className='shrink-0 text-primary stroke-3'
-                name='ArrowRight2'
-                size={14}
-              />
-            </Link>
-          )
-        })}
-      </div>
+            return (
+              <li key={item.id}>
+                <Link
+                  className='flex items-center gap-3 px-5 py-3 text-left no-underline transition-colors hover:bg-surface-subtle'
+                  href={getEventLifecyclePath(
+                    item.id,
+                    item.status ?? 'PLANNING',
+                    item.slug,
+                  )}
+                >
+                  <div className='w-14 shrink-0 text-center'>
+                    <span className='block text-xl font-semibold text-foreground'>
+                      {start.getDate()}
+                    </span>
+                    <span className='block text-[10px] font-medium uppercase tracking-[0.08em] text-foreground-muted'>
+                      {start.toLocaleDateString(undefined, { month: 'short' })}
+                    </span>
+                  </div>
+                  <div className='min-w-0 flex-1'>
+                    <div className='truncate text-sm font-medium text-primary'>
+                      {name}
+                    </div>
+                    <div className='mt-1 text-xs text-foreground-muted'>
+                      {typeLabel} ·{' '}
+                      <span>
+                        {days === 0
+                          ? 'Today'
+                          : `${days} day${days === 1 ? '' : 's'} away`}
+                      </span>
+                    </div>
+                  </div>
+                  <Icon
+                    className='shrink-0 text-foreground-muted'
+                    name='ArrowRight2'
+                    size={14}
+                  />
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </CardContent>
     </Card>
   )
 }

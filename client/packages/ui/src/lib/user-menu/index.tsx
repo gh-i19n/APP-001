@@ -36,7 +36,6 @@ export interface UserMenuProperties {
   readonly showThemeToggle?: boolean;
 }
 
-
 /**
  * Editorial top-bar avatar/profile menu: an initials avatar that opens a
  * dropdown showing the signed-in user and a log-out action. Presentational —
@@ -58,7 +57,7 @@ export function UserMenu({
         <button
           aria-label="User menu"
           className={cn(
-            "grid size-8 place-items-center rounded-full border border-border bg-primary-subtle text-xs font-semibold text-primary shadow-sm transition-[background,border-color] duration-160 hover:border-primary/30 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            "grid size-8 place-items-center rounded-full border border-border bg-primary-subtle text-xs font-semibold text-primary transition-[background,border-color] duration-160 hover:border-primary/30 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             className,
           )}
           title={name}
@@ -72,7 +71,9 @@ export function UserMenu({
           <div className="flex flex-col gap-0.5">
             <span className="text-xs font-medium text-foreground">{name}</span>
             {email ? (
-              <span className="text-xs text-foreground-muted font-normal">{email}</span>
+              <span className="text-xs text-foreground-muted font-normal">
+                {email}
+              </span>
             ) : null}
           </div>
         </DropdownMenuLabel>

@@ -15,10 +15,10 @@ function Textarea({
     <textarea
       data-slot="textarea"
       className={cn(
-        "text-foreground placeholder:text-foreground-muted placeholder:text-sm placeholder:italic aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 flex field-sizing-content min-h-50 w-full rounded-lg px-3.5 py-2.5 text-sm shadow-sm transition-[color,box-shadow,background-color] outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60",
+        "flex field-sizing-content min-h-32 w-full rounded-md border border-input px-3 py-2.5 text-sm text-foreground placeholder:text-foreground-muted aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/20 transition-[background-color,border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60",
         variant === "surface"
-          ? "bg-surface hover:bg-surface-subtle focus-visible:bg-surface"
-          : "bg-surface-subtle hover:bg-surface-hover focus-visible:bg-surface",
+          ? "bg-surface hover:border-border-strong"
+          : "bg-surface-subtle hover:border-border-strong focus-visible:bg-surface",
         className,
       )}
       {...properties}

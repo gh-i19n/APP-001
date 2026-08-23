@@ -219,7 +219,7 @@ export function ConceptCommercialGuardrail({
         <section
           aria-labelledby="authority-form-heading"
           className={cn(
-            "rounded-xl bg-surface p-5 shadow-sm sm:p-6 lg:col-span-3",
+            "rounded-xl bg-surface p-5 border border-border sm:p-6 lg:col-span-3",
           )}
         >
           <header className={cn("max-w-2xl")}>
@@ -411,7 +411,7 @@ export function ConceptCommercialGuardrail({
         <aside
           aria-labelledby="authority-preview-heading"
           className={cn(
-            "h-fit rounded-xl bg-surface p-5 shadow-sm lg:sticky lg:top-6",
+            "h-fit rounded-xl bg-surface p-5 border border-border lg:sticky lg:top-6",
           )}
         >
           {/* Secondary section eyebrow: capitalize + muted, matching the

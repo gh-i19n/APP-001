@@ -26,7 +26,7 @@ export function OverlayNodeComponent({ data }: NodeProps<OverlayNode>) {
   return (
     <div
       className={cn(
-        "rounded-md border px-2.5 py-1.5 shadow-sm transition-opacity",
+        "rounded-md border px-2.5 py-1.5  transition-opacity",
         isRisk
           ? "border-danger/40 bg-danger-subtle text-danger"
           : "border-warning/40 bg-warning-subtle text-warning",

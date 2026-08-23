@@ -63,7 +63,7 @@ export function BriefSourceVersionRow({
   const className = cn(
     "group grid gap-4 rounded-xl px-4 py-4 sm:flex sm:items-center",
     current
-      ? "bg-surface shadow-sm"
+      ? "bg-surface border border-border"
       : "hover:bg-surface-subtle",
   );
 

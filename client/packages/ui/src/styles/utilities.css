@@ -2,75 +2,75 @@
 
 /* Card hover effects */
 .card {
-    transition: transform 0.2s ease,
+  transition:
+    transform 0.2s ease,
     box-shadow 0.2s ease;
 }
 
 .card:hover {
-    transform: translateY(-2px);
+  transform: translateY(-2px);
 }
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
-    width: 10px;
+  width: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--foreground);
-    border: 3px solid transparent;
-    border-radius: 10px;
-    background-clip: content-box;
+  background: var(--foreground);
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--foreground);
-    background-clip: content-box;
+  background: var(--foreground);
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-track {
-    background: oklch(0 0 0 / 0.06);
-    border-radius: 10px;
+  background: oklch(0 0 0 / 0.06);
+  border-radius: 10px;
 }
 
 .hide-scrollbar {
-    -ms-overflow-style: none !important; /* IE and Edge */
-    scrollbar-width: none !important; /* Firefox */
+  -ms-overflow-style: none !important; /* IE and Edge */
+  scrollbar-width: none !important; /* Firefox */
 }
 
 .hide-scrollbar::-webkit-scrollbar {
-    display: none !important; /* Chrome, Safari, Opera */
+  display: none !important; /* Chrome, Safari, Opera */
 }
 
 /* Date input styling */
 
-
 input[type="date"] {
-    position: relative;
+  position: relative;
 }
 
 input[type="date"]::-webkit-calendar-picker-indicator {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    cursor: pointer;
-    opacity: 0.6;
-    transition: opacity 0.2s ease;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
 }
 
 input[type="date"]::-webkit-calendar-picker-indicator:hover {
-    opacity: 1;
+  opacity: 1;
 }
 
 /* Firefox date input styling */
 input[type="date"]::-moz-calendar-picker-indicator {
-    cursor: pointer;
-    opacity: 0.6;
-    transition: opacity 0.2s ease;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
 }
 
 input[type="date"]::-moz-calendar-picker-indicator:hover {
-    opacity: 1;
+  opacity: 1;
 }
 
 /*
@@ -83,295 +83,293 @@ input[type="date"]::-moz-calendar-picker-indicator:hover {
  * `text-xs` / `text-sm` work on inputs everywhere else.
  */
 @media (max-width: 640px) {
-    input,
-    textarea,
-    select {
-        font-size: 16px;
-    }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* DHTMLX Gantt skin scoped to the reusable Eventorch wrapper. */
 .eo-dhtmlx-gantt {
-    height: min(620px, 70vh);
-    min-height: 460px;
-    overflow: hidden;
-    isolation: isolate;
+  height: min(620px, 70vh);
+  min-height: 460px;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 .eo-dhtmlx-gantt__canvas {
-    height: 100%;
-    min-height: inherit;
+  height: 100%;
+  min-height: inherit;
 }
 
 .eo-dhtmlx-gantt .gantt_container {
-    border: 0;
-    background: var(--surface);
-    color: var(--foreground);
-    font-family: var(--font-family-sans);
+  border: 0;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-family-sans);
 }
 
 .eo-dhtmlx-gantt .gantt_layout_cell,
 .eo-dhtmlx-gantt .gantt_task,
 .eo-dhtmlx-gantt .gantt_data_area,
 .eo-dhtmlx-gantt .gantt_task_bg {
-    background: var(--surface);
+  background: var(--surface);
 }
 
 .eo-dhtmlx-gantt .gantt_grid {
-    background: var(--surface);
-    border-right: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .eo-dhtmlx-gantt .gantt_grid_scale,
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_cell,
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row {
-    border: none !important;
+  border: none !important;
 }
 
 /* Sidebar header — align with the timeline scale header. */
 .eo-dhtmlx-gantt .gantt_grid_scale {
-    background: var(--surface-subtle);
-    border-bottom: 1px solid var(--border-subtle) !important;
-    box-shadow: 0 1px 0 var(--border-subtle);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 .eo-dhtmlx-gantt .gantt_grid_head_cell {
-    display: flex;
-    align-items: flex-end;
-    padding: 0 14px 9px;
-    border: none !important;
-    color: var(--foreground-muted);
-    font-family: var(--font-family-mono), serif;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    text-align: left;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 14px 9px;
+  border: none !important;
+  color: var(--foreground-muted);
+  font-family: var(--font-family-mono), serif;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
 }
 
 /* Sidebar rows — match the data-area zebra + alignment. */
 .eo-dhtmlx-gantt .gantt_grid_data {
-    background: var(--surface);
+  background: var(--surface);
 }
 
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row,
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row.odd {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-subtle) !important;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row.odd {
-    background: var(--surface);
+  background: var(--surface);
 }
 
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row:hover {
-    background: var(--primary-subtle);
+  background: var(--primary-subtle);
 }
 
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_cell {
-    padding: 0;
+  padding: 0;
 }
 
 .eo-dhtmlx-grid-cell {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    height: 100%;
-    padding: 0 14px;
-    overflow: hidden;
-    cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  overflow: hidden;
+  cursor: pointer;
 }
 
 .eo-dhtmlx-grid-dot {
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--foreground-muted);
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--foreground-muted);
 }
 
 .eo-dhtmlx-grid-dot-ok {
-    background: var(--success);
+  background: var(--success);
 }
 
 .eo-dhtmlx-grid-dot-warn {
-    background: var(--warning);
+  background: var(--warning);
 }
 
 .eo-dhtmlx-grid-dot-risk {
-    background: var(--danger);
+  background: var(--danger);
 }
 
 .eo-dhtmlx-grid-dot-info {
-    background: var(--primary);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-grid-dot-accent {
-    background: var(--primary);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-grid-stack {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 1px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .eo-dhtmlx-grid-title {
-    overflow: hidden;
-    color: var(--foreground);
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .eo-dhtmlx-grid-sub {
-    overflow: hidden;
-    color: var(--foreground-muted);
-    font-family: var(--font-family-mono), serif;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
+  overflow: hidden;
+  color: var(--foreground-muted);
+  font-family: var(--font-family-mono), serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* Sidebar selection states mirror the timeline bars. */
 .eo-dhtmlx-gantt .gantt_grid_data .gantt_row.eo-dhtmlx-grid-row-selected {
-    background: var(--primary-subtle);
-    box-shadow: inset 2px 0 0 var(--primary);
+  box-sizing: border-box;
+  border-left: 2px solid var(--primary) !important;
+  background: var(--primary-subtle);
 }
 
 .eo-dhtmlx-grid-cell-dimmed {
-    opacity: 0.4;
+  opacity: 0.4;
 }
 
 .eo-dhtmlx-gantt .gantt_task_scale {
-    position: sticky;
-    top: 0;
-    z-index: 6;
-    border-bottom: 1px solid var(--border-subtle);
-    background: var(--surface-subtle);
-    box-shadow: 0 1px 0 var(--border-subtle);
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
 }
 
 .eo-dhtmlx-gantt .gantt_scale_line {
-    border-top: 0;
-    border-bottom: 1px solid var(--border-subtle);
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .eo-dhtmlx-gantt .gantt_scale_cell {
-    border-right: 1px solid var(--border-subtle);
-    color: var(--foreground-muted);
-    font-family: var(--font-family-mono);
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  border-right: 1px solid var(--border-subtle);
+  color: var(--foreground-muted);
+  font-family: var(--font-family-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .eo-dhtmlx-gantt .gantt_scale_line:first-child .gantt_scale_cell {
-    color: var(--foreground);
-    font-family: var(--font-family-serif);
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
+  color: var(--foreground);
+  font-family: var(--font-family-serif);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .eo-dhtmlx-gantt .gantt_task_row {
-    border-bottom: 1px solid var(--border-subtle);
-    background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface);
 }
 
 .eo-dhtmlx-gantt .gantt_task_row.odd {
-    background: var(--surface);
+  background: var(--surface);
 }
 
 .eo-dhtmlx-gantt .gantt_task_cell {
-    border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .eo-dhtmlx-gantt .gantt_task_line {
-    overflow: hidden;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    background: var(--primary);
-    box-shadow: var(--shadow-xs);
-    color: var(--primary-foreground);
-    cursor: pointer;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
 }
 
 .eo-dhtmlx-gantt .gantt_task_line:hover {
-    border-color: var(--foreground-muted);
+  border-color: var(--foreground-muted);
 }
 
 .eo-dhtmlx-gantt .gantt_task_content {
-    display: flex;
-    min-width: 0;
-    height: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 0 9px;
-    line-height: 1;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  line-height: 1;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--primary-foreground);
-    font-size: 11.5px;
-    font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--primary-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-range {
-    flex-shrink: 0;
-    color: var(--primary-foreground);
-    font-family: var(--font-family-mono);
-    font-size: 10.5px;
-    font-weight: 700;
+  flex-shrink: 0;
+  color: var(--primary-foreground);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .eo-dhtmlx-gantt .gantt_task_progress {
-    border-radius: 5px 0 0 5px;
-    opacity: 0.16;
+  border-radius: 5px 0 0 5px;
+  opacity: 0.16;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-ok {
-    border-color: var(--success);
-    background: var(--primary);
+  border-color: var(--success);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-warn {
-    border-color: var(--warning);
-    background: var(--primary);
+  border-color: var(--warning);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-risk {
-    border-color: var(--danger);
-    background: var(--primary);
+  border-color: var(--danger);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-info {
-    border-color: var(--primary);
-    background: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-accent {
-    border-color: var(--primary);
-    background: var(--primary-hover);
+  border-color: var(--primary);
+  background: var(--primary-hover);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-neutral {
-    border-color: var(--foreground-muted);
-    background: var(--primary);
+  border-color: var(--foreground-muted);
+  background: var(--primary);
 }
 
 /*
@@ -380,73 +378,76 @@ input[type="date"]::-moz-calendar-picker-indicator:hover {
  * mistaken for a date the team actually committed to.
  */
 .eo-dhtmlx-gantt .eo-dhtmlx-task-provisional {
-    border-style: dashed;
-    border-color: var(--foreground-muted);
-    background-color: transparent;
-    background-image: repeating-linear-gradient(
-        135deg,
-        var(--border) 0,
-        var(--border) 1px,
-        transparent 1px,
-        transparent 6px
-    );
+  border-style: dashed;
+  border-color: var(--foreground-muted);
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--border) 0,
+    var(--border) 1px,
+    transparent 1px,
+    transparent 6px
+  );
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-provisional .eo-dhtmlx-task-title,
 .eo-dhtmlx-gantt .eo-dhtmlx-task-provisional .eo-dhtmlx-task-range {
-    color: var(--foreground-muted);
+  color: var(--foreground-muted);
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-selected {
-    border-color: var(--foreground);
-    box-shadow: 0 0 0 1px var(--foreground), var(--shadow-xs);
+  border-color: var(--foreground);
+  outline: 1px solid var(--foreground);
+  outline-offset: 1px;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-dimmed {
-    opacity: 0.34;
+  opacity: 0.34;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-critical {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px var(--primary);
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 .eo-dhtmlx-gantt .eo-dhtmlx-task-overconstrained {
-    border-color: var(--danger);
-    box-shadow: 0 0 0 2px var(--danger);
+  border-color: var(--danger);
+  outline: 2px solid var(--danger);
+  outline-offset: 1px;
 }
 
 .eo-dhtmlx-gantt .gantt_task_link,
 .eo-dhtmlx-gantt .gantt_link_control,
 .eo-dhtmlx-gantt .gantt_link_arrow,
 .eo-dhtmlx-gantt .gantt_link_point {
-    display: none;
+  display: none;
 }
 
 .eo-dhtmlx-gantt .gantt_marker {
-    background: var(--primary);
+  background: var(--primary);
 }
 
 .eo-dhtmlx-gantt .gantt_marker .gantt_marker_content {
-    top: 8px;
-    border: 1px solid var(--primary);
-    border-radius: 999px;
-    background: var(--primary-subtle);
-    color: var(--foreground);
-    font-family: var(--font-family-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  top: 8px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary-subtle);
+  color: var(--foreground);
+  font-family: var(--font-family-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .eo-dhtmlx-gantt .gantt_tooltip {
-    border: 1px solid var(--border-subtle);
-    border-radius: 8px;
-    background: var(--surface);
-    box-shadow: var(--shadow-lg);
-    color: var(--foreground-muted);
-    font-family: var(--font-family-sans);
-    font-size: 12px;
-    line-height: 1.45;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--foreground-muted);
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  line-height: 1.45;
 }

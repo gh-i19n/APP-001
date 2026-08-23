@@ -1,9 +1,10 @@
 'use client'
 
 import { Badge } from '@eventorch/ui/components/badge'
-import { cn } from '@eventorch/ui/lib/utils'
-import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { Card, CardContent, CardHeader, CardTitle } from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { useUnassignedIssuesAcrossOrg } from '../../hooks/use-collaboration'
 import type { OrgPlanningIssueDto } from '../../types/collaboration'
@@ -229,7 +230,7 @@ export function NeedsAttentionWidget({
   if (events.length === 0) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 shadow-sm'
+        className='min-h-48 bg-surface p-6 border border-border'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
         title='Event is on track'
         description='No stalled gates, blocked services, or unresolved conflicts.'
@@ -238,23 +239,27 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <section className='rounded-xl bg-surface p-5 shadow-sm'>
-      <h3 className='m-0 mb-3 flex items-center gap-2 text-sm font-medium text-foreground'>
-        Needs attention
-        <Badge
-          className='px-2 py-0.5'
-          variant={criticalCount > 0 ? 'danger' : 'secondary'}
-        >
-          {criticalCount > 0
-            ? `${criticalCount} critical`
-            : `${events.length} to review`}
-        </Badge>
-      </h3>
-      <ul className='m-0 list-none divide-y divide-border p-0'>
-        {events.map((event) => (
-          <EventAttentionRow event={event} key={event.eventId} />
-        ))}
-      </ul>
-    </section>
+    <Card className='h-full'>
+      <CardHeader className='pb-0'>
+        <div className='flex items-center justify-between gap-3'>
+          <CardTitle className='text-base'>Needs attention</CardTitle>
+          <Badge
+            className='px-2 py-0.5'
+            variant={criticalCount > 0 ? 'danger' : 'secondary'}
+          >
+            {criticalCount > 0
+              ? `${criticalCount} critical`
+              : `${events.length} to review`}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className='px-0 pt-4'>
+        <ul className='m-0 list-none divide-y divide-border p-0'>
+          {events.map((event) => (
+            <EventAttentionRow event={event} key={event.eventId} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   )
 }

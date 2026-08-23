@@ -194,7 +194,7 @@ export function ServiceDeliverablesPanel({
 
             return (
               <div
-                className={cn("rounded-xl bg-surface-subtle p-4 shadow-sm")}
+                className={cn("rounded-xl bg-surface-subtle p-4 border border-border")}
                 key={deliverable.id}
               >
                 <div className={cn("flex items-baseline justify-between gap-3")}>

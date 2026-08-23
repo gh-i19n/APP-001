@@ -1,16 +1,16 @@
-import { cn } from '../lib/utils';
-import * as React from 'react';
+import { cn } from "../lib/utils";
+import * as React from "react";
 
 /**
  * PageHeader — the standard header block at the top of a full page view.
  *
  * Every major workspace page opens the same way: a small all-caps eyebrow
  * naming where you are in the event lifecycle ("COORDINATION · MASTER PLAN"),
- * the page title in Schibsted Grotesk, a sentence of supporting
+ * the page title in Geist, a sentence of supporting
  * description, and an optional cluster of page-level actions on the right.
  *
  * Typography note: the title has two intentional weights, chosen with the
- * `display` prop. The system is one family (Schibsted Grotesk), so the
+ * `display` prop. The system is one family (Geist), so the
  * marquee/working distinction is carried by weight and leading rather than a
  * second face. By default the title is regular weight — the right, quiet choice
  * for a working surface (Master Plan, Budget). Pass `display` on a marquee/brand
@@ -68,24 +68,24 @@ export const PageHeader: React.FC<PageHeaderProperties> = ({
   return (
     <header
       className={cn(
-        'flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between',
-        className
+        "flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between",
+        className,
       )}
     >
       {/* min-w-0 lets this column shrink so the action cluster never does. */}
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="m-0 text-xs font-semibold capitalize tracking-widest text-primary">
+          <p className="m-0 font-mono text-xs font-medium uppercase tracking-wider text-foreground-muted">
             {eyebrow}
           </p>
         ) : null}
         {title ? (
           <h1
             className={cn(
-              'm-0 mt-2 text-balance text-2xl tracking-tight',
+              "m-0 mt-2 text-balance text-2xl font-semibold tracking-tight",
               // Marquee titles step up to medium so a two-line title reads as one
               // considered phrase; the working default stays regular.
-              display ? 'font-semibold leading-tight' : 'font-normal',
+              display ? "text-3xl leading-tight" : "leading-snug",
             )}
             id={titleId}
           >
@@ -93,7 +93,7 @@ export const PageHeader: React.FC<PageHeaderProperties> = ({
           </h1>
         ) : null}
         {description ? (
-          <p className="m-0 mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light">
+          <p className="m-0 mt-2 max-w-2xl text-sm font-normal leading-relaxed text-foreground-muted">
             {description}
           </p>
         ) : null}

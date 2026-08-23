@@ -84,7 +84,11 @@ body {
   font-weight: 700;
   line-height: var(--leading-tight);
   letter-spacing: -0.01em;
-  color: color-mix(in oklab, var(--inverse-primary) 50%, var(--inverse-foreground));
+  color: color-mix(
+    in oklab,
+    var(--inverse-primary) 50%,
+    var(--inverse-foreground)
+  );
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -112,8 +116,8 @@ body {
   gap: 0.75rem;
   padding: 1.5rem;
   border-radius: var(--radius);
+  border: 1px solid var(--border-subtle);
   background-color: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .eo-i2-tile {
@@ -146,10 +150,9 @@ body {
   flex-direction: column;
   align-items: stretch;
   gap: 1.5rem;
-  background-color: oklch(0.205 0.014 260);
+  background-color: var(--inverse-surface);
   color: var(--inverse-foreground);
   border: 1px solid var(--inverse-border);
-  box-shadow: none;
 }
 
 .eo-i2-head {
@@ -186,7 +189,11 @@ body {
   font-weight: 700;
   line-height: var(--leading-tight);
   letter-spacing: -0.01em;
-  color: color-mix(in oklab, var(--inverse-primary) 50%, var(--inverse-foreground));
+  color: color-mix(
+    in oklab,
+    var(--inverse-primary) 50%,
+    var(--inverse-foreground)
+  );
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

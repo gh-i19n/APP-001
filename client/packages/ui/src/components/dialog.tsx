@@ -7,7 +7,7 @@ import * as React from "react";
 
 /** Provides the Radix state root used by every shared dialog composition. */
 function Dialog({
-  modal = false,
+  modal = true,
   ...properties
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return (
@@ -36,25 +36,17 @@ function DialogClose({
   return <DialogPrimitive.Close data-slot="dialog-close" {...properties} />;
 }
 
-/** Provides the visual backdrop for the project's intentionally non-modal dialogs. */
+/** Provides the visual backdrop and interaction boundary for modal dialogs. */
 function DialogOverlay({
   className,
   ...properties
-}: React.ComponentProps<"div">) {
-  // Radix's own DialogPrimitive.Overlay renders null whenever the Dialog's
-  // `modal` prop is falsy, and this project's Dialog defaults modal={false}
-  // (see packages/ui/src/components/dialog.tsx Dialog). A plain div here
-  // still mounts/unmounts correctly because DialogPortal wraps every direct
-  // child in its own Presence keyed on the dialog's open state, independent
-  // of `modal`. pointer-events-none keeps it purely visual so background
-  // content stays interactive, matching the non-modal behavior.
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
-    <div
+    <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      data-state="open"
       className={cn(
-        "pointer-events-none fixed inset-0 z-50 bg-overlay/50 backdrop-blur-sm",
-        "animate-in fade-in-0",
+        "fixed inset-0 z-50 bg-overlay/45",
+        "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
         className,
       )}
       {...properties}
@@ -84,7 +76,7 @@ function DialogContent({
         onInteractOutside={(event) => event.preventDefault()}
         className={cn(
           "fixed left-1/2 top-1/2 z-50 grid w-11/12 -translate-x-1/2 -translate-y-1/2",
-          "gap-4 rounded-lg border bg-background p-6 shadow-lg",
+          "gap-4 rounded-lg border border-border bg-surface p-5 shadow-lg",
           "duration-200 sm:max-w-lg",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",

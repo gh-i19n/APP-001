@@ -33,7 +33,7 @@ export function CommercialAuthoritySummary({
   return (
     <section
       aria-labelledby="confirmed-authority-heading"
-      className={cn("overflow-hidden rounded-xl bg-surface shadow-sm")}
+      className={cn("overflow-hidden rounded-xl bg-surface border border-border")}
     >
       <header
         className={cn(

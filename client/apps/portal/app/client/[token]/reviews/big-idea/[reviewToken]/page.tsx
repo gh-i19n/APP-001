@@ -201,7 +201,7 @@ export default function BigIdeaReviewPage() {
 
             {screen === "already-decided" ? (
               <div className="pt-4">
-                <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+                <div className="rounded-2xl border border-border bg-surface p-6 ">
                   <div className="flex items-start gap-3">
                     <Icon
                       className={
@@ -242,7 +242,7 @@ export default function BigIdeaReviewPage() {
               </div>
             ) : (
               <div className="pt-4">
-                <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+                <div className="rounded-2xl border border-border bg-surface p-6 ">
                   <h2 className="mb-1 text-sm font-semibold text-foreground">
                     Your response
                   </h2>

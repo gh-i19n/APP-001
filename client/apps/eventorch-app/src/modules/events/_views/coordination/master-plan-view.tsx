@@ -63,7 +63,7 @@ function CommercialControl({
     <section
       aria-label='Commercial control'
       className={cn(
-        'mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-sm lg:px-6',
+        'mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6',
       )}
     >
       <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
@@ -335,7 +335,7 @@ export function MasterPlanView() {
           {activePackages.length ? (
             <section
               className={cn(
-                'mt-10 rounded-xl bg-primary-subtle p-6 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6',
+                'mt-10 rounded-xl bg-primary-subtle p-6 border border-border sm:flex sm:items-center sm:justify-between sm:gap-6',
               )}
             >
               <div>

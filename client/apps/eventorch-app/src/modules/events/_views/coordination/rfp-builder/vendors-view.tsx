@@ -100,7 +100,7 @@ function ProcurementPosition({ needs }: ProcurementPositionProps) {
     <section
       aria-label="Procurement position"
       className={cn(
-        "mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-sm lg:px-6",
+        "mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6",
       )}
     >
       <div className={cn("grid grid-cols-2 gap-5 lg:grid-cols-5")}>
@@ -342,7 +342,7 @@ export function VendorsView() {
 
           {!loading && !isError && !hasNeeds ? (
             <EmptyState
-              className={cn("mt-6 bg-surface shadow-sm")}
+              className={cn("mt-6 bg-surface border border-border")}
               icon={<Icon name="People" size={20} />}
               title="No services need vendors yet"
               description="Vendor sourcing starts from a package's external service need. Add provider work to a delivery package on the Master Plan, then prepare its RFP here."
@@ -440,7 +440,7 @@ export function VendorsView() {
                 {/* Working panel for the selected service need. */}
                 <main
                   className={cn(
-                    "order-1 min-w-0 rounded-xl bg-surface p-5 shadow-sm sm:p-6 lg:order-2",
+                    "order-1 min-w-0 rounded-xl bg-surface p-5 border border-border sm:p-6 lg:order-2",
                   )}
                 >
                   {!selectedNeed ? (

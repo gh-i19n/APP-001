@@ -1,12 +1,12 @@
-import { cn } from '../lib/utils'
-import type * as React from 'react'
+import { cn } from "../lib/utils";
+import type * as React from "react";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from './empty'
+} from "./empty";
 
 /**
  * EmptyState — the one-call answer for "there's nothing here yet".
@@ -33,23 +33,23 @@ import {
  */
 interface EmptyStateProperties {
   /** Glyph shown in the standard tinted chip, e.g. `<Icon name="Calendar" />`. Omit for a text-only empty state. */
-  icon?: React.ReactNode
+  icon?: React.ReactNode;
   /** Short heading naming what is missing. */
-  title?: React.ReactNode
+  title?: React.ReactNode;
   /** One or two sentences explaining the state and how to leave it. Links inside are auto-styled. */
-  description?: React.ReactNode
+  description?: React.ReactNode;
   /** Call-to-action(s), normally `MainButton`(s). Omit for a purely informational empty state. */
-  actions?: React.ReactNode
+  actions?: React.ReactNode;
   /**
    * Text/content alignment. `center` (default) is the full-surface empty state;
    * `start` left-aligns everything for an inline prompt sitting inside a wider
    * card or checkpoint, where centred content would read as misplaced.
    */
-  align?: 'center' | 'start'
-  /** Passed to the root `Empty` — use for surface/spacing overrides like `min-h-80 bg-surface shadow-sm`. */
-  className?: string
+  align?: "center" | "start";
+  /** Passed to the root `Empty` for token-backed surface and spacing overrides. */
+  className?: string;
   /** Heading level for the title. Defaults to `h3` so an empty state inside a card reads as a sibling of the card's own heading. */
-  titleAs?: 'h2' | 'h3' | 'h4'
+  titleAs?: "h2" | "h3" | "h4";
 }
 
 export function EmptyState({
@@ -57,27 +57,32 @@ export function EmptyState({
   title,
   description,
   actions,
-  align = 'center',
+  align = "center",
   className,
-  titleAs = 'h3',
+  titleAs = "h3",
 }: EmptyStateProperties) {
   // The primitives default to centred; for an inline prompt we flip the root,
   // header, and action cluster to the leading edge in one place instead of at
   // every call site. `className` is applied last so a caller can still override.
-  const start = align === 'start'
+  const start = align === "start";
   return (
-    <Empty className={cn(start && 'items-start text-left', className)}>
-      <EmptyHeader className={cn(start && 'items-start text-left')}>
+    <Empty className={cn(start && "items-start text-left", className)}>
+      <EmptyHeader className={cn(start && "items-start text-left")}>
         {icon && (
-          <span className='p-2 rounded-xl bg-surface-subtle'>{icon}</span>
+          <span className="rounded-md border border-border bg-surface-subtle p-2">
+            {icon}
+          </span>
         )}
         {title && (
-          <EmptyTitle as={titleAs} className='font-medium text-sm tracking-tight'>
+          <EmptyTitle
+            as={titleAs}
+            className="font-medium text-sm tracking-tight"
+          >
             {title}
           </EmptyTitle>
         )}
         {description && (
-          <EmptyDescription className='text-xs font-light text-foreground-muted/55'>
+          <EmptyDescription className="text-xs font-normal text-foreground-muted">
             {description}
           </EmptyDescription>
         )}
@@ -85,10 +90,10 @@ export function EmptyState({
       {actions && (
         // A start-aligned inline prompt spans its container, so its action row
         // is not capped at the centred default's narrow max-width.
-        <EmptyContent className={cn(start && 'max-w-none items-start')}>
+        <EmptyContent className={cn(start && "max-w-none items-start")}>
           {actions}
         </EmptyContent>
       )}
     </Empty>
-  )
+  );
 }

@@ -223,7 +223,7 @@ export function ConceptSummaryPreview({
           </div>
 
           {commercial ? (
-            <div className={cn("min-w-0 rounded-xl bg-surface p-4 shadow-sm")}>
+            <div className={cn("min-w-0 rounded-xl bg-surface p-4 border border-border")}>
               <p
                 className={cn(
                   "m-0 text-xs font-semibold text-foreground-muted",

@@ -68,11 +68,11 @@ const sharedIconById: Record<string, AnyIconName> = {
 // Every destination uses the same quiet row grammar. A soft spatial state
 // marks the current location without adding another rule to the shell.
 const navRowBase =
-  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline transition-colors";
+  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm no-underline transition-colors";
 const navRowActive =
-  "bg-sidebar-foreground/10 font-semibold text-sidebar-foreground";
+  "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 const navRowInactive =
-  "text-sidebar-foreground/65 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground";
+  "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground";
 
 /** Renders one destination with the shared sidebar hierarchy and active rule. */
 function NavRow({
@@ -102,7 +102,7 @@ function NavRow({
         size={15}
         className={cn(
           "shrink-0",
-          isActive ? "text-sidebar-accent" : "text-sidebar-foreground/45",
+          isActive ? "text-sidebar-primary" : "text-sidebar-foreground/45",
         )}
       />
       <span className={cn("min-w-0 flex-1 truncate")}>{label}</span>
@@ -142,16 +142,22 @@ export function EventSidebar({
   // page (Overview, My Work, Budget, ...). The other four stages stay inside
   // the compact lifecycle switcher instead of permanently filling the rail.
   const lifecycleCurrentStage = deriveCurrentStage(stageStates);
-  const lifecycleCurrentNavigation = eventStageNavigation(lifecycleCurrentStage);
+  const lifecycleCurrentNavigation = eventStageNavigation(
+    lifecycleCurrentStage,
+  );
   const viewedStage =
     EVENT_LIFECYCLE_NAVIGATION.find((stage) => stage.id === active) ??
     eventStageNavigation(lifecycleCurrentStage);
 
   return (
-    <Sidebar variant="floating" collapsible="offcanvas">
+    <Sidebar
+      variant="sidebar"
+      collapsible="offcanvas"
+      className={cn("border-r border-sidebar-border")}
+    >
       <nav
         aria-label="Event workspace"
-        className={cn("flex h-full flex-col overflow-y-auto p-3 px-6 font-sans")}
+        className={cn("flex h-full flex-col overflow-y-auto p-3 font-sans")}
       >
         {/* The wordmark stays compact so navigation, not branding, owns space. */}
         <Link
@@ -159,12 +165,22 @@ export function EventSidebar({
           onClick={handleNavigate}
           className={cn("flex h-12 items-center gap-2 px-2 no-underline")}
         >
-          <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg bg-primary font-serif text-sm italic text-primary-foreground shadow-sm")}>
+          <span
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground",
+            )}
+          >
             e
           </span>
-          <span className={cn("font-serif text-base font-medium italic text-sidebar-foreground")}>
+          <span
+            className={cn(
+              "text-base font-semibold tracking-tight text-sidebar-foreground",
+            )}
+          >
             Event
-            <span className={cn("not-italic font-normal text-sidebar-accent")}>orch</span>
+            <span className={cn("font-normal text-sidebar-foreground/65")}>
+              orch
+            </span>
           </span>
         </Link>
 
@@ -176,7 +192,11 @@ export function EventSidebar({
         </div>
 
         <div className={cn("mt-5")}>
-          <p className={cn("mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40")}>
+          <p
+            className={cn(
+              "mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40",
+            )}
+          >
             Workspace
           </p>
           {EVENT_WORKSPACE_NAVIGATION.map((item) => (
@@ -194,10 +214,14 @@ export function EventSidebar({
         <div className={cn("mt-5")}>
           <div className={cn("mb-2 rounded-xl bg-sidebar-foreground/6 p-2.5")}>
             <div className={cn("flex items-center justify-between gap-3")}>
-              <p className={cn("text-sm font-semibold text-sidebar-foreground")}>
+              <p
+                className={cn("text-sm font-semibold text-sidebar-foreground")}
+              >
                 {viewedStage.label}
               </p>
-              <p className={cn("text-xs font-medium text-sidebar-foreground/45")}>
+              <p
+                className={cn("text-xs font-medium text-sidebar-foreground/45")}
+              >
                 {viewedStage.stageNumber}/{EVENT_LIFECYCLE_NAVIGATION.length}
               </p>
             </div>
@@ -216,7 +240,8 @@ export function EventSidebar({
                       status === "COMPLETE" && "bg-success",
                       status === "READY_FOR_GATE" && "bg-primary",
                       (stage.id === lifecycleCurrentStage ||
-                        status === "IN_PROGRESS") && "bg-sidebar-accent",
+                        status === "IN_PROGRESS") &&
+                        "bg-sidebar-primary",
                     )}
                     key={stage.id}
                   />
@@ -251,7 +276,7 @@ export function EventSidebar({
                         className={cn(
                           "shrink-0",
                           sectionIsActive
-                            ? "text-sidebar-accent"
+                            ? "text-sidebar-primary"
                             : "text-sidebar-foreground/40",
                         )}
                       />
@@ -269,7 +294,11 @@ export function EventSidebar({
         </div>
 
         <div className={cn("mt-5 pb-3")}>
-          <p className={cn("mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40")}>
+          <p
+            className={cn(
+              "mb-1 px-2.5 text-xs font-semibold text-sidebar-foreground/40",
+            )}
+          >
             Records
           </p>
           {EVENT_SHARED_NAVIGATION.map((item) => (

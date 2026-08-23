@@ -279,7 +279,7 @@ export function ConceptApprovalPipeline({
     <>
       <section
         className={cn(
-          "overflow-hidden rounded-xl bg-primary-subtle shadow-sm",
+          "overflow-hidden rounded-xl bg-primary-subtle border border-border",
         )}
       >
         <div className={cn("grid lg:grid-cols-3")}>
@@ -397,7 +397,7 @@ export function ConceptApprovalPipeline({
 
         <aside
           aria-labelledby="approval-package-heading"
-          className={cn("rounded-xl bg-surface p-5 shadow-sm sm:p-6")}
+          className={cn("rounded-xl bg-surface p-5 border border-border sm:p-6")}
         >
           <div className={cn("flex items-start gap-3")}>
             <Icon

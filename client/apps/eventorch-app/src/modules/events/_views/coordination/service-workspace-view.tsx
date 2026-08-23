@@ -402,7 +402,7 @@ export function ServiceWorkspaceView() {
             </>
           ) : !resolved || !engagement || !deliveryPackage ? (
             <EmptyState
-              className={cn('mt-4 bg-surface shadow-sm')}
+              className={cn('mt-4 bg-surface border border-border')}
               icon={<Icon name='SearchNormal' size={20} />}
               title='Service not found'
               description='This service no longer exists, or it belongs to a different event. Head back to the Services register to pick another.'
@@ -425,7 +425,7 @@ export function ServiceWorkspaceView() {
                   the same grammar as Master Plan's commercial control. */}
               <section
                 className={cn(
-                  'mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-sm lg:px-6',
+                  'mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6',
                 )}
               >
                 <div className={cn('grid grid-cols-2 gap-5 lg:grid-cols-4')}>
@@ -558,7 +558,7 @@ export function ServiceWorkspaceView() {
                       'mt-10 grid items-start gap-8 lg:grid-cols-3',
                     )}
                   >
-                    <div className={cn('lg:col-span-2 bg-surface p-6 shadow-sm rounded-xl')}>
+                    <div className={cn('lg:col-span-2 bg-surface p-6 border border-border rounded-xl')}>
                       <h2
                         className={cn(
                           'm-0 text-sm font-semibold text-foreground',
@@ -603,7 +603,7 @@ export function ServiceWorkspaceView() {
                       </div>
                     </div>
 
-                    <div className={cn('lg:col-span-1 bg-surface p-6 shadow-sm rounded-xl')}>
+                    <div className={cn('lg:col-span-1 bg-surface p-6 border border-border rounded-xl')}>
                       <div
                         className={cn(
                           'flex items-baseline justify-between gap-3',
@@ -628,7 +628,7 @@ export function ServiceWorkspaceView() {
                   </div>
 
                   {/* Deliverables: what the provider must hand over. */}
-                  <div className={cn('mt-10 bg-surface p-6 shadow-sm rounded-xl')}>
+                  <div className={cn('mt-10 bg-surface p-6 border border-border rounded-xl')}>
                     <ServiceDeliverablesPanel
                       canAcceptOutputs={canAcceptOutputs}
                       canManageDelivery={canManageDelivery}

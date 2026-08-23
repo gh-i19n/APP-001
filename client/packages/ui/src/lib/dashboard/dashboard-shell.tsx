@@ -30,8 +30,10 @@ export function DashboardShell({
       <AppSidebar {...sidebar} />
       <SidebarInset className={cn("min-w-0", contentClassName)}>
         {showSidebarTrigger ? (
-          <div className="fixed left-4 top-4 z-40 md:hidden">
-            <SidebarTrigger className="border bg-background shadow-sm" />
+          <div className={cn("fixed left-4 top-4 z-40 md:hidden")}>
+            <SidebarTrigger
+              className={cn("border border-border bg-background")}
+            />
           </div>
         ) : null}
         {children}

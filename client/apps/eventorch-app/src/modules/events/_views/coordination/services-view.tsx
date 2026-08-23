@@ -123,7 +123,7 @@ function SourcingPosition({ currency, needs }: SourcingPositionProps) {
   return (
     <section
       aria-label='Sourcing position'
-      className={cn('mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-sm lg:px-6')}
+      className={cn('mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6')}
     >
       <div className={cn('grid grid-cols-2 gap-5 lg:grid-cols-5')}>
         {figures.map((figure) => (
@@ -297,7 +297,7 @@ function PackageGroup({
         </p>
       </div>
 
-      <div className={cn('mt-2 divide-y divide-border rounded-xl bg-surface px-5 shadow-sm')}>
+      <div className={cn('mt-2 divide-y divide-border rounded-xl bg-surface px-5 ')}>
         {needs.map((need) => (
           <ServiceRow
             key={need.engagement.id}
@@ -500,7 +500,7 @@ export function ServicesView() {
               source. Route the planner back to where packages are created. */}
           {!workspaceQuery.isLoading && !workspaceQuery.isError && !hasPackages ? (
             <EmptyState
-              className={cn('mt-6 bg-surface shadow-sm')}
+              className={cn('mt-6 bg-surface border border-border')}
               icon={<Icon name='Element3' size={20} />}
               title='No delivery packages yet'
               description='External services live inside delivery packages. Structure the plan on the Master Plan first, then any outside support becomes a service to source here.'
@@ -524,7 +524,7 @@ export function ServicesView() {
           hasPackages &&
           !hasNeeds ? (
             <EmptyState
-              className={cn('mt-6 bg-surface shadow-sm')}
+              className={cn('mt-6 bg-surface border border-border')}
               icon={<Icon name='Briefcase' size={20} />}
               title='No external services needed yet'
               description='None of the current delivery packages need outside support. Add a provider service to a package on the Master Plan when a need calls for one.'
@@ -577,7 +577,7 @@ export function ServicesView() {
                   cheap and keeps the filter honest). */}
               {groups.length === 0 ? (
                 <EmptyState
-                  className={cn('mt-6 bg-surface shadow-sm')}
+                  className={cn('mt-6 bg-surface border border-border')}
                   icon={<Icon name='SearchNormal' size={20} />}
                   title='No services in this phase'
                   description='No provider needs are currently at this stage of sourcing.'

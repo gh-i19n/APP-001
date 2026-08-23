@@ -230,7 +230,7 @@ export function MyWorkView() {
         {assignedCoordinationActions.length ? (
           <section
             aria-label="Package coordination actions assigned to you"
-            className={cn("mb-6 rounded-xl bg-warning-subtle p-4 shadow-sm")}
+            className={cn("mb-6 rounded-xl bg-warning-subtle p-4 border border-border")}
           >
             <div className={cn("flex items-baseline justify-between gap-3")}>
               <div>

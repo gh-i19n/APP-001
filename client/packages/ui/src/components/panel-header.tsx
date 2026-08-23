@@ -1,5 +1,5 @@
-import { cn } from '../lib/utils'
-import * as React from 'react'
+import { cn } from "../lib/utils";
+import * as React from "react";
 
 /**
  * PanelHeader — the standard header row at the top of a content card/panel.
@@ -30,14 +30,14 @@ import * as React from 'react'
  */
 interface PanelHeaderProperties {
   /** Glyph shown in the tinted medallion, e.g. `<Icon name="FileCheck" size={17} />`. */
-  icon?: React.ReactNode
+  icon?: React.ReactNode;
   /** Small muted label above the title, naming the kind of information. */
-  eyebrow?: React.ReactNode
+  eyebrow?: React.ReactNode;
   /** The panel's heading, rendered as an `h2`. */
-  title: React.ReactNode
+  title: React.ReactNode;
   /** Optional id for the `h2`, so a `section` can be `aria-labelledby` it. */
-  titleId?: string
-  className?: string
+  titleId?: string;
+  className?: string;
 }
 
 /** Renders a panel's icon-medallion header from props. */
@@ -49,25 +49,31 @@ export function PanelHeader({
   className,
 }: PanelHeaderProperties) {
   return (
-    <div className={cn('flex items-start gap-3', className)}>
+    <div className={cn("flex items-start gap-3", className)}>
       {/* The medallion: a fixed tinted chip that keeps every panel header's
           icon at the same size and tone regardless of the glyph inside it. */}
       {icon && (
-        <div className='size-9 flex items-center justify-center shrink-0 rounded-xl bg-surface text-primary'>
+        <div
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-subtle text-foreground",
+          )}
+        >
           {icon}
         </div>
       )}
-      <div className='min-w-0'>
+      <div className={cn("min-w-0")}>
         {eyebrow && (
-          <h4 className='text-base font-semibold text-foreground'>{eyebrow}</h4>
+          <p className={cn("text-xs font-medium text-foreground-muted")}>
+            {eyebrow}
+          </p>
         )}
-        <p
-          className='text-xs text-foreground-muted'
+        <h2
+          className={cn("mt-0.5 text-sm font-semibold text-foreground")}
           id={titleId}
         >
           {title}
-        </p>
+        </h2>
       </div>
     </div>
-  )
+  );
 }

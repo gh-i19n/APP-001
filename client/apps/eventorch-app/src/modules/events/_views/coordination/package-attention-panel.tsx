@@ -75,7 +75,7 @@ export function PackageAttentionPanel({
       </InlineNotice>
 
       {summary.items.length ? (
-        <div className={cn('mt-3 divide-y divide-border rounded-xl bg-surface px-4 shadow-sm')}>
+        <div className={cn('mt-3 divide-y divide-border rounded-xl bg-surface px-4 ')}>
           {summary.items.map((task) => (
             <AttentionTaskRow
               key={task.id}

@@ -1,205 +1,223 @@
 :root {
-    --font-family-sans: var(--font-schibsted), "Schibsted Grotesk", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-family-mono: var(--font-plex-mono), "IBM Plex Mono", "SF Mono", "Cascadia Code", "Roboto Mono", ui-monospace, monospace;
-    /*
-     * The display/wordmark slot — formerly a distinct serif voice — now shares
-     * the Schibsted grotesque. `font-serif` still resolves here so existing
-     * call sites render the grotesque rather than an off-brand system serif.
+  /*
+     * Geist is the neutral UI voice used across the product. The named slots
+     * keep legacy `font-serif` call sites compatible while the application
+     * converges on one sans family and one mono family.
      */
-    --font-family-serif: var(--font-schibsted), "Schibsted Grotesk", Georgia, serif;
+  --font-family-sans:
+    var(--font-geist), "Geist", Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono:
+    var(--font-geist-mono), "Geist Mono", "SF Mono", "Cascadia Code",
+    ui-monospace, monospace;
+  --font-family-serif: var(--font-family-sans);
 
-    --motion-fast: 160ms;
-    --motion-normal: 240ms;
-    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-    /*
-     * Eventorch has one role-based color language. Neutral surfaces do most of
-     * the visual work, cobalt identifies action and selection, and the three
-     * support hues appear only when success, caution, or danger has meaning.
-     * OKLCH keeps perceived lightness predictable when these roles switch mode.
-     */
-    --background: oklch(0.985 0.004 255);
-    --surface: oklch(0.998 0.001 255);
-    --surface-subtle: oklch(0.96 0.008 255);
-    --surface-hover: oklch(0.925 0.01 255);
-    --foreground: oklch(0.225 0.018 260);
-    --foreground-muted: oklch(0.44 0.022 260);
-    --muted: oklch(54.983% 0.0225 260.189);
-    --border-subtle: oklab(86.076% -0.00425 -0.01287 / 0.251);
-    --border-strong: oklch(0.76 0.018 260);
+  /* Neutral foundations: surfaces are separated by tone and a 1px edge. */
+  --background: oklch(0.985 0 0);
+  --surface: oklch(1 0 0);
+  --surface-subtle: oklch(0.97 0 0);
+  --surface-hover: oklch(0.945 0 0);
+  --foreground: oklch(0.145 0 0);
+  --foreground-muted: oklch(0.455 0 0);
+  --muted: oklch(0.556 0 0);
+  --border-subtle: oklch(0.895 0 0);
+  --border-strong: oklch(0.78 0 0);
 
-    --primary: oklch(0.5 0.19 264);
-    --primary-hover: oklch(0.44 0.18 264);
-    --primary-subtle: oklch(0.94 0.035 264);
-    --primary-foreground: oklch(0.985 0.004 255);
+  /* Primary is intentionally neutral; color is reserved for real status. */
+  --primary: oklch(0.205 0 0);
+  --primary-hover: oklch(0.269 0 0);
+  --primary-subtle: oklch(0.955 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --header-color: var(--foreground);
 
-    /*
-     * The header role is primary mixed halfway toward foreground: it reads as
-     * a cobalt-tinted ink rather than a flat fill, and adapts to both modes
-     * because the mix resolves against the inherited --primary and
-     * --foreground on each element.
-     */
-    --header-color: color-mix(in oklab, var(--primary) 50%, var(--foreground));
+  --success: oklch(0.43 0.12 150);
+  --success-subtle: oklch(0.965 0.03 150);
+  --warning: oklch(0.5 0.11 75);
+  --warning-subtle: oklch(0.97 0.035 75);
+  --danger: oklch(0.5 0.19 27);
+  --danger-hover: oklch(0.44 0.18 27);
+  --danger-subtle: oklch(0.965 0.035 27);
+  --danger-foreground: oklch(0.985 0 0);
 
-    --success: oklch(0.41 0.12 150);
-    --success-subtle: oklch(0.945 0.035 150);
-    --warning: oklch(0.43 0.105 75);
-    --warning-subtle: oklch(0.95 0.04 75);
-    --danger: oklch(0.46 0.17 25);
-    --danger-hover: oklch(0.4 0.16 25);
-    --danger-subtle: oklch(0.95 0.04 25);
-    --danger-foreground: oklch(0.985 0.004 255);
+  /* Deliberate inverse surfaces remain available, but the app shell is light. */
+  --inverse-surface: oklch(0.205 0 0);
+  --inverse-foreground: oklch(0.985 0 0);
+  --inverse-muted: oklch(0.708 0 0);
+  --inverse-hover: oklch(0.269 0 0);
+  --inverse-border: oklch(0.35 0 0);
+  --inverse-primary: oklch(0.985 0 0);
+  --overlay: oklch(0 0 0);
 
-    /* Inverse surfaces stay dark in both modes for the sidebar and auth shell. */
-    --inverse-surface: oklch(0.18 0.014 260);
-    --inverse-foreground: oklch(0.94 0.008 255);
-    --inverse-muted: oklch(0.72 0.018 255);
-    --inverse-hover: oklch(0.25 0.016 260);
-    --inverse-border: oklch(0.34 0.018 260);
-    --inverse-primary: oklch(0.72 0.14 264);
-    --overlay: oklch(0 0 0);
+  /* The sidebar follows the same neutral plane as the reference shell. */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface-subtle);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--primary);
 
-    --radius: 0.5rem;
-    /*
-     * The xs token is the typographic floor of the whole system: raised from
-     * 0.75rem to 0.8125rem so that at the 15px mobile root scale it still
-     * renders at 12.2px (see the ladder comment in base.css). Labels, badges,
-     * and dense list metadata all use this token — a floor below ~12px is
-     * where an otherwise solid interface starts to look undersized.
-     */
-    --text-xs: 0.8125rem;
-    --text-sm: 0.875rem;
-    --text-base: 1rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.5rem;
-    --text-3xl: 1.875rem;
-    --text-4xl: 2.5rem;
-    --text-5xl: 3.5rem;
-    --text-6xl: 4.5rem;
+  /* Shadcn chart slots are semantic defaults, not decorative dashboard color. */
+  --chart-1: oklch(0.55 0.12 264);
+  --chart-2: oklch(0.57 0.09 200);
+  --chart-3: oklch(0.54 0.09 150);
+  --chart-4: oklch(0.62 0.1 85);
+  --chart-5: oklch(0.56 0.1 25);
 
-    --leading-none: 1;
-    --leading-tight: 1.1;
-    --leading-snug: 1.25;
-    --leading-normal: 1.5;
-    --leading-relaxed: 1.625;
-    --leading-loose: 2;
+  --radius: 0.5rem;
 
-    --shadow-xs: 0 1px 0 oklch(0.86 0.014 255 / 0.6), 0 1px 2px oklch(0 0 0 / 0.04);
-    --shadow-sm: 0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 2px 4px oklch(0 0 0 / 0.05);
-    --shadow: 0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 4px 14px oklch(0 0 0 / 0.05);
-    --shadow-md: 0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 8px 24px oklch(0 0 0 / 0.06);
-    --shadow-lg: 0 18px 38px -16px oklch(0 0 0 / 0.08), 0 2px 8px oklch(0 0 0 / 0.04);
-    --shadow-xl: 0 18px 38px -16px oklch(0 0 0 / 0.12), 0 8px 24px oklch(0 0 0 / 0.08);
+  /* A compact but readable scale. Body copy is 14px; metadata never drops below 13px. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+  --text-6xl: 3.75rem;
+
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+  --leading-loose: 1.75;
+
+  /* Resting surfaces are flat. Only transient layers receive elevation. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: 0 8px 24px oklch(0 0 0 / 0.08);
+  --shadow-lg: 0 16px 40px oklch(0 0 0 / 0.12);
+  --shadow-xl: 0 20px 48px oklch(0 0 0 / 0.16);
 }
 
 .dark {
-    --background: oklch(0.16 0.012 260);
-    --surface: oklch(0.205 0.014 260);
-    --surface-subtle: oklch(0.25 0.016 260);
-    --surface-hover: oklch(0.29 0.018 260);
-    --foreground: oklch(0.94 0.008 255);
-    --foreground-muted: oklch(0.72 0.018 255);
-    --muted: oklch(0.64 0.018 255);
-    --border-subtle: oklch(0.34 0.018 260);
-    --border-strong: oklch(0.48 0.02 260);
+  --background: oklch(0.145 0 0);
+  --surface: oklch(0.185 0 0);
+  --surface-subtle: oklch(0.225 0 0);
+  --surface-hover: oklch(0.269 0 0);
+  --foreground: oklch(0.985 0 0);
+  --foreground-muted: oklch(0.708 0 0);
+  --muted: oklch(0.62 0 0);
+  --border-subtle: oklch(1 0 0 / 0.12);
+  --border-strong: oklch(1 0 0 / 0.24);
 
-    --primary: oklch(0.72 0.14 264);
-    --primary-hover: oklch(0.77 0.13 264);
-    --primary-subtle: oklch(0.27 0.05 264);
-    --primary-foreground: oklch(0.16 0.012 260);
+  --primary: oklch(0.922 0 0);
+  --primary-hover: oklch(0.87 0 0);
+  --primary-subtle: oklch(0.269 0 0);
+  --primary-foreground: oklch(0.205 0 0);
 
-    --success: oklch(0.74 0.115 150);
-    --success-subtle: oklch(0.25 0.04 150);
-    --warning: oklch(0.79 0.12 75);
-    --warning-subtle: oklch(0.27 0.045 75);
-    --danger: oklch(0.73 0.15 25);
-    --danger-hover: oklch(0.78 0.14 25);
-    --danger-subtle: oklch(0.27 0.055 25);
-    --danger-foreground: oklch(0.16 0.012 260);
+  --success: oklch(0.72 0.11 150);
+  --success-subtle: oklch(0.25 0.04 150);
+  --warning: oklch(0.79 0.12 75);
+  --warning-subtle: oklch(0.27 0.045 75);
+  --danger: oklch(0.704 0.191 22.216);
+  --danger-hover: oklch(0.76 0.16 22.216);
+  --danger-subtle: oklch(0.27 0.055 27);
+  --danger-foreground: oklch(0.985 0 0);
 
-    --shadow-xs: 0 1px 0 oklch(0 0 0 / 0.4), 0 1px 2px oklch(0 0 0 / 0.3);
-    --shadow-sm: 0 1px 0 oklch(0 0 0 / 0.4), 0 2px 4px oklch(0 0 0 / 0.3);
-    --shadow: 0 1px 0 oklch(0 0 0 / 0.4), 0 4px 14px oklch(0 0 0 / 0.35);
-    --shadow-md: 0 1px 0 oklch(0 0 0 / 0.4), 0 8px 24px oklch(0 0 0 / 0.35);
-    --shadow-lg: 0 18px 38px -16px oklch(0 0 0 / 0.6), 0 2px 8px oklch(0 0 0 / 0.4);
-    --shadow-xl: 0 18px 38px -16px oklch(0 0 0 / 0.6), 0 8px 24px oklch(0 0 0 / 0.45);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface-subtle);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--primary);
+
+  --shadow-md: 0 10px 28px oklch(0 0 0 / 0.36);
+  --shadow-lg: 0 18px 44px oklch(0 0 0 / 0.44);
+  --shadow-xl: 0 24px 56px oklch(0 0 0 / 0.52);
 }
 
 @theme inline {
-    --font-sans: var(--font-family-sans);
-    --font-mono: var(--font-family-mono);
-    --motion-fast: var(--motion-fast);
-    --motion-normal: var(--motion-normal);
-    --ease-standard: var(--ease-standard);
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+  --font-serif: var(--font-family-serif);
+  --motion-fast: var(--motion-fast);
+  --motion-normal: var(--motion-normal);
+  --ease-standard: var(--ease-standard);
 
-    /* Canonical application roles. */
-    --color-background: var(--background);
-    --color-surface: var(--surface);
-    --color-surface-subtle: var(--surface-subtle);
-    --color-surface-hover: var(--surface-hover);
-    --color-foreground: var(--foreground);
-    --color-foreground-muted: var(--foreground-muted);
-    --color-border: var(--border-subtle);
-    --color-border-strong: var(--border-strong);
-    --color-primary: var(--primary);
-    --color-primary-hover: var(--primary-hover);
-    --color-primary-subtle: var(--primary-subtle);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-header: var(--header-color);
-    --color-success: var(--success);
-    --color-success-subtle: var(--success-subtle);
-    --color-warning: var(--warning);
-    --color-warning-subtle: var(--warning-subtle);
-    --color-danger: var(--danger);
-    --color-danger-hover: var(--danger-hover);
-    --color-danger-subtle: var(--danger-subtle);
-    --color-danger-foreground: var(--danger-foreground);
-    --color-inverse-surface: var(--inverse-surface);
-    --color-inverse-foreground: var(--inverse-foreground);
-    --color-inverse-muted: var(--inverse-muted);
-    --color-overlay: var(--overlay);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-border: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-header: var(--header-color);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-muted: var(--inverse-muted);
+  --color-overlay: var(--overlay);
 
-    /*
-     * Component-library adapters describe component roles but never introduce
-     * another palette. They all resolve back to the canonical values above.
-     */
-    --color-card: var(--surface);
-    --color-card-foreground: var(--foreground);
-    --color-popover: var(--surface);
-    --color-popover-foreground: var(--foreground);
-    --color-input: var(--border-strong);
-    --color-ring: var(--primary);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--foreground-muted);
-    --color-secondary: var(--surface-subtle);
-    --color-secondary-foreground: var(--foreground);
-    --color-accent: var(--surface-hover);
-    --color-accent-foreground: var(--foreground);
-    --color-destructive: var(--danger);
-    --color-destructive-foreground: var(--danger-foreground);
-    --color-link: var(--primary);
+  /* Shadcn compatibility aliases keep every primitive on the same token set. */
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--foreground-muted);
+  --color-secondary: var(--surface-subtle);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--surface-hover);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--danger-foreground);
+  --color-link: var(--foreground);
 
-    /* The permanent inverse shell has its own contrast-safe interaction roles. */
-    --color-sidebar: var(--inverse-surface);
-    --color-sidebar-bg: var(--inverse-surface);
-    --color-sidebar-foreground: var(--inverse-foreground);
-    --color-sidebar-accent: var(--inverse-primary);
-    --color-sidebar-accent-foreground: var(--inverse-surface);
-    --color-sidebar-border: var(--inverse-border);
-    --color-sidebar-ring: var(--inverse-primary);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
-    --font-serif: var(--font-family-serif);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-bg: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: var(--radius);
+  /* This multiplicative scale matches current shadcn radius conventions. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 
-    --box-shadow-xs: var(--shadow-xs);
-    --box-shadow-sm: var(--shadow-sm);
-    --box-shadow: var(--shadow);
-    --box-shadow-md: var(--shadow-md);
-    --box-shadow-lg: var(--shadow-lg);
-    --box-shadow-xl: var(--shadow-xl);
+  --box-shadow-xs: var(--shadow-xs);
+  --box-shadow-sm: var(--shadow-sm);
+  --box-shadow: var(--shadow);
+  --box-shadow-md: var(--shadow-md);
+  --box-shadow-lg: var(--shadow-lg);
+  --box-shadow-xl: var(--shadow-xl);
 }
