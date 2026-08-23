@@ -12,7 +12,7 @@ function Table({
     <div
       data-slot="table-container"
       className={cn(
-        "relative min-w-0 max-w-full overflow-x-auto rounded-lg border border-border bg-surface",
+        "relative min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-surface shadow-sm shadow-black/5",
         containerClassName,
       )}
     >
@@ -32,7 +32,7 @@ function TableHeader({
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b bg-surface", className)}
+      className={cn("bg-muted/40 [&_tr]:border-b-0", className)}
       {...properties}
     />
   );
@@ -59,7 +59,7 @@ function TableFooter({
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "bg-surface-subtle/50 border-t font-medium [&>tr]:last:border-b-0",
+        "border-t border-border/60 bg-muted/30 font-medium [&>tr]:last:border-b-0",
         className,
       )}
       {...properties}
@@ -72,7 +72,7 @@ function TableRow({ className, ...properties }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "hover:bg-surface-subtle data-[state=selected]:bg-surface-subtle border-b transition-colors",
+        "border-b border-border/60 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/40",
         className,
       )}
       {...properties}
@@ -85,7 +85,7 @@ function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap text-foreground-muted [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "h-11 px-4 text-left align-middle text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...properties}
@@ -101,7 +101,7 @@ function TableCell({ className, ...properties }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        "px-4 py-3.5 align-middle text-sm text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
         className,
       )}
       {...properties}

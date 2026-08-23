@@ -15,7 +15,7 @@ import {
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
-import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
+import { cn, formatDateRange, formatDateTime } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useLogout } from '@/modules/auth'
@@ -142,7 +142,7 @@ function PortfolioSummary({
                 <h3 className='text-sm font-semibold text-foreground'>
                   {metric.label}
                 </h3>
-                <div className="bg-muted p-2 rounded-lg">
+                <div className='bg-muted p-2 rounded-lg'>
                   <Icon
                     aria-hidden='true'
                     className='size-4 shrink-0 text-foreground-muted'
@@ -288,7 +288,7 @@ export function EventListView() {
         </section>
         <section className=''>
           <Card className='overflow-hidden'>
-            <CardHeader className='flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle/40 px-5 py-4'>
+            <CardHeader className='flex flex-wrap items-center justify-between gap-3 py-4'>
               <CardTitle className='text-xl font-semibold tracking-tight text-foreground'>
                 My Events
               </CardTitle>
@@ -321,7 +321,7 @@ export function EventListView() {
                 </Select>
                 <div className='relative w-full sm:w-72'>
                   <Icon
-                    className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted'
+                    className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2'
                     name='SearchNormal'
                     size={15}
                   />
@@ -351,7 +351,7 @@ export function EventListView() {
                   title='Events could not be loaded'
                   tone='risk'
                 >
-                  <div className='mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted'>
+                  <div className='mt-1 flex flex-wrap items-center gap-3 text-sm'>
                     <span>
                       {(error as Error)?.message ??
                         'Check your connection and try again.'}
@@ -410,15 +410,26 @@ export function EventListView() {
               ) : (
                 <Table
                   className='table-fixed'
-                  containerClassName='rounded-none border-0'
+                  containerClassName='overflow-hidden rounded-xl border border-border/60 bg-surface shadow-none'
                 >
-                  <TableHeader>
-                    <TableRow className='bg-surface-subtle hover:bg-surface-subtle'>
-                      <TableHead className='w-[32%]'>Event</TableHead>
-                      <TableHead className='w-[22%]'>Services</TableHead>
-                      <TableHead className='w-[18%]'>Stage</TableHead>
-                      <TableHead className='w-[20%]'>Date</TableHead>
-                      <TableHead className='w-[8%] text-right'>
+                  <TableHeader className='bg-muted'>
+                    <TableRow>
+                      <TableHead className='w-[32%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Event
+                      </TableHead>
+                      <TableHead className='w-[22%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Services
+                      </TableHead>
+                      <TableHead className='w-[18%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Stage
+                      </TableHead>
+                      <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Start Date
+                      </TableHead>{' '}
+                      <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        End Date
+                      </TableHead>
+                      <TableHead className='w-[8%] text-right text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
                         <span className='sr-only'>Actions</span>
                       </TableHead>
                     </TableRow>
@@ -427,7 +438,7 @@ export function EventListView() {
                     {items.map((item) => {
                       const status = getEventLifecycleStatus(item)
                       return (
-                        <TableRow key={item.id}>
+                        <TableRow key={item.id} className='hover:bg-muted/50'>
                           <TableCell className='py-4'>
                             <Link
                               className='no-underline'
@@ -437,10 +448,10 @@ export function EventListView() {
                                 item.slug,
                               )}
                             >
-                              <span className='block font-medium text-primary'>
+                              <span className='block font-medium text-primary truncate'>
                                 {displayName(item.name)}
                               </span>
-                              <span className='mt-0.5 block text-xs text-muted/60'>
+                              <span className='mt-0.5 block text-xs text-foreground-muted/50'>
                                 {eventTypeOptions.find(
                                   (option) => option.value === item.eventType,
                                 )?.label ??
@@ -451,12 +462,12 @@ export function EventListView() {
                           </TableCell>
                           <TableCell className='py-4'>
                             {item.totalServices > 0 ? (
-                              <span className='text-xs text-foreground'>
+                              <span className='text-xs'>
                                 {item.completedServices} of {item.totalServices}{' '}
                                 services
                               </span>
                             ) : (
-                              <span className='text-xs text-muted'>
+                              <span className='text-xs text-foreground-muted/50'>
                                 No services yet
                               </span>
                             )}
@@ -472,7 +483,10 @@ export function EventListView() {
                             </Badge>
                           </TableCell>
                           <TableCell className='py-4'>
-                            {formatDateRange(item.startDate, item.endDate)}
+                            {formatDateRange(item.startDate, null)}
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {formatDateRange(item.endDate, null)}
                           </TableCell>
                           <TableCell className='py-4 text-right'>
                             <DeleteEventDialog
