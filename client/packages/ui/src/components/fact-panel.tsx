@@ -164,7 +164,7 @@ export function FactPanel({
           {facts.map((fact) => (
             <div
               className={cn(
-                'flex min-h-20 min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
               )}
               key={fact.label}
             >
@@ -179,7 +179,9 @@ export function FactPanel({
                     <Icon name={fact.icon} size={16} />
                   </span>
                 )}
-                <dt className={cn('text-sm font-medium text-foreground-muted')}>{fact.label}</dt>
+                <dt className={cn('text-sm font-medium text-foreground-muted')}>
+                  {fact.label}
+                </dt>
               </div>
               <dd
                 className={cn(

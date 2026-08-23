@@ -14,6 +14,7 @@ import type {
   EventorchData,
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
+import { StakeholderOverview } from './stakeholder-overview'
 import Link from 'next/dist/client/link'
 
 interface EventOverviewPageBodyProps {
@@ -103,32 +104,6 @@ export function EventOverviewPageBody({
     },
   ]
 
-  const ownershipFacts: {
-    label: string
-    value: string
-    missing: boolean
-    icon: AnyIconName
-  }[] = [
-    {
-      label: 'Client',
-      value: event.corporateClient ?? 'Not captured',
-      missing: !event.corporateClient,
-      icon: 'Building3',
-    },
-    {
-      label: 'Lead planner',
-      value: event.leadPlannerName ?? 'Not assigned',
-      missing: !event.leadPlannerName,
-      icon: 'Profile',
-    },
-    {
-      label: 'Created by',
-      value: event.createdByName ?? 'Not captured',
-      missing: !event.createdByName,
-      icon: 'User',
-    },
-  ]
-
   return (
     <section
       className={cn(
@@ -187,7 +162,7 @@ export function EventOverviewPageBody({
         />
         <section
           aria-labelledby='overview-next-action'
-          className={cn('mt-8 grid overflow-hidden lg:grid-cols-5 gap-4')}
+          className={cn('mt-8 mb-12 grid overflow-hidden lg:grid-cols-5 gap-4')}
         >
           <div
             className={cn(
@@ -286,24 +261,10 @@ export function EventOverviewPageBody({
             </Link>
           </aside>
         </section>
-        <FactPanel
-          columns={3}
-          eyebrow=''
-          facts={ownershipFacts}
-          footer={
-            <PanelFootnote
-              missingCount={
-                ownershipFacts.filter((fact) => fact.missing).length
-              }
-              completeText='All stakeholder roles are assigned.'
-              incompleteText={(count) =>
-                `${count} ${count === 1 ? 'role is' : 'roles are'} unassigned — assign an owner so responsibility is clear.`
-              }
-            />
-          }
-          icon={<Icon name='People' size={16} />}
-          title='Stakeholders'
-          variant='overview'
+        <StakeholderOverview
+          client={event.corporateClient}
+          createdBy={event.createdByName}
+          leadPlanner={event.leadPlannerName}
         />
       </section>
     </section>

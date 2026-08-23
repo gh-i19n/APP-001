@@ -26,7 +26,7 @@ import { TooltipContent } from "./tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "calc(var(--spacing) * 80)";
+const SIDEBAR_WIDTH = "calc(var(--spacing) * 70)";
 const SIDEBAR_WIDTH_MOBILE = "calc(var(--spacing) * 68)";
 const SIDEBAR_WIDTH_ICON = "calc(var(--spacing) * 14)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";

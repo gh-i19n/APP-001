@@ -14,7 +14,7 @@ colors:
   primary-hover: "oklch(0.269 0 0)"
   primary-foreground: "oklch(0.985 0 0)"
   success: "oklch(0.43 0.12 150)"
-  warning: "oklch(0.5 0.11 75)"
+  warning: "oklch(0.49 0.075 75)"
   danger: "oklch(0.5 0.19 27)"
 typography:
   title:
