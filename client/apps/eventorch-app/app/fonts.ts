@@ -1,24 +1,27 @@
-import { Fraunces, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
 
-export const fraunces = Fraunces({
+/**
+ * Schibsted Grotesk — a calm, editorial grotesque (Schibsted's news brands)
+ * that reads precise and considered rather than startup-generic. It carries
+ * the whole UI and the display/wordmark role in one family, so hierarchy comes
+ * from size, weight, and tracking instead of a second family.
+ */
+export const schibsted = Schibsted_Grotesk({
   subsets: ["latin"],
   weight: "variable",
   style: ["normal", "italic"],
-  axes: ["opsz", "SOFT", "WONK"],
-  variable: "--font-fraunces",
+  variable: "--font-schibsted",
   display: "swap",
 });
 
-export const interTight = Inter_Tight({
+/**
+ * IBM Plex Mono — professional, tabular-friendly monospace for timestamps,
+ * eyebrows, and metadata. Distinct from the DevTools-default monospaces.
+ */
+export const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: "variable",
-  variable: "--font-inter-tight",
-  display: "swap",
-});
-
-export const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: "variable",
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-plex-mono",
   display: "swap",
 });

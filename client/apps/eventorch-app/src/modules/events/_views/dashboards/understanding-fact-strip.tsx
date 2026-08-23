@@ -66,7 +66,7 @@ export function UnderstandingFactStrip({
   ];
 
   return (
-    <dl className={cn("mb-8 grid gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-5")}>
+    <dl className={cn("mb-8 grid gap-3 rounded-xl bg-surface-subtle p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5")}>
       {facts.map((fact) => (
         <div
           className={cn("min-w-0 px-2 py-1")}

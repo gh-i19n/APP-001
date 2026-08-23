@@ -15,9 +15,9 @@ export const GRAPH_ARRANGEMENTS: readonly {
   readonly label: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "capability", label: "Capability", icon: "LayoutDashboard" },
+  { value: "capability", label: "Capability", icon: "Element3" },
   { value: "timeline", label: "Timeline", icon: "Calendar" },
-  { value: "critical-path", label: "Critical path", icon: "TrendingUp" },
+  { value: "critical-path", label: "Critical path", icon: "TrendUp" },
 ];
 
 export function ArrangementToggle({
@@ -120,8 +120,8 @@ const GRAPH_OVERLAYS: readonly {
   readonly label: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "risks", label: "Risks", icon: "AlertTriangle" },
-  { value: "blockers", label: "Blockers", icon: "AlertCircle" },
+  { value: "risks", label: "Risks", icon: "Danger" },
+  { value: "blockers", label: "Blockers", icon: "Warning2" },
 ];
 
 export function OverlayToggle({

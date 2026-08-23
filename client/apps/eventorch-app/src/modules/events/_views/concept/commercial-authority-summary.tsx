@@ -33,7 +33,7 @@ export function CommercialAuthoritySummary({
   return (
     <section
       aria-labelledby="confirmed-authority-heading"
-      className={cn("overflow-hidden rounded-xl bg-surface shadow-xs")}
+      className={cn("overflow-hidden rounded-xl bg-surface shadow-sm")}
     >
       <header
         className={cn(
@@ -46,7 +46,7 @@ export function CommercialAuthoritySummary({
               "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-success-subtle text-success",
             )}
           >
-            <Icon name="Check" size={16} />
+            <Icon name="TickCircle" size={16} />
           </span>
           <div className={cn("min-w-0")}>
             {/* Section eyebrow: capitalize, not all-caps — all-caps is

@@ -38,10 +38,10 @@ export function AppDialog({
         className={cn('min-h-screen bg-surface text-foreground', className)}
       >
         {/*
-          Page-mode title: this is the page's `h1`, so it uses the same serif
-          display treatment every full lifecycle page uses (the events
-          portfolio, Overview, Concept, Master Plan) — Fraunces serif, normal
-          weight, tight tracking/leading — rather than a quiet inline label.
+          Page-mode title: this is the page's `h1`, so it uses the same display
+          treatment every full lifecycle page uses (the events portfolio,
+          Overview, Concept, Master Plan) — Schibsted Grotesk, regular weight,
+          tight tracking/leading — rather than a quiet inline label.
           The header is constrained to the same max-w-6xl column as the body so
           the title sits directly above the content instead of hard against the
           viewport edge.

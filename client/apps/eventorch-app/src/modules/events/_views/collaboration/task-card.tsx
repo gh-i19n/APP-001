@@ -84,7 +84,7 @@ export function TaskCard({
       </span>
       <Icon
         className="mt-1 shrink-0 text-foreground-muted"
-        name="ChevronRight"
+        name="ArrowRight2"
         size={14}
       />
     </MainButton>

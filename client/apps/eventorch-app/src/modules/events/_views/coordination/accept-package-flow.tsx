@@ -94,7 +94,7 @@ export function AcceptPackageFlow({
           type="button"
           onClick={() => setStep("confirm")}
         >
-          <Icon className="mr-2" name="CheckCircle" size={14} />
+          <Icon className="mr-2" name="TickCircle" size={14} />
           Accept package &amp; its outcomes
         </MainButton>
       ) : null}

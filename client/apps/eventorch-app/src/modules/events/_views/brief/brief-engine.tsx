@@ -128,7 +128,7 @@ export function BriefEngine({
               variant="ghost"
             >
               <Icon
-                name={isReadingFile ? "LucideSparkles" : "Upload"}
+                name={isReadingFile ? "MagicStar" : "DocumentUpload"}
                 size={15}
               />
               </MainButton>
@@ -141,7 +141,7 @@ export function BriefEngine({
             />
             {uploadedFile ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
-                <Icon name="FileText" size={12} />
+                <Icon name="DocumentText" size={12} />
                 {uploadedFile.name}
                 <MainButton
                   aria-label="Remove uploaded brief"
@@ -171,7 +171,7 @@ export function BriefEngine({
             type="button"
             variant="primary"
           >
-            <Icon name="ChevronRight" size={15} />
+            <Icon name="ArrowRight2" size={15} />
           </MainButton>
         </div>
       </div>

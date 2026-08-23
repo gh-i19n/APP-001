@@ -46,8 +46,10 @@ interface EmptyStateProperties {
    * card or checkpoint, where centred content would read as misplaced.
    */
   align?: 'center' | 'start'
-  /** Passed to the root `Empty` — use for surface/spacing overrides like `min-h-80 bg-surface shadow-xs`. */
+  /** Passed to the root `Empty` — use for surface/spacing overrides like `min-h-80 bg-surface shadow-sm`. */
   className?: string
+  /** Heading level for the title. Defaults to `h3` so an empty state inside a card reads as a sibling of the card's own heading. */
+  titleAs?: 'h2' | 'h3' | 'h4'
 }
 
 export function EmptyState({
@@ -57,6 +59,7 @@ export function EmptyState({
   actions,
   align = 'center',
   className,
+  titleAs = 'h3',
 }: EmptyStateProperties) {
   // The primitives default to centred; for an inline prompt we flip the root,
   // header, and action cluster to the leading edge in one place instead of at
@@ -69,7 +72,7 @@ export function EmptyState({
           <span className='p-2 rounded-xl bg-surface-subtle'>{icon}</span>
         )}
         {title && (
-          <EmptyTitle className='font-medium text-sm tracking-tight'>
+          <EmptyTitle as={titleAs} className='font-medium text-sm tracking-tight'>
             {title}
           </EmptyTitle>
         )}

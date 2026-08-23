@@ -67,7 +67,7 @@ export function RunOfShowView() {
                             variant="outline"
                           >
                             Open service
-                            <Icon name="ChevronRight" size={13} />
+                            <Icon name="ArrowRight2" size={13} />
                           </MainButton>
                         ) : null}
                       </CardContent>

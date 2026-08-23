@@ -119,7 +119,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-identity',
     title: 'Event overview and objectives',
-    icon: 'ClipboardList',
+    icon: 'ClipboardText',
     singleColumn: true,
     sections: [
       { key: 'eventIdentity', title: 'Executive summary' },
@@ -129,7 +129,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-audience',
     title: 'Audience and experience',
-    icon: 'Users',
+    icon: 'People',
     sections: [
       { key: 'audience', title: 'Audience and desired response', wide: true },
       { key: 'stakeholders', title: 'Stakeholders and decision makers' },
@@ -244,7 +244,7 @@ function InlineContradictionChips({
         >
           <Icon
             className={cn('mt-0.5 shrink-0 text-warning')}
-            name='AlertTriangle'
+            name='Danger'
             size={13}
           />
           <span className={cn('min-w-0 text-xs leading-relaxed text-foreground')}>
@@ -479,7 +479,7 @@ export function BriefUnderstandingDocument({
             outline has room to travel while the chapters scroll. */}
         <div className={cn('hidden lg:block')}>
           <DocumentOutline
-            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 shadow-xs')}
+            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 shadow-sm')}
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
@@ -504,7 +504,7 @@ export function BriefUnderstandingDocument({
               const fill = chapterFillCount(chapter, understanding.content)
               return (
                 <AccordionItem
-                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border-0 bg-surface shadow-xs')}
+                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border-0 bg-surface shadow-sm')}
                   id={chapter.id}
                   key={chapter.id}
                   value={chapter.id}
@@ -517,7 +517,6 @@ export function BriefUnderstandingDocument({
                       <Icon
                         className={cn('shrink-0 text-foreground-muted')}
                         name={chapter.icon}
-                        provider='lucide'
                         size={14}
                       />
                       <span className={cn('font-medium text-foreground')}>
@@ -537,7 +536,7 @@ export function BriefUnderstandingDocument({
                       <Icon
                         className={cn('text-foreground-muted transition-transform duration-300 ease-in-out')}
                         data-chapter-chevron=''
-                        name='ChevronRight'
+                        name='ArrowRight2'
                         size={14}
                       />
                     </span>
@@ -595,10 +594,9 @@ export function BriefUnderstandingDocument({
                                   <Icon
                                     name={
                                       confirmedChapters.has(chapter.id)
-                                        ? 'CheckCircle2'
-                                        : 'FileCheck'
+                                        ? 'TickCircle'
+                                        : 'TaskSquare'
                                     }
-                                    provider='lucide'
                                     size={15}
                                   />
                                   {confirmedChapters.has(chapter.id)
@@ -757,7 +755,7 @@ export function BriefUnderstandingReviewPanel({
   const changesNotice =
     changes.length > 0 ? (
       <InlineNotice
-        icon={<Icon name='AlertTriangle' size={14} />}
+        icon={<Icon name='Danger' size={14} />}
         title='Client changes requested'
         tone='warn'
       >
@@ -799,7 +797,7 @@ export function BriefUnderstandingReviewPanel({
       <div className={cn('space-y-3')}>
         {changesNotice}
         <InlineNotice
-          icon={<Icon name='CheckCircle2' size={14} />}
+          icon={<Icon name='TickCircle' size={14} />}
           title='Client confirmed'
           tone='ok'
         >
@@ -820,7 +818,7 @@ export function BriefUnderstandingReviewPanel({
        * as rich children so the call to action sits with the status it acts on.
        */}
       <InlineNotice
-        icon={<Icon name='Send' size={14} />}
+        icon={<Icon name='Send2' size={14} />}
         title='Client confirmation'
         tone={blockedReason ? 'warn' : 'info'}
       >

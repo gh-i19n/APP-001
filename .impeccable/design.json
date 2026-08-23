@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-17T00:00:00Z",
+  "title": "Design System: Eventorch",
+  "extensions": {
+    "colorMeta": {
+      "decision-cobalt": {
+        "role": "primary",
+        "displayName": "Decision Cobalt",
+        "canonical": "oklch(0.5 0.19 264)",
+        "tonalRamp": [
+          "oklch(0.15 0.05 264)",
+          "oklch(0.25 0.09 264)",
+          "oklch(0.35 0.13 264)",
+          "oklch(0.44 0.18 264)",
+          "oklch(0.5 0.19 264)",
+          "oklch(0.6 0.16 264)",
+          "oklch(0.72 0.14 264)",
+          "oklch(0.95 0.03 264)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "oklch(0.985 0.004 255)",
+        "tonalRamp": [
+          "oklch(0.16 0.012 260)",
+          "oklch(0.205 0.014 260)",
+          "oklch(0.25 0.016 260)",
+          "oklch(0.29 0.018 260)",
+          "oklch(0.925 0.01 255)",
+          "oklch(0.96 0.008 255)",
+          "oklch(0.985 0.004 255)",
+          "oklch(0.998 0.001 255)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Raised Surface",
+        "canonical": "oklch(0.998 0.001 255)",
+        "tonalRamp": [
+          "oklch(0.16 0.012 260)",
+          "oklch(0.205 0.014 260)",
+          "oklch(0.25 0.016 260)",
+          "oklch(0.29 0.018 260)",
+          "oklch(0.925 0.01 255)",
+          "oklch(0.96 0.008 255)",
+          "oklch(0.985 0.004 255)",
+          "oklch(0.998 0.001 255)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Cool Ink",
+        "canonical": "oklch(0.225 0.018 260)",
+        "tonalRamp": [
+          "oklch(0.225 0.018 260)",
+          "oklch(0.34 0.02 260)",
+          "oklch(0.44 0.022 260)",
+          "oklch(0.55 0.02 260)",
+          "oklch(0.65 0.018 255)",
+          "oklch(0.72 0.018 255)",
+          "oklch(0.86 0.014 255)",
+          "oklch(0.94 0.008 255)"
+        ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Confirmed Green",
+        "canonical": "oklch(0.41 0.12 150)",
+        "tonalRamp": [
+          "oklch(0.25 0.06 150)",
+          "oklch(0.33 0.09 150)",
+          "oklch(0.41 0.12 150)",
+          "oklch(0.52 0.11 150)",
+          "oklch(0.64 0.10 150)",
+          "oklch(0.74 0.115 150)",
+          "oklch(0.86 0.07 150)",
+          "oklch(0.95 0.03 150)"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Attention Amber",
+        "canonical": "oklch(0.43 0.105 75)",
+        "tonalRamp": [
+          "oklch(0.25 0.06 75)",
+          "oklch(0.33 0.08 75)",
+          "oklch(0.43 0.105 75)",
+          "oklch(0.55 0.10 75)",
+          "oklch(0.66 0.11 75)",
+          "oklch(0.79 0.12 75)",
+          "oklch(0.88 0.07 75)",
+          "oklch(0.95 0.03 75)"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Destructive Red",
+        "canonical": "oklch(0.46 0.17 25)",
+        "tonalRamp": [
+          "oklch(0.27 0.09 25)",
+          "oklch(0.35 0.13 25)",
+          "oklch(0.46 0.17 25)",
+          "oklch(0.55 0.16 25)",
+          "oklch(0.64 0.15 25)",
+          "oklch(0.73 0.15 25)",
+          "oklch(0.87 0.07 25)",
+          "oklch(0.95 0.03 25)"
+        ]
+      },
+      "inverse-surface": {
+        "role": "neutral",
+        "displayName": "Inverse Shell",
+        "canonical": "oklch(0.18 0.014 260)",
+        "tonalRamp": [
+          "oklch(0.13 0.01 260)",
+          "oklch(0.16 0.012 260)",
+          "oklch(0.18 0.014 260)",
+          "oklch(0.25 0.016 260)",
+          "oklch(0.34 0.018 260)",
+          "oklch(0.48 0.02 260)",
+          "oklch(0.72 0.018 255)",
+          "oklch(0.94 0.008 255)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (Schibsted Grotesk)",
+        "purpose": "The single marquee/brand title per surface; medium weight and tight leading carry the display voice."
+      },
+      "body": {
+        "displayName": "Body (Schibsted Grotesk)",
+        "purpose": "All working copy, titles, and controls."
+      },
+      "label": {
+        "displayName": "Label (IBM Plex Mono)",
+        "purpose": "Eyebrows, timestamps, table metadata, and uppercase status labels."
+      }
+    },
+    "shadows": [
+      { "name": "hairline", "value": "0 1px 0 oklch(0.86 0.014 255 / 0.6), 0 1px 2px oklch(0 0 0 / 0.04)", "purpose": "Subtle top edge on bars and small raised elements." },
+      { "name": "float", "value": "0 1px 0 oklch(0.86 0.014 255 / 0.5), 0 4px 14px oklch(0 0 0 / 0.05)", "purpose": "Default for popovers and dropdowns." },
+      { "name": "overlay", "value": "0 18px 38px -16px oklch(0 0 0 / 0.08), 0 2px 8px oklch(0 0 0 / 0.04)", "purpose": "Dialogs and large floating overlays." }
+    ],
+    "motion": [
+      { "name": "motion-fast", "value": "160ms", "purpose": "Accordion and micro state changes." },
+      { "name": "motion-normal", "value": "240ms", "purpose": "Standard entrance/exit transitions." },
+      { "name": "ease-standard", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "Default easing for all state transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "2xl", "value": "1536px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The committed action; the only solid-cobalt control.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:36px;padding:0 16px;border:none;border-radius:6px;background:var(--primary,oklch(0.5 0.19 264));color:var(--primary-foreground,oklch(0.985 0.004 255));font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .16s cubic-bezier(0.2,0,0,1)}.ds-btn-primary:hover{background:var(--primary-hover,oklch(0.44 0.18 264))}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 1px var(--primary,oklch(0.5 0.19 264))}.ds-btn-primary:active{background:var(--primary-hover,oklch(0.44 0.18 264))}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "The quiet secondary action; no fill until hovered.",
+      "html": "<button class=\"ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:36px;padding:0 16px;border:none;border-radius:6px;background:transparent;color:var(--foreground,oklch(0.225 0.018 260));font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .16s cubic-bezier(0.2,0,0,1)}.ds-btn-ghost:hover{background:var(--surface-hover,oklch(0.925 0.01 255))}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 1px var(--primary,oklch(0.5 0.19 264))}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Single-line form value; hairline-strong stroke, cobalt focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search events\" />",
+      "css": ".ds-input{height:36px;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border-strong,oklch(0.76 0.018 260));border-radius:8px;background:var(--surface-subtle,oklch(0.96 0.008 255));padding:6px 14px;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;color:var(--foreground,oklch(0.225 0.018 260));outline:none;transition:box-shadow .16s cubic-bezier(0.2,0,0,1),border-color .16s cubic-bezier(0.2,0,0,1)}.ds-input::placeholder{color:var(--foreground-muted,oklch(0.44 0.022 260))}.ds-input:hover{border-color:var(--primary,oklch(0.5 0.19 264))}.ds-input:focus-visible{border-color:var(--primary,oklch(0.5 0.19 264));box-shadow:0 0 0 2px oklch(0.5 0.19 264 / 0.15)}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Fully-round status label; cobalt fill by default.",
+      "html": "<span class=\"ds-badge\">Active</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;border-radius:9999px;padding:6px 24px;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:13px;font-weight:500;background:var(--primary,oklch(0.5 0.19 264));color:var(--primary-foreground,oklch(0.985 0.004 255))}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-success",
+      "description": "Semantic tinted fill with matching text; success example.",
+      "html": "<span class=\"ds-badge-success\">On track</span>",
+      "css": ".ds-badge-success{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;border-radius:9999px;padding:6px 24px;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:13px;font-weight:500;background:var(--success-subtle,oklch(0.945 0.035 150));color:var(--success,oklch(0.41 0.12 150))}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat bordered surface that groups related information.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Budget</div><div class=\"ds-card-desc\">Paid from the event budget</div></div>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;background:var(--surface,oklch(0.998 0.001 255));border:1px solid var(--border-subtle,oklch(0.86 0.014 255));border-radius:8px;padding:24px;color:var(--foreground,oklch(0.225 0.018 260))}.ds-card-title{font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:16px;font-weight:600;line-height:1}.ds-card-desc{font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;line-height:1.5;color:var(--foreground-muted,oklch(0.44 0.022 260))}"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Inverse dark shell navigation with cobalt active indicator.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\">Concept</a><a class=\"ds-nav-item\">Coordination</a><a class=\"ds-nav-item\">Control</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;box-sizing:border-box;background:var(--inverse-surface,oklch(0.18 0.014 260));padding:8px;border-radius:8px}.ds-nav-item{display:block;padding:8px 12px;border-radius:6px;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;color:var(--inverse-muted,oklch(0.72 0.018 255));text-decoration:none;cursor:pointer;transition:background-color .16s cubic-bezier(0.2,0,0,1),color .16s cubic-bezier(0.2,0,0,1)}.ds-nav-item:hover{color:var(--inverse-foreground,oklch(0.94 0.008 255));background:var(--inverse-hover,oklch(0.25 0.016 260))}.ds-nav-active{color:var(--inverse-foreground,oklch(0.94 0.008 255));background:var(--inverse-hover,oklch(0.25 0.016 260));box-shadow:inset 2px 0 0 var(--inverse-primary,oklch(0.72 0.14 264))}"
+    },
+    {
+      "name": "Page Header",
+      "kind": "custom",
+      "refersTo": "page-header",
+      "description": "The standard working-page opener: cobalt eyebrow, sans title, muted description.",
+      "html": "<header class=\"ds-pagehead\"><p class=\"ds-eyebrow\">Coordination · Master Plan</p><h1 class=\"ds-title\">Master Plan</h1><p class=\"ds-desc\">Sequence every package against the event timeline.</p></header>",
+      "css": ".ds-pagehead{display:flex;flex-direction:column;gap:12px}.ds-eyebrow{margin:0;font-family:'IBM Plex Mono',ui-monospace,'SF Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--primary,oklch(0.5 0.19 264))}.ds-title{margin:0;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:40px;font-weight:400;letter-spacing:-.02em;line-height:1.1;color:var(--foreground,oklch(0.225 0.018 260))}.ds-desc{margin:0;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-size:14px;font-weight:300;line-height:1.625;color:var(--foreground-muted,oklch(0.44 0.022 260));max-width:44ch}"
+    },
+    {
+      "name": "Marquee Display Title",
+      "kind": "custom",
+      "refersTo": "display-title",
+      "description": "The marquee title — Schibsted Grotesk at medium weight, the one place the title carries real presence.",
+      "html": "<h1 class=\"ds-display\">The Event Portfolio</h1>",
+      "css": ".ds-display{margin:0;font-family:'Schibsted Grotesk',Inter,system-ui,sans-serif;font-weight:500;font-size:56px;line-height:1.1;letter-spacing:-.02em;color:var(--foreground,oklch(0.225 0.018 260))}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cobalt Operations Room",
+    "overview": "Eventorch follows the Linear strategy, not Linear's skin: an interface that is minimal, calm, keyboard-first, and opinionated to the pixel. The work is the protagonist; the interface recedes until a decision is required. Cool, near-achromatic neutral surfaces carry almost all of the visual weight. A single deep accent — Decision Cobalt — marks action, selection, and commitment, and nothing else. Success, warning, and danger hues surface only when they carry real meaning. Surfaces sit flat at rest and lift only for overlays. Hairline borders divide where a heavier stroke would shout, and motion is brief and purposeful. Typography enforces the same economy: one family — Schibsted Grotesk — carries the whole interface, with the marquee title stepped up to medium and IBM Plex Mono handling metadata.",
+    "keyCharacteristics": [
+      "Cool, near-achromatic neutral field with Decision Cobalt as the sole accent",
+      "Hairline borders and tonal layering over drop shadows",
+      "Flat at rest, lifted only for floating overlays",
+      "Schibsted Grotesk as the single voice; IBM Plex Mono for data and metadata",
+      "Density ladder (15/16/17px root) that keeps the smallest text legible",
+      "Precise, quiet controls; no decorative sparkle, no emoji, no illustration noise"
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Decision Cobalt is used on a small fraction of any screen. It is never a decorative wash; every cobalt pixel marks something the planner can act on. If a surface starts to feel colorful, a second accent has leaked in — remove it.", "section": "colors" },
+      { "name": "The Cool Ink Rule", "body": "Text is never pure black or pure white; Ink and Paper carry a faint blue cast that keeps large text blocks from feeling harsh.", "section": "colors" },
+      { "name": "The One Face Rule", "body": "Schibsted Grotesk is the only text face; IBM Plex Mono appears only for data, measurement, and metadata. Hierarchy comes from size, weight, and tracking.", "section": "typography" },
+      { "name": "The 13px Floor Rule", "body": "0.8125rem is the smallest text anywhere. The density ladder keeps that floor from dropping below ~12.2px rendered.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces are flat at rest. A shadow appears only as a response to state, or on a transient overlay.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do divide with hairline borders (oklch(0.86 0.014 255)), not heavy strokes or drop shadows.",
+      "Do reserve Decision Cobalt for action, selection, focus, and links — and nothing decorative.",
+      "Do carry hierarchy through size, weight, and tracking within Schibsted Grotesk; reserve medium weight for the marquee title.",
+      "Do set eyebrows, timestamps, and metadata in IBM Plex Mono uppercase with 0.08em tracking.",
+      "Do keep surfaces flat at rest; lift only dialogs, popovers, and tooltips.",
+      "Do scale density through the root font-size ladder, and never render text below 0.8125rem."
+    ],
+    "donts": [
+      "Don't introduce a second accent, a rainbow palette, or gradients as decoration.",
+      "Don't introduce a second text face — Schibsted Grotesk and IBM Plex Mono are the entire set.",
+      "Don't add drop shadows to resting cards — they are shadow-none.",
+      "Don't add emoji, illustration, or marketing sparkle to an operational surface.",
+      "Don't ship text below the 13px floor, even in dense tables or metadata.",
+      "Don't animate for delight where it would slow a task; motion is a state cue, not a show."
+    ]
+  }
+}

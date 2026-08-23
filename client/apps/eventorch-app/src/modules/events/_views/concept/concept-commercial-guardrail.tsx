@@ -219,7 +219,7 @@ export function ConceptCommercialGuardrail({
         <section
           aria-labelledby="authority-form-heading"
           className={cn(
-            "rounded-xl bg-surface p-5 shadow-xs sm:p-6 lg:col-span-3",
+            "rounded-xl bg-surface p-5 shadow-sm sm:p-6 lg:col-span-3",
           )}
         >
           <header className={cn("max-w-2xl")}>
@@ -298,7 +298,7 @@ export function ConceptCommercialGuardrail({
           {currencyMissing || targetAmount == null ? (
             <InlineNotice
               className={cn("mt-5")}
-              icon={<Icon name="Info" size={14} />}
+              icon={<Icon name="InfoCircle" size={14} />}
               title="Complete the commercial facts in the Brief"
               tone="info"
             >
@@ -411,7 +411,7 @@ export function ConceptCommercialGuardrail({
         <aside
           aria-labelledby="authority-preview-heading"
           className={cn(
-            "h-fit rounded-xl bg-surface p-5 shadow-xs lg:sticky lg:top-6",
+            "h-fit rounded-xl bg-surface p-5 shadow-sm lg:sticky lg:top-6",
           )}
         >
           {/* Secondary section eyebrow: capitalize + muted, matching the
@@ -554,7 +554,7 @@ export function ConceptCommercialGuardrail({
         {!assumptions.trim() ? (
           <InlineNotice
             className={cn("mt-3")}
-            icon={<Icon name="Info" size={14} />}
+            icon={<Icon name="InfoCircle" size={14} />}
             title="No commercial assumptions recorded"
             tone="info"
           >

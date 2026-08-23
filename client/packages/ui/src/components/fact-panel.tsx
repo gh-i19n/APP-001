@@ -102,7 +102,7 @@ export function FactPanel({
   return (
     <section
       className={cn(
-        'overflow-hidden rounded-xl bg-surface shadow-xs',
+        'overflow-hidden rounded-xl bg-surface shadow-sm',
         // The plain variant keeps everything inside one padded card, so it
         // carries the bottom padding here; the banded variant closes on its
         // tinted band instead.

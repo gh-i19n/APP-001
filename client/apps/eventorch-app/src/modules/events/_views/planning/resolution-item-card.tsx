@@ -280,7 +280,7 @@ function OpenItemActions({
             className={cn(
               'size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
             )}
-            icon={<Icon name='MoreVertical' size={15} />}
+            icon={<Icon name='More2' size={15} />}
             isIconOnly
             size='icon'
             title='Assign internally, set a due date, or escalate to client'
@@ -318,13 +318,13 @@ function OpenItemActions({
               className={cn('cursor-pointer text-xs')}
               onSelect={onEscalate}
             >
-              <Icon name='ExternalLink' size={14} />
+              <Icon name='Export' size={14} />
               {escalated ? 'Resend to client' : 'Escalate to client'}
             </DropdownMenuItem>
           )}
           {alreadyConverted ? (
             <DropdownMenuItem disabled className={cn('text-xs')}>
-              <Icon name='Check' size={14} />
+              <Icon name='TickCircle' size={14} />
               {convertedLabel}
             </DropdownMenuItem>
           ) : resolved ? (
@@ -334,7 +334,7 @@ function OpenItemActions({
                 className={cn('cursor-pointer text-xs')}
                 onSelect={onConvert}
               >
-                <Icon name='Plus' size={14} />
+                <Icon name='Add' size={14} />
                 Convert to service requirement
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -342,7 +342,7 @@ function OpenItemActions({
                 className={cn('cursor-pointer text-xs')}
                 onSelect={onConvertToConstraint}
               >
-                <Icon name='AlertTriangle' size={14} />
+                <Icon name='Danger' size={14} />
                 Convert to constraint
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -350,7 +350,7 @@ function OpenItemActions({
                 className={cn('cursor-pointer text-xs')}
                 onSelect={onConvertToRisk}
               >
-                <Icon name='Flame' size={14} />
+                <Icon name='Flash' size={14} />
                 Convert to risk
               </DropdownMenuItem>
             </>
@@ -361,7 +361,7 @@ function OpenItemActions({
                 className={cn('cursor-pointer text-xs')}
                 onSelect={onCheckBlastRadius}
               >
-                <Icon name='Flame' size={14} />
+                <Icon name='Flash' size={14} />
                 Check blast radius
               </DropdownMenuItem>
             )
@@ -766,7 +766,7 @@ export function ResolutionItemCard({
           className={cn(
             'mt-0.5 h-auto shrink-0 gap-1 p-0 text-xs font-semibold text-primary shadow-none hover:bg-transparent hover:text-primary',
           )}
-          icon={<Icon name='Plus' size={10} />}
+          icon={<Icon name='Add' size={10} />}
           isLeftIconVisible
         >
           Add service

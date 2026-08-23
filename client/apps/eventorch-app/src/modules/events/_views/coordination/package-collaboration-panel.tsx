@@ -533,7 +533,7 @@ export function PackageCollaborationPanel({
                         <MainButton
                           ariaLabel='Edit discussion update'
                           isIconOnly
-                          icon={<Icon name='Pencil' size={13} />}
+                          icon={<Icon name='Edit' size={13} />}
                           size='icon'
                           variant='ghost'
                           onClick={() => {
@@ -544,7 +544,7 @@ export function PackageCollaborationPanel({
                         <MainButton
                           ariaLabel='Remove discussion update'
                           isIconOnly
-                          icon={<Icon name='Trash2' size={13} />}
+                          icon={<Icon name='Trash' size={13} />}
                           size='icon'
                           variant='ghost'
                           onClick={() => setCommentToDelete(comment)}

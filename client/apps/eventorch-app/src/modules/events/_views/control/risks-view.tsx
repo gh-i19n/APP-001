@@ -162,7 +162,7 @@ export function RisksView() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  icon={<Icon name="Download" size={12} />}
+                  icon={<Icon name="DocumentDownload" size={12} />}
                   isLeftIconVisible
                 >
                   Export

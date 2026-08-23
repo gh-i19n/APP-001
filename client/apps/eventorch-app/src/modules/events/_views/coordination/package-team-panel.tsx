@@ -98,7 +98,7 @@ export function PackageTeamPanel({
       </div>
 
       {rows.length ? (
-        <ul className={cn('mt-3 divide-y divide-border rounded-lg bg-surface shadow-xs')}>
+        <ul className={cn('mt-3 divide-y divide-border rounded-lg bg-surface shadow-sm')}>
           {rows.map(({ packageMember, person }) => (
             <li className={cn('flex flex-col gap-1 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4')} key={packageMember.id}>
               <div className={cn('min-w-0')}>

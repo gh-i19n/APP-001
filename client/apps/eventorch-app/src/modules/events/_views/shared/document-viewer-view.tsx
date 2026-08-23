@@ -72,7 +72,7 @@ export function DocumentViewerView() {
           className="inline-flex items-center gap-1 text-xs font-medium text-foreground-muted hover:text-foreground"
           href={eventId ? `/events/${eventId}/documents` : "/events"}
         >
-          <Icon name="ChevronLeft" size={12} />
+          <Icon name="ArrowLeft2" size={12} />
           Back to Documents
         </Link>
 
@@ -102,7 +102,7 @@ export function DocumentViewerView() {
                 size="sm"
                 variant="outline"
               >
-                <Icon name="Download" size={13} />
+                <Icon name="DocumentDownload" size={13} />
                 Download original
               </MainButton>
             </div>
@@ -137,7 +137,7 @@ export function DocumentViewerView() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 p-16 text-center">
-                  <Icon className="text-foreground-muted" name="FileText" size={32} />
+                  <Icon className="text-foreground-muted" name="DocumentText" size={32} />
                   <p className="m-0 text-sm text-foreground-muted">
                     This file type can&apos;t be previewed in the browser.
                     Download it to view the original document.

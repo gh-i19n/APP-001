@@ -54,8 +54,8 @@ export function PackageAttentionPanel({
           <Icon
             name={
               summary.state === 'BLOCKED' || summary.state === 'NEEDS_ATTENTION'
-                ? 'AlertTriangle'
-                : 'Info'
+                ? 'Danger'
+                : 'InfoCircle'
             }
             size={16}
           />
@@ -75,7 +75,7 @@ export function PackageAttentionPanel({
       </InlineNotice>
 
       {summary.items.length ? (
-        <div className={cn('mt-3 divide-y divide-border rounded-xl bg-surface px-4 shadow-xs')}>
+        <div className={cn('mt-3 divide-y divide-border rounded-xl bg-surface px-4 shadow-sm')}>
           {summary.items.map((task) => (
             <AttentionTaskRow
               key={task.id}

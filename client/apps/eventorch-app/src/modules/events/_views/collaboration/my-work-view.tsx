@@ -214,7 +214,7 @@ export function MyWorkView() {
             size="sm"
             type="button"
             variant="outline"
-            icon={<Icon className="mr-1.5" name="Plus" size={13} />}
+            icon={<Icon className="mr-1.5" name="Add" size={13} />}
             isLeftIconVisible
           >
             Add task
@@ -230,7 +230,7 @@ export function MyWorkView() {
         {assignedCoordinationActions.length ? (
           <section
             aria-label="Package coordination actions assigned to you"
-            className={cn("mb-6 rounded-xl bg-warning-subtle p-4 shadow-xs")}
+            className={cn("mb-6 rounded-xl bg-warning-subtle p-4 shadow-sm")}
           >
             <div className={cn("flex items-baseline justify-between gap-3")}>
               <div>
@@ -338,7 +338,7 @@ export function MyWorkView() {
         ) : !myWork.data?.length ? (
           <EmptyState
             className="border border-border bg-surface"
-            icon={<Icon name="Check" size={20} />}
+            icon={<Icon name="TickCircle" size={20} />}
             title="You are clear for now"
             description="New tasks, package responsibilities, and review requests will appear here."
           />

@@ -217,7 +217,7 @@ const ORG_ROLE_LABEL: Record<string, string> = {
 /** Renders the compact allow/deny marker used in each permission matrix cell. */
 function Cell({ granted }: { readonly granted: boolean }) {
   return granted ? (
-    <Icon name="Check" size={15} className="mx-auto block text-success" />
+    <Icon name="TickCircle" size={15} className="mx-auto block text-success" />
   ) : (
     <span className="mx-auto block text-center text-foreground-muted">—</span>
   );

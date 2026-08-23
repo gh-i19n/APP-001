@@ -65,7 +65,7 @@ function PackageBoardSkeleton() {
   return (
     <div
       aria-label="Loading delivery packages"
-      className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs"
+      className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-sm"
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -118,7 +118,7 @@ export function DeliveryPackageBoard({
   if (packages.length === 0 && !archived) {
     return (
       <EmptyState
-        className="mt-5 min-h-72 bg-surface shadow-xs"
+        className="mt-5 min-h-72 bg-surface shadow-sm"
         icon={<Icon name="Briefcase" size={20} />}
         title="Build the first delivery package"
         description={
@@ -138,7 +138,7 @@ export function DeliveryPackageBoard({
   }
 
   return (
-    <div className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs">
+    <div className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-sm">
       {packages.map((deliveryPackage) => {
         const packageHref = eventId
           ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`

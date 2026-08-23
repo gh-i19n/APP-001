@@ -146,7 +146,6 @@ export function DocumentOutline({
                   <Icon
                     className="mr-2 shrink-0"
                     name={item.icon}
-                    provider="lucide"
                     size={14}
                   />
                 ) : null}

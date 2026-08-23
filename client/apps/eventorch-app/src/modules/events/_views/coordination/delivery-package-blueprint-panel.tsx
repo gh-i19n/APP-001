@@ -314,7 +314,7 @@ export function DeliveryPackageBlueprintPanel({
             added until you review it.
           </p>
           <MainButton
-            icon={<Icon name="Plus" size={14} />}
+            icon={<Icon name="Add" size={14} />}
             isLeftIconVisible
             variant="primary"
             onClick={onCreateCustom}
@@ -322,7 +322,7 @@ export function DeliveryPackageBlueprintPanel({
             Create custom package
           </MainButton>
         </div>
-        <div className="divide-y divide-border rounded-xl bg-surface px-5 shadow-xs">
+        <div className="divide-y divide-border rounded-xl bg-surface px-5 shadow-sm">
           {BLUEPRINTS.map((blueprint) => {
             const acceptedPackage = packageByBlueprint.get(blueprint.id);
             const accepted = Boolean(acceptedPackage);

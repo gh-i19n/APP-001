@@ -1,7 +1,12 @@
 :root {
-    --font-family-sans: var(--font-inter-tight), "Inter Tight", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-family-mono: var(--font-jetbrains-mono), "JetBrains Mono", "IBM Plex Mono", "SF Mono", "Cascadia Code", "Roboto Mono", ui-monospace, monospace;
-    --font-family-serif: var(--font-fraunces), Fraunces, "Source Serif 4", Georgia, serif;
+    --font-family-sans: var(--font-schibsted), "Schibsted Grotesk", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-family-mono: var(--font-plex-mono), "IBM Plex Mono", "SF Mono", "Cascadia Code", "Roboto Mono", ui-monospace, monospace;
+    /*
+     * The display/wordmark slot — formerly a distinct serif voice — now shares
+     * the Schibsted grotesque. `font-serif` still resolves here so existing
+     * call sites render the grotesque rather than an off-brand system serif.
+     */
+    --font-family-serif: var(--font-schibsted), "Schibsted Grotesk", Georgia, serif;
 
     --motion-fast: 160ms;
     --motion-normal: 240ms;
@@ -19,13 +24,22 @@
     --surface-hover: oklch(0.925 0.01 255);
     --foreground: oklch(0.225 0.018 260);
     --foreground-muted: oklch(0.44 0.022 260);
-    --border-subtle: oklch(0.86 0.014 255);
+    --muted: oklch(54.983% 0.0225 260.189);
+    --border-subtle: oklab(86.076% -0.00425 -0.01287 / 0.251);
     --border-strong: oklch(0.76 0.018 260);
 
     --primary: oklch(0.5 0.19 264);
     --primary-hover: oklch(0.44 0.18 264);
     --primary-subtle: oklch(0.94 0.035 264);
     --primary-foreground: oklch(0.985 0.004 255);
+
+    /*
+     * The header role is primary mixed halfway toward foreground: it reads as
+     * a cobalt-tinted ink rather than a flat fill, and adapts to both modes
+     * because the mix resolves against the inherited --primary and
+     * --foreground on each element.
+     */
+    --header-color: color-mix(in oklab, var(--primary) 50%, var(--foreground));
 
     --success: oklch(0.41 0.12 150);
     --success-subtle: oklch(0.945 0.035 150);
@@ -86,6 +100,7 @@
     --surface-hover: oklch(0.29 0.018 260);
     --foreground: oklch(0.94 0.008 255);
     --foreground-muted: oklch(0.72 0.018 255);
+    --muted: oklch(0.64 0.018 255);
     --border-subtle: oklch(0.34 0.018 260);
     --border-strong: oklch(0.48 0.02 260);
 
@@ -131,6 +146,7 @@
     --color-primary-hover: var(--primary-hover);
     --color-primary-subtle: var(--primary-subtle);
     --color-primary-foreground: var(--primary-foreground);
+    --color-header: var(--header-color);
     --color-success: var(--success);
     --color-success-subtle: var(--success-subtle);
     --color-warning: var(--warning);
@@ -154,7 +170,7 @@
     --color-popover-foreground: var(--foreground);
     --color-input: var(--border-strong);
     --color-ring: var(--primary);
-    --color-muted: var(--surface-subtle);
+    --color-muted: var(--muted);
     --color-muted-foreground: var(--foreground-muted);
     --color-secondary: var(--surface-subtle);
     --color-secondary-foreground: var(--foreground);

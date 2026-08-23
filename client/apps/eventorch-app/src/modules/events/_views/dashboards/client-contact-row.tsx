@@ -107,7 +107,7 @@ export function ClientContactRow({
               aria-label="Contact actions"
               className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
-              <Icon name="MoreHorizontal" size={15} />
+              <Icon name="More" size={15} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

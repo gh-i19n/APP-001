@@ -28,14 +28,18 @@ const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
     size?: "sm" | "default";
+    variant?: "surface" | "inset";
   }
->(({ className, size = "default", children, ...properties }, reference) => (
+>(({ className, size = "default", variant = "inset", children, ...properties }, reference) => (
   <SelectPrimitive.Trigger
     ref={reference}
     data-slot="select-trigger"
     data-size={size}
     className={cn(
-      "border-border-strong bg-surface-subtle/40 [&_svg:not([class*='text-'])]:text-foreground-muted aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 aria-invalid:border-danger flex w-fit items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-sm whitespace-nowrap shadow-none transition-[color,box-shadow] outline-none hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 data-[placeholder]:text-sm data-[placeholder]:text-foreground-muted data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "[&_svg:not([class*='text-'])]:text-foreground-muted aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 flex w-fit items-center justify-between gap-2 rounded-lg px-3.5 py-2 text-sm whitespace-nowrap shadow-none transition-[color,box-shadow,background-color] outline-none focus:ring-2 focus:ring-primary data-[state=open]:ring-2 data-[state=open]:ring-primary disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 data-[placeholder]:text-sm data-[placeholder]:text-foreground-muted data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      variant === "surface"
+        ? "bg-surface hover:bg-surface-subtle focus:bg-surface data-[state=open]:bg-surface shadow-sm"
+        : "bg-surface-subtle hover:bg-surface-hover focus:bg-surface data-[state=open]:bg-surface",
       className,
     )}
     {...properties}

@@ -124,7 +124,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
       <SidebarInset className={cn('min-w-0 bg-background')}>
         <header
           className={cn(
-            'sticky top-0 z-50 bg-surface/90 shadow-xs backdrop-blur-md',
+            'sticky top-0 z-50 bg-surface/90 shadow-sm backdrop-blur-md',
           )}
         >
           <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-5')}>
@@ -174,7 +174,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                   {
                     label: 'Settings',
                     href: '/settings',
-                    icon: 'Settings',
+                    icon: 'Setting2',
                   },
                 ]}
               />
@@ -202,7 +202,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             >
               <EmptyState
                 className='min-h-96 border-0 bg-surface'
-                icon={<Icon name='LayoutDashboard' size={20} />}
+                icon={<Icon name='Element3' size={20} />}
                 title={
                   isFetching
                     ? 'Loading event snapshot'

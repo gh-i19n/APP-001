@@ -130,7 +130,7 @@ export function ClientContactPicker({
           variant="outline"
           className="h-12"
         >
-          <Icon name="Plus" size={14} />
+          <Icon name="Add" size={14} />
           Add contact
         </MainButton>
       </div>

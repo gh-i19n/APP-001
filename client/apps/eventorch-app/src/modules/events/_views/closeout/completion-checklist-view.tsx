@@ -71,7 +71,7 @@ export function CompletionChecklistView() {
                             ? "bg-success text-surface"
                             : "border border-border text-transparent")}
                       >
-                        <Icon name="Check" size={11} />
+                        <Icon name="TickCircle" size={11} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
@@ -90,7 +90,7 @@ export function CompletionChecklistView() {
                       {!item.complete ? (
                         <Icon
                           className="mt-1 shrink-0 text-foreground-muted"
-                          name="ChevronRight"
+                          name="ArrowRight2"
                           size={14}
                         />
                       ) : null}

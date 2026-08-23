@@ -51,7 +51,7 @@ export function ApprovalPipelineStep({
   return (
     <section
       className={cn(
-        "scroll-mt-24 rounded-xl bg-surface p-5 shadow-xs sm:p-6",
+        "scroll-mt-24 rounded-xl bg-surface p-5 shadow-sm sm:p-6",
         state === "active" && "ring-1 ring-primary/20",
       )}
       id={id}
@@ -65,7 +65,7 @@ export function ApprovalPipelineStep({
           )}
           aria-hidden="true"
         >
-          {state === "done" ? <Icon name="Check" size={15} /> : stepNumber}
+          {state === "done" ? <Icon name="TickCircle" size={15} /> : stepNumber}
         </div>
 
         <div className={cn("min-w-0 flex-1")}>

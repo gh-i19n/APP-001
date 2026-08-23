@@ -78,7 +78,7 @@ function ExceptionRow({
         </span>
         <Icon
           className="mt-1 shrink-0 text-foreground-muted"
-          name="ChevronRight"
+          name="ArrowRight2"
           size={14}
         />
       </Link>
@@ -154,7 +154,7 @@ export function ControlCentreView() {
             </div>
           ) : exceptions.length === 0 ? (
             <div className="rounded-xl border border-border bg-surface p-8 text-center">
-              <Icon className="mx-auto text-success" name="Check" size={22} />
+              <Icon className="mx-auto text-success" name="TickCircle" size={22} />
               <p className="m-0 mt-3 text-sm font-semibold text-foreground">
                 No exceptions
               </p>

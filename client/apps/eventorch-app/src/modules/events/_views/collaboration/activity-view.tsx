@@ -57,7 +57,7 @@ export function ActivityView() {
                 return (
                   <li className="flex gap-3 p-4" key={entry.id}>
                     <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-primary">
-                      <Icon name="Check" size={13} />
+                      <Icon name="TickCircle" size={13} />
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">

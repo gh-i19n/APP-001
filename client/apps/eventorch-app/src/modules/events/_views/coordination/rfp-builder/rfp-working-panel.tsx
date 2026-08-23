@@ -132,7 +132,7 @@ export function RfpWorkingPanel({
       {!rfp ? (
         // No RFP yet — the first procurement decision.
         <InlineNotice
-          icon={<Icon name="FileText" size={16} />}
+          icon={<Icon name="DocumentText" size={16} />}
           title="Start with the service brief"
           tone="info"
         >
@@ -143,7 +143,7 @@ export function RfpWorkingPanel({
             </p>
             {canManage ? (
               <MainButton
-                icon={<Icon name="Plus" size={14} />}
+                icon={<Icon name="Add" size={14} />}
                 isLeftIconVisible
                 onClick={onPrepareRfp}
                 variant="primary"
@@ -267,7 +267,7 @@ export function RfpWorkingPanel({
                   return (
                     <div
                       className={cn(
-                        "rounded-xl bg-surface-subtle p-4 shadow-xs",
+                        "rounded-xl bg-surface-subtle p-4 shadow-sm",
                         proposal.status === "AWARDED" && "ring-1 ring-success",
                       )}
                       key={proposal.id}

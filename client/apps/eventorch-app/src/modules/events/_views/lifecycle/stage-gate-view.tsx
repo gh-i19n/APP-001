@@ -176,7 +176,7 @@ export function StageGateView({
             ) : null}
             {status === "COMPLETE" ? (
             <span className="inline-flex items-center gap-1.5 text-sm text-foreground-muted">
-              <Icon className="text-primary" name="CheckCircle2" size={15} />
+              <Icon className="text-primary" name="TickCircle" size={15} />
               This stage is complete.
             </span>
             ) : null}
@@ -208,7 +208,7 @@ export function StageGateView({
                             className={
                               check.complete ? "text-primary" : "text-foreground-muted"
                             }
-                            name={check.complete ? "CheckCircle2" : "Circle"}
+                            name={check.complete ? "TickCircle" : "RecordCircle"}
                             size={15}
                           />
                           <span className="min-w-0">
@@ -247,7 +247,7 @@ export function StageGateView({
           ) : (
             <Card className="border border-border bg-surface">
               <CardContent className="flex items-start gap-3 pt-6">
-                <Icon className="mt-0.5 text-foreground-muted" name="Info" size={16} />
+                <Icon className="mt-0.5 text-foreground-muted" name="InfoCircle" size={16} />
                 <p className="m-0 text-sm leading-relaxed text-foreground-muted">
                   This stage is reviewed manually — there&apos;s no automatic
                   checklist for it yet. Confirm everything looks right, then

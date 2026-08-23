@@ -52,8 +52,8 @@ export function BriefPageBody({
         </div>
       ) : (
         <EmptyState
-          className="mt-8 bg-surface-subtle shadow-xs"
-          icon={<Icon name="FileText" />}
+          className="mt-8 bg-surface-subtle shadow-sm"
+          icon={<Icon name="DocumentText" />}
           title="No source brief yet"
           description="Upload or paste the client brief to generate the planning baseline."
         />

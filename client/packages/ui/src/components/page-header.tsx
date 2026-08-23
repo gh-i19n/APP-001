@@ -6,19 +6,16 @@ import * as React from 'react';
  *
  * Every major workspace page opens the same way: a small all-caps eyebrow
  * naming where you are in the event lifecycle ("COORDINATION · MASTER PLAN"),
- * the page title in the sans typeface (Inter Tight), a sentence of supporting
+ * the page title in Schibsted Grotesk, a sentence of supporting
  * description, and an optional cluster of page-level actions on the right.
  *
- * Typography note: the page title has two intentional voices, chosen with the
- * `display` prop. By default it is set in the sans family (Inter Tight) — the
- * right, quiet choice for a working surface (Master Plan, Budget). Pass
- * `display` on a marquee/brand surface (the events portfolio landing) and the
- * title switches to the Fraunces display serif, the one place we let the serif
- * sing. Either way the family is stated explicitly on the element rather than
- * relied on as an inherited default, so a title rendered inside some future
- * serif- or sans-scoped container still comes out in the intended typeface.
- * (The serif's optical-size axis is set globally on `h1` in base.css, so
- * display titles get display-tuned letterforms and tight leading for free.)
+ * Typography note: the title has two intentional weights, chosen with the
+ * `display` prop. The system is one family (Schibsted Grotesk), so the
+ * marquee/working distinction is carried by weight and leading rather than a
+ * second face. By default the title is regular weight — the right, quiet choice
+ * for a working surface (Master Plan, Budget). Pass `display` on a marquee/brand
+ * surface (the events portfolio landing) and the title steps up to medium with
+ * tight leading, the one place the page lets the title carry real presence.
  *
  * Before this component existed each page hand-rolled that block, and the
  * copies had already drifted apart — different title sizes, different font
@@ -39,15 +36,14 @@ import * as React from 'react';
 interface PageHeaderProperties {
   /** Small all-caps line above the title, e.g. "COORDINATION · MASTER PLAN". */
   eyebrow?: React.ReactNode;
-  /** The page title. Rendered as the page's single `h1`. */
-  title: React.ReactNode;
+  /** The page title. Rendered as the page's single `h1`. Omit to render no title. */
+  title?: React.ReactNode;
   /** One or two sentences explaining what the planner does on this page. */
   description?: React.ReactNode;
   /**
-   * When true, render the title in the Fraunces display serif instead of the
-   * default Inter Tight sans. Reserve this for marquee/brand surfaces (the
-   * events portfolio landing) — the serif loses its impact if every working
-   * page reaches for it.
+   * When true, step the title up to medium weight with tight leading — the
+   * marquee treatment for brand surfaces (the events portfolio landing).
+   * Reserve it for the landing; every working page stays regular weight.
    */
   display?: boolean;
   /**
@@ -83,17 +79,19 @@ export const PageHeader: React.FC<PageHeaderProperties> = ({
             {eyebrow}
           </p>
         ) : null}
-        <h1
-          className={cn(
-            'm-0 mt-2 text-balance text-4xl font-normal tracking-tight text-foreground',
-            // Serif display titles need tight leading so a two-line title reads
-            // as one considered phrase; the sans default is comfortable as-is.
-            display ? 'font-serif leading-tight' : 'font-sans',
-          )}
-          id={titleId}
-        >
-          {title}
-        </h1>
+        {title ? (
+          <h1
+            className={cn(
+              'm-0 mt-2 text-balance text-2xl tracking-tight',
+              // Marquee titles step up to medium so a two-line title reads as one
+              // considered phrase; the working default stays regular.
+              display ? 'font-semibold leading-tight' : 'font-normal',
+            )}
+            id={titleId}
+          >
+            {title}
+          </h1>
+        ) : null}
         {description ? (
           <p className="m-0 mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light">
             {description}

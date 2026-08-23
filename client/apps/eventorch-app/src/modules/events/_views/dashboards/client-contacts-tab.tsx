@@ -58,7 +58,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
           className="w-full sm:w-auto"
           onClick={() => setAddOpen(true)}
         >
-          <Icon name="Plus" size={14} className="mr-1.5" />
+          <Icon name="Add" size={14} className="mr-1.5" />
           Add contact
         </MainButton> : null}
       </div>
@@ -130,7 +130,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
             <EmptyState
               className="bg-surface border border-border"
-              icon={<Icon name="Users" size={20} />}
+              icon={<Icon name="People" size={20} />}
               title="No client contacts added yet"
               description="Add client-side stakeholders who should have visibility into this event."
             />

@@ -154,9 +154,9 @@ export function ResolutionEngine({
         <EmptyState
           className={cn(
             "border border-border bg-surface",
-            appearance === "workspace" && "shadow-xs",
+            appearance === "workspace" && "shadow-sm",
           )}
-          icon={<Icon name="ClipboardList" size={20} />}
+          icon={<Icon name="ClipboardText" size={20} />}
           description={
             emptyMessage ??
             `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`
@@ -170,7 +170,7 @@ export function ResolutionEngine({
               : "m-0 flex list-none flex-col p-0",
             appearance === "cards" && layout === "list" && "gap-1.5 pb-6",
             appearance === "workspace" &&
-              "overflow-hidden rounded-xl bg-surface shadow-xs [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
+              "overflow-hidden rounded-xl bg-surface shadow-sm [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
           )}
         >
           {visibleItems.map((item) => (

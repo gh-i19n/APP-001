@@ -19,7 +19,7 @@ export function Icon({
   size = 20,
   className,
   color,
-  variant = 'Bulk',
+  variant = 'Linear',
   strokeWidth,
   ...props
 }: IconProps) {

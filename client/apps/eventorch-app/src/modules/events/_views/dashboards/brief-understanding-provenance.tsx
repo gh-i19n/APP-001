@@ -158,12 +158,11 @@ export function ProvenanceChips({
         type="button"
         variant="ghost"
       >
-        <Icon name="Info" provider="lucide" size={14} />
+        <Icon name="InfoCircle" size={14} />
         Source trail
         <Icon
           className={cn("ml-auto transition-transform", visible ? "rotate-90" : "")}
-          name="ChevronRight"
-          provider="lucide"
+          name="ArrowRight2"
           size={13}
         />
       </MainButton>

@@ -122,13 +122,13 @@ export function PlanningGraphNodeComponent({
               title={data.blockedReason ?? undefined}
               variant="warningOutline"
             >
-              <Icon name="AlertCircle" size={10} />
+              <Icon name="Warning2" size={10} />
               Blocked
             </Badge>
           )}
           {data.missingFieldCount > 0 && (
             <Badge className="px-2 py-0.5 text-xs" variant="warningOutline">
-              <Icon name="AlertCircle" size={10} />
+              <Icon name="Warning2" size={10} />
               {data.missingFieldCount} missing
             </Badge>
           )}
@@ -137,7 +137,7 @@ export function PlanningGraphNodeComponent({
               className="px-2 py-0.5 text-xs"
               variant={riskVariant[data.worstRiskImpact]}
             >
-              <Icon name="AlertTriangle" size={10} />
+              <Icon name="Danger" size={10} />
               {data.riskCount} risk{data.riskCount === 1 ? "" : "s"}
             </Badge>
           )}

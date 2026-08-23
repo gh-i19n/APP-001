@@ -55,7 +55,7 @@ export const EVENT_WORKSPACE_NAVIGATION: readonly EventNavigationItem[] = [
   {
     id: 'my-work',
     label: 'My Work',
-    icon: 'ClipboardList',
+    icon: 'ClipboardText',
     href: (id) => `/events/${id}/my-work`,
   },
 ]
@@ -71,7 +71,7 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     stage: 'CONCEPT',
     stageNumber: 1,
     label: 'Concept',
-    icon: 'LucideSparkles',
+    icon: 'MagicStar',
     sections: [
       {
         // Concept-stage landing page. Distinct from the workspace-level
@@ -114,7 +114,7 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     stage: 'COORDINATION',
     stageNumber: 2,
     label: 'Coordination',
-    icon: 'LayoutDashboard',
+    icon: 'Element3',
     sections: [
       {
         id: 'master-plan',
@@ -186,7 +186,7 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     stage: 'CLOSEOUT',
     stageNumber: 5,
     label: 'Closeout',
-    icon: 'FileCheck',
+    icon: 'TaskSquare',
     sections: [
       {
         id: 'checklist',

@@ -199,7 +199,7 @@ export function NotificationPreferencesForm() {
       <div className="flex items-center justify-between pt-2">
         {saved && !dirty ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-success">
-            <Icon name="Check" size={13} />
+            <Icon name="TickCircle" size={13} />
             Preferences saved
           </span>
         ) : (

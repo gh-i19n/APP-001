@@ -105,7 +105,7 @@ function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
         </span>
         <Icon
           className='mt-1 shrink-0 text-foreground-muted'
-          name='ChevronRight'
+          name='ArrowRight2'
           size={14}
         />
       </Link>
@@ -130,7 +130,7 @@ export function OpenItemsWidget() {
 
   if (isLoading) {
     return (
-      <div className='min-h-48 space-y-3 rounded-xl bg-surface p-6 shadow-xs'>
+      <div className='min-h-48 space-y-3 rounded-xl bg-surface p-6 shadow-sm'>
         <Skeleton className='h-4 w-2/3' />
         <Skeleton className='h-4 w-full' />
         <Skeleton className='h-4 w-4/5' />
@@ -140,7 +140,7 @@ export function OpenItemsWidget() {
 
   if (isError) {
     return (
-      <div className='min-h-48 rounded-xl bg-surface p-6 text-sm text-danger shadow-xs'>
+      <div className='min-h-48 rounded-xl bg-surface p-6 text-sm text-danger shadow-sm'>
         Unable to load your open items. Refresh to retry.
       </div>
     )
@@ -154,8 +154,8 @@ export function OpenItemsWidget() {
   if (rows.length === 0) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 shadow-xs'
-        icon={<Icon size={16} className='text-success' name='CheckCircle' />}
+        className='min-h-48 bg-surface p-6 shadow-sm'
+        icon={<Icon size={16} className='text-success' name='TickCircle' />}
         title='Your queue is clear'
         description='No open work is assigned to you across the portfolio.'
       />
@@ -163,7 +163,7 @@ export function OpenItemsWidget() {
   }
 
   return (
-    <section className='rounded-xl bg-surface p-5 shadow-xs'>
+    <section className='rounded-xl bg-surface p-5 shadow-sm'>
       <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
         Your open work
       </h3>

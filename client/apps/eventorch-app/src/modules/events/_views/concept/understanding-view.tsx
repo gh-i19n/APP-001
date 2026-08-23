@@ -116,20 +116,20 @@ export function BriefUnderstandingMenu({
             type='button'
             variant='ghost'
           >
-            <Icon name='MoreVertical' provider='lucide' size={16} />
+            <Icon name='More2' size={16} />
           </MainButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuItem onSelect={handleShare}>
-            <Icon name='Copy' provider='lucide' size={14} />
+            <Icon name='Copy' size={14} />
             Share
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handleExport('pdf')}>
-            <Icon name='Download' provider='lucide' size={14} />
+            <Icon name='DocumentDownload' size={14} />
             Download as PDF
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handleExport('docx')}>
-            <Icon name='Download' provider='lucide' size={14} />
+            <Icon name='DocumentDownload' size={14} />
             Download as DOCX
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -209,7 +209,7 @@ export function UnderstandingContent({
                       'inline-flex items-center gap-1.5 text-xs font-semibold text-success',
                     )}
                   >
-                    <Icon name='CheckCircle2' size={13} />
+                    <Icon name='TickCircle' size={13} />
                     {understandingStatusLabel[understandingQuery.data.status]}
                   </span>
                 ) : null}
@@ -233,12 +233,12 @@ export function UnderstandingContent({
       {conceptLocked && hasUnderstanding ? (
         <div
           className={cn(
-            'mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs',
+            'mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 shadow-sm',
           )}
         >
           <Icon
             className={cn('shrink-0 text-foreground-muted')}
-            name='FileCheck'
+            name='TaskSquare'
             size={15}
           />
           <p className={cn('m-0 flex-1 text-sm text-foreground-muted')}>
@@ -320,7 +320,7 @@ export function UnderstandingContent({
         <Skeleton className={cn('h-64 w-full rounded-lg')} />
       ) : understandingQuery.isError ? (
         <EmptyState
-          icon={<Icon name='FileText' />}
+          icon={<Icon name='DocumentText' />}
           title='Unable to load the Brief Understanding'
           description={getApiErrorMessage(
             understandingQuery.error,
@@ -338,7 +338,7 @@ export function UnderstandingContent({
         />
       ) : understandingQuery.data == null && eventId ? (
         <EmptyState
-          icon={<Icon name='ClipboardList' />}
+          icon={<Icon name='ClipboardText' />}
           title='No brief understanding yet'
           description='Upload the event brief on the Brief page to generate the understanding document.'
           actions={
@@ -347,7 +347,7 @@ export function UnderstandingContent({
               size='sm'
               variant='outline'
             >
-              <Icon className={cn('mr-2 size-4')} name='Upload' />
+              <Icon className={cn('mr-2 size-4')} name='DocumentUpload' />
               Go to the Brief
             </MainButton>
           }

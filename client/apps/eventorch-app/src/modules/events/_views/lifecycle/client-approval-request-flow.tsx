@@ -214,7 +214,7 @@ export function ClientApprovalRequestFlow({
         ) : (
           <EmptyState
             className="border-0 py-4 md:p-6"
-            icon={<Icon name="Users" size={20} />}
+            icon={<Icon name="People" size={20} />}
             title="No client contacts yet"
             description="Add the stakeholder responsible for accepting this Concept. You will return here with them already selected."
           />
@@ -355,7 +355,7 @@ export function ClientApprovalRequestFlow({
         <EmptyState
           className="border-0 py-4 md:p-6"
           icon={
-            <Icon className={cn("text-success")} name="CheckCircle2" size={20} />
+            <Icon className={cn("text-success")} name="TickCircle" size={20} />
           }
           title="Waiting for the client"
           description={`${sentNames.join(", ")} received the approval request. Their individual decisions will appear on this page.`}

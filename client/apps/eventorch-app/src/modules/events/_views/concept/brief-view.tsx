@@ -160,7 +160,7 @@ export function BriefView() {
                       size='sm'
                       className={cn('h-9')}
                     >
-                      <Icon className={cn('mr-2 size-4')} name='Upload' />
+                      <Icon className={cn('mr-2 size-4')} name='DocumentUpload' />
                       {hasUnderstanding ? 'Add new source' : 'Upload brief'}
                     </MainButton>
                     {hasUnderstanding && (

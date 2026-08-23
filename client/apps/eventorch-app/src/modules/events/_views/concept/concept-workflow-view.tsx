@@ -126,7 +126,7 @@ export function ConceptWorkflowView() {
           }
         />
 
-        <section className={cn("mt-10 overflow-hidden rounded-xl bg-primary-subtle shadow-xs")}>
+        <section className={cn("mt-10 overflow-hidden rounded-xl bg-primary-subtle shadow-sm")}>
           <div className={cn("grid lg:grid-cols-3 p-4")}>
             <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
@@ -176,7 +176,7 @@ export function ConceptWorkflowView() {
           */}
           <section
             aria-labelledby="concept-path-heading"
-            className={cn("overflow-hidden rounded-xl bg-surface shadow-xs lg:col-span-2")}
+            className={cn("overflow-hidden rounded-xl bg-surface shadow-sm lg:col-span-2")}
           >
             <div className={cn("px-5 pt-5 sm:px-6")}>
               <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
@@ -234,7 +234,7 @@ export function ConceptWorkflowView() {
               footer={
                 model.blockerCount > 0 ? (
                   <InlineNotice
-                    icon={<Icon name="AlertCircle" size={15} />}
+                    icon={<Icon name="Warning2" size={15} />}
                     title={`${model.blockerCount} planning blocker${model.blockerCount === 1 ? "" : "s"}`}
                     tone="warn"
                   >
@@ -243,7 +243,7 @@ export function ConceptWorkflowView() {
                   </InlineNotice>
                 ) : (
                   <InlineNotice
-                    icon={<Icon name="CheckCircle2" size={15} />}
+                    icon={<Icon name="TickCircle" size={15} />}
                     title="Planning evidence is aligned"
                     tone="ok"
                   >
@@ -304,10 +304,10 @@ function ConceptCheckpoint({
       className={cn(
         // The base cell: white, bordered, rounded, with a hover lift so it is
         // unmistakably a link. A left accent bar is reserved for the active row.
-        "group relative flex items-start gap-3 overflow-hidden rounded-lg border bg-surface px-4 py-3.5 no-underline shadow-xs transition-all sm:items-center",
+        "group relative flex items-start gap-3 overflow-hidden rounded-lg border bg-surface px-4 py-3.5 no-underline shadow-sm transition-all sm:items-center",
         isActive
           ? "border-primary/40 ring-1 ring-primary/15"
-          : "border-border hover:border-primary/30 hover:shadow-sm",
+          : "border-border hover:border-primary/30 hover:shadow-md",
         isUpcoming && "opacity-70 hover:opacity-100",
       )}
       href={step.href}
@@ -345,7 +345,7 @@ function ConceptCheckpoint({
             <Icon
               aria-label="Complete"
               className={cn("text-success")}
-              name="CheckCircle"
+              name="TickCircle"
               size={15}
             />
           ) : null}

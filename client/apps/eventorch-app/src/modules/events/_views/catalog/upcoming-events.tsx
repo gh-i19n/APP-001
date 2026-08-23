@@ -2,13 +2,14 @@
 
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { formatDateRange } from '@eventorch/ui/lib/utils'
+// import { formatDateRange } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { getEventLifecyclePath } from '../../lib/event-routing'
 import {
   eventTypeOptions,
   type EventApiListItem,
 } from '../../types/orchestration'
+import { Card } from '@eventorch/ui/components/card'
 
 interface UpcomingEventsProps {
   readonly items: readonly EventApiListItem[]
@@ -42,7 +43,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   if (upcoming.length === 0) {
     return (
       <EmptyState
-        className='bg-surface p-6 shadow-xs'
+        className='bg-surface p-6 shadow-sm'
         icon={<Icon name='Calendar' />}
         title='No upcoming dates'
         description='Dated active events will appear here.'
@@ -51,11 +52,16 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   }
 
   return (
-    <section className='rounded-xl bg-surface p-5 shadow-xs'>
-      <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-        Coming up
-      </h3>
-      <div className='divide-y divide-border'>
+    <Card className='py-4'>
+      <div className='flex items-center gap-2'>
+        {/* <div className='eo-i2-tile'> */}
+        <Icon strokeWidth={1} name='Calendar' size={18} />
+        {/* </div> */}
+        <h3 className=' text-base font-semibold'>
+          Upcoming Events
+        </h3>
+      </div>
+      <div className='divide-y divide-border-subtle'>
         {upcoming.map((item) => {
           const days = daysUntil(item.startDate!)
           const typeLabel =
@@ -69,7 +75,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
 
           return (
             <Link
-              className='group flex gap-4 py-4 no-underline'
+              className='eo-f2-link no-underline'
               href={getEventLifecyclePath(
                 item.id,
                 item.status ?? 'PLANNING',
@@ -78,35 +84,35 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
               key={item.id}
             >
               <div className='w-14 shrink-0 text-center'>
-                <span className='block text-xl font-semibold text-foreground'>
+                <span className='block text-xl font-semibold'>
                   {start.getDate()}
                 </span>
-                <span className='block text-xs font-medium uppercase text-foreground-muted'>
+                <span className='block text-xs font-medium uppercase'>
                   {start.toLocaleDateString(undefined, { month: 'short' })}
                 </span>
               </div>
               <div className='min-w-0 flex-1'>
-                <div className='truncate text-sm font-medium text-primary transition-colors group-hover:text-primary'>
+                <div className='truncate text-sm font-medium text-primary'>
                   {name}
                 </div>
-                <div className='mt-1 text-xs text-foreground-muted'>
-                  {typeLabel} · {formatDateRange(item.startDate, item.endDate)}
-                </div>
-                <div className='mt-2 text-xs font-medium text-primary'>
-                  {days === 0
-                    ? 'Today'
-                    : `${days} day${days === 1 ? '' : 's'} away`}
+                <div className='eo-f2-meta text-xs text-muted/65'>
+                  {typeLabel} ·{' '}
+                  <span>
+                    {days === 0
+                      ? 'Today'
+                      : `${days} day${days === 1 ? '' : 's'} away`}
+                  </span>
                 </div>
               </div>
               <Icon
-                className='mt-1 shrink-0 text-foreground-muted'
-                name='ChevronRight'
+                className='shrink-0 text-primary stroke-3'
+                name='ArrowRight2'
                 size={14}
               />
             </Link>
           )
         })}
       </div>
-    </section>
+    </Card>
   )
 }

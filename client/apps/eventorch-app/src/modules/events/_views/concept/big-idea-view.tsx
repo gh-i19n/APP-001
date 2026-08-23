@@ -166,7 +166,7 @@ function ConceptLayout({
   const objectivesPanel = planId ? (
     <section
       className={cn(
-        'rounded-2xl bg-surface p-5 shadow-xs sm:p-6',
+        'rounded-2xl bg-surface p-5 shadow-sm sm:p-6',
         'md:sticky md:top-18 md:self-start',
       )}
       id='objectives'

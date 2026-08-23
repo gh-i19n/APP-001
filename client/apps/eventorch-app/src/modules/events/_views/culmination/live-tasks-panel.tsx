@@ -61,7 +61,7 @@ function LiveTaskRow({
           type="button"
           variant="outline"
         >
-          <Icon className="mr-1" name="Check" size={12} />
+          <Icon className="mr-1" name="TickCircle" size={12} />
           Done
         </MainButton>
       ) : null}

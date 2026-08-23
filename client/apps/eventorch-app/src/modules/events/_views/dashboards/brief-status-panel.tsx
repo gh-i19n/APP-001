@@ -109,7 +109,7 @@ export function BriefStatusPanel({
     <section
       aria-label='Brief status'
       className={cn(
-        'mt-9 overflow-hidden rounded-xl bg-surface-subtle shadow-xs p-4',
+        'mt-9 overflow-hidden rounded-xl bg-surface-subtle shadow-sm p-4',
       )}
     >
       {/* Primary tier — the document's live state. */}

@@ -124,7 +124,7 @@ function StatusBadge({ status }: { readonly status: BigIdeaStatus | null }) {
     GENERATED: {
       label: 'Generated',
       cls: 'text-primary',
-      icon: 'LucideSparkles',
+      icon: 'MagicStar',
     },
     UNDER_REVIEW: {
       label: 'Under Review',
@@ -134,12 +134,12 @@ function StatusBadge({ status }: { readonly status: BigIdeaStatus | null }) {
     APPROVED: {
       label: 'Approved',
       cls: 'text-success',
-      icon: 'CheckCircle2',
+      icon: 'TickCircle',
     },
     CHANGES_REQUESTED: {
       label: 'Changes Requested',
       cls: 'text-warning',
-      icon: 'AlertTriangle',
+      icon: 'Danger',
     },
   }
   const { label, cls, icon } = map[status]
@@ -232,7 +232,7 @@ function BigIdeaReviewPanel({
             ? 'This direction is part of the signed Concept baseline.'
             : 'Client-approved direction. Regenerating starts a new approval cycle.'
         }
-        icon='CheckCircle2'
+        icon='TickCircle'
         title={readOnly ? 'Concept approved and locked' : 'Big Idea approved'}
         tone='success'
       />
@@ -266,7 +266,7 @@ function BigIdeaReviewPanel({
     <div className={cn('space-y-3')}>
       {changeRequests.length > 0 ? (
         <InlineNotice
-          icon={<Icon name='AlertTriangle' size={14} />}
+          icon={<Icon name='Danger' size={14} />}
           title='Client changes requested'
           tone='warn'
         >
@@ -369,7 +369,7 @@ function CollapsibleSection({
 
   return (
     <AccordionItem
-      className={cn('overflow-hidden rounded-xl border-0 bg-surface shadow-xs')}
+      className={cn('overflow-hidden rounded-xl border-0 bg-surface shadow-sm')}
       value={value}
     >
       <AccordionTrigger
@@ -383,7 +383,7 @@ function CollapsibleSection({
           {title}
         </span>
         <Icon
-          name='ChevronRight'
+          name='ArrowRight2'
           size={14}
           className={cn(
             'text-foreground-muted transition-transform duration-300 ease-in-out',
@@ -419,9 +419,9 @@ function CollapsibleSection({
                     )}
                   />
                 ) : isError ? (
-                  <Icon name='AlertTriangle' size={12} />
+                  <Icon name='Danger' size={12} />
                 ) : (
-                  <Icon name='RefreshCw' size={12} />
+                  <Icon name='Refresh' size={12} />
                 )}
                 {isPending
                   ? 'Regenerating…'
@@ -453,7 +453,7 @@ function ExecutiveSummaryCard({
   readonly readOnly?: boolean
 }) {
   return (
-    <section className={cn('overflow-hidden rounded-2xl bg-surface shadow-xs')}>
+    <section className={cn('overflow-hidden rounded-2xl bg-surface shadow-sm')}>
       {/* The dark north-star field gives the proposition one unmistakable focal point. */}
       <div
         className={cn(
@@ -884,7 +884,7 @@ function AvoidTag({ text }: { readonly text: string }) {
         'inline-flex items-center gap-1 text-xs font-medium text-danger',
       )}
     >
-      <Icon name='X' size={10} />
+      <Icon name='CloseCircle' size={10} />
       {text}
     </span>
   )
@@ -1042,7 +1042,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                   )}
                 >
                   <Icon
-                    name='AlertTriangle'
+                    name='Danger'
                     size={13}
                     className={cn('shrink-0 mt-0.5')}
                   />
@@ -1125,7 +1125,7 @@ export function BigIdeaBlueprintCard({
       {actions ? (
         <div
           className={cn(
-            'mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-xs sm:flex-row sm:items-center sm:justify-end',
+            'mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-end',
           )}
         >
           {actions}
@@ -1179,7 +1179,7 @@ export function BigIdeaBlueprintCard({
         {onRegenerate || onExport ? (
           <div
             className={cn(
-              'flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-xs sm:flex-row sm:items-center',
+              'flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm sm:flex-row sm:items-center',
             )}
           >
             {onRegenerate && !readOnly ? (
@@ -1199,7 +1199,7 @@ export function BigIdeaBlueprintCard({
                     )}
                   />
                 ) : (
-                  <Icon name='RefreshCw' size={12} />
+                  <Icon name='Refresh' size={12} />
                 )}
                 {isRegenerating ? 'Regenerating…' : 'Regenerate'}
               </MainButton>
@@ -1223,7 +1223,7 @@ export function BigIdeaBlueprintCard({
                       )}
                     />
                   ) : (
-                    <Icon name='Download' size={12} />
+                    <Icon name='DocumentDownload' size={12} />
                   )}
                   Export PDF
                 </MainButton>
@@ -1235,7 +1235,7 @@ export function BigIdeaBlueprintCard({
                   className={cn(
                     'min-h-10 w-full rounded-md text-xs font-medium text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground sm:min-h-0 sm:w-auto',
                   )}
-                  icon={<Icon name='FileText' size={12} />}
+                  icon={<Icon name='DocumentText' size={12} />}
                   isLeftIconVisible
                 >
                   Export DOCX
@@ -1350,7 +1350,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     return (
       <div
         className={cn(
-          'mt-4 rounded-2xl bg-surface px-5 py-8 text-center shadow-xs sm:px-8 sm:py-10',
+          'mt-4 rounded-2xl bg-surface px-5 py-8 text-center shadow-sm sm:px-8 sm:py-10',
         )}
       >
         <div
@@ -1388,13 +1388,13 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
 
     return (
       <EmptyState
-        className='mt-4 rounded-2xl bg-surface shadow-xs'
+        className='mt-4 rounded-2xl bg-surface shadow-sm'
         icon={
           <Icon
             className={cn(
               hasStaleBlueprintAttempt ? 'text-warning' : 'text-primary',
             )}
-            name={hasStaleBlueprintAttempt ? 'AlertTriangle' : 'LucideSparkles'}
+            name={hasStaleBlueprintAttempt ? 'Danger' : 'MagicStar'}
             size={20}
           />
         }
@@ -1415,7 +1415,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
               type='button'
               variant='primary'
               size='sm'
-              icon={<Icon name='LucideSparkles' size={14} />}
+              icon={<Icon name='MagicStar' size={14} />}
               isLeftIconVisible
               isDisabled={!planId || blocked}
               onClick={handleGenerate}
@@ -1505,7 +1505,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
         >
           <Icon
             className={cn('mr-1.5', isGenerating && 'animate-spin')}
-            name={isGenerating ? 'Loader2' : 'RefreshCw'}
+            name={isGenerating ? 'Refresh2' : 'Refresh'}
             size={15}
           />
           {isGenerating ? 'Regenerating…' : 'Regenerate'}
@@ -1522,16 +1522,16 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
             type='button'
             variant='ghost'
           >
-            <Icon name='MoreVertical' provider='lucide' size={16} />
+            <Icon name='More2' size={16} />
           </MainButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuItem onSelect={() => handleExport('pdf')}>
-            <Icon name='Download' provider='lucide' size={14} />
+            <Icon name='DocumentDownload' size={14} />
             Download as PDF
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => handleExport('docx')}>
-            <Icon name='Download' provider='lucide' size={14} />
+            <Icon name='DocumentDownload' size={14} />
             Download as DOCX
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -1633,7 +1633,7 @@ function BigIdeaModal({
             )}
           >
             <Icon
-              name='LucideSparkles'
+              name='MagicStar'
               size={14}
               className={cn('text-primary shrink-0')}
             />
@@ -1654,7 +1654,7 @@ function BigIdeaModal({
                 size='icon'
                 isIconOnly
                 ariaLabel='Close'
-                icon={<Icon name='X' size={15} />}
+                icon={<Icon name='CloseCircle' size={15} />}
                 onClick={() => onOpenChange(false)}
                 className={cn(
                   'rounded-md p-1.5 text-foreground-muted shadow-none hover:bg-surface-hover hover:text-foreground',
@@ -1766,7 +1766,7 @@ export function BigIdeaSidebarCard() {
         >
           <div className={cn('flex items-center gap-2')}>
             <Icon
-              name='LucideSparkles'
+              name='MagicStar'
               size={13}
               className={cn('text-primary')}
             />
@@ -1830,7 +1830,7 @@ export function BigIdeaSidebarCard() {
               variant='primary'
               size='sm'
               className={cn('w-full justify-center')}
-              icon={<Icon name='LucideSparkles' size={13} />}
+              icon={<Icon name='MagicStar' size={13} />}
               isLeftIconVisible
               isDisabled={
                 !planId ||

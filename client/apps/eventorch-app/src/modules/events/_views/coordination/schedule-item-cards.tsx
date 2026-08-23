@@ -57,7 +57,7 @@ export function ScheduleItemCard({
           <MainButton
             className="mt-4 w-full border-border text-primary"
             href={`/events/${eventId}/coordination/services`}
-            icon={<Icon name="ChevronRight" size={13} />}
+            icon={<Icon name="ArrowRight2" size={13} />}
             isRightIconVisible
             size="sm"
             variant="outline"

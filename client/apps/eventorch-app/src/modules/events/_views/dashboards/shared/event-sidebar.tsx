@@ -35,28 +35,28 @@ interface EventSidebarProperties {
 // navigation data model (which the header stepper/breadcrumb also read) so
 // the sidebar can match the wireframe's icon set exactly without side effects.
 const sectionIconById: Record<string, AnyIconName> = {
-  overview: "LayoutDashboard",
-  brief: "FileText",
-  understanding: "FileCheck",
-  "big-idea": "LucideSparkles",
-  "open-questions": "AlertCircle",
+  overview: "Element3",
+  brief: "DocumentText",
+  understanding: "TaskSquare",
+  "big-idea": "MagicStar",
+  "open-questions": "Warning2",
   commercial: "Wallet",
-  approval: "CheckCircle",
-  "master-plan": "LayoutDashboard",
+  approval: "TickCircle",
+  "master-plan": "Element3",
   timeline: "Clock",
   services: "Briefcase",
   vendors: "People",
-  readiness: "CheckCircle",
-  centre: "LayoutDashboard",
-  risks: "AlertTriangle",
-  approvals: "CheckCircle",
+  readiness: "TickCircle",
+  centre: "Element3",
+  risks: "Danger",
+  approvals: "TickCircle",
   "run-of-show": "Play",
-  checklist: "FileCheck",
+  checklist: "TaskSquare",
   reconciliation: "Wallet",
 };
 const workspaceIconById: Record<string, AnyIconName> = {
-  overview: "LayoutDashboard",
-  "my-work": "ClipboardList",
+  overview: "Element3",
+  "my-work": "ClipboardText",
 };
 const sharedIconById: Record<string, AnyIconName> = {
   budget: "Wallet",
@@ -159,7 +159,7 @@ export function EventSidebar({
           onClick={handleNavigate}
           className={cn("flex h-12 items-center gap-2 px-2 no-underline")}
         >
-          <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg bg-primary font-serif text-sm italic text-primary-foreground shadow-xs")}>
+          <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg bg-primary font-serif text-sm italic text-primary-foreground shadow-sm")}>
             e
           </span>
           <span className={cn("font-serif text-base font-medium italic text-sidebar-foreground")}>

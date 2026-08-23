@@ -189,7 +189,7 @@ export function ObjectivesEditor({
               type="button"
               variant="ghost"
             >
-              <Icon name="Plus" size={12} />
+              <Icon name="Add" size={12} />
               Add
             </MainButton>
             <MainButton
@@ -220,7 +220,7 @@ export function ObjectivesEditor({
             type="button"
             variant="ghost"
           >
-            <Icon name="Pencil" size={12} />
+            <Icon name="Edit" size={12} />
             Edit
           </MainButton>
         ) : null}

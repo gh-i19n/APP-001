@@ -55,7 +55,7 @@ export function PackageWorkspacePage() {
     return (
       <DesignShell active="coordination">
         <EmptyState
-          className={cn("mx-auto mt-8 max-w-2xl bg-surface shadow-xs")}
+          className={cn("mx-auto mt-8 max-w-2xl bg-surface shadow-sm")}
           icon={<Icon name="Briefcase" size={20} />}
           title="This package is archived"
           description="Its tasks, outputs, team responsibilities, and provider work are no longer active. Open Master Plan to review the event's archived package history."

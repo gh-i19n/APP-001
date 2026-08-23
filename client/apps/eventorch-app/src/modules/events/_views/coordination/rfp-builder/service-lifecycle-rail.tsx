@@ -43,7 +43,7 @@ export function ServiceLifecycleRail({ stages, className }: ServiceLifecycleRail
                   ? "text-primary"
                   : "text-foreground-muted",
             )}
-            name={stage.state === "done" ? "CheckCircle" : "Circle"}
+            name={stage.state === "done" ? "TickCircle" : "RecordCircle"}
             size={16}
           />
           <span

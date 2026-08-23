@@ -9,11 +9,18 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@eventorch/ui/components/alert-dialog';
+import { Button } from '@eventorch/ui/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu';
 import { MainButton } from '@eventorch/ui/lib/button/index';
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { useState } from 'react';
 import {
   useChangeEventStatusMutation,
   useDeleteEventMutation,
@@ -41,7 +48,7 @@ function getActionConfig(status: EventStatus): ActionConfig {
         description: (name) =>
           `Close "${name}" first to stop active planning. Its operational data will remain available until you choose Delete event from the cancelled event record.`,
         confirmText: 'Close event',
-        icon: 'XCircle',
+        icon: 'CloseCircle',
       };
     case 'COMPLETED':
       return {
@@ -62,7 +69,7 @@ function getActionConfig(status: EventStatus): ActionConfig {
         description: (name) =>
           `Are you sure you want to cancel "${name}"? The event will be marked as cancelled and cannot be restarted.`,
         confirmText: 'Cancel event',
-        icon: 'XCircle',
+        icon: 'CloseCircle',
       };
     case 'CANCELLED':
       return {
@@ -92,6 +99,7 @@ export function DeleteEventDialog({
   const deleteMutation = useDeleteEventMutation();
   const changeStatusMutation = useChangeEventStatusMutation();
   const config = getActionConfig(status);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   const isLoading = deleteMutation.isPending || changeStatusMutation.isPending;
 
@@ -106,29 +114,55 @@ export function DeleteEventDialog({
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <MainButton size="sm" variant="destructiveOutline">
-          <Icon name={config.icon} size={14} />
-          {config.triggerLabel}
-        </MainButton>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{config.title}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {config.description(eventName)}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction asChild>
-            <MainButton className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={isLoading} onClick={handleConfirm}>
-              {isLoading ? 'Processing…' : config.confirmText}
-            </MainButton>
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            aria-label={`More actions for ${eventName}`}
+            className='size-9 text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground'
+            size='icon'
+            type='button'
+            variant='ghost'
+          >
+            <Icon name='More' size={16} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' sideOffset={4}>
+          <DropdownMenuItem
+            onSelect={(event) => {
+              event.preventDefault()
+              setDialogOpen(true)
+            }}
+            variant='destructive'
+          >
+            <Icon name={config.icon} size={14} />
+            {config.triggerLabel}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <AlertDialog onOpenChange={setDialogOpen} open={dialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{config.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {config.description(eventName)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <MainButton
+                className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                disabled={isLoading}
+                onClick={handleConfirm}
+              >
+                {isLoading ? 'Processing…' : config.confirmText}
+              </MainButton>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -107,7 +107,7 @@ export function UnderstandingActionCard({
       <InlineNotice className={cn("mb-10 flex items-start gap-3")} tone="ok">
         <Icon
           className={cn("mt-0.5 shrink-0 text-success")}
-          name="CheckCircle2"
+          name="TickCircle"
           size={16}
         />
         <div className={cn("min-w-0 flex-1")}>
@@ -128,7 +128,7 @@ export function UnderstandingActionCard({
           type="button"
           variant="ghost"
         >
-          <Icon name="X" size={14} />
+          <Icon name="CloseCircle" size={14} />
         </MainButton>
       </InlineNotice>
     );
@@ -192,7 +192,7 @@ export function UnderstandingActionCard({
           <div className={cn("mb-2 flex items-start gap-3")}>
             <Icon
               className={cn("mt-0.5 shrink-0 text-warning")}
-              name="AlertTriangle"
+              name="Danger"
               size={16}
             />
             <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>

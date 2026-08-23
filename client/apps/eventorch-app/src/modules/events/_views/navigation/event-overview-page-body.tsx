@@ -83,7 +83,7 @@ export function EventOverviewPageBody({
       label: 'Venue',
       value: event.venue ?? 'Not confirmed',
       missing: !event.venue,
-      icon: 'MapPin',
+      icon: 'Location',
     },
     {
       label: 'Audience',
@@ -112,7 +112,7 @@ export function EventOverviewPageBody({
       label: 'Client',
       value: event.corporateClient ?? 'Not captured',
       missing: !event.corporateClient,
-      icon: 'Building2',
+      icon: 'Building3',
     },
     {
       label: 'Lead planner',
@@ -137,7 +137,7 @@ export function EventOverviewPageBody({
       {/*
         The overview is a working surface, not the marquee portfolio landing,
         so the shared PageHeader is used WITHOUT `display`: the event name is
-        set in Inter Tight sans at the header's standard scale, and hierarchy
+        set in Schibsted Grotesk at the header's standard scale, and hierarchy
         comes from weight + colour rather than an oversized title. The eyebrow
         carries the event's classification and current lifecycle stage, and the
         permission-gated Edit control sits in the header's `actions` slot.
@@ -156,7 +156,7 @@ export function EventOverviewPageBody({
             fallback={null}
           >
             <MainButton
-              icon={<Icon name='Pencil' size={14} />}
+              icon={<Icon name='Edit' size={14} />}
               isLeftIconVisible
               onClick={onEditEvent}
               size='sm'
@@ -172,7 +172,7 @@ export function EventOverviewPageBody({
       <section
         aria-labelledby='overview-next-action'
         className={cn(
-          'mt-8 grid overflow-hidden rounded-xl bg-surface shadow-xs lg:grid-cols-3',
+          'mt-8 grid overflow-hidden rounded-xl bg-surface shadow-sm lg:grid-cols-3',
         )}
       >
         <div className={cn('p-6 sm:p-8 lg:col-span-2')}>
@@ -229,7 +229,7 @@ export function EventOverviewPageBody({
 
         <aside className={cn('bg-primary-subtle p-6 sm:p-8')}>
           <div className={cn('flex items-center gap-2 text-primary')}>
-            <Icon name='CheckCircle' size={16} />
+            <Icon name='TickCircle' size={16} />
             <p className={cn('text-xs font-semibold')}>Concept handover</p>
           </div>
           {/*
@@ -345,7 +345,7 @@ function PanelFootnote({
     >
       <Icon
         className={cn('mt-0.5 shrink-0')}
-        name={complete ? 'CheckCircle2' : 'AlertCircle'}
+        name={complete ? 'TickCircle' : 'Warning2'}
         size={14}
       />
       <span>{complete ? completeText : incompleteText(missingCount)}</span>

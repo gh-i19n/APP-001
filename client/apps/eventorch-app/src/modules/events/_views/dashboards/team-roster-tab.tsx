@@ -224,7 +224,7 @@ function MemberRow({
               aria-label="Member actions"
               className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
-              <Icon name="MoreHorizontal" size={15} />
+              <Icon name="More" size={15} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -325,7 +325,7 @@ function PendingInvitationRow({
             aria-label="Invitation actions"
             className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
           >
-            <Icon name="MoreHorizontal" size={15} />
+            <Icon name="More" size={15} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -381,7 +381,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
             data-tour="invite-team"
             onClick={() => setInviteOpen(true)}
           >
-            <Icon name="Send" size={14} className="mr-1.5" />
+            <Icon name="Send2" size={14} className="mr-1.5" />
             Invite
           </MainButton>
         </div> : null}
@@ -442,7 +442,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           {members.length === 0 && availableOrgMembers.length === 0 ? (
             <EmptyState
               className="bg-surface border border-border"
-              icon={<Icon name="Users" size={20} />}
+              icon={<Icon name="People" size={20} />}
               title="No team members added yet"
               description="Add members to assign package and service responsibilities."
             />
@@ -462,7 +462,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
         <div className="mt-6">
           <div className="mb-2">
             <div className="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Icon name="Users" size={13} className="text-foreground-muted" />
+              <Icon name="People" size={13} className="text-foreground-muted" />
               Pending invitations
               <span className="font-normal text-foreground-muted">
                 ({pendingInvitations.length})

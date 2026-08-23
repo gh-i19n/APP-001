@@ -686,12 +686,12 @@ function PackagePlanningCanvas({
     return (
       <div className="flex min-h-96 flex-1 items-center justify-center p-6">
         <EmptyState
-          icon={<Icon name="AlertTriangle" size={24} />}
+          icon={<Icon name="Danger" size={24} />}
           title="Unable to load the plan"
           description="The package timeline could not be loaded. Your work has not been lost — try again."
           actions={
             <MainButton
-              icon={<Icon name="RefreshCw" size={14} />}
+              icon={<Icon name="Refresh" size={14} />}
               isLeftIconVisible
               onClick={onRetry}
             >
@@ -717,7 +717,7 @@ function PackagePlanningCanvas({
         <div className="flex min-w-0 items-center gap-3">
           <MainButton
             href={`/events/${eventId}/coordination/master-plan`}
-            icon={<Icon name="ArrowLeft" size={14} />}
+            icon={<Icon name="ArrowLeft2" size={14} />}
             isLeftIconVisible
             size="sm"
             variant="outline"
@@ -760,7 +760,7 @@ function PackagePlanningCanvas({
             <MainButton
               ariaLabel="Open full screen"
               href={`/events/${eventId}/coordination/master-plan/fullscreen`}
-              icon={<Icon name="ExternalLink" size={14} />}
+              icon={<Icon name="Export" size={14} />}
               isIconOnly
               size="icon"
               variant="outline"
@@ -799,7 +799,7 @@ function PackagePlanningCanvas({
           <MainButton
             aria-pressed={showSuggestions}
             className="h-7 gap-1 px-2 text-xs"
-            icon={<Icon name="LucideSparkles" size={13} />}
+            icon={<Icon name="MagicStar" size={13} />}
             isLeftIconVisible
             size="sm"
             variant={showSuggestions ? "secondary" : "outline"}
@@ -1111,7 +1111,7 @@ function PackageInspector({
           {!canManageDependencies ? (
             <InlineNotice
               className="mt-4"
-              icon={<Icon name="Info" size={14} />}
+              icon={<Icon name="InfoCircle" size={14} />}
               title="Read-only dependency plan"
               tone="neutral"
             >
@@ -1148,7 +1148,7 @@ function PackageInspector({
                 />
                 <MainButton
                   className="h-8 w-full px-3 text-xs"
-                  icon={<Icon name="Plus" size={14} />}
+                  icon={<Icon name="Add" size={14} />}
                   isDisabled={!successorId || createDependency.isPending}
                   isLeftIconVisible
                   onClick={() =>
@@ -1205,7 +1205,7 @@ function PackageInspector({
                     {dependency.status === "ACTIVE" && canManageDependencies ? (
                       <MainButton
                         className="h-7 px-2 text-xs"
-                        icon={<Icon name="Check" size={13} />}
+                        icon={<Icon name="TickCircle" size={13} />}
                         isDisabled={setStatus.isPending}
                         isLeftIconVisible
                         size="sm"
@@ -1268,7 +1268,7 @@ function PackageInspector({
                     {canManageDependencies ? (
                       <MainButton
                         className="mt-3 h-8 w-full px-2 text-xs"
-                        icon={<Icon name="Plus" size={13} />}
+                        icon={<Icon name="Add" size={13} />}
                         isDisabled={createDependency.isPending}
                         isLeftIconVisible
                         size="sm"

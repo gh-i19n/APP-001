@@ -111,8 +111,7 @@ export function ObjectivesUnderstandingView({
                 <li className='flex gap-2.5 text-sm text-foreground' key={objective}>
                   <Icon
                     className='mt-1 shrink-0 text-foreground-muted'
-                    name='ChevronRight'
-                    provider='lucide'
+                    name='ArrowRight2'
                     size={12}
                   />
                   <span className='leading-relaxed'>{objective}</span>

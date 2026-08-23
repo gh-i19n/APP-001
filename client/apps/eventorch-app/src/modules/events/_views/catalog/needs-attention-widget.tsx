@@ -1,5 +1,6 @@
 'use client'
 
+import { Badge } from '@eventorch/ui/components/badge'
 import { cn } from '@eventorch/ui/lib/utils'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
@@ -187,10 +188,16 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
         <div className='min-w-0 flex-1'>
           <p
             className={cn(
-              'text-sm flex flex-wrap items-center gap-2',
+              'flex flex-wrap items-center gap-2 text-sm',
               critical ? 'text-danger' : 'text-warning',
             )}
           >
+            {critical ? (
+              <span
+                aria-hidden
+                className='size-2 shrink-0 rounded-full bg-danger'
+              />
+            ) : null}
             {event.eventName}
           </p>
           <span className='block text-xs text-foreground-muted'>
@@ -199,7 +206,7 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
         </div>
         <Icon
           className='mt-1 shrink-0 text-foreground-muted'
-          name='ChevronRight'
+          name='ArrowRight2'
           size={14}
         />
       </Link>
@@ -215,22 +222,33 @@ export function NeedsAttentionWidget({
 }) {
   const unassignedIssues = useUnassignedIssuesAcrossOrg()
   const events = buildEventAttention(items, unassignedIssues.data ?? [])
+  const criticalCount = events.filter((event) =>
+    event.signals.some((signal) => signal.critical),
+  ).length
 
   if (events.length === 0) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 shadow-xs'
-        icon={<Icon size={16} className='text-success' name='CheckCircle' />}
-        title='Portfolio is on track'
+        className='min-h-48 bg-surface p-6 shadow-sm'
+        icon={<Icon size={16} className='text-success' name='TickCircle' />}
+        title='Event is on track'
         description='No stalled gates, blocked services, or unresolved conflicts.'
       />
     )
   }
 
   return (
-    <section className='rounded-xl bg-surface p-5 shadow-xs'>
-      <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
+    <section className='rounded-xl bg-surface p-5 shadow-sm'>
+      <h3 className='m-0 mb-3 flex items-center gap-2 text-sm font-medium text-foreground'>
         Needs attention
+        <Badge
+          className='px-2 py-0.5'
+          variant={criticalCount > 0 ? 'danger' : 'secondary'}
+        >
+          {criticalCount > 0
+            ? `${criticalCount} critical`
+            : `${events.length} to review`}
+        </Badge>
       </h3>
       <ul className='m-0 list-none divide-y divide-border p-0'>
         {events.map((event) => (

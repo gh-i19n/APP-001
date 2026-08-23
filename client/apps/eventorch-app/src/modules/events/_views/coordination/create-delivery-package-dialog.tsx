@@ -579,7 +579,7 @@ function BuilderSection({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {showAction ? (
           <MainButton
-            icon={<Icon name="Plus" size={14} />}
+            icon={<Icon name="Add" size={14} />}
             isDisabled={!canAdd}
             isLeftIconVisible
             size="sm"

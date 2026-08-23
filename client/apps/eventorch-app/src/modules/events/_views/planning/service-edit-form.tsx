@@ -609,7 +609,7 @@ function RepeatableInputList({
                 isDisabled={disabled}
                 ariaLabel="Remove"
                 isIconOnly
-                icon={<Icon name="X" size={12} />}
+                icon={<Icon name="CloseCircle" size={12} />}
                 className="w-6 h-6 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
               />
             </div>
@@ -622,7 +622,7 @@ function RepeatableInputList({
         onClick={() => append({ value: "" })}
         isDisabled={disabled}
         className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
-        icon={<Icon name="Plus" size={11} />}
+        icon={<Icon name="Add" size={11} />}
         isLeftIconVisible
       >
         {addLabel}
@@ -679,7 +679,7 @@ function RepeatableConstraintList({
                   isDisabled={disabled}
                   ariaLabel="Remove constraint"
                   isIconOnly
-                  icon={<Icon name="X" size={12} />}
+                  icon={<Icon name="CloseCircle" size={12} />}
                   className="w-6 h-6 mt-1 rounded text-foreground-muted shadow-none hover:text-danger hover:bg-danger/10 shrink-0"
                 />
               </div>
@@ -715,7 +715,7 @@ function RepeatableConstraintList({
         }
         isDisabled={disabled}
         className="h-auto w-fit gap-1 p-0 text-xs font-medium text-primary shadow-none hover:bg-transparent hover:text-primary/80"
-        icon={<Icon name="Plus" size={11} />}
+        icon={<Icon name="Add" size={11} />}
         isLeftIconVisible
       >
         Add constraint

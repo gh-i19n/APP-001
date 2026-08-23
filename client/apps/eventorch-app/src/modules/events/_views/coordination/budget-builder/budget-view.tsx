@@ -117,7 +117,7 @@ export function BudgetView() {
             canManageCommercials ? (
               <>
                 <MainButton
-                  icon={<Icon name="FileText" size={14} />}
+                  icon={<Icon name="DocumentText" size={14} />}
                   isLeftIconVisible
                   variant="outline"
                   onClick={() => setRecordKind("invoice")}
@@ -125,7 +125,7 @@ export function BudgetView() {
                   Add invoice
                 </MainButton>
                 <MainButton
-                  icon={<Icon name="CheckCircle" size={14} />}
+                  icon={<Icon name="TickCircle" size={14} />}
                   isLeftIconVisible
                   onClick={() => setRecordKind("payment")}
                 >

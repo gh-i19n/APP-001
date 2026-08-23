@@ -248,7 +248,7 @@ export function ConceptApprovalPipeline({
     return (
       <InlineNotice
         className={cn("mt-8")}
-        icon={<Icon name="AlertCircle" size={15} />}
+        icon={<Icon name="Warning2" size={15} />}
         title="Concept approval could not be loaded"
         tone="risk"
       >
@@ -279,7 +279,7 @@ export function ConceptApprovalPipeline({
     <>
       <section
         className={cn(
-          "overflow-hidden rounded-xl bg-primary-subtle shadow-xs",
+          "overflow-hidden rounded-xl bg-primary-subtle shadow-sm",
         )}
       >
         <div className={cn("grid lg:grid-cols-3")}>
@@ -397,12 +397,12 @@ export function ConceptApprovalPipeline({
 
         <aside
           aria-labelledby="approval-package-heading"
-          className={cn("rounded-xl bg-surface p-5 shadow-xs sm:p-6")}
+          className={cn("rounded-xl bg-surface p-5 shadow-sm sm:p-6")}
         >
           <div className={cn("flex items-start gap-3")}>
             <Icon
               className={cn("mt-0.5 text-primary")}
-              name="FileCheck"
+              name="TaskSquare"
               size={18}
             />
             <div>
@@ -433,7 +433,7 @@ export function ConceptApprovalPipeline({
                     "mt-0.5 shrink-0",
                     check.complete ? "text-success" : "text-foreground-muted",
                   )}
-                  name={check.complete ? "CheckCircle2" : "Circle"}
+                  name={check.complete ? "TickCircle" : "RecordCircle"}
                   size={15}
                 />
                 <div className={cn("min-w-0 flex-1")}>
@@ -467,7 +467,7 @@ export function ConceptApprovalPipeline({
           {packageReady ? (
             <InlineNotice
               className={cn("mt-5")}
-              icon={<Icon name="CheckCircle2" size={15} />}
+              icon={<Icon name="TickCircle" size={15} />}
               title={
                 conceptLocked
                   ? "Approved baseline locked"

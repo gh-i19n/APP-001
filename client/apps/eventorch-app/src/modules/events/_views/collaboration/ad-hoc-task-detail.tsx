@@ -125,7 +125,7 @@ export function AdHocTaskDetail({
           </span>
         ) : null}
         <span className="inline-flex items-center gap-1.5">
-          <Icon name="AlertCircle" size={12} />
+          <Icon name="Warning2" size={12} />
           {item.priority.charAt(0) + item.priority.slice(1).toLowerCase()}{" "}
           priority
         </span>
@@ -193,7 +193,7 @@ export function AdHocTaskDetail({
               type="button"
               variant="primary"
             >
-              <Icon className="mr-1.5" name="Check" size={13} />
+              <Icon className="mr-1.5" name="TickCircle" size={13} />
               {updateTask.isPending ? "Saving…" : "Mark complete"}
             </MainButton>
           </>

@@ -31,7 +31,7 @@ function DocumentRow({
       href={`/events/${eventId}/documents/${document.id}`}
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-subtle text-primary">
-        <Icon name="FileText" size={16} />
+        <Icon name="DocumentText" size={16} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">
@@ -54,7 +54,7 @@ function DocumentRow({
       </span>
       <Icon
         className="shrink-0 text-foreground-muted transition-colors group-hover:text-primary"
-        name="ChevronRight"
+        name="ArrowRight2"
         size={16}
       />
     </Link>
@@ -96,7 +96,7 @@ export function DocumentsView() {
             ))
           ) : (
             <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-10 text-center">
-              <Icon className="mx-auto text-foreground-muted" name="FileText" size={24} />
+              <Icon className="mx-auto text-foreground-muted" name="DocumentText" size={24} />
               <p className="m-0 mt-3 text-sm text-foreground-muted">
                 No documents yet. Upload a brief on the Brief page to see it
                 here.

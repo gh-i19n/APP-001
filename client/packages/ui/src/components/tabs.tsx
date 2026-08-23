@@ -45,7 +45,7 @@ const tabsTriggerVariants = cva(
       variant: {
         underline:
           "text-foreground-muted h-full flex-1 border-b-2 border-transparent px-4 py-1 data-[state=inactive]:border-border data-[state=active]:border-primary data-[state=active]:text-primary",
-        pill: "text-foreground-muted h-full rounded-full px-4 py-1 data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-xs",
+        pill: "text-foreground-muted h-full rounded-full px-4 py-1 data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-sm",
       },
     },
     defaultVariants: {

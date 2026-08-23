@@ -63,7 +63,7 @@ function CommercialControl({
     <section
       aria-label='Commercial control'
       className={cn(
-        'mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-xs lg:px-6',
+        'mt-7 rounded-xl bg-surface-subtle px-5 py-5 shadow-sm lg:px-6',
       )}
     >
       <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
@@ -167,7 +167,7 @@ export function MasterPlanView() {
                 ) : null}
                 {activePackages.length && canCreatePackage ? (
                   <MainButton
-                    icon={<Icon name='Plus' size={14} />}
+                    icon={<Icon name='Add' size={14} />}
                     isLeftIconVisible
                     onClick={() => setTemplatesOpen(true)}
                     variant='primary'
@@ -185,7 +185,7 @@ export function MasterPlanView() {
           {workspaceQuery.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name='AlertCircle' size={16} />}
+              icon={<Icon name='Warning2' size={16} />}
               title='Master Plan could not be loaded'
               tone='risk'
             >
@@ -214,7 +214,7 @@ export function MasterPlanView() {
           !workspaceQuery.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name='AlertTriangle' size={16} />}
+              icon={<Icon name='Danger' size={16} />}
               title='Commercial authority is required'
               tone='warn'
             >
@@ -271,7 +271,7 @@ export function MasterPlanView() {
               </div>
               {activePackages.length && canCreatePackage ? (
                 <MainButton
-                  icon={<Icon name='Plus' size={14} />}
+                  icon={<Icon name='Add' size={14} />}
                   isLeftIconVisible
                   onClick={() => setTemplatesOpen(true)}
                   size='sm'
@@ -335,7 +335,7 @@ export function MasterPlanView() {
           {activePackages.length ? (
             <section
               className={cn(
-                'mt-10 rounded-xl bg-primary-subtle p-6 shadow-xs sm:flex sm:items-center sm:justify-between sm:gap-6',
+                'mt-10 rounded-xl bg-primary-subtle p-6 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6',
               )}
             >
               <div>
@@ -369,7 +369,7 @@ export function MasterPlanView() {
               </div>
               <MainButton
                 className={cn('mt-4 sm:mt-0')}
-                icon={<Icon name='CheckCircle' size={14} />}
+                icon={<Icon name='TickCircle' size={14} />}
                 isDisabled={
                   !canApprovePlan || !workspace?.plan || baseline.isPending
                 }

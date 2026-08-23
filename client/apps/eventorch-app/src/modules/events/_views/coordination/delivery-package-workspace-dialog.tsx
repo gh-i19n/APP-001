@@ -488,7 +488,7 @@ export function DeliveryPackageWorkspaceDialog({
                 <MainButton
                   size='sm'
                   variant='destructiveOutline'
-                  icon={<Icon name='Trash2' size={13} />}
+                  icon={<Icon name='Trash' size={13} />}
                   isLeftIconVisible
                   onClick={() => setRemovalOpen(true)}
                 >
@@ -737,7 +737,7 @@ export function DeliveryPackageWorkspaceDialog({
                             ? 'text-success'
                             : 'text-foreground-muted',
                         )}
-                        name={check.complete ? 'CheckCircle' : 'Circle'}
+                        name={check.complete ? 'TickCircle' : 'RecordCircle'}
                         size={15}
                       />
                       <div className={cn('min-w-0')}>
@@ -795,7 +795,7 @@ export function DeliveryPackageWorkspaceDialog({
                         )
                       }}
                     >
-                      <Icon name='CheckCircle' size={15} />
+                      <Icon name='TickCircle' size={15} />
                       {transition.isPending
                         ? 'Marking package ready…'
                         : 'Mark package ready'}
@@ -838,7 +838,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <MainButton
                         size='sm'
                         variant='outline'
-                        icon={<Icon name='Plus' size={12} />}
+                        icon={<Icon name='Add' size={12} />}
                         isLeftIconVisible
                         onClick={() => setRecordKind('allocation')}
                       >
@@ -847,7 +847,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <MainButton
                         size='sm'
                         variant='outline'
-                        icon={<Icon name='Plus' size={12} />}
+                        icon={<Icon name='Add' size={12} />}
                         isLeftIconVisible
                         onClick={() => setRecordKind('ledger')}
                       >
@@ -935,7 +935,7 @@ export function DeliveryPackageWorkspaceDialog({
                             size='icon'
                             title={`Edit ${item.label} budget`}
                             variant='ghost'
-                            icon={<Icon name='Pencil' size={14} />}
+                            icon={<Icon name='Edit' size={14} />}
                             isIconOnly
                             onClick={() => setBudgetToEdit(item.id)}
                           />
@@ -963,7 +963,7 @@ export function DeliveryPackageWorkspaceDialog({
                     <MainButton
                       size='sm'
                       variant='primary'
-                      icon={<Icon name='Plus' size={12} />}
+                      icon={<Icon name='Add' size={12} />}
                       isLeftIconVisible
                       onClick={() => setRecordKind('engagement')}
                     >
@@ -1028,7 +1028,7 @@ export function DeliveryPackageWorkspaceDialog({
                               <MainButton
                                 size='sm'
                                 variant='primaryOutline'
-                                icon={<Icon name='Pencil' size={12} />}
+                                icon={<Icon name='Edit' size={12} />}
                                 isLeftIconVisible
                                 onClick={() => setServiceToEdit(item.id)}
                               >
@@ -1056,7 +1056,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <MainButton
                         size='sm'
                         variant='primary'
-                        icon={<Icon name='Plus' size={12} />}
+                        icon={<Icon name='Add' size={12} />}
                         isLeftIconVisible
                         onClick={() => setRecordKind('task')}
                       >
@@ -1092,7 +1092,7 @@ export function DeliveryPackageWorkspaceDialog({
                           {canManagePackage ? (
                             <MainButton
                               aria-label={`Edit ${task.title}`}
-                              icon={<Icon name='Pencil' size={13} />}
+                              icon={<Icon name='Edit' size={13} />}
                               isIconOnly
                               onClick={() => setTaskToEdit(task.id)}
                               size='icon'
@@ -1179,7 +1179,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <MainButton
                         size='sm'
                         variant='primary'
-                        icon={<Icon name='Plus' size={12} />}
+                        icon={<Icon name='Add' size={12} />}
                         isLeftIconVisible
                         onClick={() => setRecordKind('deliverable')}
                       >

@@ -80,7 +80,7 @@ export function IssueBlastRadiusDialog({
                 onLogAsRisk();
               }}
             >
-              <Icon name="Flame" size={14} />
+              <Icon name="Flash" size={14} />
               Log as risk
             </MainButton>
           ) : null}

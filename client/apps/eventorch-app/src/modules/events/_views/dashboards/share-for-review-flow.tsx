@@ -183,7 +183,7 @@ export function ShareForReviewFlow({
         type="button"
         variant="primary"
       >
-        <Icon className="mr-2" name="ExternalLink" size={14} />
+        <Icon className="mr-2" name="Export" size={14} />
         {triggerLabel}
       </MainButton>
 
@@ -274,8 +274,7 @@ export function ShareForReviewFlow({
           <div className="py-2 text-center">
             <Icon
               className="mx-auto mb-3 text-foreground-muted"
-              name="Users"
-              provider="lucide"
+              name="People"
               size={28}
             />
             <p className="m-0 text-sm font-medium text-foreground">
@@ -333,8 +332,7 @@ export function ShareForReviewFlow({
         <div className="py-2 text-center">
           <Icon
             className="mx-auto mb-3 text-success"
-            name="CheckCircle2"
-            provider="lucide"
+            name="TickCircle"
             size={32}
           />
           <p className="m-0 text-sm text-foreground">

@@ -712,7 +712,7 @@ function ServiceInspector({
           size="icon"
           variant="ghost"
           isIconOnly
-          icon={<Icon name="X" size={16} />}
+          icon={<Icon name="CloseCircle" size={16} />}
         />
       </header>
 

@@ -62,7 +62,7 @@ function categoryIcon(category: string): string {
     c.includes("legal") ||
     c.includes("compliance")
   )
-    return "AlertTriangle";
+    return "Danger";
   if (
     c.includes("speaker") ||
     c.includes("registration") ||
@@ -75,8 +75,8 @@ function categoryIcon(category: string): string {
     c.includes("sustainab") ||
     c.includes("esg")
   )
-    return "TrendingUp";
-  if (c.includes("brand") || c.includes("signage")) return "Palette";
+    return "TrendUp";
+  if (c.includes("brand") || c.includes("signage")) return "ColorSwatch";
   if (c.includes("photo") || c.includes("video") || c.includes("media"))
     return "Eye";
   if (
@@ -86,10 +86,10 @@ function categoryIcon(category: string): string {
   )
     return "WalletMoney";
   if (c.includes("programme") || c.includes("content"))
-    return "LayoutDashboard";
-  if (c.includes("insurance")) return "FileText";
+    return "Element3";
+  if (c.includes("insurance")) return "DocumentText";
   if (c.includes("governance") || c.includes("stakeholder")) return "People";
-  return "Settings";
+  return "Setting2";
 }
 
 function humanizeCategory(raw: string) {
@@ -164,7 +164,7 @@ function ServiceTile({
             : "bg-surface border-border text-foreground-muted group-hover:border-primary/50 group-hover:text-primary",
         ].join(" ")}
       >
-        <Icon name={active ? "Check" : "Plus"} size={10} />
+        <Icon name={active ? "TickCircle" : "Add"} size={10} />
         {/* On hover for active tiles, overlay a removal cue via the border/bg color change above */}
       </span>
 
@@ -271,7 +271,7 @@ export function CapabilityServicesModal({
                   onCreateService();
                 }}
               >
-                <Icon name="Plus" size={12} />
+                <Icon name="Add" size={12} />
                 Create service
               </MainButton>
             ) : null}
@@ -312,7 +312,7 @@ export function CapabilityServicesModal({
       ) : total === 0 ? (
         <div className="flex flex-col items-center justify-center py-14 px-8 text-center gap-4">
           <span className="grid place-items-center w-10 h-10 rounded-full bg-surface border border-border text-foreground-muted">
-            <Icon name="Search" size={18} />
+            <Icon name="SearchNormal" size={18} />
           </span>
           <div className="flex flex-col gap-1">
             <p className="text-xs font-medium text-foreground m-0">
@@ -331,7 +331,7 @@ export function CapabilityServicesModal({
                 onCreateService();
               }}
             >
-              <Icon name="Plus" size={13} />
+              <Icon name="Add" size={13} />
               Create a service
             </MainButton>
           ) : null}
