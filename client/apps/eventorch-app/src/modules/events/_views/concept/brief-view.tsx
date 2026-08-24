@@ -25,17 +25,15 @@ import {
   BriefUnderstandingMenu,
   UnderstandingContent,
 } from './understanding-view'
-import { UNDERSTANDING_CHAPTER_COUNT } from '../dashboards/brief-understanding-document'
+import {
+  BriefUnderstandingMeta,
+  BriefUnderstandingReviewPanel,
+  UNDERSTANDING_CHAPTER_COUNT,
+} from '../dashboards/brief-understanding-document'
 import { BriefStatusPanel } from '../dashboards/brief-status-panel'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
-
-const understandingStatusLabel: Record<string, string> = {
-  DRAFT: 'Draft',
-  UNDER_REVIEW: 'Under review',
-  CHANGES_REQUESTED: 'Changes requested',
-  CONFIRMED: 'Client confirmed',
-}
+import { EventActionGuard } from '../../components/event-permission-guard'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -57,10 +55,6 @@ export function BriefView() {
   const briefVersions = useBriefVersions(eventId).data ?? []
   const confirmedChapterCount =
     understandingQuery.data?.confirmedChapters?.length ?? 0
-  const status = understandingQuery.data
-    ? (understandingStatusLabel[understandingQuery.data.status] ??
-      understandingQuery.data.status)
-    : 'Awaiting source'
 
   return (
     <DesignShell active='concept'>
@@ -147,8 +141,6 @@ export function BriefView() {
                   display title via the shared PageHeader (`display`), with the
                   source-upload actions in its right-aligned actions slot. */}
               <PageHeader
-                display
-                eyebrow='Concept · Brief'
                 title='Event Brief'
                 description='The shared planning baseline for what the event must achieve, who it serves, and the boundaries the team must respect.'
                 actions={
@@ -175,28 +167,68 @@ export function BriefView() {
                   competing filled cards that previously stacked here and pulled
                   attention off the chapter list below. */}
               <BriefStatusPanel
-                confirmedChapterCount={confirmedChapterCount}
+                footer={
+                  planId && understandingQuery.data ? (
+                    <EventActionGuard
+                      action='EDIT_CONCEPT'
+                      eventId={eventId}
+                      fallback={null}
+                    >
+                      <BriefUnderstandingReviewPanel
+                        allChaptersConfirmed={
+                          confirmedChapterCount >= UNDERSTANDING_CHAPTER_COUNT
+                        }
+                        clientContacts={
+                          snapshotQuery.data?.overview.clientContacts ?? []
+                        }
+                        confirmedUnedited={
+                          understandingQuery.data.status === 'CONFIRMED'
+                        }
+                        eventId={eventId}
+                        latestVersionNumber={
+                          understandingQuery.data.latestVersionNumber
+                        }
+                        planId={planId}
+                      />
+                    </EventActionGuard>
+                  ) : null
+                }
                 overview={snapshotQuery.data?.overview}
-                status={status}
-                totalChapterCount={UNDERSTANDING_CHAPTER_COUNT}
-                versionLabel={
-                  understandingQuery.data
-                    ? `Version ${understandingQuery.data.latestVersionNumber}`
-                    : 'Not generated'
+                status={
+                  understandingQuery.data ? (
+                    <BriefUnderstandingMeta
+                      understanding={understandingQuery.data}
+                    />
+                  ) : null
                 }
               />
 
               <Tabs className={cn('mt-20 gap-0')} defaultValue='understanding'>
-                <TabsList className={cn('mx-auto')} variant='pill'>
-                  <TabsTrigger value='understanding'>
+                <TabsList
+                  className={cn(
+                    'h-9 rounded-xl border-0 bg-surface-subtle p-1',
+                  )}
+                  variant='pill'
+                >
+                  <TabsTrigger
+                    className={cn(
+                      'rounded-lg px-3 py-1 data-[state=active]:border-border data-[state=active]:shadow-sm',
+                    )}
+                    value='understanding'
+                  >
                     Brief Understanding
                   </TabsTrigger>
-                  <TabsTrigger value='sources'>
+                  <TabsTrigger
+                    className={cn(
+                      'rounded-lg px-3 py-1 data-[state=active]:border-border data-[state=active]:shadow-sm',
+                    )}
+                    value='sources'
+                  >
                     Source history&nbsp; {briefVersions.length}
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent className={cn('mt-0')} value='understanding'>
-                  <UnderstandingContent embedded />
+                  <UnderstandingContent embedded showReviewPanel={false} />
                 </TabsContent>
                 <TabsContent className={cn('mt-0')} value='sources'>
                   <BriefPageBody eventId={eventId} versions={briefVersions} />

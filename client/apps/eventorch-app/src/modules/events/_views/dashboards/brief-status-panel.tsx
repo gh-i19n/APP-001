@@ -1,6 +1,6 @@
 import { NumericText } from '@eventorch/ui/components/numeric-text'
-import { Progress } from '@eventorch/ui/components/progress'
 import { cn, formatCurrency, formatDateRange } from '@eventorch/ui/lib/utils'
+import type { ReactNode } from 'react'
 import type { PlanningSnapshotOverview } from '../../types/corporate-planning'
 
 /**
@@ -67,13 +67,8 @@ function buildBriefFacts(
 }
 
 interface BriefStatusPanelProps {
-  /** Document lifecycle label, e.g. "Draft" or "Client confirmed". */
-  readonly status: string
-  /** Human version label, e.g. "Version 0" or "Not generated". */
-  readonly versionLabel: string
-  /** Confirmed chapters out of the total, for the progress readout. */
-  readonly confirmedChapterCount: number
-  readonly totalChapterCount: number
+  readonly status?: ReactNode
+  readonly footer?: ReactNode
   /**
    * The event overview whose facts fill the lower tier. When absent (snapshot
    * still loading) only the status tier renders.
@@ -93,68 +88,35 @@ interface BriefStatusPanelProps {
  * surface, one glance, then attention moves on to the chapters.
  */
 export function BriefStatusPanel({
-  status,
-  versionLabel,
-  confirmedChapterCount,
-  totalChapterCount,
   overview,
+  status,
+  footer,
 }: BriefStatusPanelProps) {
-  const chapterProgress = Math.min(
-    Math.round((confirmedChapterCount / totalChapterCount) * 100),
-    100,
-  )
   const facts = overview ? buildBriefFacts(overview) : []
 
   return (
     <section
       aria-label='Brief status'
       className={cn(
-        'mt-9 overflow-hidden rounded-xl bg-surface-subtle border border-border p-4',
+        'mt-9 overflow-hidden rounded-xl border border-border p-4',
       )}
     >
-      {/* Primary tier — the document's live state. */}
-      <div
-        className={cn('grid gap-5 px-5 py-4 sm:grid-cols-5 sm:items-center')}
-      >
-        <BriefStatusFact label='Document status' value={status} />
-        <BriefStatusFact label='Current version' value={versionLabel} />
-        <div>
-          <div className={cn('mb-2 flex items-baseline justify-between gap-3')}>
-            <span className={cn('text-xs font-medium text-foreground-muted')}>
-              Chapter confirmation
-            </span>
-            <span
-              className={cn('text-sm font-medium tabular-nums text-foreground')}
-            >
-              {confirmedChapterCount}/{totalChapterCount}
-            </span>
-          </div>
-          <Progress
-            aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
-            className={cn('h-1.5 bg-surface')}
-            indicatorClassName={cn('bg-primary')}
-            value={chapterProgress}
-          />
-        </div>
-      </div>
-      {/* Reference tier — the static event facts, quieter and under a rule. */}
+      {/* Event facts stay above the tabs; document state belongs with the document. */}
       {facts.length > 0 && (
         <dl
           className={cn(
-            'grid gap-x-5 gap-y-3 border-t border-border/60 px-5 py-3.5 sm:grid-cols-2 lg:grid-cols-5',
+            'grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-5',
           )}
         >
           {facts.map((fact) => (
-            <div className={cn('min-w-0')} key={fact.label}>
-              <dt className={cn('text-xs font-medium text-foreground-muted')}>
+            <div className={cn('min-w-0 bg-surface-subtle border rounded-xl p-4')} key={fact.label}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 {fact.label}
               </dt>
-              {/* NumericText sets only the digits in mono, so "1,400 on-site"
-                  keeps "on-site" on the sans stack while the number lines up. */}
               <dd
                 className={cn(
                   'm-0 mt-0.5 truncate text-sm',
-                  fact.unset ? 'text-warning' : 'font-semibold text-foreground',
+                  fact.unset ? 'text-warning' : 'font-medium text-foreground',
                 )}
               >
                 <NumericText>{fact.value}</NumericText>
@@ -163,22 +125,8 @@ export function BriefStatusPanel({
           ))}
         </dl>
       )}
+      {footer ? <div className={cn('mt-3')}>{footer}</div> : null}
+      {status ? <div className={cn('mt-4 flex justify-end')}>{status}</div> : null}
     </section>
-  )
-}
-
-/** One compact label/value pair in the panel's primary status tier. */
-function BriefStatusFact({
-  label,
-  value,
-}: {
-  readonly label: string
-  readonly value: string
-}) {
-  return (
-    <div>
-      <p className={cn('text-xs font-medium text-foreground-muted')}>{label}</p>
-      <p className={cn('mt-1 text-sm font-medium text-foreground')}>{value}</p>
-    </div>
   )
 }

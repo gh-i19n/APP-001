@@ -116,6 +116,7 @@ export function EventOverviewPageBody({
         items={[{ label: 'Events', href: '/events' }, { label: event.name }]}
       />
       <PageHeader
+        display
         className='items-start!'
         title={event.name}
         description={
@@ -162,7 +163,7 @@ export function EventOverviewPageBody({
         />
         <section
           aria-labelledby='overview-next-action'
-          className={cn('mt-8 mb-12 grid overflow-hidden lg:grid-cols-5 gap-4')}
+          className={cn('my-8 grid overflow-hidden lg:grid-cols-5 gap-4')}
         >
           <div
             className={cn(

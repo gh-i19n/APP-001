@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from '@eventorch/ui/components/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@eventorch/ui/components/avatar'
 import { Card } from '@eventorch/ui/components/card'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
@@ -23,7 +23,7 @@ export function StakeholderOverview({
   const stakeholders = [
     {
       kind: 'client' as const,
-      label: 'Client',
+      label: 'Organization',
       value: client ?? 'Not captured',
       missing: !client,
     },
@@ -45,13 +45,17 @@ export function StakeholderOverview({
   ).length
 
   return (
-    <section aria-label='Stakeholder ownership' className={cn('py-4')}>
-      <Card className={cn('grid gap-x-8 gap-y-5 sm:grid-cols-3')}>
+    <section aria-label='Stakeholder ownership'>
+      <dl className={cn('grid gap-x-8 gap-y-5 sm:grid-cols-3')}>
         {stakeholders.map((stakeholder) => (
-          <div className={cn(' min-w-0 space-y-2')} key={stakeholder.label}>
-            <dt className={cn('text-foreground-muted')}>{stakeholder.label}</dt>
+          <Card className={cn(' min-w-0')} key={stakeholder.label}>
             <div className={cn('min-w-0 flex items-center gap-2')}>
               <Avatar aria-hidden='true' className={cn('size-9')}>
+                <AvatarImage
+                  src='https://github.com/shadcn.png'
+                  alt='@shadcn'
+                  className='grayscale'
+                />
                 <AvatarFallback
                   className={cn(
                     'border border-border bg-surface text-xs font-medium text-foreground-muted',
@@ -62,18 +66,23 @@ export function StakeholderOverview({
                     : formatInitials(stakeholder.value)}
                 </AvatarFallback>
               </Avatar>
-              <dd
-                className={cn(
-                  'mt-1 truncate text-sm text-foreground',
-                  stakeholder.missing && 'text-foreground-muted/50',
-                )}
-              >
-                <NumericText>{stakeholder.value}</NumericText>
-              </dd>
+              <div className={cn('min-w-0')}>
+                <dt className={cn('text-foreground-muted font-light text-xs')}>
+                  {stakeholder.label}
+                </dt>
+                <dd
+                  className={cn(
+                    'mt-1 truncate text-sm text-foreground',
+                    stakeholder.missing && 'text-foreground-muted/50',
+                  )}
+                >
+                  <NumericText>{stakeholder.value}</NumericText>
+                </dd>
+              </div>
             </div>
-          </div>
+          </Card>
         ))}
-      </Card>
+      </dl>
 
       <p
         className={cn(

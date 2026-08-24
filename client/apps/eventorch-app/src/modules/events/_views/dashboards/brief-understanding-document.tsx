@@ -6,7 +6,9 @@ import {
   type DocumentOutlineTone,
 } from '@eventorch/ui/components/document-outline'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { Badge } from '@eventorch/ui/components/badge'
 import { MainButton } from '@eventorch/ui/lib/button/index'
+import { Progress } from '@eventorch/ui/components/progress'
 import {
   Accordion,
   AccordionContent,
@@ -239,7 +241,9 @@ function InlineContradictionChips({
     <div className={cn('mb-4 space-y-2')}>
       {entries.map((entry, index) => (
         <div
-          className={cn('flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3')}
+          className={cn(
+            'flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3',
+          )}
           key={index}
         >
           <Icon
@@ -247,7 +251,9 @@ function InlineContradictionChips({
             name='Danger'
             size={13}
           />
-          <span className={cn('min-w-0 text-xs leading-relaxed text-foreground')}>
+          <span
+            className={cn('min-w-0 text-xs leading-relaxed text-foreground')}
+          >
             {contradictionSummary(entry)}
           </span>
         </div>
@@ -479,7 +485,9 @@ export function BriefUnderstandingDocument({
             outline has room to travel while the chapters scroll. */}
         <div className={cn('hidden lg:block')}>
           <DocumentOutline
-            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 border border-border')}
+            className={cn(
+              'sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 border border-border',
+            )}
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
@@ -504,14 +512,18 @@ export function BriefUnderstandingDocument({
               const fill = chapterFillCount(chapter, understanding.content)
               return (
                 <AccordionItem
-                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface ')}
+                  className={cn(
+                    'scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface ',
+                  )}
                   id={chapter.id}
                   key={chapter.id}
                   value={chapter.id}
                 >
                   <AccordionTrigger
                     bare
-                    className={cn('w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90')}
+                    className={cn(
+                      'w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90',
+                    )}
                   >
                     <span className={cn('flex items-center gap-3')}>
                       <Icon
@@ -524,7 +536,11 @@ export function BriefUnderstandingDocument({
                       </span>
                     </span>
                     <span className={cn('flex shrink-0 items-center gap-3')}>
-                      <span className={cn('hidden text-xs text-foreground-muted sm:inline')}>
+                      <span
+                        className={cn(
+                          'hidden text-xs text-foreground-muted sm:inline',
+                        )}
+                      >
                         {fill.filled} of {fill.total} captured
                       </span>
                       {/*
@@ -534,7 +550,9 @@ export function BriefUnderstandingDocument({
                       panel rather than on a separate render.
                     */}
                       <Icon
-                        className={cn('text-foreground-muted transition-transform duration-300 ease-in-out')}
+                        className={cn(
+                          'text-foreground-muted transition-transform duration-300 ease-in-out',
+                        )}
                         data-chapter-chevron=''
                         name='ArrowRight2'
                         size={14}
@@ -554,7 +572,9 @@ export function BriefUnderstandingDocument({
                           EDITABLE_SECTIONS.has(section.key)
                         return (
                           <section
-                            className={cn('relative scroll-mt-24 py-8 first:pt-0')}
+                            className={cn(
+                              'relative scroll-mt-24 py-8 first:pt-0',
+                            )}
                             id={sectionAnchorId(chapter.id, section.key)}
                             key={section.key}
                           >
@@ -607,9 +627,9 @@ export function BriefUnderstandingDocument({
                               <div
                                 className={cn(
                                   editable &&
-                                  !readOnly &&
-                                  planId &&
-                                  sectionIndex === 0
+                                    !readOnly &&
+                                    planId &&
+                                    sectionIndex === 0
                                     ? 'pr-52'
                                     : editable ||
                                         (!readOnly &&
@@ -619,7 +639,11 @@ export function BriefUnderstandingDocument({
                                       : undefined,
                                 )}
                               >
-                                <h4 className={cn('m-0 text-xl font-medium text-foreground')}>
+                                <h4
+                                  className={cn(
+                                    'm-0 text-xl font-medium text-foreground',
+                                  )}
+                                >
                                   {section.title}
                                 </h4>
                               </div>
@@ -706,6 +730,66 @@ export function BriefUnderstandingDocument({
         </div>
       </div>
     </section>
+  )
+}
+
+export function BriefUnderstandingMeta({
+  understanding,
+}: {
+  readonly understanding: BriefUnderstanding
+}) {
+  const statusLabel: Record<string, string> = {
+    DRAFT: 'Draft',
+    UNDER_REVIEW: 'Under review',
+    CHANGES_REQUESTED: 'Changes requested',
+    CONFIRMED: 'Client confirmed',
+  }
+  const statusVariant: Record<
+    string,
+    'warning' | 'info' | 'danger' | 'success'
+  > = {
+    DRAFT: 'warning',
+    UNDER_REVIEW: 'info',
+    CHANGES_REQUESTED: 'danger',
+    CONFIRMED: 'success',
+  }
+  const confirmedChapterCount = understanding.confirmedChapters?.length ?? 0
+  const chapterProgress = Math.min(
+    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
+    100,
+  )
+
+  return (
+    <div
+      aria-label='Brief Understanding status'
+      className={cn('flex w-full items-center justify-between gap-6')}
+    >
+      <div className={cn('flex items-start justify-end gap-6')}>
+        <Badge
+          aria-label='Document status'
+          variant={statusVariant[understanding.status] ?? 'warning'}
+        >
+          {statusLabel[understanding.status] ?? understanding.status}
+        </Badge>
+        <Badge aria-label='Current version' variant='outline'>
+          Version {understanding.latestVersionNumber}
+        </Badge>
+      </div>
+      <div
+        aria-label='Chapter confirmation'
+        className={cn('flex items-center min-w-0 gap-2')}
+      >
+        <Progress
+          aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
+          className={cn('h-1.5 w-44 bg-surface-subtle')}
+          indicatorClassName={cn('bg-primary')}
+          value={chapterProgress}
+        />
+        <p className={cn('text-xs font-foreground-muted/20')}>
+          {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT} captured
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -810,55 +894,79 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className={cn('space-y-3')}>
       {changesNotice}
-      {/*
-       * The "share this brief with the client" prompt is an in-place status
-       * notice, so it uses the shared InlineNotice rather than a hand-rolled
-       * tinted panel: `warn` while sharing is still blocked (chapters left to
-       * confirm), `info` once it can proceed. The CTA lives inside the notice
-       * as rich children so the call to action sits with the status it acts on.
-       */}
-      <InlineNotice
-        icon={<Icon name='Send2' size={14} />}
-        title='Client confirmation'
-        tone={blockedReason ? 'warn' : 'info'}
+      <section
+        aria-labelledby='client-confirmation-heading'
+        className={cn(
+          'overflow-hidden rounded-xl border border-border bg-primary-subtle',
+        )}
       >
-        <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between')}>
-          <p className={cn('m-0 mt-1 text-xs leading-relaxed text-foreground-muted')}>
-            {blockedReason === 'Confirm all chapters first'
-              ? 'Confirm every chapter before sharing this brief with the client.'
-              : latestVersionNumber > 0
-                ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
-                : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
-          </p>
-          {/*
-           * Sending the brief for client review is a major request lifecycle — it
-           * leaves the app and creates an obligation for someone outside the team
-           * — so it runs as a guided modal journey rather than an inline form.
-           * The flow owns recipient selection, the add-a-contact detour,
-           * confirmation and the terminal acknowledgement; this component only
-           * supplies the data and the send call. See ShareForReviewFlow for the
-           * step contract.
-           */}
-          <ShareForReviewFlow
-            clientContacts={clientContacts}
-            disabled={Boolean(blockedReason)}
-            eventId={eventId}
-            isSending={sendReview.isPending}
-            onSend={(emails) => sendReview.mutateAsync([...emails])}
-            subjectDescription={
-              latestVersionNumber > 0
-                ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
-                : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
-            }
-            triggerLabel={
-              blockedReason ??
-              (latestVersionNumber > 0
-                ? 'Share revised brief with client'
-                : 'Share with client for review')
-            }
-          />
+        <div className={cn('grid gap-4 p-2 lg:grid-cols-3')}>
+          <div className={cn('p-5 sm:p-7 lg:col-span-2')}>
+            <h2
+              className={cn(
+                'mt-3 text-xl font-semibold tracking-tight text-foreground',
+              )}
+              id='client-confirmation-heading'
+            >
+              Share the Brief Understanding with the client
+            </h2>
+            <p
+              className={cn(
+                'mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted',
+              )}
+            >
+              {blockedReason === 'Confirm all chapters first'
+                ? 'Confirm every chapter before sharing this brief with the client.'
+                : latestVersionNumber > 0
+                  ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
+                  : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
+            </p>
+            <ShareForReviewFlow
+              clientContacts={clientContacts}
+              disabled={Boolean(blockedReason)}
+              eventId={eventId}
+              isSending={sendReview.isPending}
+              onSend={(emails) => sendReview.mutateAsync([...emails])}
+              subjectDescription={
+                latestVersionNumber > 0
+                  ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
+                  : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
+              }
+              triggerClassName={cn('mt-6')}
+              triggerLabel={
+                blockedReason ??
+                (latestVersionNumber > 0
+                  ? 'Share revised brief with client'
+                  : 'Share with client for review')
+              }
+            />
+          </div>
+
+          <div className={cn('m-3 rounded-xl bg-surface p-5')}>
+            <p
+              className={cn(
+                'mt-2 text-2xl font-semibold tracking-tight text-foreground',
+              )}
+            >
+              {blockedReason ? 'Waiting' : 'Ready'}
+            </p>
+            <p className={cn('mt-1 text-sm font-medium text-foreground')}>
+              for {blockedReason ? 'Chapter confirmation' : 'client review'}
+            </p>
+            <p
+              className={cn(
+                'mt-3 text-xs leading-relaxed text-foreground-muted',
+              )}
+            >
+              {blockedReason
+                ? 'The share action unlocks when all chapters are confirmed.'
+                : latestVersionNumber > 0
+                  ? `Revision ${latestVersionNumber} is ready to send.`
+                  : 'The current brief is ready to send for client confirmation.'}
+            </p>
+          </div>
         </div>
-      </InlineNotice>
+      </section>
     </div>
   )
 }

@@ -51,6 +51,7 @@ const understandingStatusLabel: Record<string, string> = {
 
 interface UnderstandingContentProps {
   readonly embedded?: boolean
+  readonly showReviewPanel?: boolean
 }
 
 interface BriefUnderstandingMenuProps {
@@ -145,6 +146,7 @@ export function BriefUnderstandingMenu({
  */
 export function UnderstandingContent({
   embedded = false,
+  showReviewPanel = true,
 }: UnderstandingContentProps) {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
@@ -290,7 +292,7 @@ export function UnderstandingContent({
       {!embedded && snapshotQuery.data?.overview ? (
         <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
       ) : null}
-      {planId && understandingQuery.data ? (
+      {showReviewPanel && planId && understandingQuery.data ? (
         <div className={cn('mb-8')}>
           <EventActionGuard
             eventId={eventId}

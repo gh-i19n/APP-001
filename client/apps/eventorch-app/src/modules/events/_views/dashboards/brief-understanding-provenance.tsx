@@ -2,7 +2,6 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { useState } from "react";
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type {
@@ -146,9 +145,9 @@ export function ProvenanceChips({
   const [visible, setVisible] = useState(false);
   if (!chips || chips.length === 0) return null;
   return (
-    <InlineNotice
+    <section
+      aria-label="Source trail"
       className="mb-5 text-xs leading-relaxed text-foreground-muted"
-      tone="info"
     >
       <MainButton
         aria-expanded={visible}
@@ -191,6 +190,6 @@ export function ProvenanceChips({
           ))}
         </div>
       ) : null}
-    </InlineNotice>
+    </section>
   );
 }

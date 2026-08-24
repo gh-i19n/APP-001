@@ -16,14 +16,15 @@ export function Providers({ children }: { children: ReactNode }) {
       disableTransitionOnChange
     >
       <SessionProvider>
-        <ReactQueryProvider>{children}</ReactQueryProvider>
-        {/*
-          The single Toaster the whole app renders into. It must live inside
-          ThemeProvider because the shared Toaster reads `useTheme` to match
-          light/dark. Until this was mounted every `toast()` call in the app
-          was a silent no-op — the toast was created but had nowhere to render.
-        */}
-        <Toaster />
+        <ReactQueryProvider>
+          {children}
+          {/*
+            Keep the Toaster inside React Query as well as ThemeProvider. Toast
+            descriptions can contain rich React content from existing
+            InlineNotice call sites, including mutation-driven controls.
+          */}
+          <Toaster />
+        </ReactQueryProvider>
       </SessionProvider>
     </ThemeProvider>
   );
