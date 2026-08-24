@@ -228,7 +228,11 @@ export function BriefView() {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent className={cn('mt-0')} value='understanding'>
-                  <UnderstandingContent embedded showReviewPanel={false} />
+                  <UnderstandingContent
+                    embedded
+                    onUploadBrief={() => setBriefDialogOpen(true)}
+                    showReviewPanel={false}
+                  />
                 </TabsContent>
                 <TabsContent className={cn('mt-0')} value='sources'>
                   <BriefPageBody eventId={eventId} versions={briefVersions} />

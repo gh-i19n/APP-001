@@ -7,6 +7,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -35,6 +36,7 @@ interface EventSidebarProperties {
   readonly eventId: string | undefined;
   readonly active: EventorchSectionId;
   readonly stageStates: EventStageStates;
+  readonly openQuestionCount?: number;
 }
 
 // Per-item icons for the sidebar, kept local rather than in the shared
@@ -82,12 +84,14 @@ function NavItem({
   label,
   isActive,
   onNavigate,
+  badge,
 }: {
   readonly href: string;
   readonly icon: AnyIconName;
   readonly label: string;
   readonly isActive: boolean;
   readonly onNavigate: () => void;
+  readonly badge?: number;
 }) {
   return (
     <SidebarMenuItem>
@@ -119,6 +123,14 @@ function NavItem({
           <span className={cn("truncate", hiddenWhenCollapsed)}>{label}</span>
         </Link>
       </SidebarMenuButton>
+      {badge !== undefined ? (
+        <SidebarMenuBadge
+          aria-label={`${badge} open questions`}
+          className="right-2 min-w-5 rounded-full border border-danger bg-danger px-1.5 text-[11px] font-semibold text-danger-foreground"
+        >
+          {badge}
+        </SidebarMenuBadge>
+      ) : null}
     </SidebarMenuItem>
   );
 }
@@ -132,6 +144,7 @@ export function EventSidebar({
   eventId,
   active,
   stageStates,
+  openQuestionCount,
 }: EventSidebarProperties) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -237,6 +250,13 @@ export function EventSidebar({
                   label={section.label}
                   isActive={sectionIsActive}
                   onNavigate={handleNavigate}
+                  badge={
+                    section.id === "open-questions" &&
+                    openQuestionCount !== undefined &&
+                    openQuestionCount > 0
+                      ? openQuestionCount
+                      : undefined
+                  }
                 />
               );
             })}

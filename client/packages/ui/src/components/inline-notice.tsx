@@ -38,16 +38,19 @@ function InlineNotice({
   readonly title?: React.ReactNode;
 }) {
   const toastId = React.useId();
+  const descriptionRef = React.useRef(children);
+  descriptionRef.current = children;
+  const titleText = getNoticeText(title).replace(/\s+/g, " ").trim();
+  const descriptionText = getNoticeText(children)
+    .replace(/\s+/g, " ")
+    .trim();
+  const noticeKey = `${tone}:${titleText}:${descriptionText}`;
 
   React.useEffect(() => {
-    const titleText = getNoticeText(title).replace(/\s+/g, " ").trim();
-    const descriptionText = getNoticeText(children)
-      .replace(/\s+/g, " ")
-      .trim();
     const message = titleText || descriptionText || "Notification";
     const options = {
       id: toastId,
-      description: titleText ? children : undefined,
+      description: titleText ? descriptionRef.current : undefined,
     };
 
     switch (tone) {
@@ -66,7 +69,7 @@ function InlineNotice({
         toast.info(message, options);
         break;
     }
-  }, [children, title, toastId, tone]);
+  }, [descriptionText, noticeKey, titleText, toastId, tone]);
 
   return null;
 }

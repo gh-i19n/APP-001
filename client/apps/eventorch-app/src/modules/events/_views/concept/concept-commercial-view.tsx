@@ -32,8 +32,6 @@ export function ConceptCommercialView() {
             estimate opens exactly like the Brief and Open Questions rather than
             a hand-rolled sans heading. */}
         <PageHeader
-          display
-          eyebrow="Concept · Commercial"
           title="Budget estimate"
           description="Agree the spending authority for this Concept before Coordination turns it into delivery packages, supplier commitments and a working budget."
         />

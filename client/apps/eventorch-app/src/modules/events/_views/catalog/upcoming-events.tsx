@@ -81,7 +81,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
             return (
               <li key={item.id}>
                 <Link
-                  className='flex items-center gap-3 rounded-lg bg-muted p-3 text-left no-underline transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
+                  className='flex items-center gap-3 rounded-lg bg-surface-subtle p-3 border border-transparent hover:border-border'
                   href={getEventLifecyclePath(
                     item.id,
                     item.status ?? 'PLANNING',

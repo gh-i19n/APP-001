@@ -54,7 +54,7 @@ export function CommercialAuthoritySummary({
                 tone that signals the confirmed state. */}
             <p
               className={cn(
-                "text-xs font-semibold capitalize tracking-widest text-success",
+                "text-xs capitalize text-success",
               )}
             >
               Confirmed authority
@@ -65,7 +65,7 @@ export function CommercialAuthoritySummary({
             >
               Coordination has a spending boundary
             </h2>
-            <p className={cn("mt-1 text-sm text-foreground-muted")}>
+            <p className={cn("mt-1 text-xs text-foreground-muted/70")}>
               {guardrail.confirmedAt
                 ? `Confirmed ${formatDateTime(guardrail.confirmedAt)}`
                 : "Recorded on the Concept baseline"}

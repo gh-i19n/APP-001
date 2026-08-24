@@ -379,7 +379,7 @@ function CollapsibleSection({
           '[&[data-state=open]_[data-section-chevron]]:rotate-90',
         )}
       >
-        <span className={cn('text-sm font-semibold text-foreground')}>
+        <span className={cn('text-sm font-medium text-foreground')}>
           {title}
         </span>
         <Icon
@@ -1125,7 +1125,7 @@ export function BigIdeaBlueprintCard({
       {actions ? (
         <div
           className={cn(
-            'mb-4 flex flex-col gap-3 rounded-xl bg-surface p-4 border border-border sm:flex-row sm:items-center sm:justify-end',
+            'mb-4',
           )}
         >
           {actions}

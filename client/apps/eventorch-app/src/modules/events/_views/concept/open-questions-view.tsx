@@ -82,15 +82,6 @@ function DecisionOverview({
           of a bespoke rem-width track. */}
       <div className={cn('grid gap-8 lg:grid-cols-3')}>
         <div className={cn('min-w-0 lg:col-span-2')}>
-          {/* Section eyebrow: capitalize, not all-caps — all-caps is reserved
-              for the page eyebrow above the h1 (see typography.tsx). */}
-          <p
-            className={cn(
-              'text-xs font-semibold capitalize tracking-widest text-primary',
-            )}
-          >
-            Decision progress
-          </p>
           <div
             className={cn(
               'mt-3 flex flex-wrap items-end justify-between gap-3',
@@ -161,7 +152,7 @@ function DecisionOverview({
 
         <aside
           className={cn(
-            'border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0',
+            'bg-surface-subtle p-6 rounded-xl',
           )}
         >
           <div
@@ -223,8 +214,6 @@ export function OpenQuestionsView() {
             opens exactly like the Brief and Big Idea rather than a hand-rolled
             sans heading. */}
         <PageHeader
-          display
-          eyebrow='Concept · Brief'
           title='Open Questions'
           description='Turn gaps and contradictions from the Brief into owned decisions, then carry the approved answers into the event plan.'
         />

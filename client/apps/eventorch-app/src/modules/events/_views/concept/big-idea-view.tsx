@@ -48,57 +48,13 @@ export function BigIdeaView() {
           'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
         )}
       >
-        {/* Same header as /events and the other Concept pages: the serif
-            display title via the shared PageHeader (`display`). The primary
-            lifecycle action — sharing the Big Idea with the client for approval
-            — lives in the header actions slot (like "Add new source" on the
-            Brief page), rather than inside the blueprint toolbar. BigIdeaSection
-            renders only that CTA here via slot="share", and shows nothing until
-            there is a generated Big Idea to share. */}
         <PageHeader
-          display
-          eyebrow='Concept · Creative direction'
           title='Event Big Idea'
           description='Distil the confirmed brief into one memorable proposition, then translate it into the audience experience, message, and creative guardrails the delivery team can act on.'
           actions={<BigIdeaSection slot='share' />}
         />
-        {/*
-          The creative proposition and the objectives that test it are read
-          side by side, but how much room each deserves is a per-planner
-          judgement: someone drafting the Big Idea wants the left column wide,
-          while someone auditing measurability wants the objectives list wide.
-          A fixed 8/4 grid forced one answer on everyone, so the split is a
-          drag handle instead. `autoSaveId` persists the planner's chosen
-          split to localStorage, so it survives navigation and reloads.
 
-          The left column grows freely — expanding a Strategic Foundation
-          accordion pushes the page down, as it should. The objectives card
-          instead sticks in place (see below) rather than stretching to match
-          whatever the planner has opened on the left.
-
-          Note the panels stay stretched (the flex default) rather than
-          `items-start`. That looks backwards — stretching is what made the
-          card grow before — but the fix belongs on the card, not the panel:
-          `position: sticky` only travels within its own parent's box, so the
-          right panel must span the full page height for the card to ride
-          down it. `items-start` would shrink that panel to the card's own
-          height and the card would never move. The card no longer stretches
-          because it sizes to its content inside a full-height panel.
-
-          The `style` overrides are load-bearing, not decoration.
-          react-resizable-panels applies `height: 100%` and
-          `overflow: hidden` to the group, and `overflow: hidden` to every
-          panel, as *inline* styles — which no Tailwind class can beat. Left
-          alone they would collapse this group to zero height (there is no
-          fixed-height parent here) and clip the sticky card the moment it
-          tried to detach. Clearing them is what lets the group size to its
-          content and lets `position: sticky` escape the panel box.
-        */}
-        <ConceptLayout
-          eventId={eventId}
-          planId={planId}
-          readOnly={readOnly}
-        />
+        <ConceptLayout eventId={eventId} planId={planId} readOnly={readOnly} />
       </section>
     </DesignShell>
   )
@@ -146,7 +102,7 @@ function ConceptLayout({
       <div className={cn('mb-5 max-w-2xl')}>
         <p
           className={cn(
-            'text-xs font-semibold capitalize tracking-widest text-foreground-muted',
+            'text-xs capitalize text-foreground-muted',
           )}
         >
           Event Strategy Dossier

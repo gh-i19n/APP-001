@@ -52,6 +52,7 @@ const understandingStatusLabel: Record<string, string> = {
 interface UnderstandingContentProps {
   readonly embedded?: boolean
   readonly showReviewPanel?: boolean
+  readonly onUploadBrief?: () => void
 }
 
 interface BriefUnderstandingMenuProps {
@@ -147,6 +148,7 @@ export function BriefUnderstandingMenu({
 export function UnderstandingContent({
   embedded = false,
   showReviewPanel = true,
+  onUploadBrief,
 }: UnderstandingContentProps) {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
@@ -345,12 +347,13 @@ export function UnderstandingContent({
           description='Upload the event brief on the Brief page to generate the understanding document.'
           actions={
             <MainButton
-              href={`/events/${eventId}/concept/brief`}
+              href={onUploadBrief ? undefined : `/events/${eventId}/concept/brief`}
+              onClick={onUploadBrief}
               size='sm'
-              variant='outline'
+              variant='primary'
             >
               <Icon className={cn('mr-2 size-4')} name='DocumentUpload' />
-              Go to the Brief
+              Upload brief
             </MainButton>
           }
         />

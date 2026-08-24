@@ -749,7 +749,7 @@ export function BriefUnderstandingMeta({
     'warning' | 'info' | 'danger' | 'success'
   > = {
     DRAFT: 'warning',
-    UNDER_REVIEW: 'info',
+    UNDER_REVIEW: 'warning',
     CHANGES_REQUESTED: 'danger',
     CONFIRMED: 'success',
   }
@@ -934,10 +934,9 @@ export function BriefUnderstandingReviewPanel({
               }
               triggerClassName={cn('mt-6')}
               triggerLabel={
-                blockedReason ??
-                (latestVersionNumber > 0
+                latestVersionNumber > 0
                   ? 'Share revised brief with client'
-                  : 'Share with client for review')
+                  : 'Share with client for review'
               }
             />
           </div>

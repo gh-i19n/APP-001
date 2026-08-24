@@ -1,47 +1,47 @@
-"use client";
+'use client'
 
-import { feedback } from "@/lib/tools/feedback";
-import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import { feedback } from '@/lib/tools/feedback'
+import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@eventorch/ui/components/field";
+} from '@eventorch/ui/components/field'
 import {
   InlineNotice,
   InlineNoticeDescription,
-} from "@eventorch/ui/components/inline-notice";
-import { Input } from "@eventorch/ui/components/input";
-import { NumericText } from "@eventorch/ui/components/numeric-text";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import { MainButton } from "@eventorch/ui/lib/button/index";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
-import { useEffect, useState } from "react";
+} from '@eventorch/ui/components/inline-notice'
+import { Input } from '@eventorch/ui/components/input'
+import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { Textarea } from '@eventorch/ui/components/textarea'
+import { MainButton } from '@eventorch/ui/lib/button/index'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn, formatCurrency } from '@eventorch/ui/lib/utils'
+import { useEffect, useState } from 'react'
 import {
   useConfirmCommercialGuardrailMutation,
   useCoordinationCommercialWorkspace,
   usePlanningDashboardSnapshotByEvent,
   useReopenCommercialGuardrailMutation,
   useSaveCommercialGuardrailMutation,
-} from "../../hooks/use-corporate-plan";
-import { useEventAuthorization } from "../../hooks/use-planner-event";
-import { canEventAction } from "../../lib/event-authorization";
-import { CommercialAuthoritySummary } from "./commercial-authority-summary";
+} from '../../hooks/use-corporate-plan'
+import { useEventAuthorization } from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
+import { CommercialAuthoritySummary } from './commercial-authority-summary'
 import {
   ConceptCommercialError,
   ConceptCommercialLoading,
-} from "./concept-commercial-states";
+} from './concept-commercial-states'
 
 interface ConceptCommercialGuardrailProps {
-  readonly eventId: string;
+  readonly eventId: string
 }
 
 /** Displays an estimate amount while preserving an honest missing state. */
 function displayMoney(amount: number | null, currency: string | null): string {
-  if (amount == null || !currency) return "Not recorded";
-  return formatCurrency(amount, currency);
+  if (amount == null || !currency) return 'Not recorded'
+  return formatCurrency(amount, currency)
 }
 
 /**
@@ -52,19 +52,19 @@ function displayMoney(amount: number | null, currency: string | null): string {
 export function ConceptCommercialGuardrail({
   eventId,
 }: ConceptCommercialGuardrailProps) {
-  const workspaceQuery = useCoordinationCommercialWorkspace(eventId);
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const authorization = useEventAuthorization(eventId);
-  const save = useSaveCommercialGuardrailMutation(eventId);
-  const confirm = useConfirmCommercialGuardrailMutation(eventId);
-  const reopen = useReopenCommercialGuardrailMutation(eventId);
-  const guardrail = workspaceQuery.data?.guardrail;
-  const overview = snapshotQuery.data?.overview;
-  const conceptLocked = overview?.conceptLocked ?? false;
-  const [ceiling, setCeiling] = useState("");
-  const [assumptions, setAssumptions] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [reopenOpen, setReopenOpen] = useState(false);
+  const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const authorization = useEventAuthorization(eventId)
+  const save = useSaveCommercialGuardrailMutation(eventId)
+  const confirm = useConfirmCommercialGuardrailMutation(eventId)
+  const reopen = useReopenCommercialGuardrailMutation(eventId)
+  const guardrail = workspaceQuery.data?.guardrail
+  const overview = snapshotQuery.data?.overview
+  const conceptLocked = overview?.conceptLocked ?? false
+  const [ceiling, setCeiling] = useState('')
+  const [assumptions, setAssumptions] = useState('')
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [reopenOpen, setReopenOpen] = useState(false)
 
   // The API protects these mutations with MANAGE_COMMERCIALS, so the view uses
   // the same authority instead of presenting controls that would return 403.
@@ -75,50 +75,50 @@ export function ConceptCommercialGuardrail({
           permissions: authorization.data.myPermissions,
         }
       : null,
-    "MANAGE_COMMERCIALS",
-  );
+    'MANAGE_COMMERCIALS',
+  )
 
   // A confirmed record keeps its frozen values. Before confirmation, current
   // Brief/event-profile facts remain the source of target and currency.
-  const confirmed = guardrail?.status === "CONFIRMED";
+  const confirmed = guardrail?.status === 'CONFIRMED'
   const currency = confirmed
     ? guardrail.currency
-    : (overview?.planningCurrency ?? guardrail?.currency ?? null);
+    : (overview?.planningCurrency ?? guardrail?.currency ?? null)
   const targetAmount = confirmed
     ? guardrail.targetAmount
-    : (overview?.planningBudget ?? guardrail?.targetAmount ?? null);
+    : (overview?.planningBudget ?? guardrail?.targetAmount ?? null)
 
   /** Hydrates a draft or reopened authority from its latest server record. */
   useEffect(() => {
-    if (!guardrail) return;
-    setCeiling(String(guardrail.ceilingAmount));
-    setAssumptions(guardrail.assumptions ?? "");
-  }, [guardrail]);
+    if (!guardrail) return
+    setCeiling(String(guardrail.ceilingAmount))
+    setAssumptions(guardrail.assumptions ?? '')
+  }, [guardrail])
 
-  const numericCeiling = Number(ceiling);
+  const numericCeiling = Number(ceiling)
   const ceilingIsPositive =
     ceiling.trim().length > 0 &&
     Number.isFinite(numericCeiling) &&
-    numericCeiling > 0;
+    numericCeiling > 0
   const ceilingBelowTarget =
-    ceilingIsPositive && targetAmount != null && numericCeiling < targetAmount;
+    ceilingIsPositive && targetAmount != null && numericCeiling < targetAmount
   const authorityHeadroom =
     ceilingIsPositive && targetAmount != null
       ? numericCeiling - targetAmount
-      : null;
-  const currencyMissing = !currency;
-  const readOnly = conceptLocked || !canManageCommercials;
+      : null
+  const currencyMissing = !currency
+  const readOnly = conceptLocked || !canManageCommercials
   const canSave =
     !readOnly &&
     !currencyMissing &&
     ceilingIsPositive &&
     !ceilingBelowTarget &&
     !save.isPending &&
-    !confirm.isPending;
+    !confirm.isPending
 
   /** Saves the visible values, then confirms the same persisted record. */
   function confirmBoundary() {
-    if (!currency || !canSave) return;
+    if (!currency || !canSave) return
     save.mutate(
       {
         currency,
@@ -130,47 +130,47 @@ export function ConceptCommercialGuardrail({
         onSuccess: () =>
           confirm.mutate(undefined, {
             onSuccess: () => {
-              setConfirmOpen(false);
+              setConfirmOpen(false)
               feedback.success(
-                "Budget estimate saved",
-                "Coordination can now plan within this authority.",
-              );
+                'Budget estimate saved',
+                'Coordination can now plan within this authority.',
+              )
             },
             onError: (requestError) =>
               feedback.error(
                 requestError,
-                "Unable to confirm the budget estimate.",
+                'Unable to confirm the budget estimate.',
               ),
           }),
         onError: (requestError) =>
           feedback.error(
             requestError,
-            "Unable to save the budget estimate before confirming it.",
+            'Unable to save the budget estimate before confirming it.',
           ),
       },
-    );
+    )
   }
 
   /** Reopens a confirmed authority only after the planner acknowledges the consequence. */
   function reopenBoundary() {
     reopen.mutate(undefined, {
       onSuccess: () => {
-        setReopenOpen(false);
+        setReopenOpen(false)
         feedback.success(
-          "Budget estimate reopened",
-          "Update the authority and save it again before Concept approval.",
-        );
+          'Budget estimate reopened',
+          'Update the authority and save it again before Concept approval.',
+        )
       },
       onError: (requestError) =>
-        feedback.error(requestError, "Unable to reopen the budget estimate."),
-    });
+        feedback.error(requestError, 'Unable to reopen the budget estimate.'),
+    })
   }
 
   /** Retries every read that contributes to this composite commercial view. */
   function retryWorkspace() {
-    void workspaceQuery.refetch();
-    void snapshotQuery.refetch();
-    void authorization.refetch();
+    void workspaceQuery.refetch()
+    void snapshotQuery.refetch()
+    void authorization.refetch()
   }
 
   if (
@@ -178,7 +178,7 @@ export function ConceptCommercialGuardrail({
     snapshotQuery.isPending ||
     authorization.isPending
   ) {
-    return <ConceptCommercialLoading />;
+    return <ConceptCommercialLoading />
   }
 
   if (
@@ -186,7 +186,7 @@ export function ConceptCommercialGuardrail({
     snapshotQuery.isError ||
     authorization.isError
   ) {
-    return <ConceptCommercialError onRetry={retryWorkspace} />;
+    return <ConceptCommercialError onRetry={retryWorkspace} />
   }
 
   if (guardrail && confirmed) {
@@ -200,49 +200,49 @@ export function ConceptCommercialGuardrail({
           reopening={reopen.isPending}
         />
         <ConfirmDialog
-          confirmLabel="Reopen estimate"
-          description="The confirmed spending authority will return to draft. Coordination should not plan new commitments until the amended estimate is saved again."
+          confirmLabel='Reopen estimate'
+          description='The confirmed spending authority will return to draft. Coordination should not plan new commitments until the amended estimate is saved again.'
           isPending={reopen.isPending}
           onConfirm={reopenBoundary}
           onOpenChange={setReopenOpen}
           open={reopenOpen}
-          pendingLabel="Reopening…"
-          title="Amend this budget estimate?"
+          pendingLabel='Reopening…'
+          title='Amend this budget estimate?'
         />
       </>
-    );
+    )
   }
 
   return (
     <>
-      <div className={cn("grid gap-6 lg:grid-cols-4")}>
+      <div className={cn('grid gap-6 lg:grid-cols-4')}>
         <section
-          aria-labelledby="authority-form-heading"
+          aria-labelledby='authority-form-heading'
           className={cn(
-            "rounded-xl bg-surface p-5 border border-border sm:p-6 lg:col-span-3",
+            'rounded-xl bg-surface p-5 border border-border sm:p-6 lg:col-span-3',
           )}
         >
-          <header className={cn("max-w-2xl")}>
+          <header className={cn('max-w-2xl')}>
             {/* Section eyebrow: capitalize, not all-caps — all-caps is reserved
                 for the page eyebrow above the h1 (see typography.tsx). */}
-            <p
+            {/* <p
               className={cn(
-                "text-xs font-semibold capitalize tracking-widest text-primary",
+                "text-xs text-primary",
               )}
             >
               {guardrail ? "Draft authority" : "Commercial boundary"}
-            </p>
+            </p> */}
             {/* Section heading sits at text-xl; text-2xl is reserved for a
                 page's single focal hero title, which this working form is not. */}
             <h2
-              className={cn("mt-2 text-xl font-semibold text-foreground")}
-              id="authority-form-heading"
+              className={cn('mt-2 text-xl font-semibold text-foreground')}
+              id='authority-form-heading'
             >
               Set the spending authority
             </h2>
             <p
               className={cn(
-                "mt-2 max-w-xl text-sm leading-relaxed text-foreground-muted",
+                'mt-2 max-w-xl text-sm leading-relaxed text-foreground-muted',
               )}
             >
               Record the maximum the client has authorized. Coordination will
@@ -253,65 +253,67 @@ export function ConceptCommercialGuardrail({
 
           {readOnly ? (
             <InlineNotice
-              className={cn("mt-6")}
-              icon={<Icon name="Shield" size={14} />}
+              className={cn('mt-6')}
+              icon={<Icon name='Shield' size={14} />}
               title={
                 conceptLocked
-                  ? "The approved Concept is locked"
-                  : "Commercial authority is read-only"
+                  ? 'The approved Concept is locked'
+                  : 'Commercial authority is read-only'
               }
-              tone="neutral"
+              tone='neutral'
             >
               {conceptLocked
-                ? "Reopen the Concept before changing its budget estimate."
-                : "Only a planner with commercial authority can set this boundary."}
+                ? 'Reopen the Concept before changing its budget estimate.'
+                : 'Only a planner with commercial authority can set this boundary.'}
             </InlineNotice>
           ) : null}
 
           <dl
             className={cn(
-              "mt-7 grid overflow-hidden rounded-lg bg-surface-subtle/60 sm:grid-cols-2",
+              'mt-7 grid overflow-hidden rounded-lg bg-surface-subtle/60 sm:grid-cols-2',
             )}
           >
-            <div className={cn("px-4 py-3.5")}>
-              <dt className={cn("text-xs text-foreground-muted")}>
+            <div className={cn('px-4 py-3.5')}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 Planning currency
               </dt>
-              <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-                {currency ?? "Not recorded"}
+              <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
+                {currency ?? 'Not recorded'}
               </dd>
             </div>
             <div
               className={cn(
-                "border-t border-border px-4 py-3.5 sm:border-l sm:border-t-0",
+                'border-t border-border px-4 py-3.5 sm:border-l sm:border-t-0',
               )}
             >
-              <dt className={cn("text-xs text-foreground-muted")}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 Working target from Brief
               </dt>
-              <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
-                <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
+              <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
+                <NumericText>
+                  {displayMoney(targetAmount, currency)}
+                </NumericText>
               </dd>
             </div>
           </dl>
 
           {currencyMissing || targetAmount == null ? (
             <InlineNotice
-              className={cn("mt-5")}
-              icon={<Icon name="InfoCircle" size={14} />}
-              title="Complete the commercial facts in the Brief"
-              tone="info"
+              className={cn('mt-5')}
+              icon={<Icon name='InfoCircle' size={14} />}
+              title='Complete the commercial facts in the Brief'
+              tone='info'
             >
-              <InlineNoticeDescription className={cn("mt-1")}>
+              <InlineNoticeDescription className={cn('mt-1')}>
                 {currencyMissing
-                  ? "A planning currency is required before this authority can be saved. "
-                  : "A working target makes the approved headroom visible, but the maximum can still be recorded. "}
+                  ? 'A planning currency is required before this authority can be saved. '
+                  : 'A working target makes the approved headroom visible, but the maximum can still be recorded. '}
                 <MainButton
                   className={cn(
-                    "h-auto p-0 align-baseline font-medium text-primary underline-offset-4 hover:underline",
+                    'h-auto p-0 align-baseline font-medium text-primary underline-offset-4 hover:underline',
                   )}
                   href={`/events/${eventId}/concept/brief`}
-                  variant="link"
+                  variant='link'
                 >
                   Review the Brief
                 </MainButton>
@@ -319,78 +321,93 @@ export function ConceptCommercialGuardrail({
             </InlineNotice>
           ) : null}
 
-          <div className={cn("mt-7 space-y-6")}>
+          <div className={cn('mt-7 space-y-6')}>
             <Field data-invalid={ceilingBelowTarget || undefined}>
-              <FieldLabel htmlFor="guardrail-ceiling">
+              <FieldLabel
+                htmlFor='guardrail-ceiling'
+                className='text-foreground'
+              >
                 Approved maximum ceiling
               </FieldLabel>
-              <div className={cn("relative")}>
+              <div className={cn('relative')}>
                 <span
                   className={cn(
-                    "pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs font-semibold text-foreground-muted",
+                    'pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs font-semibold text-foreground-muted',
                   )}
                 >
-                  {currency ?? "—"}
+                  {currency ?? '—'}
                 </span>
                 <Input
-                  aria-describedby="guardrail-ceiling-help"
+                  aria-describedby='guardrail-ceiling-help'
                   aria-invalid={ceilingBelowTarget || undefined}
                   className={cn(
-                    "pl-14 font-mono text-base font-medium tabular-nums",
+                    'pl-14 font-mono text-base font-medium tabular-nums',
                   )}
                   disabled={readOnly || currencyMissing}
-                  id="guardrail-ceiling"
+                  id='guardrail-ceiling'
                   min={targetAmount ?? 0}
                   onChange={(event) => setCeiling(event.target.value)}
-                  placeholder="0"
-                  type="number"
+                  placeholder='0'
+                  type='number'
                   value={ceiling}
                 />
               </div>
               {ceilingBelowTarget ? (
                 <FieldError>
-                  The approved maximum must be at least the working target of{" "}
-                  <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
+                  The approved maximum must be at least the working target of{' '}
+                  <NumericText>
+                    {displayMoney(targetAmount, currency)}
+                  </NumericText>
                   .
                 </FieldError>
               ) : (
-                <FieldDescription id="guardrail-ceiling-help">
-                  The hard limit Coordination must stay within before seeking
-                  additional authority.
+                <FieldDescription
+                  id='guardrail-ceiling-help'
+                  className='text-xs font-normal text-info/70 flex items-center gap-1'
+                >
+                  <Icon name='InfoCircle' size={14} />
+                  <span>
+                    The hard limit Coordination must stay within before seeking
+                    additional authority.
+                  </span>
                 </FieldDescription>
               )}
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="guardrail-assumptions">
+              <FieldLabel
+                htmlFor='guardrail-assumptions'
+                className='text-foreground'
+              >
                 Inclusions, exclusions and assumptions
               </FieldLabel>
               <Textarea
+                className='placeholder:text-foreground-muted/50'
                 disabled={readOnly}
-                id="guardrail-assumptions"
+                id='guardrail-assumptions'
                 onChange={(event) => setAssumptions(event.target.value)}
-                placeholder="For example: includes taxes and agency fees; excludes client-direct travel and sponsored venue value."
+                placeholder='For example: includes taxes and agency fees; excludes client-direct travel and sponsored venue value.'
                 rows={5}
                 value={assumptions}
               />
-              <FieldDescription>
-                Capture what this authority covers so scope disputes can be
-                resolved against the approved Concept later.
+              <FieldDescription className='text-xs font-normal text-info/70 flex items-center gap-1'>
+                <Icon name='InfoCircle' size={14} />
+                <span>
+                  Capture what this authority covers so scope disputes can be
+                  resolved against the approved Concept later.
+                </span>
               </FieldDescription>
             </Field>
           </div>
 
           <footer
             className={cn(
-              "mt-7 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between",
+              'mt-7 gap-3 border-t border-border/50 pt-5 sm:flex-row sm:items-center sm:justify-between',
             )}
           >
-            <p className={cn("text-xs text-foreground-muted")}>
-              Saving records this authority on the Concept baseline.
-            </p>
             {canManageCommercials && !conceptLocked ? (
               <div
-                className={cn("flex flex-col items-stretch gap-2 sm:items-end")}
+                className={cn('flex items-center justify-end')}
               >
                 <MainButton
                   isDisabled={!canSave}
@@ -399,7 +416,7 @@ export function ConceptCommercialGuardrail({
                   Save budget estimate
                 </MainButton>
                 {!ceilingIsPositive ? (
-                  <span className={cn("text-xs text-foreground-muted")}>
+                  <span className={cn('text-xs text-foreground-muted')}>
                     Enter the approved maximum to continue.
                   </span>
                 ) : null}
@@ -409,64 +426,57 @@ export function ConceptCommercialGuardrail({
         </section>
 
         <aside
-          aria-labelledby="authority-preview-heading"
+          aria-labelledby='authority-preview-heading'
           className={cn(
-            "h-fit rounded-xl bg-surface p-5 border border-border lg:sticky lg:top-6",
+            'h-fit rounded-xl bg-surface p-5 border border-border lg:sticky lg:top-6',
           )}
         >
-          {/* Secondary section eyebrow: capitalize + muted, matching the
-              reference pages' nested kickers. */}
-          <p
-            className={cn(
-              "text-xs font-semibold capitalize tracking-widest text-foreground-muted",
-            )}
-          >
-            Live preview
-          </p>
           <h2
-            className={cn("mt-2 text-lg font-semibold text-foreground")}
-            id="authority-preview-heading"
+            className={cn('mt-2 text-lg font-semibold text-foreground')}
+            id='authority-preview-heading'
           >
             Planning boundary
           </h2>
 
-          <dl className={cn("mt-5 divide-y divide-border")}>
-            <div className={cn("pb-3")}>
-              <dt className={cn("text-xs text-foreground-muted")}>
+          <dl className={cn('mt-5 divide-y divide-border')}>
+            <div className={cn('pb-3')}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 Working target
               </dt>
               <dd
-                className={cn("mt-1 text-base font-semibold text-foreground")}
+                className={cn('mt-1 text-base font-semibold text-foreground')}
               >
-                <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
+                <NumericText>
+                  {displayMoney(targetAmount, currency)}
+                </NumericText>
               </dd>
             </div>
-            <div className={cn("py-3")}>
-              <dt className={cn("text-xs text-foreground-muted")}>
+            <div className={cn('py-3')}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 Approved maximum
               </dt>
               <dd
-                className={cn("mt-1 text-base font-semibold text-foreground")}
+                className={cn('mt-1 text-base font-semibold text-foreground')}
               >
                 {ceilingIsPositive && currency ? (
                   <NumericText>
                     {formatCurrency(numericCeiling, currency)}
                   </NumericText>
                 ) : (
-                  "Awaiting input"
+                  'Awaiting input'
                 )}
               </dd>
             </div>
-            <div className={cn("pt-3")}>
-              <dt className={cn("text-xs text-foreground-muted")}>
+            <div className={cn('pt-3')}>
+              <dt className={cn('text-xs text-foreground-muted')}>
                 Planning headroom
               </dt>
               <dd
                 className={cn(
-                  "mt-1 text-base font-semibold",
+                  'mt-1 text-base font-semibold',
                   authorityHeadroom != null && authorityHeadroom < 0
-                    ? "text-danger"
-                    : "text-foreground",
+                    ? 'text-danger'
+                    : 'text-foreground',
                 )}
               >
                 {authorityHeadroom != null && currency ? (
@@ -474,7 +484,7 @@ export function ConceptCommercialGuardrail({
                     {formatCurrency(authorityHeadroom, currency)}
                   </NumericText>
                 ) : (
-                  "Not available"
+                  'Not available'
                 )}
               </dd>
             </div>
@@ -482,7 +492,7 @@ export function ConceptCommercialGuardrail({
 
           <p
             className={cn(
-              "mt-5 border-t border-border pt-4 text-xs leading-relaxed text-foreground-muted",
+              'mt-5 border-t border-border pt-4 text-xs leading-relaxed text-foreground-muted',
             )}
           >
             This is spending authority, not a line-item budget. Package
@@ -492,71 +502,71 @@ export function ConceptCommercialGuardrail({
       </div>
 
       <ConfirmDialog
-        confirmLabel="Save budget estimate"
-        description="Coordination will plan delivery packages against this authority. Saving records it on the Concept baseline."
+        confirmLabel='Save budget estimate'
+        description='Coordination will plan delivery packages against this authority. Saving records it on the Concept baseline.'
         isPending={save.isPending || confirm.isPending}
         onConfirm={confirmBoundary}
         onOpenChange={setConfirmOpen}
         open={confirmOpen}
-        pendingLabel="Saving…"
-        title="Save this budget estimate?"
+        pendingLabel='Saving…'
+        title='Save this budget estimate?'
       >
         <dl
           className={cn(
-            "grid overflow-hidden rounded-lg bg-surface-subtle sm:grid-cols-3",
+            'grid overflow-hidden rounded-lg bg-surface-subtle sm:grid-cols-3',
           )}
         >
-          <div className={cn("p-3")}>
-            <dt className={cn("text-xs text-foreground-muted")}>
+          <div className={cn('p-3')}>
+            <dt className={cn('text-xs text-foreground-muted')}>
               Working target
             </dt>
-            <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
+            <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
               <NumericText>{displayMoney(targetAmount, currency)}</NumericText>
             </dd>
           </div>
           <div
             className={cn(
-              "border-t border-border p-3 sm:border-l sm:border-t-0",
+              'border-t border-border p-3 sm:border-l sm:border-t-0',
             )}
           >
-            <dt className={cn("text-xs text-foreground-muted")}>
+            <dt className={cn('text-xs text-foreground-muted')}>
               Approved maximum
             </dt>
-            <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
+            <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
               {currency ? (
                 <NumericText>
                   {formatCurrency(numericCeiling, currency)}
                 </NumericText>
               ) : (
-                "—"
+                '—'
               )}
             </dd>
           </div>
           <div
             className={cn(
-              "border-t border-border p-3 sm:border-l sm:border-t-0",
+              'border-t border-border p-3 sm:border-l sm:border-t-0',
             )}
           >
-            <dt className={cn("text-xs text-foreground-muted")}>
+            <dt className={cn('text-xs text-foreground-muted')}>
               Planning headroom
             </dt>
-            <dd className={cn("mt-1 text-sm font-semibold text-foreground")}>
+            <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
               {authorityHeadroom != null && currency ? (
                 <NumericText>
                   {formatCurrency(authorityHeadroom, currency)}
                 </NumericText>
               ) : (
-                "Not available"
+                'Not available'
               )}
             </dd>
           </div>
         </dl>
         {!assumptions.trim() ? (
           <InlineNotice
-            className={cn("mt-3")}
-            icon={<Icon name="InfoCircle" size={14} />}
-            title="No commercial assumptions recorded"
-            tone="info"
+            className={cn('mt-3')}
+            icon={<Icon name='InfoCircle' size={14} />}
+            title='No commercial assumptions recorded'
+            tone='info'
           >
             Assumptions provide the evidence for resolving scope disputes later.
             You can still save without them.
@@ -564,5 +574,5 @@ export function ConceptCommercialGuardrail({
         ) : null}
       </ConfirmDialog>
     </>
-  );
+  )
 }

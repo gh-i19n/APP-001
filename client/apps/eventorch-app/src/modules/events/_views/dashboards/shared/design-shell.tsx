@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session'
 import { useLogout } from '@/modules/auth'
 import { NotificationBell } from '../../collaboration/notification-bell'
 import { useEventStream } from '../../../hooks/use-event-stream'
+import { usePlanningIssues } from '../../../hooks/use-corporate-plan'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -81,6 +82,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
     isError,
     isFetching,
   } = useEventorchDesignData()
+  const planningIssues = usePlanningIssues(eventId)
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
@@ -90,6 +92,9 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   const userEmail = session?.user?.employee?.email
 
   const stageStates = resolveStageStates(eventStageStates, eventStatus)
+  const openQuestionCount = (planningIssues.data ?? []).filter(
+    (issue) => !['RESOLVED', 'DISMISSED', 'CLOSED'].includes(issue.status),
+  ).length
   const currentStage = deriveCurrentStage(stageStates)
   const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
   const breadcrumbItems = buildEventBreadcrumbTrail(
@@ -121,6 +126,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
       <EventSidebar
         active={active}
         eventId={eventId}
+        openQuestionCount={eventId ? openQuestionCount : undefined}
         stageStates={stageStates}
       />
       <SidebarInset className={cn('flex min-h-0 min-w-0 flex-col bg-background overflow-hidden')}>

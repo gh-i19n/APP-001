@@ -1,4 +1,5 @@
-import { cn } from "@eventorch/ui/lib/utils";
+import { Badge } from '@eventorch/ui/components/badge'
+import { cn } from '@eventorch/ui/lib/utils'
 
 /**
  * Priority colour: the top two priorities read as accent, the rest stay muted
@@ -6,25 +7,25 @@ import { cn } from "@eventorch/ui/lib/utils";
  * so the draft preview and the applied list rank objectives identically.
  */
 const PRIORITY_TONE: Record<number, string> = {
-  1: "text-primary",
-  2: "text-primary",
-  3: "text-foreground-muted",
-  4: "text-foreground-muted",
-  5: "text-foreground-muted",
-};
+  1: 'text-primary',
+  2: 'text-primary',
+  3: 'text-foreground-muted',
+  4: 'text-foreground-muted',
+  5: 'text-foreground-muted',
+}
 
 interface ObjectiveRowProps {
   /** 1-based priority rank (P1 is highest). */
-  readonly priority: number;
+  readonly priority: number
   /** The objective statement itself. */
-  readonly text: string;
+  readonly text: string
   /** Optional measure name, e.g. "Attendance rate". */
-  readonly metric?: string | null;
+  readonly metric?: string | null
   /** Optional target value, e.g. "95%". */
-  readonly target?: string | null;
+  readonly target?: string | null
   /** Optional how-it's-measured note, e.g. "CRM export". */
-  readonly measurementMethod?: string | null;
-  readonly className?: string;
+  readonly measurementMethod?: string | null
+  readonly className?: string
 }
 
 /**
@@ -54,37 +55,39 @@ export function ObjectiveRow({
   // metric-only or target-only objective still reads cleanly.
   const measurement = [metric, target, measurementMethod]
     .filter(Boolean)
-    .join(" · ");
+    .join(' · ')
 
   return (
-    <div className={cn("min-w-0", className)}>
-      <span
-        className={cn(
-          "text-xs font-semibold",
-          PRIORITY_TONE[priority] ?? "text-foreground-muted",
-        )}
+    <div className={cn('min-w-0 p-4 rounded-xl bg-surface-subtle', className)}>
+      <Badge
+        variant='info'
+        className={cn('text-xs', PRIORITY_TONE[priority] ?? '')}
       >
         Priority {priority}
-      </span>
+      </Badge>
       <p
         className={cn(
-          "m-0 mt-1 text-sm font-medium leading-relaxed text-foreground",
+          'm-0 mt-1 font-medium text-sm  leading-relaxed text-foreground',
         )}
       >
         {text}
       </p>
       {measurement ? (
-        <p className={cn("m-0 mt-1.5 text-xs leading-relaxed text-foreground-muted")}>
+        <p
+          className={cn(
+            'm-0 mt-1.5 text-xs leading-relaxed text-foreground-muted/70',
+          )}
+        >
           {measurement}
         </p>
       ) : null}
     </div>
-  );
+  )
 }
 
 interface ObjectiveRowListProps {
-  readonly children: React.ReactNode;
-  readonly className?: string;
+  readonly children: React.ReactNode
+  readonly className?: string
 }
 
 /**
@@ -93,15 +96,9 @@ interface ObjectiveRowListProps {
  * list instead of separate cards. Both the draft preview and the applied list
  * wrap their rows in this so the rhythm is identical.
  */
-export function ObjectiveRowList({ children, className }: ObjectiveRowListProps) {
-  return (
-    <div
-      className={cn(
-        "grid divide-y divide-border [&>*]:py-4 first:[&>*]:pt-0 last:[&>*]:pb-0",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+export function ObjectiveRowList({
+  children,
+  className,
+}: ObjectiveRowListProps) {
+  return <div className={cn('grid gap-2', className)}>{children}</div>
 }

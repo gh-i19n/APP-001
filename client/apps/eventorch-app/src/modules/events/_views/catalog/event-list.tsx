@@ -139,7 +139,7 @@ function PortfolioSummary({
           >
             <CardContent className='flex flex-1 flex-col justify-between gap-6'>
               <div className='flex items-center justify-between gap-4'>
-                <h3 className='text-sm font-semibold text-foreground'>
+                <h3 className='text-sm font-normal text-foreground-muted'>
                   {metric.label}
                 </h3>
                 <div className='bg-muted p-2 rounded-lg'>

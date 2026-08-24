@@ -1,7 +1,12 @@
 'use client'
 
 import { Badge } from '@eventorch/ui/components/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@eventorch/ui/components/card'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
@@ -183,7 +188,10 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 py-3 transition-colors hover:bg-surface-subtle'
+        className={cn(
+          'group flex items-center border border-transparent bg-surface-subtle gap-3 rounded-md px-3 py-3 hover:border-border',
+          critical ? 'bg-danger-subtle' : 'bg-warning-subtle',
+        )}
         href={primary.href}
       >
         <div className='min-w-0 flex-1'>
@@ -205,11 +213,7 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
             {event.signals.map((s) => s.label).join(' · ')}
           </span>
         </div>
-        <Icon
-          className='mt-1 shrink-0 text-foreground-muted'
-          name='ArrowRight2'
-          size={14}
-        />
+        <Icon className='' name='ArrowRight2' size={14} />
       </Link>
     </li>
   )
@@ -239,12 +243,12 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <Card className='h-full'>
-      <CardHeader className='pb-0'>
+    <Card className='h-full border-border shadow-none'>
+      <CardHeader className='px-1 pb-0 pt-0'>
         <div className='flex items-center justify-between gap-3'>
           <CardTitle className='text-base'>Needs attention</CardTitle>
           <Badge
-            className='px-2 py-0.5'
+            className='h-5 rounded-md px-1.5 text-[11px]'
             variant={criticalCount > 0 ? 'danger' : 'secondary'}
           >
             {criticalCount > 0
@@ -253,8 +257,8 @@ export function NeedsAttentionWidget({
           </Badge>
         </div>
       </CardHeader>
-      <CardContent className='px-0 pt-4'>
-        <ul className='m-0 list-none divide-y divide-border p-0'>
+      <CardContent className='px-0'>
+        <ul className='m-0 list-none space-y-1 p-0'>
           {events.map((event) => (
             <EventAttentionRow event={event} key={event.eventId} />
           ))}
