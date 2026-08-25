@@ -72,6 +72,43 @@ const sharedIconById: Record<string, AnyIconName> = {
   documents: "Folder",
   activity: "Clock",
 };
+const settingsNavigation = [
+  {
+    group: "Workspace",
+    items: [
+      {
+        label: "Collaborators",
+        href: "/settings/collaborators",
+        icon: "Users" as const,
+      },
+    ],
+  },
+  {
+    group: "Account",
+    items: [
+      {
+        label: "Profile",
+        href: "/settings/profile",
+        icon: "Profile" as const,
+      },
+      {
+        label: "Notifications",
+        href: "/settings/notifications",
+        icon: "Notification" as const,
+      },
+    ],
+  },
+  {
+    group: "Organization",
+    items: [
+      {
+        label: "Roles & Permissions",
+        href: "/settings/roles",
+        icon: "Shield" as const,
+      },
+    ],
+  },
+] as const;
 
 const hiddenWhenCollapsed = "group-data-[collapsible=icon]:hidden";
 const iconOnlyClass =
@@ -135,6 +172,39 @@ function NavItem({
   );
 }
 
+function SettingsSidebarNavigation({
+  pathname,
+  onNavigate,
+}: {
+  readonly pathname: string;
+  readonly onNavigate: () => void;
+}) {
+  return settingsNavigation.map((section) => (
+    <SidebarGroup
+      className="mt-3 p-0 group-data-[collapsible=icon]:mt-2"
+      key={section.group}
+    >
+      <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
+        <span className={hiddenWhenCollapsed}>{section.group}</span>
+      </SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+          {section.items.map((item) => (
+            <NavItem
+              key={item.href}
+              href={item.href}
+              icon={item.icon}
+              label={item.label}
+              isActive={pathname === item.href}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  ));
+}
+
 /**
  * Event workspace sidebar: Overview/My Work pinned above the 5C lifecycle
  * groups, with shared sections below. Wires domain navigation data to the
@@ -148,6 +218,7 @@ export function EventSidebar({
 }: EventSidebarProperties) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const isSettings = active === "settings";
 
   /** Closes the off-canvas navigation after a mobile destination is chosen. */
   const handleNavigate = () => {
@@ -204,88 +275,96 @@ export function EventSidebar({
         <div className="w-full group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
           <SidebarEventSwitcher />
         </div>
-
-        <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
-          <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
-            <span className={hiddenWhenCollapsed}>Workspace</span>
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-              {EVENT_WORKSPACE_NAVIGATION.map((item) => (
-                <NavItem
-                  key={item.id}
-                  href={eventId ? item.href(eventId) : "/events"}
-                  icon={workspaceIconById[item.id] ?? item.icon}
-                  label={item.label}
-                  isActive={isItemActive(item)}
-                  onNavigate={handleNavigate}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <div className="mt-3 flex h-8 items-center justify-between px-2 group-data-[collapsible=icon]:hidden">
-          <p className="text-sm font-medium text-sidebar-foreground">
-            {viewedStage.label}
-          </p>
-          <p className="text-xs tabular-nums text-sidebar-foreground/45">
-            {viewedStage.stageNumber} of {EVENT_LIFECYCLE_NAVIGATION.length}
-          </p>
-        </div>
-
-        {viewedStage.sections.length > 0 ? (
-          <SidebarMenu className="mt-0.5 group-data-[collapsible=icon]:items-center">
-            {viewedStage.sections.map((section) => {
-              const href = eventId ? section.href(eventId) : "/events";
-              const sectionIsActive =
-                eventId !== undefined &&
-                isNavigationPathActive(pathname, href, section.exact);
-              const sectionIcon = sectionIconById[section.id];
-              return (
-                <NavItem
-                  key={section.id}
-                  href={href}
-                  icon={sectionIcon ?? viewedStage.icon}
-                  label={section.label}
-                  isActive={sectionIsActive}
-                  onNavigate={handleNavigate}
-                  badge={
-                    section.id === "open-questions" &&
-                    openQuestionCount !== undefined &&
-                    openQuestionCount > 0
-                      ? openQuestionCount
-                      : undefined
-                  }
-                />
-              );
-            })}
-          </SidebarMenu>
+        {isSettings ? (
+          <SettingsSidebarNavigation
+            pathname={pathname}
+            onNavigate={handleNavigate}
+          />
         ) : (
-          <p className="mt-2 px-2 text-sm text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
-            {viewedStage.label} views arrive in a later wave.
-          </p>
-        )}
+          <>
+            <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
+              <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
+                <span className={hiddenWhenCollapsed}>Workspace</span>
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                  {EVENT_WORKSPACE_NAVIGATION.map((item) => (
+                    <NavItem
+                      key={item.id}
+                      href={eventId ? item.href(eventId) : "/events"}
+                      icon={workspaceIconById[item.id] ?? item.icon}
+                      label={item.label}
+                      isActive={isItemActive(item)}
+                      onNavigate={handleNavigate}
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
 
-        <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
-          <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
-            <span className={hiddenWhenCollapsed}>Records</span>
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-              {EVENT_SHARED_NAVIGATION.map((item) => (
-                <NavItem
-                  key={item.id}
-                  href={eventId ? item.href(eventId) : "/events"}
-                  icon={sharedIconById[item.id] ?? item.icon}
-                  label={item.label}
-                  isActive={isItemActive(item)}
-                  onNavigate={handleNavigate}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+            <div className="mt-3 flex h-8 items-center justify-between px-2 group-data-[collapsible=icon]:hidden">
+              <p className="text-sm font-medium text-sidebar-foreground">
+                {viewedStage.label}
+              </p>
+              <p className="text-xs tabular-nums text-sidebar-foreground/45">
+                {viewedStage.stageNumber} of {EVENT_LIFECYCLE_NAVIGATION.length}
+              </p>
+            </div>
+
+            {viewedStage.sections.length > 0 ? (
+              <SidebarMenu className="mt-0.5 group-data-[collapsible=icon]:items-center">
+                {viewedStage.sections.map((section) => {
+                  const href = eventId ? section.href(eventId) : "/events";
+                  const sectionIsActive =
+                    eventId !== undefined &&
+                    isNavigationPathActive(pathname, href, section.exact);
+                  const sectionIcon = sectionIconById[section.id];
+                  return (
+                    <NavItem
+                      key={section.id}
+                      href={href}
+                      icon={sectionIcon ?? viewedStage.icon}
+                      label={section.label}
+                      isActive={sectionIsActive}
+                      onNavigate={handleNavigate}
+                      badge={
+                        section.id === "open-questions" &&
+                        openQuestionCount !== undefined &&
+                        openQuestionCount > 0
+                          ? openQuestionCount
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+              </SidebarMenu>
+            ) : (
+              <p className="mt-2 px-2 text-sm text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
+                {viewedStage.label} views arrive in a later wave.
+              </p>
+            )}
+
+            <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
+              <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
+                <span className={hiddenWhenCollapsed}>Records</span>
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                  {EVENT_SHARED_NAVIGATION.map((item) => (
+                    <NavItem
+                      key={item.id}
+                      href={eventId ? item.href(eventId) : "/events"}
+                      icon={sharedIconById[item.id] ?? item.icon}
+                      label={item.label}
+                      isActive={isItemActive(item)}
+                      onNavigate={handleNavigate}
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        )}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

@@ -41,6 +41,13 @@ interface DesignShellProperties {
   readonly children: ReactNode | ((data: EventorchData) => ReactNode)
 }
 
+const settingsPageLabels: Readonly<Record<string, string>> = {
+  '/settings/profile': 'Profile',
+  '/settings/collaborators': 'Collaborators',
+  '/settings/notifications': 'Notification preferences',
+  '/settings/roles': 'Roles & Permissions',
+}
+
 /** Converts server stage state into the compact lifecycle switcher's view model. */
 function buildStepperItems(
   stageStates: EventStageStates,
@@ -97,12 +104,14 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   ).length
   const currentStage = deriveCurrentStage(stageStates)
   const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
-  const breadcrumbItems = buildEventBreadcrumbTrail(
-    active,
-    eventId,
-    eventName,
-    pathname,
-  )
+  const settingsPageLabel = settingsPageLabels[pathname]
+  const breadcrumbItems =
+    active === 'settings'
+      ? [
+          { label: 'Settings', href: settingsPageLabel ? '/settings' : undefined },
+          ...(settingsPageLabel ? [{ label: settingsPageLabel }] : []),
+        ]
+      : buildEventBreadcrumbTrail(active, eventId, eventName, pathname)
 
   useEffect(() => {
     const canonicalSlug = designData?.event.slug
@@ -145,7 +154,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
 
             <div className={cn('min-w-0 flex-1 overflow-hidden')}>
               <BreadcrumbTrail
-                ariaLabel='Event workspace'
+                ariaLabel={active === 'settings' ? 'Settings' : 'Event workspace'}
                 className={cn(
                   'min-w-0 overflow-hidden',
                   '[&_[data-slot=breadcrumb-item]:not(:last-child)]:hidden',

@@ -1,4 +1,12 @@
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import Link from "next/link";
 
 const LINKS = [
@@ -31,34 +39,37 @@ const LINKS = [
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <div className="mb-8 border-b border-border pb-6">
-        <div className="mb-2 text-xs font-medium text-foreground-muted">
-          Workspace settings
-        </div>
-        <h1 className="mb-1 font-sans text-3xl font-normal tracking-tight text-foreground">
-        Settings
-        </h1>
-        <p className="m-0 max-w-2xl text-sm text-foreground-muted">
-          Manage your account, organization access, and notification preferences.
-        </p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <PageHeader
+        className="border-b border-border/50 pb-6"
+        title="Settings"
+        description="Manage your account, organization access, and notification preferences."
+      />
+      <nav
+        aria-label="Settings sections"
+        className="mt-8 grid gap-4 md:grid-cols-2"
+      >
         {LINKS.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="group flex items-start gap-4 rounded-lg border border-border bg-surface p-5 transition-colors hover:border-primary/50 hover:bg-surface-subtle"
+            className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary">
-              <Icon name={item.icon} size={18} />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-foreground transition-colors group-hover:text-primary">{item.label}</div>
-              <div className="mt-1 text-xs text-foreground-muted">{item.description}</div>
-            </div>
+            <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-surface-subtle">
+              <CardHeader>
+                <CardTitle className="transition-colors group-hover:text-primary">
+                  {item.label}
+                </CardTitle>
+                <CardDescription>{item.description}</CardDescription>
+                <CardAction>
+                  <span className="grid size-10 place-items-center rounded-lg bg-primary-subtle text-primary">
+                    <Icon name={item.icon} size={18} />
+                  </span>
+                </CardAction>
+              </CardHeader>
+            </Card>
           </Link>
         ))}
-      </div>
+      </nav>
     </div>
   );
 }

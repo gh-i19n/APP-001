@@ -15,7 +15,8 @@ export type EventorchSectionId =
   | "budget"
   | "documents"
   | "people"
-  | "activity";
+  | "activity"
+  | "settings";
 
 export type EventorchTone = "ok" | "warn" | "risk" | "info" | "accent";
 

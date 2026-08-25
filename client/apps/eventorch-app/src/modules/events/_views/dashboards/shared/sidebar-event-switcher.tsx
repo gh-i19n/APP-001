@@ -42,9 +42,12 @@ export function SidebarEventSwitcher() {
       onBrowseAll={() => router.push("/events")}
       onSelect={(id) => {
         const ev = (eventList?.content ?? []).find((event) => event.id === id);
-        if (ev && eventId) {
-          router.push(mapPathToEvent(pathname, eventId, ev.slug ?? ev.id));
-        }
+        if (!ev) return;
+        router.push(
+          eventId
+            ? mapPathToEvent(pathname, eventId, ev.slug ?? ev.id)
+            : `/events/${ev.slug ?? ev.id}/overview`,
+        );
       }}
       sublabel={eventName}
     />
