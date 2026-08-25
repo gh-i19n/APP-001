@@ -282,13 +282,13 @@ export function ConceptApprovalPipeline({
           "overflow-hidden rounded-xl bg-primary-subtle border border-border",
         )}
       >
-        <div className={cn("grid lg:grid-cols-3")}>
+        <div className={cn("grid lg:grid-cols-3 p-2")}>
           <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
             {/* Hero eyebrow: capitalize, matching the Concept overview hero —
                 all-caps is reserved for the page eyebrow above the h1. */}
             <p
               className={cn(
-                "m-0 text-xs font-semibold capitalize tracking-widest text-primary",
+                "m-0 text-xs text-primary",
               )}
             >
               {nextDecision.eyebrow}
@@ -330,12 +330,12 @@ export function ConceptApprovalPipeline({
             <div className={cn("flex items-baseline justify-between gap-4")}>
               <p
                 className={cn(
-                  "m-0 text-sm font-semibold text-foreground-muted",
+                  "m-0 text-sm text-foreground-muted",
                 )}
               >
                 Approval package
               </p>
-              <p className={cn("m-0 text-sm font-semibold text-foreground")}>
+              <p className={cn("m-0 text-xs font-medium text-foreground")}>
                 <NumericText>{`${completedChecks}/${allChecks.length}`}</NumericText>
               </p>
             </div>
@@ -364,14 +364,6 @@ export function ConceptApprovalPipeline({
           className={cn("space-y-5 lg:col-span-2")}
         >
           <div>
-            {/* Secondary section eyebrow: capitalize + muted. */}
-            <p
-              className={cn(
-                "m-0 text-xs font-semibold capitalize tracking-widest text-foreground-muted",
-              )}
-            >
-              Decision path
-            </p>
             <h2
               className={cn("m-0 mt-2 text-xl font-semibold text-foreground")}
               id="approval-flow-heading"
@@ -422,10 +414,10 @@ export function ConceptApprovalPipeline({
             </div>
           </div>
 
-          <div className={cn("mt-5 divide-y divide-border")}>
+          <div className={cn("mt-5 space-y-1")}>
             {allChecks.map((check) => (
               <div
-                className={cn("flex items-start gap-3 py-3")}
+                className={cn("flex items-start gap-3 p-3 bg-surface-subtle/50 rounded-lg")}
                 key={check.code}
               >
                 <Icon
@@ -437,7 +429,7 @@ export function ConceptApprovalPipeline({
                   size={15}
                 />
                 <div className={cn("min-w-0 flex-1")}>
-                  <p className={cn("m-0 text-sm font-medium text-foreground")}>
+                  <p className={cn("m-0 text-xs text-foreground")}>
                     {check.label}
                   </p>
                   {!check.complete && check.detail ? (

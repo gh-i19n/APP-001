@@ -6,6 +6,7 @@ import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
@@ -52,51 +53,63 @@ function CommercialControl({
   isLoading,
   position,
 }: CommercialControlProps) {
-  const entries = [
-    { label: 'Authorised', value: position?.authorised, emphasis: true },
-    { label: 'Available to plan', value: position?.availableToAllocate },
-    { label: 'Allocated to packages', value: position?.allocated },
-    { label: 'Committed', value: position?.committed },
+  const entries: {
+    readonly icon: AnyIconName
+    readonly label: string
+    readonly value: number | null | undefined
+  }[] = [
+    { icon: 'WalletMoney', label: 'Authorised', value: position?.authorised },
+    {
+      icon: 'MoneyTime',
+      label: 'Available to plan',
+      value: position?.availableToAllocate,
+    },
+    {
+      icon: 'Briefcase',
+      label: 'Allocated to packages',
+      value: position?.allocated,
+    },
+    { icon: 'DocumentText', label: 'Committed', value: position?.committed },
   ]
 
   return (
     <section
       aria-label='Commercial control'
-      className={cn(
-        'mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6',
-      )}
+      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4')}
     >
-      <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
-        <div>
-          <p className={cn('m-0 text-xs font-semibold text-foreground')}>
-            Commercial control
-          </p>
-        </div>
-      </div>
-      <div className={cn('mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4')}>
-        {entries.map((entry) => (
-          <div key={entry.label}>
-            <p className={cn('m-0 text-xs')}>{entry.label}</p>
-            {isLoading ? (
-              <Skeleton className={cn('mt-2 h-7 w-32')} />
-            ) : (
-              // NumericText sets only the figure's digits in the mono family
-              // with tabular figures (stable column widths), leaving the
-              // currency symbol on the sans stack — the same money treatment
-              // the portfolio summary uses on /events. The size/weight ladder
-              // (2xl for the authorised ceiling, lg for the rest) is unchanged.
-              <p
-                className={cn(
-                  'm-0 mt-2 font-semibold tracking-tight text-foreground text-xl',
-                  entry.emphasis && 'text-success font-bold',
-                )}
-              >
-                <NumericText>{formatMoney(entry.value, currency)}</NumericText>
-              </p>
-            )}
+      {entries.map((entry) => (
+        <dl
+          className={cn(
+            'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+          )}
+          key={entry.label}
+        >
+          <div className={cn('flex items-center gap-3')}>
+            <span
+              aria-hidden='true'
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+              )}
+            >
+              <Icon name={entry.icon} size={16} />
+            </span>
+            <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+              {entry.label}
+            </dt>
           </div>
-        ))}
-      </div>
+          {isLoading ? (
+            <Skeleton className={cn('mt-6 h-6 w-32')} />
+          ) : (
+            <dd
+              className={cn(
+                'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
+              )}
+            >
+              <NumericText>{formatMoney(entry.value, currency)}</NumericText>
+            </dd>
+          )}
+        </dl>
+      ))}
     </section>
   )
 }
@@ -178,7 +191,6 @@ export function MasterPlanView() {
               </>
             }
             description='Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence.'
-            eyebrow='Coordination · Master plan'
             title='Turn the approved Concept into owned delivery'
           />
 

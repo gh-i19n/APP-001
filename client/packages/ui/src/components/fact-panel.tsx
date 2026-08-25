@@ -173,13 +173,13 @@ export function FactPanel({
                   <span
                     aria-hidden='true'
                     className={cn(
-                      'grid size-7 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
                     )}
                   >
                     <Icon name={fact.icon} size={16} />
                   </span>
                 )}
-                <dt className={cn('text-sm font-medium text-foreground-muted')}>
+                <dt className={cn('text-sm text-foreground-muted')}>
                   {fact.label}
                 </dt>
               </div>

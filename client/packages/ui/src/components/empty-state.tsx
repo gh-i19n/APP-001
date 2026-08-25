@@ -84,7 +84,7 @@ export function EmptyState({
           </EmptyTitle>
         )}
         {description && (
-          <EmptyDescription className='text-xs font-normal text-foreground-muted'>
+          <EmptyDescription className='text-xs font-light text-foreground-muted/70'>
             {description}
           </EmptyDescription>
         )}

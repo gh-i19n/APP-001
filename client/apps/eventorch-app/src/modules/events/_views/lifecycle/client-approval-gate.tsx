@@ -391,7 +391,6 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : canRequest ? (
               <EmptyState
-                className='p-0 md:p-0'
                 icon={<Icon name='Send2' size={10} />}
                 title='Ready for the client decision'
                 description='Choose every required approver, review the frozen package, and confirm exactly who will receive it.'
