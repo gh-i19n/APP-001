@@ -312,22 +312,14 @@ export function DocumentViewerView() {
           <>
             <PageHeader
               actions={
-                <>
-                  <MainButton
-                    href={eventId ? `/events/${eventId}/documents` : "/events"}
-                    variant="outline"
-                  >
-                    Back to Documents
-                  </MainButton>
-                  <MainButton
-                    icon={<Icon name="DocumentDownload" size={14} />}
-                    isDisabled={!objectUrl}
-                    isLeftIconVisible
-                    onClick={handleDownload}
-                  >
-                    Download original
-                  </MainButton>
-                </>
+                <MainButton
+                  icon={<Icon name="DocumentDownload" size={14} />}
+                  isDisabled={!objectUrl}
+                  isLeftIconVisible
+                  onClick={handleDownload}
+                >
+                  Download original
+                </MainButton>
               }
               className=""
               description={
