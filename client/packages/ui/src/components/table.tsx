@@ -32,7 +32,7 @@ function TableHeader({
   return (
     <thead
       data-slot='table-header'
-      className={cn('bg-muted/40 [&_tr]:border-b-0', className)}
+      className={cn('bg-muted [&_tr]:border-b-0', className)}
       {...properties}
     />
   )

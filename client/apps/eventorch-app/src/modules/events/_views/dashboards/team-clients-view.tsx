@@ -7,6 +7,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { DesignShell } from "./shared/design-shell";
 import { TeamRosterTab } from "./team-roster-tab";
 import { ClientContactsTab } from "./client-contacts-tab";
@@ -20,23 +21,14 @@ export function EventTeamAndClientsView() {
     <DesignShell active="people">
       {() => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="mx-auto max-w-7xl border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:pb-6 lg:pt-8">
-            <div className="mb-2 text-xs font-medium text-foreground-muted">
-              People
-            </div>
-            <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
-              Team &amp; Clients
-            </h1>
-            <p className="m-0 max-w-2xl text-sm text-foreground-muted">
-              Manage who can participate in this event and which client
-              stakeholders can access shared progress.
-            </p>
+          <div className="mx-auto max-w-7xl border-b border-border/50 px-4 pb-6 pt-6 sm:px-6 lg:pt-8">
+            <PageHeader
+              title="Team & Clients"
+              description="Manage who can participate in this event and which client stakeholders can access shared progress."
+            />
           </div>
           <Tabs defaultValue="team" className="mx-auto max-w-7xl gap-0">
-            {/* Pill segmented control (the app-wide tab style). The variant owns
-                the track and active-pill treatment, so no per-trigger styling is
-                repeated here — see tabs.tsx. */}
-            <TabsList className="mt-2" variant="pill">
+            <TabsList className="mx-4 mt-12 sm:mx-6" variant="pill">
               <TabsTrigger value="team">Planning team</TabsTrigger>
               <TabsTrigger value="clients">Client contacts</TabsTrigger>
             </TabsList>

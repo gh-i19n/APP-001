@@ -1,30 +1,59 @@
-"use client";
+'use client'
 
-import { useState } from "react";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { useState } from 'react'
+import { MainButton } from '@eventorch/ui/lib/button'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@eventorch/ui/components/select";
+} from '@eventorch/ui/components/select'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@eventorch/ui/components/dropdown-menu";
-import { Input } from "@eventorch/ui/components/input";
-import { EmptyState } from "@eventorch/ui/components/empty-state";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useSession } from "@/lib/session";
+} from '@eventorch/ui/components/dropdown-menu'
+import { Input } from '@eventorch/ui/components/input'
+import { EmptyState } from '@eventorch/ui/components/empty-state'
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@eventorch/ui/components/avatar'
+import { Badge } from '@eventorch/ui/components/badge'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
+import { Skeleton } from '@eventorch/ui/components/skeleton'
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from '@eventorch/ui/components/field'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { useSession } from '@/lib/session'
 import type {
   EventRole,
   EventTeamMemberResponse,
-} from "../../types/corporate-planning";
+} from '../../types/corporate-planning'
+import type { OrganizationMember } from '../../types/orchestration'
 import {
   useAddTeamMemberMutation,
   useEventTeamMembers,
@@ -32,24 +61,24 @@ import {
   useRemoveTeamMemberMutation,
   useUpdateTeamMemberMutation,
   useEventAuthorization,
-} from "../../hooks/use-planner-event";
-import { canEventAction } from "../../lib/event-authorization";
-import { InviteTeamModal } from "@/modules/invitations/components/invite-team-modal";
+} from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
+import { InviteTeamModal } from '@/modules/invitations/components/invite-team-modal'
 import {
   INVITE_ROLE_LABELS,
   INVITE_ROLE_OPTIONS,
-} from "@/modules/invitations/lib/invite-role-labels";
+} from '@/modules/invitations/lib/invite-role-labels'
 import {
   useEventWorkspaceInvitations,
   useRevokeWorkspaceInviteMutation,
-} from "@/modules/invitations/services/workspace-invitation.service";
-import type { WorkspaceInvitationDetails } from "@/modules/invitations/services/workspace-invitation.service";
+} from '@/modules/invitations/services/workspace-invitation.service'
+import type { WorkspaceInvitationDetails } from '@/modules/invitations/services/workspace-invitation.service'
 
 interface MemberFormValues {
-  name: string;
-  email: string;
-  role: string;
-  eventRole: EventRole;
+  name: string
+  email: string
+  role: string
+  eventRole: EventRole
 }
 
 function MemberDialog({
@@ -60,118 +89,120 @@ function MemberDialog({
   saving,
   onSave,
 }: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly initial: MemberFormValues;
-  readonly hasAccount: boolean;
-  readonly saving: boolean;
-  readonly onSave: (values: MemberFormValues) => void;
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly initial: MemberFormValues
+  readonly hasAccount: boolean
+  readonly saving: boolean
+  readonly onSave: (values: MemberFormValues) => void
 }) {
-  const [values, setValues] = useState<MemberFormValues>(initial);
+  const [values, setValues] = useState<MemberFormValues>(initial)
 
   function set(patch: Partial<MemberFormValues>) {
-    setValues((prev) => ({ ...prev, ...patch }));
+    setValues((prev) => ({ ...prev, ...patch }))
   }
 
-  const canSave = values.name.trim().length > 0;
+  const canSave = values.name.trim().length > 0
 
   return (
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={hasAccount ? "Edit invited planner" : "Edit member"}
-      className="max-w-xl!"
+      title={hasAccount ? 'Edit invited planner' : 'Edit member'}
+      className='max-w-xl!'
       footer={
-        <div className="flex justify-end gap-2">
+        <div className='flex justify-end gap-2'>
           <MainButton
-            type="button"
-            variant="outline"
+            type='button'
+            variant='outline'
             onClick={() => onOpenChange(false)}
             isDisabled={saving}
           >
             Cancel
           </MainButton>
           <MainButton
-            type="button"
+            type='button'
             onClick={() => onSave(values)}
             isDisabled={!canSave || saving}
           >
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? 'Saving…' : 'Save changes'}
           </MainButton>
         </div>
       }
     >
-      <div className="grid gap-3.5 py-1">
+      <div className='grid gap-3.5 py-1'>
         {hasAccount ? (
-          <div className="grid gap-1.5 rounded-md border border-border bg-surface-subtle px-3 py-2.5">
-            <div className="text-sm font-medium text-foreground">{values.name}</div>
-            <div className="text-xs text-foreground-muted">
-              {values.email || "No email on file"}
+          <Card className='gap-1.5 bg-surface-subtle px-3 py-2.5'>
+            <div className='text-sm font-medium text-foreground'>
+              {values.name}
             </div>
-            <div className="text-xs text-foreground-muted">
+            <div className='text-xs text-foreground-muted'>
+              {values.email || 'No email on file'}
+            </div>
+            <div className='text-xs text-foreground-muted'>
               Name and email come from their Eventorch account and can&rsquo;t
               be edited here.
             </div>
-          </div>
+          </Card>
         ) : (
           <>
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-foreground-muted">
-                Name *
-              </label>
+            <Field>
+              <FieldLabel htmlFor='member-name'>Name *</FieldLabel>
               <Input
+                id='member-name'
                 value={values.name}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder="Full name"
-                className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
+                placeholder='Full name'
+                className='bg-surface border-border text-foreground placeholder:text-foreground-muted'
               />
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-foreground-muted">
-                Email
-              </label>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor='member-email'>Email</FieldLabel>
               <Input
-                type="email"
+                id='member-email'
+                type='email'
                 value={values.email}
                 onChange={(e) => set({ email: e.target.value })}
-                placeholder="email@example.com"
-                className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
+                placeholder='email@example.com'
+                className='bg-surface border-border text-foreground placeholder:text-foreground-muted'
               />
-            </div>
+            </Field>
           </>
         )}
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-foreground-muted">
-            Role name or title
-          </label>
+        <Field>
+          <FieldLabel htmlFor='member-role'>Role name or title</FieldLabel>
           <Input
+            id='member-role'
             value={values.role}
             onChange={(e) => set({ role: e.target.value })}
-            placeholder="e.g. Technical Producer"
-            className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
+            placeholder='e.g. Technical Producer'
+            className='bg-surface border-border text-foreground placeholder:text-foreground-muted'
           />
-          <p className="text-xs leading-relaxed text-foreground-muted">
+          <FieldDescription>
             This is the team&rsquo;s language. The access role below controls
             what this person is allowed to do.
-          </p>
-        </div>
-        <div className="grid gap-1.5">
-          <label className="text-xs font-medium text-foreground-muted">
-            Access role
-          </label>
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='member-access-role'>Access role</FieldLabel>
           <Select
             value={values.eventRole}
             onValueChange={(v) => set({ eventRole: v as EventRole })}
           >
-            <SelectTrigger className="w-full bg-surface border-border text-foreground">
+            <SelectTrigger
+              id='member-access-role'
+              className='w-full bg-surface border-border text-foreground'
+            >
               <SelectValue>{INVITE_ROLE_LABELS[values.eventRole]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {INVITE_ROLE_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  <div className="flex flex-col items-start gap-0.5">
-                    <span className="text-sm text-foreground">{option.label}</span>
-                    <span className="text-xs text-foreground-muted">
+                  <div className='flex flex-col items-start gap-0.5'>
+                    <span className='text-sm text-foreground'>
+                      {option.label}
+                    </span>
+                    <span className='text-xs text-foreground-muted'>
                       {option.description}
                     </span>
                   </div>
@@ -179,10 +210,10 @@ function MemberDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
     </AppDialog>
-  );
+  )
 }
 
 function MemberRow({
@@ -190,92 +221,108 @@ function MemberRow({
   eventId,
   canManageTeam,
 }: {
-  readonly member: EventTeamMemberResponse;
-  readonly eventId: string;
-  readonly canManageTeam: boolean;
+  readonly member: EventTeamMemberResponse
+  readonly eventId: string
+  readonly canManageTeam: boolean
 }) {
-  const [editing, setEditing] = useState(false);
-  const update = useUpdateTeamMemberMutation(eventId);
-  const remove = useRemoveTeamMemberMutation(eventId);
+  const [editing, setEditing] = useState(false)
+  const update = useUpdateTeamMemberMutation(eventId)
+  const remove = useRemoveTeamMemberMutation(eventId)
 
   return (
     <>
-      <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:px-4 sm:py-2.5">
-        <span className="grid place-items-center w-8 h-8 rounded-full bg-primary-subtle border border-border text-primary text-xs font-semibold shrink-0">
-          {member.initials}
-        </span>
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-foreground truncate">
-            {member.name}
-          </div>
-          {(member.role ?? member.email) ? (
-            <div className="text-xs text-foreground-muted truncate">
-              {[member.role, member.email].filter(Boolean).join(" · ")}
+      <TableRow className='group'>
+        <TableCell>
+          <div className='flex min-w-0 items-center gap-3'>
+            <Avatar className='border border-border'>
+              <AvatarImage src='https://github.com/shadcn.png' />
+              <AvatarFallback className='bg-primary-subtle text-xs font-semibold text-primary'>
+                {member.initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className='min-w-0'>
+              <div className='truncate font-medium'>{member.name}</div>
+              <div className='truncate text-xs text-foreground-muted'>
+                {member.email || 'No email on file'}
+              </div>
             </div>
+          </div>
+        </TableCell>
+        <TableCell className='text-foreground-muted'>
+          {member.role || 'Not specified'}
+        </TableCell>
+        <TableCell>
+          <Badge variant='secondary'>
+            {INVITE_ROLE_LABELS[member.eventRole]}
+          </Badge>
+        </TableCell>
+        <TableCell className='w-12 text-right'>
+          {canManageTeam ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MainButton
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  ariaLabel={`Actions for ${member.name}`}
+                  isIconOnly
+                  icon={<Icon name='More' size={15} />}
+                  className='size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuItem onClick={() => setEditing(true)}>
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className='text-danger focus:text-danger'
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(member.id)}
+                >
+                  {remove.isPending ? 'Removing…' : 'Remove'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
-        </div>
-        <span className="text-xs text-foreground-muted bg-surface-subtle border border-border rounded px-1.5 py-0.5 shrink-0">
-          {INVITE_ROLE_LABELS[member.eventRole]}
-        </span>
-        {canManageTeam ? <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Member actions"
-              className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-            >
-              <Icon name="More" size={15} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setEditing(true)}>
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-danger focus:text-danger"
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(member.id)}
-            >
-              {remove.isPending ? "Removing…" : "Remove"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu> : null}
-      </div>
+        </TableCell>
+      </TableRow>
 
-      {canManageTeam ? <MemberDialog
-        open={editing}
-        onOpenChange={(open) => {
-          if (!open) setEditing(false);
-        }}
-        initial={{
-          name: member.name,
-          email: member.email ?? "",
-          role: member.role ?? "",
-          eventRole: member.eventRole,
-        }}
-        hasAccount={member.userId != null}
-        saving={update.isPending}
-        onSave={(values) => {
-          const hasAccount = member.userId != null;
-          update.mutate(
-            {
-              memberId: member.id,
-              name: hasAccount ? undefined : values.name,
-              email: hasAccount ? undefined : values.email || null,
-              role: values.role.trim() || null,
-              eventRole: values.eventRole,
-            },
-            { onSuccess: () => setEditing(false) },
-          );
-        }}
-      /> : null}
+      {canManageTeam ? (
+        <MemberDialog
+          open={editing}
+          onOpenChange={(open) => {
+            if (!open) setEditing(false)
+          }}
+          initial={{
+            name: member.name,
+            email: member.email ?? '',
+            role: member.role ?? '',
+            eventRole: member.eventRole,
+          }}
+          hasAccount={member.userId != null}
+          saving={update.isPending}
+          onSave={(values) => {
+            const hasAccount = member.userId != null
+            update.mutate(
+              {
+                memberId: member.id,
+                name: hasAccount ? undefined : values.name,
+                email: hasAccount ? undefined : values.email || null,
+                role: values.role.trim() || null,
+                eventRole: values.eventRole,
+              },
+              { onSuccess: () => setEditing(false) },
+            )
+          }}
+        />
+      ) : null}
     </>
-  );
+  )
 }
 
 function isPendingExpired(inv: WorkspaceInvitationDetails): boolean {
-  return new Date(inv.expiresAt) < new Date();
+  return new Date(inv.expiresAt) < new Date()
 }
 
 function PendingInvitationRow({
@@ -283,207 +330,386 @@ function PendingInvitationRow({
   eventId,
   canManageTeam,
 }: {
-  readonly invitation: WorkspaceInvitationDetails;
-  readonly eventId: string;
-  readonly canManageTeam: boolean;
+  readonly invitation: WorkspaceInvitationDetails
+  readonly eventId: string
+  readonly canManageTeam: boolean
 }) {
-  const revoke = useRevokeWorkspaceInviteMutation(eventId);
-  const expired = isPendingExpired(invitation);
+  const revoke = useRevokeWorkspaceInviteMutation(eventId)
+  const expired = isPendingExpired(invitation)
   const initials = (invitation.displayName ?? invitation.email)
     .slice(0, 2)
-    .toUpperCase();
+    .toUpperCase()
 
   return (
-    <div className="group flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-surface sm:flex-nowrap sm:px-4 sm:py-2.5">
-      <span className="grid place-items-center w-8 h-8 rounded-full bg-surface-subtle border border-border text-foreground-muted text-xs font-semibold shrink-0">
-        {initials}
-      </span>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-foreground truncate">
-          {invitation.displayName ?? invitation.email}
+    <TableRow className='group'>
+      <TableCell>
+        <div className='flex min-w-0 items-center gap-3'>
+          <Avatar className='border border-border'>
+            <AvatarImage src='https://github.com/shadcn.png' />
+            <AvatarFallback className='text-xs font-semibold text-foreground-muted'>
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <div className='min-w-0'>
+            <div className='truncate font-medium'>
+              {invitation.displayName ?? invitation.email}
+            </div>
+            {invitation.displayName ? (
+              <div className='truncate text-xs text-foreground-muted'>
+                {invitation.email}
+              </div>
+            ) : null}
+          </div>
         </div>
-        {invitation.displayName ? (
-          <div className="text-xs text-foreground-muted truncate">{invitation.email}</div>
+      </TableCell>
+      <TableCell>
+        <Badge variant='secondary'>
+          {INVITE_ROLE_LABELS[invitation.eventRole]}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        <Badge variant={expired ? 'outline' : 'warning'}>
+          {expired ? 'Expired' : 'Pending'}
+        </Badge>
+      </TableCell>
+      <TableCell className='w-12 text-right'>
+        {canManageTeam ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MainButton
+                type='button'
+                variant='ghost'
+                size='icon'
+                ariaLabel={`Actions for ${invitation.displayName ?? invitation.email}`}
+                isIconOnly
+                icon={<Icon name='More' size={15} />}
+                className='size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem
+                className='text-danger focus:text-danger'
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate(invitation.id)}
+              >
+                {revoke.isPending ? 'Revoking…' : 'Revoke invite'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
-      </div>
-      <span className="text-xs text-foreground-muted bg-surface-subtle border border-border rounded px-1.5 py-0.5 shrink-0">
-        {INVITE_ROLE_LABELS[invitation.eventRole]}
-      </span>
-      {expired ? (
-        <span className="text-xs text-foreground-muted bg-surface-subtle border border-border rounded px-1.5 py-0.5 shrink-0">
-          Expired
-        </span>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function OrganizationDirectoryDialog({
+  open,
+  onOpenChange,
+  members,
+  adding,
+  onAdd,
+}: {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly members: readonly OrganizationMember[]
+  readonly adding: boolean
+  readonly onAdd: (member: OrganizationMember) => void
+}) {
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const filteredMembers = members.filter((member) =>
+    `${member.firstName} ${member.lastName} ${member.email} ${member.role}`
+      .toLowerCase()
+      .includes(query),
+  )
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setSearch('')
+        onOpenChange(nextOpen)
+      }}
+      title='Add from organization'
+      description='Choose existing organization members to add to this event planning team.'
+      className='max-w-3xl!'
+    >
+      <Field>
+        <FieldLabel htmlFor='organization-member-search' className='sr-only'>
+          Search organization members
+        </FieldLabel>
+        <div className='relative'>
+          <Icon
+            name='Search'
+            size={15}
+            className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted'
+          />
+          <Input
+            id='organization-member-search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder='Search by name, email, or role'
+            className='pl-9'
+          />
+        </div>
+      </Field>
+
+      {filteredMembers.length > 0 ? (
+        <Table containerClassName='mt-5 rounded-md'>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Member</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>
+                <span className='sr-only'>Action</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredMembers.map((member) => {
+              const name = `${member.firstName} ${member.lastName}`
+              const initials =
+                `${member.firstName[0] ?? ''}${member.lastName[0] ?? ''}`.toUpperCase()
+
+              return (
+                <TableRow key={member.id}>
+                  <TableCell>
+                    <div className='flex min-w-0 items-center gap-3'>
+                      <Avatar className='border border-border'>
+                        <AvatarImage src='https://github.com/shadcn.png' />
+                        <AvatarFallback className='text-xs font-semibold'>
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className='min-w-0'>
+                        <div className='truncate font-medium'>{name}</div>
+                        <div className='truncate text-xs text-foreground-muted'>
+                          {member.email}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className='text-foreground-muted'>
+                    {member.role || 'Not specified'}
+                  </TableCell>
+                  <TableCell className='text-right'>
+                    <MainButton
+                      size='sm'
+                      type='button'
+                      variant='outline'
+                      onClick={() => onAdd(member)}
+                      isDisabled={adding}
+                    >
+                      <Icon name='Add' size={13} className='mr-1.5' />
+                      Add
+                    </MainButton>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
       ) : (
-        <span className="text-xs text-warning bg-warning-subtle border border-warning rounded px-1.5 py-0.5 shrink-0">
-          Pending
-        </span>
+        <EmptyState
+          className='mt-5 bg-surface'
+          icon={<Icon name='People' size={20} />}
+          title={query ? 'No matching members' : 'No members available'}
+          description={
+            query
+              ? 'Try a different name, email, or role.'
+              : 'Everyone in the organization is already assigned to this event.'
+          }
+        />
       )}
-      {canManageTeam ? <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Invitation actions"
-            className="grid h-9 w-9 place-items-center rounded text-foreground-muted transition-colors hover:bg-surface hover:text-foreground sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-          >
-            <Icon name="More" size={15} />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            className="text-danger focus:text-danger"
-            disabled={revoke.isPending}
-            onClick={() => revoke.mutate(invitation.id)}
-          >
-            {revoke.isPending ? "Revoking…" : "Revoke invite"}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu> : null}
-    </div>
-  );
+    </AppDialog>
+  )
 }
 
 export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
-  const { data: session } = useSession();
-  const { data: members = [], isLoading } = useEventTeamMembers(eventId);
+  const { data: session } = useSession()
+  const { data: members = [], isLoading } = useEventTeamMembers(eventId)
   const { data: pendingInvitations = [] } =
-    useEventWorkspaceInvitations(eventId);
-  const { data: orgMembers = [] } = useOrganizationMembers();
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const authorization = useEventAuthorization(eventId);
+    useEventWorkspaceInvitations(eventId)
+  const { data: orgMembers = [] } = useOrganizationMembers()
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [directoryOpen, setDirectoryOpen] = useState(false)
+  const authorization = useEventAuthorization(eventId)
   const canManageTeam = canEventAction(
     authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
       : null,
-    "MANAGE_TEAM",
-  );
-  const add = useAddTeamMemberMutation(eventId);
-  const currentUserId = session?.user?.employee?.id as string | undefined;
+    'MANAGE_TEAM',
+  )
+  const add = useAddTeamMemberMutation(eventId)
+  const currentUserId = session?.user?.employee?.id as string | undefined
   const orgMembersWithoutSelf = orgMembers.filter(
     (member) => member.id !== currentUserId,
-  );
+  )
   const linkedUserIds = new Set(
     members.map((m) => m.userId).filter((id): id is string => Boolean(id)),
-  );
+  )
   const availableOrgMembers = orgMembersWithoutSelf.filter(
     (org) => !linkedUserIds.has(org.id),
-  );
+  )
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-        <p className="flex-1 text-sm leading-relaxed text-foreground-muted">
-          Team members assigned to this event.
-        </p>
-        {canManageTeam ? <div className="flex">
-          <MainButton
-            type="button"
-            variant="primaryOutline"
-            data-tour="invite-team"
-            onClick={() => setInviteOpen(true)}
-          >
-            <Icon name="Send2" size={14} className="mr-1.5" />
-            Invite
-          </MainButton>
-        </div> : null}
-      </div>
-
+    <div className='mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6'>
       {isLoading ? (
-        <div className="text-foreground-muted text-sm py-8 text-center">Loading team…</div>
+        <Card aria-label='Loading planning team'>
+          <CardHeader>
+            <Skeleton className='h-4 w-32' />
+            <Skeleton className='h-3 w-64 max-w-full' />
+          </CardHeader>
+          <CardContent className='space-y-3 px-0'>
+            {[0, 1, 2].map((row) => (
+              <div
+                className='flex items-center gap-3 border-t border-border px-4 pt-3'
+                key={row}
+              >
+                <Skeleton className='size-8 rounded-full' />
+                <div className='flex-1 space-y-2'>
+                  <Skeleton className='h-3 w-40' />
+                  <Skeleton className='h-3 w-56 max-w-full' />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : (
-        <>
-          {availableOrgMembers.length > 0 ? (
-            <div className="mb-6">
-              <div className="mb-2">
-                <div className="text-xs font-semibold text-foreground">
-                  Organization directory
-                </div>
-                <div className="text-xs text-foreground-muted">
-                  Members added during setup. Add them to this event to assign
-                  package and service responsibilities.
-                </div>
-              </div>
-              <div className="bg-surface border border-dashed border-primary/40 rounded-lg overflow-hidden divide-y divide-rule">
-                {availableOrgMembers.map((org) => (
-                  <div
-                    key={org.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium text-foreground">
-                        {org.firstName} {org.lastName}
-                      </div>
-                      <div className="text-xs text-foreground-muted">{org.email}</div>
-                    </div>
-                    {canManageTeam ? <MainButton
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        add.mutate({
-                          userId: org.id,
-                          name: `${org.firstName} ${org.lastName}`,
-                          email: org.email,
-                          role: null,
-                          orgType: "INTERNAL",
-                          layer: "PLANNING",
-                          eventRole: "COLLABORATOR",
-                        })
-                      }
-                      isDisabled={add.isPending}
+        <div className='space-y-6 mt-4'>
+          <Card className='bg-transparent border-none p-0'>
+            <CardHeader>
+              <CardTitle>Planning team</CardTitle>
+              <CardDescription>
+                {members.length > 0
+                  ? `${members.length} ${members.length === 1 ? 'member' : 'members'} assigned to this event.`
+                  : 'Add members to assign package and service responsibilities.'}
+              </CardDescription>
+              {canManageTeam ? (
+                <CardAction className='col-start-1 row-start-3 mt-3 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end'>
+                  <div className='flex flex-wrap justify-end gap-2'>
+                    {availableOrgMembers.length > 0 ? (
+                      <MainButton
+                        type='button'
+                        variant='outline'
+                        onClick={() => setDirectoryOpen(true)}
+                      >
+                        <Icon name='People' size={14} className='mr-1.5' />
+                        Add from organization
+                      </MainButton>
+                    ) : null}
+                    <MainButton
+                      type='button'
+                      variant='primary'
+                      data-tour='invite-team'
+                      onClick={() => setInviteOpen(true)}
                     >
-                      Add to event
-                    </MainButton> : null}
+                      <Icon name='Send2' size={14} className='mr-1.5' />
+                      Invite member
+                    </MainButton>
                   </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {members.length === 0 && availableOrgMembers.length === 0 ? (
-            <EmptyState
-              className="bg-surface border border-border"
-              icon={<Icon name="People" size={20} />}
-              title="No team members added yet"
-              description="Add members to assign package and service responsibilities."
-            />
-          ) : null}
-
-          {members.length > 0 ? (
-            <div className="bg-surface border border-border rounded-lg overflow-hidden divide-y divide-rule">
-              {members.map((m: EventTeamMemberResponse) => (
-                <MemberRow key={m.id} member={m} eventId={eventId} canManageTeam={canManageTeam} />
-              ))}
-            </div>
-          ) : null}
-        </>
+                </CardAction>
+              ) : null}
+            </CardHeader>
+            {members.length > 0 ? (
+              <CardContent className='px-0'>
+                <Table containerClassName='rounded-md'>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Member</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Access</TableHead>
+                      <TableHead>
+                        <span className='sr-only'>Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {members.map((m: EventTeamMemberResponse) => (
+                      <MemberRow
+                        key={m.id}
+                        member={m}
+                        eventId={eventId}
+                        canManageTeam={canManageTeam}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            ) : (
+              <CardContent className='px-0'>
+                <EmptyState
+                  className='bg-surface'
+                  icon={<Icon name='People' size={20} />}
+                  title='No team members added yet'
+                  description='Add someone from your organization or invite a new collaborator.'
+                />
+              </CardContent>
+            )}
+          </Card>
+        </div>
       )}
 
       {pendingInvitations.length > 0 ? (
-        <div className="mt-6">
-          <div className="mb-2">
-            <div className="text-xs font-semibold text-foreground flex items-center gap-2">
-              <Icon name="People" size={13} className="text-foreground-muted" />
+        <Card className='mt-6'>
+          <CardHeader>
+            <CardTitle className='flex items-center gap-2'>
+              <Icon name='People' size={15} className='text-foreground-muted' />
               Pending invitations
-              <span className="font-normal text-foreground-muted">
-                ({pendingInvitations.length})
-              </span>
-            </div>
-            <div className="text-xs text-foreground-muted">
-              Awaiting acceptance — invited members will appear in the team
-              roster once they join.
-            </div>
-          </div>
-          <div className="bg-surface border border-border rounded-lg overflow-hidden divide-y divide-rule">
-            {pendingInvitations.map((inv) => (
-              <PendingInvitationRow
-                key={inv.id}
-                invitation={inv}
-                eventId={eventId}
-                canManageTeam={canManageTeam}
-              />
-            ))}
-          </div>
-        </div>
+            </CardTitle>
+            <CardDescription>
+              Awaiting acceptance. Invited members appear in the roster after
+              they join.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='px-0'>
+            <Table containerClassName='rounded-md'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invitee</TableHead>
+                  <TableHead>Access</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>
+                    <span className='sr-only'>Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pendingInvitations.map((inv) => (
+                  <PendingInvitationRow
+                    key={inv.id}
+                    invitation={inv}
+                    eventId={eventId}
+                    canManageTeam={canManageTeam}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {canManageTeam ? (
+        <OrganizationDirectoryDialog
+          open={directoryOpen}
+          onOpenChange={setDirectoryOpen}
+          members={availableOrgMembers}
+          adding={add.isPending}
+          onAdd={(member) =>
+            add.mutate({
+              userId: member.id,
+              name: `${member.firstName} ${member.lastName}`,
+              email: member.email,
+              role: member.role || null,
+              orgType: 'INTERNAL',
+              layer: 'PLANNING',
+              eventRole: 'COLLABORATOR',
+            })
+          }
+        />
       ) : null}
 
       {canManageTeam ? (
@@ -494,5 +720,5 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
         />
       ) : null}
     </div>
-  );
+  )
 }
