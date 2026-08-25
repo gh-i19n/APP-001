@@ -12,7 +12,7 @@ function Table({
     <div
       data-slot='table-container'
       className={cn(
-        'relative min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-surface shadow-sm shadow-black/5',
+        'relative min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-surface shadow-none shadow-black/5',
         containerClassName,
       )}
     >
