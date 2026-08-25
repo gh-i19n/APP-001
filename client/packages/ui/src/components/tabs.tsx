@@ -8,13 +8,10 @@ import * as React from "react";
 /**
  * The app's Tabs come in two visual styles, selected with one `variant` prop:
  *
- * - `underline` (default): the flat, full-width ledger tabs with an accent
- *   underbar on the active trigger. This is the historical behavior, so every
- *   existing call site keeps working untouched.
- * - `pill`: a compact bordered segmented control with a surface-filled active
- *   segment. Use it for a small
- *   set of peer views (e.g. Brief Understanding vs Source history) where a
- *   segmented toggle reads better than document-style tabs.
+ * - `pill` (default): the app-wide compact segmented control with a muted
+ *   track and a bordered, shadowed active segment.
+ * - `underline`: the legacy document-style tab treatment, retained for
+ *   compatibility with consumers that explicitly request it.
  *
  * `TabsList` owns the variant and shares it down to its `TabsTrigger`s through
  * context, so a caller sets the style once on the list and every trigger
@@ -29,7 +26,7 @@ const tabsListVariants = cva("inline-flex items-center", {
   variants: {
     variant: {
       underline: "h-9 w-fit justify-center border-b border-border",
-      pill: "h-9 w-fit justify-center rounded-md border border-border bg-surface-subtle p-0.5",
+      pill: "h-9 w-fit justify-center rounded-md border-0 bg-surface-subtle p-0.5",
     },
   },
   defaultVariants: {
@@ -39,17 +36,17 @@ const tabsListVariants = cva("inline-flex items-center", {
 
 /** A single tab. The active/inactive treatment differs per variant. */
 const tabsTriggerVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap text-sm font-medium transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         underline:
           "text-foreground-muted h-full flex-1 border-b-2 border-transparent px-4 py-1 data-[state=inactive]:border-border data-[state=active]:border-primary data-[state=active]:text-primary",
-        pill: "h-full rounded-sm border border-transparent px-3 py-1 text-foreground-muted data-[state=active]:border-border data-[state=active]:bg-surface data-[state=active]:text-foreground",
+        pill: "h-full rounded-sm border border-transparent px-3 py-1 text-foreground-muted data-[state=active]:border-border data-[state=active]:bg-surface data-[state=active]:text-foreground data-[state=active]:shadow-sm",
       },
     },
-    defaultVariants: {
-      variant: "underline",
+  defaultVariants: {
+    variant: "pill",
     },
   },
 );
@@ -74,12 +71,12 @@ function Tabs({
  */
 function TabsList({
   className,
-  variant = "underline",
+  variant = "pill",
   ...properties
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
   return (
-    <TabsVariantContext.Provider value={variant ?? "underline"}>
+    <TabsVariantContext.Provider value={variant ?? "pill"}>
       <TabsPrimitive.List
         data-slot="tabs-list"
         data-variant={variant}

@@ -73,12 +73,12 @@ export function ApprovalPipelineStep({
             className={cn("flex flex-wrap items-start justify-between gap-3")}
           >
             <div>
-              <h2 className={cn("m-0 text-lg font-semibold text-foreground")}>
+              <h2 className={cn("m-0 text-base font-medium text-foreground")}>
                 {title}
               </h2>
               <p
                 className={cn(
-                  "m-0 mt-1 text-sm leading-relaxed text-foreground-muted",
+                  "m-0 mt-1 text-sm text-foreground-muted",
                 )}
               >
                 {subtitle}

@@ -204,26 +204,11 @@ export function BriefView() {
               />
 
               <Tabs className={cn('mt-20 gap-0')} defaultValue='understanding'>
-                <TabsList
-                  className={cn(
-                    'h-9 rounded-xl border-0 bg-surface-subtle p-1',
-                  )}
-                  variant='pill'
-                >
-                  <TabsTrigger
-                    className={cn(
-                      'rounded-lg px-3 py-1 data-[state=active]:border-border data-[state=active]:shadow-sm',
-                    )}
-                    value='understanding'
-                  >
+                <TabsList>
+                  <TabsTrigger value='understanding'>
                     Brief Understanding
                   </TabsTrigger>
-                  <TabsTrigger
-                    className={cn(
-                      'rounded-lg px-3 py-1 data-[state=active]:border-border data-[state=active]:shadow-sm',
-                    )}
-                    value='sources'
-                  >
+                  <TabsTrigger value='sources'>
                     Source history&nbsp; {briefVersions.length}
                   </TabsTrigger>
                 </TabsList>
