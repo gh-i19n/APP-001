@@ -1,12 +1,38 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import Link from "next/link";
+import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
+import { Badge } from "@eventorch/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { Input } from "@eventorch/ui/components/input";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eventorch/ui/components/table";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { DesignShell } from "../dashboards/shared/design-shell";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useParams } from "next/navigation";
 import { useEventDocuments } from "../../hooks/use-documents";
 import type { EventDocumentDto } from "../../types/documents";
+import { DesignShell } from "../dashboards/shared/design-shell";
+
+const DOCUMENT_TYPE_LABEL: Record<string, string> = {
+  BRIEF_SOURCE: "Brief source",
+};
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -14,9 +40,11 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const DOCUMENT_TYPE_LABEL: Record<string, string> = {
-  BRIEF_SOURCE: "Brief source",
-};
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+    new Date(value),
+  );
+}
 
 function DocumentRow({
   document,
@@ -26,38 +54,43 @@ function DocumentRow({
   readonly eventId: string;
 }) {
   return (
-    <Link
-      className="group flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-primary/40 hover:bg-surface-subtle"
-      href={`/events/${eventId}/documents/${document.id}`}
-    >
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-subtle text-primary">
-        <Icon name="DocumentText" size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-foreground">
-          {document.filename}
-        </span>
-        <span className="mt-0.5 flex items-center gap-2 text-xs text-foreground-muted">
-          <span>
-            {DOCUMENT_TYPE_LABEL[document.documentType] ??
-              document.documentType}
+    <TableRow className="group hover:bg-surface-subtle">
+      <TableCell className="min-w-[20rem] py-4">
+        <Link
+          className="flex min-w-0 items-center gap-3"
+          href={`/events/${eventId}/documents/${document.id}`}
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-surface-subtle text-foreground-muted">
+            <Icon name="DocumentText" size={18} />
           </span>
-          <span>·</span>
-          <span>{formatSize(document.sizeBytes)}</span>
-          <span>·</span>
-          <span>
-            {new Intl.DateTimeFormat(undefined, {
-              dateStyle: "medium",
-            }).format(new Date(document.uploadedAt))}
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium text-foreground">
+              {document.filename}
+            </span>
+            <span className="mt-1 block truncate text-xs text-foreground-muted/70">
+              Uploaded {formatDate(document.uploadedAt)}
+            </span>
           </span>
-        </span>
-      </span>
-      <Icon
-        className="shrink-0 text-foreground-muted transition-colors group-hover:text-primary"
-        name="ArrowRight2"
-        size={16}
-      />
-    </Link>
+        </Link>
+      </TableCell>
+      <TableCell>
+        <Badge className="w-fit" variant="secondary">
+          {DOCUMENT_TYPE_LABEL[document.documentType] ?? document.documentType}
+        </Badge>
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-xs text-foreground-muted">
+        {formatSize(document.sizeBytes)}
+      </TableCell>
+      <TableCell className="w-12 text-right">
+        <Link
+          aria-label={`Open ${document.filename}`}
+          className="inline-flex rounded-md p-1 text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+          href={`/events/${eventId}/documents/${document.id}`}
+        >
+          <Icon aria-hidden="true" name="ArrowRight2" size={16} />
+        </Link>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -65,58 +98,153 @@ export function DocumentsView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
-  const { data: documents, isLoading } = useEventDocuments(eventId);
+  const {
+    data: documents,
+    error,
+    isError,
+    isLoading,
+  } = useEventDocuments(eventId);
+  const [search, setSearch] = useState("");
+
+  const filteredDocuments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return documents ?? [];
+    return (documents ?? []).filter((document) =>
+      `${document.filename} ${document.documentType}`
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [documents, search]);
 
   return (
     <DesignShell active="documents">
-      <section className="mx-auto w-full max-w-3xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
-        <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-          Documents
-        </p>
-        <h1 className="mt-2 font-sans text-3xl font-semibold text-foreground">
-          All documents for this event
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-          Every file uploaded to this event lives here.
-        </p>
+      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-10 lg:pb-16">
+        {/* <BreadcrumbTrail
+          className="mb-6"
+          items={[
+            {
+              href: eventId ? `/events/${eventId}` : "/events",
+              label: "Event overview",
+            },
+            { label: "Documents" },
+          ]}
+        /> */}
 
-        <div className="mt-8 space-y-2">
-          {isLoading ? (
-            <>
-              <Skeleton className="h-16 rounded-lg" />
-              <Skeleton className="h-16 rounded-lg" />
-            </>
-          ) : documents && documents.length > 0 ? (
-            documents.map((document) => (
-              <DocumentRow
-                document={document}
-                eventId={eventId!}
-                key={document.id}
+        <PageHeader
+          actions={
+            eventId ? (
+              <MainButton
+                href={`/events/${eventId}/concept/brief`}
+                icon={<Icon name="DocumentText" size={14} />}
+                isLeftIconVisible
+                variant="outline"
+              >
+                Open Brief
+              </MainButton>
+            ) : null
+          }
+          description="Keep source files close to the planning record. Open a document to review its original file or extracted text."
+          title="Documents"
+        />
+
+        {isError ? (
+          <InlineNotice
+            className="mt-8"
+            icon={<Icon name="Warning2" size={16} />}
+            title="Documents could not be loaded"
+            tone="risk"
+          >
+            {error instanceof Error
+              ? error.message
+              : "Refresh the page and try again."}
+          </InlineNotice>
+        ) : (
+          <Card className="mt-8 overflow-hidden">
+            <CardHeader className=" px-5 py-4 flex items-center justify-between">
+              <div>
+                <CardTitle className="text-base">Event documents</CardTitle>
+                <p className="m-0 mt-1 text-xs text-foreground-muted">
+                  {documents?.length ?? 0}{" "}
+                  {documents?.length === 1 ? "file" : "files"} attached to this
+                  event
+                </p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Icon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted"
+                  name="SearchNormal"
+                  size={15}
+                />
+                <Input
+                  aria-label="Search documents"
+                  className="h-9 pl-9"
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search documents"
+                  value={search}
+                />
+              </div>
+            </CardHeader>
+
+            {isLoading ? (
+              <CardContent className="space-y-3 p-5">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+              </CardContent>
+            ) : filteredDocuments.length > 0 ? (
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Size</TableHead>
+                      <TableHead className="w-12 text-right">
+                        <span className="sr-only">Open</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredDocuments.map((document) => (
+                      <DocumentRow
+                        document={document}
+                        eventId={eventId!}
+                        key={document.id}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            ) : (
+              <EmptyState
+                actions={
+                  !search && eventId ? (
+                    <MainButton
+                      href={`/events/${eventId}/concept/brief`}
+                      variant="outline"
+                    >
+                      Go to Brief
+                    </MainButton>
+                  ) : null
+                }
+                className="min-h-72 rounded-none border-0"
+                description={
+                  search
+                    ? "Try a different filename or document type."
+                    : "Upload a brief from the Brief page to add the first source document to this event."
+                }
+                icon={
+                  <Icon
+                    name={search ? "SearchNormal" : "DocumentText"}
+                    size={20}
+                  />
+                }
+                title={search ? "No matching documents" : "No documents yet"}
               />
-            ))
-          ) : (
-            <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-10 text-center">
-              <Icon className="mx-auto text-foreground-muted" name="DocumentText" size={24} />
-              <p className="m-0 mt-3 text-sm text-foreground-muted">
-                No documents yet. Upload a brief on the Brief page to see it
-                here.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {eventId ? (
-          <p className="mt-8 text-xs text-foreground-muted">
-            Looking for the brief content itself, not just the source file?{" "}
-            <Link
-              className="font-medium text-primary hover:underline"
-              href={`/events/${eventId}/concept/brief`}
-            >
-              Open the Brief Understanding
-            </Link>
-            .
-          </p>
-        ) : null}
+            )}
+          </Card>
+        )}
       </section>
     </DesignShell>
   );
