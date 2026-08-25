@@ -259,6 +259,38 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Assigns a service coordinator without requiring unrelated service fields. */
+    @Transactional
+    public ServiceEngagement assignEngagementCoordinator(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        UUID coordinatorPackageMemberId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException(
+                "A closed or cancelled provider service keeps its recorded coordinator.");
+        }
+        PackageTaskOwner coordinator = requireServiceCoordinator(
+            event, deliveryPackage, coordinatorPackageMemberId);
+        engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_COORDINATOR_CHANGED",
+            "Provider coordination assigned: " + saved.getName()
+        );
+        return saved;
+    }
+
     /** Cancels an active provider need without erasing its procurement history. */
     @Transactional
     public ServiceEngagement cancelEngagement(

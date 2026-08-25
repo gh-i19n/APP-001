@@ -98,6 +98,38 @@ class PackageDeliveryServiceTest {
         assertThat(cancelled.isActive()).isFalse();
     }
 
+    /** Reassigns coordination without forcing the client to resend service details. */
+    @Test
+    void assignsProviderCoordinatorAsFocusedAction() {
+        UUID packageMemberId = UUID.randomUUID();
+        UUID teamMemberId = UUID.randomUUID();
+        PackageTeamMember packageMember = new PackageTeamMember();
+        packageMember.setId(packageMemberId);
+        packageMember.setDeliveryPackageId(deliveryPackage.getId());
+        packageMember.setTeamMemberId(teamMemberId);
+        packageMember.setRole(PackageTeamRole.RESPONSIBLE);
+        EventTeamMember coordinator = new EventTeamMember();
+        coordinator.setId(teamMemberId);
+        coordinator.setEventId(event.getId());
+        coordinator.setUserId(UUID.randomUUID());
+
+        when(commercialPort.findActivePackageTeamMember(
+            deliveryPackage.getId(), packageMemberId))
+            .thenReturn(Optional.of(packageMember));
+        when(teamMemberPort.findTeamMemberByIdAndEventId(teamMemberId, event.getId()))
+            .thenReturn(Optional.of(coordinator));
+
+        ServiceEngagement updated = service.assignEngagementCoordinator(
+            "event",
+            deliveryPackage.getId(),
+            engagement.getId(),
+            packageMemberId
+        );
+
+        assertThat(updated.getCoordinatorPackageMemberId()).isEqualTo(packageMemberId);
+        verify(commercialPort).saveEngagement(engagement);
+    }
+
     /** Refuses a package manager who is not the person assigned to the output. */
     @Test
     void onlyAssignedOutputOwnerCanSubmitDeliverable() {

@@ -48,6 +48,7 @@ import { canEventAction, canPackage } from '../../lib/event-authorization'
 import {
   useAddPackageTeamMemberMutation,
   useAcceptPackageDeliverableMutation,
+  useAssignPackageEngagementCoordinatorMutation,
   useCoordinationCommercialWorkspace,
   useAssignPackageDeliverableOwnerMutation,
   useRequestPackageDeliverableChangesMutation,
@@ -160,6 +161,27 @@ interface PackageReadinessCheck {
   readonly detail: string
 }
 
+/** Maps a checkpoint's review action to its full workspace context. */
+function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
+  if (code === 'BUDGET_TREATMENT') return 'budget'
+  if (
+    code === 'OWNER' ||
+    code === 'DELIVERY_APPROACH' ||
+    code === 'PROVIDER_SERVICE' ||
+    code === 'PROVIDER_COORDINATION'
+  ) {
+    return 'delivery'
+  }
+  if (
+    code === 'OUTPUT_DEFINED' ||
+    code === 'OUTPUT_OWNER' ||
+    code === 'DELIVERY_WORK'
+  ) {
+    return 'outputs'
+  }
+  return 'overview'
+}
+
 /**
  * Turns the package's existing records into the short checklist an accountable
  * planner needs before moving from planning into delivery.
@@ -173,71 +195,69 @@ function packageReadinessChecks(
   return [
     {
       code: 'OWNER',
-      label: 'Owner assigned',
+      label: 'Package owner',
       complete: deliveryPackage.packageTeam.some(
         (item) => item.role === 'ACCOUNTABLE',
       ),
-      detail: 'One accountable planner owns the package outcome.',
+      detail:
+        'Choose the planner accountable for getting this package delivered.',
     },
     {
       code: 'DELIVERY_APPROACH',
-      label: 'Delivery approach confirmed',
+      label: 'Who will deliver it',
       complete: deliveryPackage.deliveryStrategy !== 'UNDECIDED',
-      detail: 'Choose who will deliver the package and how.',
+      detail: 'Choose who will carry out the work for this package.',
     },
     {
       code: 'BUDGET_TREATMENT',
-      label: 'Budget treatment confirmed',
+      label: 'How it will be paid for',
       complete: deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED',
-      detail: 'Connect the package to an approved funding approach.',
+      detail: 'Choose the source that will cover this package’s cost.',
     },
     {
       code: 'TARGET_DATE',
-      label: 'Target date set',
+      label: 'Delivery deadline',
       complete: Boolean(deliveryPackage.targetEndDate),
-      detail: 'Set the date by which the outcome must be ready.',
+      detail: 'Set the date by which this package must be ready.',
     },
     {
       code: 'OUTPUT_DEFINED',
-      label: 'Accepted output defined',
+      label: 'What must be delivered',
       complete: deliveryPackage.deliverables.length > 0,
-      detail: 'Describe what the client or lead planner will accept.',
+      detail: 'Add the result that the client or lead planner must approve.',
     },
     {
       code: 'OUTPUT_OWNER',
-      label: 'Output preparation owned',
+      label: 'Who will carry out the delivirables',
       complete:
         deliveryPackage.deliverables.length > 0 &&
         deliveryPackage.deliverables.every((deliverable) =>
           Boolean(deliverable.ownerPackageMemberId),
         ),
-      detail:
-        'Assign every deliverable to a package team member who will prepare it.',
+      detail: 'Assign someone to prepare each expected result.',
     },
     {
       code: requiresService ? 'PROVIDER_SERVICE' : 'DELIVERY_WORK',
-      label: requiresService
-        ? 'Provider service engaged'
-        : 'Delivery work defined',
+      label: requiresService ? 'External services needed' : 'Work to be done',
       complete: requiresService
         ? deliveryPackage.serviceEngagements.length > 0
         : deliveryPackage.tasks.length > 0,
       detail: requiresService
-        ? 'Create at least one service engagement for external delivery.'
-        : 'Add the first task that turns the outcome into accountable work.',
+        ? 'Add the outside services needed to deliver this package.'
+        : 'Add a task the team must complete to deliver this package.',
     },
     ...(requiresService
       ? [
           {
             code: 'PROVIDER_COORDINATION' as const,
-            label: 'Provider coordination owned',
+            label: 'Who will manage each provider',
             complete:
               deliveryPackage.serviceEngagements.length > 0 &&
               deliveryPackage.serviceEngagements.every((engagement) =>
                 Boolean(engagement.coordinatorPackageMemberId),
               ),
             detail:
-              'Name the package lead or responsible coordinator for every provider service.',
+              'Assign a package lead to coordinate every external service.',
           },
         ]
       : []),
@@ -267,6 +287,8 @@ export function DeliveryPackageWorkspaceDialog({
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
   const assignDeliverableOwner =
     useAssignPackageDeliverableOwnerMutation(eventId)
+  const assignEngagementCoordinator =
+    useAssignPackageEngagementCoordinatorMutation(eventId)
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
@@ -293,6 +315,13 @@ export function DeliveryPackageWorkspaceDialog({
   const [removalOpen, setRemovalOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [targetDatesOpen, setTargetDatesOpen] = useState(false)
+  const [readinessAction, setReadinessAction] =
+    useState<PackageReadinessCode | null>(null)
+  const [readinessOwnerId, setReadinessOwnerId] = useState('')
+  const [readinessDeliveryStrategy, setReadinessDeliveryStrategy] =
+    useState<DeliveryStrategy>(deliveryPackage.deliveryStrategy)
+  const [readinessBudgetTreatment, setReadinessBudgetTreatment] =
+    useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment)
   const [activeTab, setActiveTab] = useState<PackageWorkspaceTab>('overview')
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? '',
@@ -466,23 +495,26 @@ export function DeliveryPackageWorkspaceDialog({
   }
 
   function openReadinessCheck(code: PackageReadinessCode) {
-    if (code === 'DELIVERY_APPROACH' || code === 'BUDGET_TREATMENT') {
-      setDetailsOpen(true)
-      return
-    }
     if (code === 'TARGET_DATE') {
       setTargetDatesOpen(true)
       return
     }
-    if (
-      code === 'OWNER' ||
-      code === 'PROVIDER_SERVICE' ||
-      code === 'PROVIDER_COORDINATION'
-    ) {
-      setActiveTab('delivery')
+    if (code === 'OUTPUT_DEFINED') {
+      setRecordKind('deliverable')
       return
     }
-    setActiveTab('outputs')
+    if (code === 'PROVIDER_SERVICE') {
+      setRecordKind('engagement')
+      return
+    }
+    if (code === 'DELIVERY_WORK') {
+      setRecordKind('task')
+      return
+    }
+    setReadinessOwnerId(accountable?.teamMemberId ?? '')
+    setReadinessDeliveryStrategy(deliveryPackage.deliveryStrategy)
+    setReadinessBudgetTreatment(deliveryPackage.budgetTreatment)
+    setReadinessAction(code)
   }
 
   /**
@@ -719,10 +751,11 @@ export function DeliveryPackageWorkspaceDialog({
                       )}
                     >
                       {readinessChecks.map((check) => (
-                        <li key={check.code}>
+                        <li className={cn('relative h-full')} key={check.code}>
                           <Button
+                            aria-label={`${check.complete ? 'Open' : 'Resolve'} ${check.label}`}
                             className={cn(
-                              'h-full min-h-32 w-full flex-col items-stretch justify-between whitespace-normal p-4 text-left',
+                              'h-full min-h-32 w-full flex-col items-stretch justify-start whitespace-normal p-4 pb-12 text-left',
                               check.complete
                                 ? 'bg-surface hover:bg-surface-hover'
                                 : 'border-border bg-surface-subtle/60 text-foreground-muted hover:bg-surface-subtle',
@@ -761,15 +794,21 @@ export function DeliveryPackageWorkspaceDialog({
                                 {check.detail}
                               </span>
                             </span>
-                            <span
-                              className={cn(
-                                'mt-4 flex items-center gap-1.5 text-xs font-medium text-foreground',
-                                !check.complete && 'text-foreground-muted',
-                              )}
-                            >
-                              {check.complete ? 'Review' : 'Resolve'}
-                              <Icon name='ArrowRight2' size={13} />
-                            </span>
+                          </Button>
+                          <Button
+                            aria-label={`Review ${check.label} in its workspace section`}
+                            className={cn(
+                              'absolute bottom-2 left-2 h-8 gap-1.5 px-2 text-xs font-medium',
+                              !check.complete && 'text-foreground-muted',
+                            )}
+                            type='button'
+                            variant='ghost'
+                            onClick={() =>
+                              setActiveTab(packageReadinessTab(check.code))
+                            }
+                          >
+                            {check.complete ? 'Review' : 'Resolve'}
+                            <Icon name='ArrowRight2' size={13} />
                           </Button>
                         </li>
                       ))}
@@ -1531,6 +1570,344 @@ export function DeliveryPackageWorkspaceDialog({
             </Select>
           </Field>
         </FieldGroup>
+      </AppDialog>
+
+      <AppDialog
+        className='sm:max-w-md'
+        description={
+          readinessAction === 'OWNER'
+            ? 'Choose the one planner accountable for this package outcome.'
+            : readinessAction === 'DELIVERY_APPROACH'
+              ? 'Choose how this package will be delivered.'
+              : 'Choose how this package will be funded.'
+        }
+        footer={
+          <div className={cn('flex justify-end gap-2')}>
+            <MainButton
+              variant='ghost'
+              onClick={() => setReadinessAction(null)}
+            >
+              Cancel
+            </MainButton>
+            {readinessAction === 'OWNER' && canManagePackageTeam ? (
+              <MainButton
+                isDisabled={!readinessOwnerId || addTeamMember.isPending}
+                isLoading={addTeamMember.isPending}
+                onClick={() =>
+                  addTeamMember.mutate(
+                    {
+                      packageId: deliveryPackage.id,
+                      teamMemberId: readinessOwnerId,
+                      role: 'ACCOUNTABLE',
+                      responsibility: 'Accountable for the package outcome',
+                    },
+                    {
+                      onSuccess: () => {
+                        setReadinessAction(null)
+                        feedback.success('Package owner assigned')
+                      },
+                      onError: (error) =>
+                        feedback.error(error, 'Unable to assign the owner.'),
+                    },
+                  )
+                }
+              >
+                {addTeamMember.isPending ? 'Saving…' : 'Save owner'}
+              </MainButton>
+            ) : null}
+            {(readinessAction === 'DELIVERY_APPROACH' ||
+              readinessAction === 'BUDGET_TREATMENT') &&
+            canManagePackage ? (
+              <MainButton
+                isDisabled={updateSetup.isPending}
+                isLoading={updateSetup.isPending}
+                onClick={() =>
+                  updateSetup.mutate(
+                    {
+                      packageId: deliveryPackage.id,
+                      deliveryStrategy: readinessDeliveryStrategy,
+                      budgetTreatment: readinessBudgetTreatment,
+                    },
+                    {
+                      onSuccess: () => {
+                        setReadinessAction(null)
+                        feedback.success(
+                          readinessAction === 'DELIVERY_APPROACH'
+                            ? 'Delivery approach updated'
+                            : 'Budget treatment updated',
+                        )
+                      },
+                      onError: (error) =>
+                        feedback.error(
+                          error,
+                          'Unable to update the package setup.',
+                        ),
+                    },
+                  )
+                }
+              >
+                {updateSetup.isPending ? 'Saving…' : 'Save'}
+              </MainButton>
+            ) : null}
+          </div>
+        }
+        open={
+          readinessAction === 'OWNER' ||
+          readinessAction === 'DELIVERY_APPROACH' ||
+          readinessAction === 'BUDGET_TREATMENT'
+        }
+        title={
+          readinessAction === 'OWNER'
+            ? 'Assign package owner'
+            : readinessAction === 'DELIVERY_APPROACH'
+              ? 'Confirm delivery approach'
+              : 'Confirm budget treatment'
+        }
+        onOpenChange={(next) => {
+          if (!next) setReadinessAction(null)
+        }}
+      >
+        {readinessAction === 'OWNER' ? (
+          <Field>
+            <FieldLabel>Package owner</FieldLabel>
+            <Select
+              disabled={!canManagePackageTeam || addTeamMember.isPending}
+              value={readinessOwnerId}
+              onValueChange={setReadinessOwnerId}
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue placeholder='Choose from the event team' />
+              </SelectTrigger>
+              <SelectContent>
+                {teamMembers.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {member.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : readinessAction === 'DELIVERY_APPROACH' ? (
+          <Field>
+            <FieldLabel>Delivery approach</FieldLabel>
+            <Select
+              disabled={!canManagePackage || updateSetup.isPending}
+              value={readinessDeliveryStrategy}
+              onValueChange={(value) =>
+                setReadinessDeliveryStrategy(value as DeliveryStrategy)
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(DELIVERY_STRATEGY_LABELS).map(
+                  ([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : (
+          <Field>
+            <FieldLabel>Budget treatment</FieldLabel>
+            <Select
+              disabled={!canManagePackage || updateSetup.isPending}
+              value={readinessBudgetTreatment}
+              onValueChange={(value) =>
+                setReadinessBudgetTreatment(value as PackageBudgetTreatment)
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(BUDGET_TREATMENT_LABELS).map(
+                  ([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+      </AppDialog>
+
+      <AppDialog
+        className='sm:max-w-lg'
+        description='Choose who will prepare each accepted output.'
+        footer={
+          <div className={cn('flex justify-end')}>
+            <MainButton onClick={() => setReadinessAction(null)}>
+              Done
+            </MainButton>
+          </div>
+        }
+        open={readinessAction === 'OUTPUT_OWNER'}
+        title='Assign output preparation'
+        onOpenChange={(next) => {
+          if (!next) setReadinessAction(null)
+        }}
+      >
+        {deliveryPackage.deliverables.length ? (
+          <FieldGroup>
+            {deliveryPackage.deliverables.map((deliverable) => {
+              const terminal =
+                deliverable.status === 'ACCEPTED' ||
+                deliverable.status === 'WAIVED'
+              return (
+                <Field key={deliverable.id}>
+                  <FieldLabel>{deliverable.name}</FieldLabel>
+                  <Select
+                    disabled={
+                      !canManageDelivery ||
+                      terminal ||
+                      assignDeliverableOwner.isPending
+                    }
+                    value={deliverable.ownerPackageMemberId ?? undefined}
+                    onValueChange={(ownerPackageMemberId) =>
+                      assignDeliverableOwner.mutate(
+                        {
+                          packageId: deliveryPackage.id,
+                          deliverableId: deliverable.id,
+                          ownerPackageMemberId,
+                        },
+                        {
+                          onSuccess: () =>
+                            feedback.success('Output owner updated'),
+                          onError: (error) =>
+                            feedback.error(
+                              error,
+                              'Unable to assign the output owner.',
+                            ),
+                        },
+                      )
+                    }
+                  >
+                    <SelectTrigger className={cn('w-full')}>
+                      <SelectValue placeholder='Select a package member' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {taskAssigneeOptions.map((option) => (
+                        <SelectItem
+                          key={option.packageMemberId}
+                          value={option.packageMemberId}
+                        >
+                          {option.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )
+            })}
+          </FieldGroup>
+        ) : (
+          <div className={cn('space-y-4')}>
+            <p className={cn('text-sm text-foreground-muted')}>
+              Define an accepted output before assigning its preparation.
+            </p>
+            {canManageDelivery ? (
+              <MainButton
+                onClick={() => {
+                  setReadinessAction(null)
+                  setRecordKind('deliverable')
+                }}
+              >
+                Add deliverable
+              </MainButton>
+            ) : null}
+          </div>
+        )}
+      </AppDialog>
+
+      <AppDialog
+        className='sm:max-w-lg'
+        description='Choose the package lead responsible for each provider service.'
+        footer={
+          <div className={cn('flex justify-end')}>
+            <MainButton onClick={() => setReadinessAction(null)}>
+              Done
+            </MainButton>
+          </div>
+        }
+        open={readinessAction === 'PROVIDER_COORDINATION'}
+        title='Assign provider coordination'
+        onOpenChange={(next) => {
+          if (!next) setReadinessAction(null)
+        }}
+      >
+        {deliveryPackage.serviceEngagements.length ? (
+          <FieldGroup>
+            {deliveryPackage.serviceEngagements.map((engagement) => (
+              <Field key={engagement.id}>
+                <FieldLabel>{engagement.name}</FieldLabel>
+                <Select
+                  disabled={
+                    !canManageDelivery ||
+                    engagement.lifecycleStatus === 'CLOSED' ||
+                    engagement.lifecycleStatus === 'CANCELLED' ||
+                    assignEngagementCoordinator.isPending
+                  }
+                  value={engagement.coordinatorPackageMemberId ?? undefined}
+                  onValueChange={(coordinatorPackageMemberId) =>
+                    assignEngagementCoordinator.mutate(
+                      {
+                        packageId: deliveryPackage.id,
+                        engagementId: engagement.id,
+                        coordinatorPackageMemberId,
+                      },
+                      {
+                        onSuccess: () =>
+                          feedback.success('Service coordinator updated'),
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            'Unable to assign the service coordinator.',
+                          ),
+                      },
+                    )
+                  }
+                >
+                  <SelectTrigger className={cn('w-full')}>
+                    <SelectValue placeholder='Select a coordinator' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {serviceCoordinatorOptions.map((option) => (
+                      <SelectItem
+                        key={option.packageMemberId}
+                        value={option.packageMemberId}
+                      >
+                        {option.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ))}
+          </FieldGroup>
+        ) : (
+          <div className={cn('space-y-4')}>
+            <p className={cn('text-sm text-foreground-muted')}>
+              Add a provider service before assigning its coordinator.
+            </p>
+            {canManageDelivery ? (
+              <MainButton
+                onClick={() => {
+                  setReadinessAction(null)
+                  setRecordKind('engagement')
+                }}
+              >
+                Add required service
+              </MainButton>
+            ) : null}
+          </div>
+        )}
       </AppDialog>
 
       <AppDialog

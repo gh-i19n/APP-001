@@ -62,6 +62,22 @@ public class PackageDeliveryController {
                 deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
     }
 
+    /** Assigns the internal coordinator without rewriting other service details. */
+    @PatchMapping("/service-engagements/{engagementId}/coordinator")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>>
+    assignCoordinator(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignEngagementCoordinator request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.assignEngagementCoordinator(
+                    eventId, packageId, engagementId, request.coordinatorPackageMemberId()))));
+    }
+
     /** Advances one provider relationship without changing package lifecycle. */
     @PatchMapping("/service-engagements/{engagementId}/status")
     @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")

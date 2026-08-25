@@ -702,6 +702,32 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
   );
 }
 
+/** Assigns provider coordination without resubmitting unrelated service fields. */
+export function useAssignPackageEngagementCoordinatorMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly coordinatorPackageMemberId: string;
+      },
+    ) =>
+      service.assignPackageEngagementCoordinator(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input.coordinatorPackageMemberId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
 /** Moves sourcing and provider delivery through its dedicated lifecycle. */
 export function useTransitionPackageEngagementMutation(eventId?: string) {
   return useServiceMutation(

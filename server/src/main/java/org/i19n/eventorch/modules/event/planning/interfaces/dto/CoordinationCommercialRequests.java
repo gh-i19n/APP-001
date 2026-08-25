@@ -198,6 +198,9 @@ public final class CoordinationCommercialRequests {
         LocalDate targetDeliveryDate
     ) {}
 
+    /** Assigns the internal package member responsible for one provider service. */
+    public record AssignEngagementCoordinator(@NotNull UUID coordinatorPackageMemberId) {}
+
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
 
