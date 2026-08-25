@@ -98,7 +98,7 @@ export function BriefStatusPanel({
     <section
       aria-label='Brief status'
       className={cn(
-        'mt-9 overflow-hidden rounded-xl border border-border p-4',
+        'mt-9 overflow-hidden rounded-xl border border-border p-4 bg-surface',
       )}
     >
       {/* Event facts stay above the tabs; document state belongs with the document. */}

@@ -1,8 +1,29 @@
 'use client'
 
-import { cn } from '@eventorch/ui/lib/utils'
+import { cn, formatCurrency } from '@eventorch/ui/lib/utils'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { Badge } from '@eventorch/ui/components/badge'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@eventorch/ui/components/alert'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu'
+import { Field, FieldGroup, FieldLabel } from '@eventorch/ui/components/field'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
@@ -65,7 +86,6 @@ import { EditPackageBudgetDialog } from './edit-package-budget-dialog'
 import { EditProviderServiceDialog } from './edit-provider-service-dialog'
 import { RemoveDeliveryPackageDialog } from './remove-delivery-package-dialog'
 import { PackageTeamPanel } from './package-team-panel'
-import { PackageAttentionPanel } from './package-attention-panel'
 import { EditPackageTaskDialog } from './edit-package-task-dialog'
 import {
   packageExecutionOwners,
@@ -147,10 +167,11 @@ function packageReadinessChecks(
       label: 'Output preparation owned',
       complete:
         deliveryPackage.deliverables.length > 0 &&
-        deliveryPackage.deliverables.every(
-          (deliverable) => Boolean(deliverable.ownerPackageMemberId),
+        deliveryPackage.deliverables.every((deliverable) =>
+          Boolean(deliverable.ownerPackageMemberId),
         ),
-      detail: 'Assign every deliverable to a package team member who will prepare it.',
+      detail:
+        'Assign every deliverable to a package team member who will prepare it.',
     },
     {
       label: requiresService
@@ -209,7 +230,8 @@ export function DeliveryPackageWorkspaceDialog({
   const schedule = useScheduleDeliveryPackageMutation(eventId)
   const setHealth = useSetDeliveryPackageHealthMutation(eventId)
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
-  const assignDeliverableOwner = useAssignPackageDeliverableOwnerMutation(eventId)
+  const assignDeliverableOwner =
+    useAssignPackageDeliverableOwnerMutation(eventId)
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
@@ -229,6 +251,7 @@ export function DeliveryPackageWorkspaceDialog({
   const [serviceToCancel, setServiceToCancel] = useState<string | null>(null)
   const [serviceToEdit, setServiceToEdit] = useState<string | null>(null)
   const [removalOpen, setRemovalOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? '',
   )
@@ -250,10 +273,10 @@ export function DeliveryPackageWorkspaceDialog({
   )
   const packageMemberNameById = new Map(
     (workspace.data?.packages ?? [deliveryPackage]).flatMap((item) =>
-      item.packageTeam.map((member) => [
-        member.id,
-        memberName(teamMembers, member.teamMemberId),
-      ] as const),
+      item.packageTeam.map(
+        (member) =>
+          [member.id, memberName(teamMembers, member.teamMemberId)] as const,
+      ),
     ),
   )
   const packageNameById = new Map(
@@ -263,6 +286,10 @@ export function DeliveryPackageWorkspaceDialog({
     ]),
   )
   const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
+  const currency =
+    workspace.data?.budget?.currency ??
+    workspace.data?.guardrail?.currency ??
+    'GBP'
   const hasUnsavedTargetDates =
     targetStartDate !== (deliveryPackage.targetStartDate ?? '') ||
     targetEndDate !== (deliveryPackage.targetEndDate ?? '')
@@ -282,6 +309,9 @@ export function DeliveryPackageWorkspaceDialog({
     0,
   )
   const readinessChecks = packageReadinessChecks(deliveryPackage)
+  const incompleteReadinessChecks = readinessChecks.filter(
+    (check) => !check.complete,
+  )
   const readyForDelivery = readinessChecks.every((check) => check.complete)
   const nextAction = nextPackageAction(readinessChecks)
   const canEnterReadyStage = deliveryPackage.lifecycleStatus === 'PLANNED'
@@ -363,7 +393,8 @@ export function DeliveryPackageWorkspaceDialog({
           'Unable to record that decision. Please try again.',
         ),
     }
-    if (reasonKind === 'request-changes') requestChanges.mutate(input, onSettled)
+    if (reasonKind === 'request-changes')
+      requestChanges.mutate(input, onSettled)
     else waiveDeliverable.mutate(input, onSettled)
   }
 
@@ -437,391 +468,298 @@ export function DeliveryPackageWorkspaceDialog({
   return (
     <>
       <AppDialog
-        className={cn(page ? 'w-full' : 'sm:max-w-5xl')}
+        className={cn(page ? 'w-full bg-transparent' : 'sm:max-w-5xl')}
         open={open}
         presentation={page ? 'page' : 'dialog'}
         title={`${deliveryPackage.packageCode} · ${deliveryPackage.name}`}
         onOpenChange={onOpenChange}
       >
-        <div className={cn('space-y-4')}>
-          <div
-            className={cn(
-              'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
-            )}
-          >
-            <div className={cn('max-w-2xl')}>
-              {/* System eyebrow signature: capitalize + wide tracking in the
-                  primary colour, matching every PageHeader/section eyebrow
-                  across the lifecycle pages (was an all-caps literal). */}
-              <p
-                className={cn(
-                  'text-xs font-semibold capitalize tracking-widest text-primary',
-                )}
-              >
-                Outcome
-              </p>
-              {/* The outcome statement deliberately overrides the muted `p`
-                  default to full-strength foreground — it is the package's
-                  headline promise. */}
-              {/* <p className={cn('mt-2 text-base text-foreground')}>
-                {deliveryPackage.outcome}
-              </p> */}
-              {/* Supporting scope sits at the muted `p` default (no explicit
-                  token needed) in the lighter description weight. */}
-              <p className={cn('mt-3 text-sm font-light')}>
+        <div className={cn('space-y-5')}>
+          <Card className={cn('gap-0 p-0 py-0')}>
+            <CardHeader className={cn('border-b border-border px-5 py-4')}>
+              <CardTitle className={cn('flex items-center gap-2')}>
+                <Icon name='Briefcase' size={16} />
+                Package summary
+              </CardTitle>
+              <CardDescription className={cn('max-w-3xl text-xs')}>
                 {deliveryPackage.scope}
-              </p>
-            </div>
-            <div className={cn('flex flex-wrap gap-2')}>
-              <Badge
-                variant={
-                  deliveryPackage.health === 'ON_TRACK'
-                    ? 'success'
-                    : deliveryPackage.health === 'AT_RISK'
-                      ? 'warning'
-                      : 'danger'
-                }
-              >
-                {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-              </Badge>
-              {canRemovePackage ? (
-                <MainButton
-                  size='sm'
-                  variant='destructiveOutline'
-                  icon={<Icon name='Trash' size={13} />}
-                  isLeftIconVisible
-                  onClick={() => setRemovalOpen(true)}
-                >
-                  {canPermanentlyDelete ? 'Delete draft' : 'Cancel package'}
-                </MainButton>
-              ) : null}
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              'grid gap-4 border-y border-border py-3 sm:grid-cols-3',
-            )}
-          >
-            <div className={cn('space-y-2')}>
-              <p className={cn('text-xs')}>Package owner</p>
-              <p className={cn('text-sm font-medium text-foreground')}>
-                {accountable
-                  ? memberName(teamMembers, accountable.teamMemberId)
-                  : 'Owner needed'}
-              </p>
-              <p className={cn('text-xs text-foreground-muted')}>
-                Managed with the package delivery team below.
-              </p>
-            </div>
-            <div className={cn('space-y-2')}>
-              <p className={cn('text-xs')}>Current stage</p>
-              {canGovernPackageLifecycle ? (
-                <Select
-                  value={deliveryPackage.lifecycleStatus}
-                  onValueChange={(status) =>
-                    transition.mutate(
-                      {
-                        packageId: deliveryPackage.id,
-                        status: status as DeliveryPackageStatus,
-                      },
-                      {
-                        onSuccess: () =>
-                          feedback.success('Package stage updated'),
-                        onError: (error) =>
-                          feedback.error(
-                            error,
-                            'Unable to change the package stage.',
-                          ),
-                      },
-                    )
+              </CardDescription>
+              <CardAction className={cn('flex items-center gap-2')}>
+                <Badge
+                  variant={
+                    deliveryPackage.health === 'ON_TRACK'
+                      ? 'success'
+                      : deliveryPackage.health === 'AT_RISK'
+                        ? 'warning'
+                        : 'danger'
                   }
                 >
-                  <SelectTrigger className={cn('w-full')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stageOptions.map((status) => (
-                      <SelectItem
-                        disabled={status === deliveryPackage.lifecycleStatus}
-                        key={status}
-                        value={status}
-                      >
-                        {PACKAGE_STATUS_LABELS[status as DeliveryPackageStatus]}
-                        {status === deliveryPackage.lifecycleStatus
-                          ? ' (current)'
-                          : status === previousStatus
-                            ? deliveryPackage.lifecycleStatus === 'CANCELLED'
-                              ? ' (restore)'
-                              : ' (move back)'
-                            : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <p className={cn('text-sm font-medium text-foreground')}>
-                  {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
-                </p>
-              )}
-            </div>
-            <div className={cn('space-y-2')}>
-              <p className={cn('text-xs')}>Delivery confidence</p>
-              <Select
-                disabled={!canManagePackage}
-                value={deliveryPackage.health}
-                onValueChange={(health) =>
-                  setHealth.mutate(
-                    {
-                      packageId: deliveryPackage.id,
-                      health: health as PackageHealth,
-                    },
-                    {
-                      onSuccess: () =>
-                        feedback.success('Delivery confidence updated'),
-                      onError: (error) =>
-                        feedback.error(
-                          error,
-                          'Unable to update delivery confidence.',
-                        ),
-                    },
-                  )
-                }
+                  {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                </Badge>
+                {canManagePackage ||
+                canGovernPackageLifecycle ||
+                canRemovePackage ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <MainButton
+                        aria-label='Package actions'
+                        icon={<Icon name='More2' size={16} />}
+                        isIconOnly
+                        size='icon'
+                        title='Package actions'
+                        variant='ghost'
+                      />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align='end'>
+                      {canManagePackage || canGovernPackageLifecycle ? (
+                        <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                          <Icon name='Edit' size={14} />
+                          Edit package details
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canRemovePackage ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant='destructive'
+                            onSelect={() => setRemovalOpen(true)}
+                          >
+                            <Icon name='Trash' size={14} />
+                            {canPermanentlyDelete
+                              ? 'Delete draft'
+                              : 'Cancel package'}
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </CardAction>
+            </CardHeader>
+            <CardContent className={cn('p-5')}>
+              <dl
+                className={cn(
+                  'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4',
+                )}
               >
-                <SelectTrigger className={cn('w-full')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='ON_TRACK'>On track</SelectItem>
-                  <SelectItem value='AT_RISK'>Needs attention</SelectItem>
-                  <SelectItem value='BLOCKED'>Cannot proceed</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <PackageTeamPanel
-            packageTeam={deliveryPackage.packageTeam}
-            canManage={canManagePackageTeam}
-            onSave={async (teamMemberId, role, responsibility) => {
-              try {
-                await addTeamMember.mutateAsync({
-                  packageId: deliveryPackage.id,
-                  teamMemberId,
-                  role,
-                  responsibility,
-                })
-                feedback.success('Package responsibility saved')
-              } catch (error) {
-                feedback.error(
-                  error,
-                  'Unable to change this package responsibility.',
-                )
-                throw error
-              }
-            }}
-            pending={addTeamMember.isPending}
-            eventTeam={teamMembers}
-          />
-          <PackageAttentionPanel
-            attention={deliveryPackage.attention}
-            canReviewTasks={canManagePackage}
-            tasks={deliveryPackage.tasks}
-            teamMembers={teamMembers}
-            onReviewTask={(attentionTask) => {
-              if (deliveryPackage.tasks.some((task) => task.id === attentionTask.id)) {
-                setTaskToEdit(attentionTask.id)
-              }
-            }}
-          />
+                <div>
+                  <dt className={cn('text-xs text-foreground-muted')}>Owner</dt>
+                  <dd className={cn('mt-1 text-sm font-medium')}>
+                    {accountable
+                      ? memberName(teamMembers, accountable.teamMemberId)
+                      : 'Owner needed'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={cn('text-xs text-foreground-muted')}>Stage</dt>
+                  <dd className={cn('mt-1 text-sm font-medium')}>
+                    {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={cn('text-xs text-foreground-muted')}>
+                    Target window
+                  </dt>
+                  <dd className={cn('mt-1 text-sm font-medium')}>
+                    {deliveryPackage.targetStartDate ||
+                    deliveryPackage.targetEndDate
+                      ? `${deliveryPackage.targetStartDate ?? 'Not set'} – ${deliveryPackage.targetEndDate ?? 'Not set'}`
+                      : 'Not scheduled'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={cn('text-xs text-foreground-muted')}>
+                    Readiness
+                  </dt>
+                  <dd className={cn('mt-1 text-sm font-medium')}>
+                    <NumericText>
+                      {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
+                    </NumericText>
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
           <Tabs defaultValue='overview'>
-            <TabsList className={cn('mb-6 max-w-full overflow-x-auto')} variant='pill'>
+            <TabsList
+              className={cn('mb-5 max-w-full overflow-x-auto')}
+              variant='pill'
+            >
               <TabsTrigger value='overview'>Overview</TabsTrigger>
               <TabsTrigger value='budget'>Budget</TabsTrigger>
               <TabsTrigger value='delivery'>Delivery</TabsTrigger>
               <TabsTrigger value='outputs'>Tasks & outputs</TabsTrigger>
-              <TabsTrigger value='decisions'>Decisions & dependencies</TabsTrigger>
+              <TabsTrigger value='decisions'>
+                Decisions & dependencies
+              </TabsTrigger>
               <TabsTrigger value='activity'>Activity & discussion</TabsTrigger>
             </TabsList>
             <TabsContent value='overview'>
               <div
-                className={cn(
-                  'flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end',
-                )}
+                className={cn('grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]')}
               >
-                <div className={cn('space-y-1.5')}>
-                  <p className={cn('text-xs')}>Target start date</p>
-                  <DatePicker
-                    className={cn(
-                      'h-8 w-44 border-border bg-surface px-2.5 text-xs',
-                    )}
-                    disabled={!canManagePackage}
-                    onChange={setTargetStartDate}
-                    placeholder='Select start date'
-                    value={targetStartDate}
-                  />
-                </div>
-                <div className={cn('space-y-1.5')}>
-                  <p className={cn('text-xs')}>Target end date</p>
-                  <DatePicker
-                    className={cn(
-                      'h-8 w-44 border-border bg-surface px-2.5 text-xs',
-                    )}
-                    disabled={!canManagePackage}
-                    onChange={setTargetEndDate}
-                    placeholder='Select end date'
-                    value={targetEndDate}
-                  />
-                </div>
-                <MainButton
-                  className={cn('h-8')}
-                  isDisabled={
-                    !canManagePackage ||
-                    !hasUnsavedTargetDates ||
-                    schedule.isPending ||
-                    (!!targetStartDate &&
-                      !!targetEndDate &&
-                      targetEndDate < targetStartDate)
-                  }
-                  onClick={() =>
-                    schedule.mutate({
-                      packageId: deliveryPackage.id,
-                      targetStartDate: targetStartDate || undefined,
-                      targetEndDate: targetEndDate || undefined,
-                      scheduleWindow: deliveryPackage.scheduleWindow,
-                    })
-                  }
-                  variant='outline'
-                >
-                  {schedule.isPending
-                    ? 'Saving dates…'
-                    : hasUnsavedTargetDates
-                      ? 'Save target dates'
-                      : 'Dates saved'}
-                </MainButton>
-              </div>
-
-              <section className={cn('pt-4')}>
-                <div
-                  className={cn(
-                    'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
-                  )}
-                >
-                  <div>
-                    <h3 className={cn('text-sm font-semibold text-foreground')}>
+                <Card className={cn('gap-0 p-0 py-0')}>
+                  <CardHeader
+                    className={cn('border-b border-border px-5 py-4')}
+                  >
+                    <CardTitle className={cn('flex items-center gap-2')}>
+                      <Icon name='TickCircle' size={16} />
                       Package readiness
-                    </h3>
-                    <p className={cn('mt-1 max-w-2xl text-xs font-light')}>
-                      Complete these decisions before the package owner moves it
-                      from planning into delivery.
-                    </p>
-                  </div>
-                  {/* Readiness ratio is data, so the digits render as tabular
-                      mono via NumericText while "complete" stays sans. */}
-                  <Badge variant={readyForDelivery ? 'success' : 'outline'}>
-                    <NumericText>
-                      {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
-                    </NumericText>
-                  </Badge>
-                </div>
-                <div className={cn('mt-3 grid gap-1.5 sm:grid-cols-2')}>
-                  {readinessChecks.map((check) => (
-                    <div
-                      className={cn(
-                        'flex min-h-0 items-center gap-2 border-b border-border px-1 py-2',
-                      )}
-                      key={check.label}
-                    >
+                    </CardTitle>
+                    <CardDescription>
+                      The remaining decision before this package can progress.
+                    </CardDescription>
+                    <CardAction>
+                      <Badge variant={readyForDelivery ? 'success' : 'outline'}>
+                        <NumericText>
+                          {`${readinessChecks.length - incompleteReadinessChecks.length}/${readinessChecks.length} complete`}
+                        </NumericText>
+                      </Badge>
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className={cn('space-y-4 p-5')}>
+                    <Alert>
                       <Icon
                         className={cn(
-                          check.complete
-                            ? 'text-success'
-                            : 'text-foreground-muted',
+                          readyForDelivery ? 'text-success' : 'text-primary',
                         )}
-                        name={check.complete ? 'TickCircle' : 'RecordCircle'}
-                        size={15}
+                        name={readyForDelivery ? 'TickCircle' : 'InfoCircle'}
+                        size={16}
                       />
-                      <div className={cn('min-w-0')}>
-                        <p
-                          className={cn('text-xs font-medium text-foreground')}
+                      <AlertTitle>
+                        {readyForDelivery ? 'Ready to progress' : 'Next action'}
+                      </AlertTitle>
+                      <AlertDescription>{nextAction}</AlertDescription>
+                    </Alert>
+                    {!readyForDelivery ? (
+                      <ul className={cn('divide-y divide-border')}>
+                        {incompleteReadinessChecks.map((check) => (
+                          <li
+                            className={cn(
+                              'flex gap-3 py-3 first:pt-0 last:pb-0',
+                            )}
+                            key={check.label}
+                          >
+                            <Icon
+                              className={cn('mt-0.5 text-foreground-muted')}
+                              name='RecordCircle'
+                              size={15}
+                            />
+                            <div>
+                              <p
+                                className={cn(
+                                  'text-sm font-medium text-foreground',
+                                )}
+                              >
+                                {check.label}
+                              </p>
+                              <p
+                                className={cn(
+                                  'mt-0.5 text-xs text-foreground-muted',
+                                )}
+                              >
+                                {check.detail}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {canEnterReadyStage && canGovernPackageLifecycle ? (
+                      <MainButton
+                        isDisabled={!readyForDelivery || transition.isPending}
+                        icon={<Icon name='TickCircle' size={15} />}
+                        isLeftIconVisible
+                        onClick={() => {
+                          transition.mutate(
+                            { packageId: deliveryPackage.id, status: 'READY' },
+                            {
+                              onSuccess: () =>
+                                feedback.success('Package marked ready'),
+                              onError: (error) =>
+                                feedback.error(
+                                  error,
+                                  'Unable to mark the package ready.',
+                                ),
+                            },
+                          )
+                        }}
+                      >
+                        {transition.isPending
+                          ? 'Marking package ready…'
+                          : 'Mark package ready'}
+                      </MainButton>
+                    ) : null}
+                  </CardContent>
+                </Card>
+
+                <Card className={cn('gap-0 p-0 py-0')}>
+                  <CardHeader
+                    className={cn('border-b border-border px-5 py-4')}
+                  >
+                    <CardTitle className={cn('flex items-center gap-2')}>
+                      <Icon name='Calendar2' size={16} />
+                      Target dates
+                    </CardTitle>
+                    <CardDescription>
+                      Set the package delivery window.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className={cn('p-5')}>
+                    <FieldGroup className={cn('gap-4')}>
+                      <Field>
+                        <FieldLabel>Start date</FieldLabel>
+                        <DatePicker
+                          className={cn('w-full border-border bg-surface')}
+                          disabled={!canManagePackage}
+                          onChange={setTargetStartDate}
+                          placeholder='Select start date'
+                          value={targetStartDate}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>End date</FieldLabel>
+                        <DatePicker
+                          className={cn('w-full border-border bg-surface')}
+                          disabled={!canManagePackage}
+                          onChange={setTargetEndDate}
+                          placeholder='Select end date'
+                          value={targetEndDate}
+                        />
+                      </Field>
+                      {hasUnsavedTargetDates ? (
+                        <MainButton
+                          isDisabled={
+                            !canManagePackage ||
+                            schedule.isPending ||
+                            (!!targetStartDate &&
+                              !!targetEndDate &&
+                              targetEndDate < targetStartDate)
+                          }
+                          onClick={() =>
+                            schedule.mutate({
+                              packageId: deliveryPackage.id,
+                              targetStartDate: targetStartDate || undefined,
+                              targetEndDate: targetEndDate || undefined,
+                              scheduleWindow: deliveryPackage.scheduleWindow,
+                            })
+                          }
+                          variant='outline'
                         >
-                          {check.label}
-                        </p>
-                        <p className={cn('mt-0.5 line-clamp-1 text-xs')}>
-                          {check.detail}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {/* NOTE (flagged): this "Next action" line hand-rolls a
-                    left-accent notice (border-l-2 border-primary). The house
-                    rule prefers the shared InlineNotice for status notices, but
-                    InlineNotice always carries a tinted background, which would
-                    change this row's look — left as a typography-only cleanup
-                    here and surfaced for a follow-up decision. */}
-                <p
-                  className={cn(
-                    'mt-3 border-l-2 border-primary px-3 py-1.5 text-xs',
-                  )}
-                >
-                  <span className={cn('font-semibold text-foreground')}>
-                    Next action:{' '}
-                  </span>
-                  {nextAction}
-                </p>
-                {canEnterReadyStage && canGovernPackageLifecycle ? (
-                  <div className={cn('mt-4 flex flex-wrap items-center gap-3')}>
-                    <MainButton
-                      isDisabled={
-                        !canGovernPackageLifecycle ||
-                        !readyForDelivery ||
-                        transition.isPending
-                      }
-                      onClick={() => {
-                        transition.mutate(
-                          {
-                            packageId: deliveryPackage.id,
-                            status: 'READY',
-                          },
-                          {
-                            onSuccess: () =>
-                              feedback.success('Package marked ready'),
-                            onError: (error) =>
-                              feedback.error(
-                                error,
-                                'Unable to mark the package ready.',
-                              ),
-                          },
-                        )
-                      }}
-                    >
-                      <Icon name='TickCircle' size={15} />
-                      {transition.isPending
-                        ? 'Marking package ready…'
-                        : 'Mark package ready'}
-                    </MainButton>
-                  </div>
-                ) : (
-                  // Explains why the "Mark package ready" action is not shown.
-                  // Only a lifecycle governor (Lead Planner) can move a package's
-                  // stage, so a package member without that authority must be told
-                  // who progresses it rather than be instructed to move a stage
-                  // selector they cannot see — a dead-end this branch avoids.
-                  <p className={cn('mt-4 text-xs')}>
-                    {!canGovernPackageLifecycle
-                      ? 'Progressing this package between stages is a lead planner decision. Complete the outstanding readiness items above so the lead planner can move it into delivery.'
-                      : deliveryPackage.lifecycleStatus === 'DRAFT'
-                        ? 'Move this package to Plan details in progress before marking it ready.'
-                        : deliveryPackage.lifecycleStatus === 'CANCELLED'
-                          ? 'Restore this package to Plan details in progress from the stage selector before marking it ready.'
-                          : 'This package has already moved beyond readiness.'}
-                  </p>
-                )}
-              </section>
+                          {schedule.isPending
+                            ? 'Saving dates…'
+                            : 'Save target dates'}
+                        </MainButton>
+                      ) : null}
+                    </FieldGroup>
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
 
             <TabsContent value='budget'>
-              <section>
+              <section className='bg-surface p-5 rounded-xl border'>
                 <div className={cn('flex items-center justify-between gap-3')}>
                   <div>
                     <h3 className={cn('text-sm font-semibold text-foreground')}>
@@ -829,7 +767,7 @@ export function DeliveryPackageWorkspaceDialog({
                     </h3>
                     <p className={cn('mt-1 text-xs')}>
                       <NumericText>
-                        {`${allocated.toLocaleString()} planned · ${BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}`}
+                        {`${formatCurrency(allocated, currency)} planned · ${BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}`}
                       </NumericText>
                     </p>
                   </div>
@@ -868,6 +806,36 @@ export function DeliveryPackageWorkspaceDialog({
                   </p>
                 ) : null}
                 <div className={cn('mt-3 space-y-2')}>
+                  {deliveryPackage.allocations.map((item) => (
+                    <div
+                      className={cn(
+                        'flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm',
+                      )}
+                      key={item.id}
+                    >
+                      <span className={cn('text-foreground')}>
+                        {item.label}
+                      </span>
+                      <div className={cn('flex items-center gap-2')}>
+                        <span className={cn('font-medium text-foreground')}>
+                          <NumericText>
+                            {formatCurrency(item.amount, currency)}
+                          </NumericText>
+                        </span>
+                        {canManageCommercials ? (
+                          <MainButton
+                            aria-label={`Edit ${item.label} budget`}
+                            size='icon'
+                            title={`Edit ${item.label} budget`}
+                            variant='ghost'
+                            icon={<Icon name='Edit' size={14} />}
+                            isIconOnly
+                            onClick={() => setBudgetToEdit(item.id)}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
                   <div className={cn('grid gap-2 sm:grid-cols-3')}>
                     <div
                       className={cn(
@@ -877,7 +845,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <p className={cn('text-xs')}>Package allocation</p>
                       <p className={cn('text-sm font-medium text-foreground')}>
                         <NumericText>
-                          {packageAllocationAmount.toLocaleString()}
+                          {formatCurrency(packageAllocationAmount, currency)}
                         </NumericText>
                       </p>
                     </div>
@@ -889,7 +857,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <p className={cn('text-xs')}>Provider estimates</p>
                       <p className={cn('text-sm font-medium text-foreground')}>
                         <NumericText>
-                          {serviceEstimateTotal.toLocaleString()}
+                          {formatCurrency(serviceEstimateTotal, currency)}
                         </NumericText>
                       </p>
                     </div>
@@ -908,139 +876,177 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                       >
                         <NumericText>
-                          {packageBudgetHeadroom.toLocaleString()}
+                          {formatCurrency(packageBudgetHeadroom, currency)}
                         </NumericText>
                       </p>
                     </div>
                   </div>
-                  {deliveryPackage.allocations.map((item) => (
-                    <div
-                      className={cn(
-                        'flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm',
-                      )}
-                      key={item.id}
-                    >
-                      <span className={cn('text-foreground')}>
-                        {item.label}
-                      </span>
-                      <div className={cn('flex items-center gap-2')}>
-                        <span className={cn('font-medium text-foreground')}>
-                          <NumericText>
-                            {item.amount.toLocaleString()}
-                          </NumericText>
-                        </span>
-                        {canManageCommercials ? (
-                          <MainButton
-                            aria-label={`Edit ${item.label} budget`}
-                            size='icon'
-                            title={`Edit ${item.label} budget`}
-                            variant='ghost'
-                            icon={<Icon name='Edit' size={14} />}
-                            isIconOnly
-                            onClick={() => setBudgetToEdit(item.id)}
-                          />
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </section>
             </TabsContent>
 
             <TabsContent value='delivery'>
-              <section>
-                <div className={cn('flex items-center justify-between gap-3')}>
-                  <div>
-                    <h3 className={cn('text-sm font-semibold text-foreground')}>
-                      Provider services
-                    </h3>
-                    <p className={cn('mt-1 text-xs font-light')}>
-                      Add the outside services this package needs, then procure
-                      a vendor from the Vendors page.
-                    </p>
-                  </div>
-                  {canManageDelivery ? (
-                    <MainButton
-                      size='sm'
-                      variant='primary'
-                      icon={<Icon name='Add' size={12} />}
-                      isLeftIconVisible
-                      onClick={() => setRecordKind('engagement')}
-                    >
-                      Add required service
-                    </MainButton>
-                  ) : null}
-                </div>
-                <div className={cn('mt-3 space-y-2')}>
-                  {deliveryPackage.serviceEngagements.map((item) => (
-                    <div
-                      className={cn(
-                        'rounded-md border border-border px-3 py-2',
-                      )}
-                      key={item.id}
-                    >
-                      <div
-                        className={cn(
-                          'flex items-center justify-between gap-3',
-                        )}
+              <div className={cn('space-y-5 bg-surface p-5 rounded-xl border')}>
+                <PackageTeamPanel
+                  packageTeam={deliveryPackage.packageTeam}
+                  canManage={canManagePackageTeam}
+                  onSave={async (teamMemberId, role, responsibility) => {
+                    try {
+                      await addTeamMember.mutateAsync({
+                        packageId: deliveryPackage.id,
+                        teamMemberId,
+                        role,
+                        responsibility,
+                      })
+                      feedback.success('Package responsibility saved')
+                    } catch (error) {
+                      feedback.error(
+                        error,
+                        'Unable to change this package responsibility.',
+                      )
+                      throw error
+                    }
+                  }}
+                  pending={addTeamMember.isPending}
+                  eventTeam={teamMembers}
+                />
+                <section className='mt-10'>
+                  <div
+                    className={cn('flex items-center justify-between gap-3')}
+                  >
+                    <div>
+                      <h3
+                        className={cn('text-sm font-semibold text-foreground')}
                       >
-                        <p
-                          className={cn('text-sm font-medium text-foreground')}
-                        >
-                          {item.name}
-                        </p>
-                      </div>
-                      <p className={cn('mt-1 line-clamp-2 text-xs')}>
-                        {item.brief}
+                        Provider services
+                      </h3>
+                      <p className={cn('mt-1 text-xs')}>
+                        Add the outside services this package needs, then
+                        procure a vendor from the Vendors page.
                       </p>
-                      <p className={cn('mt-2 text-xs')}>
-                        <NumericText>
-                          {`Estimated service cost: ${item.estimatedAmount?.toLocaleString() ?? 'Not estimated'}`}
-                        </NumericText>
-                      </p>
-                      <p className={cn('mt-1 text-xs text-foreground-muted')}>
-                        Coordinator:{' '}
-                        {item.coordinatorPackageMemberId
-                          ? packageMemberNameById.get(
-                              item.coordinatorPackageMemberId,
-                            ) ?? 'Former package member'
-                          : 'Not assigned'}
-                      </p>
-                      {/*
-                        Editing and cancelling are both refused once a service
-                        reaches a terminal state — closed and cancelled records
-                        are procurement history, which is never rewritten.
-                      */}
-                      {item.lifecycleStatus !== 'CLOSED' &&
-                        item.lifecycleStatus !== 'CANCELLED' && (
-                          <div className={cn('mt-2 flex flex-wrap gap-2')}>
-                            {canCancelProviderService && (
-                              <MainButton
-                                size='sm'
-                                variant='ghost'
-                                className={cn('text-danger')}
-                                onClick={() => setServiceToCancel(item.id)}
-                              >
-                                Cancel service
-                              </MainButton>
-                            )}
-                            {canManageDelivery && (
-                              <MainButton
-                                size='sm'
-                                variant='primaryOutline'
-                                icon={<Icon name='Edit' size={12} />}
-                                isLeftIconVisible
-                                onClick={() => setServiceToEdit(item.id)}
-                              >
-                                Edit service
-                              </MainButton>
-                            )}
-                          </div>
-                        )}
                     </div>
-                  ))}
-                </div>
-              </section>
+                    {canManageDelivery ? (
+                      <MainButton
+                        size='sm'
+                        variant='primary'
+                        icon={<Icon name='Add' size={12} />}
+                        isLeftIconVisible
+                        onClick={() => setRecordKind('engagement')}
+                      >
+                        Add required service
+                      </MainButton>
+                    ) : null}
+                  </div>
+                  <div className={cn('mt-4 space-y-3')}>
+                    {deliveryPackage.serviceEngagements.map((item) => (
+                      <Card className={cn('p-5')} key={item.id}>
+                        <div
+                          className={cn(
+                            'grid gap-5 lg:grid-cols-[minmax(18rem,1fr)_minmax(9rem,0.35fr)_minmax(12rem,0.45fr)_auto] lg:items-center',
+                          )}
+                        >
+                          <div className={cn('flex min-w-0 items-start gap-3')}>
+                            <Icon
+                              className={cn('mt-0.5 text-foreground-muted')}
+                              name='Briefcase'
+                              size={18}
+                            />
+                            <div className={cn('min-w-0')}>
+                              <p
+                                className={cn(
+                                  'text-sm font-semibold text-foreground',
+                                )}
+                              >
+                                {item.name}
+                              </p>
+                              <p
+                                className={cn(
+                                  'mt-1 text-xs max-w-sm text-foreground-muted font-light',
+                                )}
+                              >
+                                {item.brief}
+                              </p>
+                            </div>
+                          </div>
+                          <div>
+                            <p className={cn('text-xs text-foreground-muted')}>
+                              Estimated cost
+                            </p>
+                            <p
+                              className={cn(
+                                'mt-1 text-sm font-medium text-foreground',
+                              )}
+                            >
+                              <NumericText>
+                                {item.estimatedAmount === null
+                                  ? 'Not estimated'
+                                  : formatCurrency(
+                                      item.estimatedAmount,
+                                      currency,
+                                    )}
+                              </NumericText>
+                            </p>
+                          </div>
+                          <div>
+                            <p className={cn('text-xs text-foreground-muted')}>
+                              Coordinator
+                            </p>
+                            <p
+                              className={cn(
+                                'mt-1 truncate text-sm font-medium text-foreground',
+                              )}
+                            >
+                              {item.coordinatorPackageMemberId
+                                ? (packageMemberNameById.get(
+                                    item.coordinatorPackageMemberId,
+                                  ) ?? 'Former package member')
+                                : 'Not assigned'}
+                            </p>
+                          </div>
+                          {item.lifecycleStatus !== 'CLOSED' &&
+                          item.lifecycleStatus !== 'CANCELLED' &&
+                          (canManageDelivery || canCancelProviderService) ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <MainButton
+                                  aria-label={`Actions for ${item.name}`}
+                                  icon={<Icon name='More2' size={16} />}
+                                  isIconOnly
+                                  size='icon'
+                                  title={`Actions for ${item.name}`}
+                                  variant='ghost'
+                                />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align='end'>
+                                {canManageDelivery ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => setServiceToEdit(item.id)}
+                                  >
+                                    <Icon name='Edit' size={14} />
+                                    Edit service
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canManageDelivery && canCancelProviderService ? (
+                                  <DropdownMenuSeparator />
+                                ) : null}
+                                {canCancelProviderService ? (
+                                  <DropdownMenuItem
+                                    variant='destructive'
+                                    onSelect={() => setServiceToCancel(item.id)}
+                                  >
+                                    <Icon name='Trash' size={14} />
+                                    Cancel service
+                                  </DropdownMenuItem>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : null}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </section>
+              </div>
             </TabsContent>
 
             <TabsContent value='outputs'>
@@ -1072,9 +1078,15 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                         key={task.id}
                       >
-                        <div className={cn('flex items-start justify-between gap-3')}>
+                        <div
+                          className={cn(
+                            'flex items-start justify-between gap-3',
+                          )}
+                        >
                           <p
-                            className={cn('text-sm font-medium text-foreground')}
+                            className={cn(
+                              'text-sm font-medium text-foreground',
+                            )}
                           >
                             {task.title}
                           </p>
@@ -1115,8 +1127,13 @@ export function DeliveryPackageWorkspaceDialog({
                                   clearAssignedTo: value === '__none__',
                                 },
                                 {
-                                  onSuccess: () => feedback.success('Task assignment updated'),
-                                  onError: (error) => feedback.error(error, 'Unable to update task assignment.'),
+                                  onSuccess: () =>
+                                    feedback.success('Task assignment updated'),
+                                  onError: (error) =>
+                                    feedback.error(
+                                      error,
+                                      'Unable to update task assignment.',
+                                    ),
                                 },
                               )
                             }}
@@ -1125,7 +1142,9 @@ export function DeliveryPackageWorkspaceDialog({
                               <SelectValue placeholder='Unassigned' />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value='__none__'>Unassigned</SelectItem>
+                              <SelectItem value='__none__'>
+                                Unassigned
+                              </SelectItem>
                               {taskAssigneeOptions.map((assignee) => (
                                 <SelectItem
                                   key={assignee.packageMemberId}
@@ -1201,9 +1220,13 @@ export function DeliveryPackageWorkspaceDialog({
                         ownerPackageMemberId,
                       },
                       {
-                        onSuccess: () => feedback.success('Deliverable owner updated'),
+                        onSuccess: () =>
+                          feedback.success('Deliverable owner updated'),
                         onError: (error) =>
-                          feedback.error(error, 'Unable to reassign the deliverable.'),
+                          feedback.error(
+                            error,
+                            'Unable to reassign the deliverable.',
+                          ),
                       },
                     )
                   }
@@ -1270,6 +1293,105 @@ export function DeliveryPackageWorkspaceDialog({
         </div>
       </AppDialog>
 
+      <AppDialog
+        description='Update the package lifecycle stage and delivery confidence.'
+        footer={
+          <div className={cn('flex justify-end')}>
+            <MainButton onClick={() => setDetailsOpen(false)}>Done</MainButton>
+          </div>
+        }
+        open={detailsOpen}
+        title='Edit package details'
+        onOpenChange={setDetailsOpen}
+      >
+        <FieldGroup>
+          <Field>
+            <FieldLabel>Current stage</FieldLabel>
+            {canGovernPackageLifecycle ? (
+              <Select
+                value={deliveryPackage.lifecycleStatus}
+                onValueChange={(status) =>
+                  transition.mutate(
+                    {
+                      packageId: deliveryPackage.id,
+                      status: status as DeliveryPackageStatus,
+                    },
+                    {
+                      onSuccess: () =>
+                        feedback.success('Package stage updated'),
+                      onError: (error) =>
+                        feedback.error(
+                          error,
+                          'Unable to change the package stage.',
+                        ),
+                    },
+                  )
+                }
+              >
+                <SelectTrigger className={cn('w-full')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {stageOptions.map((status) => (
+                    <SelectItem
+                      disabled={status === deliveryPackage.lifecycleStatus}
+                      key={status}
+                      value={status}
+                    >
+                      {PACKAGE_STATUS_LABELS[status]}
+                      {status === deliveryPackage.lifecycleStatus
+                        ? ' (current)'
+                        : status === previousStatus
+                          ? deliveryPackage.lifecycleStatus === 'CANCELLED'
+                            ? ' (restore)'
+                            : ' (move back)'
+                          : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className={cn('text-sm font-medium text-foreground')}>
+                {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
+              </p>
+            )}
+          </Field>
+          <Field>
+            <FieldLabel>Delivery confidence</FieldLabel>
+            <Select
+              disabled={!canManagePackage}
+              value={deliveryPackage.health}
+              onValueChange={(health) =>
+                setHealth.mutate(
+                  {
+                    packageId: deliveryPackage.id,
+                    health: health as PackageHealth,
+                  },
+                  {
+                    onSuccess: () =>
+                      feedback.success('Delivery confidence updated'),
+                    onError: (error) =>
+                      feedback.error(
+                        error,
+                        'Unable to update delivery confidence.',
+                      ),
+                  },
+                )
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='ON_TRACK'>On track</SelectItem>
+                <SelectItem value='AT_RISK'>Needs attention</SelectItem>
+                <SelectItem value='BLOCKED'>Cannot proceed</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        </FieldGroup>
+      </AppDialog>
+
       <AddPackageRecordDialog
         eventId={eventId}
         kind={
@@ -1299,7 +1421,9 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={(next) => {
           if (!next) setTaskToEdit(null)
         }}
-        task={deliveryPackage.tasks.find((task) => task.id === taskToEdit) ?? null}
+        task={
+          deliveryPackage.tasks.find((task) => task.id === taskToEdit) ?? null
+        }
         taskAssignees={taskAssigneeOptions}
       />
       {/* Shared reason capture for the request-changes / waive decisions. */}

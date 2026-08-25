@@ -47,7 +47,7 @@ export function AppDialog({
           viewport edge.
         */}
         <header className={cn("border-b border-border bg-surface")}>
-          <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+          <div className={cn("mx-auto w-full max-w-6xl px-8 py-6")}>
             <h1
               className={cn(
                 "m-0 text-2xl font-semibold leading-tight tracking-tight text-foreground",
@@ -57,11 +57,11 @@ export function AppDialog({
             </h1>
           </div>
         </header>
-        <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+        <div className={cn("mx-auto w-full max-w-6xl px-8 py-6")}>
           {children}
         </div>
         {footer && (
-          <div className={cn("border-t border-border bg-surface px-5 py-4")}>
+          <div className={cn("border-t border-border bg-surface px-8 py-4")}>
             {footer}
           </div>
         )}

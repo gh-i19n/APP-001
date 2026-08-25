@@ -75,7 +75,7 @@ function CommercialControl({
   return (
     <section
       aria-label='Commercial control'
-      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4')}
+      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-2')}
     >
       {entries.map((entry) => (
         <dl
@@ -162,7 +162,7 @@ export function MasterPlanView() {
       {() => (
         <section
           className={cn(
-            'mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16',
+            'mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pb-16',
           )}
         >
           <PageHeader
@@ -251,12 +251,59 @@ export function MasterPlanView() {
               </div>
             </InlineNotice>
           ) : null}
-
-          <CommercialControl
-            currency={currency}
-            isLoading={workspaceQuery.isLoading}
-            position={workspace?.position}
-          />
+          <section className='grid grid-cols-2 gap-4'>
+            <CommercialControl
+              currency={currency}
+              isLoading={workspaceQuery.isLoading}
+              position={workspace?.position}
+            />
+            {activePackages.length ? (
+              <section
+                className={cn(
+                  ' rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between',
+                )}
+              >
+                <div>
+                  <p className={cn('m-0 text-xs font-semibold text-primary')}>
+                    Delivery baseline
+                  </p>
+                  <h2
+                    className={cn(
+                      'm-0 mt-2 text-xl font-semibold tracking-tight text-foreground',
+                    )}
+                  >
+                    <NumericText>
+                      {workspace?.plan?.latestBaselineVersion
+                        ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
+                        : 'Ready to approve the delivery plan?'}
+                    </NumericText>
+                  </h2>
+                  <p className={cn('m-0 mt-1 max-w-2xl text-sm font-light')}>
+                    Check Readiness first. Approval freezes the agreed packages,
+                    owners, dates, outputs, services, and budget as an auditable
+                    version.
+                  </p>
+                </div>
+                <MainButton
+                  className={cn('w-fit')}
+                  icon={<Icon name='TickCircle' size={14} />}
+                  isDisabled={
+                    !canApprovePlan || !workspace?.plan || baseline.isPending
+                  }
+                  isLeftIconVisible
+                  isLoading={baseline.isPending}
+                  onClick={() => baseline.mutate(undefined)}
+                  variant='primary'
+                >
+                  {baseline.isPending
+                    ? 'Approving plan…'
+                    : workspace?.plan?.latestBaselineVersion
+                      ? 'Approve updated plan'
+                      : 'Approve plan for delivery'}
+                </MainButton>
+              </section>
+            ) : null}
+          </section>
 
           <section className={cn('mt-10')}>
             <div
@@ -265,7 +312,7 @@ export function MasterPlanView() {
               <div>
                 <h2
                   className={cn(
-                    'm-0 text-2xl font-semibold tracking-tight text-foreground',
+                    'm-0 text-xl font-semibold tracking-tight text-foreground',
                   )}
                 >
                   Delivery plan
@@ -341,61 +388,6 @@ export function MasterPlanView() {
                   onCreate={() => undefined}
                 />
               ) : null}
-            </section>
-          ) : null}
-
-          {activePackages.length ? (
-            <section
-              className={cn(
-                'mt-10 rounded-xl bg-primary-subtle p-6 border border-border sm:flex sm:items-center sm:justify-between sm:gap-6',
-              )}
-            >
-              <div>
-                {/* Eyebrow uses the system signature (capitalize + wide
-                    tracking, primary colour) shared by every PageHeader and
-                    section eyebrow across the lifecycle pages, rather than a
-                    bespoke all-caps literal. */}
-                <p
-                  className={cn(
-                    'm-0 text-xs font-semibold capitalize tracking-widest text-primary',
-                  )}
-                >
-                  Delivery baseline
-                </p>
-                <h2
-                  className={cn(
-                    'm-0 mt-2 text-xl font-semibold tracking-tight text-foreground',
-                  )}
-                >
-                  <NumericText>
-                    {workspace?.plan?.latestBaselineVersion
-                      ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
-                      : 'Ready to approve the delivery plan?'}
-                  </NumericText>
-                </h2>
-                <p className={cn('m-0 mt-1 max-w-2xl text-sm font-light')}>
-                  Check Readiness first. Approval freezes the agreed packages,
-                  owners, dates, outputs, services, and budget as an auditable
-                  version.
-                </p>
-              </div>
-              <MainButton
-                className={cn('mt-4 sm:mt-0')}
-                icon={<Icon name='TickCircle' size={14} />}
-                isDisabled={
-                  !canApprovePlan || !workspace?.plan || baseline.isPending
-                }
-                isLeftIconVisible
-                isLoading={baseline.isPending}
-                onClick={() => baseline.mutate(undefined)}
-                variant='primary'
-              >
-                {baseline.isPending
-                  ? 'Approving plan…'
-                  : workspace?.plan?.latestBaselineVersion
-                    ? 'Approve updated plan'
-                    : 'Approve plan for delivery'}
-              </MainButton>
             </section>
           ) : null}
 

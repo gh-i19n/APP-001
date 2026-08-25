@@ -150,7 +150,7 @@ export function DeliveryPackageBoard({
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-foreground-muted">
+                <span className="text-xs lowercase font-medium text-foreground-muted/60">
                   {deliveryPackage.packageCode}
                 </span>
                 <Badge variant={healthVariant(deliveryPackage.health)}>
@@ -162,7 +162,7 @@ export function DeliveryPackageBoard({
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
                 {deliveryPackage.name}
               </h3>
-              <p className="m-0 mt-1 line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+              <p className="m-0 mt-1 line-clamp-2 text-xs text-foreground-muted/70">
                 {deliveryPackage.outcome}
               </p>
             </div>
