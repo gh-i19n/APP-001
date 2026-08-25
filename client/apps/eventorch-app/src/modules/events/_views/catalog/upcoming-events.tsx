@@ -56,7 +56,7 @@ export function UpcomingEvents({ items }: UpcomingEventsProps) {
   }
 
   return (
-    <Card className='h-full overflow-hidden'>
+    <Card className='overflow-hidden'>
       <CardHeader>
         <div className='flex items-center gap-3'>
           <Icon strokeWidth={1.5} name='Calendar' size={16} />

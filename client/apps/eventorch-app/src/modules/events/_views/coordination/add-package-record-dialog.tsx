@@ -483,7 +483,7 @@ export function AddPackageRecordDialog({
                       key={coordinator.packageMemberId}
                       value={coordinator.packageMemberId}
                     >
-                      {coordinator.name} — {coordinator.responsibility}
+                      {coordinator.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -518,7 +518,7 @@ export function AddPackageRecordDialog({
                       key={owner.packageMemberId}
                       value={owner.packageMemberId}
                     >
-                      {owner.name} — {owner.responsibility}
+                      {owner.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -552,7 +552,7 @@ export function AddPackageRecordDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">
-                  Not tied to a service (package-level)
+                  Due on the event timeline (not service-specific)
                 </SelectItem>
                 {serviceEngagements.map((engagement) => (
                   <SelectItem key={engagement.id} value={engagement.id}>
@@ -586,10 +586,10 @@ export function AddPackageRecordDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(DELIVERABLE_TIMING_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
+                        ([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
                     ),
                   )}
                 </SelectContent>
@@ -642,7 +642,7 @@ export function AddPackageRecordDialog({
                     key={assignee.packageMemberId}
                     value={assignee.packageMemberId}
                   >
-                    {assignee.name} — {assignee.responsibility}
+                    {assignee.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -37,8 +37,6 @@ export function EditPackageTaskDialog({
   const updateTask = useUpdateTask(eventId)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [status, setStatus] = useState('OPEN')
-  const [blockedReason, setBlockedReason] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [assignedPackageMemberId, setAssignedPackageMemberId] = useState('__none__')
 
@@ -46,8 +44,6 @@ export function EditPackageTaskDialog({
     if (!task) return
     setTitle(task.title)
     setDescription(task.description ?? '')
-    setStatus(task.status)
-    setBlockedReason(task.blockedReason ?? '')
     setDueDate(task.dueDate ?? '')
     setAssignedPackageMemberId(task.assignedPackageMemberId ?? '__none__')
   }, [task])
@@ -62,8 +58,6 @@ export function EditPackageTaskDialog({
         expectedVersion: task.version,
         title: title.trim(),
         description: description.trim() || null,
-        status,
-        blockedReason: status === 'BLOCKED' ? blockedReason.trim() : null,
         dueDate: dueDate || null,
         clearDueDate: !dueDate,
         assignedPackageMemberId:
@@ -107,20 +101,6 @@ export function EditPackageTaskDialog({
         </div>
         <div className='grid gap-4 sm:grid-cols-2'>
           <div className='space-y-2'>
-            <label className='text-sm text-foreground-muted'>Status</label>
-            <Select onValueChange={setStatus} value={status}>
-              <SelectTrigger className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='OPEN'>Open</SelectItem>
-                <SelectItem value='IN_PROGRESS'>In progress</SelectItem>
-                <SelectItem value='BLOCKED'>Blocked</SelectItem>
-                <SelectItem value='DONE'>Complete</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className='space-y-2'>
             <label className='text-sm text-foreground-muted'>Assignee</label>
             <Select
               onValueChange={setAssignedPackageMemberId}
@@ -136,7 +116,7 @@ export function EditPackageTaskDialog({
                     key={assignee.packageMemberId}
                     value={assignee.packageMemberId}
                   >
-                    {assignee.name} — {assignee.responsibility}
+                    {assignee.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -147,25 +127,12 @@ export function EditPackageTaskDialog({
             <DatePicker onChange={setDueDate} placeholder='Select due date' value={dueDate} />
           </div>
         </div>
-        {status === 'BLOCKED' ? (
-          <div className='space-y-2'>
-            <label className='text-sm text-foreground-muted' htmlFor='package-task-blocked-reason'>
-              Why is this task blocked?
-            </label>
-            <Textarea
-              id='package-task-blocked-reason'
-              onChange={(event) => setBlockedReason(event.target.value)}
-              placeholder='Explain what is stopping delivery and what decision is needed.'
-              value={blockedReason}
-            />
-          </div>
-        ) : null}
         <div className='flex justify-end gap-2'>
           <MainButton onClick={() => onOpenChange(false)} type='button' variant='outline'>
             Cancel
           </MainButton>
           <MainButton
-            disabled={!title.trim() || updateTask.isPending || (status === 'BLOCKED' && !blockedReason.trim())}
+            disabled={!title.trim() || updateTask.isPending}
             type='submit'
             variant='primary'
           >

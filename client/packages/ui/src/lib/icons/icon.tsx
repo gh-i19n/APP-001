@@ -56,5 +56,5 @@ export function Icon({
     );
   }
 
-  // return <Component size={size} strokeWidth={strokeWidth} {...sharedProps} />;
+  return <Component size={size} strokeWidth={strokeWidth} {...sharedProps} />;
 }

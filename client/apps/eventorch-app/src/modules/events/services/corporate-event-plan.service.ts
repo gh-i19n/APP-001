@@ -38,6 +38,7 @@ import type {
   CreateDeliveryPackageInput,
   DeliveryPackageTemplateContents,
   DeliveryPackageStatus,
+  DeliveryStrategy,
   PackageDependencyStatus,
   PackageDependencyType,
   PackageTeamRole,
@@ -264,6 +265,24 @@ export class CorporateEventPlanService {
       health,
     });
     return unwrap(response?.data, "Unable to change package health.");
+  }
+
+  /** Corrects how an existing package will be delivered and funded. */
+  async updateDeliveryPackageSetup(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly deliveryStrategy: DeliveryStrategy;
+      readonly budgetTreatment: PackageBudgetTreatment;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/setup`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update package setup.");
   }
 
   /** Places a package in the event-time timeline without changing its 5C stage. */
@@ -549,6 +568,30 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package deliverable.");
+  }
+
+  /** Corrects an unfinished package deliverable without changing its lifecycle. */
+  async updatePackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    input: {
+      readonly serviceEngagementId?: string;
+      readonly name: string;
+      readonly description?: string;
+      readonly acceptanceCriteria: string;
+      readonly ownerPackageMemberId: string;
+      readonly dueDate?: string;
+      readonly timingProfile: PackageScheduleWindow;
+      readonly deemedAcceptanceEnabled: boolean;
+      readonly deemedAcceptanceDays: number;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the package deliverable.");
   }
 
   /** Moves preparation of an unfinished output to another package member. */

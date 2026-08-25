@@ -6,6 +6,9 @@ import org.i19n.eventorch.modules.event.planning.application.port.ServiceRequire
 import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ConceptInternalReview;
@@ -56,6 +59,8 @@ class EventPermissionsTaskTest {
     private final UUID eventId = UUID.randomUUID();
     private final UUID taskId = UUID.randomUUID();
     private final UUID reviewId = UUID.randomUUID();
+    private final UUID packageId = UUID.randomUUID();
+    private final UUID deliverableId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -122,6 +127,26 @@ class EventPermissionsTaskTest {
         assertThat(permissions.canDecideConceptReview(reviewId)).isFalse();
     }
 
+    @Test
+    void leadPlannerMayNotSubmitAnotherMembersDeliverable() {
+        onTeamAs(EventRole.LEAD_PLANNER);
+        stubDeliverableOwner(UUID.randomUUID());
+
+        assertThat(permissions.ownsDeliverable(
+            eventId.toString(), packageId, deliverableId))
+            .isFalse();
+    }
+
+    @Test
+    void assignedPackageMemberMaySubmitTheirDeliverable() {
+        onTeamAs(EventRole.COLLABORATOR);
+        stubDeliverableOwner(userId);
+
+        assertThat(permissions.ownsDeliverable(
+            eventId.toString(), packageId, deliverableId))
+            .isTrue();
+    }
+
     private void onTeamAs(EventRole role) {
         EventTeamMember membership = new EventTeamMember();
         membership.setEventRole(role);
@@ -140,5 +165,35 @@ class EventPermissionsTaskTest {
         review.setEventId(eventId);
         review.setReviewerId(reviewerId);
         return review;
+    }
+
+    private void stubDeliverableOwner(UUID ownerUserId) {
+        UUID packageMemberId = UUID.randomUUID();
+        UUID teamMemberId = UUID.randomUUID();
+        DeliveryPackage deliveryPackage = new DeliveryPackage();
+        deliveryPackage.setId(packageId);
+        deliveryPackage.setEventId(eventId);
+        PackageDeliverable deliverable = new PackageDeliverable();
+        deliverable.setId(deliverableId);
+        deliverable.setDeliveryPackageId(packageId);
+        deliverable.setOwnerPackageMemberId(packageMemberId);
+        PackageTeamMember packageMember = new PackageTeamMember();
+        packageMember.setId(packageMemberId);
+        packageMember.setDeliveryPackageId(packageId);
+        packageMember.setTeamMemberId(teamMemberId);
+        EventTeamMember owner = new EventTeamMember();
+        owner.setId(teamMemberId);
+        owner.setEventId(eventId);
+        owner.setUserId(ownerUserId);
+
+        when(coordinationCommercialPort.findPackageByIdAndEventId(packageId, eventId))
+            .thenReturn(Optional.of(deliveryPackage));
+        when(coordinationCommercialPort.findDeliverableByIdAndPackageId(
+            deliverableId, packageId))
+            .thenReturn(Optional.of(deliverable));
+        when(coordinationCommercialPort.findActivePackageTeamMember(
+            packageId, packageMemberId))
+            .thenReturn(Optional.of(packageMember));
+        when(teamMemberRepository.findById(teamMemberId)).thenReturn(Optional.of(owner));
     }
 }

@@ -109,6 +109,24 @@ public class PackageDeliveryController {
                 deliveryService.createDeliverable(eventId, packageId, command))));
     }
 
+    /** Corrects an unfinished output without changing its lifecycle status. */
+    @PatchMapping("/deliverables/{deliverableId}")
+    @PreAuthorize("@eventPerms.canEditDeliverable(#eventId, #packageId, #deliverableId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> updateDeliverable(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdateDeliverable request
+    ) {
+        var command = new PackageDeliveryService.UpdateDeliverableCommand(
+            request.serviceEngagementId(), request.name(), request.description(),
+            request.acceptanceCriteria(), request.ownerPackageMemberId(), request.dueDate(),
+            request.timingProfile(), request.deemedAcceptanceEnabled(), request.deemedAcceptanceDays());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.updateDeliverable(eventId, packageId, deliverableId, command))));
+    }
+
     /** Reassigns preparation of one unfinished output within the package team. */
     @PatchMapping("/deliverables/{deliverableId}/owner")
     @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
@@ -145,7 +163,7 @@ public class PackageDeliveryController {
 
     /** Records the provider's submission of one output for review. */
     @PostMapping("/deliverables/{deliverableId}/submit")
-    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    @PreAuthorize("@eventPerms.ownsDeliverable(#eventId, #packageId, #deliverableId)")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> submit(
         @PathVariable String eventId,
         @PathVariable UUID packageId,

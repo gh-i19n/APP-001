@@ -27,7 +27,10 @@ import {
   useTransitionPackageEngagementMutation,
   useWaivePackageDeliverableMutation,
 } from '../../hooks/use-corporate-plan'
-import { useEventAuthorization, useEventTeamMembers } from '../../hooks/use-planner-event'
+import {
+  useEventAuthorization,
+  useEventTeamMembers,
+} from '../../hooks/use-planner-event'
 import { useSession } from '@/lib/session'
 import { canEventAction, canPackage } from '../../lib/event-authorization'
 import { feedback } from '@/lib/tools/feedback'
@@ -46,6 +49,7 @@ import type { RfpCandidate } from '../../types/procurement'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { ENGAGEMENT_STATUS_LABELS } from './planner-language'
 import { CreateRfpDialog } from './rfp-builder/create-rfp-dialog'
+import { EditPackageDeliverableDialog } from './edit-package-deliverable-dialog'
 import { RecordRfpProposalDialog } from './rfp-builder/record-rfp-proposal-dialog'
 import { RfpWorkingPanel } from './rfp-builder/rfp-working-panel'
 import { ServiceDeliverablesPanel } from './rfp-builder/service-deliverables-panel'
@@ -175,7 +179,8 @@ export function ServiceWorkspaceView() {
   // Slice 2 deliverable lifecycle mutations, driven from the deliverables panel.
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
   const acceptDeliverable = useAcceptPackageDeliverableMutation(eventId)
-  const assignDeliverableOwner = useAssignPackageDeliverableOwnerMutation(eventId)
+  const assignDeliverableOwner =
+    useAssignPackageDeliverableOwnerMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const acceptPackage = useTransitionDeliveryPackageMutation(eventId)
@@ -194,6 +199,8 @@ export function ServiceWorkspaceView() {
   const [reasonTarget, setReasonTarget] = useState<PackageDeliverable | null>(
     null,
   )
+  const [deliverableToEdit, setDeliverableToEdit] =
+    useState<PackageDeliverable | null>(null)
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -263,6 +270,10 @@ export function ServiceWorkspaceView() {
   // decisions. Both fall back to false without a resolved package.
   const currentTeamMemberId =
     team.data?.find((member) => member.userId === session?.user.id)?.id ?? null
+  const currentPackageMemberId =
+    resolved?.deliveryPackage.packageTeam.find(
+      (member) => member.teamMemberId === currentTeamMemberId,
+    )?.id ?? null
   const canManageDelivery = resolved
     ? canPackage(
         actor,
@@ -298,11 +309,16 @@ export function ServiceWorkspaceView() {
       onSuccess: () => {
         setReasonKind(null)
         setReasonTarget(null)
+        feedback.success('Changes requested')
       },
       onError: (error: unknown) =>
-        feedback.error(error, 'Unable to record that decision. Please try again.'),
+        feedback.error(
+          error,
+          'Unable to record that decision. Please try again.',
+        ),
     }
-    if (reasonKind === 'request-changes') requestChanges.mutate(input, onSettled)
+    if (reasonKind === 'request-changes')
+      requestChanges.mutate(input, onSettled)
     else waiveDeliverable.mutate(input, onSettled)
   }
 
@@ -343,8 +359,8 @@ export function ServiceWorkspaceView() {
   const engagement = resolved?.engagement ?? null
   const deliveryPackage = resolved?.deliveryPackage ?? null
   const coordinatorName = engagement?.coordinatorPackageMemberId
-    ? packageMemberNameById.get(engagement.coordinatorPackageMemberId) ??
-      'Former package member'
+    ? (packageMemberNameById.get(engagement.coordinatorPackageMemberId) ??
+      'Former package member')
     : 'Not assigned'
   const isCancelled = engagement?.lifecycleStatus === 'CANCELLED'
   const uncosted = !engagement?.estimatedAmount
@@ -359,7 +375,7 @@ export function ServiceWorkspaceView() {
       : `Step ${currentIndex + 1} of ${RAIL_STAGES.length}`
 
   return (
-    <DesignShell active='coordination'>
+    <DesignShell active="coordination">
       {() => (
         <section
           className={cn(
@@ -376,15 +392,15 @@ export function ServiceWorkspaceView() {
           ) : isError ? (
             <>
               <PageHeader
-                description='We could not load this service just now.'
-                eyebrow='Coordination · Service'
-                title='Service workspace'
+                description="We could not load this service just now."
+                eyebrow="Coordination · Service"
+                title="Service workspace"
               />
               <InlineNotice
                 className={cn('mt-6')}
-                icon={<Icon name='Warning2' size={16} />}
-                title='This service could not be loaded'
-                tone='risk'
+                icon={<Icon name="Warning2" size={16} />}
+                title="This service could not be loaded"
+                tone="risk"
               >
                 <div
                   className={cn(
@@ -394,7 +410,7 @@ export function ServiceWorkspaceView() {
                   <span>
                     We could not retrieve the workspace for this service.
                   </span>
-                  <MainButton onClick={retry} size='sm' variant='outline'>
+                  <MainButton onClick={retry} size="sm" variant="outline">
                     Try again
                   </MainButton>
                 </div>
@@ -403,11 +419,11 @@ export function ServiceWorkspaceView() {
           ) : !resolved || !engagement || !deliveryPackage ? (
             <EmptyState
               className={cn('mt-4 bg-surface border border-border')}
-              icon={<Icon name='SearchNormal' size={20} />}
-              title='Service not found'
-              description='This service no longer exists, or it belongs to a different event. Head back to the Services register to pick another.'
+              icon={<Icon name="SearchNormal" size={20} />}
+              title="Service not found"
+              description="This service no longer exists, or it belongs to a different event. Head back to the Services register to pick another."
               actions={
-                <MainButton href={servicesHref} variant='primary'>
+                <MainButton href={servicesHref} variant="primary">
                   Back to Services
                 </MainButton>
               }
@@ -416,7 +432,7 @@ export function ServiceWorkspaceView() {
             <>
               <PageHeader
                 description={engagement.brief}
-                eyebrow='Coordination · Service'
+                eyebrow="Coordination · Service"
                 title={engagement.name}
               />
 
@@ -512,9 +528,9 @@ export function ServiceWorkspaceView() {
                 <>
                   <InlineNotice
                     className={cn('mt-8')}
-                    icon={<Icon name='Warning2' size={16} />}
-                    title='This service engagement was cancelled'
-                    tone='neutral'
+                    icon={<Icon name="Warning2" size={16} />}
+                    title="This service engagement was cancelled"
+                    tone="neutral"
                   >
                     It is kept for reference. Sourcing and delivery actions are
                     no longer available for a cancelled engagement.
@@ -530,6 +546,9 @@ export function ServiceWorkspaceView() {
                           packageId: deliveryPackage.id,
                           deliverableId: deliverable.id,
                         })
+                      }
+                      onEdit={
+                        canManageDelivery ? setDeliverableToEdit : undefined
                       }
                       onRequestChanges={(deliverable) => {
                         setReasonTarget(deliverable)
@@ -558,7 +577,11 @@ export function ServiceWorkspaceView() {
                       'mt-10 grid items-start gap-8 lg:grid-cols-3',
                     )}
                   >
-                    <div className={cn('lg:col-span-2 bg-surface p-6 border border-border rounded-xl')}>
+                    <div
+                      className={cn(
+                        'lg:col-span-2 bg-surface p-6 border border-border rounded-xl',
+                      )}
+                    >
                       <h2
                         className={cn(
                           'm-0 text-sm font-semibold text-foreground',
@@ -603,7 +626,11 @@ export function ServiceWorkspaceView() {
                       </div>
                     </div>
 
-                    <div className={cn('lg:col-span-1 bg-surface p-6 border border-border rounded-xl')}>
+                    <div
+                      className={cn(
+                        'lg:col-span-1 bg-surface p-6 border border-border rounded-xl',
+                      )}
+                    >
                       <div
                         className={cn(
                           'flex items-baseline justify-between gap-3',
@@ -628,10 +655,15 @@ export function ServiceWorkspaceView() {
                   </div>
 
                   {/* Deliverables: what the provider must hand over. */}
-                  <div className={cn('mt-10 bg-surface p-6 border border-border rounded-xl')}>
+                  <div
+                    className={cn(
+                      'mt-10 bg-surface p-6 border border-border rounded-xl',
+                    )}
+                  >
                     <ServiceDeliverablesPanel
                       canAcceptOutputs={canAcceptOutputs}
                       canManageDelivery={canManageDelivery}
+                      currentPackageMemberId={currentPackageMemberId}
                       deliverables={deliverables}
                       ownerNameById={packageMemberNameById}
                       ownerOptions={deliverableOwnerOptions}
@@ -641,6 +673,9 @@ export function ServiceWorkspaceView() {
                           packageId: deliveryPackage.id,
                           deliverableId: deliverable.id,
                         })
+                      }
+                      onEdit={
+                        canManageDelivery ? setDeliverableToEdit : undefined
                       }
                       onAssignOwner={(deliverable, ownerPackageMemberId) =>
                         assignDeliverableOwner.mutate(
@@ -713,6 +748,16 @@ export function ServiceWorkspaceView() {
                     setReasonKind(null)
                     setReasonTarget(null)
                   }
+                }}
+              />
+              <EditPackageDeliverableDialog
+                deliverable={deliverableToEdit}
+                eventId={eventId ?? ''}
+                ownerOptions={deliverableOwnerOptions}
+                packageId={deliveryPackage.id}
+                serviceEngagements={deliveryPackage.serviceEngagements}
+                onOpenChange={(open) => {
+                  if (!open) setDeliverableToEdit(null)
                 }}
               />
 

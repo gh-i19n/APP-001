@@ -124,7 +124,7 @@ export function DeleteEventDialog({
             type='button'
             variant='ghost'
           >
-            <Icon name='More' size={16} />
+            <Icon name='MoreHorizontal' size={16} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' sideOffset={4}>

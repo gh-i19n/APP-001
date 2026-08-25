@@ -21,6 +21,7 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -349,6 +350,62 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /**
+     * Corrects the definition of an unfinished output while preserving its
+     * lifecycle and review history.
+     */
+    @Transactional
+    public PackageDeliverable updateDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId,
+        UpdateDeliverableCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getStatus() == PackageDeliverableStatus.ACCEPTED
+            || deliverable.getStatus() == PackageDeliverableStatus.WAIVED
+            || deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
+            throw new IllegalStateException(
+                "A submitted or settled deliverable can no longer be edited.");
+        }
+        if (command.name() == null || command.name().isBlank()
+            || command.acceptanceCriteria() == null || command.acceptanceCriteria().isBlank()) {
+            throw new IllegalArgumentException(
+                "Deliverable name and acceptance criteria are required.");
+        }
+        if (command.deemedAcceptanceDays() == null || command.deemedAcceptanceDays() < 1) {
+            throw new IllegalArgumentException("Deemed acceptance days must be at least 1.");
+        }
+        if (command.serviceEngagementId() != null) {
+            commercialPort.findEngagementByIdAndPackageId(
+                    command.serviceEngagementId(), packageId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Service engagement does not belong to this package."));
+        }
+        PackageTaskOwner owner = requirePackageTaskOwner(
+            event, deliveryPackage, command.ownerPackageMemberId());
+        deliverable.setServiceEngagementId(command.serviceEngagementId());
+        deliverable.setName(command.name().trim());
+        deliverable.setDescription(trimToNull(command.description()));
+        deliverable.setAcceptanceCriteria(command.acceptanceCriteria().trim());
+        deliverable.setOwnerPackageMemberId(owner.packageMember().getId());
+        deliverable.setDueDate(command.dueDate());
+        deliverable.setTimingProfile(command.timingProfile());
+        deliverable.setDeemedAcceptanceEnabled(command.deemedAcceptanceEnabled());
+        deliverable.setDeemedAcceptanceDays(command.deemedAcceptanceDays());
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_UPDATED",
+            "Deliverable definition updated: " + saved.getName()
+        );
+        return saved;
+    }
+
     /** Accepts an output explicitly; package acceptance later checks all outputs. */
     @Transactional
     public PackageDeliverable acceptDeliverable(
@@ -430,11 +487,16 @@ public class PackageDeliveryService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
-        requirePackageTaskOwner(
+        PackageTaskOwner owner = requirePackageTaskOwner(
             event,
             deliveryPackage,
             deliverable.getOwnerPackageMemberId()
         );
+        if (!owner.eventTeamMember().getUserId().equals(tenantContext.getUserId())) {
+            throw new AccessDeniedException(
+                "Only the assigned output owner can mark this deliverable submitted."
+            );
+        }
         validateDeliverableTransition(
             deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
         deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
@@ -531,7 +593,36 @@ public class PackageDeliveryService {
             "PACKAGE_DELIVERABLE_CHANGES_REQUESTED",
             "Changes requested on " + saved.getName() + ": " + reason.trim()
         );
+        notifyDeliverableOwnerOfRequestedChanges(event, saved, reason.trim());
         return saved;
+    }
+
+    /** Sends the review feedback directly to the active user who owns the output. */
+    private void notifyDeliverableOwnerOfRequestedChanges(
+        Event event,
+        PackageDeliverable deliverable,
+        String reason
+    ) {
+        if (deliverable.getOwnerPackageMemberId() == null) {
+            return;
+        }
+        commercialPort.findActivePackageTeamMember(
+                deliverable.getDeliveryPackageId(),
+                deliverable.getOwnerPackageMemberId())
+            .flatMap(member -> teamMemberPort.findTeamMemberByIdAndEventId(
+                member.getTeamMemberId(), event.getId()))
+            .map(EventTeamMember::getUserId)
+            .filter(java.util.Objects::nonNull)
+            .ifPresent(ownerUserId -> collaborationService.notifyUser(
+                event,
+                ownerUserId,
+                tenantContext.getUserId(),
+                "PACKAGE_DELIVERABLE_CHANGES_REQUESTED",
+                "Changes requested: " + deliverable.getName(),
+                reason,
+                "PACKAGE_DELIVERABLE",
+                deliverable.getId()
+            ));
     }
 
     /**
@@ -871,6 +962,19 @@ public class PackageDeliveryService {
      * defaults applied in {@link #createDeliverable} (pre-event, deemed on, 5 days).
      */
     public record CreateDeliverableCommand(
+        UUID serviceEngagementId,
+        String name,
+        String description,
+        String acceptanceCriteria,
+        UUID ownerPackageMemberId,
+        java.time.LocalDate dueDate,
+        PackageScheduleWindow timingProfile,
+        Boolean deemedAcceptanceEnabled,
+        Integer deemedAcceptanceDays
+    ) {}
+
+    /** Input for correcting an unfinished package output's definition. */
+    public record UpdateDeliverableCommand(
         UUID serviceEngagementId,
         String name,
         String description,

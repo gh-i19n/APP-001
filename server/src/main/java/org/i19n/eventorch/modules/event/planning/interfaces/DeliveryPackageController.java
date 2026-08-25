@@ -144,6 +144,21 @@ public class DeliveryPackageController {
                 commandService.setHealth(eventId, packageId, request.health()))));
     }
 
+    /** Updates the package's delivery approach and funding treatment. */
+    @PatchMapping("/packages/{packageId}/setup")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> updateSetup(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdatePackageSetup request
+    ) {
+        var command = new DeliveryPackageCommandService.UpdatePackageSetupCommand(
+            request.deliveryStrategy(), request.budgetTreatment());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Package.from(
+                commandService.updateSetup(eventId, packageId, command))));
+    }
+
     /** Places one package on the pre-event/event-day/post-event timeline. */
     @PatchMapping("/packages/{packageId}/schedule")
     @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")

@@ -1,6 +1,5 @@
 'use client'
 
-import { Badge } from '@eventorch/ui/components/badge'
 import {
   Card,
   CardContent,
@@ -82,35 +81,34 @@ function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 py-3 transition-colors hover:bg-surface-subtle'
+        className={cn(
+          'group flex items-center gap-3 rounded-md border border-transparent bg-surface-subtle px-3 py-3 transition-colors hover:border-border',
+          row.overdue && 'bg-danger-subtle',
+        )}
         href={row.href}
       >
         <span
           aria-hidden
           className={cn(
-            'mt-1.5 size-2 shrink-0 rounded-full',
+            'size-2 shrink-0 rounded-full',
             row.overdue ? 'bg-danger' : 'bg-border',
           )}
         />
         <span className='min-w-0 flex-1'>
-          <span className='flex flex-wrap items-center gap-2'>
-            <Badge className='px-2 py-0.5' variant='secondary'>
-              {row.eventName}
-            </Badge>
-            {row.overdue ? (
-              <Badge variant='danger'>Overdue</Badge>
-            ) : row.dueDate ? (
-              <span className='font-mono text-xs text-foreground-muted'>
-                Due {row.dueDate}
-              </span>
-            ) : null}
-          </span>
-          <span className='mt-1.5 block text-sm font-semibold text-foreground'>
+          <span className='block text-sm font-medium text-foreground'>
             {row.title}
+          </span>
+          <span className='mt-1 block truncate text-xs text-foreground-muted'>
+            {row.eventName}
+            {row.overdue
+              ? ' · Overdue'
+              : row.dueDate
+                ? ` · Due ${row.dueDate}`
+                : ''}
           </span>
         </span>
         <Icon
-          className='mt-1 shrink-0 text-foreground-muted'
+          className='shrink-0 text-foreground-muted'
           name='ArrowRight2'
           size={14}
         />
@@ -136,7 +134,7 @@ export function OpenItemsWidget() {
 
   if (isLoading) {
     return (
-      <Card className='h-full'>
+      <Card>
         <CardHeader>
           <CardTitle className='text-base'>Your open work</CardTitle>
         </CardHeader>
@@ -151,7 +149,7 @@ export function OpenItemsWidget() {
 
   if (isError) {
     return (
-      <Card className='h-full'>
+      <Card>
         <CardHeader>
           <CardTitle className='text-base'>Your open work</CardTitle>
         </CardHeader>
@@ -179,12 +177,12 @@ export function OpenItemsWidget() {
   }
 
   return (
-    <Card className='h-full'>
+    <Card>
       <CardHeader className='pb-0'>
         <CardTitle className='text-base'>Your open work</CardTitle>
       </CardHeader>
       <CardContent className='px-0 pt-4'>
-        <ul className='m-0 max-h-96 list-none divide-y divide-border overflow-y-auto p-0'>
+        <ul className='m-0 max-h-96 list-none space-y-2 overflow-y-auto p-0'>
           {sortForDisplay(rows).map((row) => (
             <OpenItemRowView key={row.key} row={row} />
           ))}

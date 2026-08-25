@@ -235,6 +235,46 @@ public class EventPermissions {
         };
     }
 
+    /** Allows submission only to the signed-in active package member who owns the output. */
+    @Transactional(readOnly = true)
+    public boolean ownsDeliverable(
+        String idOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        UUID eventId = resolveEventId(idOrSlug);
+        UUID userId = tenantContext.getUserId();
+        if (eventId == null || packageId == null || deliverableId == null || userId == null
+            || !can(eventId, EventPermission.READ.name())) return false;
+        if (coordinationCommercialPort.findPackageByIdAndEventId(packageId, eventId).isEmpty()) {
+            return false;
+        }
+        return coordinationCommercialPort
+            .findDeliverableByIdAndPackageId(deliverableId, packageId)
+            .filter(deliverable -> deliverable.getOwnerPackageMemberId() != null)
+            .flatMap(deliverable -> coordinationCommercialPort.findActivePackageTeamMember(
+                packageId,
+                deliverable.getOwnerPackageMemberId()
+            ))
+            .filter(member -> member.getTeamMemberId() != null)
+            .flatMap(member -> teamMemberRepository.findById(member.getTeamMemberId()))
+            .map(member -> userId.equals(member.getUserId()))
+            .orElse(false);
+    }
+
+    /** Allows definition edits only to delivery managers who are not the output owner. */
+    @Transactional(readOnly = true)
+    public boolean canEditDeliverable(
+        String idOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        return canPackageAction(
+                idOrSlug, packageId,
+                EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())
+            && !ownsDeliverable(idOrSlug, packageId, deliverableId);
+    }
+
     /** Checks whether the caller governs the whole event-level capability. */
     private boolean hasPortfolioAuthority(
         UUID eventId,

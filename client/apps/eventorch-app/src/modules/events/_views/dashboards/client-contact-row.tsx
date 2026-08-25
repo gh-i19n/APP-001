@@ -117,7 +117,7 @@ export function ClientContactRow({
                   size='icon'
                   ariaLabel={`Actions for ${contact.name}`}
                   isIconOnly
-                  icon={<Icon name='More' size={15} />}
+                  icon={<Icon name='MoreHorizontal' size={15} />}
                   className='size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                 />
               </DropdownMenuTrigger>

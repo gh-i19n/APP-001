@@ -14,6 +14,7 @@ import type {
   DeliveryPackageTemplateContents,
   CommercialLedgerEntryType,
   DeliveryPackageStatus,
+  DeliveryStrategy,
   PackageTeamRole,
   PackageBudgetTreatment,
   PackageDependencyStatus,
@@ -382,6 +383,26 @@ export function useSetDeliveryPackageHealthMutation(eventId?: string) {
       input: { readonly packageId: string; readonly health: PackageHealth },
     ) =>
       service.setDeliveryPackageHealth(eventId!, input.packageId, input.health),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Updates the package's delivery and funding setup decisions. */
+export function useUpdateDeliveryPackageSetupMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliveryStrategy: DeliveryStrategy;
+        readonly budgetTreatment: PackageBudgetTreatment;
+      },
+    ) => service.updateDeliveryPackageSetup(eventId!, input.packageId, input),
     {
       invalidateQueries: () =>
         eventId
@@ -760,6 +781,40 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
         readonly deemedAcceptanceDays?: number;
       },
     ) => service.createPackageDeliverable(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Corrects an unfinished deliverable's definition without changing its status. */
+export function useUpdatePackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly serviceEngagementId?: string;
+        readonly name: string;
+        readonly description?: string;
+        readonly acceptanceCriteria: string;
+        readonly ownerPackageMemberId: string;
+        readonly dueDate?: string;
+        readonly timingProfile: PackageScheduleWindow;
+        readonly deemedAcceptanceEnabled: boolean;
+        readonly deemedAcceptanceDays: number;
+      },
+    ) =>
+      service.updatePackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input,
+      ),
     {
       invalidateQueries: () =>
         eventId

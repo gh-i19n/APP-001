@@ -1,39 +1,43 @@
-"use client";
+'use client'
 
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { NumericText } from "@eventorch/ui/components/numeric-text";
-import { cn } from "@eventorch/ui/lib/utils";
+import { MainButton } from '@eventorch/ui/lib/button'
+import { cn } from '@eventorch/ui/lib/utils'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@eventorch/ui/components/dropdown-menu'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@eventorch/ui/components/select";
-import type { ReactNode } from "react";
+} from '@eventorch/ui/components/select'
+import type { ReactNode } from 'react'
 import type {
   PackageDeliverable,
   PackageDeliverableStatus,
-} from "../../../types/coordination-commercial";
+} from '../../../types/coordination-commercial'
 import {
-  DELIVERABLE_ACCEPTANCE_METHOD_LABELS,
   DELIVERABLE_STATUS_LABELS,
   DELIVERABLE_TIMING_LABELS,
   plannerLabel,
-} from "../planner-language";
-import type { PackageMemberOption } from "../package-team-options";
+} from '../planner-language'
+import type { PackageMemberOption } from '../package-team-options'
 
 /** Turns an ISO date into a short human month/day/year, or null if absent. */
 function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return null;
+  if (!iso) return null
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return null
   return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(parsed);
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed)
 }
 
 /**
@@ -44,85 +48,83 @@ function formatDate(iso: string | null): string | null {
  * daily sweep has not run yet.
  */
 function deemedCountdown(iso: string | null): string | null {
-  if (!iso) return null;
-  const deadline = new Date(iso);
-  if (Number.isNaN(deadline.getTime())) return null;
-  const msPerDay = 1000 * 60 * 60 * 24;
-  const days = Math.ceil((deadline.getTime() - Date.now()) / msPerDay);
-  if (days <= 0) return "Auto-accepts today";
-  if (days === 1) return "Auto-accepts tomorrow";
-  return `Auto-accepts in ${days} days`;
+  if (!iso) return null
+  const deadline = new Date(iso)
+  if (Number.isNaN(deadline.getTime())) return null
+  const msPerDay = 1000 * 60 * 60 * 24
+  const days = Math.ceil((deadline.getTime() - Date.now()) / msPerDay)
+  if (days <= 0) return 'Auto-accepts today'
+  if (days === 1) return 'Auto-accepts tomorrow'
+  return `Auto-accepts in ${days} days`
 }
 
 // One restrained text colour per deliverable state — no pills. Approved work
 // reads success; changes-requested reads warning; work that is ready for the
 // planner's review reads primary; everything still in progress stays quiet.
 const STATUS_TONE: Record<PackageDeliverableStatus, string> = {
-  ACCEPTED: "text-success",
-  CHANGES_REQUIRED: "text-warning",
-  SUBMITTED: "text-primary",
-  IN_PROGRESS: "text-foreground-muted",
-  DEFINED: "text-foreground-muted",
-  WAIVED: "text-foreground-muted",
-};
+  ACCEPTED: 'text-success',
+  CHANGES_REQUIRED: 'text-warning',
+  SUBMITTED: 'text-primary',
+  IN_PROGRESS: 'text-foreground-muted',
+  DEFINED: 'text-foreground-muted',
+  WAIVED: 'text-foreground-muted',
+}
 
 export interface ServiceDeliverablesPanelProps {
   /** This service's deliverables (already filtered to the engagement). */
-  readonly deliverables: readonly PackageDeliverable[];
+  readonly deliverables: readonly PackageDeliverable[]
   /**
    * Optional heading for the section. Defaults to "Deliverables" (the Service
    * Workspace's single-service view); the package workspace passes "Expected
    * deliverables" because there it spans every service in the package.
    */
-  readonly heading?: string;
+  readonly heading?: string
   /**
    * When the list spans more than one service (the package view), pass a map
    * from engagement id → name so each row can name the service it belongs to.
    * Omit it in the single-service view, where the owning service is already the
-   * page. A row with no engagement always reads "Package-level output".
+   * page. A row with no engagement uses the package's event timeline end date.
    */
-  readonly engagementNameById?: ReadonlyMap<string, string>;
+  readonly engagementNameById?: ReadonlyMap<string, string>
   /** Optional action rendered in the section header, e.g. "Add deliverable". */
-  readonly headerAction?: ReactNode;
-  /**
-   * Can the viewer record delivery work (mark a provider's output submitted)?
-   * Backed by MANAGE_ASSIGNED_DELIVERY.
-   */
-  readonly canManageDelivery: boolean;
+  readonly headerAction?: ReactNode
+  /** Can the viewer reassign unfinished outputs? Backed by MANAGE_ASSIGNED_DELIVERY. */
+  readonly canManageDelivery: boolean
   /**
    * Can the viewer make acceptance decisions (accept / request changes /
    * waive)? Backed by ACCEPT_PACKAGE_OUTPUT.
    */
-  readonly canAcceptOutputs: boolean;
+  readonly canAcceptOutputs: boolean
+  /** Package membership belonging to the signed-in user, used for owner-only submission. */
+  readonly currentPackageMemberId?: string | null
   /** Active package members who may prepare an unfinished output. */
-  readonly ownerOptions?: readonly PackageMemberOption[];
+  readonly ownerOptions?: readonly PackageMemberOption[]
   /** Resolves membership identity to the person's display name. */
-  readonly ownerNameById?: ReadonlyMap<string, string>;
+  readonly ownerNameById?: ReadonlyMap<string, string>
   /** Moves preparation responsibility without changing deliverable state. */
   readonly onAssignOwner?: (
     deliverable: PackageDeliverable,
     ownerPackageMemberId: string,
-  ) => void;
+  ) => void
   /** Marks the provider's output as handed over for review. */
-  readonly onSubmit: (deliverable: PackageDeliverable) => void;
+  readonly onSubmit: (deliverable: PackageDeliverable) => void
   /** Signs the output off against its acceptance criteria. */
-  readonly onAccept: (deliverable: PackageDeliverable) => void;
+  readonly onAccept: (deliverable: PackageDeliverable) => void
   /** Opens the reason-capturing "request changes" flow (owned by the caller). */
-  readonly onRequestChanges: (deliverable: PackageDeliverable) => void;
+  readonly onRequestChanges: (deliverable: PackageDeliverable) => void
   /** Opens the reason-capturing "waive" flow (owned by the caller). */
-  readonly onWaive: (deliverable: PackageDeliverable) => void;
+  readonly onWaive: (deliverable: PackageDeliverable) => void
+  /** Opens the definition editor for an unfinished deliverable. */
+  readonly onEdit?: (deliverable: PackageDeliverable) => void
   /** True while any deliverable mutation is in flight, to disable the row's actions. */
-  readonly pending: boolean;
+  readonly pending: boolean
 }
 
 /**
- * The "what this service must produce" list, now actionable (Slice 2). Each
- * deliverable shows its name, current review state, timing profile, the
- * acceptance criteria that define "done", and — the headline of the slice — its
- * automatic-acceptance countdown when it is submitted. Below that sit the state
- * machine's actions, each gated on the right authority: recording a submission
- * is delivery work; accepting / requesting changes / waiving are acceptance
- * decisions.
+ * The "what this service must produce" list, now actionable (Slice 2). The
+ * overview card keeps only the facts needed to identify, hand over, and review
+ * an output. Secondary policy and narrative detail stays in the deliverable's
+ * destination view rather than competing with the next action here.
  *
  * The panel stays a pure projection: it raises intent through `on*` callbacks
  * and never owns a mutation or a dialog, so both the Service Workspace and the
@@ -130,11 +132,12 @@ export interface ServiceDeliverablesPanelProps {
  */
 export function ServiceDeliverablesPanel({
   deliverables,
-  heading = "Deliverables",
+  heading = 'Deliverables',
   engagementNameById,
   headerAction,
   canManageDelivery,
   canAcceptOutputs,
+  currentPackageMemberId = null,
   ownerOptions = [],
   ownerNameById,
   onAssignOwner,
@@ -142,16 +145,17 @@ export function ServiceDeliverablesPanel({
   onAccept,
   onRequestChanges,
   onWaive,
+  onEdit,
   pending,
 }: ServiceDeliverablesPanelProps) {
   return (
     <section>
-      <div className={cn("flex items-center justify-between gap-3")}>
-        <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
+      <div className={cn('flex items-center justify-between gap-3')}>
+        <h3 className={cn('m-0 text-sm font-semibold text-foreground')}>
           {heading}
         </h3>
         {headerAction ?? (
-          <span className={cn("text-xs text-foreground-muted")}>
+          <span className={cn('text-xs text-foreground-muted')}>
             {`${deliverables.length} defined`}
           </span>
         )}
@@ -160,7 +164,7 @@ export function ServiceDeliverablesPanel({
       {deliverables.length === 0 ? (
         <p
           className={cn(
-            "mt-2 max-w-2xl text-sm font-light text-foreground-muted",
+            'mt-2 max-w-2xl text-sm font-light text-foreground-muted',
           )}
         >
           No deliverables have been defined for this service yet. Deliverables
@@ -168,140 +172,153 @@ export function ServiceDeliverablesPanel({
           accepted.
         </p>
       ) : (
-        <div className={cn("mt-3 space-y-2.5")}>
+        <div className={cn('mt-3 space-y-2.5')}>
           {deliverables.map((deliverable) => {
-            const due = formatDate(deliverable.dueDate);
-            const accepted = formatDate(deliverable.acceptedAt);
+            const due = formatDate(deliverable.dueDate)
             const countdown =
-              deliverable.status === "SUBMITTED"
+              deliverable.status === 'SUBMITTED'
                 ? deemedCountdown(deliverable.deemedDeadline)
-                : null;
+                : null
             // Which state transitions the row offers, from the backend's guard:
             // submit from not-yet-submitted; accept/request-changes only once
             // submitted; waive from any non-terminal state.
             const isTerminal =
-              deliverable.status === "ACCEPTED" ||
-              deliverable.status === "WAIVED";
+              deliverable.status === 'ACCEPTED' ||
+              deliverable.status === 'WAIVED'
             const canSubmit =
-              canManageDelivery &&
-              (deliverable.status === "DEFINED" ||
-                deliverable.status === "IN_PROGRESS" ||
-                deliverable.status === "CHANGES_REQUIRED");
+              deliverable.ownerPackageMemberId === currentPackageMemberId &&
+              (deliverable.status === 'DEFINED' ||
+                deliverable.status === 'IN_PROGRESS' ||
+                deliverable.status === 'CHANGES_REQUIRED')
             const canDecide =
-              canAcceptOutputs && deliverable.status === "SUBMITTED";
-            const canWaive = canAcceptOutputs && !isTerminal;
-            const showActions = canSubmit || canDecide || canWaive;
+              canAcceptOutputs && deliverable.status === 'SUBMITTED'
+            const canWaive = canAcceptOutputs && !isTerminal
+            const canEdit =
+              Boolean(onEdit) &&
+              deliverable.ownerPackageMemberId !== currentPackageMemberId &&
+              !isTerminal &&
+              deliverable.status !== 'SUBMITTED'
+            const showActions = canSubmit || canDecide || canWaive
 
             return (
               <div
-                className={cn("rounded-xl bg-surface-subtle p-4 border border-border")}
+                className={cn('rounded-xl bg-surface p-4 border border-border')}
                 key={deliverable.id}
               >
-                <div className={cn("flex items-baseline justify-between gap-3")}>
+                <div className={cn('flex items-start justify-between gap-4')}>
+                  <div className={cn('flex min-w-0 items-start gap-2')}>
+                    <div className={cn('min-w-0')}>
+                      <p
+                        className={cn(
+                          'm-0 min-w-0 text-sm font-semibold text-foreground',
+                        )}
+                      >
+                        {deliverable.name}
+                      </p>
+
+                      {engagementNameById ? (
+                        <p
+                          className={cn(
+                            'm-0 mt-1 text-xs text-foreground-muted',
+                          )}
+                        >
+                          {deliverable.serviceEngagementId
+                            ? (engagementNameById.get(
+                                deliverable.serviceEngagementId,
+                              ) ?? 'Unknown service')
+                            : DELIVERABLE_TIMING_LABELS[
+                                deliverable.timingProfile
+                              ]}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className={cn('flex shrink-0 items-center gap-2')}>
+                    <span
+                      className={cn(
+                        'text-xs font-medium',
+                        STATUS_TONE[deliverable.status] ??
+                          'text-foreground-muted',
+                      )}
+                    >
+                      {plannerLabel(
+                        DELIVERABLE_STATUS_LABELS,
+                        deliverable.status,
+                      )}
+                    </span>
+                    {canEdit ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <MainButton
+                            aria-label='Deliverable actions'
+                            title='Deliverable actions'
+                            size='icon'
+                            variant='ghost'
+                            className='size-7'
+                          >
+                            <Icon name='MoreHorizontal' size={14} />
+                          </MainButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align='end' className='p-0'>
+                          <DropdownMenuItem
+                            className='text-xs'
+                            onSelect={() => onEdit?.(deliverable)}
+                          >
+                            <Icon name='Edit' className="size-3" />
+                            Edit deliverable
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </div>
+                <div className='bg-surface-subtle p-4 mt-4 rounded-lg'>
                   <p
                     className={cn(
-                      "m-0 min-w-0 text-sm font-semibold text-foreground",
+                      'm-0 text-xs leading-relaxed text-foreground-muted',
                     )}
                   >
-                    {deliverable.name}
+                    <span className={cn('font-medium text-foreground')}>
+                      Accepted when: {''}
+                    </span>
+                    {deliverable.acceptanceCriteria}
                   </p>
-                  <span
-                    className={cn(
-                      "shrink-0 text-xs font-medium",
-                      STATUS_TONE[deliverable.status] ?? "text-foreground-muted",
-                    )}
-                  >
-                    {plannerLabel(DELIVERABLE_STATUS_LABELS, deliverable.status)}
-                  </span>
                 </div>
 
-                {/*
-                  Only shown in the package view (which spans several services):
-                  names the service this output belongs to, or marks it as a
-                  package-level output. The single-service Workspace omits the
-                  map, since the owning service is already the whole page.
-                */}
-                {engagementNameById ? (
-                  <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
-                    {deliverable.serviceEngagementId
-                      ? `Service: ${
-                          engagementNameById.get(
-                            deliverable.serviceEngagementId,
-                          ) ?? "Unknown service"
-                        }`
-                      : "Package-level output"}
-                  </p>
-                ) : null}
-
-                <p className={cn("m-0 mt-1 text-xs text-foreground-muted")}>
-                  {DELIVERABLE_TIMING_LABELS[deliverable.timingProfile]}
-                  {deliverable.deemedAcceptanceEnabled
-                    ? null
-                    : " · Requires explicit sign-off"}
-                </p>
-
-                {deliverable.description ? (
+                {countdown ? (
                   <p
-                    className={cn(
-                      "m-0 mt-1.5 text-sm leading-relaxed text-foreground-muted",
-                    )}
+                    className={cn('m-0 mt-2 text-xs font-medium text-primary')}
                   >
-                    {deliverable.description}
+                    {countdown}
                   </p>
                 ) : null}
 
-                <p
+                <div
                   className={cn(
-                    "m-0 mt-2 text-sm leading-relaxed text-foreground-muted",
+                    'flex mt-2 flex-wrap items-center justify-between gap-x-4 gap-y-2',
                   )}
                 >
-                  <span className={cn("text-foreground")}>Accepted when: </span>
-                  {deliverable.acceptanceCriteria}
-                </p>
-
-                {/*
-                  The slice's headline: a submitted output visibly counts down to
-                  its automatic acceptance, so a planner can intervene in time.
-                  Shown as a primary-toned inline notice because it is the row's
-                  most time-sensitive fact.
-                */}
-                {countdown ? (
-                  <div className={cn("mt-2.5")}>
-                    <InlineNotice tone="info" title={countdown}>
-                      Left unreviewed, this output is accepted automatically on
-                      its deadline. Accept it, request changes, or waive it to
-                      decide it yourself.
-                    </InlineNotice>
-                  </div>
-                ) : null}
-
-                <p className={cn("m-0 mt-2 text-xs text-foreground-muted")}>
-                  <NumericText>
-                    {accepted
-                      ? `Accepted ${accepted}`
-                      : due
-                        ? `Due ${due}`
-                        : "No due date set"}
-                  </NumericText>
-                  {deliverable.status === "ACCEPTED" &&
-                  deliverable.acceptanceMethod
-                    ? ` · ${
-                        DELIVERABLE_ACCEPTANCE_METHOD_LABELS[
-                          deliverable.acceptanceMethod
-                        ]
-                      }`
-                    : null}
-                </p>
-
-                <div className={cn("mt-2")}>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
+                    )}
+                  >
+                    <Icon name='Calendar' size={14} />
+                    {due ? `Due ${due}` : 'No due date'}
+                  </span>
                   {canManageDelivery && !isTerminal && onAssignOwner ? (
                     <Select
                       disabled={pending}
                       value={deliverable.ownerPackageMemberId ?? undefined}
-                      onValueChange={(value) => onAssignOwner(deliverable, value)}
+                      onValueChange={(value) =>
+                        onAssignOwner(deliverable, value)
+                      }
                     >
-                      <SelectTrigger className={cn("w-full text-xs")}>
-                        <SelectValue placeholder="Choose output owner" />
+                      <SelectTrigger
+                        size='sm'
+                        className={cn('w-full text-xs sm:w-auto sm:min-w-52')}
+                      >
+                        <SelectValue placeholder='Choose output owner' />
                       </SelectTrigger>
                       <SelectContent>
                         {ownerOptions.map((owner) => (
@@ -309,29 +326,34 @@ export function ServiceDeliverablesPanel({
                             key={owner.packageMemberId}
                             value={owner.packageMemberId}
                           >
-                            {owner.name} — {owner.responsibility}
+                            {owner.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   ) : (
-                    <p className={cn("m-0 text-xs text-foreground-muted")}>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
+                      )}
+                    >
+                      <Icon name='Profile' size={14} />
                       Owner:{' '}
                       {deliverable.ownerPackageMemberId
-                        ? ownerNameById?.get(
+                        ? (ownerNameById?.get(
                             deliverable.ownerPackageMemberId,
-                          ) ?? "Former package member"
-                        : "Not assigned"}
-                    </p>
+                          ) ?? 'Former package member')
+                        : 'Not assigned'}
+                    </span>
                   )}
                 </div>
 
                 {showActions ? (
-                  <div className={cn("mt-3 flex flex-wrap gap-2")}>
+                  <div className={cn('mt-6 flex justify-end flex-wrap gap-2')}>
                     {canSubmit ? (
                       <MainButton
-                        size="sm"
-                        variant="secondary"
+                        size='sm'
+                        variant='secondary'
                         isDisabled={pending}
                         onClick={() => onSubmit(deliverable)}
                       >
@@ -340,8 +362,8 @@ export function ServiceDeliverablesPanel({
                     ) : null}
                     {canDecide ? (
                       <MainButton
-                        size="sm"
-                        variant="primary"
+                        size='sm'
+                        variant='primary'
                         isDisabled={pending}
                         onClick={() => onAccept(deliverable)}
                       >
@@ -350,8 +372,8 @@ export function ServiceDeliverablesPanel({
                     ) : null}
                     {canDecide ? (
                       <MainButton
-                        size="sm"
-                        variant="ghost"
+                        size='sm'
+                        variant='ghost'
                         isDisabled={pending}
                         onClick={() => onRequestChanges(deliverable)}
                       >
@@ -360,8 +382,8 @@ export function ServiceDeliverablesPanel({
                     ) : null}
                     {canWaive ? (
                       <MainButton
-                        size="sm"
-                        variant="ghost"
+                        size='sm'
+                        variant='ghost'
                         isDisabled={pending}
                         onClick={() => onWaive(deliverable)}
                       >
@@ -371,10 +393,10 @@ export function ServiceDeliverablesPanel({
                   </div>
                 ) : null}
               </div>
-            );
+            )
           })}
         </div>
       )}
     </section>
-  );
+  )
 }

@@ -243,7 +243,7 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <Card className='h-full border-border shadow-none'>
+    <Card className='border-border shadow-none'>
       <CardHeader className='px-1 pb-0 pt-0'>
         <div className='flex items-center justify-between gap-3'>
           <CardTitle className='text-base'>Needs attention</CardTitle>

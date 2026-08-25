@@ -280,7 +280,7 @@ function OpenItemActions({
             className={cn(
               'size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
             )}
-            icon={<Icon name='More2' size={15} />}
+            icon={<Icon name='MoreHorizontal' size={15} />}
             isIconOnly
             size='icon'
             title='Assign internally, set a due date, or escalate to client'

@@ -1522,7 +1522,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
             type='button'
             variant='ghost'
           >
-            <Icon name='More2' size={16} />
+            <Icon name='MoreHorizontal' size={16} />
           </MainButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>

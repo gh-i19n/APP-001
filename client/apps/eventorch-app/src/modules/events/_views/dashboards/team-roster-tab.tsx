@@ -266,7 +266,7 @@ function MemberRow({
                   size='icon'
                   ariaLabel={`Actions for ${member.name}`}
                   isIconOnly
-                  icon={<Icon name='More' size={15} />}
+                  icon={<Icon name='MoreHorizontal' size={15} />}
                   className='size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                 />
               </DropdownMenuTrigger>
@@ -382,7 +382,7 @@ function PendingInvitationRow({
                 size='icon'
                 ariaLabel={`Actions for ${invitation.displayName ?? invitation.email}`}
                 isIconOnly
-                icon={<Icon name='More' size={15} />}
+                icon={<Icon name='MoreHorizontal' size={15} />}
                 className='size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
               />
             </DropdownMenuTrigger>

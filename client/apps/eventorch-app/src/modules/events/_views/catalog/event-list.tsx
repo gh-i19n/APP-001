@@ -280,7 +280,7 @@ export function EventListView() {
           <PortfolioSummary items={portfolioItems} />
         </div>
         <section className=''>
-          <div className='grid gap-6 lg:grid-cols-3'>
+          <div className='grid items-start gap-6 lg:grid-cols-3'>
             <NeedsAttentionWidget items={portfolioItems} />
             <UpcomingEvents items={portfolioItems} />
             <OpenItemsWidget />

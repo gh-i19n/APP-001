@@ -101,6 +101,12 @@ public final class CoordinationCommercialRequests {
     /** Changes risk/blocked health independently from lifecycle. */
     public record SetPackageHealth(@NotNull PackageHealth health) {}
 
+    /** Updates the package's delivery and funding setup decisions. */
+    public record UpdatePackageSetup(
+        @NotNull DeliveryStrategy deliveryStrategy,
+        @NotNull PackageBudgetTreatment budgetTreatment
+    ) {}
+
     /** Places a package on the event timeline without changing its lifecycle stage. */
     public record SchedulePackage(
         LocalDate targetStartDate,
@@ -212,6 +218,19 @@ public final class CoordinationCommercialRequests {
         PackageScheduleWindow timingProfile,
         Boolean deemedAcceptanceEnabled,
         Integer deemedAcceptanceDays
+    ) {}
+
+    /** Corrects an unfinished package output without changing its lifecycle. */
+    public record UpdateDeliverable(
+        UUID serviceEngagementId,
+        @NotBlank String name,
+        String description,
+        @NotBlank String acceptanceCriteria,
+        @NotNull UUID ownerPackageMemberId,
+        LocalDate dueDate,
+        @NotNull PackageScheduleWindow timingProfile,
+        @NotNull Boolean deemedAcceptanceEnabled,
+        @NotNull Integer deemedAcceptanceDays
     ) {}
 
     /** Moves an unfinished output to another executing package member. */

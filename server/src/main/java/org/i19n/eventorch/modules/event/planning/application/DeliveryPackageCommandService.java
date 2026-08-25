@@ -457,6 +457,36 @@ public class DeliveryPackageCommandService {
         return saved;
     }
 
+    /** Updates the two setup decisions that determine how package work is delivered and funded. */
+    @Transactional
+    public DeliveryPackage updateSetup(
+        String eventIdOrSlug,
+        UUID packageId,
+        UpdatePackageSetupCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        if (command.deliveryStrategy() == null || command.budgetTreatment() == null) {
+            throw new IllegalArgumentException(
+                "Delivery approach and budget treatment are required.");
+        }
+        deliveryPackage.setDeliveryStrategy(command.deliveryStrategy());
+        deliveryPackage.setBudgetTreatment(command.budgetTreatment());
+        DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(),
+            event.getId(),
+            saved.getId(),
+            "DELIVERY_PACKAGE_SETUP_CHANGED",
+            ENTITY_TYPE,
+            saved.getId(),
+            tenantContext.getUserId(),
+            "Package setup updated: " + saved.getName(),
+            null
+        );
+        return saved;
+    }
+
     /** Updates package target dates and event-time placement together. */
     @Transactional
     public DeliveryPackage schedule(
@@ -1084,6 +1114,12 @@ public class DeliveryPackageCommandService {
         List<InitialProviderService> providerServices,
         List<InitialDeliverable> deliverables,
         List<InitialTask> tasks
+    ) {}
+
+    /** The package-level decisions that can be corrected after creation. */
+    public record UpdatePackageSetupCommand(
+        DeliveryStrategy deliveryStrategy,
+        PackageBudgetTreatment budgetTreatment
     ) {}
 
     /** One reviewed budget purpose supplied by a package template. */
