@@ -22,7 +22,8 @@ import java.util.NoSuchElementException;
 
 /**
  * Owns the Coordination gate transaction: evaluate canonical readiness, freeze
- * the exact package/commercial snapshot, and advance both plan and budget state.
+ * the exact package/commercial snapshot, and advance both plan and budget
+ * state.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,29 +37,29 @@ public class BaselineCoordinationService {
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
-    /** Creates the next immutable baseline only when every canonical check passes. */
+    /**
+     * Creates the next immutable baseline only when every canonical check passes.
+     */
     @Transactional
     public BaselineResult baseline(String eventIdOrSlug) {
         Event event = requireEvent(eventIdOrSlug);
-        CoordinationCommercialQueryService.Workspace workspace =
-            queryService.getWorkspace(eventIdOrSlug);
-        CoordinationReadinessEvaluator.Result readiness =
-            readinessEvaluator.evaluate(workspace);
+        CoordinationCommercialQueryService.Workspace workspace = queryService.getWorkspace(eventIdOrSlug);
+        CoordinationReadinessEvaluator.Result readiness = readinessEvaluator.evaluate(workspace);
         if (!readiness.ready()) {
             String blockers = readiness.groups().stream()
-                .flatMap(group -> group.checks().stream())
-                .filter(check -> !check.complete())
-                .map(check -> check.label())
-                .reduce((left, right) -> left + ", " + right)
-                .orElse("Coordination readiness is incomplete");
+                    .flatMap(group -> group.checks().stream())
+                    .filter(check -> !check.complete())
+                    .map(check -> check.label())
+                    .reduce((left, right) -> left + ", " + right)
+                    .orElse("Coordination readiness is incomplete");
             throw new IllegalStateException(
-                "Complete Coordination before baselining: " + blockers + ".");
+                    "Complete Coordination before baselining: " + blockers + ".");
         }
         CoordinationPlan plan = workspace.coordinationPlan();
         CommercialBudget budget = workspace.commercialBudget();
         if (plan == null || budget == null) {
             throw new IllegalStateException(
-                "Coordination plan and commercial budget must exist before baselining.");
+                    "Coordination plan and commercial budget must exist before baselining.");
         }
         int version = plan.getLatestBaselineVersion() + 1;
         CommercialBaselineVersion baseline = new CommercialBaselineVersion();
@@ -77,15 +78,14 @@ public class BaselineCoordinationService {
         budget.setStatus(CommercialBudgetStatus.BASELINED);
         commercialPort.saveBudget(budget);
         collaborationService.trackActivity(
-            event.getOrganizationId(),
-            event.getId(),
-            "COORDINATION_BASELINED",
-            "COORDINATION_PLAN",
-            plan.getId(),
-            tenantContext.getUserId(),
-            "Coordination baseline v" + version + " established",
-            null
-        );
+                event.getOrganizationId(),
+                event.getId(),
+                "COORDINATION_BASELINED",
+                "COORDINATION_PLAN",
+                plan.getId(),
+                tenantContext.getUserId(),
+                "Coordination baseline v" + version + " established",
+                null);
         return new BaselineResult(saved.getId(), version, saved.getBaselinedAt());
     }
 
@@ -95,24 +95,22 @@ public class BaselineCoordinationService {
             return objectMapper.writeValueAsString(workspace);
         } catch (Exception exception) {
             throw new IllegalStateException(
-                "Failed to freeze the Coordination baseline snapshot.",
-                exception
-            );
+                    "Failed to freeze the Coordination baseline snapshot.",
+                    exception);
         }
     }
 
     /** Resolves an event inside the signed-in organization. */
     private Event requireEvent(String eventIdOrSlug) {
         return eventPort.findEventByIdOrSlug(eventIdOrSlug, tenantContext.getOrganizationId())
-            .filter(event -> event.getOrganizationId().equals(tenantContext.getOrganizationId()))
-            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+                .filter(event -> event.getOrganizationId().equals(tenantContext.getOrganizationId()))
+                .orElseThrow(() -> new NoSuchElementException("Event not found."));
     }
 
     /** Public result identifying the immutable baseline just created. */
     public record BaselineResult(
-        java.util.UUID baselineId,
-        int version,
-        Instant baselinedAt
-    ) {}
+            java.util.UUID baselineId,
+            int version,
+            Instant baselinedAt) {
+    }
 }
-

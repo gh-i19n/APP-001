@@ -140,6 +140,8 @@ type PackageReadinessCode =
   | 'DELIVERY_APPROACH'
   | 'BUDGET_TREATMENT'
   | 'TARGET_DATE'
+  | 'OUTPUT'
+  | 'PROVIDER'
   | 'OUTPUT_DEFINED'
   | 'OUTPUT_OWNER'
   | 'PROVIDER_SERVICE'
@@ -168,14 +170,16 @@ function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
     code === 'OWNER' ||
     code === 'DELIVERY_APPROACH' ||
     code === 'PROVIDER_SERVICE' ||
-    code === 'PROVIDER_COORDINATION'
+    code === 'PROVIDER_COORDINATION' ||
+    code === 'PROVIDER'
   ) {
     return 'delivery'
   }
   if (
     code === 'OUTPUT_DEFINED' ||
     code === 'OUTPUT_OWNER' ||
-    code === 'DELIVERY_WORK'
+    code === 'DELIVERY_WORK' ||
+    code === 'OUTPUT'
   ) {
     return 'outputs'
   }
@@ -221,46 +225,31 @@ function packageReadinessChecks(
       detail: 'Set the date by which this package must be ready.',
     },
     {
-      code: 'OUTPUT_DEFINED',
-      label: 'What must be delivered',
-      complete: deliveryPackage.deliverables.length > 0,
-      detail: 'Add the result that the client or lead planner must approve.',
-    },
-    {
-      code: 'OUTPUT_OWNER',
-      label: 'Who will carry out the delivirables',
+      code: 'OUTPUT',
+      label: 'What must be delivered and who will prepare it',
       complete:
         deliveryPackage.deliverables.length > 0 &&
         deliveryPackage.deliverables.every((deliverable) =>
           Boolean(deliverable.ownerPackageMemberId),
         ),
-      detail: 'Assign someone to prepare each expected result.',
+      detail:
+        'Add the expected results and assign someone to prepare each one.',
     },
     {
-      code: requiresService ? 'PROVIDER_SERVICE' : 'DELIVERY_WORK',
-      label: requiresService ? 'External services needed' : 'Work to be done',
+      code: 'PROVIDER' as const,
+      label: requiresService
+        ? 'External services and coordinators'
+        : 'Work to be done',
       complete: requiresService
-        ? deliveryPackage.serviceEngagements.length > 0
+        ? deliveryPackage.serviceEngagements.length > 0 &&
+          deliveryPackage.serviceEngagements.every((engagement) =>
+            Boolean(engagement.coordinatorPackageMemberId),
+          )
         : deliveryPackage.tasks.length > 0,
       detail: requiresService
-        ? 'Add the outside services needed to deliver this package.'
+        ? 'Add the outside services needed and assign a coordinator for each.'
         : 'Add a task the team must complete to deliver this package.',
     },
-    ...(requiresService
-      ? [
-          {
-            code: 'PROVIDER_COORDINATION' as const,
-            label: 'Who will manage each provider',
-            complete:
-              deliveryPackage.serviceEngagements.length > 0 &&
-              deliveryPackage.serviceEngagements.every((engagement) =>
-                Boolean(engagement.coordinatorPackageMemberId),
-              ),
-            detail:
-              'Assign a package lead to coordinate every external service.',
-          },
-        ]
-      : []),
   ]
 }
 
@@ -499,8 +488,19 @@ export function DeliveryPackageWorkspaceDialog({
       setTargetDatesOpen(true)
       return
     }
-    if (code === 'OUTPUT_DEFINED') {
+    if (code === 'OUTPUT' || code === 'OUTPUT_DEFINED') {
       setRecordKind('deliverable')
+      return
+    }
+    if (code === 'PROVIDER') {
+      const requiresService =
+        deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
+        deliveryPackage.deliveryStrategy === 'HYBRID'
+      if (requiresService) {
+        setRecordKind('engagement')
+      } else {
+        setRecordKind('task')
+      }
       return
     }
     if (code === 'PROVIDER_SERVICE') {
@@ -658,7 +658,7 @@ export function DeliveryPackageWorkspaceDialog({
             <CardContent className={cn('p-5')}>
               <dl
                 className={cn(
-                  'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4',
+                  'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5',
                 )}
               >
                 <div>
@@ -667,6 +667,35 @@ export function DeliveryPackageWorkspaceDialog({
                     {accountable
                       ? memberName(teamMembers, accountable.teamMemberId)
                       : 'Owner needed'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={cn('text-xs text-foreground-muted')}>Team</dt>
+                  <dd className={cn('mt-1 text-sm font-medium')}>
+                    <PackageTeamPanel
+                      compact
+                      packageTeam={deliveryPackage.packageTeam}
+                      canManage={canManagePackageTeam}
+                      onSave={async (teamMemberId, role, responsibility) => {
+                        try {
+                          await addTeamMember.mutateAsync({
+                            packageId: deliveryPackage.id,
+                            teamMemberId,
+                            role,
+                            responsibility,
+                          })
+                          feedback.success('Package responsibility saved')
+                        } catch (error) {
+                          feedback.error(
+                            error,
+                            'Unable to change this package responsibility.',
+                          )
+                          throw error
+                        }
+                      }}
+                      pending={addTeamMember.isPending}
+                      eventTeam={teamMembers}
+                    />
                   </dd>
                 </div>
                 <div>
@@ -972,29 +1001,6 @@ export function DeliveryPackageWorkspaceDialog({
 
             <TabsContent value='delivery'>
               <div className={cn('space-y-5 bg-surface p-5 rounded-xl border')}>
-                <PackageTeamPanel
-                  packageTeam={deliveryPackage.packageTeam}
-                  canManage={canManagePackageTeam}
-                  onSave={async (teamMemberId, role, responsibility) => {
-                    try {
-                      await addTeamMember.mutateAsync({
-                        packageId: deliveryPackage.id,
-                        teamMemberId,
-                        role,
-                        responsibility,
-                      })
-                      feedback.success('Package responsibility saved')
-                    } catch (error) {
-                      feedback.error(
-                        error,
-                        'Unable to change this package responsibility.',
-                      )
-                      throw error
-                    }
-                  }}
-                  pending={addTeamMember.isPending}
-                  eventTeam={teamMembers}
-                />
                 <section className='mt-10'>
                   <div
                     className={cn('flex items-center justify-between gap-3')}

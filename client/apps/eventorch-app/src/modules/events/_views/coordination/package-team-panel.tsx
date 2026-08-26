@@ -28,6 +28,7 @@ interface PackageTeamPanelProps {
   readonly eventTeam: readonly EventTeamMemberResponse[]
   readonly canManage: boolean
   readonly pending: boolean
+  readonly compact?: boolean
   readonly onSave: (
     teamMemberId: string,
     role: PackageTeamRole,
@@ -49,6 +50,7 @@ export function PackageTeamPanel({
   eventTeam,
   canManage,
   pending,
+  compact = false,
   onSave,
 }: PackageTeamPanelProps) {
   const [open, setOpen] = useState(false)
@@ -89,17 +91,32 @@ export function PackageTeamPanel({
 
   return (
     <>
-      <div className={cn('flex justify-end')}>
+      <div className={cn(compact ? 'flex justify-start' : 'flex justify-end')}>
         <MainButton
-          className='font-medium'
+          aria-label={compact ? 'View delivery team' : undefined}
+          className={cn(
+            'font-medium',
+            compact && 'h-auto justify-start px-0 text-foreground hover:bg-transparent',
+          )}
           onClick={() => setOpen(true)}
           size='sm'
           variant='ghost'
+          title={compact ? 'View delivery team' : undefined}
         >
-          View delivery team
-          <Badge className={cn('ml-1')} variant='info'>
-            {packageTeam.length}
-          </Badge>
+          {compact ? (
+            <>
+              <Icon name='Profile2User' size={14} />
+              {packageTeam.length}{' '}
+              {packageTeam.length === 1 ? 'member' : 'members'}
+            </>
+          ) : (
+            <>
+              View delivery team
+              <Badge className={cn('ml-1')} variant='info'>
+                {packageTeam.length}
+              </Badge>
+            </>
+          )}
         </MainButton>
       </div>
 
