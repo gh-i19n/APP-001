@@ -156,6 +156,22 @@ describe("buildEventBreadcrumbTrail", () => {
     ]);
   });
 
+  it("links Coordination to its implemented Master Plan entry point", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "coordination",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/coordination/master-plan",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit", href: "/events/event-1/overview" },
+      { label: "Coordination", href: "/events/event-1/coordination/master-plan" },
+      { label: "Master Plan" },
+    ]);
+  });
+
   it("trails Events / event / section for a flat (non-lifecycle) page", () => {
     expect(
       buildEventBreadcrumbTrail(

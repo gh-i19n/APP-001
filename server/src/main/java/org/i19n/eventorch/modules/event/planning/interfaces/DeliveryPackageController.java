@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
+import org.i19n.eventorch.modules.event.planning.application.CoordinationControlHandoverService;
 import org.i19n.eventorch.modules.event.planning.application.BaselineCoordinationService;
 import org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
@@ -10,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationComm
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialWorkspaceResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationBaselineResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +39,7 @@ public class DeliveryPackageController {
     private final CoordinationCommercialQueryService queryService;
     private final DeliveryPackageCommandService commandService;
     private final BaselineCoordinationService baselineService;
+    private final CoordinationControlHandoverService handoverService;
     private final DeemedAcceptanceEvaluator deemedAcceptanceEvaluator;
 
     /** Returns the complete package-centred Coordination workspace. */
@@ -297,6 +300,14 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationBaselineResponse.from(baselineService.baseline(eventId))));
+    }
+
+    /** Freezes the executable plan and moves the event into Control atomically. */
+    @PostMapping("/handover")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<EventResponse>> handover(@PathVariable String eventId) {
+        return ResponseEntity.ok(ApiResponse.success(
+            EventResponse.from(handoverService.handover(eventId))));
     }
 
     /** Maps the package request and its reviewed template children to one command. */

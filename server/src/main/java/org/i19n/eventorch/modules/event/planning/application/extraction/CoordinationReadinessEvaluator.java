@@ -1,7 +1,9 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
@@ -103,9 +105,9 @@ public class CoordinationReadinessEvaluator {
                 "NO_BLOCKED_PACKAGES",
                 "No package is blocked",
                 activePackages.stream()
-                        .noneMatch(item -> item.deliveryPackage().getHealth() == PackageHealth.BLOCKED),
+                        .noneMatch(this::isBlocked),
                 incompleteNames(activePackages,
-                        item -> item.deliveryPackage().getHealth() == PackageHealth.BLOCKED,
+                        this::isBlocked,
                         "package(s) are blocked"),
                 eventRoute(workspace, "/coordination/master-plan")));
         checks.add(check(
@@ -157,6 +159,34 @@ public class CoordinationReadinessEvaluator {
                         allocation -> allocation.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
                                 && allocation.getAmount() != null
                                 && allocation.getAmount().compareTo(BigDecimal.ZERO) >= 0);
+    }
+
+    /**
+     * Uses the same operational blocker signals shown in the Coordination
+     * workspace. A package can be blocked before its persisted health is
+     * recalculated: for example, when one of its tasks is blocked or an active
+     * blocking dependency points to it. Such a package must never pass the
+     * baseline gate.
+     */
+    private boolean isBlocked(CoordinationCommercialQueryService.PackageView item) {
+        if (item.deliveryPackage().getHealth() == PackageHealth.BLOCKED) {
+            return true;
+        }
+        boolean blockedTask = item.tasks().stream()
+                .map(Task::getStatus)
+                .anyMatch("BLOCKED"::equals);
+        boolean incomingBlockingDependency = item.dependencies().stream()
+                .anyMatch(dependency -> isIncomingActiveBlocker(
+                        dependency, item.deliveryPackage().getId()));
+        return blockedTask || incomingBlockingDependency;
+    }
+
+    /** Matches the package-attention rule for an unsatisfied predecessor. */
+    private boolean isIncomingActiveBlocker(PackageDependency dependency, java.util.UUID packageId) {
+        return packageId.equals(dependency.getSuccessorPackageId())
+                && dependency.isBlocking()
+                && dependency.getStatus() != null
+                && "ACTIVE".equals(dependency.getStatus().name());
     }
 
     /** Lists the packages that make one readiness check incomplete. */

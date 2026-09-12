@@ -170,7 +170,7 @@ export function BriefView() {
                 footer={
                   planId && understandingQuery.data ? (
                     <EventActionGuard
-                      action='EDIT_CONCEPT'
+                      action='APPROVE_PLAN'
                       eventId={eventId}
                       fallback={null}
                     >

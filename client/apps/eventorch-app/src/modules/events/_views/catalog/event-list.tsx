@@ -425,7 +425,7 @@ export function EventListView() {
                       </TableHead>
                       <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
                         Start Date
-                      </TableHead>{' '}
+                      </TableHead>
                       <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
                         End Date
                       </TableHead>

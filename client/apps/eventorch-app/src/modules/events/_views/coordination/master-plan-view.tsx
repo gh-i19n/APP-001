@@ -8,16 +8,17 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams, useSearchParams } from 'next/navigation'
+import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import {
-  useBaselineCoordinationMutation,
+  useCoordinationControlHandoverMutation,
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
 } from '../../hooks/use-corporate-plan'
 import {
   useEventAuthorization,
   useEventTeamMembers,
+  useStageReadiness,
 } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
 import type { CommercialPosition } from '../../types/coordination-commercial'
@@ -125,6 +126,8 @@ export function MasterPlanView() {
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
+  const router = useRouter()
+  const readiness = useStageReadiness(eventId, 'COORDINATION')
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
   const actor = authorization.data
@@ -135,7 +138,7 @@ export function MasterPlanView() {
     : null
   const canGovernCoordination = canEventAction(actor, 'GOVERN_COORDINATION')
   const canApprovePlan = canEventAction(actor, 'APPROVE_PLAN')
-  const baseline = useBaselineCoordinationMutation(eventId)
+  const handover = useCoordinationControlHandoverMutation(eventId)
   const applyTemplate = useApplyDeliveryPackageTemplateMutation(eventId)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -288,19 +291,25 @@ export function MasterPlanView() {
                   className={cn('w-fit')}
                   icon={<Icon name='TickCircle' size={14} />}
                   isDisabled={
-                    !canApprovePlan || !workspace?.plan || baseline.isPending
+                    !canApprovePlan || !workspace?.plan || handover.isPending || !readiness.data?.ready
                   }
                   isLeftIconVisible
-                  isLoading={baseline.isPending}
-                  onClick={() => baseline.mutate(undefined)}
+                  isLoading={handover.isPending}
+                  onClick={() => handover.mutate(undefined, {
+                    onSuccess: () => router.push(`/events/${eventId}/control`),
+                  })}
                   variant='primary'
                 >
-                  {baseline.isPending
-                    ? 'Approving plan…'
-                    : workspace?.plan?.latestBaselineVersion
-                      ? 'Approve updated plan'
-                      : 'Approve plan for delivery'}
+                  {handover.isPending
+                    ? 'Moving to Control…'
+                    : 'Approve plan and move to Control'}
                 </MainButton>
+                {!readiness.data?.ready ? (
+                  <MainButton href={`/events/${eventId}/coordination/readiness`} variant='link'>
+                    <Icon name='TaskSquare' size={14} />
+                    Resolve readiness requirements
+                  </MainButton>
+                ) : null}
               </section>
             ) : null}
           </section>

@@ -294,22 +294,26 @@ export interface CoordinationCommercialWorkspace {
     readonly latestBaselineVersion: number;
   } | null;
   readonly position: CommercialPosition | null;
-  readonly ledgerEntries: readonly {
-    readonly id: string;
-    readonly deliveryPackageId: string;
-    readonly serviceEngagementId: string | null;
-    readonly supersedesEntryId: string | null;
-    readonly entryType: string;
-    readonly status: string;
-    readonly amount: number;
-    readonly currency: string;
-    readonly reference: string | null;
-    readonly description: string | null;
-    readonly effectiveDate: string | null;
-    readonly createdAt: string;
-  }[];
+  readonly ledgerEntries: readonly CommercialLedgerEntry[];
   readonly packages: readonly DeliveryPackage[];
   readonly dependencies: readonly PackageDependency[];
+}
+
+/** An immutable commercial fact, with an optional commitment or invoice parent. */
+export interface CommercialLedgerEntry {
+  readonly id: string;
+  readonly deliveryPackageId: string;
+  readonly serviceEngagementId: string | null;
+  readonly parentEntryId: string | null;
+  readonly supersedesEntryId: string | null;
+  readonly entryType: string;
+  readonly status: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly reference: string | null;
+  readonly description: string | null;
+  readonly effectiveDate: string | null;
+  readonly createdAt: string;
 }
 
 export interface CreateDeliveryPackageInput {

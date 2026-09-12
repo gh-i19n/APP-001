@@ -85,6 +85,16 @@ class BriefUnderstandingChapterConfirmationTest {
     }
 
     @Test
+    void confirmingAllChaptersMarksTheCanonicalSetWithoutConfirmingTheDocument() {
+        BriefUnderstandingResponse response = service.confirmAllChapters(planId, userId);
+
+        assertThat(response.confirmedChapters())
+                .containsExactlyInAnyOrderElementsOf(BriefUnderstandingService.UNDERSTANDING_CHAPTERS);
+        assertThat(understanding.getStatus()).isEqualTo(BriefUnderstandingStatus.DRAFT);
+        assertThat(service.allChaptersConfirmed(planId)).isTrue();
+    }
+
+    @Test
     void unconfirmingAChapterReopensAClientConfirmedDocument() {
         for (String chapter : BriefUnderstandingService.UNDERSTANDING_CHAPTERS) {
             service.confirmChapter(planId, chapter, userId);

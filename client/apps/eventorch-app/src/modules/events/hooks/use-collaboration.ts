@@ -249,6 +249,7 @@ export function useUpdateTask(eventId?: string) {
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
         ["collaboration", eventId ?? "", "tasks"],
         queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId ?? ""),
+        queryKeyRegistry.events.stageReadiness(eventId ?? "", "COORDINATION"),
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],

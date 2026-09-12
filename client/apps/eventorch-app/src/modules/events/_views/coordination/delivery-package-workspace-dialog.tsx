@@ -1582,7 +1582,7 @@ export function DeliveryPackageWorkspaceDialog({
         className='sm:max-w-md'
         description={
           readinessAction === 'OWNER'
-            ? 'Choose the one planner accountable for this package outcome.'
+            ? 'Choose the planner accountable for this package. The previous owner stays on the delivery team and keeps their assigned tasks, services, and outputs.'
             : readinessAction === 'DELIVERY_APPROACH'
               ? 'Choose how this package will be delivered.'
               : 'Choose how this package will be funded.'

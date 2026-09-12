@@ -74,6 +74,7 @@ export function EventOverviewPageBody({
     value: string
     missing: boolean
     icon: AnyIconName
+    truncate?: boolean
   }[] = [
     {
       label: 'Event date',
@@ -86,6 +87,7 @@ export function EventOverviewPageBody({
       value: event.venue ?? 'Not confirmed',
       missing: !event.venue,
       icon: 'Location',
+      truncate: true,
     },
     {
       label: 'Audience',

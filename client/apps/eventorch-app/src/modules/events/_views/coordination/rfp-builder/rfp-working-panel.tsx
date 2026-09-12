@@ -1,6 +1,5 @@
 "use client";
 
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -12,11 +11,9 @@ import type {
 } from "../../../types/coordination-commercial";
 import type { ProcurementRfp, RfpCandidate } from "../../../types/procurement";
 import {
-  type ProcurementStageKey,
   RFP_CANDIDATE_STATUS_LABELS,
   RFP_PROPOSAL_STATUS_LABELS,
   RFP_STATUS_LABELS,
-  procurementStage,
 } from "../planner-language";
 import { ServiceIdentityHeader } from "./service-identity-header";
 
@@ -27,14 +24,6 @@ function formatMoney(amount: number | null | undefined, currency: string): strin
     currency,
     maximumFractionDigits: 0,
   }).format(amount ?? 0);
-}
-
-/** Maps a procurement stage to the status band's tone in the working panel. */
-function stageBandTone(stage: ProcurementStageKey): "info" | "warn" | "ok" | "neutral" {
-  if (stage === "AWARDED") return "ok";
-  if (stage === "EVALUATING") return "warn";
-  if (stage === "IN_MARKET" || stage === "DRAFTING") return "info";
-  return "neutral";
 }
 
 export interface RfpWorkingPanelProps {
@@ -131,12 +120,16 @@ export function RfpWorkingPanel({
 
       {!rfp ? (
         // No RFP yet — the first procurement decision.
-        <InlineNotice
-          icon={<Icon name="DocumentText" size={16} />}
-          title="Start with the service brief"
-          tone="info"
+        <section
+          aria-labelledby="rfp-start-heading"
+          className={cn("rounded-xl border border-border bg-surface-subtle p-4 sm:p-5")}
         >
-          <div className={cn("mt-1 space-y-3")}>
+          <div className={cn("flex items-start gap-3")}>
+            <Icon className={cn("mt-0.5 shrink-0 text-primary")} name="DocumentText" size={18} />
+            <div className={cn("min-w-0 space-y-3")}>
+              <h3 className={cn("m-0 text-sm font-semibold text-foreground")} id="rfp-start-heading">
+                Start with the service brief
+              </h3>
             <p className={cn("m-0 mb-4 max-w-2xl text-sm leading-relaxed font-light")}>
               Prepare the requested scope, proposal deadline, and evaluation criteria.
               Vendors are shortlisted only after the RFP has been reviewed.
@@ -156,17 +149,22 @@ export function RfpWorkingPanel({
                 You can view sourcing but not change it.
               </p>
             )}
+            </div>
           </div>
-        </InlineNotice>
+        </section>
       ) : (
         <>
           {/* RFP status band + the stage's headline action. */}
-          <InlineNotice
-            icon={<Icon name="Briefcase" size={16} />}
-            title={RFP_STATUS_LABELS[rfp.status]}
-            tone={stageBandTone(procurementStage(rfp.status))}
+          <section
+            aria-labelledby="rfp-status-heading"
+            className={cn("rounded-xl border border-border bg-surface-subtle p-4 sm:p-5")}
           >
-            <div className={cn("mt-1 flex flex-wrap items-center gap-x-4 gap-y-2")}>
+            <div className={cn("flex items-start gap-3")}>
+              <Icon className={cn("mt-0.5 shrink-0 text-primary")} name="Briefcase" size={18} />
+              <div className={cn("min-w-0 space-y-3")}>
+                <h3 className={cn("m-0 text-sm font-semibold text-foreground")} id="rfp-status-heading">
+                  {RFP_STATUS_LABELS[rfp.status]}
+                </h3>
               {showScope ? (
                 <p className={cn("m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
                   {rfp.scope}
@@ -201,8 +199,9 @@ export function RfpWorkingPanel({
                   Confirm contract signed
                 </MainButton>
               ) : null}
+              </div>
             </div>
-          </InlineNotice>
+          </section>
 
           {/* Vendor shortlist. */}
           <section>

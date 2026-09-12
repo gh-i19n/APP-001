@@ -632,6 +632,7 @@ export function useAppendPackageLedgerEntryMutation(eventId?: string) {
         readonly packageId: string;
         readonly packageAllocationId?: string;
         readonly serviceEngagementId?: string;
+        readonly parentEntryId?: string;
         readonly entryType: CommercialLedgerEntryType;
         readonly status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "POSTED";
         readonly amount: number;
@@ -1016,6 +1017,25 @@ export function useBaselineCoordinationMutation(eventId?: string) {
   );
 }
 
+/** Freezes Coordination and enters Control through the governed handover. */
+export function useCoordinationControlHandoverMutation(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.handoverCoordination(eventId!),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
+              queryKeyRegistry.events.detail(eventId),
+              queryKeyRegistry.events.plannerBlueprint(eventId),
+              queryKeyRegistry.events.all,
+            ]
+          : [],
+    },
+  );
+}
+
 export function useExtractBriefFileMutation() {
   return useServiceMutation((service, file: File) =>
     service.extractBriefFile(file),
@@ -1184,6 +1204,28 @@ export function useConfirmUnderstandingChapterMutation(
       input.confirm
         ? service.confirmUnderstandingChapter(planId!, input.chapterId)
         : service.unconfirmUnderstandingChapter(planId!, input.chapterId),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+/** Confirms all canonical Brief Understanding chapters in one governed action. */
+export function useConfirmAllUnderstandingChaptersMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (service) => service.confirmAllUnderstandingChapters(planId!),
     {
       invalidateQueries: () =>
         [

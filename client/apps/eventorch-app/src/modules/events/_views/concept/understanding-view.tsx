@@ -169,6 +169,15 @@ export function UnderstandingContent({
       : null,
     'EDIT_CONCEPT',
   )
+  const canApprovePlan = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    'APPROVE_PLAN',
+  )
   const reopenConcept = useReopenConceptMutation(eventId)
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false)
 
@@ -298,11 +307,11 @@ export function UnderstandingContent({
         <div className={cn('mb-8')}>
           <EventActionGuard
             eventId={eventId}
-            action='EDIT_CONCEPT'
+            action='APPROVE_PLAN'
             fallback={
               <ReadOnlyNotice>
-                Concept review actions are restricted to planners with Concept
-                governance access.
+                Brief confirmation is restricted to planners with approval
+                authority.
               </ReadOnlyNotice>
             }
           >
@@ -364,6 +373,7 @@ export function UnderstandingContent({
           planId={planId}
           provenance={provenance}
           understanding={understandingQuery.data}
+          canConfirmChapters={canApprovePlan}
           readOnly={!canEditConcept}
         />
       ) : null}

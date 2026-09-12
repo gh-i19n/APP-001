@@ -357,7 +357,11 @@ export function buildEventBreadcrumbTrail(
   const stage = EVENT_LIFECYCLE_NAVIGATION.find((item) => item.id === active)
 
   if (stage) {
-    const stageHref = `/events/${eventId}/${stage.id}`
+    // Coordination has no stage-root route. Its first implemented surface is
+    // Master Plan; the other lifecycle stages keep their real root links.
+    const stageHref = stage.id === 'coordination'
+      ? stage.sections[0]?.href(eventId) ?? `/events/${eventId}/${stage.id}`
+      : `/events/${eventId}/${stage.id}`
     const section = stage.sections.find((item) =>
       isNavigationPathActive(pathname, item.href(eventId), item.exact),
     )

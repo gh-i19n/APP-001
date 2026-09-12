@@ -10,7 +10,8 @@ import {
 } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useCoordinationControlHandoverMutation } from "../../hooks/use-corporate-plan";
 import { type ReactNode } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
@@ -74,6 +75,8 @@ export function StageGateView({
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const stageNavigation = eventStageNavigation(stage);
+  const router = useRouter();
+  const handover = useCoordinationControlHandoverMutation(eventId);
   const blueprint = usePlannerEventBlueprint(eventId);
   const authorization = useEventAuthorization(eventId);
   const canManageLifecycle = canEventAction(
@@ -94,7 +97,7 @@ export function StageGateView({
   const ready = readiness.data?.ready ?? false;
   const groups = readiness.data?.groups ?? [];
   const isMutating =
-    startStage.isPending || markReady.isPending || completeStage.isPending;
+    startStage.isPending || markReady.isPending || completeStage.isPending || handover.isPending;
 
   const runTransition = (
     mutation: typeof startStage | typeof markReady | typeof completeStage,
@@ -148,7 +151,7 @@ export function StageGateView({
               Start {stageNavigation.label}
             </MainButton>
             ) : null}
-            {canManageLifecycle && status === "IN_PROGRESS" ? (
+            {canManageLifecycle && stage !== "coordination" && status === "IN_PROGRESS" ? (
             <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
@@ -165,13 +168,19 @@ export function StageGateView({
             ) : null}
             {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
             <MainButton
-              disabled={!eventId || isMutating || (evaluated && !ready)}
+              disabled={!eventId || isMutating || readiness.isLoading || readiness.isError || (evaluated && !ready)}
               onClick={() =>
-                runTransition(completeStage, "Unable to complete the stage.")
+                stage === "coordination"
+                  ? handover.mutate(undefined, {
+                      onSuccess: () => router.push(`/events/${eventId}/control`),
+                      onError: (error) => feedback.error(error, "Unable to move to Control."),
+                    })
+                  : runTransition(completeStage, "Unable to complete the stage.")
               }
               size="sm"
             >
-              Complete {stageNavigation.label}
+              <Icon name="TickCircle" size={15} />
+              {stage === "coordination" ? "Approve plan and move to Control" : `Complete ${stageNavigation.label}`}
             </MainButton>
             ) : null}
             {status === "COMPLETE" ? (

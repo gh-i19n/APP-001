@@ -352,6 +352,7 @@ export function BudgetView() {
           <AddFinancialRecordDialog
             eventId={eventId}
             kind={recordKind}
+            ledgerEntries={data?.ledgerEntries ?? []}
             packages={data?.packages ?? []}
             onOpenChange={(next) => {
               if (!next) setRecordKind(null)

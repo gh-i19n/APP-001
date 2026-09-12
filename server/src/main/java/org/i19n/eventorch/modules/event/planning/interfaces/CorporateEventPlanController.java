@@ -132,7 +132,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Confirm one chapter of the Brief Understanding")
     @PostMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> confirmUnderstandingChapter(
             @PathVariable UUID planId,
             @PathVariable String chapterId) {
@@ -141,9 +141,19 @@ public class CorporateEventPlanController {
                         planId, chapterId, tenantContext.getUserId())));
     }
 
+    @Operation(summary = "Confirm every chapter of the Brief Understanding")
+    @PostMapping("/{planId}/understanding/chapters/confirm-all")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> confirmAllUnderstandingChapters(
+            @PathVariable UUID planId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                briefUnderstandingService.confirmAllChapters(
+                        planId, tenantContext.getUserId())));
+    }
+
     @Operation(summary = "Reopen one chapter of the Brief Understanding")
     @DeleteMapping("/{planId}/understanding/chapters/{chapterId}/confirm")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> unconfirmUnderstandingChapter(
             @PathVariable UUID planId,
             @PathVariable String chapterId) {

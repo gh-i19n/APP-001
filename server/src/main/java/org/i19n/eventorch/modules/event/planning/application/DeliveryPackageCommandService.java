@@ -764,11 +764,11 @@ public class DeliveryPackageCommandService {
                     || item.getTeamMemberId().equals(teamMemberId)) {
                     continue;
                 }
-                assertMembershipCanEnd(event, deliveryPackage, item);
-                item.setActive(false);
-                item.setEndedAt(Instant.now());
+                // Handover changes accountability without removing the outgoing
+                // planner or orphaning work attached to their membership.
+                item.setRole(PackageTeamRole.RESPONSIBLE);
                 commercialPort.savePackageTeamMember(item);
-                deactivatedExisting = true;
+                commercialPort.flushTeamMembership();
             }
         }
         PackageTeamMember current = packageTeam.stream()
@@ -776,6 +776,11 @@ public class DeliveryPackageCommandService {
             .findFirst()
             .orElse(null);
         if (current != null && current.getRole() == role) {
+            current.setResponsibility(responsibility.trim());
+            return commercialPort.savePackageTeamMember(current);
+        }
+        if (current != null && role == PackageTeamRole.ACCOUNTABLE) {
+            current.setRole(role);
             current.setResponsibility(responsibility.trim());
             return commercialPort.savePackageTeamMember(current);
         }

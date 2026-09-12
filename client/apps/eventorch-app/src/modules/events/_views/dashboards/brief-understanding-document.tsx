@@ -17,9 +17,7 @@ import {
 } from '@eventorch/ui/components/accordion'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
-import { useBudget } from '../../hooks/use-budget'
+import { useState } from 'react'
 import type {
   BriefUnderstanding,
   ClientContact,
@@ -28,6 +26,7 @@ import type {
 import {
   useAcknowledgeAssumption,
   useBriefUnderstandingReviewStatus,
+  useConfirmAllUnderstandingChaptersMutation,
   useCreateBriefUnderstandingReviewLinkMutation,
   useDismissContradiction,
 } from '../../hooks/use-corporate-plan'
@@ -78,6 +77,8 @@ interface BriefUnderstandingDocumentProperties {
   readonly locked?: boolean
   /** Event authorization may make an otherwise unlocked concept read-only. */
   readonly readOnly?: boolean
+  /** Planner may review chapters without being able to edit the brief itself. */
+  readonly canConfirmChapters?: boolean
 }
 
 interface UnderstandingSection {
@@ -333,32 +334,16 @@ export function BriefUnderstandingDocument({
   provenance,
   locked = false,
   readOnly: authorizationReadOnly = false,
+  canConfirmChapters = false,
 }: BriefUnderstandingDocumentProperties) {
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
   const readOnly = publicReview || locked || authorizationReadOnly
+  const canConfirm = !publicReview && !locked && canConfirmChapters
 
-  const params = useParams<{ readonly eventId?: string }>()
-  const budgetIdentifier =
-    typeof params.eventId === 'string' ? params.eventId : undefined
-  // The Budget understanding is a read-only projection of the canonical
-  // EventBudget. Budget management belongs on the shared Budget surface; this
-  // document only explains the current ceiling in its planning context. Other
-  // budget fields (notes, VAT, source) remain brief-derived evidence.
-  const { data: canonicalBudget } = useBudget(budgetIdentifier)
-  const budgetSectionValue = useMemo(() => {
-    const base = sectionValue(understanding.content, 'budget')
-    if (!canonicalBudget) return base
-    return {
-      ...base,
-      ...(canonicalBudget.totalAmount != null
-        ? { total: canonicalBudget.totalAmount }
-        : {}),
-      ...(canonicalBudget.currency
-        ? { currency: canonicalBudget.currency }
-        : {}),
-    }
-  }, [understanding.content, canonicalBudget])
+  // The brief preserves the budget understood and signed off in Concept.
+  // Live allocations and expenditure belong to the Coordination budget.
+  const budgetSectionValue = sectionValue(understanding.content, 'budget')
 
   const contradictions = (understanding.content.contradictions ??
     []) as readonly ContradictionEntry[]
@@ -579,7 +564,7 @@ export function BriefUnderstandingDocument({
                             key={section.key}
                           >
                             <div className={cn('group/editor relative mb-5')}>
-                              {!readOnly && planId && sectionIndex === 0 ? (
+                              {canConfirm && planId && sectionIndex === 0 ? (
                                 <MainButton
                                   ariaLabel={
                                     confirmedChapters.has(chapter.id)
@@ -632,7 +617,7 @@ export function BriefUnderstandingDocument({
                                     sectionIndex === 0
                                     ? 'pr-52'
                                     : editable ||
-                                        (!readOnly &&
+                                        (canConfirm &&
                                           planId &&
                                           sectionIndex === 0)
                                       ? 'pr-40'
@@ -811,6 +796,7 @@ export function BriefUnderstandingReviewPanel({
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
+  const confirmAll = useConfirmAllUnderstandingChaptersMutation(planId, eventId)
   const recipients = reviewQuery.data?.recipients ?? []
   const pending = recipients.filter(
     (recipient) => recipient.status === 'PENDING' && !recipient.expired,
@@ -921,6 +907,19 @@ export function BriefUnderstandingReviewPanel({
                   ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
                   : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
             </p>
+            {blockedReason ? (
+              <MainButton
+                className={cn('mt-6')}
+                isDisabled={confirmAll.isPending}
+                isLoading={confirmAll.isPending}
+                onClick={() => confirmAll.mutate()}
+                size='sm'
+                type='button'
+              >
+                <Icon className={cn('mr-2')} name='TickCircle' size={16} />
+                Confirm all {UNDERSTANDING_CHAPTER_COUNT} chapters
+              </MainButton>
+            ) : null}
             <ShareForReviewFlow
               clientContacts={clientContacts}
               disabled={Boolean(blockedReason)}
@@ -932,7 +931,7 @@ export function BriefUnderstandingReviewPanel({
                   ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
                   : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
               }
-              triggerClassName={cn('mt-6')}
+              triggerClassName={cn(blockedReason ? 'mt-3' : 'mt-6')}
               triggerLabel={
                 latestVersionNumber > 0
                   ? 'Share revised brief with client'

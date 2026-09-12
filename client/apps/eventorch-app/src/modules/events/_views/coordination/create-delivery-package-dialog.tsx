@@ -18,6 +18,7 @@ import {
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { feedback } from "@/lib/tools/feedback";
@@ -86,9 +87,10 @@ export function CreateDeliveryPackageDialog({
   const [budgetTreatment, setBudgetTreatment] =
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
+  const [targetEndDate, setTargetEndDate] = useState("");
   const [budgetPurposes, setBudgetPurposes] = useState<
     { label: string; amount: number }[]
-  >([{ label: "", amount: 0 }]);
+  >([]);
   const [providerServices, setProviderServices] = useState<
     { name: string; brief: string; estimatedAmount: number }[]
   >([]);
@@ -106,6 +108,10 @@ export function CreateDeliveryPackageDialog({
       (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
     ) ||
     tasks.some((item) => !item.title.trim());
+  const requiresOwner =
+    providerServices.length > 0 || deliverables.length > 0 || tasks.length > 0;
+  const hasUnresolvedBudgetPurpose =
+    budgetPurposes.length > 0 && budgetTreatment === "TO_BE_ESTIMATED";
 
   /** Loads either a prefilled template or a clean custom package builder. */
   useEffect(() => {
@@ -116,6 +122,7 @@ export function CreateDeliveryPackageDialog({
     setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
     setOwnerId(undefined);
+    setTargetEndDate("");
     setBudgetPurposes(
       initialDraft?.budgetPurposes?.length
         ? [
@@ -127,7 +134,7 @@ export function CreateDeliveryPackageDialog({
               ),
             },
           ]
-        : [{ label: "", amount: 0 }],
+        : [],
     );
     setProviderServices(
       initialDraft?.providerServices?.map((item) => ({
@@ -151,6 +158,7 @@ export function CreateDeliveryPackageDialog({
         deliveryStrategy: strategy,
         budgetTreatment,
         accountableTeamMemberId: ownerId,
+        targetEndDate: targetEndDate || undefined,
         budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
         providerServices: providerServices.filter(
           (item) => item.name.trim() && item.brief.trim(),
@@ -171,7 +179,7 @@ export function CreateDeliveryPackageDialog({
           setStrategy("UNDECIDED");
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
-          setBudgetPurposes([{ label: "", amount: 0 }]);
+          setBudgetPurposes([]);
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
@@ -201,7 +209,9 @@ export function CreateDeliveryPackageDialog({
               !name.trim() ||
               !outcome.trim() ||
               !scope.trim() ||
-              hasIncompleteChildren
+              hasIncompleteChildren ||
+              hasUnresolvedBudgetPurpose ||
+              (requiresOwner && (!ownerId || !targetEndDate))
             }
             isLoading={createPackage.isPending}
             onClick={submit}
@@ -302,10 +312,14 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>Package owner</Label>
+              <Label>{requiresOwner ? "Package owner required" : "Package owner"}</Label>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="Assign later" />
+                  <SelectValue
+                    placeholder={
+                      requiresOwner ? "Choose the accountable owner" : "Assign later"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {teamMembers.map((member) => (
@@ -316,13 +330,23 @@ export function CreateDeliveryPackageDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {requiresOwner && !ownerId ? (
+                <p aria-live="polite" className="m-0 text-xs text-foreground-muted">
+                  Choose an owner before creating the template’s tasks, outputs, or services.
+                </p>
+              ) : null}
+            </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label>Delivery deadline{requiresOwner ? " required" : ""}</Label>
+              <DatePicker value={targetEndDate} onChange={setTargetEndDate} placeholder="Choose the package deadline" />
+              <p className="text-xs text-foreground-muted">Initial tasks, outputs, and services inherit this date. You can adjust their dates in the package workspace.</p>
             </div>
           </div>
         </TabsContent>
         <TabsContent className="mt-0" value="budget-delivery">
           <BuilderSection
-            actionLabel="Set package budget"
-            showAction={false}
+            actionLabel="Add budget purpose"
+            showAction
             title="Package budget"
             onAdd={() =>
               setBudgetPurposes((current) =>
@@ -366,6 +390,11 @@ export function CreateDeliveryPackageDialog({
               </div>
             ))}
           </BuilderSection>
+          {hasUnresolvedBudgetPurpose ? (
+            <p aria-live="polite" className="m-0 text-xs text-foreground-muted">
+              Choose how this package will be paid for before adding a budget purpose.
+            </p>
+          ) : null}
           <div className="grid gap-3 lg:grid-cols-2">
             <BuilderSection
               actionLabel="Add provider service"

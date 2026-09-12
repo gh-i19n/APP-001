@@ -61,4 +61,29 @@ describe("FactPanel", () => {
     expect(factCards?.[0]?.className).toContain("min-h-36");
     expect(screen.getByText("All essentials confirmed.")).toBeTruthy();
   });
+
+  it("truncates an opted-in tile value while preserving its full title", () => {
+    render(
+      <FactPanel
+        eyebrow=""
+        facts={[
+          {
+            icon: "Location",
+            label: "Venue",
+            truncate: true,
+            value: "San Jose McEnery Convention Center",
+          },
+        ]}
+        title="Event essentials"
+        variant="tiles"
+      />,
+    );
+
+    expect(
+      screen.getByText("San Jose McEnery Convention Center").className,
+    ).toContain("truncate");
+    expect(
+      screen.getByTitle("San Jose McEnery Convention Center"),
+    ).toBeTruthy();
+  });
 });

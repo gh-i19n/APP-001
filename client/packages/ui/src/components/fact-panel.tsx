@@ -19,6 +19,8 @@ export interface PanelFact {
   readonly value: string
   /** When true the value is tinted as a warning (not yet captured). */
   readonly missing?: boolean
+  /** When true the value stays on one line and truncates with an ellipsis. */
+  readonly truncate?: boolean
 }
 
 interface FactPanelProperties {
@@ -185,9 +187,11 @@ export function FactPanel({
               </div>
               <dd
                 className={cn(
-                  'mt-auto break-words pt-6 text-base font-semibold',
+                  'mt-auto pt-6 text-base font-semibold',
+                  fact.truncate ? 'truncate' : 'break-words',
                   fact.missing && 'text-warning',
                 )}
+                title={fact.truncate ? fact.value : undefined}
               >
                 {fact.value}
               </dd>

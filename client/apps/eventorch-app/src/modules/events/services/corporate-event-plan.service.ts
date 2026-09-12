@@ -446,6 +446,7 @@ export class CorporateEventPlanService {
     input: {
       readonly packageAllocationId?: string;
       readonly serviceEngagementId?: string;
+      readonly parentEntryId?: string;
       readonly entryType: CommercialLedgerEntryType;
       readonly status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "POSTED";
       readonly amount: number;
@@ -717,6 +718,15 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to baseline Coordination.");
   }
 
+  /** Freezes the ready Coordination plan and starts Control in one operation. */
+  async handoverCoordination(eventId: string): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/handover`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to move the event into Control.");
+  }
+
   /** Saves the Concept commercial target and ceiling without estimating services. */
   async saveCommercialGuardrail(
     eventId: string,
@@ -868,6 +878,17 @@ export class CorporateEventPlanService {
     throw new Error(
       response?.data?.message ?? "Unable to confirm the chapter.",
     );
+  }
+
+  /** Records the planner's review of every Brief Understanding chapter. */
+  async confirmAllUnderstandingChapters(
+    planId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/confirm-all`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to confirm all chapters.");
   }
 
   async unconfirmUnderstandingChapter(
