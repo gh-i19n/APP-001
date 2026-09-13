@@ -124,8 +124,10 @@ export function ControlCentreView() {
           {baseline ? (
             <p className="m-0 mt-3 text-xs text-foreground-muted">
               Baseline v{baseline.version} approved by {baseline.approverName}{" "}
-              on {new Date(baseline.approvedAt).toLocaleString()}. Accepted
-              exceptions: {baseline.acceptedExceptionCount}.
+              on {new Date(baseline.approvedAt).toLocaleString()}.
+              {baseline.acceptedExceptionCount > 0
+                ? ` Accepted exceptions: ${baseline.acceptedExceptionCount}.`
+                : null}
             </p>
           ) : null}
         </div>

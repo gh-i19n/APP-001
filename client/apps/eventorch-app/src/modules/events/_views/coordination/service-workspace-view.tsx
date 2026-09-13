@@ -1,7 +1,11 @@
 'use client'
 
 import { EmptyState } from '@eventorch/ui/components/empty-state'
-import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@eventorch/ui/components/alert'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
@@ -30,9 +34,10 @@ import {
 import {
   useEventAuthorization,
   useEventTeamMembers,
+  useStageReadiness,
 } from '../../hooks/use-planner-event'
 import { useSession } from '@/lib/session'
-import { canEventAction, canPackage } from '../../lib/event-authorization'
+import { canPackage } from '../../lib/event-authorization'
 import { feedback } from '@/lib/tools/feedback'
 import type {
   CommercialLedgerEntry,
@@ -53,6 +58,7 @@ import { DesignShell } from '../dashboards/shared/design-shell'
 import { ENGAGEMENT_STATUS_LABELS } from './planner-language'
 import { CreateRfpDialog } from './rfp-builder/create-rfp-dialog'
 import { EditPackageDeliverableDialog } from './edit-package-deliverable-dialog'
+import { EditProviderServiceDialog } from './edit-provider-service-dialog'
 import { RecordRfpProposalDialog } from './rfp-builder/record-rfp-proposal-dialog'
 import { RfpWorkingPanel } from './rfp-builder/rfp-working-panel'
 import { ServiceDeliverablesPanel } from './rfp-builder/service-deliverables-panel'
@@ -62,7 +68,10 @@ import {
   type ServiceLifecycleStage,
   type ServiceLifecycleStageState,
 } from './rfp-builder/service-lifecycle-rail'
-import { packageExecutionOwners } from './package-team-options'
+import {
+  packageExecutionOwners,
+  packageServiceCoordinators,
+} from './package-team-options'
 
 /** Formats a commercial figure with the given currency, no decimals. */
 function formatMoney(
@@ -135,9 +144,12 @@ const CURRENT_INDEX_BY_STATUS: Record<ServiceEngagementStatus, number> = {
  * estimate means "Estimated" is already behind us, so the current stage is at
  * least "Sourcing" even if the raw status has not formally advanced.
  */
-function currentStageIndex(engagement: ServiceEngagement): number {
+function currentStageIndex(
+  engagement: ServiceEngagement,
+  estimateComplete: boolean,
+): number {
   const base = CURRENT_INDEX_BY_STATUS[engagement.lifecycleStatus]
-  return engagement.estimatedAmount ? Math.max(base, 2) : base
+  return estimateComplete ? Math.max(base, 2) : base
 }
 
 /** Marks each rail stage done / current / upcoming from the current index. */
@@ -173,17 +185,14 @@ export function ServiceWorkspaceView() {
   const commercial = useCoordinationCommercialWorkspace(eventId)
   const procurement = useProcurementWorkspace(eventId)
   const authorization = useEventAuthorization(eventId)
+  const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
+  const coordinationComplete = coordinationStage.data?.status === 'COMPLETE'
   const actor = authorization.data
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
       }
     : null
-  // Sourcing commits money and issues obligations to vendors, so every mutation
-  // is gated on coordination governance; a read-only viewer sees the whole story
-  // but none of the action controls.
-  const canManage = canEventAction(actor, 'GOVERN_COORDINATION')
-
   const createRfp = useCreateProcurementRfpMutation(eventId)
   const shortlistVendor = useShortlistRfpVendorMutation(eventId)
   const issueRfp = useIssueProcurementRfpMutation(eventId)
@@ -216,6 +225,7 @@ export function ServiceWorkspaceView() {
   )
   const [deliverableToEdit, setDeliverableToEdit] =
     useState<PackageDeliverable | null>(null)
+  const [editServiceOpen, setEditServiceOpen] = useState(false)
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -267,6 +277,16 @@ export function ServiceWorkspaceView() {
     () =>
       resolved
         ? packageExecutionOwners(
+            resolved.deliveryPackage.packageTeam,
+            team.data ?? [],
+          )
+        : [],
+    [resolved, team.data],
+  )
+  const serviceCoordinatorOptions = useMemo(
+    () =>
+      resolved
+        ? packageServiceCoordinators(
             resolved.deliveryPackage.packageTeam,
             team.data ?? [],
           )
@@ -385,11 +405,22 @@ export function ServiceWorkspaceView() {
       'Former package member')
     : 'Not assigned'
   const isCancelled = engagement?.lifecycleStatus === 'CANCELLED'
-  const uncosted = !engagement?.estimatedAmount
+  const allowsNoCost = deliveryPackage
+    ? ['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(
+        deliveryPackage.budgetTreatment,
+      )
+    : false
+  const uncosted = Boolean(
+    engagement &&
+      (engagement.estimatedAmount === null ||
+        (engagement.estimatedAmount <= 0 && !allowsNoCost)),
+  )
   const targetDate = engagement
     ? formatDate(engagement.targetDeliveryDate)
     : null
-  const currentIndex = engagement ? currentStageIndex(engagement) : 0
+  const currentIndex = engagement
+    ? currentStageIndex(engagement, !uncosted)
+    : 0
   const stages = engagement ? buildLifecycleStages(currentIndex) : []
   const stepLabel =
     currentIndex >= RAIL_STAGES.length
@@ -418,25 +449,20 @@ export function ServiceWorkspaceView() {
                 eyebrow="Coordination · Service"
                 title="Service workspace"
               />
-              <InlineNotice
-                className={cn('mt-6')}
-                icon={<Icon name="Warning2" size={16} />}
-                title="This service could not be loaded"
-                tone="risk"
-              >
-                <div
-                  className={cn(
-                    'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
-                  )}
-                >
+              <Alert className={cn('mt-6')} variant="destructive">
+                <Icon name="Warning2" size={16} />
+                <AlertTitle>This service could not be loaded</AlertTitle>
+                <AlertDescription>
+                  <div className={cn('flex flex-wrap items-center gap-3')}>
                   <span>
                     We could not retrieve the workspace for this service.
                   </span>
                   <MainButton onClick={retry} size="sm" variant="outline">
                     Try again
                   </MainButton>
-                </div>
-              </InlineNotice>
+                  </div>
+                </AlertDescription>
+              </Alert>
             </>
           ) : !resolved || !engagement || !deliveryPackage ? (
             <EmptyState
@@ -548,15 +574,16 @@ export function ServiceWorkspaceView() {
 
               {isCancelled ? (
                 <>
-                  <InlineNotice
-                    className={cn('mt-8')}
-                    icon={<Icon name="Warning2" size={16} />}
-                    title="This service engagement was cancelled"
-                    tone="neutral"
-                  >
-                    It is kept for reference. Sourcing and delivery actions are
-                    no longer available for a cancelled engagement.
-                  </InlineNotice>
+                  <Alert className={cn('mt-8')}>
+                    <Icon name="Warning2" size={16} />
+                    <AlertTitle>
+                      This service engagement was cancelled
+                    </AlertTitle>
+                    <AlertDescription>
+                      It is kept for reference. Sourcing and delivery actions
+                      are no longer available for a cancelled engagement.
+                    </AlertDescription>
+                  </Alert>
                   <div className={cn('mt-10')}>
                     <ServiceDeliverablesPanel
                       canAcceptOutputs={false}
@@ -612,8 +639,32 @@ export function ServiceWorkspaceView() {
                         Sourcing
                       </h2>
                       <div className={cn('mt-4')}>
-                        <RfpWorkingPanel
-                          canManage={canManage}
+                        {uncosted ? (
+                          <Alert>
+                            <Icon name='WalletMoney' size={16} />
+                            <AlertTitle>
+                              Estimate the service before sourcing
+                            </AlertTitle>
+                            <AlertDescription>
+                              <div className={cn('mt-1 flex flex-wrap items-center justify-between gap-3')}>
+                              <span>
+                                Record a realistic working estimate so supplier proposals can be assessed against the package budget.
+                              </span>
+                              {canManageDelivery ? (
+                                <MainButton
+                                  onClick={() => setEditServiceOpen(true)}
+                                  size='sm'
+                                  variant='outline'
+                                >
+                                  Add service estimate
+                                </MainButton>
+                              ) : null}
+                              </div>
+                            </AlertDescription>
+                          </Alert>
+                        ) : (
+                          <RfpWorkingPanel
+                          canManage={canManageDelivery}
                           currency={currency}
                           need={resolved}
                           pending={{
@@ -644,7 +695,8 @@ export function ServiceWorkspaceView() {
                           }
                           onShortlist={() => setShortlistOpen(true)}
                           rfp={rfp}
-                        />
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -737,9 +789,11 @@ export function ServiceWorkspaceView() {
                     )}
                   >
                     <ServiceDeliverablesPanel
-                      canAcceptOutputs={canAcceptOutputs}
+                      canAcceptOutputs={coordinationComplete && canAcceptOutputs}
                       canManageDelivery={canManageDelivery}
-                      currentPackageMemberId={currentPackageMemberId}
+                      currentPackageMemberId={
+                        coordinationComplete ? currentPackageMemberId : null
+                      }
                       deliverables={deliverables}
                       ownerNameById={packageMemberNameById}
                       ownerOptions={deliverableOwnerOptions}
@@ -794,7 +848,7 @@ export function ServiceWorkspaceView() {
                       outputs. The backend never auto-advances the package — this
                       human action is the last word.
                     */}
-                    {canAcceptOutputs ? (
+                    {coordinationComplete && canAcceptOutputs ? (
                       <div className={cn('mt-6 flex justify-end')}>
                         <AcceptPackageFlow
                           deliveryPackage={deliveryPackage}
@@ -835,6 +889,13 @@ export function ServiceWorkspaceView() {
                 onOpenChange={(open) => {
                   if (!open) setDeliverableToEdit(null)
                 }}
+              />
+              <EditProviderServiceDialog
+                coordinators={serviceCoordinatorOptions}
+                engagement={editServiceOpen ? engagement : null}
+                eventId={eventId ?? ''}
+                packageId={deliveryPackage.id}
+                onOpenChange={setEditServiceOpen}
               />
 
               {!isCancelled ? (

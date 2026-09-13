@@ -1,85 +1,74 @@
-"use client";
-
-import { toast } from "sonner";
+import { cn } from "../lib/utils";
 import * as React from "react";
 
-/**
- * InlineNotice is the compatibility API for the application's shared status
- * toast. Existing feature call sites can keep their semantic tone, title, and
- * description while the message is displayed by the global Toaster instead of
- * occupying page layout.
- */
 type InlineNoticeTone = "ok" | "warn" | "risk" | "info" | "neutral";
 
-function getNoticeText(node: React.ReactNode): string {
-  if (node === null || node === undefined || typeof node === "boolean") {
-    return "";
-  }
-  if (typeof node === "string" || typeof node === "number" || typeof node === "bigint") {
-    return String(node);
-  }
-  if (Array.isArray(node)) {
-    return node.map(getNoticeText).join(" ");
-  }
-  if (React.isValidElement(node)) {
-    const props = node.props as { readonly children?: React.ReactNode };
-    return getNoticeText(props.children);
-  }
-  return "";
-}
+const toneClasses: Record<InlineNoticeTone, string> = {
+  ok: "border-success/20 bg-success-subtle",
+  warn: "border-warning/20 bg-warning-subtle",
+  risk: "border-danger/20 bg-danger-subtle",
+  info: "border-primary/20 bg-primary-subtle",
+  neutral: "border-border bg-surface-subtle",
+};
 
+const iconClasses: Record<InlineNoticeTone, string> = {
+  ok: "text-success",
+  warn: "text-warning",
+  risk: "text-danger",
+  info: "text-primary",
+  neutral: "text-foreground-muted",
+};
+
+/**
+ * Persistent contextual guidance for a page, panel, or dialog. Use transient
+ * toasts for the result of an action; use this component when the message or
+ * recovery action must remain available until its underlying state changes.
+ */
 function InlineNotice({
+  className,
   tone = "info",
+  icon,
   title,
   children,
-}: React.ComponentProps<"div"> & {
+  role,
+  ...properties
+}: Omit<React.ComponentProps<"div">, "title"> & {
   readonly tone?: InlineNoticeTone;
   readonly icon?: React.ReactNode;
   readonly title?: React.ReactNode;
 }) {
-  const toastId = React.useId();
-  const descriptionRef = React.useRef(children);
-  descriptionRef.current = children;
-  const titleText = getNoticeText(title).replace(/\s+/g, " ").trim();
-  const descriptionText = getNoticeText(children)
-    .replace(/\s+/g, " ")
-    .trim();
-  const noticeKey = `${tone}:${titleText}:${descriptionText}`;
-
-  React.useEffect(() => {
-    const message = titleText || descriptionText || "Notification";
-    const options = {
-      id: toastId,
-      description: titleText ? descriptionRef.current : undefined,
-    };
-
-    switch (tone) {
-      case "ok":
-        toast.success(message, options);
-        break;
-      case "warn":
-        toast.warning(message, options);
-        break;
-      case "risk":
-        toast.error(message, options);
-        break;
-      case "neutral":
-      case "info":
-      default:
-        toast.info(message, options);
-        break;
-    }
-  }, [descriptionText, noticeKey, titleText, toastId, tone]);
-
-  return null;
+  return (
+    <div
+      className={cn(
+        "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-sm",
+        toneClasses[tone],
+        className,
+      )}
+      role={role ?? (tone === "risk" ? "alert" : undefined)}
+      {...properties}
+    >
+      {icon ? (
+        <span className={cn("mt-0.5 shrink-0", iconClasses[tone])}>{icon}</span>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        {title ? (
+          <div className="font-medium tracking-tight text-foreground">
+            {title}
+          </div>
+        ) : null}
+        {children ? (
+          <div className={cn(title ? "mt-1" : undefined)}>{children}</div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
-/** Compatibility wrapper for callers that separate notice descriptions. */
 function InlineNoticeDescription({
   children,
   ...properties
 }: React.ComponentProps<"p">) {
-  return <span {...properties}>{children}</span>;
+  return <p {...properties}>{children}</p>;
 }
 
 export {

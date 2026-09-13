@@ -13,11 +13,11 @@ import type {
 
 /** Gives each stable package-team authority a planner-facing explanation. */
 export const PACKAGE_TEAM_ROLE_LABELS: Record<PackageTeamRole, string> = {
-  ACCOUNTABLE: "Accountable for the package",
-  RESPONSIBLE: "Responsible for package delivery",
-  CONTRIBUTOR: "Contributor to package delivery",
-  REVIEWER: "Reviews package work",
-  OBSERVER: "Observes package work",
+  ACCOUNTABLE: "Package Lead",
+  RESPONSIBLE: "Delivery team member",
+  CONTRIBUTOR: "Contributor",
+  REVIEWER: "Output reviewer",
+  OBSERVER: "Observer",
 };
 
 /** Gives planners plain-language descriptions for each way a package can be delivered. */
@@ -43,9 +43,9 @@ export const BUDGET_TREATMENT_LABELS: Record<PackageBudgetTreatment, string> = {
 
 /** Describes package progress as actions and outcomes a planner can recognise. */
 export const PACKAGE_STATUS_LABELS: Record<DeliveryPackageStatus, string> = {
-  DRAFT: "Still being prepared",
-  PLANNED: "Plan details in progress",
-  READY: "Ready to begin",
+  DRAFT: "Being prepared",
+  PLANNED: "Ready for delivery review",
+  READY: "Ready for Control",
   ACTIVE: "Work underway",
   DELIVERED: "Work completed",
   ACCEPTED: "Outcome approved",

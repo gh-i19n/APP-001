@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEnga
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
@@ -80,6 +81,10 @@ public class CoordinationReadinessEvaluator {
                 activePackages, item -> item.tasks().stream()
                         .anyMatch(task -> task.getAssignedPackageMemberId() == null
                                 || task.getDueDate() == null));
+        List<CoordinationCommercialQueryService.PackageView> unconfirmedPackages = matching(
+                activePackages,
+                item -> item.deliveryPackage().getLifecycleStatus()
+                        != DeliveryPackageStatus.READY);
 
         checks.add(check(
                 "DELIVERY_PACKAGES_DEFINED",
@@ -145,6 +150,19 @@ public class CoordinationReadinessEvaluator {
                         "package(s) have provider services without target dates"),
                 packageRoute(workspace, undatedServices, "delivery"),
                 packageReferences(undatedServices)));
+        var missingEstimates = matching(activePackages, item -> item.serviceEngagements().stream()
+                .anyMatch(service -> service.getEstimatedAmount() == null || (service.getEstimatedAmount().signum() <= 0
+                    && (item.deliveryPackage().getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
+                        || item.deliveryPackage().getBudgetTreatment() == PackageBudgetTreatment.CLIENT_DIRECT))));
+        checks.add(check("SERVICE_COSTS_ESTIMATED", "Estimate every supplier requirement",
+                missingEstimates.isEmpty(), incompleteNames(missingEstimates, item -> true,
+                    "package(s) have services with unknown costs"),
+                packageRoute(workspace, missingEstimates, "delivery"), packageReferences(missingEstimates)));
+        var missingFunding = matching(activePackages, item -> !hasRequiredAllocation(item));
+        checks.add(check("PACKAGE_COST_PLAN_FUNDED", "Agree budgets that cover supplier estimates",
+                missingFunding.isEmpty(), incompleteNames(missingFunding, item -> true,
+                    "package(s) need a budget covering known supplier estimates"),
+                packageRoute(workspace, missingFunding, "budget"), packageReferences(missingFunding)));
         checks.add(check(
                 "SUPPLIER_ARRANGEMENTS_SECURED",
                 "Provider arrangements are awarded and funded",
@@ -178,13 +196,6 @@ public class CoordinationReadinessEvaluator {
                 eventRoute(workspace, "/coordination/timeline"),
                 packageReferences(infeasibleDependencies)));
         checks.add(check(
-                "PACKAGE_FUNDING_DEFINED",
-                "Controlled-budget packages have allocations",
-                activePackages.stream().allMatch(this::hasRequiredAllocation),
-                incompleteNames(activePackages, item -> !hasRequiredAllocation(item),
-                        "controlled-budget package(s) need allocations"),
-                eventRoute(workspace, "/budget")));
-        checks.add(check(
                 "COMMERCIAL_BASELINE_WITHIN_AUTHORITY",
                 "Forecast remains within authorised commercial capacity",
                 workspace.commercialPosition() != null
@@ -211,14 +222,48 @@ public class CoordinationReadinessEvaluator {
                 packageRoute(workspace, incompleteTasks, "outputs"),
                 packageReferences(incompleteTasks)));
 
+        checks.add(check(
+                "PACKAGE_PLANS_CONFIRMED",
+                "Every package plan has been reviewed",
+                unconfirmedPackages.isEmpty(),
+                incompleteNames(unconfirmedPackages, item -> true,
+                        "package(s) still need Package Lead submission or Delivery Lead review"),
+                packageRoute(workspace, unconfirmedPackages, "overview"),
+                packageReferences(unconfirmedPackages)));
+
         List<PlanningDashboardSnapshotResponse.ReadinessGroup> groups = List.of(
-                new PlanningDashboardSnapshotResponse.ReadinessGroup(
-                        "COORDINATION_BASELINE",
-                        "Coordination baseline",
-                        checks));
+                group("PACKAGE_FOUNDATION", "1. Define packages",
+                        checks, "DELIVERY_PACKAGES_DEFINED", "PACKAGE_ACCOUNTABILITY_COMPLETE",
+                        "PACKAGE_DEFINITION_COMPLETE", "PACKAGE_OUTPUTS_DEFINED",
+                        "PACKAGE_OUTPUT_DATES_DEFINED", "PACKAGE_OUTPUTS_OWNED"),
+                group("DELIVERY_PLAN", "2. Organise the work",
+                        checks, "EXTERNAL_ENGAGEMENTS_DEFINED", "SERVICE_COORDINATION_OWNED",
+                        "SERVICE_DATES_DEFINED", "COORDINATION_TASKS_OWNED"),
+                group("COMMERCIAL_PLAN", "3. Plan costs and suppliers",
+                        checks, "SERVICE_COSTS_ESTIMATED", "PACKAGE_COST_PLAN_FUNDED",
+                        "SUPPLIER_ARRANGEMENTS_SECURED", "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
+                group("PLAN_ASSURANCE", "4. Resolve planning risks",
+                        checks, "CRITICAL_DECISIONS_RESOLVED", "DEPENDENCIES_FEASIBLE",
+                        "NO_BLOCKED_PACKAGES"),
+                group("DELIVERY_REVIEW", "5. Review and approve",
+                        checks, "PACKAGE_PLANS_CONFIRMED"));
         boolean ready = checks.stream().allMatch(
                 PlanningDashboardSnapshotResponse.ReadinessCheck::complete);
         return new Result(ready, groups);
+    }
+
+    /** Groups canonical checks in the order a planner performs the work. */
+    private PlanningDashboardSnapshotResponse.ReadinessGroup group(
+            String code,
+            String label,
+            List<PlanningDashboardSnapshotResponse.ReadinessCheck> checks,
+            String... checkCodes) {
+        List<String> orderedCodes = List.of(checkCodes);
+        List<PlanningDashboardSnapshotResponse.ReadinessCheck> groupChecks = orderedCodes.stream()
+                .flatMap(checkCode -> checks.stream()
+                        .filter(check -> checkCode.equals(check.code())))
+                .toList();
+        return new PlanningDashboardSnapshotResponse.ReadinessGroup(code, label, groupChecks);
     }
 
     /** Checks the single-accountable-owner package invariant. */
@@ -233,6 +278,7 @@ public class CoordinationReadinessEvaluator {
         DeliveryPackage deliveryPackage = item.deliveryPackage();
         return deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.UNDECIDED
                 && deliveryPackage.getBudgetTreatment() != PackageBudgetTreatment.TO_BE_ESTIMATED
+                && deliveryPackage.getTargetStartDate() != null
                 && deliveryPackage.getTargetEndDate() != null;
     }
 
@@ -262,11 +308,15 @@ public class CoordinationReadinessEvaluator {
 
     /** Requires allocations only when Eventorch controls the cash budget. */
     private boolean hasRequiredAllocation(CoordinationCommercialQueryService.PackageView item) {
-        return item.deliveryPackage().getBudgetTreatment() != PackageBudgetTreatment.CONTROLLED_BUDGET
-                || item.allocations().stream().anyMatch(
-                        allocation -> allocation.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
-                                && allocation.getAmount() != null
-                                && allocation.getAmount().compareTo(BigDecimal.ZERO) >= 0);
+        if (item.deliveryPackage().getBudgetTreatment() != PackageBudgetTreatment.CONTROLLED_BUDGET) return true;
+        BigDecimal allocated = item.allocations().stream()
+                .filter(allocation -> allocation.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)
+                .map(allocation -> allocation.getAmount() == null ? BigDecimal.ZERO : allocation.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal estimated = item.serviceEngagements().stream()
+                .map(service -> service.getEstimatedAmount() == null ? BigDecimal.ZERO : service.getEstimatedAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return allocated.signum() > 0 && allocated.compareTo(estimated) >= 0;
     }
 
     /**

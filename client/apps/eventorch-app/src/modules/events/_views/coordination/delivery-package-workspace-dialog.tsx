@@ -2,6 +2,8 @@
 
 import { cn, formatCurrency } from '@eventorch/ui/lib/utils'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@eventorch/ui/components/accordion'
+import { Alert, AlertTitle, AlertDescription } from '@eventorch/ui/components/alert'
 import { Badge } from '@eventorch/ui/components/badge'
 import { Button } from '@eventorch/ui/components/button'
 import {
@@ -43,7 +45,10 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
-import { useEventAuthorization } from '../../hooks/use-planner-event'
+import {
+  useEventAuthorization,
+  useStageReadiness,
+} from '../../hooks/use-planner-event'
 import { useUpdateTask } from '../../hooks/use-collaboration'
 import { canEventAction, canPackage } from '../../lib/event-authorization'
 import {
@@ -63,6 +68,7 @@ import {
 import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
   DeliveryPackage,
+  CommercialLedgerEntry,
   DeliveryPackageStatus,
   DeliveryStrategy,
   PackageBudgetTreatment,
@@ -137,6 +143,8 @@ function formatTaskDueDate(value: string | null | undefined): string | null {
 }
 
 type PackageReadinessCode =
+  | 'COST_ESTIMATES'
+  | 'ALLOCATION'
   | 'OWNER'
   | 'DELIVERY_APPROACH'
   | 'BUDGET_TREATMENT'
@@ -209,6 +217,7 @@ function dependencyIsFeasible(
 function packageReadinessChecks(
   deliveryPackage: DeliveryPackage,
   packages: readonly DeliveryPackage[],
+  ledgerEntries: readonly CommercialLedgerEntry[],
 ): readonly PackageReadinessCheck[] {
   const requiresService =
     deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
@@ -216,12 +225,12 @@ function packageReadinessChecks(
   return [
     {
       code: 'OWNER',
-      label: 'Package owner',
+      label: 'Package Lead',
       complete: deliveryPackage.packageTeam.some(
         (item) => item.role === 'ACCOUNTABLE',
       ),
       detail:
-        'Choose the planner accountable for getting this package delivered.',
+        'Choose the person accountable for preparing and coordinating this package.',
     },
     {
       code: 'DELIVERY_APPROACH',
@@ -237,9 +246,9 @@ function packageReadinessChecks(
     },
     {
       code: 'TARGET_DATE',
-      label: 'Delivery deadline',
-      complete: Boolean(deliveryPackage.targetEndDate),
-      detail: 'Set the date by which this package must be ready.',
+      label: 'Set the working dates',
+      complete: Boolean(deliveryPackage.targetStartDate && deliveryPackage.targetEndDate),
+      detail: 'Set when preparation starts and when this package must be ready.',
     },
     {
       code: 'OUTPUT',
@@ -281,8 +290,24 @@ function packageReadinessChecks(
       detail: 'Open tasks may continue into Control, but each one needs an owner and a due date.',
     },
     {
+      code: 'COST_ESTIMATES',
+      label: 'Estimate each supplier requirement',
+      complete: deliveryPackage.serviceEngagements.every(item => item.estimatedAmount !== null && (item.estimatedAmount > 0 || ['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(deliveryPackage.budgetTreatment))),
+      detail: 'Record an estimate for every service. An unknown cost is not zero; use a sponsored, in-kind or internal funding arrangement for no-cost work.',
+    },
+    {
+      code: 'ALLOCATION',
+      label: 'Agree the package budget',
+      complete: deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED' &&
+        (deliveryPackage.budgetTreatment !== 'CONTROLLED_BUDGET' ||
+          (deliveryPackage.allocations.some(item => item.fundingTreatment === 'CONTROLLED_BUDGET' && item.amount > 0) &&
+            deliveryPackage.allocations.filter(item => item.fundingTreatment === 'CONTROLLED_BUDGET').reduce((sum, item) => sum + item.amount, 0) >=
+            deliveryPackage.serviceEngagements.reduce((sum, item) => sum + (item.estimatedAmount ?? 0), 0))),
+      detail: 'Set aside a package budget that covers the known supplier estimates, or record the agreed external funding arrangement.',
+    },
+    {
       code: 'SUPPLIER',
-      label: 'Provider services awarded',
+      label: 'Select suppliers and secure agreements',
       complete: deliveryPackage.serviceEngagements.every((engagement) =>
         [
           'AWARDED',
@@ -291,9 +316,9 @@ function packageReadinessChecks(
           'DELIVERED',
           'ACCEPTED',
           'CLOSED',
-        ].includes(engagement.lifecycleStatus),
+        ].includes(engagement.lifecycleStatus) && ledgerEntries.some(entry => entry.serviceEngagementId === engagement.id && entry.entryType === 'COMMITMENT' && ['APPROVED', 'POSTED'].includes(entry.status)),
       ),
-      detail: 'Award a vendor for every provider service.',
+      detail: 'After requirements and costs are agreed, compare proposals and record the selected supplier and commitment.',
     },
     {
       code: 'DECISIONS',
@@ -357,6 +382,7 @@ export function DeliveryPackageWorkspaceDialog({
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const { data: session } = useSession()
   const authorization = useEventAuthorization(eventId)
+  const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null)
   const [taskToEdit, setTaskToEdit] = useState<string | null>(null)
   const [taskToBlock, setTaskToBlock] = useState<PackageTask | null>(null)
@@ -459,9 +485,9 @@ export function DeliveryPackageWorkspaceDialog({
   const readinessChecks = packageReadinessChecks(
     deliveryPackage,
     workspace.data?.packages ?? [deliveryPackage],
+    workspace.data?.ledgerEntries ?? [],
   )
   const readyForDelivery = readinessChecks.every((check) => check.complete)
-  const canEnterReadyStage = deliveryPackage.lifecycleStatus === 'PLANNED'
   const currentTeamMemberId =
     teamMembers.find((member) => member.userId === session?.user.id)?.id ?? null
   const currentPackageMemberId =
@@ -504,6 +530,16 @@ export function DeliveryPackageWorkspaceDialog({
     currentTeamMemberId,
     'MANAGE_ASSIGNED_DELIVERY',
   )
+  const canSubmitPackageForReview = canPackage(
+    authorizationSnapshot,
+    deliveryPackage,
+    currentTeamMemberId,
+    'SUBMIT_PACKAGE_FOR_REVIEW',
+  )
+  const canConfirmPackagePlan = canEventAction(
+    authorizationSnapshot,
+    'CONFIRM_PACKAGE_PLAN',
+  )
   const canAcceptOutputs = canPackage(
     authorizationSnapshot,
     deliveryPackage,
@@ -524,6 +560,23 @@ export function DeliveryPackageWorkspaceDialog({
     requestChanges.isPending ||
     waiveDeliverable.isPending ||
     assignDeliverableOwner.isPending
+  const coordinationComplete = coordinationStage.data?.status === 'COMPLETE'
+  const planningSteps: { title: string; codes: PackageReadinessCode[] }[] = [
+    { title: 'Define requirements & dates', codes: ['DELIVERY_APPROACH', 'TARGET_DATE', 'OUTPUT', 'PROVIDER'] },
+    { title: 'Assign people & organise work', codes: ['OWNER', 'TASK_PLAN'] },
+    { title: 'Plan costs & funding', codes: ['BUDGET_TREATMENT', 'COST_ESTIMATES', 'ALLOCATION'] },
+    { title: 'Arrange suppliers', codes: ['SUPPLIER'] },
+    { title: 'Review dependencies & resolve issues', codes: ['DECISIONS', 'DEPENDENCIES', 'BLOCKERS'] },
+  ]
+  const orderedChecks = planningSteps.flatMap(step => step.codes.flatMap(code => readinessChecks.filter(check => check.code === code)))
+  const nextReadinessCheck = orderedChecks.find(check => !check.complete)
+  const currentPlanningStep = planningSteps.find((step) =>
+    step.codes.some((code) =>
+      readinessChecks.some((check) => check.code === code && !check.complete),
+    ),
+  )
+  const missingEstimateCount = deliveryPackage.serviceEngagements.filter(item => (item.estimatedAmount === null || (item.estimatedAmount === 0 && !['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(deliveryPackage.budgetTreatment)))).length
+
 
   /** Fires the open reason-decision (request changes / waive) with its reason. */
   function confirmDeliverableReason(reason: string) {
@@ -575,6 +628,22 @@ export function DeliveryPackageWorkspaceDialog({
   }
 
   function openReadinessCheck(code: PackageReadinessCode) {
+    if (code === 'COST_ESTIMATES') {
+      const service = deliveryPackage.serviceEngagements.find(item => (item.estimatedAmount === null || (item.estimatedAmount === 0 && !['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(deliveryPackage.budgetTreatment))))
+      if (service && canManageDelivery) setServiceToEdit(service.id)
+      else setActiveTab('delivery')
+      return
+    }
+    if (code === 'ALLOCATION') {
+      setActiveTab('budget')
+      if (canManageCommercials) {
+        const existingAllocation = deliveryPackage.allocations[0]
+        if (existingAllocation) setBudgetToEdit(existingAllocation.id)
+        else setRecordKind('allocation')
+      }
+      return
+    }
+
     if (code === 'TARGET_DATE') {
       setTargetDatesOpen(true)
       return
@@ -604,12 +673,7 @@ export function DeliveryPackageWorkspaceDialog({
       return
     }
     if (code === 'SUPPLIER') {
-      if (canGovernPackageLifecycle) {
-        onOpenChange(false)
-        router.push(`/events/${eventId}/coordination/vendors`)
-      } else {
-        setActiveTab('delivery')
-      }
+      setActiveTab('delivery')
       return
     }
     if (code === 'DELIVERY_WORK') {
@@ -725,13 +789,13 @@ export function DeliveryPackageWorkspaceDialog({
                 <Badge
                   variant={
                     deliveryPackage.health === 'ON_TRACK'
-                      ? 'success'
+                      ? readyForDelivery ? 'success' : 'outline'
                       : deliveryPackage.health === 'AT_RISK'
                         ? 'warning'
                         : 'danger'
                   }
                 >
-                  {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                  {!readyForDelivery && deliveryPackage.health === 'ON_TRACK' ? 'Planning incomplete' : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
                 {canManagePackage ||
                 canGovernPackageLifecycle ||
@@ -780,11 +844,13 @@ export function DeliveryPackageWorkspaceDialog({
                 )}
               >
                 <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>Owner</dt>
+                  <dt className={cn('text-xs text-foreground-muted')}>
+                    Package Lead
+                  </dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
                     {accountable
                       ? memberName(teamMembers, accountable.teamMemberId)
-                      : 'Owner needed'}
+                      : 'Package Lead needed'}
                   </dd>
                 </div>
                 <div>
@@ -817,9 +883,15 @@ export function DeliveryPackageWorkspaceDialog({
                   </dd>
                 </div>
                 <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>Stage</dt>
+                  <dt className={cn('text-xs text-foreground-muted')}>Plan</dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
-                    {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
+                    {coordinationComplete
+                      ? PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]
+                      : deliveryPackage.lifecycleStatus === 'READY'
+                        ? 'Reviewed and ready for Control'
+                        : deliveryPackage.lifecycleStatus === 'PLANNED'
+                          ? 'Waiting for delivery review'
+                          : 'Being prepared'}
                   </dd>
                 </div>
                 <div>
@@ -839,7 +911,7 @@ export function DeliveryPackageWorkspaceDialog({
                   </dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
                     <NumericText>
-                      {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
+                      {readyForDelivery ? 'Ready for review' : 'Planning gaps to resolve'}
                     </NumericText>
                   </dd>
                 </div>
@@ -855,16 +927,27 @@ export function DeliveryPackageWorkspaceDialog({
               className={cn('mb-5 max-w-full overflow-x-auto')}
               variant='pill'
             >
-              <TabsTrigger value='overview'>Overview</TabsTrigger>
-              <TabsTrigger value='budget'>Budget</TabsTrigger>
-              <TabsTrigger value='delivery'>Delivery</TabsTrigger>
-              <TabsTrigger value='outputs'>Tasks & outputs</TabsTrigger>
+              <TabsTrigger value='overview'>Planning guide</TabsTrigger>
+              <TabsTrigger value='budget'>
+                Costs & funding
+              </TabsTrigger>
+              <TabsTrigger value='delivery'>
+                Suppliers
+              </TabsTrigger>
+              <TabsTrigger value='outputs'>Work & outputs</TabsTrigger>
               <TabsTrigger value='decisions'>
                 Decisions & dependencies
               </TabsTrigger>
               <TabsTrigger value='activity'>Activity & discussion</TabsTrigger>
             </TabsList>
             <TabsContent value='overview'>
+              {coordinationComplete ? (
+                <Alert role='status' className='mb-5'>
+                  <Icon name='InfoCircle' size={16} />
+                  <AlertTitle>The event is in Control</AlertTitle>
+                  <AlertDescription>This is the current working package. Use Control to compare changes with the approved baseline; completing this checklist does not approve a change.</AlertDescription>
+                </Alert>
+              ) : null}
               <section
                 aria-labelledby='package-readiness-heading'
                 className={cn('space-y-5')}
@@ -879,112 +962,125 @@ export function DeliveryPackageWorkspaceDialog({
                       className={cn('text-lg font-semibold text-foreground')}
                       id='package-readiness-heading'
                     >
-                      Package readiness
+                      Prepare this package
                     </h2>
                     <p className={cn('mt-1 text-sm text-foreground-muted')}>
-                      Work through each checkpoint. Select a card to review or
-                      resolve its setup.
+                      {coordinationComplete
+                        ? 'Resolve the working plan gaps below and review material changes in Control.'
+                        : deliveryPackage.lifecycleStatus === 'READY'
+                        ? 'This package has completed delivery review.'
+                        : deliveryPackage.lifecycleStatus === 'PLANNED'
+                          ? 'Review the complete plan, then confirm it for the event baseline.'
+                          : 'Complete the next requirement, then submit this package for delivery review.'}
                     </p>
                   </div>
                   <Badge variant={readyForDelivery ? 'success' : 'outline'}>
                     <NumericText>
-                      {`${readinessChecks.filter((check) => check.complete).length}/${readinessChecks.length} complete`}
+                      {readyForDelivery ? 'Ready for review' : 'Planning gaps to resolve'}
                     </NumericText>
                   </Badge>
                 </div>
-                    <ul
-                      className={cn(
-                        'grid gap-3 md:grid-cols-2 xl:grid-cols-3',
-                      )}
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface p-5',
+                  )}
+                >
+                  <div className={cn('max-w-2xl')}>
+                    <p className={cn('m-0 text-xs font-semibold text-primary')}>
+                      {nextReadinessCheck ? 'Recommended next step' : 'Planning requirements complete'}
+                    </p>
+                    <p className={cn('m-0 mt-1 text-sm font-semibold text-foreground')}>
+                      {nextReadinessCheck?.label ?? 'All planning requirements are complete'}
+                    </p>
+                    <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
+                      {nextReadinessCheck?.detail ??
+                        (deliveryPackage.lifecycleStatus === 'READY'
+                          ? 'The Delivery Lead has confirmed this package for the event baseline.'
+                          : deliveryPackage.lifecycleStatus === 'PLANNED'
+                            ? 'The Package Lead has submitted this plan for delivery review.'
+                            : 'Submit the package so the Delivery Lead can review it.')}
+                    </p>
+                  </div>
+                  {nextReadinessCheck ? (
+                    <MainButton
+                      icon={<Icon name='ArrowRight2' size={14} />}
+                      isLeftIconVisible
+                      onClick={() => openReadinessCheck(nextReadinessCheck.code)}
+                      variant='outline'
                     >
-                      {readinessChecks.map((check) => (
-                        <li className={cn('relative h-full')} key={check.code}>
-                          <Button
-                            aria-label={`${check.complete ? 'Open' : 'Resolve'} ${check.label}`}
-                            className={cn(
-                              'h-full min-h-32 w-full flex-col items-stretch justify-start whitespace-normal p-4 pb-12 text-left',
-                              check.complete
-                                ? 'bg-surface hover:bg-surface-hover'
-                                : 'border-border bg-surface-subtle/60 text-foreground-muted hover:bg-surface-subtle',
-                            )}
-                            type='button'
-                            variant='outline'
-                            onClick={() => openReadinessCheck(check.code)}
-                          >
-                            <span>
-                              <span
-                                className={cn(
-                                  'flex items-center gap-2 text-sm font-semibold text-foreground',
-                                  !check.complete && 'text-foreground-muted',
-                                )}
-                              >
-                                {check.label}
-                                <Icon
-                                  className={cn(
-                                    check.complete
-                                      ? 'text-success'
-                                      : 'text-foreground-muted',
-                                  )}
-                                  name={
-                                    check.complete
-                                      ? 'TickCircle'
-                                      : 'RecordCircle'
-                                  }
-                                  size={14}
-                                />
-                              </span>
-                              <span
-                                className={cn(
-                                  'mt-2 block text-xs font-normal leading-5 text-foreground-muted',
-                                )}
-                              >
-                                {check.detail}
-                              </span>
-                            </span>
-                          </Button>
-                          <Button
-                            aria-label={`Review ${check.label} in its workspace section`}
-                            className={cn(
-                              'absolute bottom-2 left-2 h-8 gap-1.5 px-2 text-xs font-medium',
-                              !check.complete && 'text-foreground-muted',
-                            )}
-                            type='button'
-                            variant='ghost'
-                            onClick={() => openReadinessCheck(check.code)}
-                          >
-                            {check.complete ? 'Review' : 'Resolve'}
-                            <Icon name='ArrowRight2' size={13} />
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                    {canEnterReadyStage && canGovernPackageLifecycle ? (
-                      <div className={cn('flex justify-end')}>
-                        <MainButton
-                          isDisabled={!readyForDelivery || transition.isPending}
-                          icon={<Icon name='TickCircle' size={15} />}
-                          isLeftIconVisible
-                          onClick={() => {
-                            transition.mutate(
-                              { packageId: deliveryPackage.id, status: 'READY' },
-                              {
-                                onSuccess: () =>
-                                  feedback.success('Package marked ready'),
-                                onError: (error) =>
-                                  feedback.error(
-                                    error,
-                                    'Unable to mark the package ready.',
-                                  ),
-                              },
-                            )
-                          }}
-                        >
-                          {transition.isPending
-                            ? 'Marking package ready…'
-                            : 'Mark package ready'}
-                        </MainButton>
-                      </div>
-                    ) : null}
+                      {nextReadinessCheck.label}
+                    </MainButton>
+                  ) : !coordinationComplete &&
+                    deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                    canSubmitPackageForReview ? (
+                    <MainButton
+                      icon={<Icon name='Send2' size={14} />}
+                      isLeftIconVisible
+                      isLoading={transition.isPending}
+                      onClick={() =>
+                        transition.mutate(
+                          { packageId: deliveryPackage.id, status: 'PLANNED' },
+                          {
+                            onSuccess: () => feedback.success('Package submitted for review'),
+                            onError: (error) =>
+                              feedback.error(error, 'Unable to submit the package for review.'),
+                          },
+                        )
+                      }
+                    >
+                      Submit package for review
+                    </MainButton>
+                  ) : !coordinationComplete &&
+                    deliveryPackage.lifecycleStatus === 'PLANNED' &&
+                    canConfirmPackagePlan ? (
+                    <MainButton
+                      icon={<Icon name='TickCircle' size={14} />}
+                      isLeftIconVisible
+                      isLoading={transition.isPending}
+                      onClick={() =>
+                        transition.mutate(
+                          { packageId: deliveryPackage.id, status: 'READY' },
+                          {
+                            onSuccess: () => feedback.success('Package confirmed for Control'),
+                            onError: (error) =>
+                              feedback.error(error, 'Unable to confirm the package plan.'),
+                          },
+                        )
+                      }
+                    >
+                      Confirm package plan
+                    </MainButton>
+                  ) : null}
+                </div>
+                <Accordion
+                  collapsible
+                  type='single'
+                  defaultValue={currentPlanningStep?.title}
+                  className='rounded-lg border border-border bg-surface px-5'
+                >
+                  {planningSteps.map((step, index) => {
+                    const checks = orderedChecks.filter(check => step.codes.includes(check.code))
+                    const pending = checks.filter(check => !check.complete)
+                    return (
+                      <AccordionItem key={step.title} value={step.title}>
+                        <AccordionTrigger>
+                          <span className='flex items-center gap-3'><Icon name={pending.length ? 'TaskSquare' : 'TickCircle'} size={16} />{index + 1}. {step.title}</span>
+                          <span className='ml-auto text-xs text-foreground-muted'>{pending.length ? `${pending.length} to resolve` : 'Complete'}</span>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <ul className='divide-y divide-border'>
+                            {checks.map(check => (
+                              <li key={check.code} className='flex flex-wrap items-center justify-between gap-3 py-4'>
+                                <div className='max-w-xl'><p className='font-medium'>{check.label}</p><p className='mt-1 text-xs text-foreground-muted'>{check.complete ? 'Recorded in this package.' : check.detail}</p></div>
+                                {check.complete ? <span className='flex items-center gap-1 text-xs'><Icon name='TickCircle' size={14} />Complete</span> : <MainButton variant='outline' size='sm' onClick={() => openReadinessCheck(check.code)}>{check.label}</MainButton>}
+                              </li>
+                            ))}
+                          </ul>
+                        </AccordionContent>
+                      </AccordionItem>
+                    )
+                  })}
+                </Accordion>
               </section>
             </TabsContent>
 
@@ -1019,7 +1115,7 @@ export function DeliveryPackageWorkspaceDialog({
                         isLeftIconVisible
                         onClick={() => setRecordKind('ledger')}
                       >
-                        Update cost estimate
+                        Record cost forecast
                       </MainButton>
                     </div>
                   ) : null}
@@ -1087,7 +1183,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <p className={cn('text-xs')}>Provider estimates</p>
                       <p className={cn('text-sm font-medium text-foreground')}>
                         <NumericText>
-                          {formatCurrency(serviceEstimateTotal, currency)}
+                          {missingEstimateCount ? `${formatCurrency(serviceEstimateTotal, currency)} known · ${missingEstimateCount} estimates missing` : formatCurrency(serviceEstimateTotal, currency)}
                         </NumericText>
                       </p>
                     </div>
@@ -1106,7 +1202,7 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                       >
                         <NumericText>
-                          {formatCurrency(packageBudgetHeadroom, currency)}
+                          {missingEstimateCount ? 'Awaiting complete estimates' : formatCurrency(packageBudgetHeadroom, currency)}
                         </NumericText>
                       </p>
                     </div>
@@ -1128,8 +1224,8 @@ export function DeliveryPackageWorkspaceDialog({
                         Provider services
                       </h3>
                       <p className={cn('mt-1 text-xs')}>
-                        Add the outside services this package needs, then
-                        procure a vendor from the Vendors page.
+                        Define each external requirement, estimate its cost,
+                        compare suppliers and record the selected agreement.
                       </p>
                     </div>
                     {canManageDelivery ? (
@@ -1210,10 +1306,20 @@ export function DeliveryPackageWorkspaceDialog({
                                 : 'Not assigned'}
                             </p>
                           </div>
-                          {item.lifecycleStatus !== 'CLOSED' &&
-                          item.lifecycleStatus !== 'CANCELLED' &&
-                          (canManageDelivery || canCancelProviderService) ? (
-                            <DropdownMenu>
+                          <div className={cn('flex items-center gap-2')}>
+                            <MainButton
+                              href={`/events/${eventId}/coordination/services/${item.id}`}
+                              icon={<Icon name='ArrowRight2' size={14} />}
+                              isRightIconVisible
+                              size='sm'
+                              variant='outline'
+                            >
+                              Open supplier plan
+                            </MainButton>
+                            {item.lifecycleStatus !== 'CLOSED' &&
+                            item.lifecycleStatus !== 'CANCELLED' &&
+                            (canManageDelivery || canCancelProviderService) ? (
+                              <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <MainButton
                                   aria-label={`Actions for ${item.name}`}
@@ -1249,8 +1355,9 @@ export function DeliveryPackageWorkspaceDialog({
                                   </DropdownMenuItem>
                                 ) : null}
                               </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
+                              </DropdownMenu>
+                            ) : null}
+                          </div>
                         </div>
                       </Card>
                     ))}
@@ -1408,9 +1515,11 @@ export function DeliveryPackageWorkspaceDialog({
                   services; the header action carries "Add deliverable".
                 */}
                 <ServiceDeliverablesPanel
-                  canAcceptOutputs={canAcceptOutputs}
+                  canAcceptOutputs={coordinationComplete && canAcceptOutputs}
                   canManageDelivery={canManageDelivery}
-                  currentPackageMemberId={currentPackageMemberId}
+                  currentPackageMemberId={
+                    coordinationComplete ? currentPackageMemberId : null
+                  }
                   deliverables={deliveryPackage.deliverables}
                   engagementNameById={engagementNameById}
                   heading='Expected deliverables'
@@ -1478,7 +1587,7 @@ export function DeliveryPackageWorkspaceDialog({
                   shows — only when the backend marks the package ready and it is
                   not already terminal.
                 */}
-                {canAcceptOutputs ? (
+                {coordinationComplete && canAcceptOutputs ? (
                   <div className={cn('flex justify-end')}>
                     <AcceptPackageFlow
                       deliveryPackage={deliveryPackage}
@@ -1530,6 +1639,7 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={setDetailsOpen}
       >
         <FieldGroup>
+          {coordinationComplete ? (
           <Field>
             <FieldLabel>Current stage</FieldLabel>
             {canGovernPackageLifecycle ? (
@@ -1581,6 +1691,7 @@ export function DeliveryPackageWorkspaceDialog({
               </p>
             )}
           </Field>
+          ) : null}
           <Field>
             <FieldLabel>Delivery confidence</FieldLabel>
             <Select
@@ -1726,7 +1837,7 @@ export function DeliveryPackageWorkspaceDialog({
                     {
                       onSuccess: () => {
                         setReadinessAction(null)
-                        feedback.success('Package owner assigned')
+                        feedback.success('Package Lead assigned')
                       },
                       onError: (error) =>
                         feedback.error(error, 'Unable to assign the owner.'),
@@ -1780,7 +1891,7 @@ export function DeliveryPackageWorkspaceDialog({
         }
         title={
           readinessAction === 'OWNER'
-            ? 'Assign package owner'
+            ? 'Assign Package Lead'
             : readinessAction === 'DELIVERY_APPROACH'
               ? 'Confirm delivery approach'
               : 'Confirm budget treatment'
@@ -1791,7 +1902,7 @@ export function DeliveryPackageWorkspaceDialog({
       >
         {readinessAction === 'OWNER' ? (
           <Field>
-            <FieldLabel>Package owner</FieldLabel>
+            <FieldLabel>Package Lead</FieldLabel>
             <Select
               disabled={!canManagePackageTeam || addTeamMember.isPending}
               value={readinessOwnerId}

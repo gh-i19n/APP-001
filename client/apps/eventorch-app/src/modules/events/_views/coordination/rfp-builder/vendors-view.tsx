@@ -181,7 +181,7 @@ export function VendorsView() {
   // Sourcing changes commit money and issue obligations to vendors, so every
   // mutation is gated on coordination governance; a read-only viewer sees the
   // worklist and proposals but none of the action controls.
-  const canManage = canEventAction(actor, "GOVERN_COORDINATION");
+  const canManage = canEventAction(actor, "MANAGE_ASSIGNED_DELIVERY");
 
   const createRfp = useCreateProcurementRfpMutation(eventId);
   const shortlistVendor = useShortlistRfpVendorMutation(eventId);

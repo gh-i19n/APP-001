@@ -19,6 +19,7 @@ import {
 } from "@eventorch/ui/components/tabs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { feedback } from "@/lib/tools/feedback";
@@ -79,6 +80,7 @@ export function CreateDeliveryPackageDialog({
   initialDraft,
   onOpenChange,
 }: CreateDeliveryPackageDialogProps) {
+  const router = useRouter();
   const createPackage = useCreateDeliveryPackageMutation(eventId);
   const [name, setName] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -87,6 +89,7 @@ export function CreateDeliveryPackageDialog({
   const [budgetTreatment, setBudgetTreatment] =
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
+  const [targetStartDate, setTargetStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
   const [budgetPurposes, setBudgetPurposes] = useState<
     { label: string; amount: number }[]
@@ -108,8 +111,7 @@ export function CreateDeliveryPackageDialog({
       (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
     ) ||
     tasks.some((item) => !item.title.trim());
-  const requiresOwner =
-    providerServices.length > 0 || deliverables.length > 0 || tasks.length > 0;
+  const requiresOwner = true;
   const hasUnresolvedBudgetPurpose =
     budgetPurposes.length > 0 && budgetTreatment === "TO_BE_ESTIMATED";
 
@@ -122,6 +124,7 @@ export function CreateDeliveryPackageDialog({
     setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
     setOwnerId(undefined);
+    setTargetStartDate("");
     setTargetEndDate("");
     setBudgetPurposes(
       initialDraft?.budgetPurposes?.length
@@ -158,6 +161,7 @@ export function CreateDeliveryPackageDialog({
         deliveryStrategy: strategy,
         budgetTreatment,
         accountableTeamMemberId: ownerId,
+        targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
         budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
         providerServices: providerServices.filter(
@@ -172,19 +176,24 @@ export function CreateDeliveryPackageDialog({
         sourceReference: initialDraft?.sourceReference,
       },
       {
-        onSuccess: () => {
+        onSuccess: (createdPackage) => {
           setName("");
           setOutcome("");
           setScope("");
           setStrategy("UNDECIDED");
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
+          setTargetStartDate("");
+          setTargetEndDate("");
           setBudgetPurposes([]);
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
           onOpenChange(false);
           feedback.success(`${name} created`);
+          router.push(
+            `/events/${eventId}/coordination/packages/${createdPackage.id}?tab=overview`,
+          );
         },
         onError: (requestError) =>
           feedback.error(
@@ -209,6 +218,10 @@ export function CreateDeliveryPackageDialog({
               !name.trim() ||
               !outcome.trim() ||
               !scope.trim() ||
+              strategy === "UNDECIDED" ||
+              !ownerId ||
+              !targetStartDate ||
+              !targetEndDate ||
               hasIncompleteChildren ||
               hasUnresolvedBudgetPurpose ||
               (requiresOwner && (!ownerId || !targetEndDate))
@@ -220,21 +233,28 @@ export function CreateDeliveryPackageDialog({
               ? "Creating…"
               : initialDraft
                 ? "Accept blueprint"
-                : "Create package"}
+                : "Create package workspace"}
           </MainButton>
         </div>
       }
       open={open}
-      title={
-        initialDraft ? "Review package blueprint" : "Create delivery package"
+      description={
+        initialDraft
+          ? "Check the proposed scope, people, costs and work before adding it to the plan."
+          : "Define the outcome, accountable lead and working dates. You will complete costs, suppliers and work in the package workspace."
       }
+      title={initialDraft ? "Review package blueprint" : "Create planning package"}
       onOpenChange={onOpenChange}
     >
       <Tabs className="w-full" defaultValue="overview">
-        <TabsList className="mb-4" variant="pill">
+        <TabsList className={initialDraft ? "mb-4" : "sr-only"} variant="pill">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="budget-delivery">Budget & delivery</TabsTrigger>
-          <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>
+          {initialDraft ? (
+            <>
+              <TabsTrigger value="budget-delivery">Costs & suppliers</TabsTrigger>
+              <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
+            </>
+          ) : null}
         </TabsList>
         <TabsContent className="mt-0" value="overview">
           <div className="grid gap-3 lg:grid-cols-12">
@@ -312,12 +332,12 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>{requiresOwner ? "Package owner required" : "Package owner"}</Label>
+              <Label>{requiresOwner ? "Package Lead required" : "Package Lead"}</Label>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger className="w-full min-w-0">
                   <SelectValue
                     placeholder={
-                      requiresOwner ? "Choose the accountable owner" : "Assign later"
+                      requiresOwner ? "Choose the Package Lead" : "Assign later"
                     }
                   />
                 </SelectTrigger>
@@ -332,14 +352,22 @@ export function CreateDeliveryPackageDialog({
               </Select>
               {requiresOwner && !ownerId ? (
                 <p aria-live="polite" className="m-0 text-xs text-foreground-muted">
-                  Choose an owner before creating the template’s tasks, outputs, or services.
+                  Every planning package needs one accountable Package Lead.
                 </p>
               ) : null}
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>Delivery deadline{requiresOwner ? " required" : ""}</Label>
+              <Label>Preparation starts</Label>
+              <DatePicker
+                value={targetStartDate}
+                onChange={setTargetStartDate}
+                placeholder="Choose start date"
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label>Ready by</Label>
               <DatePicker value={targetEndDate} onChange={setTargetEndDate} placeholder="Choose the package deadline" />
-              <p className="text-xs text-foreground-muted">Initial tasks, outputs, and services inherit this date. You can adjust their dates in the package workspace.</p>
+              <p className="text-xs text-foreground-muted">Template work inherits this date and can be refined in the package workspace.</p>
             </div>
           </div>
         </TabsContent>

@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeam
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
@@ -23,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
@@ -276,8 +278,18 @@ public class DeliveryPackageCommandService {
         if (target == null) {
             throw new IllegalArgumentException("Package status is required.");
         }
+        if (event.getStageStatus(EventStage.COORDINATION) != StageStatus.COMPLETE
+            && (target == DeliveryPackageStatus.ACTIVE
+                || target == DeliveryPackageStatus.DELIVERED
+                || target == DeliveryPackageStatus.ACCEPTED
+                || target == DeliveryPackageStatus.CLOSED)) {
+            throw new IllegalStateException(
+                "Complete Coordination before starting package delivery.");
+        }
         validateTransition(deliveryPackage, target);
-        if (target == DeliveryPackageStatus.READY || target == DeliveryPackageStatus.ACTIVE) {
+        if (target == DeliveryPackageStatus.PLANNED
+            || target == DeliveryPackageStatus.READY
+            || target == DeliveryPackageStatus.ACTIVE) {
             validateReady(deliveryPackage);
         }
         deliveryPackage.setLifecycleStatus(target);
@@ -968,8 +980,8 @@ public class DeliveryPackageCommandService {
         if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.TO_BE_ESTIMATED) {
             throw new IllegalStateException("Define the package's budget treatment.");
         }
-        if (deliveryPackage.getTargetEndDate() == null) {
-            throw new IllegalStateException("Set the package target date.");
+        if (deliveryPackage.getTargetStartDate() == null || deliveryPackage.getTargetEndDate() == null) {
+            throw new IllegalStateException("Set the package preparation start and target dates.");
         }
         boolean hasOwner = commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
             .anyMatch(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE);
@@ -991,6 +1003,23 @@ public class DeliveryPackageCommandService {
             && engagements.isEmpty()) {
             throw new IllegalStateException(
                 "External and hybrid packages require a service engagement.");
+        }
+        if (engagements.stream().anyMatch(item -> item.getEstimatedAmount() == null
+            || (item.getEstimatedAmount().signum() <= 0
+                && (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
+                    || deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CLIENT_DIRECT)))) {
+            throw new IllegalStateException("Estimate every supplier service before submitting the package plan.");
+        }
+        if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
+            BigDecimal allocated = commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()).stream()
+                .filter(item -> item.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)
+                .map(item -> item.getAmount() == null ? BigDecimal.ZERO : item.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal estimated = engagements.stream().map(item -> item.getEstimatedAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (allocated.signum() <= 0 || allocated.compareTo(estimated) < 0) {
+                throw new IllegalStateException("Set aside a package budget covering the supplier estimates.");
+            }
         }
         if (engagements.stream()
             .anyMatch(item -> item.getCoordinatorPackageMemberId() == null)) {

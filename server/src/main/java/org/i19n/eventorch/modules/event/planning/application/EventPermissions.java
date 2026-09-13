@@ -131,9 +131,10 @@ public class EventPermissions {
             case DELIVERY_LEAD -> switch (action) {
                 case VIEW_EVENT, COMMENT, POST_TO_FEED,
                      MANAGE_DEPENDENCIES, MANAGE_RISKS,
-                     MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY -> true;
+                     MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY,
+                     CONFIRM_PACKAGE_PLAN -> true;
                 case EDIT_CONCEPT, MANAGE_TEAM, GOVERN_COORDINATION,
-                     MANAGE_ASSIGNED_PACKAGE,
+                     MANAGE_ASSIGNED_PACKAGE, SUBMIT_PACKAGE_FOR_REVIEW,
                      ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
                      MANAGE_LIFECYCLE, APPROVE_PLAN -> false;
             };
@@ -223,16 +224,38 @@ public class EventPermissions {
             case ACCOUNTABLE ->
                 requested == EventAuthorizationAction.MANAGE_PACKAGE_TEAM
                     || requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
+                    || requested == EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW
                     || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
                     || requested == EventAuthorizationAction.POST_TO_FEED;
             case RESPONSIBLE ->
                 requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
                     || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
                     || requested == EventAuthorizationAction.POST_TO_FEED;
-            case CONTRIBUTOR, REVIEWER ->
-                requested == EventAuthorizationAction.POST_TO_FEED;
+            case CONTRIBUTOR -> requested == EventAuthorizationAction.POST_TO_FEED;
+            case REVIEWER ->
+                requested == EventAuthorizationAction.ACCEPT_PACKAGE_OUTPUT
+                    || requested == EventAuthorizationAction.POST_TO_FEED;
             case OBSERVER -> false;
         };
+    }
+
+    /** Lets a Package Lead submit planning work, while later delivery stages stay governed. */
+    @Transactional(readOnly = true)
+    public boolean canTransitionPackage(
+        String idOrSlug,
+        UUID packageId,
+        org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus target
+    ) {
+        if (target == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.PLANNED) {
+            return canPackageAction(
+                idOrSlug,
+                packageId,
+                EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW.name());
+        }
+        if (target == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.READY) {
+            return canEventAction(idOrSlug, EventAuthorizationAction.CONFIRM_PACKAGE_PLAN.name());
+        }
+        return canEventAction(idOrSlug, EventAuthorizationAction.GOVERN_COORDINATION.name());
     }
 
     /** Allows submission only to the signed-in active package member who owns the output. */

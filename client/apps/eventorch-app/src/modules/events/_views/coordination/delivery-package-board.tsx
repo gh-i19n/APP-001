@@ -5,6 +5,7 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -30,6 +31,7 @@ interface DeliveryPackageBoardProps {
   ) => void;
   readonly canCreate?: boolean;
   readonly archived?: boolean;
+  readonly currency?: string;
   readonly readinessChecks?: readonly PlanningReadinessCheck[];
 }
 
@@ -52,7 +54,7 @@ function accountableOwner(
   );
   return (
     teamMembers.find((member) => member.id === accountable?.teamMemberId)
-      ?.name ?? "Owner needed"
+      ?.name ?? "Package Lead needed"
   );
 }
 
@@ -101,6 +103,7 @@ export function DeliveryPackageBoard({
   onCreate,
   canCreate = true,
   archived = false,
+  currency = "GBP",
   readinessChecks = [],
 }: DeliveryPackageBoardProps) {
   const router = useRouter();
@@ -167,10 +170,18 @@ export function DeliveryPackageBoard({
                 <span className="text-xs lowercase font-medium text-foreground-muted/60">
                   {deliveryPackage.packageCode}
                 </span>
-                <Badge variant={healthVariant(deliveryPackage.health)}>
+                <Badge
+                  variant={
+                    nextAction && deliveryPackage.health === "ON_TRACK"
+                      ? "outline"
+                      : healthVariant(deliveryPackage.health)
+                  }
+                >
                   {archived
                     ? "Archived"
-                    : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                    : nextAction && deliveryPackage.health === "ON_TRACK"
+                      ? "Planning incomplete"
+                      : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
               </div>
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
@@ -182,7 +193,7 @@ export function DeliveryPackageBoard({
             </div>
             <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4 lg:grid-cols-2">
               <div>
-                <dt className="text-foreground-muted">Owner</dt>
+                <dt className="text-foreground-muted">Package Lead</dt>
                 <dd className="m-0 mt-1 font-medium text-foreground">
                   {accountableOwner(deliveryPackage, teamMembers)}
                 </dd>
@@ -194,9 +205,9 @@ export function DeliveryPackageBoard({
                 </dd>
               </div>
               <div>
-                <dt className="text-foreground-muted">Planned</dt>
+                <dt className="text-foreground-muted">Allocated budget</dt>
                 <dd className="m-0 mt-1 font-medium text-foreground">
-                  {allocatedAmount(deliveryPackage).toLocaleString()}
+                  {formatCurrency(allocatedAmount(deliveryPackage), currency)}
                 </dd>
               </div>
               <div>

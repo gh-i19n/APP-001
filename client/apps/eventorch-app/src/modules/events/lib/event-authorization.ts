@@ -4,6 +4,7 @@ import type { DeliveryPackage } from "../types/coordination-commercial";
 export type PackageAuthorizationAction =
   | "MANAGE_PACKAGE_TEAM"
   | "MANAGE_ASSIGNED_PACKAGE"
+  | "SUBMIT_PACKAGE_FOR_REVIEW"
   | "MANAGE_ASSIGNED_DELIVERY"
   | "ACCEPT_PACKAGE_OUTPUT"
   | "POST_TO_FEED";
@@ -15,6 +16,8 @@ export type EventAuthorizationAction =
   | "MANAGE_TEAM"
   | "GOVERN_COORDINATION"
   | "MANAGE_DEPENDENCIES"
+  | "CONFIRM_PACKAGE_PLAN"
+  | "MANAGE_ASSIGNED_DELIVERY"
   | "MANAGE_COMMERCIALS"
   | "MANAGE_RISKS"
   | "MANAGE_LIFECYCLE"
@@ -50,6 +53,8 @@ export function canEventAction(
   if (authorization.role !== "DELIVERY_LEAD") return false;
   return (
     action === "POST_TO_FEED" ||
+    action === "CONFIRM_PACKAGE_PLAN" ||
+    action === "MANAGE_ASSIGNED_DELIVERY" ||
     action === "MANAGE_DEPENDENCIES" ||
     action === "MANAGE_RISKS"
   );
@@ -70,7 +75,6 @@ export function canPackage(
     return true;
   }
   if (authorization.role === "LEAD_PLANNER") return true;
-  if (action === "ACCEPT_PACKAGE_OUTPUT") return false;
   if (
     authorization.role === "DELIVERY_LEAD" &&
     action === "POST_TO_FEED"
@@ -89,6 +93,18 @@ export function canPackage(
   );
   if (!packageMember) return false;
   if (action === "POST_TO_FEED") return packageMember.role !== "OBSERVER";
+  if (
+    action === "ACCEPT_PACKAGE_OUTPUT" &&
+    packageMember.role === "REVIEWER"
+  ) {
+    return true;
+  }
+  if (
+    action === "SUBMIT_PACKAGE_FOR_REVIEW" &&
+    packageMember.role === "ACCOUNTABLE"
+  ) {
+    return true;
+  }
   if (
     packageMember.role === "ACCOUNTABLE" &&
     action === "MANAGE_PACKAGE_TEAM"

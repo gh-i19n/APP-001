@@ -8,10 +8,9 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams, useSearchParams, useRouter } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import {
-  useCoordinationControlHandoverMutation,
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
 } from '../../hooks/use-corporate-plan'
@@ -126,7 +125,6 @@ export function MasterPlanView() {
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
-  const router = useRouter()
   const readiness = useStageReadiness(eventId, 'COORDINATION')
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
@@ -137,8 +135,6 @@ export function MasterPlanView() {
       }
     : null
   const canGovernCoordination = canEventAction(actor, 'GOVERN_COORDINATION')
-  const canApprovePlan = canEventAction(actor, 'APPROVE_PLAN')
-  const handover = useCoordinationControlHandoverMutation(eventId)
   const applyTemplate = useApplyDeliveryPackageTemplateMutation(eventId)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -290,41 +286,28 @@ export function MasterPlanView() {
                       : 'Check Readiness first. Approval freezes the agreed packages, owners, dates, outputs, services, and budget as an auditable version.'}
                   </p>
                 </div>
-                {coordinationComplete ? (
-                  <MainButton
-                    className={cn('w-fit')}
-                    href={`/events/${eventId}/control/centre`}
-                    icon={<Icon name='ArrowRight2' size={14} />}
-                    isLeftIconVisible
-                    variant='primary'
-                  >
-                    Open Control Centre
-                  </MainButton>
-                ) : (
-                  <MainButton
-                    className={cn('w-fit')}
-                    icon={<Icon name='TickCircle' size={14} />}
-                    isDisabled={
-                      !canApprovePlan || !workspace?.plan || handover.isPending || !readiness.data?.ready
-                    }
-                    isLeftIconVisible
-                    isLoading={handover.isPending}
-                    onClick={() => handover.mutate(undefined, {
-                      onSuccess: () => router.push(`/events/${eventId}/control/centre`),
-                    })}
-                    variant='primary'
-                  >
-                    {handover.isPending
-                      ? 'Moving to Control…'
-                      : 'Approve plan and move to Control'}
-                  </MainButton>
-                )}
-                {!coordinationComplete && !readiness.data?.ready ? (
-                  <MainButton href={`/events/${eventId}/coordination/readiness`} variant='link'>
-                    <Icon name='TaskSquare' size={14} />
-                    Resolve readiness requirements
-                  </MainButton>
-                ) : null}
+                <MainButton
+                  className={cn('w-fit')}
+                  href={
+                    coordinationComplete
+                      ? `/events/${eventId}/control/centre`
+                      : `/events/${eventId}/coordination/readiness`
+                  }
+                  icon={
+                    <Icon
+                      name={coordinationComplete ? 'ArrowRight2' : 'TaskSquare'}
+                      size={14}
+                    />
+                  }
+                  isLeftIconVisible
+                  variant='primary'
+                >
+                  {coordinationComplete
+                    ? 'Open Control Centre'
+                    : readiness.data?.ready
+                      ? 'Review and approve the plan'
+                      : 'Review readiness'}
+                </MainButton>
               </section>
             ) : null}
           </section>
@@ -370,6 +353,7 @@ export function MasterPlanView() {
                 initialPackageId={searchParams.get('packageId')}
                 isLoading={workspaceQuery.isLoading}
                 packages={activePackages}
+                currency={currency}
                 readinessChecks={readinessChecks}
                 teamMembers={teamQuery.data ?? []}
                 canCreate={canCreatePackage}

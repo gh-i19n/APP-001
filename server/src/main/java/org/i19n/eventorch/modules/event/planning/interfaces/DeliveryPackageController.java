@@ -94,7 +94,7 @@ public class DeliveryPackageController {
 
     /** Advances package business lifecycle after its invariants pass. */
     @PatchMapping("/packages/{packageId}/status")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
+    @PreAuthorize("@eventPerms.canTransitionPackage(#eventId, #packageId, #request.status())")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> transition(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
