@@ -39,6 +39,7 @@ import {
   SelectValue,
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
@@ -201,33 +202,6 @@ function dependencyIsFeasible(
   )
 }
 
-/** Maps a checkpoint's review action to its full workspace context. */
-function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
-  if (code === 'BUDGET_TREATMENT') return 'budget'
-  if (
-    code === 'OWNER' ||
-    code === 'DELIVERY_APPROACH' ||
-    code === 'PROVIDER_SERVICE' ||
-    code === 'PROVIDER_COORDINATION' ||
-    code === 'PROVIDER' ||
-    code === 'SUPPLIER'
-  ) {
-    return 'delivery'
-  }
-  if (
-    code === 'OUTPUT_DEFINED' ||
-    code === 'OUTPUT_OWNER' ||
-    code === 'DELIVERY_WORK' ||
-    code === 'OUTPUT' ||
-    code === 'TASK_PLAN' ||
-    code === 'BLOCKERS'
-  ) {
-    return 'outputs'
-  }
-  if (code === 'DECISIONS' || code === 'DEPENDENCIES') return 'decisions'
-  return 'overview'
-}
-
 /**
  * Turns the package's existing records into the short checklist an accountable
  * planner needs before moving from planning into delivery.
@@ -308,7 +282,7 @@ function packageReadinessChecks(
     },
     {
       code: 'SUPPLIER',
-      label: 'Provider arrangements awarded and funded',
+      label: 'Provider services awarded',
       complete: deliveryPackage.serviceEngagements.every((engagement) =>
         [
           'AWARDED',
@@ -319,7 +293,7 @@ function packageReadinessChecks(
           'CLOSED',
         ].includes(engagement.lifecycleStatus),
       ),
-      detail: 'Award each provider service so its approved commitment is recorded.',
+      detail: 'Award a vendor for every provider service.',
     },
     {
       code: 'DECISIONS',
@@ -365,6 +339,7 @@ export function DeliveryPackageWorkspaceDialog({
   onPackageRemoved,
   page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
+  const router = useRouter()
   const addTeamMember = useAddPackageTeamMemberMutation(eventId)
   const workspace = useCoordinationCommercialWorkspace(eventId)
   const updateTask = useUpdateTask(eventId)
@@ -614,7 +589,7 @@ export function DeliveryPackageWorkspaceDialog({
         deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
         deliveryPackage.deliveryStrategy === 'HYBRID'
       if (requiresService) {
-        if (serviceEngagements.length === 0) {
+        if (deliveryPackage.serviceEngagements.length === 0) {
           setRecordKind('engagement')
         } else {
           setActiveTab('delivery')
@@ -629,7 +604,12 @@ export function DeliveryPackageWorkspaceDialog({
       return
     }
     if (code === 'SUPPLIER') {
-      setActiveTab('delivery')
+      if (canGovernPackageLifecycle) {
+        onOpenChange(false)
+        router.push(`/events/${eventId}/coordination/vendors`)
+      } else {
+        setActiveTab('delivery')
+      }
       return
     }
     if (code === 'DELIVERY_WORK') {
@@ -970,9 +950,7 @@ export function DeliveryPackageWorkspaceDialog({
                             )}
                             type='button'
                             variant='ghost'
-                            onClick={() =>
-                              setActiveTab(packageReadinessTab(check.code))
-                            }
+                            onClick={() => openReadinessCheck(check.code)}
                           >
                             {check.complete ? 'Review' : 'Resolve'}
                             <Icon name='ArrowRight2' size={13} />
