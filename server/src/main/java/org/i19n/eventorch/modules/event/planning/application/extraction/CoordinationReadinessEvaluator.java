@@ -4,6 +4,9 @@ import org.i19n.eventorch.modules.event.planning.application.CoordinationCommerc
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
@@ -12,8 +15,11 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Canonically decides whether ADR-020's package portfolio is ready to become
@@ -32,6 +38,48 @@ public class CoordinationReadinessEvaluator {
         List<CoordinationCommercialQueryService.PackageView> activePackages = workspace.packages().stream()
                 .filter(item -> item.deliveryPackage().isActive())
                 .toList();
+        List<CoordinationCommercialQueryService.PackageView> missingOwner = matching(
+                activePackages, item -> !hasAccountableOwner(item));
+        List<CoordinationCommercialQueryService.PackageView> incompleteDefinition = matching(
+                activePackages, item -> !hasCompleteDefinition(item));
+        List<CoordinationCommercialQueryService.PackageView> incompleteOutputs = matching(
+                activePackages, item -> item.deliverables().isEmpty()
+                        || item.deliverables().stream().anyMatch(output ->
+                            output.getAcceptanceCriteria() == null
+                                || output.getAcceptanceCriteria().isBlank()));
+        List<CoordinationCommercialQueryService.PackageView> undatedOutputs = matching(
+                activePackages, item -> item.deliverables().stream()
+                        .anyMatch(output -> output.getDueDate() == null));
+        List<CoordinationCommercialQueryService.PackageView> missingEngagement = matching(
+                activePackages, item -> !hasRequiredEngagement(item));
+        List<CoordinationCommercialQueryService.PackageView> unownedServices = matching(
+                activePackages, item -> item.serviceEngagements().stream()
+                        .anyMatch(service -> service.getCoordinatorPackageMemberId() == null));
+        List<CoordinationCommercialQueryService.PackageView> undatedServices = matching(
+                activePackages, item -> item.serviceEngagements().stream()
+                        .anyMatch(service -> service.getTargetDeliveryDate() == null));
+        List<CoordinationCommercialQueryService.PackageView> unsecuredServices = matching(
+                activePackages, item -> item.serviceEngagements().stream()
+                        .anyMatch(service -> !hasSecuredSupplier(service, workspace)));
+        List<CoordinationCommercialQueryService.PackageView> unownedOutputs = matching(
+                activePackages, item -> item.deliverables().stream()
+                        .anyMatch(output -> output.getOwnerPackageMemberId() == null));
+        List<CoordinationCommercialQueryService.PackageView> unresolvedDecisions = matching(
+                activePackages, item -> item.decisions().stream()
+                        .anyMatch(decision -> "OPEN".equals(decision.getStatus().name())));
+        List<CoordinationCommercialQueryService.PackageView> infeasibleDependencies = matching(
+                activePackages, item -> item.dependencies().stream()
+                        .filter(dependency -> item.deliveryPackage().getId().equals(
+                                dependency.getPredecessorPackageId()))
+                        .filter(dependency -> "ACTIVE".equals(dependency.getStatus().name()))
+                        .anyMatch(dependency -> !isDependencyFeasible(
+                                dependency, activePackages)));
+        List<CoordinationCommercialQueryService.PackageView> blockedPackages = matching(
+                activePackages, this::isBlocked);
+        List<CoordinationCommercialQueryService.PackageView> incompleteTasks = matching(
+                activePackages, item -> item.tasks().stream()
+                        .anyMatch(task -> task.getAssignedPackageMemberId() == null
+                                || task.getDueDate() == null));
 
         checks.add(check(
                 "DELIVERY_PACKAGES_DEFINED",
@@ -44,47 +92,91 @@ public class CoordinationReadinessEvaluator {
         checks.add(check(
                 "PACKAGE_ACCOUNTABILITY_COMPLETE",
                 "Every package has one accountable owner",
-                activePackages.stream().allMatch(this::hasAccountableOwner),
-                incompleteNames(activePackages, item -> !hasAccountableOwner(item),
+                missingOwner.isEmpty(),
+                incompleteNames(missingOwner, item -> true,
                         "package(s) need an accountable owner"),
-                eventRoute(workspace, "/coordination/master-plan")));
+                packageRoute(workspace, missingOwner, "delivery"),
+                packageReferences(missingOwner)));
         checks.add(check(
                 "PACKAGE_DEFINITION_COMPLETE",
                 "Every package has strategy, timing, and budget treatment",
-                activePackages.stream().allMatch(this::hasCompleteDefinition),
-                incompleteNames(activePackages, item -> !hasCompleteDefinition(item),
+                incompleteDefinition.isEmpty(),
+                incompleteNames(incompleteDefinition, item -> true,
                         "package(s) need strategy, target date, or budget treatment"),
-                eventRoute(workspace, "/coordination/master-plan")));
+                packageRoute(workspace, incompleteDefinition, "overview"),
+                packageReferences(incompleteDefinition)));
         checks.add(check(
                 "PACKAGE_OUTPUTS_DEFINED",
                 "Every package has an accepted-output deliverable",
-                activePackages.stream().allMatch(item -> !item.deliverables().isEmpty()),
-                incompleteNames(activePackages, item -> item.deliverables().isEmpty(),
-                        "package(s) need deliverables and acceptance criteria"),
-                eventRoute(workspace, "/coordination/master-plan")));
+                incompleteOutputs.isEmpty(),
+                incompleteNames(incompleteOutputs, item -> true,
+                        "package(s) need an output with clear acceptance criteria"),
+                packageRoute(workspace, incompleteOutputs, "outputs"),
+                packageReferences(incompleteOutputs)));
+        checks.add(check(
+                "PACKAGE_OUTPUT_DATES_DEFINED",
+                "Every deliverable has a required date",
+                undatedOutputs.isEmpty(),
+                incompleteNames(undatedOutputs, item -> true,
+                        "package(s) have outputs without due dates"),
+                packageRoute(workspace, undatedOutputs, "outputs"),
+                packageReferences(undatedOutputs)));
         checks.add(check(
                 "EXTERNAL_ENGAGEMENTS_DEFINED",
                 "External delivery has provider engagements",
-                activePackages.stream().allMatch(this::hasRequiredEngagement),
-                incompleteNames(activePackages, item -> !hasRequiredEngagement(item),
+                missingEngagement.isEmpty(),
+                incompleteNames(missingEngagement, item -> true,
                         "external or hybrid package(s) need a service engagement"),
-                eventRoute(workspace, "/coordination/services")));
+                packageRoute(workspace, missingEngagement, "delivery"),
+                packageReferences(missingEngagement)));
         checks.add(check(
                 "SERVICE_COORDINATION_OWNED",
                 "Every provider service has an internal coordinator",
-                activePackages.stream()
-                        .flatMap(item -> item.serviceEngagements().stream())
-                        .allMatch(engagement -> engagement.getCoordinatorPackageMemberId() != null),
-                "Every provider relationship must name the package lead or responsible coordinator who manages it.",
-                eventRoute(workspace, "/coordination/services")));
+                unownedServices.isEmpty(),
+                incompleteNames(unownedServices, item -> true,
+                        "package(s) have provider services without a coordinator"),
+                packageRoute(workspace, unownedServices, "delivery"),
+                packageReferences(unownedServices)));
+        checks.add(check(
+                "SERVICE_DATES_DEFINED",
+                "Every provider service has a target date",
+                undatedServices.isEmpty(),
+                incompleteNames(undatedServices, item -> true,
+                        "package(s) have provider services without target dates"),
+                packageRoute(workspace, undatedServices, "delivery"),
+                packageReferences(undatedServices)));
+        checks.add(check(
+                "SUPPLIER_ARRANGEMENTS_SECURED",
+                "Provider arrangements are awarded and funded",
+                unsecuredServices.isEmpty(),
+                incompleteNames(unsecuredServices, item -> true,
+                        "package(s) still have provider services without an awarded commitment"),
+                packageRoute(workspace, unsecuredServices, "delivery"),
+                packageReferences(unsecuredServices)));
         checks.add(check(
                 "PACKAGE_OUTPUTS_OWNED",
                 "Every deliverable has a preparation owner",
-                activePackages.stream()
-                        .flatMap(item -> item.deliverables().stream())
-                        .allMatch(deliverable -> deliverable.getOwnerPackageMemberId() != null),
-                "Every expected output must name the package member responsible for preparing it.",
-                eventRoute(workspace, "/coordination/master-plan")));
+                unownedOutputs.isEmpty(),
+                incompleteNames(unownedOutputs, item -> true,
+                        "package(s) have outputs without a preparation owner"),
+                packageRoute(workspace, unownedOutputs, "outputs"),
+                packageReferences(unownedOutputs)));
+        checks.add(check(
+                "CRITICAL_DECISIONS_RESOLVED",
+                "Planning decisions are resolved",
+                unresolvedDecisions.isEmpty(),
+                incompleteNames(unresolvedDecisions, item -> true,
+                        "package(s) still have open planning decisions"),
+                packageRoute(workspace, unresolvedDecisions, "decisions"),
+                packageReferences(unresolvedDecisions)));
+        checks.add(check(
+                "DEPENDENCIES_FEASIBLE",
+                "Dependencies have an owner and feasible dates",
+                infeasibleDependencies.isEmpty(),
+                incompleteNames(infeasibleDependencies, item -> true,
+                        "package(s) have unowned or infeasible dependencies"),
+                eventRoute(workspace, "/coordination/timeline"),
+                packageReferences(infeasibleDependencies)));
         checks.add(check(
                 "PACKAGE_FUNDING_DEFINED",
                 "Controlled-budget packages have allocations",
@@ -104,20 +196,20 @@ public class CoordinationReadinessEvaluator {
         checks.add(check(
                 "NO_BLOCKED_PACKAGES",
                 "No package is blocked",
-                activePackages.stream()
-                        .noneMatch(this::isBlocked),
-                incompleteNames(activePackages,
-                        this::isBlocked,
+                blockedPackages.isEmpty(),
+                incompleteNames(blockedPackages,
+                        item -> true,
                         "package(s) are blocked"),
-                eventRoute(workspace, "/coordination/master-plan")));
+                packageRoute(workspace, blockedPackages, "outputs"),
+                packageReferences(blockedPackages)));
         checks.add(check(
                 "COORDINATION_TASKS_OWNED",
                 "Coordination tasks have owners and due dates",
-                activePackages.stream()
-                        .flatMap(item -> item.tasks().stream())
-                        .allMatch(task -> task.getAssignedPackageMemberId() != null && task.getDueDate() != null),
-                "Every package task must identify who acts and by when.",
-                eventRoute(workspace, "/my-work")));
+                incompleteTasks.isEmpty(),
+                incompleteNames(incompleteTasks, item -> true,
+                        "package(s) have tasks without an owner or due date"),
+                packageRoute(workspace, incompleteTasks, "outputs"),
+                packageReferences(incompleteTasks)));
 
         List<PlanningDashboardSnapshotResponse.ReadinessGroup> groups = List.of(
                 new PlanningDashboardSnapshotResponse.ReadinessGroup(
@@ -152,6 +244,22 @@ public class CoordinationReadinessEvaluator {
                 || !item.serviceEngagements().isEmpty();
     }
 
+    /** An award is executable only when its approved commitment was recorded atomically. */
+    private boolean hasSecuredSupplier(
+            ServiceEngagement service,
+            CoordinationCommercialQueryService.Workspace workspace) {
+        boolean awarded = switch (service.getLifecycleStatus()) {
+            case AWARDED, CONTRACTED, IN_DELIVERY, DELIVERED, ACCEPTED, CLOSED -> true;
+            default -> false;
+        };
+        if (!awarded) return false;
+        return workspace.ledgerEntries().stream()
+                .anyMatch(entry -> service.getId().equals(entry.getServiceEngagementId())
+                        && entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT
+                        && (entry.getStatus() == CommercialLedgerStatus.APPROVED
+                            || entry.getStatus() == CommercialLedgerStatus.POSTED));
+    }
+
     /** Requires allocations only when Eventorch controls the cash budget. */
     private boolean hasRequiredAllocation(CoordinationCommercialQueryService.PackageView item) {
         return item.deliveryPackage().getBudgetTreatment() != PackageBudgetTreatment.CONTROLLED_BUDGET
@@ -175,18 +283,42 @@ public class CoordinationReadinessEvaluator {
         boolean blockedTask = item.tasks().stream()
                 .map(Task::getStatus)
                 .anyMatch("BLOCKED"::equals);
-        boolean incomingBlockingDependency = item.dependencies().stream()
-                .anyMatch(dependency -> isIncomingActiveBlocker(
-                        dependency, item.deliveryPackage().getId()));
-        return blockedTask || incomingBlockingDependency;
+        return blockedTask;
     }
 
-    /** Matches the package-attention rule for an unsatisfied predecessor. */
-    private boolean isIncomingActiveBlocker(PackageDependency dependency, java.util.UUID packageId) {
-        return packageId.equals(dependency.getSuccessorPackageId())
-                && dependency.isBlocking()
-                && dependency.getStatus() != null
-                && "ACTIVE".equals(dependency.getStatus().name());
+    /** Active dependencies are executable plan constraints when owned and date-feasible. */
+    private boolean isDependencyFeasible(
+            PackageDependency dependency,
+            List<CoordinationCommercialQueryService.PackageView> packages) {
+        if (dependency.getOwnerPackageMemberId() == null) return false;
+        DeliveryPackage predecessor = packageById(packages, dependency.getPredecessorPackageId());
+        DeliveryPackage successor = packageById(packages, dependency.getSuccessorPackageId());
+        if (predecessor == null || successor == null) return false;
+        LocalDate predecessorStart = predecessor.getTargetStartDate();
+        LocalDate predecessorEnd = predecessor.getTargetEndDate();
+        LocalDate successorStart = successor.getTargetStartDate();
+        LocalDate successorEnd = successor.getTargetEndDate();
+        int lag = dependency.getLagDays();
+        return switch (dependency.getDependencyType()) {
+            case FS -> predecessorEnd != null && successorStart != null
+                    && !predecessorEnd.plusDays(lag).isAfter(successorStart);
+            case SS -> predecessorStart != null && successorStart != null
+                    && !predecessorStart.plusDays(lag).isAfter(successorStart);
+            case FF -> predecessorEnd != null && successorEnd != null
+                    && !predecessorEnd.plusDays(lag).isAfter(successorEnd);
+            case SF -> predecessorStart != null && successorEnd != null
+                    && !predecessorStart.plusDays(lag).isAfter(successorEnd);
+        };
+    }
+
+    private DeliveryPackage packageById(
+            List<CoordinationCommercialQueryService.PackageView> packages,
+            UUID packageId) {
+        return packages.stream()
+                .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
+                .filter(item -> item.getId().equals(packageId))
+                .findFirst()
+                .orElse(null);
     }
 
     /** Lists the packages that make one readiness check incomplete. */
@@ -219,7 +351,32 @@ public class CoordinationReadinessEvaluator {
     private String eventRoute(
             CoordinationCommercialQueryService.Workspace workspace,
             String suffix) {
-        return "/events/" + workspace.eventId() + suffix;
+        return "/events/" + workspace.eventSlug() + suffix;
+    }
+
+    private List<CoordinationCommercialQueryService.PackageView> matching(
+            List<CoordinationCommercialQueryService.PackageView> packages,
+            Predicate<CoordinationCommercialQueryService.PackageView> predicate) {
+        return packages.stream().filter(predicate).toList();
+    }
+
+    private String packageRoute(
+            CoordinationCommercialQueryService.Workspace workspace,
+            List<CoordinationCommercialQueryService.PackageView> packages,
+            String tab) {
+        if (packages.isEmpty()) return eventRoute(workspace, "/coordination/master-plan");
+        return eventRoute(workspace, "/coordination/packages/"
+                + packages.getFirst().deliveryPackage().getId() + "?tab=" + tab);
+    }
+
+    private List<PlanningDashboardSnapshotResponse.ReadinessReference> packageReferences(
+            List<CoordinationCommercialQueryService.PackageView> packages) {
+        return packages.stream()
+                .map(item -> new PlanningDashboardSnapshotResponse.ReadinessReference(
+                        "DELIVERY_PACKAGE",
+                        item.deliveryPackage().getId(),
+                        item.deliveryPackage().getName()))
+                .toList();
     }
 
     /** Builds one blocker check in the existing lifecycle-readiness API shape. */
@@ -237,6 +394,24 @@ public class CoordinationReadinessEvaluator {
                 PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
                 complete,
                 List.of(),
+                route);
+    }
+
+    private PlanningDashboardSnapshotResponse.ReadinessCheck check(
+            String code,
+            String label,
+            boolean complete,
+            String detail,
+            String route,
+            List<PlanningDashboardSnapshotResponse.ReadinessReference> references) {
+        return new PlanningDashboardSnapshotResponse.ReadinessCheck(
+                code,
+                "COORDINATION_BASELINE",
+                label,
+                detail,
+                PlanningDashboardSnapshotResponse.ReadinessSeverity.BLOCKER,
+                complete,
+                references,
                 route);
     }
 

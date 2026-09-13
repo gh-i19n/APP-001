@@ -86,6 +86,7 @@ public class CoordinationCommercialQueryService {
             );
         return new Workspace(
             event.getId(),
+            event.getSlug(),
             event.getStartDate(),
             guardrail,
             plan,
@@ -208,6 +209,7 @@ public class CoordinationCommercialQueryService {
     /** Read model for the complete event-level Coordination commercial workspace. */
     public record Workspace(
         UUID eventId,
+        String eventSlug,
         LocalDate eventStartDate,
         CommercialGuardrail guardrail,
         CoordinationPlan coordinationPlan,

@@ -16,8 +16,9 @@ function exceptionHref(
   eventId: string,
   exception: ControlExceptionDto,
 ): string {
+  if (exception.route) return exception.route;
   if (exception.serviceId)
-    return `/events/${eventId}/coordination/services`;
+    return `/events/${eventId}/coordination/services/${exception.serviceId}`;
   if (exception.entityType === "TASK") return `/events/${eventId}/my-work`;
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;
@@ -33,6 +34,12 @@ const TYPE_LABELS: Record<string, string> = {
   APPROVAL_OVERDUE: "Approval overdue",
   APPROVAL_EXPIRED: "Approval expired",
   BUDGET_VARIANCE: "Budget variance",
+  OVERDUE_DELIVERABLE: "Overdue deliverable",
+  PACKAGE_BLOCKED: "Package blocked",
+  SCOPE_CHANGE: "Scope change",
+  SCHEDULE_CHANGE: "Schedule change",
+  COST_CHANGE: "Cost change",
+  OWNERSHIP_CHANGE: "Owner change",
 };
 
 function ExceptionRow({
@@ -66,6 +73,11 @@ function ExceptionRow({
                 due {exception.dueDate}
               </span>
             ) : null}
+            {exception.reapprovalRequired ? (
+              <Badge className="px-2 py-0.5" variant="neutralOutline">
+                Reapproval required
+              </Badge>
+            ) : null}
           </span>
           <span className="mt-1.5 block text-sm font-semibold text-foreground">
             {exception.title}
@@ -98,6 +110,7 @@ export function ControlCentreView() {
   const centre = useControlCentre(eventId);
   const exceptions = centre.data?.exceptions ?? [];
   const financials = centre.data?.financials;
+  const baseline = centre.data?.baseline;
 
   return (
     <DesignShell active="control">
@@ -108,6 +121,13 @@ export function ControlCentreView() {
             title="Control Centre"
             description="Exceptions only. Anything on baseline stays out of this list."
           />
+          {baseline ? (
+            <p className="m-0 mt-3 text-xs text-foreground-muted">
+              Baseline v{baseline.version} approved by {baseline.approverName}{" "}
+              on {new Date(baseline.approvedAt).toLocaleString()}. Accepted
+              exceptions: {baseline.acceptedExceptionCount}.
+            </p>
+          ) : null}
         </div>
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">

@@ -708,16 +708,6 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to create the package task.");
   }
 
-  /** Freezes the ready package portfolio as the next Coordination baseline. */
-  async baselineCoordination(
-    eventId: string,
-  ): Promise<{ readonly baselineId: string; readonly version: number }> {
-    const response = await this.http.post<
-      ApiResponse<{ readonly baselineId: string; readonly version: number }>
-    >(`/api/v1/events/${eventId}/coordination/baseline`, {});
-    return unwrap(response?.data, "Unable to baseline Coordination.");
-  }
-
   /** Freezes the ready Coordination plan and starts Control in one operation. */
   async handoverCoordination(eventId: string): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(

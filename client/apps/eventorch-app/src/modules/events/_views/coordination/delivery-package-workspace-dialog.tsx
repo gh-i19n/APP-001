@@ -142,11 +142,16 @@ type PackageReadinessCode =
   | 'TARGET_DATE'
   | 'OUTPUT'
   | 'PROVIDER'
+  | 'SUPPLIER'
   | 'OUTPUT_DEFINED'
   | 'OUTPUT_OWNER'
   | 'PROVIDER_SERVICE'
   | 'DELIVERY_WORK'
   | 'PROVIDER_COORDINATION'
+  | 'TASK_PLAN'
+  | 'DECISIONS'
+  | 'DEPENDENCIES'
+  | 'BLOCKERS'
 
 type PackageWorkspaceTab =
   | 'overview'
@@ -163,6 +168,39 @@ interface PackageReadinessCheck {
   readonly detail: string
 }
 
+function addDays(date: string, days: number): number {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.getTime()
+}
+
+function dependencyIsFeasible(
+  dependency: DeliveryPackage['dependencies'][number],
+  packages: readonly DeliveryPackage[],
+): boolean {
+  if (!dependency.ownerPackageMemberId) return false
+  const predecessor = packages.find(
+    (item) => item.id === dependency.predecessorPackageId,
+  )
+  const successor = packages.find(
+    (item) => item.id === dependency.successorPackageId,
+  )
+  if (!predecessor || !successor) return false
+  const dates =
+    dependency.dependencyType === 'FS'
+      ? [predecessor.targetEndDate, successor.targetStartDate]
+      : dependency.dependencyType === 'SS'
+        ? [predecessor.targetStartDate, successor.targetStartDate]
+        : dependency.dependencyType === 'FF'
+          ? [predecessor.targetEndDate, successor.targetEndDate]
+          : [predecessor.targetStartDate, successor.targetEndDate]
+  return Boolean(
+    dates[0] &&
+      dates[1] &&
+      addDays(dates[0], dependency.lagDays) <= addDays(dates[1], 0),
+  )
+}
+
 /** Maps a checkpoint's review action to its full workspace context. */
 function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
   if (code === 'BUDGET_TREATMENT') return 'budget'
@@ -171,7 +209,8 @@ function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
     code === 'DELIVERY_APPROACH' ||
     code === 'PROVIDER_SERVICE' ||
     code === 'PROVIDER_COORDINATION' ||
-    code === 'PROVIDER'
+    code === 'PROVIDER' ||
+    code === 'SUPPLIER'
   ) {
     return 'delivery'
   }
@@ -179,10 +218,13 @@ function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
     code === 'OUTPUT_DEFINED' ||
     code === 'OUTPUT_OWNER' ||
     code === 'DELIVERY_WORK' ||
-    code === 'OUTPUT'
+    code === 'OUTPUT' ||
+    code === 'TASK_PLAN' ||
+    code === 'BLOCKERS'
   ) {
     return 'outputs'
   }
+  if (code === 'DECISIONS' || code === 'DEPENDENCIES') return 'decisions'
   return 'overview'
 }
 
@@ -192,6 +234,7 @@ function packageReadinessTab(code: PackageReadinessCode): PackageWorkspaceTab {
  */
 function packageReadinessChecks(
   deliveryPackage: DeliveryPackage,
+  packages: readonly DeliveryPackage[],
 ): readonly PackageReadinessCheck[] {
   const requiresService =
     deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
@@ -229,11 +272,14 @@ function packageReadinessChecks(
       label: 'What must be delivered and who will prepare it',
       complete:
         deliveryPackage.deliverables.length > 0 &&
-        deliveryPackage.deliverables.every((deliverable) =>
-          Boolean(deliverable.ownerPackageMemberId),
+        deliveryPackage.deliverables.every(
+          (deliverable) =>
+            Boolean(deliverable.ownerPackageMemberId) &&
+            Boolean(deliverable.dueDate) &&
+            Boolean(deliverable.acceptanceCriteria.trim()),
         ),
       detail:
-        'Add the expected results and assign someone to prepare each one.',
+        'Define acceptance criteria, a preparation owner, and a due date for every output.',
     },
     {
       code: 'PROVIDER' as const,
@@ -242,13 +288,66 @@ function packageReadinessChecks(
         : 'Work to be done',
       complete: requiresService
         ? deliveryPackage.serviceEngagements.length > 0 &&
-          deliveryPackage.serviceEngagements.every((engagement) =>
-            Boolean(engagement.coordinatorPackageMemberId),
+          deliveryPackage.serviceEngagements.every(
+            (engagement) =>
+              Boolean(engagement.coordinatorPackageMemberId) &&
+              Boolean(engagement.targetDeliveryDate),
           )
         : deliveryPackage.tasks.length > 0,
       detail: requiresService
         ? 'Add the outside services needed and assign a coordinator for each.'
         : 'Add a task the team must complete to deliver this package.',
+    },
+    {
+      code: 'TASK_PLAN',
+      label: 'Tasks have owners and due dates',
+      complete: deliveryPackage.tasks.every(
+        (task) => Boolean(task.assignedPackageMemberId) && Boolean(task.dueDate),
+      ),
+      detail: 'Open tasks may continue into Control, but each one needs an owner and a due date.',
+    },
+    {
+      code: 'SUPPLIER',
+      label: 'Provider arrangements awarded and funded',
+      complete: deliveryPackage.serviceEngagements.every((engagement) =>
+        [
+          'AWARDED',
+          'CONTRACTED',
+          'IN_DELIVERY',
+          'DELIVERED',
+          'ACCEPTED',
+          'CLOSED',
+        ].includes(engagement.lifecycleStatus),
+      ),
+      detail: 'Award each provider service so its approved commitment is recorded.',
+    },
+    {
+      code: 'DECISIONS',
+      label: 'Planning decisions resolved',
+      complete: deliveryPackage.decisions.every(
+        (decision) => decision.status !== 'OPEN',
+      ),
+      detail: 'Resolve or waive planning decisions before approving the baseline.',
+    },
+    {
+      code: 'DEPENDENCIES',
+      label: 'Dependencies are executable',
+      complete: deliveryPackage.dependencies
+        .filter(
+          (dependency) =>
+            dependency.predecessorPackageId === deliveryPackage.id &&
+            dependency.status === 'ACTIVE',
+        )
+        .every((dependency) => dependencyIsFeasible(dependency, packages)),
+      detail: 'Assign dependency follow-through and confirm feasible package dates.',
+    },
+    {
+      code: 'BLOCKERS',
+      label: 'No critical work is blocked',
+      complete:
+        deliveryPackage.health !== 'BLOCKED' &&
+        deliveryPackage.tasks.every((task) => task.status !== 'BLOCKED'),
+      detail: 'Resolve blocked work before approving the Coordination baseline.',
     },
   ]
 }
@@ -318,6 +417,20 @@ export function DeliveryPackageWorkspaceDialog({
   const [targetEndDate, setTargetEndDate] = useState(
     deliveryPackage.targetEndDate ?? '',
   )
+
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get('tab')
+    if (
+      requestedTab === 'overview' ||
+      requestedTab === 'budget' ||
+      requestedTab === 'delivery' ||
+      requestedTab === 'outputs' ||
+      requestedTab === 'decisions' ||
+      requestedTab === 'activity'
+    ) {
+      setActiveTab(requestedTab)
+    }
+  }, [])
   const packageAllocationAmount = deliveryPackage.allocations.reduce(
     (total, item) => total + item.amount,
     0,
@@ -368,7 +481,10 @@ export function DeliveryPackageWorkspaceDialog({
     (total, item) => total + item.amount,
     0,
   )
-  const readinessChecks = packageReadinessChecks(deliveryPackage)
+  const readinessChecks = packageReadinessChecks(
+    deliveryPackage,
+    workspace.data?.packages ?? [deliveryPackage],
+  )
   const readyForDelivery = readinessChecks.every((check) => check.complete)
   const canEnterReadyStage = deliveryPackage.lifecycleStatus === 'PLANNED'
   const currentTeamMemberId =
@@ -489,7 +605,8 @@ export function DeliveryPackageWorkspaceDialog({
       return
     }
     if (code === 'OUTPUT' || code === 'OUTPUT_DEFINED') {
-      setRecordKind('deliverable')
+      if (deliveryPackage.deliverables.length === 0) setRecordKind('deliverable')
+      else setActiveTab('outputs')
       return
     }
     if (code === 'PROVIDER') {
@@ -497,7 +614,11 @@ export function DeliveryPackageWorkspaceDialog({
         deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
         deliveryPackage.deliveryStrategy === 'HYBRID'
       if (requiresService) {
-        setRecordKind('engagement')
+        if (serviceEngagements.length === 0) {
+          setRecordKind('engagement')
+        } else {
+          setActiveTab('delivery')
+        }
       } else {
         setRecordKind('task')
       }
@@ -507,8 +628,25 @@ export function DeliveryPackageWorkspaceDialog({
       setRecordKind('engagement')
       return
     }
+    if (code === 'SUPPLIER') {
+      setActiveTab('delivery')
+      return
+    }
     if (code === 'DELIVERY_WORK') {
       setRecordKind('task')
+      return
+    }
+    if (code === 'TASK_PLAN') {
+      if (deliveryPackage.tasks.length === 0) setRecordKind('task')
+      else setActiveTab('outputs')
+      return
+    }
+    if (code === 'BLOCKERS') {
+      setActiveTab('outputs')
+      return
+    }
+    if (code === 'DECISIONS' || code === 'DEPENDENCIES') {
+      setActiveTab('decisions')
       return
     }
     setReadinessOwnerId(accountable?.teamMemberId ?? '')

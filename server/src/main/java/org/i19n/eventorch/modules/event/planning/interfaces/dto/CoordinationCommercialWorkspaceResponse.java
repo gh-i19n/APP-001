@@ -231,7 +231,7 @@ public record CoordinationCommercialWorkspaceResponse(
             int inProgress = count(tasks, "IN_PROGRESS");
             int blocked = count(tasks, "BLOCKED");
             int unassigned = (int) tasks.stream()
-                .filter(task -> task.getAssignedTo() == null)
+                .filter(task -> task.getAssignedPackageMemberId() == null)
                 .filter(task -> !"DONE".equals(task.getStatus()))
                 .count();
             List<PackageAttentionTaskDto> items = tasks.stream()
@@ -250,15 +250,15 @@ public record CoordinationCommercialWorkspaceResponse(
                 .anyMatch(item -> item.getPredecessorPackageId().equals(packageId)
                     && "ACTIVE".equals(item.getStatus().name())
                     && item.getOwnerPackageMemberId() == null);
-            String state = blocked > 0 || incomingBlocker
+            String state = blocked > 0
                 ? "BLOCKED"
-                : overdueDecision || unownedDependency
+                : incomingBlocker || overdueDecision || unownedDependency
                     ? "NEEDS_ATTENTION"
                     : inProgress > 0 ? "IN_PROGRESS" : "CLEAR";
             String nextAction = blocked > 0
                 ? "Resolve or reassign the blocked task(s)."
                 : incomingBlocker
-                    ? "An enabling package must satisfy its dependency before this package can proceed."
+                    ? "Track the active dependency and keep its owner and dates current."
                     : overdueDecision
                         ? "Record the overdue decision or explain why it is no longer required."
                         : unownedDependency

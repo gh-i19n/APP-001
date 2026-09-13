@@ -7,7 +7,10 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+import type {
+  EventTeamMemberResponse,
+  PlanningReadinessCheck,
+} from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import {
   DELIVERY_STRATEGY_LABELS,
@@ -27,6 +30,7 @@ interface DeliveryPackageBoardProps {
   ) => void;
   readonly canCreate?: boolean;
   readonly archived?: boolean;
+  readonly readinessChecks?: readonly PlanningReadinessCheck[];
 }
 
 /** Converts package health into the shared semantic status variants. */
@@ -97,6 +101,7 @@ export function DeliveryPackageBoard({
   onCreate,
   canCreate = true,
   archived = false,
+  readinessChecks = [],
 }: DeliveryPackageBoardProps) {
   const router = useRouter();
 
@@ -140,6 +145,15 @@ export function DeliveryPackageBoard({
   return (
     <div className="mt-5 divide-y divide-border rounded-xl bg-surface ">
       {packages.map((deliveryPackage) => {
+        const nextAction = readinessChecks.find(
+          (check) =>
+            !check.complete &&
+            check.references.some(
+              (reference) =>
+                reference.type === "DELIVERY_PACKAGE" &&
+                reference.id === deliveryPackage.id,
+            ),
+        );
         const packageHref = eventId
           ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
           : undefined;
@@ -194,16 +208,24 @@ export function DeliveryPackageBoard({
                 </dd>
               </div>
             </dl>
-            <MainButton
-              href={packageHref}
-              icon={<Icon name="ArrowRight" size={14} />}
-              isDisabled={!packageHref}
-              isRightIconVisible
-              size="sm"
-              variant="primaryOutline"
-            >
-              Open workspace
-            </MainButton>
+            <div className="min-w-44">
+              <p className="m-0 text-xs text-foreground-muted">Next action</p>
+              <p className="m-0 mt-1 max-w-56 text-xs font-medium text-foreground">
+                {nextAction?.label ?? "Review the executable package plan"}
+              </p>
+              <MainButton
+                className="mt-2"
+                href={nextAction?.route ?? packageHref}
+                icon={<Icon name={nextAction ? "TaskSquare" : "ArrowRight"} size={14} />}
+                isDisabled={!packageHref}
+                isRightIconVisible={!nextAction}
+                isLeftIconVisible={Boolean(nextAction)}
+                size="sm"
+                variant={nextAction ? "primary" : "primaryOutline"}
+              >
+                {nextAction ? "Resolve next action" : "Open workspace"}
+              </MainButton>
+            </div>
           </article>
         );
       })}

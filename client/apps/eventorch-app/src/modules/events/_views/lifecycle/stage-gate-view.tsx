@@ -172,7 +172,7 @@ export function StageGateView({
               onClick={() =>
                 stage === "coordination"
                   ? handover.mutate(undefined, {
-                      onSuccess: () => router.push(`/events/${eventId}/control`),
+                      onSuccess: () => router.push(`/events/${eventId}/control/centre`),
                       onError: (error) => feedback.error(error, "Unable to move to Control."),
                     })
                   : runTransition(completeStage, "Unable to complete the stage.")

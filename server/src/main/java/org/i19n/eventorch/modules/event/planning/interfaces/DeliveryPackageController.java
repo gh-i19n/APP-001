@@ -4,13 +4,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationControlHandoverService;
-import org.i19n.eventorch.modules.event.planning.application.BaselineCoordinationService;
 import org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialMutationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialWorkspaceResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationBaselineResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
@@ -38,7 +36,6 @@ public class DeliveryPackageController {
 
     private final CoordinationCommercialQueryService queryService;
     private final DeliveryPackageCommandService commandService;
-    private final BaselineCoordinationService baselineService;
     private final CoordinationControlHandoverService handoverService;
     private final DeemedAcceptanceEvaluator deemedAcceptanceEvaluator;
 
@@ -290,16 +287,6 @@ public class DeliveryPackageController {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Dependency.from(
                 commandService.setDependencyStatus(eventId, dependencyId, request.status()))));
-    }
-
-    /** Freezes the ready package portfolio as the next Coordination baseline. */
-    @PostMapping("/baseline")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
-    public ResponseEntity<ApiResponse<CoordinationBaselineResponse>> baseline(
-        @PathVariable String eventId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(
-            CoordinationBaselineResponse.from(baselineService.baseline(eventId))));
     }
 
     /** Freezes the executable plan and moves the event into Control atomically. */

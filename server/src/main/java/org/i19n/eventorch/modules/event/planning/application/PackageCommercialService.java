@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -306,7 +307,7 @@ public class PackageCommercialService {
         }
         if (command.entryType() == CommercialLedgerEntryType.PAYMENT
             || command.entryType() == CommercialLedgerEntryType.CREDIT) {
-            validateSettlementEntry(command, budget);
+            validateSettlementEntry(command, deliveryPackage, budget);
         }
 
         CommercialLedgerEntry entry = new CommercialLedgerEntry();
@@ -423,6 +424,7 @@ public class PackageCommercialService {
     /** Keeps payments and credits attached to an approved invoice and within its value. */
     private void validateSettlementEntry(
         AppendLedgerEntryCommand command,
+        DeliveryPackage deliveryPackage,
         CommercialBudget budget
     ) {
         if (command.parentEntryId() == null) {
@@ -437,6 +439,11 @@ public class PackageCommercialService {
             .findFirst()
             .orElseThrow(() -> new IllegalArgumentException(
                 "Settlement must reference an approved invoice."));
+        if (!deliveryPackage.getId().equals(invoice.getDeliveryPackageId())
+            || !Objects.equals(command.serviceEngagementId(), invoice.getServiceEngagementId())) {
+            throw new IllegalArgumentException(
+                "Settlement must use the same package and service as its invoice.");
+        }
         BigDecimal settled = entries.stream()
             .filter(entry -> invoice.getId().equals(entry.getParentEntryId()))
             .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.PAYMENT

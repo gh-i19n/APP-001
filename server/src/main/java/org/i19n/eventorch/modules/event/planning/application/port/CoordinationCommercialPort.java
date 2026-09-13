@@ -108,4 +108,6 @@ public interface CoordinationCommercialPort {
     CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry);
 
     CommercialBaselineVersion saveBaselineVersion(CommercialBaselineVersion baselineVersion);
+
+    Optional<CommercialBaselineVersion> findLatestBaselineVersionByPlanId(UUID coordinationPlanId);
 }

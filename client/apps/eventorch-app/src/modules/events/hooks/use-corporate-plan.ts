@@ -998,25 +998,6 @@ export function useCreatePackageTaskMutation(eventId?: string) {
   );
 }
 
-/** Freezes the complete ready portfolio as the Coordination baseline. */
-export function useBaselineCoordinationMutation(eventId?: string) {
-  return useServiceMutation(
-    (service) => service.baselineCoordination(eventId!),
-    {
-      invalidateQueries: () =>
-        eventId
-          ? [
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(
-                eventId,
-              ),
-              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
-              queryKeyRegistry.events.detail(eventId),
-            ]
-          : [],
-    },
-  );
-}
-
 /** Freezes Coordination and enters Control through the governed handover. */
 export function useCoordinationControlHandoverMutation(eventId?: string) {
   return useServiceMutation(

@@ -396,6 +396,22 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return entityManager.merge(baselineVersion);
     }
 
+    /** Loads the immutable plan version Control must compare the live plan against. */
+    @Override
+    public Optional<CommercialBaselineVersion> findLatestBaselineVersionByPlanId(
+        UUID coordinationPlanId
+    ) {
+        return entityManager.createQuery("""
+                select b from CommercialBaselineVersion b
+                where b.coordinationPlanId = :coordinationPlanId
+                order by b.versionNumber desc
+                """, CommercialBaselineVersion.class)
+            .setParameter("coordinationPlanId", coordinationPlanId)
+            .setMaxResults(1)
+            .getResultStream()
+            .findFirst();
+    }
+
     /**
      * Runs the repeated event-unique lookup without exposing JPA query types
      * through the application port.

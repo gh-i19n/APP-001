@@ -34,7 +34,10 @@ import {
 import { useSession } from '@/lib/session'
 import { canEventAction, canPackage } from '../../lib/event-authorization'
 import { feedback } from '@/lib/tools/feedback'
-import type { PackageDeliverable } from '../../types/coordination-commercial'
+import type {
+  CommercialLedgerEntry,
+  PackageDeliverable,
+} from '../../types/coordination-commercial'
 import { AcceptPackageFlow } from './accept-package-flow'
 import {
   DeliverableReasonDialog,
@@ -96,6 +99,18 @@ const RAIL_STAGES = [
   { key: 'delivered', label: 'Delivered' },
   { key: 'accepted', label: 'Accepted' },
 ] as const
+
+const COMMERCIAL_ENTRY_LABELS: Readonly<Record<string, string>> = {
+  SUPPLIER_QUOTE: 'Vendor quote',
+  COMMITMENT: 'Approved commitment',
+  INVOICE: 'Invoice',
+  PAYMENT: 'Payment',
+  CREDIT: 'Credit',
+}
+
+function commercialEntryLabel(entry: CommercialLedgerEntry): string {
+  return COMMERCIAL_ENTRY_LABELS[entry.entryType] ?? entry.entryType
+}
 
 // The rail index of the *current* (in-progress) stage for each raw status.
 // Everything before it is done, everything after is upcoming; 7 means complete.
@@ -236,6 +251,13 @@ export function ServiceWorkspaceView() {
         (deliverable) => deliverable.serviceEngagementId === serviceId,
       ),
     [resolved?.deliveryPackage.deliverables, serviceId],
+  )
+  const commercialTrail = useMemo(
+    () =>
+      (commercial.data?.ledgerEntries ?? []).filter(
+        (entry) => entry.serviceEngagementId === serviceId,
+      ),
+    [commercial.data?.ledgerEntries, serviceId],
   )
 
   // Package membership is the identity used by delivery responsibility. These
@@ -653,6 +675,60 @@ export function ServiceWorkspaceView() {
                       />
                     </div>
                   </div>
+
+                  <section
+                    aria-labelledby='service-commercial-trail'
+                    className={cn(
+                      'mt-8 rounded-xl border border-border bg-surface p-6',
+                    )}
+                  >
+                    <div className={cn('flex flex-wrap items-start justify-between gap-4')}>
+                      <div>
+                        <h2
+                          className={cn('m-0 text-sm font-semibold text-foreground')}
+                          id='service-commercial-trail'
+                        >
+                          Commercial trail
+                        </h2>
+                        <p className={cn('m-0 mt-1 text-sm text-foreground-muted')}>
+                          Follow this service from vendor quote and commitment through invoice and payment.
+                        </p>
+                      </div>
+                      <MainButton
+                        href={`/events/${eventId}/budget`}
+                        size='sm'
+                        variant='outline'
+                      >
+                        Open invoices and payments
+                      </MainButton>
+                    </div>
+                    {commercialTrail.length === 0 ? (
+                      <p className={cn('m-0 mt-4 text-sm text-foreground-muted')}>
+                        No commercial records yet. Awarding a vendor records the quote and approved commitment here.
+                      </p>
+                    ) : (
+                      <ol className={cn('m-0 mt-4 divide-y divide-border rounded-lg bg-surface-subtle px-4')}>
+                        {commercialTrail.map((entry) => (
+                          <li
+                            className={cn('flex flex-wrap items-center justify-between gap-3 py-3')}
+                            key={entry.id}
+                          >
+                            <div>
+                              <p className={cn('m-0 text-sm font-medium text-foreground')}>
+                                {commercialEntryLabel(entry)}
+                              </p>
+                              <p className={cn('m-0 mt-0.5 text-xs text-foreground-muted')}>
+                                {entry.reference ?? 'No reference'} · {entry.status}
+                              </p>
+                            </div>
+                            <p className={cn('m-0 text-sm font-semibold text-foreground')}>
+                              <NumericText>{formatMoney(entry.amount, entry.currency)}</NumericText>
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
 
                   {/* Deliverables: what the provider must hand over. */}
                   <div

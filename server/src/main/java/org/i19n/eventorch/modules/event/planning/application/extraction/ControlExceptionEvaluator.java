@@ -79,6 +79,12 @@ public class ControlExceptionEvaluator {
         collectApprovalExceptions(exceptions, safe(approvals), today);
         collectBudgetVariance(exceptions, financials);
 
+        return report(exceptions);
+    }
+
+    /** Normalizes ordering and counts after other Control detectors add exceptions. */
+    public ControlExceptionReport report(List<ControlException> detected) {
+        List<ControlException> exceptions = new ArrayList<>(safe(detected));
         exceptions.sort(java.util.Comparator
             .comparing(ControlException::severity)
             .thenComparing(ControlException::dueDate,

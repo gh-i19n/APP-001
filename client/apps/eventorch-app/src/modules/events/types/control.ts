@@ -6,7 +6,13 @@ export type ControlExceptionType =
   | "SERVICE_AT_RISK"
   | "APPROVAL_OVERDUE"
   | "APPROVAL_EXPIRED"
-  | "BUDGET_VARIANCE";
+  | "BUDGET_VARIANCE"
+  | "OVERDUE_DELIVERABLE"
+  | "PACKAGE_BLOCKED"
+  | "SCOPE_CHANGE"
+  | "SCHEDULE_CHANGE"
+  | "COST_CHANGE"
+  | "OWNERSHIP_CHANGE";
 
 export interface ControlExceptionDto {
   readonly type: ControlExceptionType;
@@ -17,6 +23,8 @@ export interface ControlExceptionDto {
   readonly entityId: string | null;
   readonly serviceId: string | null;
   readonly dueDate: string | null;
+  readonly route: string;
+  readonly reapprovalRequired: boolean;
 }
 
 export interface ControlFinancialSummaryDto {
@@ -31,4 +39,11 @@ export interface ControlCentreDto {
   readonly criticalCount: number;
   readonly warningCount: number;
   readonly financials: ControlFinancialSummaryDto;
+  readonly baseline: {
+    readonly version: number;
+    readonly approverId: string;
+    readonly approverName: string;
+    readonly approvedAt: string;
+    readonly acceptedExceptionCount: number;
+  } | null;
 }
