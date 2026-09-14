@@ -52,7 +52,7 @@ public class DeliveryPackageController {
 
     /** Creates one accountable delivery outcome. */
     @PostMapping("/packages")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> create(
         @PathVariable String eventId,
         @Valid @RequestBody CoordinationCommercialRequests.CreatePackage request
@@ -101,7 +101,7 @@ public class DeliveryPackageController {
         @Valid @RequestBody CoordinationCommercialRequests.TransitionPackage request
     ) {
         var command = new DeliveryPackageCommandService.TransitionPackageCommand(
-            request.status());
+            request.status(), request.note());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
                 commandService.transition(eventId, packageId, command))));

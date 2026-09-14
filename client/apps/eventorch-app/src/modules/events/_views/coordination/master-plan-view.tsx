@@ -355,6 +355,7 @@ export function MasterPlanView() {
                 packages={activePackages}
                 currency={currency}
                 readinessChecks={readinessChecks}
+                coordinationComplete={coordinationComplete}
                 teamMembers={teamQuery.data ?? []}
                 canCreate={canCreatePackage}
                 onCreate={() => setTemplatesOpen(true)}

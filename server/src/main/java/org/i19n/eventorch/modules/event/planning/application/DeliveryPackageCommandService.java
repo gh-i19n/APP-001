@@ -26,6 +26,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +57,7 @@ public class DeliveryPackageCommandService {
     private final PackageCommercialService packageCommercialService;
     private final PackageDeliveryService packageDeliveryService;
     private final CoordinationInitializationService initializationService;
+    private final PackageWorkflowNotificationService packageNotifications;
     private final TenantContext tenantContext;
 
     /**
@@ -66,7 +68,7 @@ public class DeliveryPackageCommandService {
     @Transactional
     public DeliveryPackage create(String eventIdOrSlug, CreatePackageCommand command) {
         Event event = requireEvent(eventIdOrSlug);
-        validateCreate(command);
+        validateCreate(event, command);
         CoordinationPlan plan = initializationService.initialize(event).plan();
 
         UUID packageId = UUID.randomUUID();
@@ -129,6 +131,12 @@ public class DeliveryPackageCommandService {
             "Delivery package created: " + saved.getName(),
             null
         );
+        if (accountable != null) {
+            teamMemberPort.findTeamMemberByIdAndEventId(
+                    accountable.getTeamMemberId(), event.getId())
+                .ifPresent(member -> packageNotifications.notifyLeadAssigned(
+                    event, saved, member, tenantContext.getUserId()));
+        }
         return saved;
     }
 
@@ -240,7 +248,12 @@ public class DeliveryPackageCommandService {
         // Team membership on an archived package is frozen history — refuse
         // add/update/change so archived work cannot silently gain live owners.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
-        addOrUpdateTeamMember(
+        UUID previousLeadId = commercialPort.findActivePackageTeam(packageId).stream()
+            .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .map(PackageTeamMember::getTeamMemberId)
+            .findFirst()
+            .orElse(null);
+        PackageTeamMember changedMember = addOrUpdateTeamMember(
             event,
             deliveryPackage,
             command.teamMemberId(),
@@ -258,6 +271,13 @@ public class DeliveryPackageCommandService {
             command.role() + " joined " + deliveryPackage.getName(),
             null
         );
+        if (command.role() == PackageTeamRole.ACCOUNTABLE
+            && !command.teamMemberId().equals(previousLeadId)) {
+            teamMemberPort.findTeamMemberByIdAndEventId(
+                    changedMember.getTeamMemberId(), event.getId())
+                .ifPresent(member -> packageNotifications.notifyLeadAssigned(
+                    event, deliveryPackage, member, tenantContext.getUserId()));
+        }
         return deliveryPackage;
     }
 
@@ -277,6 +297,12 @@ public class DeliveryPackageCommandService {
         DeliveryPackageStatus previous = deliveryPackage.getLifecycleStatus();
         if (target == null) {
             throw new IllegalArgumentException("Package status is required.");
+        }
+        if (previous == DeliveryPackageStatus.PLANNED
+            && target == DeliveryPackageStatus.DRAFT
+            && (command.note() == null || command.note().isBlank())) {
+            throw new IllegalArgumentException(
+                "Explain what the Package Lead needs to change.");
         }
         if (event.getStageStatus(EventStage.COORDINATION) != StageStatus.COMPLETE
             && (target == DeliveryPackageStatus.ACTIVE
@@ -314,9 +340,29 @@ public class DeliveryPackageCommandService {
             saved.getId(),
             tenantContext.getUserId(),
             saved.getName() + " moved from " + previous + " to "
-                + saved.getLifecycleStatus(),
+                + saved.getLifecycleStatus()
+                + (command.note() == null || command.note().isBlank()
+                    ? "" : ": " + command.note().trim()),
             null
         );
+        EventTeamMember packageLead = accountableEventMember(event, saved);
+        if (previous == DeliveryPackageStatus.DRAFT
+            && target == DeliveryPackageStatus.PLANNED) {
+            packageNotifications.notifySubmitted(
+                event,
+                saved,
+                packageLead == null ? "The Package Lead" : packageLead.getName(),
+                tenantContext.getUserId()
+            );
+        } else if (previous == DeliveryPackageStatus.PLANNED
+            && target == DeliveryPackageStatus.DRAFT) {
+            packageNotifications.notifyReturned(
+                event, saved, packageLead, command.note().trim(), tenantContext.getUserId());
+        } else if (previous == DeliveryPackageStatus.PLANNED
+            && target == DeliveryPackageStatus.READY) {
+            packageNotifications.notifyConfirmed(
+                event, saved, packageEventMembers(event, saved), tenantContext.getUserId());
+        }
         return saved;
     }
 
@@ -687,6 +733,14 @@ public class DeliveryPackageCommandService {
             "PACKAGE_DECISION_OPENED",
             "PACKAGE_DECISION", saved.getId(), tenantContext.getUserId(),
             "Decision needed: " + saved.getTitle(), null);
+        notifyPackageMemberAssignment(
+            event,
+            deliveryPackage,
+            owner,
+            "DECISION_ASSIGNED",
+            "Package decision assigned to you",
+            saved.getTitle()
+        );
         return saved;
     }
 
@@ -709,6 +763,14 @@ public class DeliveryPackageCommandService {
             event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
             "PACKAGE_DECISION_OWNER_CHANGED", "PACKAGE_DECISION", saved.getId(),
             tenantContext.getUserId(), "Decision responsibility reassigned", null);
+        notifyPackageMemberAssignment(
+            event,
+            deliveryPackage,
+            owner,
+            "DECISION_ASSIGNED",
+            "Package decision assigned to you",
+            saved.getTitle()
+        );
         return saved;
     }
 
@@ -764,9 +826,19 @@ public class DeliveryPackageCommandService {
             throw new IllegalArgumentException(
                 "Explain what this person is responsible for in the package.");
         }
-        teamMemberPort.findTeamMemberByIdAndEventId(teamMemberId, event.getId())
+        EventTeamMember eventMember = teamMemberPort
+            .findTeamMemberByIdAndEventId(teamMemberId, event.getId())
             .orElseThrow(() -> new IllegalArgumentException(
                 "Add this person to the event planning team before adding them to a package."));
+        if (role == PackageTeamRole.ACCOUNTABLE
+            && eventMember.getEventRole() == org.i19n.eventorch.modules.event.planning.domain.enums.EventRole.LEAD_PLANNER) {
+            throw new IllegalArgumentException(
+                "Choose a Package Lead other than the event's Lead Planner.");
+        }
+        if (role == PackageTeamRole.ACCOUNTABLE && eventMember.getUserId() == null) {
+            throw new IllegalArgumentException(
+                "The Package Lead must have an active Eventorch account.");
+        }
         List<PackageTeamMember> packageTeam =
             commercialPort.findActivePackageTeam(deliveryPackage.getId());
         boolean deactivatedExisting = false;
@@ -819,6 +891,56 @@ public class DeliveryPackageCommandService {
         member.setResponsibility(responsibility.trim());
         member.setJoinedAt(Instant.now());
         return commercialPort.savePackageTeamMember(member);
+    }
+
+    /** Resolves the currently accountable package member to their event account. */
+    private EventTeamMember accountableEventMember(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
+            .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .findFirst()
+            .flatMap(item -> teamMemberPort.findTeamMemberByIdAndEventId(
+                item.getTeamMemberId(), event.getId()))
+            .orElse(null);
+    }
+
+    /** Resolves only active package participants for targeted confirmation notices. */
+    private List<EventTeamMember> packageEventMembers(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
+            .map(PackageTeamMember::getTeamMemberId)
+            .distinct()
+            .map(teamMemberId -> teamMemberPort.findTeamMemberByIdAndEventId(
+                teamMemberId, event.getId()).orElse(null))
+            .filter(java.util.Objects::nonNull)
+            .toList();
+    }
+
+    /** Routes one package decision directly to its accountable participant. */
+    private void notifyPackageMemberAssignment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        PackageTeamMember packageMember,
+        String type,
+        String title,
+        String workName
+    ) {
+        teamMemberPort.findTeamMemberByIdAndEventId(
+                packageMember.getTeamMemberId(), event.getId())
+            .ifPresent(member -> collaborationService.notifyUser(
+                event,
+                member.getUserId(),
+                tenantContext.getUserId(),
+                type,
+                title,
+                deliveryPackage.getName() + " · " + workName,
+                ENTITY_TYPE,
+                deliveryPackage.getId()
+            ));
     }
 
     /** Prevents a role edit from orphaning open work that still names this membership. */
@@ -959,7 +1081,7 @@ public class DeliveryPackageCommandService {
     }
 
     /** Validates fields needed to create an outcome boundary. */
-    private void validateCreate(CreatePackageCommand command) {
+    private void validateCreate(Event event, CreatePackageCommand command) {
         if (command.name() == null || command.name().isBlank()) {
             throw new IllegalArgumentException("Package name is required.");
         }
@@ -968,6 +1090,22 @@ public class DeliveryPackageCommandService {
         }
         if (command.scope() == null || command.scope().isBlank()) {
             throw new IllegalArgumentException("Package scope is required.");
+        }
+        if (command.accountableTeamMemberId() == null) {
+            throw new IllegalArgumentException("Choose the Package Lead.");
+        }
+        EventTeamMember packageLead = teamMemberPort
+            .findTeamMemberByIdAndEventId(command.accountableTeamMemberId(), event.getId())
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Choose a Package Lead from the event team."));
+        if (packageLead.getEventRole()
+            == org.i19n.eventorch.modules.event.planning.domain.enums.EventRole.LEAD_PLANNER) {
+            throw new IllegalArgumentException(
+                "Choose a Package Lead other than the event's Lead Planner.");
+        }
+        if (packageLead.getUserId() == null) {
+            throw new IllegalArgumentException(
+                "The Package Lead must have an active Eventorch account.");
         }
         validateSchedule(command.targetStartDate(), command.targetEndDate());
     }
@@ -1184,7 +1322,10 @@ public class DeliveryPackageCommandService {
     ) {}
 
     /** Requests a valid package business-lifecycle transition. */
-    public record TransitionPackageCommand(DeliveryPackageStatus status) {}
+    public record TransitionPackageCommand(
+        DeliveryPackageStatus status,
+        String note
+    ) {}
 
     /** Moves a package on the timeline and 5C projection axis. */
     public record SchedulePackageCommand(

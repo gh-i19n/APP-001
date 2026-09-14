@@ -21,7 +21,7 @@ export function CoordinationReadinessView() {
           </li>
           <li className="rounded-lg border border-border bg-surface p-4">
             <Icon className="text-primary" name="TaskSquare" size={16} />
-            <p className="m-0 mt-3 text-sm font-semibold">2. Delivery Lead reviews</p>
+            <p className="m-0 mt-3 text-sm font-semibold">2. Lead Planner reviews</p>
             <p className="m-0 mt-1 text-xs text-foreground-muted">
               Package plans, shared dates and dependencies work together.
             </p>

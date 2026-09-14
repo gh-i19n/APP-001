@@ -107,6 +107,16 @@ public class PackageDeliveryService {
             "SERVICE_ENGAGEMENT_CREATED",
             "External service engagement created: " + saved.getName()
         );
+        if (coordinator != null) {
+            notifyPackageAssignment(
+                event,
+                deliveryPackage,
+                coordinator.eventTeamMember(),
+                "SERVICE_COORDINATION_ASSIGNED",
+                "Provider service assigned to you",
+                saved.getName()
+            );
+        }
         return saved;
     }
 
@@ -236,6 +246,7 @@ public class PackageDeliveryService {
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
         }
+        UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
         PackageTaskOwner coordinator = requireServiceCoordinator(
             event,
             deliveryPackage,
@@ -256,6 +267,16 @@ public class PackageDeliveryService {
             "SERVICE_ENGAGEMENT_UPDATED",
             "Provider service details updated: " + saved.getName()
         );
+        if (!coordinator.packageMember().getId().equals(previousCoordinatorId)) {
+            notifyPackageAssignment(
+                event,
+                deliveryPackage,
+                coordinator.eventTeamMember(),
+                "SERVICE_COORDINATION_ASSIGNED",
+                "Provider service assigned to you",
+                saved.getName()
+            );
+        }
         return saved;
     }
 
@@ -277,6 +298,7 @@ public class PackageDeliveryService {
             throw new IllegalStateException(
                 "A closed or cancelled provider service keeps its recorded coordinator.");
         }
+        UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
         PackageTaskOwner coordinator = requireServiceCoordinator(
             event, deliveryPackage, coordinatorPackageMemberId);
         engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
@@ -288,6 +310,16 @@ public class PackageDeliveryService {
             "SERVICE_ENGAGEMENT_COORDINATOR_CHANGED",
             "Provider coordination assigned: " + saved.getName()
         );
+        if (!coordinator.packageMember().getId().equals(previousCoordinatorId)) {
+            notifyPackageAssignment(
+                event,
+                deliveryPackage,
+                coordinator.eventTeamMember(),
+                "SERVICE_COORDINATION_ASSIGNED",
+                "Provider service assigned to you",
+                saved.getName()
+            );
+        }
         return saved;
     }
 
@@ -379,6 +411,14 @@ public class PackageDeliveryService {
             "PACKAGE_DELIVERABLE_CREATED",
             "Deliverable defined: " + saved.getName()
         );
+        notifyPackageAssignment(
+            event,
+            deliveryPackage,
+            owner.eventTeamMember(),
+            "OUTPUT_ASSIGNED",
+            "Output assigned to you",
+            saved.getName()
+        );
         return saved;
     }
 
@@ -416,6 +456,7 @@ public class PackageDeliveryService {
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Service engagement does not belong to this package."));
         }
+        UUID previousOwnerId = deliverable.getOwnerPackageMemberId();
         PackageTaskOwner owner = requirePackageTaskOwner(
             event, deliveryPackage, command.ownerPackageMemberId());
         deliverable.setServiceEngagementId(command.serviceEngagementId());
@@ -435,6 +476,16 @@ public class PackageDeliveryService {
             "PACKAGE_DELIVERABLE_UPDATED",
             "Deliverable definition updated: " + saved.getName()
         );
+        if (!owner.packageMember().getId().equals(previousOwnerId)) {
+            notifyPackageAssignment(
+                event,
+                deliveryPackage,
+                owner.eventTeamMember(),
+                "OUTPUT_ASSIGNED",
+                "Output assigned to you",
+                saved.getName()
+            );
+        }
         return saved;
     }
 
@@ -501,6 +552,14 @@ public class PackageDeliveryService {
             saved.getId(),
             "PACKAGE_DELIVERABLE_OWNER_CHANGED",
             "Deliverable responsibility reassigned: " + saved.getName()
+        );
+        notifyPackageAssignment(
+            event,
+            deliveryPackage,
+            owner.eventTeamMember(),
+            "OUTPUT_ASSIGNED",
+            "Output assigned to you",
+            saved.getName()
         );
         return saved;
     }
@@ -779,7 +838,38 @@ public class PackageDeliveryService {
             "PACKAGE_TASK_CREATED",
             "Package task created: " + saved.getTitle()
         );
+        if (assignee != null) {
+            notifyPackageAssignment(
+                event,
+                deliveryPackage,
+                assignee.eventTeamMember(),
+                "TASK_ASSIGNED",
+                "Package task assigned to you",
+                saved.getTitle()
+            );
+        }
         return saved;
+    }
+
+    /** Sends one actionable assignment to the person who owns this package work. */
+    private void notifyPackageAssignment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        EventTeamMember assignee,
+        String type,
+        String title,
+        String workName
+    ) {
+        collaborationService.notifyUser(
+            event,
+            assignee.getUserId(),
+            tenantContext.getUserId(),
+            type,
+            title,
+            deliveryPackage.getName() + " · " + workName,
+            PACKAGE_ENTITY,
+            deliveryPackage.getId()
+        );
     }
 
     /** Resolves the exact package membership submitted by a task assignment. */

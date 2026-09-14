@@ -310,12 +310,14 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
       input: {
         readonly packageId: string;
         readonly status: DeliveryPackageStatus;
+        readonly note?: string;
       },
     ) =>
       service.transitionDeliveryPackage(
         eventId!,
         input.packageId,
         input.status,
+        input.note,
       ),
     {
       invalidateQueries: () =>

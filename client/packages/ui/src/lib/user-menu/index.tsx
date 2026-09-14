@@ -71,11 +71,7 @@ export function UserMenu({
           variant='ghost'
         >
           <Avatar className='size-8 border border-border bg-primary-subtle transition-[background,border-color] duration-160 hover:border-primary/30 hover:bg-primary/10'>
-            {avatarSrc ? (
-              <AvatarImage alt='' src={avatarSrc} />
-            ) : (
-              <AvatarImage src='https://github.com/shadcn.png' />
-            )}
+            {avatarSrc ? <AvatarImage alt='' src={avatarSrc} /> : null}
             <AvatarFallback className='bg-primary-subtle text-xs font-semibold text-primary'>
               {initials ?? formatInitials(name)}
             </AvatarFallback>

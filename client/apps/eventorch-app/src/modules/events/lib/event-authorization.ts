@@ -53,7 +53,6 @@ export function canEventAction(
   if (authorization.role !== "DELIVERY_LEAD") return false;
   return (
     action === "POST_TO_FEED" ||
-    action === "CONFIRM_PACKAGE_PLAN" ||
     action === "MANAGE_ASSIGNED_DELIVERY" ||
     action === "MANAGE_DEPENDENCIES" ||
     action === "MANAGE_RISKS"
@@ -73,6 +72,14 @@ export function canPackage(
   if (!authorization) return false;
   if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
     return true;
+  }
+  if (action === "SUBMIT_PACKAGE_FOR_REVIEW") {
+    if (!currentTeamMemberId) return false;
+    return deliveryPackage.packageTeam.some(
+      (item) =>
+        item.teamMemberId === currentTeamMemberId &&
+        item.role === "ACCOUNTABLE",
+    );
   }
   if (authorization.role === "LEAD_PLANNER") return true;
   if (
@@ -96,12 +103,6 @@ export function canPackage(
   if (
     action === "ACCEPT_PACKAGE_OUTPUT" &&
     packageMember.role === "REVIEWER"
-  ) {
-    return true;
-  }
-  if (
-    action === "SUBMIT_PACKAGE_FOR_REVIEW" &&
-    packageMember.role === "ACCOUNTABLE"
   ) {
     return true;
   }

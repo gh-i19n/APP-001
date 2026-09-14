@@ -1,6 +1,11 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -101,6 +106,9 @@ export function CreateDeliveryPackageDialog({
     { name: string; acceptanceCriteria: string }[]
   >([]);
   const [tasks, setTasks] = useState<{ title: string }[]>([]);
+  const eligiblePackageLeads = teamMembers.filter(
+    (member) => member.eventRole !== "LEAD_PLANNER" && member.userId,
+  );
   const hasIncompleteChildren =
     budgetPurposes.some((item) => !item.label.trim() || item.amount < 0) ||
     providerServices.some(
@@ -241,7 +249,7 @@ export function CreateDeliveryPackageDialog({
       description={
         initialDraft
           ? "Check the proposed scope, people, costs and work before adding it to the plan."
-          : "Define the outcome, accountable lead and working dates. You will complete costs, suppliers and work in the package workspace."
+          : "Define the outcome and appoint the Package Lead who will prepare it for review."
       }
       title={initialDraft ? "Review package blueprint" : "Create planning package"}
       onOpenChange={onOpenChange}
@@ -288,14 +296,14 @@ export function CreateDeliveryPackageDialog({
               />
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-5">
-              <Label>Who will deliver this?</Label>
+              <Label htmlFor="package-delivery-strategy">Who will deliver this?</Label>
               <Select
                 value={strategy}
                 onValueChange={(value) =>
                   setStrategy(value as DeliveryStrategy)
                 }
               >
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger id="package-delivery-strategy" className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -310,14 +318,14 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-4">
-              <Label>How will this be paid for?</Label>
+              <Label htmlFor="package-budget-treatment">How will this be paid for?</Label>
               <Select
                 value={budgetTreatment}
                 onValueChange={(value) =>
                   setBudgetTreatment(value as PackageBudgetTreatment)
                 }
               >
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger id="package-budget-treatment" className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -332,9 +340,9 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>{requiresOwner ? "Package Lead required" : "Package Lead"}</Label>
+              <Label htmlFor="package-lead">{requiresOwner ? "Package Lead required" : "Package Lead"}</Label>
               <Select value={ownerId} onValueChange={setOwnerId}>
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger id="package-lead" className="w-full min-w-0">
                   <SelectValue
                     placeholder={
                       requiresOwner ? "Choose the Package Lead" : "Assign later"
@@ -342,7 +350,7 @@ export function CreateDeliveryPackageDialog({
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {teamMembers.map((member) => (
+                  {eligiblePackageLeads.map((member) => (
                     <SelectItem key={member.id} value={member.id}>
                       {member.name}
                       {member.role ? ` · ${member.role}` : ""}
@@ -352,21 +360,43 @@ export function CreateDeliveryPackageDialog({
               </Select>
               {requiresOwner && !ownerId ? (
                 <p aria-live="polite" className="m-0 text-xs text-foreground-muted">
-                  Every planning package needs one accountable Package Lead.
+                  The Package Lead receives an immediate assignment and owns
+                  this package through review readiness.
                 </p>
+              ) : null}
+              {eligiblePackageLeads.length === 0 ? (
+                <Alert>
+                  <Icon name="People" size={16} />
+                  <AlertTitle>Add a Package Lead first</AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      Add another planner to the event team before creating
+                      this package.
+                    </p>
+                    <MainButton
+                      className="mt-2"
+                      href={`/events/${eventId}/people`}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Open event team
+                    </MainButton>
+                  </AlertDescription>
+                </Alert>
               ) : null}
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>Preparation starts</Label>
+              <Label htmlFor="package-start-date">Preparation starts</Label>
               <DatePicker
+                id="package-start-date"
                 value={targetStartDate}
                 onChange={setTargetStartDate}
                 placeholder="Choose start date"
               />
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>Ready by</Label>
-              <DatePicker value={targetEndDate} onChange={setTargetEndDate} placeholder="Choose the package deadline" />
+              <Label htmlFor="package-end-date">Ready by</Label>
+              <DatePicker id="package-end-date" value={targetEndDate} onChange={setTargetEndDate} placeholder="Choose the package deadline" />
               <p className="text-xs text-foreground-muted">Template work inherits this date and can be refined in the package workspace.</p>
             </div>
           </div>

@@ -33,6 +33,7 @@ interface DeliveryPackageBoardProps {
   readonly archived?: boolean;
   readonly currency?: string;
   readonly readinessChecks?: readonly PlanningReadinessCheck[];
+  readonly coordinationComplete?: boolean;
 }
 
 /** Converts package health into the shared semantic status variants. */
@@ -105,6 +106,7 @@ export function DeliveryPackageBoard({
   archived = false,
   currency = "GBP",
   readinessChecks = [],
+  coordinationComplete = false,
 }: DeliveryPackageBoardProps) {
   const router = useRouter();
 
@@ -148,7 +150,7 @@ export function DeliveryPackageBoard({
   return (
     <div className="mt-5 divide-y divide-border rounded-xl bg-surface ">
       {packages.map((deliveryPackage) => {
-        const nextAction = readinessChecks.find(
+        const nextAction = coordinationComplete ? undefined : readinessChecks.find(
           (check) =>
             !check.complete &&
             check.references.some(
@@ -179,6 +181,8 @@ export function DeliveryPackageBoard({
                 >
                   {archived
                     ? "Archived"
+                    : coordinationComplete
+                      ? "In Control"
                     : nextAction && deliveryPackage.health === "ON_TRACK"
                       ? "Planning incomplete"
                       : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
@@ -219,22 +223,16 @@ export function DeliveryPackageBoard({
                 </dd>
               </div>
             </dl>
-            <div className="min-w-44">
-              <p className="m-0 text-xs text-foreground-muted">Next action</p>
-              <p className="m-0 mt-1 max-w-56 text-xs font-medium text-foreground">
-                {nextAction?.label ?? "Review the executable package plan"}
-              </p>
+            <div className="min-w-44 lg:text-right">
               <MainButton
-                className="mt-2"
-                href={nextAction?.route ?? packageHref}
-                icon={<Icon name={nextAction ? "TaskSquare" : "ArrowRight"} size={14} />}
+                href={packageHref}
+                icon={<Icon name="ArrowRight" size={14} />}
                 isDisabled={!packageHref}
-                isRightIconVisible={!nextAction}
-                isLeftIconVisible={Boolean(nextAction)}
+                isRightIconVisible
                 size="sm"
-                variant={nextAction ? "primary" : "primaryOutline"}
+                variant="primaryOutline"
               >
-                {nextAction ? "Resolve next action" : "Open workspace"}
+                Open workspace
               </MainButton>
             </div>
           </article>

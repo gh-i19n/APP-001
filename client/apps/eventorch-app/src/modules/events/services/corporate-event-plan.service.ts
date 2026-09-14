@@ -221,11 +221,13 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     status: DeliveryPackageStatus,
+    note?: string,
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
       ApiResponse<{ readonly id: string }>
     >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/status`, {
       status,
+      note,
     });
     return unwrap(response?.data, "Unable to change the package status.");
   }

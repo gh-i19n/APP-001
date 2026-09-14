@@ -44,7 +44,7 @@ export const BUDGET_TREATMENT_LABELS: Record<PackageBudgetTreatment, string> = {
 /** Describes package progress as actions and outcomes a planner can recognise. */
 export const PACKAGE_STATUS_LABELS: Record<DeliveryPackageStatus, string> = {
   DRAFT: "Being prepared",
-  PLANNED: "Ready for delivery review",
+  PLANNED: "Ready for Lead Planner review",
   READY: "Ready for Control",
   ACTIVE: "Work underway",
   DELIVERED: "Work completed",

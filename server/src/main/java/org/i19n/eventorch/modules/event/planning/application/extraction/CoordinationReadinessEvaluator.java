@@ -4,9 +4,6 @@ import org.i19n.eventorch.modules.event.planning.application.CoordinationCommerc
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
-import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
-import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
@@ -59,9 +56,6 @@ public class CoordinationReadinessEvaluator {
         List<CoordinationCommercialQueryService.PackageView> undatedServices = matching(
                 activePackages, item -> item.serviceEngagements().stream()
                         .anyMatch(service -> service.getTargetDeliveryDate() == null));
-        List<CoordinationCommercialQueryService.PackageView> unsecuredServices = matching(
-                activePackages, item -> item.serviceEngagements().stream()
-                        .anyMatch(service -> !hasSecuredSupplier(service, workspace)));
         List<CoordinationCommercialQueryService.PackageView> unownedOutputs = matching(
                 activePackages, item -> item.deliverables().stream()
                         .anyMatch(output -> output.getOwnerPackageMemberId() == null));
@@ -150,6 +144,11 @@ public class CoordinationReadinessEvaluator {
                         "package(s) have provider services without target dates"),
                 packageRoute(workspace, undatedServices, "delivery"),
                 packageReferences(undatedServices)));
+        var missingFunding = matching(activePackages, item -> !hasRequiredAllocation(item));
+        checks.add(check("PACKAGE_COST_PLAN_FUNDED", "Agree the package budget",
+                missingFunding.isEmpty(), incompleteNames(missingFunding, item -> true,
+                    "package(s) need an agreed spending limit"),
+                packageRoute(workspace, missingFunding, "budget"), packageReferences(missingFunding)));
         var missingEstimates = matching(activePackages, item -> item.serviceEngagements().stream()
                 .anyMatch(service -> service.getEstimatedAmount() == null || (service.getEstimatedAmount().signum() <= 0
                     && (item.deliveryPackage().getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
@@ -158,19 +157,6 @@ public class CoordinationReadinessEvaluator {
                 missingEstimates.isEmpty(), incompleteNames(missingEstimates, item -> true,
                     "package(s) have services with unknown costs"),
                 packageRoute(workspace, missingEstimates, "delivery"), packageReferences(missingEstimates)));
-        var missingFunding = matching(activePackages, item -> !hasRequiredAllocation(item));
-        checks.add(check("PACKAGE_COST_PLAN_FUNDED", "Agree budgets that cover supplier estimates",
-                missingFunding.isEmpty(), incompleteNames(missingFunding, item -> true,
-                    "package(s) need a budget covering known supplier estimates"),
-                packageRoute(workspace, missingFunding, "budget"), packageReferences(missingFunding)));
-        checks.add(check(
-                "SUPPLIER_ARRANGEMENTS_SECURED",
-                "Provider arrangements are awarded and funded",
-                unsecuredServices.isEmpty(),
-                incompleteNames(unsecuredServices, item -> true,
-                        "package(s) still have provider services without an awarded commitment"),
-                packageRoute(workspace, unsecuredServices, "delivery"),
-                packageReferences(unsecuredServices)));
         checks.add(check(
                 "PACKAGE_OUTPUTS_OWNED",
                 "Every deliverable has a preparation owner",
@@ -227,7 +213,7 @@ public class CoordinationReadinessEvaluator {
                 "Every package plan has been reviewed",
                 unconfirmedPackages.isEmpty(),
                 incompleteNames(unconfirmedPackages, item -> true,
-                        "package(s) still need Package Lead submission or Delivery Lead review"),
+                        "package(s) still need Package Lead submission or Lead Planner review"),
                 packageRoute(workspace, unconfirmedPackages, "overview"),
                 packageReferences(unconfirmedPackages)));
 
@@ -239,9 +225,9 @@ public class CoordinationReadinessEvaluator {
                 group("DELIVERY_PLAN", "2. Organise the work",
                         checks, "EXTERNAL_ENGAGEMENTS_DEFINED", "SERVICE_COORDINATION_OWNED",
                         "SERVICE_DATES_DEFINED", "COORDINATION_TASKS_OWNED"),
-                group("COMMERCIAL_PLAN", "3. Plan costs and suppliers",
-                        checks, "SERVICE_COSTS_ESTIMATED", "PACKAGE_COST_PLAN_FUNDED",
-                        "SUPPLIER_ARRANGEMENTS_SECURED", "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
+                group("COMMERCIAL_PLAN", "3. Plan costs and funding",
+                        checks, "PACKAGE_COST_PLAN_FUNDED", "SERVICE_COSTS_ESTIMATED",
+                        "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
                 group("PLAN_ASSURANCE", "4. Resolve planning risks",
                         checks, "CRITICAL_DECISIONS_RESOLVED", "DEPENDENCIES_FEASIBLE",
                         "NO_BLOCKED_PACKAGES"),
@@ -288,22 +274,6 @@ public class CoordinationReadinessEvaluator {
         return strategy != DeliveryStrategy.EXTERNAL
                 && strategy != DeliveryStrategy.HYBRID
                 || !item.serviceEngagements().isEmpty();
-    }
-
-    /** An award is executable only when its approved commitment was recorded atomically. */
-    private boolean hasSecuredSupplier(
-            ServiceEngagement service,
-            CoordinationCommercialQueryService.Workspace workspace) {
-        boolean awarded = switch (service.getLifecycleStatus()) {
-            case AWARDED, CONTRACTED, IN_DELIVERY, DELIVERED, ACCEPTED, CLOSED -> true;
-            default -> false;
-        };
-        if (!awarded) return false;
-        return workspace.ledgerEntries().stream()
-                .anyMatch(entry -> service.getId().equals(entry.getServiceEngagementId())
-                        && entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT
-                        && (entry.getStatus() == CommercialLedgerStatus.APPROVED
-                            || entry.getStatus() == CommercialLedgerStatus.POSTED));
     }
 
     /** Requires allocations only when Eventorch controls the cash budget. */

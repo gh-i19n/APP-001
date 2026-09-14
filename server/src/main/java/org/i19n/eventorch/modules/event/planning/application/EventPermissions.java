@@ -131,10 +131,10 @@ public class EventPermissions {
             case DELIVERY_LEAD -> switch (action) {
                 case VIEW_EVENT, COMMENT, POST_TO_FEED,
                      MANAGE_DEPENDENCIES, MANAGE_RISKS,
-                     MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY,
-                     CONFIRM_PACKAGE_PLAN -> true;
+                     MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY -> true;
                 case EDIT_CONCEPT, MANAGE_TEAM, GOVERN_COORDINATION,
                      MANAGE_ASSIGNED_PACKAGE, SUBMIT_PACKAGE_FOR_REVIEW,
+                     CONFIRM_PACKAGE_PLAN,
                      ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
                      MANAGE_LIFECYCLE, APPROVE_PLAN -> false;
             };
@@ -204,7 +204,8 @@ public class EventPermissions {
             && grantsEventAction(eventRole, requested)) {
             return true;
         }
-        if (hasPortfolioAuthority(eventId, requested)) return true;
+        if (requested != EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW
+            && hasPortfolioAuthority(eventId, requested)) return true;
 
         var deliveryPackage = coordinationCommercialPort
             .findPackageByIdAndEventId(packageId, eventId)

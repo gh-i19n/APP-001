@@ -96,7 +96,10 @@ public final class CoordinationCommercialRequests {
     ) {}
 
     /** Advances a package's business lifecycle. */
-    public record TransitionPackage(@NotNull DeliveryPackageStatus status) {}
+    public record TransitionPackage(
+        @NotNull DeliveryPackageStatus status,
+        String note
+    ) {}
 
     /** Changes risk/blocked health independently from lifecycle. */
     public record SetPackageHealth(@NotNull PackageHealth health) {}

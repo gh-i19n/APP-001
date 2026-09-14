@@ -16,6 +16,7 @@ import {
 } from "../../hooks/use-collaboration";
 import { useUserNotificationStream } from "../../hooks/use-user-notification-stream";
 import type { UserNotificationDto } from "../../types/collaboration";
+import { useRouter } from "next/navigation";
 
 function relativeTime(iso: string): string {
   const elapsedMs = Date.now() - new Date(iso).getTime();
@@ -36,6 +37,7 @@ export function NotificationBell({
 }: {
   readonly eventId: string | undefined;
 }) {
+  const router = useRouter();
   useUserNotificationStream(eventId === undefined);
   const notificationsQuery = useEventNotifications(eventId);
   const markRead = useMarkNotificationRead(eventId);
@@ -100,6 +102,11 @@ export function NotificationBell({
                     onClick={() => {
                       if (notification.readAt === null) {
                         markRead.mutate(notification.id);
+                      }
+                      if (notification.entityType === "DELIVERY_PACKAGE") {
+                        router.push(
+                          `/events/${eventId ?? notification.eventId}/coordination/packages/${notification.entityId}`,
+                        );
                       }
                     }}
                     type="button"

@@ -12,6 +12,7 @@ import { cn } from '../../utils';
 import type { AnyIconName } from '../../icons/types';
 
 export interface DatePickerProps {
+  id?: string;
   value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -37,10 +38,12 @@ function toString(date: Date | undefined): string {
 
 /** Renders a token-backed date field with the same surface states as other inputs. */
 export function DatePicker({
+  id,
   value,
   onChange,
   placeholder = 'Pick a date',
   disabled = false,
+  required = false,
   className,
 }: DatePickerProps) {
   const selected = toDate(value);
@@ -49,6 +52,8 @@ export function DatePicker({
     <Popover>
       <PopoverTrigger asChild>
         <button
+          id={id}
+          aria-required={required}
           data-empty={!selected ? 'true' : 'false'}
           disabled={disabled}
           type="button"
