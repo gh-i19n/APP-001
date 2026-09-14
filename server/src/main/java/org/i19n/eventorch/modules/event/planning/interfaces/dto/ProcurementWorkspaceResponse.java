@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.planning.application.ProcurementService;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ProcurementRfp;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpCandidate;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,6 +33,7 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
         String scope,
         String evaluationCriteria,
         LocalDate responseDeadline,
+        boolean responseDeadlineMissed,
         String status,
         Instant issuedAt,
         Instant awardedAt,
@@ -49,6 +51,10 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
                 item.getScope(),
                 item.getEvaluationCriteria(),
                 item.getResponseDeadline(),
+                item.getStatus() == ProcurementRfpStatus.ISSUED
+                    && item.getResponseDeadline() != null
+                    && item.getResponseDeadline().isBefore(LocalDate.now())
+                    && view.proposals().isEmpty(),
                 item.getStatus().name(),
                 item.getIssuedAt(),
                 item.getAwardedAt(),

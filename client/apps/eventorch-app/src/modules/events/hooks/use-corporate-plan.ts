@@ -88,6 +88,22 @@ export function useShortlistRfpVendorMutation(eventId?: string) {
   );
 }
 
+/** Extends the response window for an RFP that has not received a proposal. */
+export function useExtendProcurementRfpDeadlineMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly rfpId: string; readonly responseDeadline: string }) =>
+      service.extendProcurementRfpDeadline(
+        eventId!,
+        input.rfpId,
+        input.responseDeadline,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
 /** Issues a prepared RFP to every shortlisted vendor. */
 export function useIssueProcurementRfpMutation(eventId?: string) {
   return useServiceMutation(
@@ -382,9 +398,18 @@ export function useSetDeliveryPackageHealthMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
-      input: { readonly packageId: string; readonly health: PackageHealth },
+      input: {
+        readonly packageId: string;
+        readonly health: PackageHealth;
+        readonly reason: string | null;
+      },
     ) =>
-      service.setDeliveryPackageHealth(eventId!, input.packageId, input.health),
+      service.setDeliveryPackageHealth(
+        eventId!,
+        input.packageId,
+        input.health,
+        input.reason,
+      ),
     {
       invalidateQueries: () =>
         eventId

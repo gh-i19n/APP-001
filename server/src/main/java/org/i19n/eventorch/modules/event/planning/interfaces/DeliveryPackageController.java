@@ -141,7 +141,7 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
-                commandService.setHealth(eventId, packageId, request.health()))));
+                commandService.setHealth(eventId, packageId, request.health(), request.reason()))));
     }
 
     /** Updates the package's delivery approach and funding treatment. */

@@ -96,8 +96,10 @@ public class ProcurementService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
-        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT) {
-            throw new IllegalStateException("Add vendors while the RFP is still being prepared.");
+        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT
+            && rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
+            throw new IllegalStateException(
+                "Vendors can be added while the RFP is being prepared or awaiting responses.");
         }
         Provider provider = providerCatalogPort
             .findProviderByIdAndOrganizationId(providerId, tenantContext.getOrganizationId())
@@ -113,7 +115,33 @@ public class ProcurementService {
         candidate.setProviderName(provider.getName());
         candidate.setContactEmail(provider.getContactEmail());
         candidate.setContactPhone(provider.getContactPhone());
+        if (rfp.getStatus() == ProcurementRfpStatus.ISSUED) {
+            candidate.setStatus(RfpCandidateStatus.INVITED);
+            candidate.setInvitedAt(Instant.now());
+        }
         return procurementPort.saveCandidate(candidate);
+    }
+
+    /** Extends an issued RFP only when vendors have not yet responded. */
+    @Transactional
+    public ProcurementRfp extendResponseDeadline(
+        String eventIdOrSlug,
+        UUID rfpId,
+        LocalDate responseDeadline
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
+            throw new IllegalStateException("Only an RFP awaiting responses can have its deadline extended.");
+        }
+        if (responseDeadline == null || !responseDeadline.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Choose a new response deadline after today.");
+        }
+        if (!procurementPort.findProposalsByRfpId(rfpId).isEmpty()) {
+            throw new IllegalStateException("Responses have been received. Review them instead of extending the deadline.");
+        }
+        rfp.setResponseDeadline(responseDeadline);
+        return procurementPort.saveRfp(rfp);
     }
 
     /** Issues the RFP to every shortlisted vendor in one deliberate action. */

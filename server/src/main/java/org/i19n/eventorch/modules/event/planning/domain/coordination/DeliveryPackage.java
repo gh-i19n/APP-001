@@ -65,6 +65,18 @@ public class DeliveryPackage extends BaseEntity {
     @Column(nullable = false, length = 20)
     private PackageHealth health = PackageHealth.ON_TRACK;
 
+    /** Explains an at-risk or blocked delivery state to the accountable team. */
+    @Column(name = "health_reason", columnDefinition = "TEXT")
+    private String healthReason;
+
+    /**
+     * The outstanding review instructions from the Lead Planner. Kept on the
+     * package so the Package Lead can recover the work even after dismissing
+     * the notification that first delivered it.
+     */
+    @Column(name = "review_feedback", columnDefinition = "TEXT")
+    private String reviewFeedback;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "budget_treatment", nullable = false, length = 30)
     private PackageBudgetTreatment budgetTreatment = PackageBudgetTreatment.TO_BE_ESTIMATED;

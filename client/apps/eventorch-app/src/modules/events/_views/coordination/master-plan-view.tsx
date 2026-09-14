@@ -143,8 +143,6 @@ export function MasterPlanView() {
     null,
   )
   const workspace = workspaceQuery.data
-  const canCreatePackage =
-    canGovernCoordination && Boolean(workspace?.guardrail?.confirmedAt)
   const activePackages =
     workspace?.packages.filter(
       (item) => item.lifecycleStatus !== 'CANCELLED',
@@ -156,6 +154,10 @@ export function MasterPlanView() {
   const readinessChecks =
     readiness.data?.groups.flatMap((group) => group.checks) ?? []
   const coordinationComplete = readiness.data?.status === 'COMPLETE'
+  const canCreatePackage =
+    !coordinationComplete &&
+    canGovernCoordination &&
+    Boolean(workspace?.guardrail?.confirmedAt)
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
@@ -192,8 +194,16 @@ export function MasterPlanView() {
                 ) : null}
               </>
             }
-            description='Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence.'
-            title='Turn the approved Concept into owned delivery'
+            description={
+              coordinationComplete
+                ? 'This approved package plan is the baseline for Control. Review changes, delivery risks, and supplier progress there.'
+                : 'Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence.'
+            }
+            title={
+              coordinationComplete
+                ? 'Approved delivery plan'
+                : 'Turn the approved Concept into owned delivery'
+            }
           />
 
           {workspaceQuery.isError ? (
@@ -322,7 +332,7 @@ export function MasterPlanView() {
                     'm-0 text-xl font-semibold tracking-tight text-foreground',
                   )}
                 >
-                  Delivery plan
+                  {coordinationComplete ? 'Approved package plan' : 'Delivery plan'}
                 </h2>
                 {/* The package count is data, so NumericText sets its digits in
                     tabular mono; the fallback copy has no numerals and passes

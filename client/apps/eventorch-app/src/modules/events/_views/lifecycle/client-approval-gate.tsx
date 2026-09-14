@@ -335,7 +335,7 @@ export function ClientApprovalGate({
                   View approved package
                 </MainButton>
                 <MainButton
-                  href={`/events/${eventId}/coordination`}
+                  href={`/events/${eventId}/coordination/master-plan`}
                   size='sm'
                   type='button'
                 >

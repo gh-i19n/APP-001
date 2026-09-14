@@ -240,7 +240,7 @@ export function CreateDeliveryPackageDialog({
             {createPackage.isPending
               ? "Creating…"
               : initialDraft
-                ? "Accept blueprint"
+                ? "Create package"
                 : "Create package workspace"}
           </MainButton>
         </div>
@@ -248,10 +248,10 @@ export function CreateDeliveryPackageDialog({
       open={open}
       description={
         initialDraft
-          ? "Check the proposed scope, people, costs and work before adding it to the plan."
+          ? "Review the proposed scope, ownership, funding, supplier needs, and work before creating this package."
           : "Define the outcome and appoint the Package Lead who will prepare it for review."
       }
-      title={initialDraft ? "Review package blueprint" : "Create planning package"}
+      title={initialDraft ? "Review package draft" : "Create planning package"}
       onOpenChange={onOpenChange}
     >
       <Tabs className="w-full" defaultValue="overview">
@@ -296,7 +296,7 @@ export function CreateDeliveryPackageDialog({
               />
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-5">
-              <Label htmlFor="package-delivery-strategy">Who will deliver this?</Label>
+              <Label htmlFor="package-delivery-strategy">Delivery approach</Label>
               <Select
                 value={strategy}
                 onValueChange={(value) =>
@@ -318,7 +318,7 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-4">
-              <Label htmlFor="package-budget-treatment">How will this be paid for?</Label>
+              <Label htmlFor="package-budget-treatment">Funding source</Label>
               <Select
                 value={budgetTreatment}
                 onValueChange={(value) =>

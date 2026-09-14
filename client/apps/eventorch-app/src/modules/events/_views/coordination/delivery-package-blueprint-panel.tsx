@@ -310,7 +310,7 @@ export function DeliveryPackageBlueprintPanel({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <p className="max-w-xl text-sm leading-relaxed">
             Each starting point prefills the outcome, scope, provider needs,
-            tasks, outputs, delivery approach, and budget treatment. Nothing is
+            tasks, outputs, delivery approach, and funding source. Nothing is
             added until you review it.
           </p>
           <MainButton

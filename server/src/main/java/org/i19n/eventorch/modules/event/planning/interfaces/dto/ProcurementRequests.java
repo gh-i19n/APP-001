@@ -25,6 +25,9 @@ public final class ProcurementRequests {
     /** Adds a provider-directory vendor to the RFP shortlist. */
     public record ShortlistVendor(@NotNull UUID providerId) {}
 
+    /** Sets a new deadline after an issued RFP has received no responses. */
+    public record ExtendResponseDeadline(@NotNull LocalDate responseDeadline) {}
+
     /** Records a proposal received from an invited vendor. */
     public record RecordProposal(
         @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal amount,

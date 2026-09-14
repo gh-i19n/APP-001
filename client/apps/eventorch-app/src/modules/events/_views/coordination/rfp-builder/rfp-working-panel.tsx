@@ -1,6 +1,11 @@
 "use client";
 
 import { NumericText } from "@eventorch/ui/components/numeric-text";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -55,6 +60,8 @@ export interface RfpWorkingPanelProps {
   readonly onPrepareRfp: () => void;
   /** Open the "shortlist vendors" dialog (owned by the caller). */
   readonly onShortlist: () => void;
+  /** Open the recovery dialog for an RFP whose response deadline has passed. */
+  readonly onExtendDeadline: () => void;
   /** Open the "record proposal" dialog for a shortlisted candidate. */
   readonly onRecordProposal: (candidate: RfpCandidate) => void;
   /** Issue the drafted RFP to its shortlist. */
@@ -94,6 +101,7 @@ export function RfpWorkingPanel({
   showScope = true,
   onPrepareRfp,
   onShortlist,
+  onExtendDeadline,
   onRecordProposal,
   onIssueRfp,
   onRecommend,
@@ -169,6 +177,37 @@ export function RfpWorkingPanel({
                 <p className={cn("m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
                   {rfp.scope}
                 </p>
+              ) : null}
+              {rfp.responseDeadlineMissed ? (
+                <Alert className={cn("border-danger/30 bg-danger-subtle")}>
+                  <Icon name="Warning2" size={16} />
+                  <AlertTitle>No supplier responses</AlertTitle>
+                  <AlertDescription>
+                    <span className={cn("block")}>
+                      The response deadline passed without a proposal. Add more
+                      vendors or extend the response window before escalating
+                      the sourcing risk.
+                    </span>
+                    {canManage ? (
+                      <div className={cn("mt-3 flex flex-wrap gap-2")}>
+                        <MainButton
+                          onClick={onShortlist}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Add vendors
+                        </MainButton>
+                        <MainButton
+                          onClick={onExtendDeadline}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Extend deadline
+                        </MainButton>
+                      </div>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
               ) : null}
               {canManage && rfp.status === "DRAFT" ? (
                 <div className={cn("flex flex-wrap gap-2")}>

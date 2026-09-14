@@ -35,6 +35,8 @@ export interface ProcurementRfp {
   readonly scope: string;
   readonly evaluationCriteria: string;
   readonly responseDeadline: string | null;
+  /** Server-calculated: the RFP deadline passed without any proposal. */
+  readonly responseDeadlineMissed: boolean;
   readonly status:
     | "DRAFT"
     | "ISSUED"

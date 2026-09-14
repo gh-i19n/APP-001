@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
@@ -102,7 +103,10 @@ public final class CoordinationCommercialRequests {
     ) {}
 
     /** Changes risk/blocked health independently from lifecycle. */
-    public record SetPackageHealth(@NotNull PackageHealth health) {}
+    public record SetPackageHealth(
+        @NotNull PackageHealth health,
+        @Size(max = 1000) String reason
+    ) {}
 
     /** Updates the package's delivery and funding setup decisions. */
     public record UpdatePackageSetup(

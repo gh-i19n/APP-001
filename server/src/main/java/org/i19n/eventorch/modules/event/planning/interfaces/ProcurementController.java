@@ -82,6 +82,20 @@ public class ProcurementController {
                 procurementService.issue(eventId, rfpId).getId())));
     }
 
+    /** Extends an unanswered RFP deadline without restarting the sourcing record. */
+    @PatchMapping("/rfps/{rfpId}/response-deadline")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> extendResponseDeadline(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @Valid @RequestBody ProcurementRequests.ExtendResponseDeadline request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.extendResponseDeadline(
+                    eventId, rfpId, request.responseDeadline()).getId())));
+    }
+
     /** Records a proposal received from one invited vendor. */
     @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/proposal")
     @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId, 'MANAGE_ASSIGNED_DELIVERY')")

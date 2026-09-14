@@ -12,7 +12,8 @@ export type ControlExceptionType =
   | "SCOPE_CHANGE"
   | "SCHEDULE_CHANGE"
   | "COST_CHANGE"
-  | "OWNERSHIP_CHANGE";
+  | "OWNERSHIP_CHANGE"
+  | "SUPPLIER_RFP_OVERDUE";
 
 export interface ControlExceptionDto {
   readonly type: ControlExceptionType;
@@ -46,4 +47,17 @@ export interface ControlCentreDto {
     readonly approvedAt: string;
     readonly acceptedExceptionCount: number;
   } | null;
+  readonly supplierServices: readonly {
+    readonly serviceEngagementId: string;
+    readonly deliveryPackageId: string;
+    readonly packageName: string;
+    readonly serviceName: string;
+    readonly targetDeliveryDate: string | null;
+    readonly responseDeadline: string | null;
+    readonly rfpId: string | null;
+    readonly rfpStatus: string | null;
+    readonly statusLabel: string;
+    readonly complete: boolean;
+    readonly route: string;
+  }[];
 }

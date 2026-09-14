@@ -318,6 +318,14 @@ public class DeliveryPackageCommandService {
             || target == DeliveryPackageStatus.ACTIVE) {
             validateReady(deliveryPackage);
         }
+        if (previous == DeliveryPackageStatus.PLANNED
+            && target == DeliveryPackageStatus.DRAFT) {
+            deliveryPackage.setReviewFeedback(command.note().trim());
+        } else if (target == DeliveryPackageStatus.PLANNED) {
+            // A fresh submission acknowledges that the Package Lead has
+            // addressed the last review request. The activity trail retains it.
+            deliveryPackage.setReviewFeedback(null);
+        }
         deliveryPackage.setLifecycleStatus(target);
         if (previous == DeliveryPackageStatus.ACCEPTED
             && target == DeliveryPackageStatus.DELIVERED) {
@@ -490,7 +498,8 @@ public class DeliveryPackageCommandService {
     public DeliveryPackage setHealth(
         String eventIdOrSlug,
         UUID packageId,
-        PackageHealth health
+        PackageHealth health,
+        String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
         // An archived package's delivery confidence is frozen history — refuse
@@ -499,7 +508,13 @@ public class DeliveryPackageCommandService {
         if (health == null) {
             throw new IllegalArgumentException("Package health is required.");
         }
+        if (health != PackageHealth.ON_TRACK && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException(
+                "Explain why this package needs attention or is blocked.");
+        }
         deliveryPackage.setHealth(health);
+        deliveryPackage.setHealthReason(
+            health == PackageHealth.ON_TRACK ? null : reason.trim());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -509,7 +524,8 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " is " + saved.getHealth(),
+            saved.getName() + " is " + saved.getHealth()
+                + (saved.getHealthReason() == null ? "" : ": " + saved.getHealthReason()),
             null
         );
         return saved;

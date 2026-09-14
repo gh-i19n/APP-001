@@ -235,6 +235,9 @@ export interface DeliveryPackage {
   readonly deliveryStrategy: DeliveryStrategy;
   readonly lifecycleStatus: DeliveryPackageStatus;
   readonly health: PackageHealth;
+  readonly healthReason: string | null;
+  /** Outstanding instructions from the Lead Planner after a review return. */
+  readonly reviewFeedback: string | null;
   readonly budgetTreatment: PackageBudgetTreatment;
   readonly reportingCategory: string | null;
   readonly sourceType: string;

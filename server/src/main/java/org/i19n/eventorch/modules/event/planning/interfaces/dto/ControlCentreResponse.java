@@ -14,7 +14,8 @@ public record ControlCentreResponse(
     int criticalCount,
     int warningCount,
     FinancialSummary financials,
-    BaselineSummary baseline
+    BaselineSummary baseline,
+    List<SupplierAssuranceItem> supplierServices
 ) {
     public record ControlExceptionItem(
         String type,
@@ -42,6 +43,20 @@ public record ControlCentreResponse(
         BigDecimal committedTotal,
         BigDecimal variance,
         String currency
+    ) {}
+
+    public record SupplierAssuranceItem(
+        UUID serviceEngagementId,
+        UUID deliveryPackageId,
+        String packageName,
+        String serviceName,
+        LocalDate targetDeliveryDate,
+        LocalDate responseDeadline,
+        UUID rfpId,
+        String rfpStatus,
+        String statusLabel,
+        boolean complete,
+        String route
     ) {}
 
     public static ControlCentreResponse from(ControlCentreService.ControlCentreData data) {
@@ -76,7 +91,23 @@ public record ControlCentreResponse(
                 data.baseline().approverName(),
                 data.baseline().approvedAt(),
                 data.baseline().acceptedExceptionCount()
-            )
+            ),
+            data.supplierServices().stream()
+                .map(item -> new SupplierAssuranceItem(
+                    item.serviceEngagementId(),
+                    item.deliveryPackageId(),
+                    item.packageName(),
+                    item.serviceName(),
+                    item.targetDeliveryDate(),
+                    item.responseDeadline(),
+                    item.rfpId(),
+                    item.rfpStatus(),
+                    item.statusLabel(),
+                    item.complete(),
+                    "/events/" + data.eventSlug() + "/coordination/packages/"
+                        + item.deliveryPackageId() + "?tab=delivery"
+                ))
+                .toList()
         );
     }
 
@@ -93,6 +124,10 @@ public record ControlCentreResponse(
             return root + "/coordination/packages/" + exception.entityId();
         }
         if ("SERVICE_ENGAGEMENT".equals(exception.entityType())) {
+            if (exception.type().startsWith("SUPPLIER_")) {
+                return root + "/coordination/packages/" + exception.serviceId()
+                    + "?tab=delivery";
+            }
             return root + "/coordination/services/" + exception.serviceId();
         }
         if ("TASK".equals(exception.entityType())) {

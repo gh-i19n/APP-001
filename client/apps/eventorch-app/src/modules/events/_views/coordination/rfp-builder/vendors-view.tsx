@@ -18,6 +18,7 @@ import {
   useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
+  useExtendProcurementRfpDeadlineMutation,
   useIssueProcurementRfpMutation,
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
@@ -40,6 +41,7 @@ import {
   procurementStage,
 } from "../planner-language";
 import { CreateRfpDialog } from "./create-rfp-dialog";
+import { ExtendRfpDeadlineDialog } from "./extend-rfp-deadline-dialog";
 import { RecordRfpProposalDialog } from "./record-rfp-proposal-dialog";
 import { RfpWorkingPanel } from "./rfp-working-panel";
 import { ShortlistRfpVendorDialog } from "./shortlist-rfp-vendor-dialog";
@@ -184,6 +186,7 @@ export function VendorsView() {
   const canManage = canEventAction(actor, "MANAGE_ASSIGNED_DELIVERY");
 
   const createRfp = useCreateProcurementRfpMutation(eventId);
+  const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId);
   const shortlistVendor = useShortlistRfpVendorMutation(eventId);
   const issueRfp = useIssueProcurementRfpMutation(eventId);
   const recordProposal = useRecordRfpProposalMutation(eventId);
@@ -220,6 +223,7 @@ export function VendorsView() {
   );
   const [selectedNeedId, setSelectedNeedId] = useState<string | null>(null);
   const [createRfpOpen, setCreateRfpOpen] = useState(false);
+  const [extendDeadlineOpen, setExtendDeadlineOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
   const [proposalCandidate, setProposalCandidate] =
     useState<RfpCandidate | null>(null);
@@ -486,6 +490,7 @@ export function VendorsView() {
                           })
                         }
                         onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
+                        onExtendDeadline={() => setExtendDeadlineOpen(true)}
                         onPrepareRfp={() => setCreateRfpOpen(true)}
                         onRecommend={(rfpId, proposalId) =>
                           recommendProposal.mutate({ rfpId, proposalId })
@@ -536,6 +541,21 @@ export function VendorsView() {
                   rfpId: selectedRfp.id,
                   providerId,
                 })
+              }
+            />
+          ) : null}
+
+          {selectedRfp ? (
+            <ExtendRfpDeadlineDialog
+              open={extendDeadlineOpen}
+              pending={extendDeadline.isPending}
+              rfp={selectedRfp}
+              onOpenChange={setExtendDeadlineOpen}
+              onSubmit={(responseDeadline) =>
+                extendDeadline.mutate(
+                  { rfpId: selectedRfp.id, responseDeadline },
+                  { onSuccess: () => setExtendDeadlineOpen(false) },
+                )
               }
             />
           ) : null}

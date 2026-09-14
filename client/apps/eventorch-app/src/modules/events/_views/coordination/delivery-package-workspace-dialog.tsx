@@ -76,7 +76,6 @@ import {
 import type { EventTeamMemberResponse } from '../../types/corporate-planning'
 import type {
   DeliveryPackage,
-  DeliveryPackageStatus,
   DeliveryStrategy,
   PackageBudgetTreatment,
   PackageDeliverable,
@@ -179,6 +178,7 @@ type PackageWorkspaceTab =
 interface PackageReadinessCheck {
   readonly code: PackageReadinessCode
   readonly label: string
+  readonly actionLabel?: string
   readonly complete: boolean
   readonly detail: string
 }
@@ -227,6 +227,16 @@ function packageReadinessChecks(
   const requiresService =
     deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
     deliveryPackage.deliveryStrategy === 'HYBRID'
+  const controlledAllocation = deliveryPackage.allocations
+    .filter((item) => item.fundingTreatment === 'CONTROLLED_BUDGET')
+    .reduce((total, item) => total + item.amount, 0)
+  const supplierEstimates = deliveryPackage.serviceEngagements.reduce(
+    (total, item) => total + (item.estimatedAmount ?? 0),
+    0,
+  )
+  const budgetShortfall =
+    deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
+    controlledAllocation < supplierEstimates
   return [
     {
       code: 'OWNER',
@@ -296,13 +306,20 @@ function packageReadinessChecks(
     },
     {
       code: 'ALLOCATION',
-      label: 'Agree the package budget',
+      label: budgetShortfall
+        ? 'Package budget covers estimated services'
+        : 'Agree the package budget',
+      actionLabel: budgetShortfall
+        ? 'Review package budget'
+        : 'Agree the package budget',
       complete: deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED' &&
         (deliveryPackage.budgetTreatment !== 'CONTROLLED_BUDGET' ||
           (deliveryPackage.allocations.some(item => item.fundingTreatment === 'CONTROLLED_BUDGET' && item.amount > 0) &&
             deliveryPackage.allocations.filter(item => item.fundingTreatment === 'CONTROLLED_BUDGET').reduce((sum, item) => sum + item.amount, 0) >=
             deliveryPackage.serviceEngagements.reduce((sum, item) => sum + (item.estimatedAmount ?? 0), 0))),
-      detail: 'Set the package spending limit before estimating supplier requirements. If later estimates exceed it, revise the budget.',
+      detail: budgetShortfall
+        ? 'The package allocation is lower than the known supplier estimates. Increase the allocation or revise the planned requirements.'
+        : 'Set the package spending limit before estimating supplier requirements. If later estimates exceed it, revise the budget.',
     },
     {
       code: 'COST_ESTIMATES',
@@ -332,11 +349,13 @@ function packageReadinessChecks(
     },
     {
       code: 'BLOCKERS',
-      label: 'No critical work is blocked',
+      label: 'Critical work status',
+      actionLabel: 'Review blocked work',
       complete:
         deliveryPackage.health !== 'BLOCKED' &&
         deliveryPackage.tasks.every((task) => task.status !== 'BLOCKED'),
-      detail: 'Resolve blocked work before approving the Coordination baseline.',
+      detail:
+        'One or more critical tasks are blocked. Review the tasks and resolve or escalate the issue before approval.',
     },
   ]
 }
@@ -396,6 +415,12 @@ export function DeliveryPackageWorkspaceDialog({
   const [targetDatesOpen, setTargetDatesOpen] = useState(false)
   const [reviewChangesOpen, setReviewChangesOpen] = useState(false)
   const [reviewNote, setReviewNote] = useState('')
+  const [riskDraft, setRiskDraft] = useState<PackageHealth>(
+    deliveryPackage.health,
+  )
+  const [riskReason, setRiskReason] = useState(
+    deliveryPackage.healthReason ?? '',
+  )
   const [readinessAction, setReadinessAction] =
     useState<PackageReadinessCode | null>(null)
   const [readinessOwnerId, setReadinessOwnerId] = useState('')
@@ -563,6 +588,7 @@ export function DeliveryPackageWorkspaceDialog({
     readyForDelivery &&
     authorizationSnapshot?.role === 'LEAD_PLANNER' &&
     !isCurrentPackageLead
+  const hasReviewFeedback = Boolean(deliveryPackage.reviewFeedback?.trim())
   const planningSteps: { title: string; codes: PackageReadinessCode[] }[] = [
     { title: 'Define requirements & dates', codes: ['DELIVERY_APPROACH', 'TARGET_DATE', 'OUTPUT', 'PROVIDER'] },
     { title: 'Assign people & organise work', codes: ['OWNER', 'TASK_PLAN'] },
@@ -578,6 +604,14 @@ export function DeliveryPackageWorkspaceDialog({
   )
   const missingEstimateCount = deliveryPackage.serviceEngagements.filter(item => (item.estimatedAmount === null || (item.estimatedAmount === 0 && !['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(deliveryPackage.budgetTreatment)))).length
   const supplierEstimateActionLabel = `Estimate supplier requirement${missingEstimateCount === 1 ? '' : 's'} · ${missingEstimateCount} remaining`
+  const hasBudgetShortfall =
+    deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
+    missingEstimateCount === 0 &&
+    packageBudgetHeadroom < 0
+  const budgetShortfallAmount = Math.abs(packageBudgetHeadroom)
+  const hasBlockedTask = deliveryPackage.tasks.some(
+    (task) => task.status === 'BLOCKED',
+  )
 
 
   /** Fires the open reason-decision (request changes / waive) with its reason. */
@@ -639,7 +673,9 @@ export function DeliveryPackageWorkspaceDialog({
     if (code === 'ALLOCATION') {
       setActiveTab('budget')
       if (canManageCommercials) {
-        const existingAllocation = deliveryPackage.allocations[0]
+        const existingAllocation = deliveryPackage.allocations.find(
+          (item) => item.fundingTreatment === 'CONTROLLED_BUDGET',
+        )
         if (existingAllocation) setBudgetToEdit(existingAllocation.id)
         else setRecordKind('allocation')
       }
@@ -723,47 +759,14 @@ export function DeliveryPackageWorkspaceDialog({
     canGovernPackageLifecycle &&
     deliveryPackage.lifecycleStatus !== 'CANCELLED' &&
     deliveryPackage.lifecycleStatus !== 'CLOSED'
-  const nextStatuses: readonly DeliveryPackageStatus[] =
-    deliveryPackage.lifecycleStatus === 'DRAFT'
-      ? ['PLANNED']
-      : deliveryPackage.lifecycleStatus === 'PLANNED'
-        ? ['READY']
-        : deliveryPackage.lifecycleStatus === 'READY'
-          ? ['ACTIVE']
-          : deliveryPackage.lifecycleStatus === 'ACTIVE'
-            ? ['DELIVERED']
-            : deliveryPackage.lifecycleStatus === 'DELIVERED'
-              ? ['ACCEPTED']
-              : deliveryPackage.lifecycleStatus === 'ACCEPTED'
-                ? ['CLOSED']
-                : []
-  const previousStatus: DeliveryPackageStatus | null =
-    deliveryPackage.lifecycleStatus === 'PLANNED'
-      ? 'DRAFT'
-      : deliveryPackage.lifecycleStatus === 'READY'
-        ? 'PLANNED'
-        : deliveryPackage.lifecycleStatus === 'ACTIVE'
-          ? 'READY'
-          : deliveryPackage.lifecycleStatus === 'DELIVERED'
-            ? 'ACTIVE'
-            : deliveryPackage.lifecycleStatus === 'ACCEPTED'
-              ? 'DELIVERED'
-              : deliveryPackage.lifecycleStatus === 'CANCELLED'
-                ? 'PLANNED'
-                : null
   useEffect(() => {
     setTargetStartDate(deliveryPackage.targetStartDate ?? '')
     setTargetEndDate(deliveryPackage.targetEndDate ?? '')
   }, [deliveryPackage.targetEndDate, deliveryPackage.targetStartDate])
-  const stageOptions = [
-    deliveryPackage.lifecycleStatus,
-    previousStatus,
-    ...nextStatuses,
-  ].filter(
-    (status, index, statuses): status is DeliveryPackageStatus =>
-      Boolean(status) && statuses.indexOf(status) === index,
-  )
-
+  useEffect(() => {
+    setRiskDraft(deliveryPackage.health)
+    setRiskReason(deliveryPackage.healthReason ?? '')
+  }, [deliveryPackage.health, deliveryPackage.healthReason])
   return (
     <>
       <AppDialog
@@ -796,7 +799,7 @@ export function DeliveryPackageWorkspaceDialog({
                   {!readyForDelivery && deliveryPackage.health === 'ON_TRACK' ? 'Planning incomplete' : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
                 {canManagePackage ||
-                canGovernPackageLifecycle ||
+                canManageCommercials ||
                 canRemovePackage ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -810,10 +813,10 @@ export function DeliveryPackageWorkspaceDialog({
                       />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align='end'>
-                      {canManagePackage || canGovernPackageLifecycle ? (
+                      {canManagePackage || canManageCommercials ? (
                         <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
                           <Icon name='Edit' size={14} />
-                          Edit package details
+                          Package settings
                         </DropdownMenuItem>
                       ) : null}
                       {canRemovePackage ? (
@@ -884,7 +887,7 @@ export function DeliveryPackageWorkspaceDialog({
                   <dt className={cn('text-xs text-foreground-muted')}>Plan</dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
                     {coordinationComplete
-                      ? PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]
+                      ? 'In Control'
                       : awaitingPackageLeadSubmission
                         ? 'Awaiting Package Lead submission'
                       : deliveryPackage.lifecycleStatus === 'READY'
@@ -911,7 +914,9 @@ export function DeliveryPackageWorkspaceDialog({
                   </dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
                     <NumericText>
-                      {awaitingPackageLeadSubmission
+                      {coordinationComplete
+                        ? 'Baseline captured'
+                        : awaitingPackageLeadSubmission
                         ? 'Awaiting submission'
                         : readyForDelivery
                           ? 'Ready for review'
@@ -931,7 +936,9 @@ export function DeliveryPackageWorkspaceDialog({
               className={cn('mb-5 max-w-full overflow-x-auto')}
               variant='pill'
             >
-              <TabsTrigger value='overview'>Planning guide</TabsTrigger>
+              <TabsTrigger value='overview'>
+                {coordinationComplete ? 'Package overview' : 'Planning guide'}
+              </TabsTrigger>
               <TabsTrigger value='budget'>
                 Costs & funding
               </TabsTrigger>
@@ -946,14 +953,57 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsList>
             <TabsContent value='overview'>
               {coordinationComplete ? (
-                <Alert role='status' className='mb-5'>
-                  <Icon name='InfoCircle' size={16} />
-                  <AlertTitle>The event is in Control</AlertTitle>
-                  <AlertDescription>This is the current working package. Use Control to compare changes with the approved baseline; completing this checklist does not approve a change.</AlertDescription>
-                </Alert>
-              ) : null}
-              {!coordinationComplete &&
-              deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                <section aria-labelledby='control-package-heading' className='space-y-5'>
+                  <Alert role='status'>
+                    <Icon name='InfoCircle' size={16} />
+                    <AlertTitle>This package is managed in Control</AlertTitle>
+                    <AlertDescription>
+                      The package plan is part of the approved baseline. Use the
+                      package tabs to update live work, then review material
+                      changes and supplier risks in Control.
+                    </AlertDescription>
+                  </Alert>
+                  <Card className='gap-4'>
+                    <CardHeader className='p-0'>
+                      <CardTitle id='control-package-heading'>Current delivery status</CardTitle>
+                      <CardDescription>
+                        {deliveryPackage.health === 'ON_TRACK'
+                          ? 'Delivery is on track against the approved plan.'
+                          : deliveryPackage.health === 'AT_RISK'
+                            ? 'This package needs attention. Review the affected work and supplier records.'
+                            : 'This package is blocked. Review blocked work and record the recovery action.'}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className='space-y-3 p-0'>
+                      {deliveryPackage.healthReason ? (
+                        <p className='m-0 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-sm text-foreground'>
+                          {deliveryPackage.healthReason}
+                        </p>
+                      ) : null}
+                      <div className='flex flex-wrap gap-2'>
+                      <MainButton
+                        href={`/events/${eventId}/control/centre`}
+                        icon={<Icon name='ArrowRight2' size={14} />}
+                        isRightIconVisible
+                        variant='primary'
+                      >
+                        Open Control Centre
+                      </MainButton>
+                      <MainButton onClick={() => setActiveTab('delivery')} variant='outline'>
+                        Review suppliers
+                      </MainButton>
+                      {deliveryPackage.health === 'BLOCKED' ? (
+                        <MainButton onClick={() => setActiveTab('outputs')} variant='outline'>
+                          Review blocked work
+                        </MainButton>
+                      ) : null}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </section>
+              ) : (
+                <>
+              {deliveryPackage.lifecycleStatus === 'DRAFT' &&
               isCurrentPackageLead ? (
                 <Alert className='mb-5'>
                   <Icon name='Briefcase' size={16} />
@@ -964,8 +1014,25 @@ export function DeliveryPackageWorkspaceDialog({
                   </AlertDescription>
                 </Alert>
               ) : null}
-              {!coordinationComplete &&
-              deliveryPackage.lifecycleStatus === 'DRAFT' &&
+              {deliveryPackage.lifecycleStatus === 'DRAFT' && hasReviewFeedback ? (
+                <Alert className='mb-5 border-warning/30 bg-warning/8'>
+                  <Icon name='MessageNotif' size={16} />
+                  <AlertTitle>
+                    {isCurrentPackageLead
+                      ? 'Changes requested by the Lead Planner'
+                      : `Changes requested from ${packageLeadName}`}
+                  </AlertTitle>
+                  <AlertDescription>
+                    <span className='block'>{deliveryPackage.reviewFeedback}</span>
+                    <span className='mt-2 block'>
+                      {isCurrentPackageLead
+                        ? 'Update the package, then submit it for review again.'
+                        : `${packageLeadName} has been asked to update the package and submit it again.`}
+                    </span>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {deliveryPackage.lifecycleStatus === 'DRAFT' &&
               authorizationSnapshot?.role === 'LEAD_PLANNER' &&
               !isCurrentPackageLead ? (
                 <Alert className='mb-5'>
@@ -974,8 +1041,9 @@ export function DeliveryPackageWorkspaceDialog({
                     Waiting for {accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}
                   </AlertTitle>
                   <AlertDescription>
-                    The Package Lead is preparing this package. You will be
-                    notified when it is submitted for review.
+                    {hasReviewFeedback
+                      ? `${packageLeadName} is updating the requested changes. You will be notified when the package is submitted again.`
+                      : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -1034,9 +1102,11 @@ export function DeliveryPackageWorkspaceDialog({
                           : 'Planning requirements complete'}
                     </p>
                     <p className={cn('m-0 mt-1 text-sm font-semibold text-foreground')}>
-                      {nextReadinessCheck?.label ??
+                      {nextReadinessCheck?.actionLabel ?? nextReadinessCheck?.label ??
                         (awaitingPackageLeadSubmission
                           ? 'Package setup is ready to submit'
+                          : hasReviewFeedback
+                            ? 'Address the requested changes'
                           : 'All planning requirements are complete')}
                     </p>
                     <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
@@ -1047,6 +1117,8 @@ export function DeliveryPackageWorkspaceDialog({
                           ? 'The Lead Planner has confirmed this package for the event baseline.'
                           : deliveryPackage.lifecycleStatus === 'PLANNED'
                             ? 'The Package Lead has submitted this plan for Lead Planner review.'
+                            : hasReviewFeedback
+                              ? 'Review the requested changes above, then submit the package again.'
                             : awaitingPackageLeadSubmission
                               ? `${packageLeadName} must submit this package before you can review and confirm it.`
                             : 'Submit the package so the Lead Planner can review it.')}
@@ -1061,7 +1133,7 @@ export function DeliveryPackageWorkspaceDialog({
                     >
                       {nextReadinessCheck.code === 'COST_ESTIMATES'
                         ? supplierEstimateActionLabel
-                        : nextReadinessCheck.label}
+                        : nextReadinessCheck.actionLabel ?? nextReadinessCheck.label}
                     </MainButton>
                   ) : coordinationComplete ? (
                     <MainButton
@@ -1141,7 +1213,7 @@ export function DeliveryPackageWorkspaceDialog({
                             {checks.map(check => (
                               <li key={check.code} className='flex flex-wrap items-center justify-between gap-3 py-4'>
                                 <div className='max-w-xl'><p className='font-medium'>{check.label}</p><p className='mt-1 text-xs text-foreground-muted'>{check.complete ? 'Recorded in this package.' : check.detail}</p></div>
-                                {check.complete ? <span className='flex items-center gap-1 text-xs'><Icon name='TickCircle' size={14} />Complete</span> : <MainButton variant='outline' size='sm' onClick={() => openReadinessCheck(check.code)}>{check.code === 'COST_ESTIMATES' ? supplierEstimateActionLabel : check.label}</MainButton>}
+                                {check.complete ? <span className='flex items-center gap-1 text-xs'><Icon name='TickCircle' size={14} />Complete</span> : <MainButton variant='outline' size='sm' onClick={() => openReadinessCheck(check.code)}>{check.code === 'COST_ESTIMATES' ? supplierEstimateActionLabel : check.actionLabel ?? check.label}</MainButton>}
                               </li>
                             ))}
                           </ul>
@@ -1151,6 +1223,8 @@ export function DeliveryPackageWorkspaceDialog({
                   })}
                 </Accordion>
               </section>
+                </>
+              )}
             </TabsContent>
 
             <TabsContent value='budget'>
@@ -1199,6 +1273,42 @@ export function DeliveryPackageWorkspaceDialog({
                     changes require Lead Planner or organization commercial
                     authority.
                   </p>
+                ) : null}
+                {hasBudgetShortfall ? (
+                  <Alert className='mt-4 border-danger/30 bg-danger-subtle'>
+                    <Icon name='Danger' size={16} />
+                    <AlertTitle>Package budget is short</AlertTitle>
+                    <AlertDescription>
+                      <span className='block'>
+                        Supplier estimates exceed this package’s allocation by{' '}
+                        <NumericText>
+                          {formatCurrency(budgetShortfallAmount, currency)}
+                        </NumericText>
+                        .
+                      </span>
+                      <span className='mt-2 block'>
+                        {canManageCommercials
+                          ? 'Increase the allocation or revise the supplier requirements before continuing procurement.'
+                          : 'Ask the Lead Planner or commercial owner to increase the allocation or revise the supplier requirements.'}
+                      </span>
+                      {canManageCommercials ? (
+                        <MainButton
+                          className='mt-3'
+                          size='sm'
+                          variant='outline'
+                          onClick={() => {
+                            const existingAllocation = deliveryPackage.allocations.find(
+                              (item) => item.fundingTreatment === 'CONTROLLED_BUDGET',
+                            )
+                            if (existingAllocation) setBudgetToEdit(existingAllocation.id)
+                            else setRecordKind('allocation')
+                          }}
+                        >
+                          Increase allocation
+                        </MainButton>
+                      ) : null}
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
                 <div className={cn('mt-3 space-y-2')}>
                   {deliveryPackage.allocations.map((item) => (
@@ -1697,92 +1807,59 @@ export function DeliveryPackageWorkspaceDialog({
       </AppDialog>
 
       <AppDialog
-        description='Update the package lifecycle stage and delivery confidence.'
+        description='Update delivery risk, approach, and funding. Package stage changes only through the review workflow.'
         footer={
-          <div className={cn('flex justify-end')}>
-            <MainButton onClick={() => setDetailsOpen(false)}>Done</MainButton>
-          </div>
-        }
-        open={detailsOpen}
-        title='Edit package details'
-        onOpenChange={setDetailsOpen}
-      >
-        <FieldGroup>
-          {coordinationComplete ? (
-          <Field>
-            <FieldLabel>Current stage</FieldLabel>
-            {canGovernPackageLifecycle ? (
-              <Select
-                value={deliveryPackage.lifecycleStatus}
-                onValueChange={(status) =>
-                  transition.mutate(
+          <div className={cn('flex flex-wrap justify-end gap-2')}>
+            {canManagePackage ? (
+              <MainButton
+                isDisabled={
+                  setHealth.isPending ||
+                  (riskDraft !== 'ON_TRACK' && !riskReason.trim())
+                }
+                isLoading={setHealth.isPending}
+                onClick={() =>
+                  setHealth.mutate(
                     {
                       packageId: deliveryPackage.id,
-                      status: status as DeliveryPackageStatus,
+                      health: riskDraft,
+                      reason:
+                        riskDraft === 'ON_TRACK' ? null : riskReason.trim(),
                     },
                     {
-                      onSuccess: () =>
-                        feedback.success('Package stage updated'),
+                      onSuccess: () => feedback.success('Delivery risk updated'),
                       onError: (error) =>
-                        feedback.error(
-                          error,
-                          'Unable to change the package stage.',
-                        ),
+                        feedback.error(error, 'Unable to update delivery risk.'),
                     },
                   )
                 }
               >
-                <SelectTrigger className={cn('w-full')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {stageOptions.map((status) => (
-                    <SelectItem
-                      disabled={status === deliveryPackage.lifecycleStatus}
-                      key={status}
-                      value={status}
-                    >
-                      {PACKAGE_STATUS_LABELS[status]}
-                      {status === deliveryPackage.lifecycleStatus
-                        ? ' (current)'
-                        : status === previousStatus
-                          ? deliveryPackage.lifecycleStatus === 'CANCELLED'
-                            ? ' (restore)'
-                            : ' (move back)'
-                          : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <p className={cn('text-sm font-medium text-foreground')}>
-                {PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus]}
-              </p>
-            )}
-          </Field>
+                Save delivery risk
+              </MainButton>
+            ) : null}
+            <MainButton onClick={() => setDetailsOpen(false)}>Close</MainButton>
+          </div>
+        }
+        open={detailsOpen}
+        title='Package settings'
+        onOpenChange={setDetailsOpen}
+      >
+        <FieldGroup>
+          {hasBlockedTask ? (
+            <Alert>
+              <Icon name='Warning2' size={16} />
+              <AlertTitle>Blocked work still needs resolution</AlertTitle>
+              <AlertDescription>
+                This package remains blocked while a task is blocked. Update
+                the task status in Work &amp; outputs after the issue is resolved.
+              </AlertDescription>
+            </Alert>
           ) : null}
           <Field>
-            <FieldLabel>Delivery confidence</FieldLabel>
+            <FieldLabel>Delivery risk</FieldLabel>
             <Select
               disabled={!canManagePackage}
-              value={deliveryPackage.health}
-              onValueChange={(health) =>
-                setHealth.mutate(
-                  {
-                    packageId: deliveryPackage.id,
-                    health: health as PackageHealth,
-                  },
-                  {
-                    onSuccess: () =>
-                      feedback.success('Delivery confidence updated'),
-                    onError: (error) =>
-                      feedback.error(
-                        error,
-                        'Unable to update delivery confidence.',
-                      ),
-                  },
-                )
-              }
+              value={riskDraft}
+              onValueChange={(health) => setRiskDraft(health as PackageHealth)}
             >
               <SelectTrigger className={cn('w-full')}>
                 <SelectValue />
@@ -1790,12 +1867,32 @@ export function DeliveryPackageWorkspaceDialog({
               <SelectContent>
                 <SelectItem value='ON_TRACK'>On track</SelectItem>
                 <SelectItem value='AT_RISK'>Needs attention</SelectItem>
-                <SelectItem value='BLOCKED'>Cannot proceed</SelectItem>
+                <SelectItem value='BLOCKED'>Blocked</SelectItem>
               </SelectContent>
             </Select>
           </Field>
+          {riskDraft !== 'ON_TRACK' ? (
+            <Field>
+              <FieldLabel htmlFor='package-risk-reason'>
+                {riskDraft === 'BLOCKED'
+                  ? 'Why is this package blocked?'
+                  : 'Why does this package need attention?'}
+              </FieldLabel>
+              <Textarea
+                disabled={!canManagePackage}
+                id='package-risk-reason'
+                maxLength={1000}
+                placeholder='Describe the issue, its impact, and the next recovery step.'
+                value={riskReason}
+                onChange={(event) => setRiskReason(event.target.value)}
+              />
+              <p className='text-xs text-foreground-muted'>
+                This explanation is visible to the delivery team and in Control.
+              </p>
+            </Field>
+          ) : null}
           <Field>
-            <FieldLabel>Who will deliver this?</FieldLabel>
+            <FieldLabel>Delivery approach</FieldLabel>
             <Select
               disabled={!canManagePackage || updateSetup.isPending}
               value={deliveryPackage.deliveryStrategy}
@@ -1833,9 +1930,9 @@ export function DeliveryPackageWorkspaceDialog({
             </Select>
           </Field>
           <Field>
-            <FieldLabel>How will this be paid for?</FieldLabel>
+            <FieldLabel>Funding source</FieldLabel>
             <Select
-              disabled={!canManagePackage || updateSetup.isPending}
+              disabled={!canManageCommercials || updateSetup.isPending}
               value={deliveryPackage.budgetTreatment}
               onValueChange={(budgetTreatment) =>
                 updateSetup.mutate(

@@ -187,7 +187,9 @@ public class ControlExceptionEvaluator {
                 out.add(new ControlException(
                     "PACKAGE_BLOCKED", Severity.CRITICAL,
                     "Package blocked: " + deliveryPackage.getName(),
-                    "The delivery package is marked blocked.",
+                    deliveryPackage.getHealthReason() == null
+                        ? "The delivery package is marked blocked."
+                        : deliveryPackage.getHealthReason(),
                     "DELIVERY_PACKAGE", deliveryPackage.getId(), deliveryPackage.getId(), null
                 ));
             }

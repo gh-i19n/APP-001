@@ -20,6 +20,7 @@ import {
   useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
+  useExtendProcurementRfpDeadlineMutation,
   useIssueProcurementRfpMutation,
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
@@ -57,6 +58,7 @@ import type { RfpCandidate } from '../../types/procurement'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { ENGAGEMENT_STATUS_LABELS } from './planner-language'
 import { CreateRfpDialog } from './rfp-builder/create-rfp-dialog'
+import { ExtendRfpDeadlineDialog } from './rfp-builder/extend-rfp-deadline-dialog'
 import { EditPackageDeliverableDialog } from './edit-package-deliverable-dialog'
 import { EditProviderServiceDialog } from './edit-provider-service-dialog'
 import { RecordRfpProposalDialog } from './rfp-builder/record-rfp-proposal-dialog'
@@ -194,6 +196,7 @@ export function ServiceWorkspaceView() {
       }
     : null
   const createRfp = useCreateProcurementRfpMutation(eventId)
+  const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId)
   const shortlistVendor = useShortlistRfpVendorMutation(eventId)
   const issueRfp = useIssueProcurementRfpMutation(eventId)
   const recordProposal = useRecordRfpProposalMutation(eventId)
@@ -212,6 +215,7 @@ export function ServiceWorkspaceView() {
   const { data: session } = useSession()
 
   const [createRfpOpen, setCreateRfpOpen] = useState(false)
+  const [extendDeadlineOpen, setExtendDeadlineOpen] = useState(false)
   const [shortlistOpen, setShortlistOpen] = useState(false)
   const [proposalCandidate, setProposalCandidate] =
     useState<RfpCandidate | null>(null)
@@ -559,7 +563,7 @@ export function ServiceWorkspaceView() {
                   </div>
                   <div>
                     <p className={cn('m-0 text-xs text-foreground-muted')}>
-                      Current stage
+                      Supplier status
                     </p>
                     <p
                       className={cn(
@@ -686,6 +690,7 @@ export function ServiceWorkspaceView() {
                             })
                           }
                           onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
+                          onExtendDeadline={() => setExtendDeadlineOpen(true)}
                           onPrepareRfp={() => setCreateRfpOpen(true)}
                           onRecommend={(rfpId, proposalId) =>
                             recommendProposal.mutate({ rfpId, proposalId })
@@ -928,6 +933,21 @@ export function ServiceWorkspaceView() {
                   onOpenChange={setShortlistOpen}
                   onShortlist={(providerId) =>
                     shortlistVendor.mutate({ rfpId: rfp.id, providerId })
+                  }
+                />
+              ) : null}
+
+              {rfp ? (
+                <ExtendRfpDeadlineDialog
+                  open={extendDeadlineOpen}
+                  pending={extendDeadline.isPending}
+                  rfp={rfp}
+                  onOpenChange={setExtendDeadlineOpen}
+                  onSubmit={(responseDeadline) =>
+                    extendDeadline.mutate(
+                      { rfpId: rfp.id, responseDeadline },
+                      { onSuccess: () => setExtendDeadlineOpen(false) },
+                    )
                   }
                 />
               ) : null}

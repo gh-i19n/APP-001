@@ -3,13 +3,15 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useControlCentre } from "../../hooks/use-planner-event";
-import type { ControlExceptionDto } from "../../types/control";
+import type { ControlCentreDto, ControlExceptionDto } from "../../types/control";
 import { DesignShell } from "../dashboards/shared/design-shell";
 
 function exceptionHref(
@@ -40,7 +42,17 @@ const TYPE_LABELS: Record<string, string> = {
   SCHEDULE_CHANGE: "Schedule change",
   COST_CHANGE: "Cost change",
   OWNERSHIP_CHANGE: "Owner change",
+  SUPPLIER_RFP_OVERDUE: "Supplier appointment overdue",
 };
+
+function displayDate(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
 
 function ExceptionRow({
   eventId,
@@ -111,6 +123,35 @@ export function ControlCentreView() {
   const exceptions = centre.data?.exceptions ?? [];
   const financials = centre.data?.financials;
   const baseline = centre.data?.baseline;
+  const supplierServices = [...(centre.data?.supplierServices ?? [])].sort(
+    (left, right) => Number(left.complete) - Number(right.complete),
+  );
+  const securedSupplierCount = supplierServices.filter(
+    (service) => service.complete,
+  ).length;
+  const outstandingSupplierCount =
+    supplierServices.length - securedSupplierCount;
+  const supplierPackages = supplierServices.reduce<
+    Array<{
+      deliveryPackageId: string;
+      packageName: string;
+      services: Array<ControlCentreDto["supplierServices"][number]>;
+    }>
+  >((packages, service) => {
+    const existingPackage = packages.find(
+      (item) => item.deliveryPackageId === service.deliveryPackageId,
+    );
+    if (existingPackage) {
+      existingPackage.services.push(service);
+    } else {
+      packages.push({
+        deliveryPackageId: service.deliveryPackageId,
+        packageName: service.packageName,
+        services: [service],
+      });
+    }
+    return packages;
+  }, []);
 
   return (
     <DesignShell active="control">
@@ -119,7 +160,7 @@ export function ControlCentreView() {
           <PageHeader
             eyebrow="Control · Centre"
             title="Control Centre"
-            description="Exceptions only. Anything on baseline stays out of this list."
+            description="Monitor supplier appointments and material exceptions against the approved delivery plan."
           />
           {baseline ? (
             <p className="m-0 mt-3 text-xs text-foreground-muted">
@@ -164,37 +205,196 @@ export function ControlCentreView() {
                 </p>
               </div>
             ) : null}
+            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+              <p className="m-0 text-xs text-foreground-muted">
+                Suppliers secured
+              </p>
+              <p className="m-0 mt-1 font-mono text-2xl text-foreground">
+                {centre.data
+                  ? `${securedSupplierCount}/${supplierServices.length}`
+                  : "—"}
+              </p>
+            </div>
           </div>
 
           {centre.isLoading ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
-              Evaluating exceptions…
+              Loading supplier assurance and exceptions…
             </div>
           ) : centre.isError ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-sm text-danger">
               Unable to load the control centre. Refresh to retry.
             </div>
-          ) : exceptions.length === 0 ? (
-            <div className="rounded-xl border border-border bg-surface p-8 text-center">
-              <Icon className="mx-auto text-success" name="TickCircle" size={22} />
-              <p className="m-0 mt-3 text-sm font-semibold text-foreground">
-                No exceptions
-              </p>
-              <p className="m-0 mt-1 text-sm text-foreground-muted">
-                Work is on schedule, nothing is blocked, and spending is within
-                the baseline.
-              </p>
-            </div>
           ) : (
-            <ul className="m-0 grid list-none gap-2.5 p-0">
-              {exceptions.map((exception, index) => (
-                <ExceptionRow
-                  eventId={eventId!}
-                  exception={exception}
-                  key={`${exception.type}-${exception.entityId ?? index}`}
-                />
-              ))}
-            </ul>
+            <>
+              <section aria-labelledby="supplier-assurance-heading">
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Icon name="Briefcase" size={17} />
+                      <h2
+                        className="m-0 text-base font-semibold text-foreground"
+                        id="supplier-assurance-heading"
+                      >
+                        Supplier &amp; service assurance
+                      </h2>
+                    </div>
+                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                      Track each external service from RFP preparation through
+                      award and financial commitment.
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      outstandingSupplierCount === 0 ? "success" : "warning"
+                    }
+                  >
+                    {outstandingSupplierCount === 0
+                      ? "All suppliers secured"
+                      : `${outstandingSupplierCount} outstanding`}
+                  </Badge>
+                </div>
+
+                {supplierServices.length === 0 ? (
+                  <Card className="gap-0 p-5 py-5">
+                    <p className="m-0 text-sm font-semibold text-foreground">
+                      No external supplier services
+                    </p>
+                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                      This delivery plan has no active services that require an
+                      external supplier.
+                    </p>
+                  </Card>
+                ) : (
+                  <div className="grid gap-3">
+                    {supplierPackages.map((supplierPackage) => {
+                      const packageSecuredCount =
+                        supplierPackage.services.filter(
+                          (service) => service.complete,
+                        ).length;
+                      return (
+                        <Card
+                          className="gap-0 overflow-hidden p-0 py-0"
+                          key={supplierPackage.deliveryPackageId}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 py-3 md:px-5">
+                            <p className="m-0 text-sm font-semibold text-foreground">
+                              {supplierPackage.packageName}
+                            </p>
+                            <Badge
+                              variant={
+                                packageSecuredCount ===
+                                supplierPackage.services.length
+                                  ? "success"
+                                  : "neutralOutline"
+                              }
+                            >
+                              {packageSecuredCount} of{" "}
+                              {supplierPackage.services.length} secured
+                            </Badge>
+                          </div>
+                          <CardContent className="p-0">
+                            <ul className="m-0 list-none divide-y divide-border p-0">
+                              {supplierPackage.services.map((service) => (
+                                <li
+                                  className="grid gap-4 px-4 py-4 md:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)_auto] md:items-center md:px-5"
+                                  key={service.serviceEngagementId}
+                                >
+                                  <p className="m-0 min-w-0 truncate text-sm font-semibold text-foreground">
+                                    {service.serviceName}
+                                  </p>
+                                  <div>
+                                    <Badge
+                                      variant={
+                                        service.complete
+                                          ? "success"
+                                          : "warningOutline"
+                                      }
+                                    >
+                                      {service.statusLabel}
+                                    </Badge>
+                                    {service.responseDeadline ? (
+                                      <p className="m-0 mt-1.5 text-xs text-foreground-muted">
+                                        RFP responses due{" "}
+                                        {displayDate(service.responseDeadline)}
+                                      </p>
+                                    ) : service.targetDeliveryDate ? (
+                                      <p className="m-0 mt-1.5 text-xs text-foreground-muted">
+                                        Service required{" "}
+                                        {displayDate(service.targetDeliveryDate)}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                  <MainButton
+                                    ariaLabel={`${service.complete ? "View" : "Continue"} supplier workflow for ${service.serviceName}`}
+                                    className="w-full md:w-auto"
+                                    href={service.route}
+                                    icon={<Icon name="ArrowRight2" />}
+                                    isRightIconVisible
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    {service.complete
+                                      ? "View supplier record"
+                                      : "Continue supplier workflow"}
+                                  </MainButton>
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section
+                aria-labelledby="control-exceptions-heading"
+                className="mt-8"
+              >
+                <div className="mb-3">
+                  <div className="flex items-center gap-2">
+                    <Icon name="Danger" size={17} />
+                    <h2
+                      className="m-0 text-base font-semibold text-foreground"
+                      id="control-exceptions-heading"
+                    >
+                      Exceptions requiring attention
+                    </h2>
+                  </div>
+                  <p className="m-0 mt-1 text-sm text-foreground-muted">
+                    Open an exception to resolve it at its source.
+                  </p>
+                </div>
+                {exceptions.length === 0 ? (
+                  <div className="rounded-xl border border-border bg-surface p-8 text-center">
+                    <Icon
+                      className="mx-auto text-success"
+                      name="TickCircle"
+                      size={22}
+                    />
+                    <p className="m-0 mt-3 text-sm font-semibold text-foreground">
+                      No delivery exceptions
+                    </p>
+                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                      Work is on schedule, nothing is blocked, and spending is
+                      within the baseline.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="m-0 grid list-none gap-2.5 p-0">
+                    {exceptions.map((exception, index) => (
+                      <ExceptionRow
+                        eventId={eventId!}
+                        exception={exception}
+                        key={`${exception.type}-${exception.entityId ?? index}`}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
           )}
         </div>
       </div>

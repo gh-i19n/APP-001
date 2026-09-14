@@ -70,7 +70,7 @@ function resolveNextDecision(input: {
       detail:
         'The client-approved package is locked. Delivery planning can now work from one agreed direction.',
       action: 'Open Coordination',
-      href: `/events/${input.eventId}/coordination`,
+      href: `/events/${input.eventId}/coordination/master-plan`,
     }
   }
   if (input.firstBlocker) {

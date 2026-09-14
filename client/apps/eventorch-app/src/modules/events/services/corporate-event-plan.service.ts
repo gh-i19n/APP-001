@@ -112,6 +112,19 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to shortlist the vendor.");
   }
 
+  /** Gives an unanswered RFP a new future response deadline. */
+  async extendProcurementRfpDeadline(
+    eventId: string,
+    rfpId: string,
+    responseDeadline: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/response-deadline`,
+      { responseDeadline },
+    );
+    return unwrap(response?.data, "Unable to extend the RFP deadline.");
+  }
+
   /** Issues a prepared RFP to every shortlisted vendor. */
   async issueProcurementRfp(
     eventId: string,
@@ -260,11 +273,13 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     health: PackageHealth,
+    reason: string | null,
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
       ApiResponse<{ readonly id: string }>
     >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/health`, {
       health,
+      reason,
     });
     return unwrap(response?.data, "Unable to change package health.");
   }

@@ -22,30 +22,30 @@ export const PACKAGE_TEAM_ROLE_LABELS: Record<PackageTeamRole, string> = {
 
 /** Gives planners plain-language descriptions for each way a package can be delivered. */
 export const DELIVERY_STRATEGY_LABELS: Record<DeliveryStrategy, string> = {
-  UNDECIDED: "Delivery approach not chosen",
-  INTERNAL: "Handled by the planning team",
-  EXTERNAL: "Delivered by an external provider",
-  HYBRID: "Shared by the team and an external provider",
-  CLIENT_DIRECT: "Arranged directly by the client",
-  SPONSORED: "Provided by a sponsor",
-  IN_KIND: "Provided as a non-cash contribution",
+  UNDECIDED: "Choose delivery approach",
+  INTERNAL: "Internal team",
+  EXTERNAL: "External supplier",
+  HYBRID: "Internal team + supplier",
+  CLIENT_DIRECT: "Client-managed",
+  SPONSORED: "Sponsor-provided",
+  IN_KIND: "In-kind contribution",
 };
 
 /** Explains who will cover a package's cost without exposing accounting constants. */
 export const BUDGET_TREATMENT_LABELS: Record<PackageBudgetTreatment, string> = {
-  TO_BE_ESTIMATED: "Cost still needs estimating",
-  CONTROLLED_BUDGET: "Paid from the event budget",
-  CLIENT_DIRECT: "Paid directly by the client",
-  SPONSORED: "Covered by a sponsor",
-  IN_KIND: "Provided without cash payment",
-  INTERNAL_RESOURCE: "Covered by internal resources",
+  TO_BE_ESTIMATED: "Choose funding source",
+  CONTROLLED_BUDGET: "Event budget",
+  CLIENT_DIRECT: "Client budget",
+  SPONSORED: "Sponsor funding",
+  IN_KIND: "In-kind contribution",
+  INTERNAL_RESOURCE: "Internal resource",
 };
 
 /** Describes package progress as actions and outcomes a planner can recognise. */
 export const PACKAGE_STATUS_LABELS: Record<DeliveryPackageStatus, string> = {
   DRAFT: "Being prepared",
-  PLANNED: "Ready for Lead Planner review",
-  READY: "Ready for Control",
+  PLANNED: "Submitted for review",
+  READY: "Approved for the plan",
   ACTIVE: "Work underway",
   DELIVERED: "Work completed",
   ACCEPTED: "Outcome approved",
@@ -57,7 +57,7 @@ export const PACKAGE_STATUS_LABELS: Record<DeliveryPackageStatus, string> = {
 export const PACKAGE_HEALTH_LABELS: Record<PackageHealth, string> = {
   ON_TRACK: "On track",
   AT_RISK: "Needs attention",
-  BLOCKED: "Cannot proceed",
+  BLOCKED: "Blocked",
 };
 
 /** Places Coordination packages on the practical event-time timeline. */
