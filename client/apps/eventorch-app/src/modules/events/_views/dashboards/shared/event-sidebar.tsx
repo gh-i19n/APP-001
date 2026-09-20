@@ -71,6 +71,7 @@ const sharedIconById: Record<string, AnyIconName> = {
   people: "People",
   documents: "Folder",
   activity: "Clock",
+  messages: "Sms",
 };
 const settingsNavigation = [
   {

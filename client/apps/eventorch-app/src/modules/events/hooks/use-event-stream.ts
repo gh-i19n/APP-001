@@ -40,6 +40,7 @@ export function useEventStream(eventId: string | undefined) {
       if (topic === "notification") {
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
         invalidate(queryKeyRegistry.notifications.list());
+        invalidate(["collaboration", eventId, "leadership"]);
         invalidate(queryKeyRegistry.events.all);
         invalidate(queryKeyRegistry.collaboration.myWork(eventId));
         invalidate(queryKeyRegistry.collaboration.myWorkOrg());

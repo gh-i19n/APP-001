@@ -17,6 +17,8 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkCommen
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
@@ -49,6 +51,13 @@ public class PackageCollaborationService {
     public static final String DELIVERABLE = "PACKAGE_DELIVERABLE";
     public static final String DECISION = "PACKAGE_DECISION";
     public static final String DEPENDENCY = "PACKAGE_DEPENDENCY";
+    /**
+     * Dedicated context for the private Lead Planner ↔ Package Lead thread.
+     * It reuses the conversation/comment tables but can never collide with
+     * normal package, task, service, deliverable, decision, or dependency
+     * discussion because no other code path writes this context type.
+     */
+    public static final String LEADERSHIP = "PACKAGE_LEADERSHIP";
 
     private static final int COMMENT_PREVIEW_LENGTH = 200;
 
@@ -87,6 +96,12 @@ public class PackageCollaborationService {
                     .add(mention.getPackageMemberId()));
         }
         List<PackageCommentView> commentViews = comments.stream()
+            .filter(comment -> {
+                Conversation conversation =
+                    conversationById.get(comment.getConversationId());
+                return conversation == null
+                    || !LEADERSHIP.equals(conversation.getContextType());
+            })
             .map(comment -> toView(
                 comment,
                 conversationById.get(comment.getConversationId()),
@@ -123,6 +138,10 @@ public class PackageCollaborationService {
             if (parent.getDeletedAt() != null) {
                 throw new IllegalArgumentException(
                     "Reply to an active comment rather than one that was removed.");
+            }
+            if (isLeadershipComment(event, deliveryPackage, parent)) {
+                throw new IllegalArgumentException(
+                    "Replies to leadership messages belong in the leadership thread.");
             }
         }
 
@@ -162,6 +181,7 @@ public class PackageCollaborationService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        rejectLeadershipComment(event, deliveryPackage, comment);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
         if (comment.getDeletedAt() != null) {
@@ -191,6 +211,7 @@ public class PackageCollaborationService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        rejectLeadershipComment(event, deliveryPackage, comment);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
         if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
@@ -204,6 +225,308 @@ public class PackageCollaborationService {
             conversationById(event, deliveryPackage, saved),
             List.of()
         );
+    }
+
+    /**
+     * Loads the private Lead Planner ↔ Package Lead thread. Only those two
+     * actors may see it; everyone else receives forbidden access — even with
+     * generic package discussion permission. A missing counterpart yields an
+     * explicit unavailable state instead of rerouting the conversation.
+     */
+    @Transactional(readOnly = true)
+    public PackageLeadershipView viewLeadership(String eventIdOrSlug, UUID packageId) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        LeadershipAccess access = requireLeadershipAccess(event, deliveryPackage);
+        Conversation conversation = findLeadershipConversation(event, deliveryPackage);
+        List<PackageCommentView> comments;
+        if (conversation == null) {
+            comments = List.of();
+        } else {
+            comments = commentPort.findByOrganizationIdAndConversationIdOrderByCreatedAtAsc(
+                    event.getOrganizationId(), conversation.getId()).stream()
+                .filter(item -> event.getId().equals(item.getEventId()))
+                .filter(item -> deliveryPackage.getId().equals(item.getDeliveryPackageId()))
+                .map(item -> toView(item, conversation, List.of()))
+                .toList();
+        }
+        LeadershipCounterpart counterpart = resolveCounterpart(event, deliveryPackage, access);
+        boolean mutable = isMutable(deliveryPackage);
+        boolean canPost = mutable && counterpart.userId() != null;
+        String unavailableReason = !mutable ? "READ_ONLY"
+            : counterpart.userId() == null
+                ? (access.leadPlanner() ? "NO_PACKAGE_LEAD" : "NO_LEAD_PLANNER")
+                : null;
+        CounterpartView counterpartView =
+            counterpart.userId() == null
+                ? null
+                : new CounterpartView(counterpart.name(), true);
+        return new PackageLeadershipView(
+            comments,
+            access.leadPlanner() ? "LEAD_PLANNER" : "PACKAGE_LEAD",
+            counterpartView,
+            canPost,
+            unavailableReason);
+    }
+
+    /**
+     * Posts to the leadership thread. The recipient is always the counterpart
+     * resolved on the server — the request carries no recipient list — and only
+     * the counterpart is notified.
+     */
+    @Transactional
+    public PackageCommentView addLeadershipComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID replyToCommentId,
+        String body
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        LeadershipAccess access = requireLeadershipAccess(event, deliveryPackage);
+        LeadershipCounterpart counterpart = resolveCounterpart(event, deliveryPackage, access);
+        if (counterpart.userId() == null) {
+            throw new IllegalStateException(access.leadPlanner()
+                ? "No Package Lead is assigned to this package yet, so there is nobody to notify."
+                : "This event has no Lead Planner yet, so there is nobody to notify.");
+        }
+        String normalizedBody = requireBody(body);
+        Conversation conversation = ensureLeadershipConversation(event, deliveryPackage);
+        if (replyToCommentId != null) {
+            WorkComment parent = requireComment(event, deliveryPackage, replyToCommentId);
+            if (!conversation.getId().equals(parent.getConversationId())) {
+                throw new IllegalArgumentException(
+                    "Replies here must target the leadership thread.");
+            }
+            if (parent.getDeletedAt() != null) {
+                throw new IllegalArgumentException(
+                    "Reply to an active comment rather than one that was removed.");
+            }
+        }
+        WorkComment comment = new WorkComment();
+        comment.setOrganizationId(event.getOrganizationId());
+        comment.setEventId(event.getId());
+        comment.setDeliveryPackageId(deliveryPackage.getId());
+        comment.setConversationId(conversation.getId());
+        comment.setAuthorId(tenantContext.getUserId());
+        comment.setReplyToCommentId(replyToCommentId);
+        comment.setBody(normalizedBody);
+        WorkComment saved = commentPort.saveComment(comment);
+        collaborationService.notifyUser(
+            event, counterpart.userId(), tenantContext.getUserId(),
+            "PACKAGE_LEADERSHIP_COMMENT", "New leadership message",
+            preview(saved.getBody()), PACKAGE, deliveryPackage.getId());
+        return toView(saved, conversation, List.of());
+    }
+
+    /** Edits only the author's active leadership comment with the same guards. */
+    @Transactional
+    public PackageCommentView editLeadershipComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID commentId,
+        long expectedVersion,
+        String body
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        Conversation conversation = requireLeadershipComment(event, deliveryPackage, comment);
+        requireLeadershipAccess(event, deliveryPackage);
+        requireAuthor(comment);
+        requireCurrentVersion(comment, expectedVersion);
+        if (comment.getDeletedAt() != null) {
+            throw new IllegalStateException("A removed comment cannot be edited.");
+        }
+        comment.setBody(requireBody(body));
+        comment.setEditedAt(Instant.now());
+        WorkComment saved = commentPort.saveComment(comment);
+        return toView(saved, conversation, List.of());
+    }
+
+    /** Removes the author's leadership comment while retaining its tombstone. */
+    @Transactional
+    public PackageCommentView deleteLeadershipComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID commentId,
+        long expectedVersion
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        Conversation conversation = requireLeadershipComment(event, deliveryPackage, comment);
+        requireLeadershipAccess(event, deliveryPackage);
+        requireAuthor(comment);
+        requireCurrentVersion(comment, expectedVersion);
+        if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
+        WorkComment saved = commentPort.saveComment(comment);
+        return toView(saved, conversation, List.of());
+    }
+
+    /**
+     * Admits exactly two actors to a package's leadership thread: the event's
+     * Lead Planner (by assignment or team role, never by package membership)
+     * and the currently assigned ACCOUNTABLE package member. Everyone else —
+     * including holders of generic POST_TO_FEED permission — is denied.
+     */
+    private LeadershipAccess requireLeadershipAccess(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        UUID userId = tenantContext.getUserId();
+        if (userId != null) {
+            if (userId.equals(event.getLeadPlannerId())) {
+                return new LeadershipAccess(true);
+            }
+            boolean plannerByRole = teamMemberPort
+                .findTeamMemberByUserIdAndEventId(userId, event.getId())
+                .map(member -> member.getEventRole() == EventRole.LEAD_PLANNER)
+                .orElse(false);
+            if (plannerByRole) {
+                return new LeadershipAccess(true);
+            }
+            boolean accountable = commercialPort
+                .findActivePackageTeam(deliveryPackage.getId()).stream()
+                .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+                .filter(member -> member.getTeamMemberId() != null)
+                .anyMatch(member -> teamMemberPort
+                    .findTeamMemberByIdAndEventId(
+                        member.getTeamMemberId(), event.getId())
+                    .map(teamMember -> userId.equals(teamMember.getUserId()))
+                    .orElse(false));
+            if (accountable) {
+                return new LeadershipAccess(false);
+            }
+        }
+        throw new org.springframework.security.access.AccessDeniedException(
+            "Leadership discussion is limited to the event Lead Planner and the assigned Package Lead.");
+    }
+
+    /**
+     * Resolves the other side of the thread on the server. A Lead Planner is
+     * answered by the accountable Package Lead; a Package Lead is answered by
+     * the event's Lead Planner. A missing counterpart stays missing — the
+     * message is never rerouted to the package team.
+     */
+    private LeadershipCounterpart resolveCounterpart(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        LeadershipAccess access
+    ) {
+        if (access.leadPlanner()) {
+            return commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
+                .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+                .filter(member -> member.getTeamMemberId() != null)
+                .findFirst()
+                .flatMap(member -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    member.getTeamMemberId(), event.getId()))
+                .map(teamMember -> new LeadershipCounterpart(
+                    teamMember.getName(), teamMember.getUserId(),
+                    teamMember.getUserId() != null))
+                .orElse(new LeadershipCounterpart(null, null, false));
+        }
+        UUID leadPlannerId = event.getLeadPlannerId();
+        if (leadPlannerId == null) {
+            return new LeadershipCounterpart(null, null, false);
+        }
+        String name = teamMemberPort.findTeamMemberByUserIdAndEventId(
+                leadPlannerId, event.getId())
+            .map(EventTeamMember::getName)
+            .orElse(event.getLeadPlannerName());
+        return new LeadershipCounterpart(name, leadPlannerId, true);
+    }
+
+    /** Finds this package's leadership conversation without creating one. */
+    private Conversation findLeadershipConversation(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+                event.getOrganizationId(), LEADERSHIP, deliveryPackage.getId())
+            .filter(existing -> event.getId().equals(existing.getEventId())
+                && deliveryPackage.getId().equals(existing.getDeliveryPackageId()))
+            .orElse(null);
+    }
+
+    /** Creates or reuses the one leadership conversation stamped to this package. */
+    private Conversation ensureLeadershipConversation(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+                event.getOrganizationId(), LEADERSHIP, deliveryPackage.getId())
+            .map(existing -> {
+                if (!event.getId().equals(existing.getEventId())
+                    || !deliveryPackage.getId().equals(existing.getDeliveryPackageId())) {
+                    throw new IllegalArgumentException(
+                        "This discussion belongs to a different package.");
+                }
+                return existing;
+            })
+            .orElseGet(() -> {
+                Conversation conversation = new Conversation();
+                conversation.setOrganizationId(event.getOrganizationId());
+                conversation.setEventId(event.getId());
+                conversation.setDeliveryPackageId(deliveryPackage.getId());
+                conversation.setContextType(LEADERSHIP);
+                conversation.setContextId(deliveryPackage.getId());
+                return conversationPort.saveConversation(conversation);
+            });
+    }
+
+    /** True when a comment lives in this package's leadership conversation. */
+    private boolean isLeadershipComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        Conversation conversation =
+            findLeadershipConversation(event, deliveryPackage);
+        return conversation != null
+            && conversation.getId().equals(comment.getConversationId());
+    }
+
+    /** Keeps normal package discussion free of leadership-thread messages. */
+    private void rejectLeadershipComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        if (isLeadershipComment(event, deliveryPackage, comment)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "This message belongs to the package leadership thread.");
+        }
+    }
+
+    /** Admits a comment to the leadership endpoints only from that thread. */
+    private Conversation requireLeadershipComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        Conversation conversation =
+            findLeadershipConversation(event, deliveryPackage);
+        if (conversation == null
+            || !conversation.getId().equals(comment.getConversationId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "This message does not belong to the package leadership thread.");
+        }
+        return conversation;
+    }
+
+    /** Archived packages stay readable but reject new leadership messages. */
+    private boolean isMutable(DeliveryPackage deliveryPackage) {
+        return deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CANCELLED
+            && deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CLOSED;
+    }
+
+    /** Short notification preview without exposing the full message body. */
+    private static String preview(String body) {
+        if (body == null) return "";
+        return body.length() > COMMENT_PREVIEW_LENGTH
+            ? body.substring(0, COMMENT_PREVIEW_LENGTH) + "…"
+            : body;
     }
 
     /** Resolves and validates a discussion subject inside this package. */
@@ -487,6 +810,21 @@ public class PackageCollaborationService {
         List<ActivityEntry> activity
     ) {}
 
+    /** Private leadership thread projection: comments plus server-resolved access. */
+    public record PackageLeadershipView(
+        List<PackageCommentView> comments,
+        String viewerRole,
+        CounterpartView counterpart,
+        boolean canPost,
+        String unavailableReason
+    ) {}
+
+    /** The other side of the thread as resolved by the server. Null when unavailable. */
+    public record CounterpartView(
+        String name,
+        boolean reachable
+    ) {}
+
     /** Comment plus the package subject and exact mentioned memberships. */
     public record PackageCommentView(
         WorkComment comment,
@@ -506,5 +844,17 @@ public class PackageCollaborationService {
     private record MentionedMember(
         PackageTeamMember member,
         EventTeamMember eventMember
+    ) {}
+
+    /** Which side of the leadership thread the caller stands on. */
+    private record LeadershipAccess(
+        boolean leadPlanner
+    ) {}
+
+    /** Server-resolved counterpart: name for display, user for notify. Null user means unavailable. */
+    private record LeadershipCounterpart(
+        String name,
+        UUID userId,
+        boolean reachable
     ) {}
 }

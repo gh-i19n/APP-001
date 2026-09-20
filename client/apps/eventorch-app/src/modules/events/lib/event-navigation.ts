@@ -228,6 +228,12 @@ export const EVENT_SHARED_NAVIGATION: readonly EventNavigationItem[] = [
     icon: 'Clock',
     href: (id) => `/events/${id}/activity`,
   },
+  {
+    id: 'messages',
+    label: 'Messages',
+    icon: 'Sms',
+    href: (id) => `/events/${id}/messages`,
+  },
 ]
 
 export function eventStageNavigation(

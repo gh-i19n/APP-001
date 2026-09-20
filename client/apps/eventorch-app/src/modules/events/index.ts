@@ -48,6 +48,7 @@ export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 /* Collaboration core */
 export { MyWorkView } from "./_views/collaboration/my-work-view";
 export { ActivityView } from "./_views/collaboration/activity-view";
+export { MessagesView } from "./_views/collaboration/messages-view";
 
 /* Services */
 export { EventsService } from "./services/events.service";

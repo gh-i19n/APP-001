@@ -45,6 +45,7 @@ interface CommercialControlProps {
   readonly currency: string
   readonly isLoading: boolean
   readonly position?: CommercialPosition | null
+  readonly columns?: 'two' | 'four'
 }
 
 /** Keeps budget authority and package consumption together as one commercial control. */
@@ -52,6 +53,7 @@ function CommercialControl({
   currency,
   isLoading,
   position,
+  columns = 'two',
 }: CommercialControlProps) {
   const entries: {
     readonly icon: AnyIconName
@@ -75,7 +77,10 @@ function CommercialControl({
   return (
     <section
       aria-label='Commercial control'
-      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-2')}
+      className={cn(
+        'mt-7 grid gap-4 sm:grid-cols-2',
+        columns === 'four' ? 'lg:grid-cols-4' : 'lg:grid-cols-2',
+      )}
     >
       {entries.map((entry) => (
         <dl
@@ -135,6 +140,7 @@ export function MasterPlanView() {
       }
     : null
   const canGovernCoordination = canEventAction(actor, 'GOVERN_COORDINATION')
+  const isLeadPlanner = authorization.data?.myEventRole === 'LEAD_PLANNER'
   const applyTemplate = useApplyDeliveryPackageTemplateMutation(eventId)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -263,13 +269,19 @@ export function MasterPlanView() {
               </div>
             </InlineNotice>
           ) : null}
-          <section className='grid grid-cols-2 gap-4'>
+          <section
+            className={cn(
+              'grid gap-4',
+              isLeadPlanner ? 'lg:grid-cols-2' : 'lg:grid-cols-1',
+            )}
+          >
             <CommercialControl
               currency={currency}
               isLoading={workspaceQuery.isLoading}
               position={workspace?.position}
+              columns={isLeadPlanner ? 'two' : 'four'}
             />
-            {activePackages.length ? (
+            {activePackages.length && isLeadPlanner ? (
               <section
                 className={cn(
                   ' rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between',

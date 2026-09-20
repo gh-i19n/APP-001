@@ -2,6 +2,7 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
+  AddLeadershipCommentPayload,
   AddPackageCommentPayload,
   CreateTaskPayload,
   OrgPlanningIssueDto,
@@ -12,6 +13,7 @@ import type {
   TaskDto,
   PackageCollaborationDto,
   PackageCommentDto,
+  PackageLeadershipDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -141,6 +143,59 @@ export class CollaborationService {
       { expectedVersion },
     );
     return unwrap(response?.data, "Unable to remove the discussion update.");
+  }
+
+  /** Loads one package's private Lead Planner ↔ Package Lead thread. */
+  async getPackageLeadership(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageLeadershipDto> {
+    const response = await this.http.get<ApiResponse<PackageLeadershipDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership`,
+    );
+    return unwrap(response?.data, "Unable to load the leadership thread.");
+  }
+
+  /** Posts to the leadership thread; the server resolves the counterpart. */
+  async addLeadershipComment(
+    eventId: string,
+    packageId: string,
+    payload: AddLeadershipCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the leadership message.");
+  }
+
+  /** Corrects the author's current leadership comment version. */
+  async editLeadershipComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the leadership message.");
+  }
+
+  /** Removes the author's leadership comment while retaining its audit tombstone. */
+  async deleteLeadershipComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the leadership message.");
   }
 
   async getNotifications(

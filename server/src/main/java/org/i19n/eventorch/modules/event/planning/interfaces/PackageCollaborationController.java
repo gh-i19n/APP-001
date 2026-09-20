@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.PackageCollaborationService;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageLeadershipResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -85,6 +86,63 @@ public class PackageCollaborationController {
         return ResponseEntity.ok(ApiResponse.success(
             PackageCollaborationResponse.Comment.from(
                 collaborationService.deleteComment(
+                    eventId, packageId, commentId, request.expectedVersion()))));
+    }
+
+    /** Returns the private Lead Planner ↔ Package Lead thread for its two actors. */
+    @GetMapping("/leadership")
+    @PreAuthorize("@eventPerms.canLeadershipThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageLeadershipResponse>> viewLeadership(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageLeadershipResponse.from(
+                collaborationService.viewLeadership(eventId, packageId))));
+    }
+
+    /** Posts to the leadership thread; the server resolves the counterpart. */
+    @PostMapping("/leadership/comments")
+    @PreAuthorize("@eventPerms.canLeadershipThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> addLeadershipComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody PackageCollaborationRequests.LeadershipAddComment request
+    ) {
+        var saved = collaborationService.addLeadershipComment(
+            eventId, packageId, request.replyToCommentId(), request.body());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(saved)));
+    }
+
+    /** Corrects the author's leadership update without accepting stale state. */
+    @PatchMapping("/leadership/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canLeadershipThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> editLeadershipComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.EditComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.editLeadershipComment(
+                    eventId, packageId, commentId,
+                    request.expectedVersion(), request.body()))));
+    }
+
+    /** Removes the author's leadership update while retaining an audit tombstone. */
+    @DeleteMapping("/leadership/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canLeadershipThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> deleteLeadershipComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.DeleteComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.deleteLeadershipComment(
                     eventId, packageId, commentId, request.expectedVersion()))));
     }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EVENT_LIFECYCLE_NAVIGATION,
+  EVENT_SHARED_NAVIGATION,
   buildEventBreadcrumbTrail,
   deriveCurrentStage,
   isNavigationPathActive,
@@ -112,6 +113,41 @@ describe("stage state resolution", () => {
     expect(fallback.coordination).toBe("COMPLETE");
     expect(fallback.control).toBe("IN_PROGRESS");
     expect(deriveCurrentStage(fallback)).toBe("control");
+  });
+});
+
+describe("shared records navigation", () => {
+  it("keeps activity and messages as isolated records sections", () => {
+    expect(EVENT_SHARED_NAVIGATION.map((item) => item.id)).toEqual([
+      "budget",
+      "documents",
+      "people",
+      "activity",
+      "messages",
+    ]);
+  });
+
+  it("labels the discussion section as Messages", () => {
+    const messages = EVENT_SHARED_NAVIGATION.find(
+      (item) => item.id === "messages",
+    );
+    expect(messages?.label).toBe("Messages");
+    expect(messages?.href("event-1")).toBe("/events/event-1/messages");
+  });
+
+  it("trails Events / event / Messages for the messages page", () => {
+    expect(
+      buildEventBreadcrumbTrail(
+        "messages",
+        "event-1",
+        "Product Summit",
+        "/events/event-1/messages",
+      ),
+    ).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Product Summit", href: "/events/event-1/overview" },
+      { label: "Messages" },
+    ]);
   });
 });
 

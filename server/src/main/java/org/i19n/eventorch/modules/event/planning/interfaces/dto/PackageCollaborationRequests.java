@@ -30,4 +30,14 @@ public final class PackageCollaborationRequests {
 
     /** Removes the author's current comment version from the visible feed. */
     public record DeleteComment(long expectedVersion) {}
+
+    /**
+     * Posts one leadership-thread message. The recipient is resolved on the
+     * server from the caller's side of the thread — the request carries no
+     * recipient list and no discussion subject.
+     */
+    public record LeadershipAddComment(
+        UUID replyToCommentId,
+        @NotBlank @Size(max = 5000) String body
+    ) {}
 }

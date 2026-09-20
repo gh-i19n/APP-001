@@ -141,6 +141,34 @@ export interface AddPackageCommentPayload {
   readonly mentionedPackageMemberIds: readonly string[];
 }
 
+/** Which side of a leadership thread the caller stands on, per the server. */
+export type LeadershipViewerRole = "LEAD_PLANNER" | "PACKAGE_LEAD";
+
+/** The other side of a leadership thread, resolved by the server. */
+export interface LeadershipCounterpartDto {
+  readonly name: string | null;
+  readonly reachable: boolean;
+}
+
+/** Private Lead Planner ↔ Package Lead thread for one delivery package. */
+export interface PackageLeadershipDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly viewerRole: LeadershipViewerRole;
+  readonly counterpart: LeadershipCounterpartDto | null;
+  readonly canPost: boolean;
+  readonly unavailableReason:
+    | "NO_PACKAGE_LEAD"
+    | "NO_LEAD_PLANNER"
+    | "READ_ONLY"
+    | null;
+}
+
+/** Leadership comment command; the server resolves the counterpart recipient. */
+export interface AddLeadershipCommentPayload {
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
+}
+
 export interface UserNotificationDto {
   readonly id: string;
   readonly eventId: string;

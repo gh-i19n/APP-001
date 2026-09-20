@@ -26,8 +26,8 @@ export function ActivityView() {
             Activity
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-            Package lifecycle, assignments, discussions, commercial decisions,
-            and resolutions recorded across this event.
+            Package lifecycle, assignments, commercial decisions, and
+            resolutions recorded across this event.
           </p>
         </div>
 
@@ -46,7 +46,7 @@ export function ActivityView() {
             <EmptyState
               icon={<Icon name="Clock" size={20} />}
               title="No activity recorded yet"
-              description="Package lifecycle, assignments, discussions and resolutions will appear here as work happens on this event."
+              description="Package lifecycle, assignments, and resolutions will appear here as work happens on this event."
             />
           ) : (
             <ol className="divide-y divide-rule">

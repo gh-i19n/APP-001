@@ -9,6 +9,8 @@ import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPor
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventAuthorizationAction;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -238,6 +240,47 @@ public class EventPermissions {
                     || requested == EventAuthorizationAction.POST_TO_FEED;
             case OBSERVER -> false;
         };
+    }
+
+    /**
+     * Admits exactly two actors to a package's private leadership thread: the
+     * event's Lead Planner (by assignment or team role, never by package
+     * membership) and the currently assigned ACCOUNTABLE package member.
+     * Generic package discussion permission grants nothing here.
+     *
+     * <p>Read-only transactional for the same reason as
+     * {@link #canPackageAction}: it is invoked from {@code @PreAuthorize} and
+     * reads through session-backed ports.</p>
+     */
+    @Transactional(readOnly = true)
+    public boolean canLeadershipThread(String idOrSlug, UUID packageId) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || packageId == null) return false;
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.isMember(userId, organizationId)) return false;
+        Event event = eventRepository
+            .findByIdAndOrganizationId(eventId, organizationId)
+            .orElse(null);
+        if (event == null) return false;
+        if (userId.equals(event.getLeadPlannerId())) return true;
+        if (teamMemberRepository.findByUserIdAndEventId(userId, eventId)
+            .map(member -> member.getEventRole() == EventRole.LEAD_PLANNER)
+            .orElse(false)) {
+            return true;
+        }
+        return coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .map(ignored -> coordinationCommercialPort
+                .findActivePackageTeam(packageId).stream()
+                .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+                .filter(member -> member.getTeamMemberId() != null)
+                .anyMatch(member -> teamMemberRepository
+                    .findById(member.getTeamMemberId())
+                    .map(teamMember -> userId.equals(teamMember.getUserId()))
+                    .orElse(false)))
+            .orElse(false);
     }
 
     /** Lets a Package Lead submit planning work, while later delivery stages stay governed. */

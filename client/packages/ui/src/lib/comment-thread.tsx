@@ -22,6 +22,8 @@ interface CommentThreadProps {
   readonly submitting?: boolean;
   readonly loading?: boolean;
   readonly title?: string;
+  readonly description?: string | null;
+  readonly showHeader?: boolean;
   readonly emptyMessage?: string;
   readonly placeholder?: string;
   readonly className?: string;
@@ -33,6 +35,8 @@ export function CommentThread({
   submitting = false,
   loading = false,
   title = "Discussion",
+  description = "Keep decisions and working context attached to this item.",
+  showHeader = true,
   emptyMessage = "No comments yet. Start the conversation here.",
   placeholder = "Add context, a question, or an update...",
   className,
@@ -55,15 +59,17 @@ export function CommentThread({
         className,
       )}
     >
-      <header className="border-b border-border px-4 py-3">
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        <p className="mt-1 text-xs text-foreground-muted">
-          Keep decisions and working context attached to this item.
-        </p>
-      </header>
+      {showHeader ? (
+        <header className="border-b border-border px-4 py-3">
+          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+          {description ? (
+            <p className="mt-1 text-xs text-foreground-muted">{description}</p>
+          ) : null}
+        </header>
+      ) : null}
 
-      <ScrollArea className="min-h-64 flex-1">
-        <div className="space-y-4 p-4">
+      <ScrollArea className="min-h-40 flex-1">
+        <div className="flex flex-col gap-4 p-4">
           {loading ? (
             <p className="text-sm text-foreground-muted">Loading discussion...</p>
           ) : comments.length === 0 ? (
@@ -101,7 +107,7 @@ export function CommentThread({
       </ScrollArea>
 
       <form
-        className="space-y-2 border-t border-border p-3"
+        className="flex flex-col gap-2 border-t border-border p-3"
         onSubmit={handleSubmit}
       >
         <Textarea

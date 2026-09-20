@@ -5,6 +5,7 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { CollaborationService } from "../services/collaboration.service";
 import type {
+  AddLeadershipCommentPayload,
   AddPackageCommentPayload,
   CreateTaskPayload,
   UpdateTaskPayload,
@@ -102,6 +103,97 @@ export function usePackageCollaboration(eventId?: string, packageId?: string) {
     ),
     (service) => service.getPackageCollaboration(eventId!, packageId!),
     { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Loads one package's private Lead Planner ↔ Package Lead thread. */
+export function usePackageLeadership(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageLeadership(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageLeadership(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Posts a leadership message and refreshes the thread and notifications. */
+export function useAddLeadershipComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddLeadershipCommentPayload) =>
+      service.addLeadershipComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one leadership comment without discarding the editor draft on failure. */
+export function useEditLeadershipComment(
+  eventId?: string,
+  packageId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editLeadershipComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Removes one leadership comment version through the same package boundary. */
+export function useDeleteLeadershipComment(
+  eventId?: string,
+  packageId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deleteLeadershipComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
   );
 }
 
