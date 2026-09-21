@@ -3,7 +3,6 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
@@ -13,10 +12,8 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -62,13 +59,6 @@ public class CoordinationReadinessEvaluator {
         List<CoordinationCommercialQueryService.PackageView> unresolvedDecisions = matching(
                 activePackages, item -> item.decisions().stream()
                         .anyMatch(decision -> "OPEN".equals(decision.getStatus().name())));
-        List<CoordinationCommercialQueryService.PackageView> infeasibleDependencies = matching(
-                activePackages, item -> item.dependencies().stream()
-                        .filter(dependency -> item.deliveryPackage().getId().equals(
-                                dependency.getPredecessorPackageId()))
-                        .filter(dependency -> "ACTIVE".equals(dependency.getStatus().name()))
-                        .anyMatch(dependency -> !isDependencyFeasible(
-                                dependency, activePackages)));
         List<CoordinationCommercialQueryService.PackageView> blockedPackages = matching(
                 activePackages, this::isBlocked);
         List<CoordinationCommercialQueryService.PackageView> incompleteTasks = matching(
@@ -174,14 +164,6 @@ public class CoordinationReadinessEvaluator {
                 packageRoute(workspace, unresolvedDecisions, "decisions"),
                 packageReferences(unresolvedDecisions)));
         checks.add(check(
-                "DEPENDENCIES_FEASIBLE",
-                "Dependencies have an owner and feasible dates",
-                infeasibleDependencies.isEmpty(),
-                incompleteNames(infeasibleDependencies, item -> true,
-                        "package(s) have unowned or infeasible dependencies"),
-                eventRoute(workspace, "/coordination/timeline"),
-                packageReferences(infeasibleDependencies)));
-        checks.add(check(
                 "COMMERCIAL_BASELINE_WITHIN_AUTHORITY",
                 "Forecast remains within authorised commercial capacity",
                 workspace.commercialPosition() != null
@@ -229,7 +211,7 @@ public class CoordinationReadinessEvaluator {
                         checks, "PACKAGE_COST_PLAN_FUNDED", "SERVICE_COSTS_ESTIMATED",
                         "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
                 group("PLAN_ASSURANCE", "4. Resolve planning risks",
-                        checks, "CRITICAL_DECISIONS_RESOLVED", "DEPENDENCIES_FEASIBLE",
+                        checks, "CRITICAL_DECISIONS_RESOLVED",
                         "NO_BLOCKED_PACKAGES"),
                 group("DELIVERY_REVIEW", "5. Review and approve",
                         checks, "PACKAGE_PLANS_CONFIRMED"));
@@ -303,42 +285,11 @@ public class CoordinationReadinessEvaluator {
         boolean blockedTask = item.tasks().stream()
                 .map(Task::getStatus)
                 .anyMatch("BLOCKED"::equals);
-        return blockedTask;
-    }
-
-    /** Active dependencies are executable plan constraints when owned and date-feasible. */
-    private boolean isDependencyFeasible(
-            PackageDependency dependency,
-            List<CoordinationCommercialQueryService.PackageView> packages) {
-        if (dependency.getOwnerPackageMemberId() == null) return false;
-        DeliveryPackage predecessor = packageById(packages, dependency.getPredecessorPackageId());
-        DeliveryPackage successor = packageById(packages, dependency.getSuccessorPackageId());
-        if (predecessor == null || successor == null) return false;
-        LocalDate predecessorStart = predecessor.getTargetStartDate();
-        LocalDate predecessorEnd = predecessor.getTargetEndDate();
-        LocalDate successorStart = successor.getTargetStartDate();
-        LocalDate successorEnd = successor.getTargetEndDate();
-        int lag = dependency.getLagDays();
-        return switch (dependency.getDependencyType()) {
-            case FS -> predecessorEnd != null && successorStart != null
-                    && !predecessorEnd.plusDays(lag).isAfter(successorStart);
-            case SS -> predecessorStart != null && successorStart != null
-                    && !predecessorStart.plusDays(lag).isAfter(successorStart);
-            case FF -> predecessorEnd != null && successorEnd != null
-                    && !predecessorEnd.plusDays(lag).isAfter(successorEnd);
-            case SF -> predecessorStart != null && successorEnd != null
-                    && !predecessorStart.plusDays(lag).isAfter(successorEnd);
-        };
-    }
-
-    private DeliveryPackage packageById(
-            List<CoordinationCommercialQueryService.PackageView> packages,
-            UUID packageId) {
-        return packages.stream()
-                .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
-                .filter(item -> item.getId().equals(packageId))
-                .findFirst()
-                .orElse(null);
+        boolean blockedDependency = item.dependencies().stream()
+                .anyMatch(dependency -> dependency.isBlocking()
+                        && dependency.getStatus() == org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus.ACTIVE
+                        && item.deliveryPackage().getId().equals(dependency.getSuccessorPackageId()));
+        return blockedTask || blockedDependency;
     }
 
     /** Lists the packages that make one readiness check incomplete. */

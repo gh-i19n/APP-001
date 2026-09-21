@@ -43,7 +43,7 @@ export function ArrangementToggle({
       {GRAPH_ARRANGEMENTS.map((arrangement) => (
         <ToggleGroupItem
           aria-label={`Arrange by ${arrangement.label}`}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={arrangement.value}
           value={arrangement.value}
         >
@@ -101,7 +101,7 @@ export function OrientationToggle({
       {GRAPH_ORIENTATIONS.map((orientation) => (
         <ToggleGroupItem
           aria-label={orientation.ariaLabel}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={orientation.value}
           value={orientation.value}
         >
@@ -145,7 +145,7 @@ export function OverlayToggle({
       {GRAPH_OVERLAYS.map((overlay) => (
         <ToggleGroupItem
           aria-label={`Toggle ${overlay.label} overlay`}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={overlay.value}
           value={overlay.value}
         >

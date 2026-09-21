@@ -616,6 +616,8 @@ public class DeliveryPackageCommandService {
         // re-placed on the timeline.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         validateSchedule(command.targetStartDate(), command.targetEndDate());
+        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
+        validateReadinessOutsideEvent(event, command.targetEndDate());
         if (command.scheduleWindow() == null) {
             throw new IllegalArgumentException("Package schedule window is required.");
         }
@@ -716,6 +718,9 @@ public class DeliveryPackageCommandService {
         DeliveryPackage successorPackage = requirePackage(event, successor.getDeliveryPackageId());
         if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
+        }
+        if (!predecessorPackage.getId().equals(successorPackage.getId())) {
+            throw new IllegalArgumentException("Service dependencies must connect services within the same package.");
         }
         List<ServiceDependency> existing = commercialPort
             .findServiceDependenciesByPlanId(predecessorPackage.getCoordinationPlanId());
@@ -1247,6 +1252,8 @@ public class DeliveryPackageCommandService {
                 "The Package Lead must have an active Eventorch account.");
         }
         validateSchedule(command.targetStartDate(), command.targetEndDate());
+        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
+        validateReadinessOutsideEvent(event, command.targetEndDate());
     }
 
     /** Enforces the minimum package definition before work becomes executable. */
@@ -1359,16 +1366,6 @@ public class DeliveryPackageCommandService {
             throw new IllegalStateException(
                 "Record or waive every open package decision before accepting the package.");
         }
-        boolean activeBlocker = commercialPort
-            .findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId()).stream()
-            .anyMatch(item -> item.getStatus() == PackageDependencyStatus.ACTIVE
-                && item.isBlocking()
-                && (item.getPredecessorPackageId().equals(deliveryPackage.getId())
-                    || item.getSuccessorPackageId().equals(deliveryPackage.getId())));
-        if (activeBlocker) {
-            throw new IllegalStateException(
-                "Satisfy or waive active package dependencies before accepting the package.");
-        }
     }
 
     /** Resolves a package inside its event boundary. */
@@ -1401,9 +1398,43 @@ public class DeliveryPackageCommandService {
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate
     ) {
+        LocalDate today = LocalDate.now();
+        if (targetStartDate != null && targetStartDate.isBefore(today)) {
+            throw new IllegalArgumentException("Package preparation cannot start in the past.");
+        }
+        if (targetEndDate != null && targetEndDate.isBefore(today)) {
+            throw new IllegalArgumentException("Package readiness date cannot be in the past.");
+        }
         if (targetStartDate != null && targetEndDate != null
             && targetEndDate.isBefore(targetStartDate)) {
             throw new IllegalArgumentException("Package end date cannot precede its start date.");
+        }
+    }
+
+    /** Ensures package preparation begins before the event starts. */
+    private void validatePreparationStartsBeforeEvent(
+        Event event,
+        java.time.LocalDate targetStartDate
+    ) {
+        if (event.getStartDate() == null || targetStartDate == null) return;
+        if (!targetStartDate.isBefore(event.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Package preparation must start before the event begins."
+            );
+        }
+    }
+
+    /** Keeps package readiness dates outside the live event window. */
+    private void validateReadinessOutsideEvent(
+        Event event,
+        java.time.LocalDate targetEndDate
+    ) {
+        if (event.getStartDate() == null || event.getEndDate() == null || targetEndDate == null) return;
+        if (!targetEndDate.isBefore(event.getStartDate())
+            && !targetEndDate.isAfter(event.getEndDate())) {
+            throw new IllegalArgumentException(
+                "Package readiness date cannot fall during the event."
+            );
         }
     }
 

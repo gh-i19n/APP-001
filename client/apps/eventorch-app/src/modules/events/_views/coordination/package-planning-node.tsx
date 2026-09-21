@@ -13,6 +13,7 @@ import {
 export interface PackagePlanningNodeData extends Record<string, unknown> {
   readonly deliveryPackage: DeliveryPackage;
   readonly critical: boolean;
+  readonly planningIncomplete: boolean;
   readonly focus: "default" | "selected" | "related" | "dimmed";
   readonly blocked: boolean;
   readonly orientation: "LR" | "TB";
@@ -50,9 +51,22 @@ export function PackagePlanningNodeComponent({
             {item.name}
           </h3>
         </div>
-        <span className="shrink-0 text-xs text-foreground-muted">
-          {PACKAGE_HEALTH_LABELS[item.health]}
-        </span>
+        <Badge
+          className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
+          variant={
+            data.planningIncomplete && item.health === "ON_TRACK"
+              ? "warning"
+              : item.health === "BLOCKED"
+                ? "danger"
+                : item.health === "AT_RISK"
+                  ? "warning"
+                  : "success"
+          }
+        >
+          {data.planningIncomplete && item.health === "ON_TRACK"
+            ? "Planning incomplete"
+            : PACKAGE_HEALTH_LABELS[item.health]}
+        </Badge>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-foreground-muted">
         <span className="inline-flex items-center gap-1">

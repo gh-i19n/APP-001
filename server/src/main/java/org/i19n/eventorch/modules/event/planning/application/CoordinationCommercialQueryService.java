@@ -21,7 +21,6 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDepe
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
@@ -151,8 +150,7 @@ public class CoordinationCommercialQueryService {
                 engagements
             ),
             deletable,
-            readyToAccept(
-                deliveryPackage, engagements, deliverables, decisions, relatedDependencies)
+                readyToAccept(deliveryPackage, engagements, deliverables, decisions)
         );
     }
 
@@ -166,8 +164,7 @@ public class CoordinationCommercialQueryService {
         DeliveryPackage deliveryPackage,
         List<ServiceEngagement> engagements,
         List<PackageDeliverable> deliverables,
-        List<PackageDecision> decisions,
-        List<PackageDependency> dependencies
+        List<PackageDecision> decisions
     ) {
         boolean inDeliverySpan = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACTIVE
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED;
@@ -179,14 +176,10 @@ public class CoordinationCommercialQueryService {
                 || item.getStatus() == PackageDeliverableStatus.WAIVED);
         boolean decisionsDone = decisions.stream()
             .noneMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN);
-        boolean blockersSettled = dependencies.stream()
-            .noneMatch(item -> item.isBlocking()
-                && item.getStatus() == PackageDependencyStatus.ACTIVE);
         return inDeliverySpan
             && engagementsDone
             && deliverablesDone
-            && decisionsDone
-            && blockersSettled;
+            && decisionsDone;
     }
 
     /** Resolves an event inside the signed-in organization. */
