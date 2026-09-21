@@ -11,7 +11,7 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useQueries } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
@@ -331,6 +331,7 @@ function MessageBubble({
  */
 export function MessagesView() {
   const params = useParams<{ readonly eventId?: string }>();
+  const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const { data: session } = useSession();
@@ -498,7 +499,9 @@ export function MessagesView() {
     return new Map(entries);
   }, [packages]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    searchParams.get("package"),
+  );
   const [search, setSearch] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [thread, setThread] = useState<MessageThread>("PACKAGE_TEAM");
@@ -741,17 +744,17 @@ export function MessagesView() {
     <DesignShell active="messages">
       <section
         aria-label="Package conversations"
-        className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14"
+        className="flex h-full min-h-0 w-full flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8"
       >
         <div
           className={cn(
-            "flex min-h-[70svh] flex-col overflow-hidden rounded-xl border border-border bg-surface md:flex-row lg:h-[calc(100svh-12rem)] lg:min-h-[34rem]",
+            "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface md:flex-row",
           )}
         >
           <aside
             aria-label="Conversations"
             className={cn(
-              "flex w-full flex-col border-b border-border bg-surface md:h-full md:w-80 md:border-b-0 md:border-r lg:w-[22rem]",
+              "flex w-full flex-col border-b border-border bg-surface md:h-full md:min-h-0 md:w-80 md:border-b-0 md:border-r lg:w-[22rem]",
               selectedConversationId ? "hidden md:flex" : "flex",
             )}
           >
@@ -940,7 +943,7 @@ export function MessagesView() {
           <section
             aria-label={activePackage ? `${activePackage.name} thread` : "Message thread"}
             className={cn(
-              "min-w-0 flex-1 flex-col md:h-full",
+              "min-w-0 flex-1 flex-col md:h-full md:min-h-0",
               selectedConversationId ? "flex" : "hidden md:flex",
             )}
           >

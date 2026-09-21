@@ -1,28 +1,19 @@
 "use client";
 
-import { CommentThread } from "@eventorch/ui/lib/comment-thread";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@eventorch/ui/components/card";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@eventorch/ui/components/collapsible";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { useSession } from "@/lib/session";
 import {
-  useAddWorkComment,
   useMyWork,
-  useWorkComments,
 } from "../../hooks/use-collaboration";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import {
@@ -37,16 +28,11 @@ import { AddTaskDialog } from "./add-task-dialog";
 import { AdHocTaskDetail } from "./ad-hoc-task-detail";
 import { TaskCard } from "./task-card";
 import { canEventAction } from "../../lib/event-authorization";
-import { cn } from "@eventorch/ui/lib/utils";
 import {
   resolveSelectedWorkId,
   sortMyWork,
   workSourceLabel,
 } from "./my-work-model";
-
-function initials(firstName?: string, lastName?: string): string {
-  return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase() || "?";
-}
 
 function packageHref(eventId: string, packageId: string | null): string | undefined {
   return packageId
@@ -54,10 +40,17 @@ function packageHref(eventId: string, packageId: string | null): string | undefi
     : undefined;
 }
 
+function packageMessagesHref(
+  eventId: string,
+  packageId: string | null,
+): string | undefined {
+  return packageId ? `/events/${eventId}/messages?package=${packageId}` : undefined;
+}
+
 /**
  * The signed-in planner's assigned work for this event. The queue is the
- * primary surface; package ownership and discussion stay behind the item
- * they belong to.
+ * primary surface; discussion lives in Messages, linked from the package
+ * context each item belongs to.
  */
 export function MyWorkView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -65,7 +58,6 @@ export function MyWorkView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const requestedId = searchParams.get("taskId");
-  const { data: session } = useSession();
   const authorization = useEventAuthorization(eventId);
   const canCreateTask = canEventAction(
     authorization.data
@@ -78,7 +70,6 @@ export function MyWorkView() {
   const members = useOrganizationMembers();
   const [selectedId, setSelectedId] = useState<string | null>(requestedId);
   const [addTaskOpen, setAddTaskOpen] = useState(false);
-  const [discussionOpen, setDiscussionOpen] = useState(false);
 
   const packageNameById = useMemo(
     () =>
@@ -100,54 +91,20 @@ export function MyWorkView() {
     () => items.find((item) => item.id === selectedId) ?? null,
     [items, selectedId],
   );
-  const comments = useWorkComments(
-    eventId,
-    selectedItem?.contextType,
-    selectedItem?.contextId,
-  );
-  const addComment = useAddWorkComment(
-    eventId,
-    selectedItem?.contextType,
-    selectedItem?.contextId,
-  );
 
   useEffect(() => {
     const nextId = resolveSelectedWorkId(items, selectedId, requestedId);
     if (nextId !== selectedId) setSelectedId(nextId);
   }, [items, requestedId, selectedId]);
 
-  useEffect(() => {
-    setDiscussionOpen(false);
-  }, [selectedItem?.id]);
-
-  const commentsForDisplay = (comments.data ?? []).map((comment) => {
-    const author = members.data?.find(
-      (member) => member.id === comment.authorId,
-    );
-    const isCurrentUser = comment.authorId === session?.user.id;
-    return {
-      id: comment.id,
-      authorName: isCurrentUser
-        ? (session?.user.employee.fullName ?? "You")
-        : author
-          ? `${author.firstName} ${author.lastName}`.trim()
-          : "Event collaborator",
-      authorInitials: isCurrentUser
-        ? session?.user.employee.fullName
-            .split(" ")
-            .map((part) => part[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase()
-        : initials(author?.firstName, author?.lastName),
-      body: comment.body,
-      timestamp: new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(comment.createdAt)),
-      isCurrentUser,
-    };
-  });
+  // Package context for the Messages deep link. Only package tasks resolve
+  // to a package conversation; ad-hoc and clarification items have none.
+  const messagePackageId =
+    selectedItem?.contextType === "DELIVERY_PACKAGE_TASK"
+      ? (selectedItem.parentContextId ?? null)
+      : null;
+  const messagesHref =
+    eventId != null ? packageMessagesHref(eventId, messagePackageId) : undefined;
 
   return (
     <DesignShell active="my-work">
@@ -253,49 +210,38 @@ export function MyWorkView() {
                     }
                   />
                 )}
-                <Collapsible onOpenChange={setDiscussionOpen} open={discussionOpen}>
-                  <div className="rounded-lg border border-border bg-surface">
-                    <CollapsibleTrigger asChild>
-                      <MainButton
-                        className="h-auto w-full justify-between rounded-lg px-4 py-3"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <Icon name="MessageNotif" size={14} />
-                          Discussion
-                          {commentsForDisplay.length ? (
-                            <span className="font-mono text-xs text-foreground-muted">
-                              {commentsForDisplay.length}
-                            </span>
-                          ) : null}
-                        </span>
+                {messagesHref ? (
+                  <section
+                    aria-label="Discuss in Messages"
+                    className="rounded-lg border border-border bg-surface p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="m-0 flex min-w-0 items-center gap-2 text-sm text-foreground">
                         <Icon
-                          className={cn(
-                            "text-foreground-muted transition-transform",
-                            discussionOpen && "rotate-180",
-                          )}
-                          name="ArrowDown2"
+                          name="Sms"
                           size={14}
+                          className="shrink-0 text-foreground-muted"
                         />
+                        <span className="font-medium">
+                          Questions about this task?
+                        </span>
+                        <span className="truncate text-foreground-muted">
+                          Take it to the package conversation in Messages.
+                        </span>
+                      </p>
+                      <MainButton
+                        href={messagesHref}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                        icon={<Icon name="ArrowRight2" size={13} />}
+                        isRightIconVisible
+                      >
+                        Open Messages
                       </MainButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <CommentThread
-                        className="rounded-none border-0 border-t border-border"
-                        comments={commentsForDisplay}
-                        description={null}
-                        emptyMessage="No comments yet."
-                        showHeader={false}
-                        loading={comments.isLoading}
-                        onSubmit={(body) => addComment.mutateAsync(body)}
-                        placeholder="Add an update"
-                        submitting={addComment.isPending}
-                        title="Discussion"
-                      />
-                    </CollapsibleContent>
-                  </div>
-                </Collapsible>
+                    </div>
+                  </section>
+                ) : null}
               </div>
             ) : null}
           </div>
