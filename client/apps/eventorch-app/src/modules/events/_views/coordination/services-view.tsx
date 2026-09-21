@@ -15,6 +15,7 @@ import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import { useSession } from '@/lib/session'
 import {
   useCoordinationCommercialWorkspace,
 } from '../../hooks/use-corporate-plan'
@@ -22,7 +23,7 @@ import {
   useEventAuthorization,
   useEventTeamMembers,
 } from '../../hooks/use-planner-event'
-import { canEventAction } from '../../lib/event-authorization'
+import { canEventAction, canSourceService } from '../../lib/event-authorization'
 import type {
   DeliveryPackage,
   ServiceEngagement,
@@ -260,7 +261,7 @@ interface PackageGroupProps {
   readonly currency: string
   readonly ownerName: string | null
   readonly masterPlanHref: string | null
-  readonly workspaceHref: (engagementId: string) => string | null
+  readonly workspaceHref: (need: ServiceNeed) => string | null
 }
 
 /**
@@ -321,7 +322,7 @@ function PackageGroup({
             key={need.engagement.id}
             currency={currency}
             need={need}
-            sourceHref={workspaceHref(need.engagement.id)}
+            sourceHref={workspaceHref(need)}
           />
         ))}
       </div>
@@ -344,6 +345,7 @@ export function ServicesView() {
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
+  const { data: session } = useSession()
   const actor = authorization.data
     ? {
         role: authorization.data.myEventRole,
@@ -354,6 +356,9 @@ export function ServicesView() {
   // routes into Vendors. Everyone else reads the register (navigation to a
   // mutation surface would only dead-end at a permission wall on Vendors).
   const canSource = canEventAction(actor, 'GOVERN_COORDINATION')
+  const currentTeamMemberId =
+    teamQuery.data?.find((member) => member.userId === session?.user.id)?.id ??
+    null
 
   const [phaseFilter, setPhaseFilter] = useState<EngagementPhaseKey | 'ALL'>(
     'ALL',
@@ -436,12 +441,17 @@ export function ServicesView() {
     (need) => engagementPhase(need.engagement.lifecycleStatus) === 'TO_SOURCE',
   ).length
 
-  // Each row opens the single-service workspace, where that service's whole life
-  // is worked in one place. Gated on coordination governance for now, matching
-  // who can act on the sourcing controls the workspace surfaces.
-  const workspaceHref = (engagementId: string): string | null =>
-    canSource && eventId
-      ? `/events/${eventId}/coordination/services/${engagementId}`
+  // A coordinator may open only the service assigned to them. A Package Lead
+  // owns every provider service in their package; the Lead Planner owns all.
+  const workspaceHref = (need: ServiceNeed): string | null =>
+    eventId &&
+    canSourceService(
+      actor,
+      need.deliveryPackage,
+      need.engagement,
+      currentTeamMemberId,
+    )
+      ? `/events/${eventId}/coordination/services/${need.engagement.id}`
       : null
 
   const masterPlanHref = (packageId: string): string | null =>

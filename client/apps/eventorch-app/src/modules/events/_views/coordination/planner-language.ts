@@ -14,8 +14,8 @@ import type {
 /** Gives each stable package-team authority a planner-facing explanation. */
 export const PACKAGE_TEAM_ROLE_LABELS: Record<PackageTeamRole, string> = {
   ACCOUNTABLE: "Package Lead",
-  RESPONSIBLE: "Delivery team member",
-  CONTRIBUTOR: "Contributor",
+  RESPONSIBLE: "Package coordinator",
+  CONTRIBUTOR: "Package team member",
   REVIEWER: "Output reviewer",
   OBSERVER: "Observer",
 };

@@ -38,7 +38,7 @@ import {
   useStageReadiness,
 } from '../../hooks/use-planner-event'
 import { useSession } from '@/lib/session'
-import { canPackage } from '../../lib/event-authorization'
+import { canPackage, canSourceService } from '../../lib/event-authorization'
 import { feedback } from '@/lib/tools/feedback'
 import type {
   CommercialLedgerEntry,
@@ -326,6 +326,14 @@ export function ServiceWorkspaceView() {
         resolved.deliveryPackage,
         currentTeamMemberId,
         'MANAGE_ASSIGNED_DELIVERY',
+    )
+    : false
+  const canManageSourcing = resolved
+    ? canSourceService(
+        actor,
+        resolved.deliveryPackage,
+        resolved.engagement,
+        currentTeamMemberId,
       )
     : false
   const canAcceptOutputs = resolved
@@ -551,7 +559,7 @@ export function ServiceWorkspaceView() {
                   </div>
                   <div>
                     <p className={cn('m-0 text-xs text-foreground-muted')}>
-                      Internal coordinator
+                      Service coordinator
                     </p>
                     <p
                       className={cn(
@@ -654,7 +662,7 @@ export function ServiceWorkspaceView() {
                               <span>
                                 Record a realistic working estimate so supplier proposals can be assessed against the package budget.
                               </span>
-                              {canManageDelivery ? (
+                              {canManageSourcing ? (
                                 <MainButton
                                   onClick={() => setEditServiceOpen(true)}
                                   size='sm'
@@ -668,7 +676,7 @@ export function ServiceWorkspaceView() {
                           </Alert>
                         ) : (
                           <RfpWorkingPanel
-                          canManage={canManageDelivery}
+                          canManage={canManageSourcing}
                           currency={currency}
                           need={resolved}
                           pending={{

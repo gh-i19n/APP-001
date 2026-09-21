@@ -1,5 +1,8 @@
 import type { EventPermission, EventRole } from "../types/orchestration";
-import type { DeliveryPackage } from "../types/coordination-commercial";
+import type {
+  DeliveryPackage,
+  ServiceEngagement,
+} from "../types/coordination-commercial";
 
 export type PackageAuthorizationAction =
   | "MANAGE_PACKAGE_TEAM"
@@ -115,10 +118,39 @@ export function canPackage(
   if (
     (packageMember.role === "ACCOUNTABLE" ||
       packageMember.role === "RESPONSIBLE") &&
-    (action === "MANAGE_ASSIGNED_PACKAGE" ||
-      action === "MANAGE_ASSIGNED_DELIVERY")
+    action === "MANAGE_ASSIGNED_PACKAGE"
+  ) {
+    return true;
+  }
+  if (
+    (packageMember.role === "ACCOUNTABLE" ||
+      packageMember.role === "RESPONSIBLE") &&
+    action === "MANAGE_ASSIGNED_DELIVERY"
   ) {
     return true;
   }
   return false;
+}
+
+/** Limits provider sourcing to the service's assigned coordinator or Package Lead. */
+export function canSourceService(
+  authorization: EventAuthorizationSnapshot | null | undefined,
+  deliveryPackage: DeliveryPackage,
+  engagement: ServiceEngagement,
+  currentTeamMemberId: string | null | undefined,
+): boolean {
+  if (!authorization) return false;
+  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
+    return true;
+  }
+  if (authorization.role === "LEAD_PLANNER") return true;
+  if (!currentTeamMemberId) return false;
+  const packageMember = deliveryPackage.packageTeam.find(
+    (member) => member.teamMemberId === currentTeamMemberId,
+  );
+  if (!packageMember) return false;
+  return (
+    packageMember.role === "ACCOUNTABLE" ||
+    engagement.coordinatorPackageMemberId === packageMember.id
+  );
 }

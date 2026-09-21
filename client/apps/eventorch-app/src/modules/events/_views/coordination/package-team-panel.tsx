@@ -271,7 +271,7 @@ export function PackageTeamPanel({
                       </p>
                     ) : null} */}
                     <p className={cn('text-xs text-foreground-muted')}>
-                      {packageMember.responsibility}
+                      {PACKAGE_TEAM_ROLE_LABELS[packageMember.role]}
                     </p>
                   </div>
                 </div>

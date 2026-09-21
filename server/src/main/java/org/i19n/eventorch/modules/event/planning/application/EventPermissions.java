@@ -234,7 +234,8 @@ public class EventPermissions {
                 requested == EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE
                     || requested == EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY
                     || requested == EventAuthorizationAction.POST_TO_FEED;
-            case CONTRIBUTOR -> requested == EventAuthorizationAction.POST_TO_FEED;
+            case CONTRIBUTOR ->
+                requested == EventAuthorizationAction.POST_TO_FEED;
             case REVIEWER ->
                 requested == EventAuthorizationAction.ACCEPT_PACKAGE_OUTPUT
                     || requested == EventAuthorizationAction.POST_TO_FEED;
@@ -463,17 +464,57 @@ public class EventPermissions {
      * <p>Read-only transactional for the same reason as
      * {@link #canPackageAction}: it is invoked from {@code @PreAuthorize} and
      * reads the RFP through a raw-EntityManager port that needs a session, then
-     * delegates package authority to {@code canPackageAction}. The transaction
-     * opened here covers that nested lookup too.</p>
+     * evaluates the RFP's own service-sourcing assignment.</p>
      */
     @Transactional(readOnly = true)
-    public boolean canRfpAction(String idOrSlug, UUID rfpId, String action) {
+    public boolean canRfpAction(String idOrSlug, UUID rfpId) {
         UUID eventId = resolveEventId(idOrSlug);
         if (eventId == null || rfpId == null) return false;
         return procurementPort.findRfpByIdAndEventId(rfpId, eventId)
-            .map(rfp -> canPackageAction(
-                eventId.toString(), rfp.getDeliveryPackageId(), action))
+            .map(rfp -> canSourceService(
+                eventId.toString(), rfp.getDeliveryPackageId(),
+                rfp.getServiceEngagementId()))
             .orElse(false);
+    }
+
+    /**
+     * Limits sourcing to the Lead Planner, the Package Lead, or the internal
+     * coordinator explicitly assigned to this provider service. A package-team
+     * role alone never grants access to a colleague's supplier work.
+     */
+    @Transactional(readOnly = true)
+    public boolean canSourceService(
+        String idOrSlug,
+        UUID packageId,
+        UUID engagementId
+    ) {
+        UUID eventId = resolveEventId(idOrSlug);
+        UUID userId = tenantContext.getUserId();
+        if (eventId == null || packageId == null || engagementId == null || userId == null
+            || !can(eventId, EventPermission.READ.name())) return false;
+        if (membershipService.hasClaim(
+            userId, tenantContext.getOrganizationId(),
+            OrgClaims.OrgClaim.EVENTS_MANAGE_ALL
+        )) return true;
+        if (roleOf(eventId, userId) == EventRole.LEAD_PLANNER) return true;
+        if (coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .isEmpty()) return false;
+
+        var engagement = coordinationCommercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElse(null);
+        if (engagement == null) return false;
+        var packageMember = coordinationCommercialPort.findActivePackageTeam(packageId).stream()
+            .filter(member -> member.getTeamMemberId() != null)
+            .filter(member -> teamMemberRepository.findById(member.getTeamMemberId())
+                .map(teamMember -> userId.equals(teamMember.getUserId()))
+                .orElse(false))
+            .findFirst()
+            .orElse(null);
+        if (packageMember == null) return false;
+        return packageMember.getRole() == PackageTeamRole.ACCOUNTABLE
+            || packageMember.getId().equals(engagement.getCoordinatorPackageMemberId());
     }
 
     /**

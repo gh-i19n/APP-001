@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ConceptInternalReview;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,6 +147,40 @@ class EventPermissionsTaskTest {
         assertThat(permissions.ownsDeliverable(
             eventId.toString(), packageId, deliverableId))
             .isTrue();
+    }
+
+    @Test
+    void serviceCoordinatorMaySourceOnlyTheirAssignedService() {
+        onTeamAs(EventRole.COLLABORATOR);
+        UUID packageMemberId = UUID.randomUUID();
+        UUID teamMemberId = UUID.randomUUID();
+        PackageTeamMember packageMember = new PackageTeamMember();
+        packageMember.setId(packageMemberId);
+        packageMember.setTeamMemberId(teamMemberId);
+        packageMember.setRole(org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole.RESPONSIBLE);
+        EventTeamMember eventMember = new EventTeamMember();
+        eventMember.setId(teamMemberId);
+        eventMember.setUserId(userId);
+        ServiceEngagement engagement = new ServiceEngagement();
+        engagement.setCoordinatorPackageMemberId(packageMemberId);
+        DeliveryPackage deliveryPackage = new DeliveryPackage();
+        deliveryPackage.setId(packageId);
+        deliveryPackage.setEventId(eventId);
+        when(coordinationCommercialPort.findPackageByIdAndEventId(packageId, eventId))
+            .thenReturn(Optional.of(deliveryPackage));
+        when(coordinationCommercialPort.findEngagementByIdAndPackageId(deliverableId, packageId))
+            .thenReturn(Optional.of(engagement));
+        when(coordinationCommercialPort.findActivePackageTeam(packageId))
+            .thenReturn(List.of(packageMember));
+        when(teamMemberRepository.findById(teamMemberId)).thenReturn(Optional.of(eventMember));
+
+        assertThat(permissions.canSourceService(eventId.toString(), packageId, deliverableId))
+            .isTrue();
+
+        engagement.setCoordinatorPackageMemberId(UUID.randomUUID());
+
+        assertThat(permissions.canSourceService(eventId.toString(), packageId, deliverableId))
+            .isFalse();
     }
 
     private void onTeamAs(EventRole role) {

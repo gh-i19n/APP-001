@@ -496,7 +496,7 @@ export function AddPackageRecordDialog({
 
           {kind === "engagement" ? (
             <div className={cn("space-y-2")}>
-              <Label>Internal service coordinator</Label>
+              <Label>Service coordinator</Label>
               {serviceCoordinators.length ? (
                 <Select
                   value={serviceCoordinatorId}

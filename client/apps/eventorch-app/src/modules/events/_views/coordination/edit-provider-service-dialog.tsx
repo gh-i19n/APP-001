@@ -166,10 +166,10 @@ export function EditProviderServiceDialog({
           />
         </div>
         <div className={cn("space-y-2")}>
-          <Label>Internal service coordinator</Label>
+          <Label>Service coordinator</Label>
           <Select value={coordinatorId} onValueChange={setCoordinatorId}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose a package coordinator" />
+              <SelectValue placeholder="Choose a service coordinator" />
             </SelectTrigger>
             <SelectContent>
               {coordinators.map((coordinator) => (
