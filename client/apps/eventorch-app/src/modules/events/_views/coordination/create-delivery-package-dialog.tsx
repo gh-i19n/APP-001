@@ -54,6 +54,7 @@ export interface DeliveryPackageDraft {
   readonly sourceType?: string;
   readonly sourceReference?: string;
   readonly scheduleWindow?: PackageScheduleWindow;
+  /** Legacy template data; package budgets are now set after creation. */
   readonly budgetPurposes?: readonly {
     readonly label: string;
     readonly amount: number;
@@ -110,9 +111,6 @@ export function CreateDeliveryPackageDialog({
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetStartDate, setTargetStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
-  const [budgetPurposes, setBudgetPurposes] = useState<
-    { label: string; amount: number }[]
-  >([]);
   const [providerServices, setProviderServices] = useState<
     { name: string; brief: string; estimatedAmount: number }[]
   >([]);
@@ -124,7 +122,6 @@ export function CreateDeliveryPackageDialog({
     (member) => member.eventRole !== "LEAD_PLANNER" && member.userId,
   );
   const hasIncompleteChildren =
-    budgetPurposes.some((item) => !item.label.trim() || item.amount < 0) ||
     providerServices.some(
       (item) =>
         !item.name.trim() || !item.brief.trim() || item.estimatedAmount < 0,
@@ -134,8 +131,6 @@ export function CreateDeliveryPackageDialog({
     ) ||
     tasks.some((item) => !item.title.trim());
   const requiresOwner = true;
-  const hasUnresolvedBudgetPurpose =
-    budgetPurposes.length > 0 && budgetTreatment === "TO_BE_ESTIMATED";
   const invalidDateRange =
     Boolean(targetStartDate && targetEndDate) &&
     targetEndDate < targetStartDate;
@@ -165,19 +160,6 @@ export function CreateDeliveryPackageDialog({
     setOwnerId(undefined);
     setTargetStartDate("");
     setTargetEndDate("");
-    setBudgetPurposes(
-      initialDraft?.budgetPurposes?.length
-        ? [
-            {
-              label: initialDraft.budgetPurposes[0].label,
-              amount: initialDraft.budgetPurposes.reduce(
-                (total, item) => total + item.amount,
-                0,
-              ),
-            },
-          ]
-        : [],
-    );
     setProviderServices(
       initialDraft?.providerServices?.map((item) => ({
         ...item,
@@ -202,7 +184,6 @@ export function CreateDeliveryPackageDialog({
         accountableTeamMemberId: ownerId,
         targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
-        budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
         providerServices: providerServices.filter(
           (item) => item.name.trim() && item.brief.trim(),
         ),
@@ -224,7 +205,6 @@ export function CreateDeliveryPackageDialog({
           setOwnerId(undefined);
           setTargetStartDate("");
           setTargetEndDate("");
-          setBudgetPurposes([]);
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
@@ -262,7 +242,6 @@ export function CreateDeliveryPackageDialog({
               !targetStartDate ||
               !targetEndDate ||
               hasIncompleteChildren ||
-              hasUnresolvedBudgetPurpose ||
               invalidDateRange ||
               preparationStartsDuringOrAfterEvent ||
               readinessFallsDuringEvent ||
@@ -493,58 +472,6 @@ export function CreateDeliveryPackageDialog({
           </div>
         </TabsContent>
         <TabsContent className="mt-0" value="budget-delivery">
-          <BuilderSection
-            actionLabel="Add budget purpose"
-            showAction
-            title="Package budget"
-            onAdd={() =>
-              setBudgetPurposes((current) =>
-                current.length === 0 ? [{ label: "", amount: 0 }] : current,
-              )
-            }
-          >
-            {budgetPurposes.map((purpose, index) => (
-              <div className="grid gap-2 lg:grid-cols-12" key={index}>
-                <Input
-                  aria-label="Package budget name"
-                  className="lg:col-span-9"
-                  placeholder="Package budget name"
-                  value={purpose.label}
-                  onChange={(event) =>
-                    setBudgetPurposes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, label: event.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-                <Input
-                  aria-label={`Budget amount ${index + 1}`}
-                  className="lg:col-span-3"
-                  min="0"
-                  type="number"
-                  value={purpose.amount}
-                  onChange={(event) =>
-                    setBudgetPurposes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, amount: Number(event.target.value) }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-              </div>
-            ))}
-          </BuilderSection>
-          {hasUnresolvedBudgetPurpose ? (
-            <p aria-live="polite" className="m-0 text-xs text-foreground-muted">
-              Choose how this package will be paid for before adding a budget
-              purpose.
-            </p>
-          ) : null}
           <div className="grid gap-3 lg:grid-cols-2">
             <BuilderSection
               actionLabel="Add provider service"

@@ -52,11 +52,11 @@ export type PackageRecordKind =
 interface AddPackageRecordDialogProps {
   readonly eventId: string;
   readonly packageId: string;
-  readonly packageName: string;
-  readonly packageScope: string;
   readonly kind: PackageRecordKind | null;
   readonly taskAssignees: readonly PackageMemberOption[];
   readonly serviceCoordinators: readonly PackageMemberOption[];
+  /** Package-level funding is chosen during package setup, not per allocation. */
+  readonly budgetTreatment: PackageBudgetTreatment;
   readonly allocations: readonly PackageAllocation[];
   /**
    * The package's provider engagements, offered when adding a deliverable so a
@@ -76,7 +76,7 @@ interface AddPackageRecordDialogProps {
 }
 
 const TITLES: Record<PackageRecordKind, string> = {
-  allocation: "Set aside package budget",
+  allocation: "Set package budget",
   ledger: "Update package cost estimate",
   engagement: "Add a required provider service",
   deliverable: "Add an expected deliverable",
@@ -90,11 +90,10 @@ const TITLES: Record<PackageRecordKind, string> = {
 export function AddPackageRecordDialog({
   eventId,
   packageId,
-  packageName,
-  packageScope,
   kind,
   taskAssignees,
   serviceCoordinators,
+  budgetTreatment,
   allocations,
   serviceEngagements,
   onOpenChange,
@@ -114,12 +113,12 @@ export function AddPackageRecordDialog({
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
   const [taskOwnerId, setTaskOwnerId] = useState<string | undefined>();
-  const [serviceCoordinatorId, setServiceCoordinatorId] =
-    useState<string | undefined>();
-  const [deliverableOwnerId, setDeliverableOwnerId] =
-    useState<string | undefined>();
-  const [fundingTreatment, setFundingTreatment] =
-    useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
+  const [serviceCoordinatorId, setServiceCoordinatorId] = useState<
+    string | undefined
+  >();
+  const [deliverableOwnerId, setDeliverableOwnerId] = useState<
+    string | undefined
+  >();
   const [allocationId, setAllocationId] = useState<string | undefined>();
   /**
    * Which provider engagement a deliverable belongs to. Undefined means the
@@ -171,16 +170,6 @@ export function AddPackageRecordDialog({
    * switches to explaining the prerequisite and offering to create it.
    */
   const missingBudgetPurpose = kind === "ledger" && allocations.length === 0;
-  const allocationNeedsExplanation =
-    kind === "allocation" &&
-    name.trim().length > 0 &&
-    !name
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((word) => word.length > 3)
-      .some((word) =>
-        `${packageName} ${packageScope}`.toLowerCase().includes(word),
-      );
   const dateOutsideEventWindow =
     (kind === "task" || kind === "deliverable") &&
     eventStart !== null &&
@@ -219,8 +208,8 @@ export function AddPackageRecordDialog({
       allocate.mutate(
         {
           packageId,
-          label: name,
-          fundingTreatment,
+          label: "Package budget",
+          fundingTreatment: budgetTreatment,
           amount: Number(amount),
           notes: description || undefined,
         },
@@ -249,10 +238,10 @@ export function AddPackageRecordDialog({
         {
           packageId,
           name,
-        brief: description,
-        estimatedAmount: Number(amount),
-        coordinatorPackageMemberId: serviceCoordinatorId!,
-        targetDeliveryDate: date || undefined,
+          brief: description,
+          estimatedAmount: Number(amount),
+          coordinatorPackageMemberId: serviceCoordinatorId!,
+          targetDeliveryDate: date || undefined,
         },
         { onSuccess: complete, onError },
       );
@@ -308,26 +297,29 @@ export function AddPackageRecordDialog({
               Set aside package budget
             </MainButton>
           ) : (
-          <MainButton
-            isDisabled={
-              pending ||
-              !name.trim() ||
-              (kind === "engagement" && !description.trim()) ||
-              (kind === "engagement" && !serviceCoordinatorId) ||
-              (kind === "deliverable" &&
-                (!criteria.trim() || !deliverableOwnerId)) ||
-              ((kind === "allocation" || kind === "ledger") &&
-                (!amount || Number.isNaN(Number(amount)))) ||
-              (kind === "engagement" &&
-                (!amount || Number.isNaN(Number(amount)))) ||
-              (kind === "ledger" && !allocationId) ||
-              (allocationNeedsExplanation && !description.trim())
-            }
-            isLoading={pending}
-            onClick={submit}
-          >
-            {pending ? "Saving…" : "Add to package"}
-          </MainButton>
+            <MainButton
+              isDisabled={
+                pending ||
+                (kind !== "allocation" && !name.trim()) ||
+                (kind === "engagement" && !description.trim()) ||
+                (kind === "engagement" && !serviceCoordinatorId) ||
+                (kind === "deliverable" &&
+                  (!criteria.trim() || !deliverableOwnerId)) ||
+                ((kind === "allocation" || kind === "ledger") &&
+                  (!amount || Number.isNaN(Number(amount)))) ||
+                (kind === "engagement" &&
+                  (!amount || Number.isNaN(Number(amount)))) ||
+                (kind === "ledger" && !allocationId)
+              }
+              isLoading={pending}
+              onClick={submit}
+            >
+              {pending
+                ? "Saving…"
+                : kind === "allocation"
+                  ? "Set package budget"
+                  : "Add to package"}
+            </MainButton>
           )}
         </div>
       }
@@ -336,10 +328,7 @@ export function AddPackageRecordDialog({
       onOpenChange={onOpenChange}
     >
       {missingBudgetPurpose ? (
-        <InlineNotice
-          title="Set aside package budget first"
-          tone="info"
-        >
+        <InlineNotice title="Set aside package budget first" tone="info">
           A cost estimate records what this package is now expected to spend
           against a budget purpose you have already set aside. This package does
           not have one yet, so there is nothing to record the estimate against.
@@ -347,348 +336,342 @@ export function AddPackageRecordDialog({
           estimate against it.
         </InlineNotice>
       ) : (
-      <div className={cn("space-y-4")}>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="package-record-name">
-            {kind === "task"
-              ? "Task"
-              : kind === "allocation"
-                ? "Budget purpose"
-                : kind === "ledger"
-                  ? "Estimate name"
-                  : "Name"}
-          </Label>
-          <Input
-            id="package-record-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {allocationNeedsExplanation ? (
-            <p className={cn("text-xs leading-relaxed text-warning")}>
-              This purpose does not appear in the package direction. Explain
-              why it belongs here, or add it to a more suitable package.
-            </p>
-          ) : null}
-        </div>
-
-        {kind === "allocation" ? (
-          <>
+        <div className={cn("space-y-4")}>
+          {kind !== "allocation" ? (
             <div className={cn("space-y-2")}>
-              <Label>How will this be paid for?</Label>
+              <Label htmlFor="package-record-name">
+                {kind === "task"
+                  ? "Task"
+                  : kind === "ledger"
+                    ? "Estimate name"
+                    : "Name"}
+              </Label>
+              <Input
+                id="package-record-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {kind === "allocation" ? (
+            <>
+              <div className={cn("space-y-2")}>
+                <Label htmlFor="package-record-amount">
+                  Planned package budget
+                </Label>
+                <Input
+                  id="package-record-amount"
+                  min="0"
+                  type="number"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+              </div>
+              <p className={cn("text-xs text-foreground-muted")}>
+                Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this
+                in package setup.
+              </p>
+              <div className={cn("space-y-2")}>
+                <Label htmlFor="package-record-description">
+                  Planning note{" "}
+                  <span className={cn("text-foreground-muted")}>
+                    (optional)
+                  </span>
+                </Label>
+                <Textarea
+                  id="package-record-description"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {kind === "ledger" ? (
+            <>
+              <div className={cn("space-y-2")}>
+                <Label>
+                  Which budget purpose does this estimate belong to?
+                </Label>
+                <Select value={allocationId} onValueChange={setAllocationId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a package budget purpose" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allocations.map((allocation) => (
+                      <SelectItem key={allocation.id} value={allocation.id}>
+                        {allocation.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className={cn("space-y-2")}>
+                <Label htmlFor="package-record-ledger-amount">Amount</Label>
+                <Input
+                  id="package-record-ledger-amount"
+                  min="0"
+                  type="number"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <div className={cn("space-y-2")}>
+              <Label htmlFor="package-record-service-estimate">
+                Service estimate
+              </Label>
+              <Input
+                id="package-record-service-estimate"
+                min="0"
+                type="number"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {kind !== "allocation" ? (
+            <div className={cn("space-y-2")}>
+              <Label htmlFor="package-record-description">
+                {kind === "engagement"
+                  ? "What must the provider deliver?"
+                  : "Description"}
+              </Label>
+              <Textarea
+                id="package-record-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {kind === "deliverable" ? (
+            <div className={cn("space-y-2")}>
+              <Label htmlFor="package-record-criteria">
+                Acceptance criteria
+              </Label>
+              <Textarea
+                id="package-record-criteria"
+                value={criteria}
+                onChange={(event) => setCriteria(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <div className={cn("space-y-2")}>
+              <Label>Internal service coordinator</Label>
+              {serviceCoordinators.length ? (
+                <Select
+                  value={serviceCoordinatorId}
+                  onValueChange={setServiceCoordinatorId}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose an accountable coordinator" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {serviceCoordinators.map((coordinator) => (
+                      <SelectItem
+                        key={coordinator.packageMemberId}
+                        value={coordinator.packageMemberId}
+                      >
+                        {coordinator.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <InlineNotice
+                  title="Add a package coordinator first"
+                  tone="info"
+                >
+                  A provider relationship needs an Accountable or Responsible
+                  package member to coordinate it. Add that responsibility in
+                  the package Team section, then return here.
+                </InlineNotice>
+              )}
+            </div>
+          ) : null}
+
+          {kind === "deliverable" ? (
+            <div className={cn("space-y-2")}>
+              <Label>Output owner</Label>
+              {taskAssignees.length ? (
+                <Select
+                  value={deliverableOwnerId}
+                  onValueChange={setDeliverableOwnerId}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose who prepares this output" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {taskAssignees.map((owner) => (
+                      <SelectItem
+                        key={owner.packageMemberId}
+                        value={owner.packageMemberId}
+                      >
+                        {owner.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <InlineNotice
+                  title="Establish the package team first"
+                  tone="info"
+                >
+                  Add an Accountable, Responsible, or Contributor member in the
+                  Team section before defining an owned output.
+                </InlineNotice>
+              )}
+            </div>
+          ) : null}
+
+          {/*
+          Ties a deliverable to the provider engagement that produces it, so the
+          Service Workspace can show a service's outputs (it filters on this
+          link). Only offered when the package has engagements; an internal
+          package's package-level output stays "Not tied to a service".
+        */}
+          {kind === "deliverable" && serviceEngagements.length > 0 ? (
+            <div className={cn("space-y-2")}>
+              <Label>For which service?</Label>
               <Select
-                value={fundingTreatment}
+                value={engagementId ?? "none"}
                 onValueChange={(value) =>
-                  setFundingTreatment(value as PackageBudgetTreatment)
+                  setEngagementId(value === "none" ? undefined : value)
                 }
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(BUDGET_TREATMENT_LABELS)
-                    .filter(([value]) => value !== "TO_BE_ESTIMATED")
-                    .map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-amount">Amount</Label>
-              <Input
-                id="package-record-amount"
-                min="0"
-                type="number"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-            </div>
-          </>
-        ) : null}
-
-        {kind === "ledger" ? (
-          <>
-            <div className={cn("space-y-2")}>
-              <Label>Which budget purpose does this estimate belong to?</Label>
-              <Select value={allocationId} onValueChange={setAllocationId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a package budget purpose" />
-                </SelectTrigger>
-                <SelectContent>
-                  {allocations.map((allocation) => (
-                    <SelectItem key={allocation.id} value={allocation.id}>
-                      {allocation.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-ledger-amount">Amount</Label>
-              <Input
-                id="package-record-ledger-amount"
-                min="0"
-                type="number"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-            </div>
-          </>
-        ) : null}
-
-        {kind === "engagement" ? (
-          <div className={cn("space-y-2")}>
-            <Label htmlFor="package-record-service-estimate">Service estimate</Label>
-            <Input
-              id="package-record-service-estimate"
-              min="0"
-              type="number"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-          </div>
-        ) : null}
-
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="package-record-description">
-            {kind === "engagement"
-              ? "What must the provider deliver?"
-              : kind === "allocation"
-                ? allocationNeedsExplanation
-                  ? "Why does this belong in this package?"
-                  : "Notes"
-                : "Description"}
-          </Label>
-          <Textarea
-            id="package-record-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
-
-        {kind === "deliverable" ? (
-          <div className={cn("space-y-2")}>
-            <Label htmlFor="package-record-criteria">Acceptance criteria</Label>
-            <Textarea
-              id="package-record-criteria"
-              value={criteria}
-              onChange={(event) => setCriteria(event.target.value)}
-            />
-          </div>
-        ) : null}
-
-        {kind === "engagement" ? (
-          <div className={cn("space-y-2")}>
-            <Label>Internal service coordinator</Label>
-            {serviceCoordinators.length ? (
-              <Select
-                value={serviceCoordinatorId}
-                onValueChange={setServiceCoordinatorId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose an accountable coordinator" />
-                </SelectTrigger>
-                <SelectContent>
-                  {serviceCoordinators.map((coordinator) => (
-                    <SelectItem
-                      key={coordinator.packageMemberId}
-                      value={coordinator.packageMemberId}
-                    >
-                      {coordinator.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <InlineNotice
-                title="Add a package coordinator first"
-                tone="info"
-              >
-                A provider relationship needs an Accountable or Responsible
-                package member to coordinate it. Add that responsibility in
-                the package Team section, then return here.
-              </InlineNotice>
-            )}
-          </div>
-        ) : null}
-
-        {kind === "deliverable" ? (
-          <div className={cn("space-y-2")}>
-            <Label>Output owner</Label>
-            {taskAssignees.length ? (
-              <Select
-                value={deliverableOwnerId}
-                onValueChange={setDeliverableOwnerId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose who prepares this output" />
-                </SelectTrigger>
-                <SelectContent>
-                  {taskAssignees.map((owner) => (
-                    <SelectItem
-                      key={owner.packageMemberId}
-                      value={owner.packageMemberId}
-                    >
-                      {owner.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <InlineNotice title="Establish the package team first" tone="info">
-                Add an Accountable, Responsible, or Contributor member in the
-                Team section before defining an owned output.
-              </InlineNotice>
-            )}
-          </div>
-        ) : null}
-
-        {/*
-          Ties a deliverable to the provider engagement that produces it, so the
-          Service Workspace can show a service's outputs (it filters on this
-          link). Only offered when the package has engagements; an internal
-          package's package-level output stays "Not tied to a service".
-        */}
-        {kind === "deliverable" && serviceEngagements.length > 0 ? (
-          <div className={cn("space-y-2")}>
-            <Label>For which service?</Label>
-            <Select
-              value={engagementId ?? "none"}
-              onValueChange={(value) =>
-                setEngagementId(value === "none" ? undefined : value)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">
-                  Due on the event timeline (not service-specific)
-                </SelectItem>
-                {serviceEngagements.map((engagement) => (
-                  <SelectItem key={engagement.id} value={engagement.id}>
-                    {engagement.name}
+                  <SelectItem value="none">
+                    Due on the event timeline (not service-specific)
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
+                  {serviceEngagements.map((engagement) => (
+                    <SelectItem key={engagement.id} value={engagement.id}>
+                      {engagement.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
 
-        {/*
+          {/*
           Slice 2 timing + deemed-acceptance config. The timing profile decides
           how the deemed-acceptance window is computed (pre-event work is capped
           at the event start); the switch turns off auto-accept for high-stakes
           outputs that must be signed off by a person; the N-days field tunes the
           window when auto-accept is on.
         */}
-        {kind === "deliverable" ? (
-          <>
+          {kind === "deliverable" ? (
+            <>
+              <div className={cn("space-y-2")}>
+                <Label>When is this due on the event timeline?</Label>
+                <Select
+                  value={timingProfile}
+                  onValueChange={(value) =>
+                    setTimingProfile(value as PackageScheduleWindow)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(DELIVERABLE_TIMING_LABELS).map(
+                      ([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ),
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className={cn("flex items-start justify-between gap-3")}>
+                <div className={cn("space-y-0.5")}>
+                  <Label htmlFor="package-record-deemed">
+                    Auto-accept if left unreviewed
+                  </Label>
+                  <p className={cn("text-xs text-foreground-muted")}>
+                    Turn off for work that must be signed off by a person.
+                  </p>
+                </div>
+                <Switch
+                  id="package-record-deemed"
+                  checked={deemedEnabled}
+                  onCheckedChange={setDeemedEnabled}
+                />
+              </div>
+
+              {deemedEnabled ? (
+                <div className={cn("space-y-2")}>
+                  <Label htmlFor="package-record-deemed-days">
+                    Days before auto-accept
+                  </Label>
+                  <Input
+                    id="package-record-deemed-days"
+                    min="1"
+                    type="number"
+                    value={deemedDays}
+                    onChange={(event) => setDeemedDays(event.target.value)}
+                  />
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {kind === "task" ? (
             <div className={cn("space-y-2")}>
-              <Label>When is this due on the event timeline?</Label>
-              <Select
-                value={timingProfile}
-                onValueChange={(value) =>
-                  setTimingProfile(value as PackageScheduleWindow)
-                }
-              >
+              <Label>Assignee</Label>
+              <Select value={taskOwnerId} onValueChange={setTaskOwnerId}>
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue placeholder="Unassigned" />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(DELIVERABLE_TIMING_LABELS).map(
-                        ([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                    ),
-                  )}
+                  {taskAssignees.map((assignee) => (
+                    <SelectItem
+                      key={assignee.packageMemberId}
+                      value={assignee.packageMemberId}
+                    >
+                      {assignee.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
+          ) : null}
 
-            <div className={cn("flex items-start justify-between gap-3")}>
-              <div className={cn("space-y-0.5")}>
-                <Label htmlFor="package-record-deemed">
-                  Auto-accept if left unreviewed
-                </Label>
-                <p className={cn("text-xs text-foreground-muted")}>
-                  Turn off for work that must be signed off by a person.
-                </p>
-              </div>
-              <Switch
-                id="package-record-deemed"
-                checked={deemedEnabled}
-                onCheckedChange={setDeemedEnabled}
+          {kind !== "allocation" ? (
+            <div className={cn("space-y-2")}>
+              <Label htmlFor="package-record-date">
+                {kind === "engagement"
+                  ? "Target delivery date"
+                  : kind === "ledger"
+                    ? "Effective date"
+                    : "Due date"}
+              </Label>
+              <DatePicker
+                onChange={setDate}
+                placeholder="Select date"
+                value={date}
               />
+              {dateOutsideEventWindow && eventStart && eventEnd ? (
+                <InlineNotice title="Outside the event window" tone="warn">
+                  {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+                </InlineNotice>
+              ) : null}
             </div>
-
-            {deemedEnabled ? (
-              <div className={cn("space-y-2")}>
-                <Label htmlFor="package-record-deemed-days">
-                  Days before auto-accept
-                </Label>
-                <Input
-                  id="package-record-deemed-days"
-                  min="1"
-                  type="number"
-                  value={deemedDays}
-                  onChange={(event) => setDeemedDays(event.target.value)}
-                />
-              </div>
-            ) : null}
-          </>
-        ) : null}
-
-        {kind === "task" ? (
-          <div className={cn("space-y-2")}>
-            <Label>Assignee</Label>
-            <Select value={taskOwnerId} onValueChange={setTaskOwnerId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Unassigned" />
-              </SelectTrigger>
-              <SelectContent>
-                {taskAssignees.map((assignee) => (
-                  <SelectItem
-                    key={assignee.packageMemberId}
-                    value={assignee.packageMemberId}
-                  >
-                    {assignee.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
-
-        {kind !== "allocation" ? (
-          <div className={cn("space-y-2")}>
-            <Label htmlFor="package-record-date">
-              {kind === "engagement"
-                ? "Target delivery date"
-                : kind === "ledger"
-                  ? "Effective date"
-                  : "Due date"}
-            </Label>
-            <DatePicker
-              onChange={setDate}
-              placeholder="Select date"
-              value={date}
-            />
-            {dateOutsideEventWindow && eventStart && eventEnd ? (
-              <InlineNotice
-                title="Outside the event window"
-                tone="warn"
-              >
-                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
-              </InlineNotice>
-            ) : null}
-          </div>
-        ) : null}
-
-      </div>
+          ) : null}
+        </div>
       )}
     </AppDialog>
   );

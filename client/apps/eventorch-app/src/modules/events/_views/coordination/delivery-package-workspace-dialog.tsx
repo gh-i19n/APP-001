@@ -430,6 +430,12 @@ export function DeliveryPackageWorkspaceDialog({
     (total, item) => total + item.amount,
     0,
   )
+  const packageBudgetAllocation =
+    deliveryPackage.allocations.find(
+      (item) => item.label === 'Package budget',
+    ) ??
+    deliveryPackage.allocations[0] ??
+    null
   const serviceEstimateTotal = deliveryPackage.serviceEngagements.reduce(
     (total, item) => total + (item.estimatedAmount ?? 0),
     0,
@@ -594,6 +600,15 @@ export function DeliveryPackageWorkspaceDialog({
       dependency.successorPackageId === deliveryPackage.id,
   )
   const packageServices = deliveryPackage.serviceEngagements
+  const packageServiceDependencies = serviceDependencies.filter(
+    (dependency) =>
+      packageServices.some(
+        (service) => service.id === dependency.predecessorServiceId,
+      ) &&
+      packageServices.some(
+        (service) => service.id === dependency.successorServiceId,
+      ),
+  )
   const nextReadinessCheck = orderedChecks.find((check) => !check.complete)
   const nextReadinessAction = nextReadinessCheck
     ? readinessActionCopy(nextReadinessCheck, canManageCommercials)
@@ -687,10 +702,7 @@ export function DeliveryPackageWorkspaceDialog({
     if (code === 'ALLOCATION') {
       setActiveTab('budget')
       if (canManageCommercials) {
-        const existingAllocation = deliveryPackage.allocations.find(
-          (item) => item.fundingTreatment === 'CONTROLLED_BUDGET',
-        )
-        if (existingAllocation) setBudgetToEdit(existingAllocation.id)
+        if (packageBudgetAllocation) setBudgetToEdit(packageBudgetAllocation.id)
         else setRecordKind('allocation')
       }
       return
@@ -1377,18 +1389,15 @@ export function DeliveryPackageWorkspaceDialog({
                         variant="outline"
                         icon={<Icon name="Add" size={12} />}
                         isLeftIconVisible
-                        onClick={() => setRecordKind('allocation')}
+                        onClick={() => {
+                          if (packageBudgetAllocation)
+                            setBudgetToEdit(packageBudgetAllocation.id)
+                          else setRecordKind('allocation')
+                        }}
                       >
-                        Set aside budget
-                      </MainButton>
-                      <MainButton
-                        size="sm"
-                        variant="outline"
-                        icon={<Icon name="Add" size={12} />}
-                        isLeftIconVisible
-                        onClick={() => setRecordKind('ledger')}
-                      >
-                        Record cost forecast
+                        {packageBudgetAllocation
+                          ? 'Edit package budget'
+                          : 'Set package budget'}
                       </MainButton>
                     </div>
                   ) : null}
@@ -1427,13 +1436,8 @@ export function DeliveryPackageWorkspaceDialog({
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            const existingAllocation =
-                              deliveryPackage.allocations.find(
-                                (item) =>
-                                  item.fundingTreatment === 'CONTROLLED_BUDGET',
-                              )
-                            if (existingAllocation)
-                              setBudgetToEdit(existingAllocation.id)
+                            if (packageBudgetAllocation)
+                              setBudgetToEdit(packageBudgetAllocation.id)
                             else setRecordKind('allocation')
                           }}
                         >
@@ -1444,36 +1448,6 @@ export function DeliveryPackageWorkspaceDialog({
                   </Alert>
                 ) : null}
                 <div className={cn('mt-3 space-y-2')}>
-                  {deliveryPackage.allocations.map((item) => (
-                    <div
-                      className={cn(
-                        'flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm',
-                      )}
-                      key={item.id}
-                    >
-                      <span className={cn('text-foreground')}>
-                        {item.label}
-                      </span>
-                      <div className={cn('flex items-center gap-2')}>
-                        <span className={cn('font-medium text-foreground')}>
-                          <NumericText>
-                            {formatCurrency(item.amount, currency)}
-                          </NumericText>
-                        </span>
-                        {canManageCommercials ? (
-                          <MainButton
-                            aria-label={`Edit ${item.label} budget`}
-                            size="icon"
-                            title={`Edit ${item.label} budget`}
-                            variant="ghost"
-                            icon={<Icon name="Edit" size={14} />}
-                            isIconOnly
-                            onClick={() => setBudgetToEdit(item.id)}
-                          />
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
                   <div className={cn('grid gap-2 sm:grid-cols-3')}>
                     <div
                       className={cn(
@@ -1935,11 +1909,10 @@ export function DeliveryPackageWorkspaceDialog({
                   <CardHeader>
                     <CardTitle>Package dependencies</CardTitle>
                     <CardDescription>
-                      Record which package must be ready before this package can
-                      proceed.
+                      Link this package to the package that must be ready first.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className={cn('space-y-4')}>
+                  <CardContent className={cn('space-y-5')}>
                     {packageDependencies.length ? (
                       <div className={cn('space-y-2')}>
                         {packageDependencies.map((dependency) => {
@@ -1960,22 +1933,59 @@ export function DeliveryPackageWorkspaceDialog({
                               )}
                               key={dependency.id}
                             >
-                              <div>
-                                <p className={cn('text-sm font-medium')}>
-                                  {outgoing ? 'Enables' : 'Waiting on'}{' '}
-                                  {otherPackage?.name ?? 'Unknown package'}
+                              <div className={cn('min-w-0')}>
+                                <div
+                                  className={cn(
+                                    'flex min-w-0 items-center gap-2 text-sm font-medium',
+                                  )}
+                                >
+                                  <span className={cn('truncate')}>
+                                    {outgoing
+                                      ? deliveryPackage.name
+                                      : (otherPackage?.name ??
+                                        'Unknown package')}
+                                  </span>
+                                  <Icon
+                                    aria-hidden="true"
+                                    className={cn(
+                                      'shrink-0 text-foreground-muted',
+                                    )}
+                                    name="ArrowRight"
+                                    size={16}
+                                  />
+                                  <span className={cn('truncate')}>
+                                    {outgoing
+                                      ? (otherPackage?.name ??
+                                        'Unknown package')
+                                      : deliveryPackage.name}
+                                  </span>
+                                </div>
+                                <p
+                                  className={cn(
+                                    'mt-1 text-xs text-foreground-muted',
+                                  )}
+                                >
+                                  {outgoing
+                                    ? 'This package enables the package shown on the right.'
+                                    : 'This package waits for the package shown on the left.'}
                                 </p>
                                 <p
                                   className={cn(
                                     'mt-1 text-xs text-foreground-muted',
                                   )}
                                 >
-                                  {dependency.reason ??
+                                  {dependency.reason ||
                                     'No handoff description recorded.'}
                                 </p>
                               </div>
                               <div className={cn('flex items-center gap-2')}>
-                                <Badge variant="outline">
+                                <Badge
+                                  variant={
+                                    dependency.status === 'SATISFIED'
+                                      ? 'success'
+                                      : 'outline'
+                                  }
+                                >
                                   {dependency.status === 'SATISFIED'
                                     ? 'fulfilled'
                                     : dependency.status.toLowerCase()}
@@ -2015,58 +2025,104 @@ export function DeliveryPackageWorkspaceDialog({
                       readiness.
                     </p>
                     {canManageDependencies ? (
-                      <div className={cn('grid gap-3 md:grid-cols-2')}>
-                        <Select
-                          value={dependencyPredecessorId}
-                          onValueChange={setDependencyPredecessorId}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Package this work depends on" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {planningPackages
-                              .filter((item) => item.id !== deliveryPackage.id)
-                              .map((item) => (
-                                <SelectItem key={item.id} value={item.id}>
-                                  {item.name}
+                      <div className={cn('border-t border-border pt-4')}>
+                        <div className={cn('mb-3')}>
+                          <p className={cn('text-sm font-medium')}>
+                            Add package dependency
+                          </p>
+                          <p
+                            className={cn('mt-1 text-xs text-foreground-muted')}
+                          >
+                            Choose the prerequisite package. This package is the
+                            dependent item.
+                          </p>
+                        </div>
+                        <div className={cn('grid gap-3 md:grid-cols-2')}>
+                          <div className={cn('space-y-1.5')}>
+                            <Label htmlFor="package-dependency-predecessor">
+                              Ready first
+                            </Label>
+                            <Select
+                              value={dependencyPredecessorId}
+                              onValueChange={setDependencyPredecessorId}
+                            >
+                              <SelectTrigger id="package-dependency-predecessor">
+                                <SelectValue placeholder="Choose a package" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {planningPackages
+                                  .filter(
+                                    (item) => item.id !== deliveryPackage.id,
+                                  )
+                                  .map((item) => (
+                                    <SelectItem key={item.id} value={item.id}>
+                                      {item.name}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className={cn('space-y-1.5')}>
+                            <Label htmlFor="package-dependency-successor">
+                              Waiting on it
+                            </Label>
+                            <Select disabled value={deliveryPackage.id}>
+                              <SelectTrigger id="package-dependency-successor">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={deliveryPackage.id}>
+                                  {deliveryPackage.name}
                                 </SelectItem>
-                              ))}
-                          </SelectContent>
-                        </Select>
-                        <Textarea
-                          placeholder="Optional handoff description"
-                          value={dependencyReason}
-                          onChange={(event) =>
-                            setDependencyReason(event.target.value)
-                          }
-                        />
-                        <Button
-                          className={cn('md:col-span-2')}
-                          disabled={
-                            !dependencyPredecessorId ||
-                            createPackageDependency.isPending
-                          }
-                          onClick={() =>
-                            createPackageDependency.mutate(
-                              {
-                                predecessorPackageId: dependencyPredecessorId,
-                                successorPackageId: deliveryPackage.id,
-                                dependencyType: 'FS',
-                                blocking: true,
-                                criticality: 'HIGH',
-                                reason: dependencyReason || undefined,
-                              },
-                              {
-                                onSuccess: () => {
-                                  setDependencyPredecessorId('')
-                                  setDependencyReason('')
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className={cn('space-y-1.5 md:col-span-2')}>
+                            <Label htmlFor="package-dependency-reason">
+                              Handoff note{' '}
+                              <span className={cn('text-foreground-muted')}>
+                                (optional)
+                              </span>
+                            </Label>
+                            <Textarea
+                              className={cn('min-h-20')}
+                              id="package-dependency-reason"
+                              placeholder="What must be handed over or confirmed?"
+                              value={dependencyReason}
+                              onChange={(event) =>
+                                setDependencyReason(event.target.value)
+                              }
+                            />
+                          </div>
+                          <Button
+                            className={cn('md:col-span-2')}
+                            disabled={
+                              !dependencyPredecessorId ||
+                              createPackageDependency.isPending
+                            }
+                            onClick={() =>
+                              createPackageDependency.mutate(
+                                {
+                                  predecessorPackageId: dependencyPredecessorId,
+                                  successorPackageId: deliveryPackage.id,
+                                  dependencyType: 'FS',
+                                  blocking: true,
+                                  criticality: 'HIGH',
+                                  reason: dependencyReason || undefined,
                                 },
-                              },
-                            )
-                          }
-                        >
-                          Add package dependency
-                        </Button>
+                                {
+                                  onSuccess: () => {
+                                    setDependencyPredecessorId('')
+                                    setDependencyReason('')
+                                  },
+                                },
+                              )
+                            }
+                          >
+                            <Icon aria-hidden="true" name="Plus" size={16} />
+                            Add dependency
+                          </Button>
+                        </div>
                       </div>
                     ) : null}
                   </CardContent>
@@ -2076,184 +2132,216 @@ export function DeliveryPackageWorkspaceDialog({
                   <CardHeader>
                     <CardTitle>Service dependencies</CardTitle>
                     <CardDescription>
-                      Sequence services that belong to this package. Vendors do
+                      Link services in the order they must be ready. Vendors do
                       not configure dependencies here.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className={cn('space-y-4')}>
-                    {serviceDependencies.filter(
-                      (dependency) =>
-                        packageServices.some(
-                          (service) =>
-                            service.id === dependency.predecessorServiceId,
-                        ) &&
-                        packageServices.some(
-                          (service) =>
-                            service.id === dependency.successorServiceId,
-                        ),
-                    ).length ? (
+                  <CardContent className={cn('space-y-5')}>
+                    {packageServiceDependencies.length ? (
                       <div className={cn('space-y-2')}>
-                        {serviceDependencies
-                          .filter(
-                            (dependency) =>
-                              packageServices.some(
-                                (service) =>
-                                  service.id ===
-                                  dependency.predecessorServiceId,
-                              ) &&
-                              packageServices.some(
-                                (service) =>
-                                  service.id === dependency.successorServiceId,
-                              ),
+                        {packageServiceDependencies.map((dependency) => {
+                          const predecessor = packageServices.find(
+                            (service) =>
+                              service.id === dependency.predecessorServiceId,
                           )
-                          .map((dependency) => {
-                            const predecessor = packageServices.find(
-                              (service) =>
-                                service.id === dependency.predecessorServiceId,
-                            )
-                            const successor = packageServices.find(
-                              (service) =>
-                                service.id === dependency.successorServiceId,
-                            )
-                            return (
-                              <div
-                                className={cn(
-                                  'flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3',
-                                )}
-                                key={dependency.id}
-                              >
-                                <div>
-                                  <p className={cn('text-sm font-medium')}>
-                                    {predecessor?.name ?? 'Unknown service'}{' '}
-                                    enables{' '}
-                                    {successor?.name ?? 'Unknown service'}
-                                  </p>
-                                  <p
+                          const successor = packageServices.find(
+                            (service) =>
+                              service.id === dependency.successorServiceId,
+                          )
+                          return (
+                            <div
+                              className={cn(
+                                'flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3',
+                              )}
+                              key={dependency.id}
+                            >
+                              <div className={cn('min-w-0')}>
+                                <div
+                                  className={cn(
+                                    'flex min-w-0 items-center gap-2 text-sm font-medium',
+                                  )}
+                                >
+                                  <span className={cn('truncate')}>
+                                    {predecessor?.name ?? 'Unknown service'}
+                                  </span>
+                                  <Icon
+                                    aria-hidden="true"
                                     className={cn(
-                                      'mt-1 text-xs text-foreground-muted',
+                                      'shrink-0 text-foreground-muted',
                                     )}
-                                  >
-                                    {dependency.reason ??
-                                      'No handoff description recorded.'}
-                                  </p>
+                                    name="ArrowRight"
+                                    size={16}
+                                  />
+                                  <span className={cn('truncate')}>
+                                    {successor?.name ?? 'Unknown service'}
+                                  </span>
                                 </div>
-                                <div className={cn('flex items-center gap-2')}>
-                                  <Badge variant="outline">
-                                    {dependency.status === 'SATISFIED'
-                                      ? 'fulfilled'
-                                      : dependency.status.toLowerCase()}
-                                  </Badge>
-                                  {dependency.status === 'ACTIVE' &&
-                                  canManageDependencies ? (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={
-                                        setServiceDependencyStatus.isPending
-                                      }
-                                      onClick={() =>
-                                        setServiceDependencyStatus.mutate({
-                                          dependencyId: dependency.id,
-                                          status: 'SATISFIED',
-                                        })
-                                      }
-                                    >
-                                      Mark fulfilled
-                                    </Button>
-                                  ) : null}
-                                </div>
+                                <p
+                                  className={cn(
+                                    'mt-1 text-xs text-foreground-muted',
+                                  )}
+                                >
+                                  {dependency.reason ||
+                                    'No handoff description recorded.'}
+                                </p>
                               </div>
-                            )
-                          })}
+                              <div className={cn('flex items-center gap-2')}>
+                                <Badge
+                                  variant={
+                                    dependency.status === 'SATISFIED'
+                                      ? 'success'
+                                      : 'outline'
+                                  }
+                                >
+                                  {dependency.status === 'SATISFIED'
+                                    ? 'fulfilled'
+                                    : dependency.status.toLowerCase()}
+                                </Badge>
+                                {dependency.status === 'ACTIVE' &&
+                                canManageDependencies ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={
+                                      setServiceDependencyStatus.isPending
+                                    }
+                                    onClick={() =>
+                                      setServiceDependencyStatus.mutate({
+                                        dependencyId: dependency.id,
+                                        status: 'SATISFIED',
+                                      })
+                                    }
+                                  >
+                                    Mark fulfilled
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
                     ) : (
                       <p className={cn('text-sm text-foreground-muted')}>
-                        No service dependency is configured for this package.
+                        No service dependency is configured. Services can still
+                        progress independently.
                       </p>
                     )}
                     {canManageDependencies && packageServices.length > 1 ? (
-                      <div className={cn('space-y-3')}>
-                        <div className={cn('grid gap-3 md:grid-cols-2')}>
-                          <Select
-                            value={servicePredecessorId}
-                            onValueChange={setServicePredecessorId}
+                      <div className={cn('border-t border-border pt-4')}>
+                        <div className={cn('mb-3')}>
+                          <p className={cn('text-sm font-medium')}>
+                            Add service dependency
+                          </p>
+                          <p
+                            className={cn('mt-1 text-xs text-foreground-muted')}
                           >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Service ready first" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {packageServices
-                                .filter(
-                                  (service) =>
-                                    service.id !== serviceSuccessorId,
-                                )
-                                .map((service) => (
-                                  <SelectItem
-                                    key={service.id}
-                                    value={service.id}
-                                  >
-                                    {service.name}
-                                  </SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
-                          <Select
-                            value={serviceSuccessorId}
-                            onValueChange={setServiceSuccessorId}
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Service waiting on it" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {packageServices
-                                .filter(
-                                  (service) =>
-                                    service.id !== servicePredecessorId,
-                                )
-                                .map((service) => (
-                                  <SelectItem
-                                    key={service.id}
-                                    value={service.id}
-                                  >
-                                    {service.name}
-                                  </SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
+                            Choose the service that must be ready first and the
+                            service waiting on it.
+                          </p>
                         </div>
-                        <Textarea
-                          placeholder="Optional service handoff description"
-                          value={serviceDependencyReason}
-                          onChange={(event) =>
-                            setServiceDependencyReason(event.target.value)
-                          }
-                        />
-                        <Button
-                          disabled={
-                            !servicePredecessorId ||
-                            !serviceSuccessorId ||
-                            createServiceDependency.isPending
-                          }
-                          onClick={() =>
-                            createServiceDependency.mutate(
-                              {
-                                predecessorServiceId: servicePredecessorId,
-                                successorServiceId: serviceSuccessorId,
-                                successorPackageId: deliveryPackage.id,
-                                reason: serviceDependencyReason || undefined,
-                              },
-                              {
-                                onSuccess: () => {
-                                  setServicePredecessorId('')
-                                  setServiceSuccessorId('')
-                                  setServiceDependencyReason('')
+                        <div className={cn('grid gap-3 md:grid-cols-2')}>
+                          <div className={cn('space-y-1.5')}>
+                            <Label htmlFor="service-dependency-predecessor">
+                              Ready first
+                            </Label>
+                            <Select
+                              value={servicePredecessorId}
+                              onValueChange={setServicePredecessorId}
+                            >
+                              <SelectTrigger id="service-dependency-predecessor">
+                                <SelectValue placeholder="Choose a service" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {packageServices
+                                  .filter(
+                                    (service) =>
+                                      service.id !== serviceSuccessorId,
+                                  )
+                                  .map((service) => (
+                                    <SelectItem
+                                      key={service.id}
+                                      value={service.id}
+                                    >
+                                      {service.name}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className={cn('space-y-1.5')}>
+                            <Label htmlFor="service-dependency-successor">
+                              Waiting on it
+                            </Label>
+                            <Select
+                              value={serviceSuccessorId}
+                              onValueChange={setServiceSuccessorId}
+                            >
+                              <SelectTrigger id="service-dependency-successor">
+                                <SelectValue placeholder="Choose a service" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {packageServices
+                                  .filter(
+                                    (service) =>
+                                      service.id !== servicePredecessorId,
+                                  )
+                                  .map((service) => (
+                                    <SelectItem
+                                      key={service.id}
+                                      value={service.id}
+                                    >
+                                      {service.name}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className={cn('space-y-1.5 md:col-span-2')}>
+                            <Label htmlFor="service-dependency-reason">
+                              Handoff note{' '}
+                              <span className={cn('text-foreground-muted')}>
+                                (optional)
+                              </span>
+                            </Label>
+                            <Textarea
+                              className={cn('min-h-20')}
+                              id="service-dependency-reason"
+                              placeholder="What must be handed over or confirmed?"
+                              value={serviceDependencyReason}
+                              onChange={(event) =>
+                                setServiceDependencyReason(event.target.value)
+                              }
+                            />
+                          </div>
+                          <Button
+                            className={cn('md:col-span-2')}
+                            disabled={
+                              !servicePredecessorId ||
+                              !serviceSuccessorId ||
+                              createServiceDependency.isPending
+                            }
+                            onClick={() =>
+                              createServiceDependency.mutate(
+                                {
+                                  predecessorServiceId: servicePredecessorId,
+                                  successorServiceId: serviceSuccessorId,
+                                  successorPackageId: deliveryPackage.id,
+                                  reason: serviceDependencyReason || undefined,
                                 },
-                              },
-                            )
-                          }
-                        >
-                          Add service dependency
-                        </Button>
+                                {
+                                  onSuccess: () => {
+                                    setServicePredecessorId('')
+                                    setServiceSuccessorId('')
+                                    setServiceDependencyReason('')
+                                  },
+                                },
+                              )
+                            }
+                          >
+                            <Icon aria-hidden="true" name="Plus" size={16} />
+                            Add dependency
+                          </Button>
+                        </div>
                       </div>
                     ) : null}
                   </CardContent>
@@ -2864,8 +2952,7 @@ export function DeliveryPackageWorkspaceDialog({
               : null
         }
         packageId={deliveryPackage.id}
-        packageName={deliveryPackage.name}
-        packageScope={deliveryPackage.scope}
+        budgetTreatment={deliveryPackage.budgetTreatment}
         allocations={deliveryPackage.allocations}
         serviceEngagements={deliveryPackage.serviceEngagements}
         serviceCoordinators={serviceCoordinatorOptions}
@@ -3023,10 +3110,11 @@ export function DeliveryPackageWorkspaceDialog({
       {canManageCommercials ? (
         <EditPackageBudgetDialog
           allocation={
-            deliveryPackage.allocations.find(
-              (item) => item.id === budgetToEdit,
-            ) ?? null
+            budgetToEdit === packageBudgetAllocation?.id
+              ? packageBudgetAllocation
+              : null
           }
+          budgetTreatment={deliveryPackage.budgetTreatment}
           eventId={eventId}
           packageId={deliveryPackage.id}
           onOpenChange={(next) => {
