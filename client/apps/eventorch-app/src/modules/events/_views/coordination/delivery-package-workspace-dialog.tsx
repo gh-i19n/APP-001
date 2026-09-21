@@ -390,6 +390,8 @@ export function DeliveryPackageWorkspaceDialog({
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [riskOpen, setRiskOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
+  const [packageDependencyOpen, setPackageDependencyOpen] = useState(false)
+  const [serviceDependencyOpen, setServiceDependencyOpen] = useState(false)
   const [targetDatesOpen, setTargetDatesOpen] = useState(false)
   const [reviewChangesOpen, setReviewChangesOpen] = useState(false)
   const [reviewNote, setReviewNote] = useState('')
@@ -2135,111 +2137,14 @@ export function DeliveryPackageWorkspaceDialog({
                         still be on track without a dependency.
                       </p>
                     )}
-                    <p className={cn('text-xs text-foreground-muted')}>
-                      Fulfilled means the prerequisite handoff is complete. It
-                      does not set or determine this package’s health or
-                      readiness.
-                    </p>
                     {canManageDependencies ? (
-                      <div className={cn('border-t border-border pt-4')}>
-                        <div className={cn('mb-3')}>
-                          <p className={cn('text-sm font-medium')}>
-                            Add package dependency
-                          </p>
-                          <p
-                            className={cn('mt-1 text-xs text-foreground-muted')}
-                          >
-                            Choose the prerequisite package. This package is the
-                            dependent item.
-                          </p>
-                        </div>
-                        <div className={cn('grid gap-3 md:grid-cols-2')}>
-                          <div className={cn('space-y-1.5')}>
-                            <Label htmlFor="package-dependency-predecessor">
-                              Ready first
-                            </Label>
-                            <Select
-                              value={dependencyPredecessorId}
-                              onValueChange={setDependencyPredecessorId}
-                            >
-                              <SelectTrigger id="package-dependency-predecessor">
-                                <SelectValue placeholder="Choose a package" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {planningPackages
-                                  .filter(
-                                    (item) => item.id !== deliveryPackage.id,
-                                  )
-                                  .map((item) => (
-                                    <SelectItem key={item.id} value={item.id}>
-                                      {item.name}
-                                    </SelectItem>
-                                  ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className={cn('space-y-1.5')}>
-                            <Label htmlFor="package-dependency-successor">
-                              Waiting on it
-                            </Label>
-                            <Select disabled value={deliveryPackage.id}>
-                              <SelectTrigger id="package-dependency-successor">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={deliveryPackage.id}>
-                                  {deliveryPackage.name}
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className={cn('space-y-1.5 md:col-span-2')}>
-                            <Label htmlFor="package-dependency-reason">
-                              Handoff note{' '}
-                              <span className={cn('text-foreground-muted')}>
-                                (optional)
-                              </span>
-                            </Label>
-                            <Textarea
-                              className={cn('min-h-20')}
-                              id="package-dependency-reason"
-                              placeholder="What must be handed over or confirmed?"
-                              value={dependencyReason}
-                              onChange={(event) =>
-                                setDependencyReason(event.target.value)
-                              }
-                            />
-                          </div>
-                          <Button
-                            className={cn('md:col-span-2')}
-                            disabled={
-                              !dependencyPredecessorId ||
-                              createPackageDependency.isPending
-                            }
-                            onClick={() =>
-                              createPackageDependency.mutate(
-                                {
-                                  predecessorPackageId: dependencyPredecessorId,
-                                  successorPackageId: deliveryPackage.id,
-                                  dependencyType: 'FS',
-                                  blocking: true,
-                                  criticality: 'HIGH',
-                                  reason: dependencyReason || undefined,
-                                },
-                                {
-                                  onSuccess: () => {
-                                    setDependencyPredecessorId('')
-                                    setDependencyReason('')
-                                  },
-                                },
-                              )
-                            }
-                          >
-                            <Icon aria-hidden="true" name="Plus" size={16} />
-                            Add dependency
-                          </Button>
-                        </div>
-                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => setPackageDependencyOpen(true)}
+                      >
+                        <Icon aria-hidden="true" name="Plus" size={16} />
+                        Add package dependency
+                      </Button>
                     ) : null}
                   </CardContent>
                 </Card>
@@ -2343,122 +2248,13 @@ export function DeliveryPackageWorkspaceDialog({
                       </p>
                     )}
                     {canManageDependencies && packageServices.length > 1 ? (
-                      <div className={cn('border-t border-border pt-4')}>
-                        <div className={cn('mb-3')}>
-                          <p className={cn('text-sm font-medium')}>
-                            Add service dependency
-                          </p>
-                          <p
-                            className={cn('mt-1 text-xs text-foreground-muted')}
-                          >
-                            Choose the service that must be ready first and the
-                            service waiting on it.
-                          </p>
-                        </div>
-                        <div className={cn('grid gap-3 md:grid-cols-2')}>
-                          <div className={cn('space-y-1.5')}>
-                            <Label htmlFor="service-dependency-predecessor">
-                              Ready first
-                            </Label>
-                            <Select
-                              value={servicePredecessorId}
-                              onValueChange={setServicePredecessorId}
-                            >
-                              <SelectTrigger id="service-dependency-predecessor">
-                                <SelectValue placeholder="Choose a service" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {packageServices
-                                  .filter(
-                                    (service) =>
-                                      service.id !== serviceSuccessorId,
-                                  )
-                                  .map((service) => (
-                                    <SelectItem
-                                      key={service.id}
-                                      value={service.id}
-                                    >
-                                      {service.name}
-                                    </SelectItem>
-                                  ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className={cn('space-y-1.5')}>
-                            <Label htmlFor="service-dependency-successor">
-                              Waiting on it
-                            </Label>
-                            <Select
-                              value={serviceSuccessorId}
-                              onValueChange={setServiceSuccessorId}
-                            >
-                              <SelectTrigger id="service-dependency-successor">
-                                <SelectValue placeholder="Choose a service" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {packageServices
-                                  .filter(
-                                    (service) =>
-                                      service.id !== servicePredecessorId,
-                                  )
-                                  .map((service) => (
-                                    <SelectItem
-                                      key={service.id}
-                                      value={service.id}
-                                    >
-                                      {service.name}
-                                    </SelectItem>
-                                  ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className={cn('space-y-1.5 md:col-span-2')}>
-                            <Label htmlFor="service-dependency-reason">
-                              Handoff note{' '}
-                              <span className={cn('text-foreground-muted')}>
-                                (optional)
-                              </span>
-                            </Label>
-                            <Textarea
-                              className={cn('min-h-20')}
-                              id="service-dependency-reason"
-                              placeholder="What must be handed over or confirmed?"
-                              value={serviceDependencyReason}
-                              onChange={(event) =>
-                                setServiceDependencyReason(event.target.value)
-                              }
-                            />
-                          </div>
-                          <Button
-                            className={cn('md:col-span-2')}
-                            disabled={
-                              !servicePredecessorId ||
-                              !serviceSuccessorId ||
-                              createServiceDependency.isPending
-                            }
-                            onClick={() =>
-                              createServiceDependency.mutate(
-                                {
-                                  predecessorServiceId: servicePredecessorId,
-                                  successorServiceId: serviceSuccessorId,
-                                  successorPackageId: deliveryPackage.id,
-                                  reason: serviceDependencyReason || undefined,
-                                },
-                                {
-                                  onSuccess: () => {
-                                    setServicePredecessorId('')
-                                    setServiceSuccessorId('')
-                                    setServiceDependencyReason('')
-                                  },
-                                },
-                              )
-                            }
-                          >
-                            <Icon aria-hidden="true" name="Plus" size={16} />
-                            Add dependency
-                          </Button>
-                        </div>
-                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => setServiceDependencyOpen(true)}
+                      >
+                        <Icon aria-hidden="true" name="Plus" size={16} />
+                        Add service dependency
+                      </Button>
                     ) : null}
                   </CardContent>
                 </Card>
@@ -2466,6 +2262,233 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
           </Tabs>
         </div>
+      </AppDialog>
+
+      <AppDialog
+        className={cn('sm:max-w-lg')}
+        description="Choose the prerequisite package. This package is the dependent item."
+        footer={
+          <div className={cn('flex justify-end gap-2')}>
+            <MainButton
+              variant="ghost"
+              onClick={() => setPackageDependencyOpen(false)}
+            >
+              Cancel
+            </MainButton>
+            <MainButton
+              isDisabled={
+                !dependencyPredecessorId || createPackageDependency.isPending
+              }
+              isLoading={createPackageDependency.isPending}
+              onClick={() =>
+                createPackageDependency.mutate(
+                  {
+                    predecessorPackageId: dependencyPredecessorId,
+                    successorPackageId: deliveryPackage.id,
+                    dependencyType: 'FS',
+                    blocking: true,
+                    criticality: 'HIGH',
+                    reason: dependencyReason || undefined,
+                  },
+                  {
+                    onSuccess: () => {
+                      setDependencyPredecessorId('')
+                      setDependencyReason('')
+                      setPackageDependencyOpen(false)
+                      feedback.success('Package dependency added')
+                    },
+                    onError: (error) =>
+                      feedback.error(error, 'Unable to add package dependency.'),
+                  },
+                )
+              }
+            >
+              Add dependency
+            </MainButton>
+          </div>
+        }
+        open={packageDependencyOpen}
+        title="Add package dependency"
+        onOpenChange={(next) => {
+          setPackageDependencyOpen(next)
+          if (!next) {
+            setDependencyPredecessorId('')
+            setDependencyReason('')
+          }
+        }}
+      >
+        <FieldGroup>
+          <div className={cn('grid gap-4 sm:grid-cols-2')}>
+            <Field>
+              <FieldLabel htmlFor="package-dependency-predecessor">
+                Ready first
+              </FieldLabel>
+              <Select
+                value={dependencyPredecessorId}
+                onValueChange={setDependencyPredecessorId}
+              >
+                <SelectTrigger id="package-dependency-predecessor">
+                  <SelectValue placeholder="Choose a package" />
+                </SelectTrigger>
+                <SelectContent>
+                  {planningPackages
+                    .filter((item) => item.id !== deliveryPackage.id)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="package-dependency-successor">
+                Waiting on it
+              </FieldLabel>
+              <Select disabled value={deliveryPackage.id}>
+                <SelectTrigger id="package-dependency-successor">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={deliveryPackage.id}>
+                    {deliveryPackage.name}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <Field>
+            <FieldLabel htmlFor="package-dependency-reason">
+              Handoff note <span className={cn('text-foreground-muted')}>(optional)</span>
+            </FieldLabel>
+            <Textarea
+              className={cn('min-h-24')}
+              id="package-dependency-reason"
+              placeholder="What must be handed over or confirmed?"
+              value={dependencyReason}
+              onChange={(event) => setDependencyReason(event.target.value)}
+            />
+          </Field>
+        </FieldGroup>
+      </AppDialog>
+
+      <AppDialog
+        className={cn('sm:max-w-lg')}
+        description="Choose the service that must be ready first and the service waiting on it."
+        footer={
+          <div className={cn('flex justify-end gap-2')}>
+            <MainButton
+              variant="ghost"
+              onClick={() => setServiceDependencyOpen(false)}
+            >
+              Cancel
+            </MainButton>
+            <MainButton
+              isDisabled={
+                !servicePredecessorId ||
+                !serviceSuccessorId ||
+                createServiceDependency.isPending
+              }
+              isLoading={createServiceDependency.isPending}
+              onClick={() =>
+                createServiceDependency.mutate(
+                  {
+                    predecessorServiceId: servicePredecessorId,
+                    successorServiceId: serviceSuccessorId,
+                    successorPackageId: deliveryPackage.id,
+                    reason: serviceDependencyReason || undefined,
+                  },
+                  {
+                    onSuccess: () => {
+                      setServicePredecessorId('')
+                      setServiceSuccessorId('')
+                      setServiceDependencyReason('')
+                      setServiceDependencyOpen(false)
+                      feedback.success('Service dependency added')
+                    },
+                    onError: (error) =>
+                      feedback.error(error, 'Unable to add service dependency.'),
+                  },
+                )
+              }
+            >
+              Add dependency
+            </MainButton>
+          </div>
+        }
+        open={serviceDependencyOpen}
+        title="Add service dependency"
+        onOpenChange={(next) => {
+          setServiceDependencyOpen(next)
+          if (!next) {
+            setServicePredecessorId('')
+            setServiceSuccessorId('')
+            setServiceDependencyReason('')
+          }
+        }}
+      >
+        <FieldGroup>
+          <div className={cn('grid gap-4 sm:grid-cols-2')}>
+            <Field>
+              <FieldLabel htmlFor="service-dependency-predecessor">
+                Ready first
+              </FieldLabel>
+              <Select
+                value={servicePredecessorId}
+                onValueChange={setServicePredecessorId}
+              >
+                <SelectTrigger id="service-dependency-predecessor">
+                  <SelectValue placeholder="Choose a service" />
+                </SelectTrigger>
+                <SelectContent>
+                  {packageServices
+                    .filter((service) => service.id !== serviceSuccessorId)
+                    .map((service) => (
+                      <SelectItem key={service.id} value={service.id}>
+                        {service.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="service-dependency-successor">
+                Waiting on it
+              </FieldLabel>
+              <Select
+                value={serviceSuccessorId}
+                onValueChange={setServiceSuccessorId}
+              >
+                <SelectTrigger id="service-dependency-successor">
+                  <SelectValue placeholder="Choose a service" />
+                </SelectTrigger>
+                <SelectContent>
+                  {packageServices
+                    .filter((service) => service.id !== servicePredecessorId)
+                    .map((service) => (
+                      <SelectItem key={service.id} value={service.id}>
+                        {service.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <Field>
+            <FieldLabel htmlFor="service-dependency-reason">
+              Handoff note <span className={cn('text-foreground-muted')}>(optional)</span>
+            </FieldLabel>
+            <Textarea
+              className={cn('min-h-24')}
+              id="service-dependency-reason"
+              placeholder="What must be handed over or confirmed?"
+              value={serviceDependencyReason}
+              onChange={(event) =>
+                setServiceDependencyReason(event.target.value)
+              }
+            />
+          </Field>
+        </FieldGroup>
       </AppDialog>
 
       <AppDialog

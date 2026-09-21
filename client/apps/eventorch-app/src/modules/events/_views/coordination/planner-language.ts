@@ -84,7 +84,7 @@ export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
 /** Describes each provider step in the language of sourcing and delivery. */
 export const ENGAGEMENT_STATUS_LABELS: Record<ServiceEngagementStatus, string> =
   {
-    NEED_IDENTIFIED: "Service need identified",
+    NEED_IDENTIFIED: "Provider not yet sourced",
     BRIEF_READY: "Ready to prepare the RFP",
     SOURCING: "RFP in market",
     QUOTES_RECEIVED: "Proposals received",

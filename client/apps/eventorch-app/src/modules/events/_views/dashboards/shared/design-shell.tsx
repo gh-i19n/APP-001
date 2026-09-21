@@ -3,6 +3,7 @@
 import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import {
   SidebarInset,
@@ -14,12 +15,13 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { useLogout } from '@/modules/auth'
 import { NotificationBell } from '../../collaboration/notification-bell'
 import { useEventStream } from '../../../hooks/use-event-stream'
 import { usePlanningIssues } from '../../../hooks/use-corporate-plan'
+import { useApprovals } from '../../../hooks/use-approvals'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -35,6 +37,7 @@ import type { EventorchData, EventorchSectionId } from './design-types'
 import { EventSidebar } from './event-sidebar'
 import { LifecycleSwitcher } from './lifecycle-switcher'
 import { useEventorchDesignData } from './use-design-dashboard-data'
+import { ConceptSummaryPreviewFromJson } from '../../lifecycle/concept-summary-preview'
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId
@@ -90,6 +93,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
     isFetching,
   } = useEventorchDesignData()
   const planningIssues = usePlanningIssues(eventId)
+  const approvals = useApprovals(eventId)
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
@@ -97,6 +101,11 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   const owner =
     session?.user?.employee?.fullName ?? designData?.event.owner ?? 'Planner'
   const userEmail = session?.user?.employee?.email
+  const [frozenConceptOpen, setFrozenConceptOpen] = useState(false)
+  const frozenConcept = (approvals.data ?? []).find(
+    (approval) =>
+      approval.subjectType === 'EVENT_PLAN' && Boolean(approval.snapshotJson),
+  )
 
   const stageStates = resolveStageStates(eventStageStates, eventStatus)
   const openQuestionCount = (planningIssues.data ?? []).filter(
@@ -170,6 +179,20 @@ export function DesignShell({ active, children }: DesignShellProperties) {
               currentStageId={currentStage}
               items={stepperItems}
             />
+
+            {frozenConcept?.snapshotJson ? (
+              <MainButton
+                aria-label='View frozen Concept package'
+                className={cn('shrink-0')}
+                size='sm'
+                title='View frozen Concept package'
+                variant='outline'
+                onClick={() => setFrozenConceptOpen(true)}
+              >
+                <Icon name='DocumentText' size={14} />
+                <span className={cn('hidden lg:inline')}>Concept package</span>
+              </MainButton>
+            ) : null}
 
             <div
               className={cn(
@@ -245,6 +268,18 @@ export function DesignShell({ active, children }: DesignShellProperties) {
           )}
         </div>
       </SidebarInset>
+
+      <AppDialog
+        className={cn('sm:max-w-5xl')}
+        description='Read the frozen Concept package that established this event baseline.'
+        open={frozenConceptOpen}
+        title='Frozen Concept package'
+        onOpenChange={setFrozenConceptOpen}
+      >
+        {frozenConcept?.snapshotJson ? (
+          <ConceptSummaryPreviewFromJson json={frozenConcept.snapshotJson} />
+        ) : null}
+      </AppDialog>
     </SidebarProvider>
   )
 }

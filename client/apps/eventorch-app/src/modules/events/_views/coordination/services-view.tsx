@@ -11,6 +11,7 @@ import {
 } from '@eventorch/ui/components/toggle-group'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -83,17 +84,7 @@ interface SourcingPositionProps {
   readonly needs: readonly ServiceNeed[]
 }
 
-/**
- * The quiet funnel readout at the top of the register — the sourcing
- * counterpart to Master Plan's Commercial Control. It answers "how much
- * external work is there, what does it cost, and where is it in the funnel"
- * as one coherent thought rather than a row of unrelated stat cards.
- *
- * (Visual note: this shares the label+figure grammar of Master Plan's
- * `CommercialControl`. If a third surface needs the same pattern it should be
- * extracted into a shared `@eventorch/ui` component — flagged, not done here,
- * to avoid refactoring Master Plan in an unrelated pass.)
- */
+/** Summarises sourcing work with the same metric-card pattern as Master Plan. */
 function SourcingPosition({ currency, needs }: SourcingPositionProps) {
   const estimatedTotal = needs.reduce(
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
@@ -105,16 +96,31 @@ function SourcingPosition({ currency, needs }: SourcingPositionProps) {
     ).length
   const toSource = countInPhase('TO_SOURCE')
 
-  const figures = [
-    { label: 'External services', value: String(needs.length) },
+  const figures: readonly {
+    readonly icon: AnyIconName
+    readonly label: string
+    readonly value: string
+    readonly tone?: string
+  }[] = [
+    { icon: 'Briefcase', label: 'External services', value: String(needs.length) },
     {
+      icon: 'WalletMoney',
       label: 'Estimated spend',
       value: formatMoney(estimatedTotal, currency),
-      emphasis: true,
     },
-    { label: 'To source', value: String(toSource), tone: PHASE_TONE.TO_SOURCE },
-    { label: 'In market', value: String(countInPhase('IN_MARKET')) },
     {
+      icon: 'SearchNormal',
+      label: 'To source',
+      value: String(toSource),
+      tone: PHASE_TONE.TO_SOURCE,
+    },
+    {
+      icon: 'DocumentText',
+      label: 'In market',
+      value: String(countInPhase('IN_MARKET')),
+    },
+    {
+      icon: 'TickCircle',
       label: 'Secured & delivering',
       value: String(countInPhase('SECURED', 'IN_DELIVERY', 'DELIVERED')),
     },
@@ -123,26 +129,38 @@ function SourcingPosition({ currency, needs }: SourcingPositionProps) {
   return (
     <section
       aria-label='Sourcing position'
-      className={cn('mt-7 rounded-xl bg-surface-subtle px-5 py-5 border border-border lg:px-6')}
+      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-5')}
     >
-      <div className={cn('grid grid-cols-2 gap-5 lg:grid-cols-5')}>
-        {figures.map((figure) => (
-          <div key={figure.label}>
-            <p className={cn('m-0 text-xs')}>{figure.label}</p>
-            <p
+      {figures.map((figure) => (
+        <dl
+          className={cn(
+            'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+          )}
+          key={figure.label}
+        >
+          <div className={cn('flex items-center gap-3')}>
+            <span
+              aria-hidden='true'
               className={cn(
-                'm-0 mt-2 text-xl font-semibold tracking-tight text-foreground',
-                figure.emphasis && 'font-bold',
-                figure.tone,
+                'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
               )}
             >
-              {/* NumericText sets only the digits in tabular mono, matching the
-                  money treatment used across the lifecycle pages. */}
-              <NumericText>{figure.value}</NumericText>
-            </p>
+              <Icon name={figure.icon} size={16} />
+            </span>
+            <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+              {figure.label}
+            </dt>
           </div>
-        ))}
-      </div>
+          <dd
+            className={cn(
+              'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
+              figure.tone,
+            )}
+          >
+            <NumericText>{figure.value}</NumericText>
+          </dd>
+        </dl>
+      ))}
     </section>
   )
 }
@@ -454,7 +472,6 @@ export function ServicesView() {
               ) : undefined
             }
             description='Every outcome that needs an outside provider, what it is estimated to cost, and how far each need has moved toward a signed vendor.'
-            eyebrow='Coordination · Services'
             title='Source every external provider need'
           />
 
