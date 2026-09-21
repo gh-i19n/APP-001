@@ -4,6 +4,7 @@ import type {
   ActivityEntryDto,
   AddLeadershipCommentPayload,
   AddPackageCommentPayload,
+  AddTeamCommentPayload,
   CreateTaskPayload,
   OrgPlanningIssueDto,
   OrgTaskDto,
@@ -14,6 +15,7 @@ import type {
   PackageCollaborationDto,
   PackageCommentDto,
   PackageLeadershipDto,
+  PackageTeamDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -196,6 +198,59 @@ export class CollaborationService {
       { expectedVersion },
     );
     return unwrap(response?.data, "Unable to remove the leadership message.");
+  }
+
+  /** Loads one package's team thread for active package-team members. */
+  async getPackageTeam(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageTeamDto> {
+    const response = await this.http.get<ApiResponse<PackageTeamDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team`,
+    );
+    return unwrap(response?.data, "Unable to load the team thread.");
+  }
+
+  /** Posts to the team thread; the server resolves the member recipients. */
+  async addTeamComment(
+    eventId: string,
+    packageId: string,
+    payload: AddTeamCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the team message.");
+  }
+
+  /** Corrects the author's current team comment version. */
+  async editTeamComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the team message.");
+  }
+
+  /** Removes the author's team comment while retaining its audit tombstone. */
+  async deleteTeamComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the team message.");
   }
 
   async getNotifications(

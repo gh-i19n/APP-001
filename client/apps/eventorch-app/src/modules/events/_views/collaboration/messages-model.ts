@@ -1,32 +1,51 @@
-import type { LeadershipViewerRole } from "../../types/collaboration";
+import type {
+  LeadershipViewerRole,
+  MessageThread,
+} from "../../types/collaboration";
 
-export interface LeadershipPackageInput {
+export interface ThreadPackageInput {
   readonly id: string;
   readonly name: string;
   readonly packageCode: string;
 }
 
-export interface LeadershipCommentInput {
+export interface ThreadCommentInput {
   readonly id: string;
   readonly body: string | null;
   readonly createdAt: string;
   readonly deletedAt: string | null;
 }
 
-export interface LeadershipThreadInput {
-  readonly comments: readonly LeadershipCommentInput[];
+export interface AccessibleThreadInput {
+  readonly comments: readonly ThreadCommentInput[];
+}
+
+export interface AccessibleLeadershipInput extends AccessibleThreadInput {
   readonly counterpartName: string | null;
   readonly viewerRole: LeadershipViewerRole;
 }
 
-export interface LeadershipConversation {
+export interface AccessibleTeamInput extends AccessibleThreadInput {
+  readonly viewerPackageRole: string | null;
+}
+
+export interface AccessibleThreads {
+  readonly team: AccessibleTeamInput | null;
+  readonly leadership: AccessibleLeadershipInput | null;
+}
+
+export interface ThreadConversation {
   readonly id: string;
   readonly name: string;
   readonly packageCode: string;
   readonly counterpartName: string | null;
-  readonly viewerRole: LeadershipViewerRole;
+  readonly viewerRole: LeadershipViewerRole | null;
+  readonly viewerPackageRole: string | null;
+  readonly hasTeamThread: boolean;
+  readonly hasLeadershipThread: boolean;
   readonly messageCount: number;
   readonly latestAt: string | null;
+  readonly latestThread: MessageThread | null;
   readonly latestPreview: string;
   readonly searchText: string;
 }
@@ -44,43 +63,70 @@ export function messagePreview(
   return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+function latestComment(
+  comments: readonly ThreadCommentInput[],
+): ThreadCommentInput | null {
+  const [latest] = [...comments].sort((left, right) => {
+    if (left.createdAt !== right.createdAt) {
+      return right.createdAt.localeCompare(left.createdAt);
+    }
+    return right.id.localeCompare(left.id);
+  });
+  return latest ?? null;
+}
+
 /**
- * Builds one leadership conversation per package from server-owned threads.
- * Only packages whose leadership query succeeded are passed in, so the list
- * can never leak previews or counts to unauthorized viewers.
+ * Builds one conversation per package from the threads the caller may
+ * access. Preview, latest activity, counts, and search text derive only from
+ * those threads — inaccessible threads never contribute metadata.
  */
-export function buildLeadershipConversations({
+export function buildThreadConversations({
   packages,
   threadsByPackageId,
 }: {
-  readonly packages: readonly LeadershipPackageInput[];
-  readonly threadsByPackageId: ReadonlyMap<string, LeadershipThreadInput>;
-}): readonly LeadershipConversation[] {
+  readonly packages: readonly ThreadPackageInput[];
+  readonly threadsByPackageId: ReadonlyMap<string, AccessibleThreads>;
+}): readonly ThreadConversation[] {
   return [...packages]
     .map((deliveryPackage) => {
-      const thread = threadsByPackageId.get(deliveryPackage.id);
-      const comments = thread?.comments ?? [];
-      const latest = [...comments].sort((left, right) => {
-        if (left.createdAt !== right.createdAt) {
-          return right.createdAt.localeCompare(left.createdAt);
-        }
-        return right.id.localeCompare(left.id);
-      })[0];
-      const counterpartName = thread?.counterpartName ?? null;
+      const threads = threadsByPackageId.get(deliveryPackage.id);
+      const teamLatest = threads?.team
+        ? latestComment(threads.team.comments)
+        : null;
+      const leadershipLatest = threads?.leadership
+        ? latestComment(threads.leadership.comments)
+        : null;
+      const latest =
+        teamLatest && leadershipLatest
+          ? leadershipLatest.createdAt.localeCompare(teamLatest.createdAt) >= 0
+            ? { comment: leadershipLatest, thread: "LEADERSHIP" as const }
+            : { comment: teamLatest, thread: "PACKAGE_TEAM" as const }
+          : leadershipLatest
+            ? { comment: leadershipLatest, thread: "LEADERSHIP" as const }
+            : teamLatest
+              ? { comment: teamLatest, thread: "PACKAGE_TEAM" as const }
+              : null;
+      const counterpartName = threads?.leadership?.counterpartName ?? null;
 
       return {
         id: deliveryPackage.id,
         name: deliveryPackage.name,
         packageCode: deliveryPackage.packageCode,
         counterpartName,
-        viewerRole: thread?.viewerRole ?? "PACKAGE_LEAD",
-        messageCount: comments.length,
-        latestAt: latest?.createdAt ?? null,
+        viewerRole: threads?.leadership?.viewerRole ?? null,
+        viewerPackageRole: threads?.team?.viewerPackageRole ?? null,
+        hasTeamThread: threads?.team != null,
+        hasLeadershipThread: threads?.leadership != null,
+        messageCount:
+          (threads?.team?.comments.length ?? 0) +
+          (threads?.leadership?.comments.length ?? 0),
+        latestAt: latest?.comment.createdAt ?? null,
+        latestThread: latest?.thread ?? null,
         latestPreview: latest
-          ? messagePreview(latest.body, latest.deletedAt)
+          ? messagePreview(latest.comment.body, latest.comment.deletedAt)
           : "No messages yet",
         searchText:
-          `${deliveryPackage.name} ${deliveryPackage.packageCode} ${counterpartName ?? ""} ${latest ? (latest.body ?? "") : ""}`.toLowerCase(),
+          `${deliveryPackage.name} ${deliveryPackage.packageCode} ${counterpartName ?? ""} ${teamLatest?.body ?? ""} ${leadershipLatest?.body ?? ""}`.toLowerCase(),
       };
     })
     .sort((left, right) => {
@@ -95,10 +141,10 @@ export function buildLeadershipConversations({
 }
 
 /** Matches a conversation against package, counterpart, or message text. */
-export function filterLeadershipConversations(
-  conversations: readonly LeadershipConversation[],
+export function filterThreadConversations(
+  conversations: readonly ThreadConversation[],
   query: string,
-): readonly LeadershipConversation[] {
+): readonly ThreadConversation[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return conversations;
   return conversations.filter((conversation) =>
@@ -108,7 +154,7 @@ export function filterLeadershipConversations(
 
 /** Keeps a valid conversation selection and otherwise leaves none selected. */
 export function resolveSelectedConversationId(
-  conversations: readonly LeadershipConversation[],
+  conversations: readonly ThreadConversation[],
   selectedId: string | null,
 ): string | null {
   if (selectedId && conversations.some((item) => item.id === selectedId)) {
@@ -117,8 +163,8 @@ export function resolveSelectedConversationId(
   return null;
 }
 
-/** Orders one leadership thread oldest-first for chat reading order. */
-export function sortThreadComments<T extends LeadershipCommentInput>(
+/** Orders one thread oldest-first for chat reading order. */
+export function sortThreadComments<T extends ThreadCommentInput>(
   comments: readonly T[],
 ): readonly T[] {
   return [...comments].sort((left, right) => {

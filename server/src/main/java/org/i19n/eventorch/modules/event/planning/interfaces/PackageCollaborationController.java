@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.collaboration.Packa
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageCollaborationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageLeadershipResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.PackageTeamResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -143,6 +144,63 @@ public class PackageCollaborationController {
         return ResponseEntity.ok(ApiResponse.success(
             PackageCollaborationResponse.Comment.from(
                 collaborationService.deleteLeadershipComment(
+                    eventId, packageId, commentId, request.expectedVersion()))));
+    }
+
+    /** Returns the package team thread for active package-team members. */
+    @GetMapping("/team")
+    @PreAuthorize("@eventPerms.canTeamThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageTeamResponse>> viewTeam(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageTeamResponse.from(
+                collaborationService.viewTeam(eventId, packageId))));
+    }
+
+    /** Posts to the team thread; the server resolves the member recipients. */
+    @PostMapping("/team/comments")
+    @PreAuthorize("@eventPerms.canTeamThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> addTeamComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody PackageCollaborationRequests.TeamAddComment request
+    ) {
+        var saved = collaborationService.addTeamComment(
+            eventId, packageId, request.replyToCommentId(), request.body());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(saved)));
+    }
+
+    /** Corrects the author's team update without accepting stale state. */
+    @PatchMapping("/team/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canTeamThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> editTeamComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.EditComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.editTeamComment(
+                    eventId, packageId, commentId,
+                    request.expectedVersion(), request.body()))));
+    }
+
+    /** Removes the author's team update while retaining an audit tombstone. */
+    @DeleteMapping("/team/comments/{commentId}")
+    @PreAuthorize("@eventPerms.canTeamThread(#eventId, #packageId)")
+    public ResponseEntity<ApiResponse<PackageCollaborationResponse.Comment>> deleteTeamComment(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID commentId,
+        @Valid @RequestBody PackageCollaborationRequests.DeleteComment request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            PackageCollaborationResponse.Comment.from(
+                collaborationService.deleteTeamComment(
                     eventId, packageId, commentId, request.expectedVersion()))));
     }
 }

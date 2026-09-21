@@ -19,8 +19,11 @@ import { feedback } from "@/lib/tools/feedback";
 import { container, dependencies } from "@/lib/tools/dependencies";
 import {
   useAddLeadershipComment,
+  useAddTeamComment,
   useDeleteLeadershipComment,
+  useDeleteTeamComment,
   useEditLeadershipComment,
+  useEditTeamComment,
 } from "../../hooks/use-collaboration";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import {
@@ -30,14 +33,16 @@ import {
 import type { CollaborationService } from "../../services/collaboration.service";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import type {
+  MessageThread,
   PackageCommentDto,
   PackageLeadershipDto,
+  PackageTeamDto,
 } from "../../types/collaboration";
 import { PACKAGE_STATUS_LABELS } from "../coordination/planner-language";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
-  buildLeadershipConversations,
-  filterLeadershipConversations,
+  buildThreadConversations,
+  filterThreadConversations,
   formatConversationTime,
   formatMessageTime,
   packageAttention,
@@ -64,9 +69,18 @@ function counterpartInitials(name: string | null): string {
   return initials || "—";
 }
 
+interface EditInput {
+  readonly commentId: string;
+  readonly expectedVersion: number;
+  readonly body: string;
+}
+
+interface DeleteInput {
+  readonly commentId: string;
+  readonly expectedVersion: number;
+}
+
 function MessageBubble({
-  eventId,
-  deliveryPackage,
   comment,
   authorName,
   authorInitials,
@@ -74,10 +88,12 @@ function MessageBubble({
   replyToBody,
   isAuthor,
   canWrite,
+  editPending,
+  deletePending,
+  onSaveEdit,
+  onConfirmDelete,
   onReply,
 }: {
-  readonly eventId: string;
-  readonly deliveryPackage: DeliveryPackage;
   readonly comment: PackageCommentDto;
   readonly authorName: string;
   readonly authorInitials: string;
@@ -85,10 +101,12 @@ function MessageBubble({
   readonly replyToBody: string | null;
   readonly isAuthor: boolean;
   readonly canWrite: boolean;
+  readonly editPending: boolean;
+  readonly deletePending: boolean;
+  readonly onSaveEdit: (input: EditInput) => Promise<unknown>;
+  readonly onConfirmDelete: (input: DeleteInput) => Promise<unknown>;
   readonly onReply: (comment: PackageCommentDto) => void;
 }) {
-  const editComment = useEditLeadershipComment(eventId, deliveryPackage.id);
-  const deleteComment = useDeleteLeadershipComment(eventId, deliveryPackage.id);
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -96,7 +114,7 @@ function MessageBubble({
   async function saveEdit() {
     if (!editBody.trim()) return;
     try {
-      await editComment.mutateAsync({
+      await onSaveEdit({
         commentId: comment.id,
         expectedVersion: comment.version,
         body: editBody.trim(),
@@ -114,7 +132,7 @@ function MessageBubble({
 
   async function confirmDelete() {
     try {
-      await deleteComment.mutateAsync({
+      await onConfirmDelete({
         commentId: comment.id,
         expectedVersion: comment.version,
       });
@@ -179,7 +197,7 @@ function MessageBubble({
               className={cn(
                 "mb-2 border-l-2 pl-2 text-xs",
                 isMine
-                  ? "border-primary-foreground/50 opacity-90"
+                  ? "border-primary-foreground/50 text-primary-foreground opacity-90"
                   : "border-border text-foreground-muted",
               )}
             >
@@ -211,8 +229,8 @@ function MessageBubble({
                   Cancel
                 </MainButton>
                 <MainButton
-                  isDisabled={!editBody.trim() || editComment.isPending}
-                  isLoading={editComment.isPending}
+                  isDisabled={!editBody.trim() || editPending}
+                  isLoading={editPending}
                   size="sm"
                   onClick={() => void saveEdit()}
                 >
@@ -221,7 +239,14 @@ function MessageBubble({
               </div>
             </div>
           ) : (
-            <p className={cn("whitespace-pre-wrap")}>{comment.body}</p>
+            <p
+              className={cn(
+                "whitespace-pre-wrap",
+                isMine ? "text-primary-foreground" : undefined,
+              )}
+            >
+              {comment.body}
+            </p>
           )}
         </div>
         <div
@@ -273,20 +298,20 @@ function MessageBubble({
         title="Remove message?"
         description="The message text will no longer be visible, but the package history will retain that a message was removed."
         onOpenChange={(open) => {
-          if (!open && !deleteComment.isPending) setConfirmingDelete(false);
+          if (!open && !deletePending) setConfirmingDelete(false);
         }}
       >
         <div className={cn("flex justify-end gap-2")}>
           <MainButton
-            isDisabled={deleteComment.isPending}
+            isDisabled={deletePending}
             variant="ghost"
             onClick={() => setConfirmingDelete(false)}
           >
             Keep message
           </MainButton>
           <MainButton
-            isDisabled={deleteComment.isPending}
-            isLoading={deleteComment.isPending}
+            isDisabled={deletePending}
+            isLoading={deletePending}
             variant="destructive"
             onClick={() => void confirmDelete()}
           >
@@ -299,9 +324,10 @@ function MessageBubble({
 }
 
 /**
- * One private leadership thread per delivery package: Lead Planner ↔ Package
- * Lead only. Thread membership, posting rights, and the counterpart are all
- * resolved on the server; this view renders exactly what it returns.
+ * Package conversations with a role-aware thread switch. Each delivery
+ * package holds two durable threads — package team and leadership — and the
+ * switch renders only for the active assigned Package Lead. Everyone else
+ * opens directly into the single thread they may access.
  */
 export function MessagesView() {
   const params = useParams<{ readonly eventId?: string }>();
@@ -317,33 +343,14 @@ export function MessagesView() {
     teamMembers.find((member) => member.userId === session?.user.id)?.id ??
     null;
   const isLeadPlanner = authorization.data?.myEventRole === "LEAD_PLANNER";
-  const isOrgOperator = authorization.data
-    ? authorization.data.myEventRole === null &&
-      authorization.data.myPermissions.includes("EDIT_PLAN")
-    : false;
 
-  const candidatePackages = useMemo(() => {
-    const all = workspace.data?.packages ?? [];
-    // The server admits exactly the Lead Planner and each package's
-    // accountable lead. Querying anything else would only produce forbidden
-    // responses, so those packages never enter the conversation list.
-    if (isLeadPlanner || isOrgOperator) return all;
-    return all.filter((deliveryPackage) =>
-      deliveryPackage.packageTeam.some(
-        (packageMember) =>
-          packageMember.teamMemberId === currentTeamMemberId &&
-          packageMember.role === "ACCOUNTABLE",
-      ),
-    );
-  }, [
-    workspace.data?.packages,
-    currentTeamMemberId,
-    isLeadPlanner,
-    isOrgOperator,
-  ]);
+  const packages = useMemo(
+    () => workspace.data?.packages ?? [],
+    [workspace.data?.packages],
+  );
   const packageById = useMemo(
-    () => new Map(candidatePackages.map((item) => [item.id, item])),
-    [candidatePackages],
+    () => new Map(packages.map((item) => [item.id, item])),
+    [packages],
   );
   const eventMemberByUserId = useMemo(
     () =>
@@ -360,59 +367,124 @@ export function MessagesView() {
       container.get<CollaborationService>(dependencies.COLLABORATION_SERVICE),
     [],
   );
-  const leadershipQueries = useQueries({
-    queries: candidatePackages.map((deliveryPackage) => ({
-      queryKey: queryKeyRegistry.collaboration.packageLeadership(
-        eventId ?? "",
-        deliveryPackage.id,
-      ),
-      queryFn: () =>
-        collaborationService.getPackageLeadership(
-          eventId!,
+  const teamQueries = useQueries({
+    queries: packages.map((deliveryPackage) => {
+      // The Lead Planner never loads the team thread — not even when
+      // assigned to the team. Everyone else loads it only for packages whose
+      // team carries them; the server still enforces every request.
+      const member =
+        !isLeadPlanner &&
+        deliveryPackage.packageTeam.some(
+          (packageMember) => packageMember.teamMemberId === currentTeamMemberId,
+        );
+      return {
+        queryKey: queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
           deliveryPackage.id,
         ),
-      enabled: Boolean(eventId),
-      refetchInterval: 60_000,
-      staleTime: 30_000,
-    })),
+        queryFn: () =>
+          collaborationService.getPackageTeam(eventId!, deliveryPackage.id),
+        enabled: Boolean(eventId && member),
+        refetchInterval: 60_000,
+        staleTime: 30_000,
+      };
+    }),
+  });
+  const leadershipQueries = useQueries({
+    queries: packages.map((deliveryPackage) => {
+      // Only the Lead Planner and each package's accountable lead may load
+      // the leadership thread; the server still enforces every request.
+      const lead =
+        isLeadPlanner ||
+        deliveryPackage.packageTeam.some(
+          (packageMember) =>
+            packageMember.teamMemberId === currentTeamMemberId &&
+            packageMember.role === "ACCOUNTABLE",
+        );
+      return {
+        queryKey: queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          deliveryPackage.id,
+        ),
+        queryFn: () =>
+          collaborationService.getPackageLeadership(
+            eventId!,
+            deliveryPackage.id,
+          ),
+        enabled: Boolean(eventId && lead),
+        refetchInterval: 60_000,
+        staleTime: 30_000,
+      };
+    }),
   });
 
-  const leadershipByPackageId = useMemo(() => {
-    const entries: [string, PackageLeadershipDto][] = [];
-    leadershipQueries.forEach((query, index) => {
-      const deliveryPackage = candidatePackages[index];
-      if (deliveryPackage && query.data) {
-        entries.push([deliveryPackage.id, query.data]);
+  const threadsByPackageId = useMemo(() => {
+    const entries: [
+      string,
+      {
+        readonly team: {
+          readonly comments: readonly PackageCommentDto[];
+          readonly viewerPackageRole: string | null;
+          readonly canPost: boolean;
+        } | null;
+        readonly leadership: {
+          readonly comments: readonly PackageCommentDto[];
+          readonly counterpartName: string | null;
+          readonly viewerRole: "LEAD_PLANNER" | "PACKAGE_LEAD";
+          readonly canPost: boolean;
+          readonly unavailableReason:
+            | "NO_PACKAGE_LEAD"
+            | "NO_LEAD_PLANNER"
+            | "READ_ONLY"
+            | null;
+        } | null;
+      },
+    ][] = [];
+    packages.forEach((deliveryPackage, index) => {
+      const team: PackageTeamDto | null =
+        teamQueries[index]?.data ?? null;
+      const leadership: PackageLeadershipDto | null =
+        leadershipQueries[index]?.data ?? null;
+      if (team || leadership) {
+        entries.push([
+          deliveryPackage.id,
+          {
+            team: team
+              ? {
+                  comments: team.comments,
+                  viewerPackageRole: team.viewerPackageRole,
+                  canPost: team.canPost,
+                }
+              : null,
+            leadership: leadership
+              ? {
+                  comments: leadership.comments,
+                  counterpartName: leadership.counterpart?.name ?? null,
+                  viewerRole: leadership.viewerRole,
+                  canPost: leadership.canPost,
+                  unavailableReason: leadership.unavailableReason,
+                }
+              : null,
+          },
+        ]);
       }
     });
     return new Map(entries);
-  }, [candidatePackages, leadershipQueries]);
+  }, [packages, teamQueries, leadershipQueries]);
 
   const conversations = useMemo(
     () =>
-      buildLeadershipConversations({
-        packages: candidatePackages.filter((deliveryPackage) =>
-          leadershipByPackageId.has(deliveryPackage.id),
+      buildThreadConversations({
+        packages: packages.filter((deliveryPackage) =>
+          threadsByPackageId.has(deliveryPackage.id),
         ),
-        threadsByPackageId: new Map(
-          [...leadershipByPackageId.entries()].map(
-            ([packageId, thread]) =>
-              [
-                packageId,
-                {
-                  comments: thread.comments,
-                  counterpartName: thread.counterpart?.name ?? null,
-                  viewerRole: thread.viewerRole,
-                },
-              ] as const,
-          ),
-        ),
+        threadsByPackageId,
       }),
-    [candidatePackages, leadershipByPackageId],
+    [packages, threadsByPackageId],
   );
 
   const attentionByPackageId = useMemo(() => {
-    const entries = candidatePackages.map((deliveryPackage) => {
+    const entries = packages.map((deliveryPackage) => {
       const attention = packageAttention({
         lifecycleStatus: deliveryPackage.lifecycleStatus,
         health: deliveryPackage.health,
@@ -424,20 +496,22 @@ export function MessagesView() {
       return [deliveryPackage.id, attention] as const;
     });
     return new Map(entries);
-  }, [candidatePackages]);
+  }, [packages]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [thread, setThread] = useState<MessageThread>("PACKAGE_TEAM");
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [replyTo, setReplyTo] = useState<{
     readonly packageId: string;
+    readonly thread: MessageThread;
     readonly commentId: string;
   } | null>(null);
   const threadReference = useRef<HTMLDivElement | null>(null);
 
   const visibleConversations = useMemo(() => {
-    const searched = filterLeadershipConversations(conversations, search);
+    const searched = filterThreadConversations(conversations, search);
     if (!attentionOnly) return searched;
     return searched.filter(
       (conversation) => attentionByPackageId.get(conversation.id) != null,
@@ -450,13 +524,31 @@ export function MessagesView() {
   const activePackage = selectedConversationId
     ? (packageById.get(selectedConversationId) ?? null)
     : null;
-  const activeThread = selectedConversationId
-    ? (leadershipByPackageId.get(selectedConversationId) ?? null)
+  const activeThreads = selectedConversationId
+    ? (threadsByPackageId.get(selectedConversationId) ?? null)
     : null;
+  // The switch renders only for the active assigned Package Lead, who sees
+  // both threads. Everyone else opens directly into their single thread.
+  const showThreadSwitch =
+    activeThreads?.team?.viewerPackageRole === "ACCOUNTABLE" &&
+    activeThreads?.leadership != null;
+  const activeThread: MessageThread =
+    showThreadSwitch
+      ? thread
+      : (activeThreads?.leadership
+          ? "LEADERSHIP"
+          : "PACKAGE_TEAM");
+  const activeTeam = activeThread === "PACKAGE_TEAM" ? activeThreads?.team : null;
+  const activeLeadership =
+    activeThread === "LEADERSHIP" ? activeThreads?.leadership : null;
   const threadComments = useMemo(
     () =>
-      activeThread ? sortThreadComments(activeThread.comments) : [],
-    [activeThread],
+      sortThreadComments(
+        (activeThread === "PACKAGE_TEAM"
+          ? activeTeam?.comments
+          : activeLeadership?.comments) ?? [],
+      ),
+    [activeThread, activeTeam, activeLeadership],
   );
   const commentById = useMemo(() => {
     const entries = threadComments.map(
@@ -465,50 +557,80 @@ export function MessagesView() {
     return new Map(entries);
   }, [threadComments]);
   const replyToComment =
-    replyTo && replyTo.packageId === selectedConversationId
+    replyTo &&
+    replyTo.packageId === selectedConversationId &&
+    replyTo.thread === activeThread
       ? (commentById.get(replyTo.commentId) ?? null)
       : null;
-  const addComment = useAddLeadershipComment(
+
+  const addTeam = useAddTeamComment(eventId, selectedConversationId ?? undefined);
+  const addLeadership = useAddLeadershipComment(
     eventId,
     selectedConversationId ?? undefined,
   );
+  const editTeam = useEditTeamComment(eventId, selectedConversationId ?? undefined);
+  const editLeadership = useEditLeadershipComment(
+    eventId,
+    selectedConversationId ?? undefined,
+  );
+  const deleteTeam = useDeleteTeamComment(
+    eventId,
+    selectedConversationId ?? undefined,
+  );
+  const deleteLeadership = useDeleteLeadershipComment(
+    eventId,
+    selectedConversationId ?? undefined,
+  );
+  const addComment =
+    activeThread === "PACKAGE_TEAM" ? addTeam : addLeadership;
+  const editComment =
+    activeThread === "PACKAGE_TEAM" ? editTeam : editLeadership;
+  const deleteComment =
+    activeThread === "PACKAGE_TEAM" ? deleteTeam : deleteLeadership;
+
   // The thread calls the other side "Package Lead" for Lead Planners and
-  // "Lead Planner" for Package Leads; both labels resolve to this one thread.
+  // "Lead Planner" for Package Leads; both labels resolve to one thread.
   const counterpartLabel =
-    activeThread?.viewerRole === "PACKAGE_LEAD"
+    activeLeadership?.viewerRole === "PACKAGE_LEAD"
       ? "Lead Planner"
       : "Package Lead";
   const counterpartName =
-    activeThread?.counterpart?.name ??
-    (activeThread?.viewerRole === "PACKAGE_LEAD"
+    activeLeadership?.counterpartName ??
+    (activeLeadership?.viewerRole === "PACKAGE_LEAD"
       ? "the Lead Planner"
       : "the Package Lead");
   const canWriteActive =
-    (activeThread?.canPost ?? false) &&
+    (activeThread === "PACKAGE_TEAM"
+      ? (activeTeam?.canPost ?? false)
+      : (activeLeadership?.canPost ?? false)) &&
     (activePackage ? !isArchived(activePackage) : false);
-  const draft = selectedConversationId
-    ? (drafts[selectedConversationId] ?? "")
-    : "";
+  const draftKey = selectedConversationId
+    ? `${selectedConversationId}:${activeThread}`
+    : null;
+  const draft = draftKey ? (drafts[draftKey] ?? "") : "";
 
   const isLoading =
     workspace.isLoading ||
     eventTeam.isLoading ||
-    (candidatePackages.length > 0 &&
-      leadershipQueries.some((query) => query.isLoading) &&
-      leadershipByPackageId.size === 0);
-  const hasLeadershipError =
-    candidatePackages.length > 0 &&
-    leadershipByPackageId.size === 0 &&
-    leadershipQueries.some((query) => query.isError);
-  const isError = workspace.isError || hasLeadershipError;
+    (packages.length > 0 &&
+      [...teamQueries, ...leadershipQueries].some(
+        (query) => query.isLoading,
+      ) &&
+      threadsByPackageId.size === 0);
+  const hasThreadError =
+    packages.length > 0 &&
+    threadsByPackageId.size === 0 &&
+    [...teamQueries, ...leadershipQueries].some((query) => query.isError);
+  const isError = workspace.isError || hasThreadError;
 
   useEffect(() => {
-    const thread = threadReference.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [selectedConversationId, threadComments.length]);
+    const threadElement = threadReference.current;
+    if (threadElement) threadElement.scrollTop = threadElement.scrollHeight;
+  }, [selectedConversationId, activeThread, threadComments.length]);
 
   function selectConversation(packageId: string) {
     setSelectedId(packageId);
+    setThread("PACKAGE_TEAM");
     setReplyTo((current) =>
       current?.packageId === packageId ? current : null,
     );
@@ -519,7 +641,11 @@ export function MessagesView() {
     comment: PackageCommentDto,
   ) {
     setSelectedId(deliveryPackage.id);
-    setReplyTo({ packageId: deliveryPackage.id, commentId: comment.id });
+    setReplyTo({
+      packageId: deliveryPackage.id,
+      thread: activeThread,
+      commentId: comment.id,
+    });
   }
 
   async function submitMessage() {
@@ -536,9 +662,15 @@ export function MessagesView() {
         replyToCommentId: replyToComment?.id ?? null,
         body: draft.trim(),
       });
-      setDrafts((current) => ({ ...current, [activePackage.id]: "" }));
+      setDrafts((current) =>
+        draftKey ? { ...current, [draftKey]: "" } : current,
+      );
       setReplyTo(null);
-      feedback.success(`Message sent to ${counterpartName}`);
+      feedback.success(
+        activeThread === "PACKAGE_TEAM"
+          ? "Message posted"
+          : `Message sent to ${counterpartName}`,
+      );
     } catch (error) {
       feedback.error(
         error,
@@ -547,14 +679,18 @@ export function MessagesView() {
     }
   }
 
-  function unavailableCopy(reason: string | null): string {
-    if (reason === "NO_PACKAGE_LEAD") {
-      return "No Package Lead is assigned to this package yet. Messages unlock once a Package Lead is assigned.";
+  function unavailableCopy(): string {
+    if (activeThread === "LEADERSHIP") {
+      const reason = activeLeadership?.unavailableReason ?? null;
+      if (reason === "NO_PACKAGE_LEAD") {
+        return "No Package Lead is assigned to this package yet. Messages unlock once a Package Lead is assigned.";
+      }
+      if (reason === "NO_LEAD_PLANNER") {
+        return "This event has no Lead Planner yet. Messages unlock once a Lead Planner is assigned.";
+      }
+      return "This leadership thread is currently unavailable.";
     }
-    if (reason === "NO_LEAD_PLANNER") {
-      return "This event has no Lead Planner yet. Messages unlock once a Lead Planner is assigned.";
-    }
-    return "This leadership thread is currently unavailable.";
+    return "Package team discussion is read-only for your role.";
   }
 
   const activeAttention = selectedConversationId
@@ -597,6 +733,7 @@ export function MessagesView() {
 
   function retry() {
     void workspace.refetch();
+    for (const query of teamQueries) void query.refetch();
     for (const query of leadershipQueries) void query.refetch();
   }
 
@@ -707,7 +844,7 @@ export function MessagesView() {
               ) : conversations.length === 0 ? (
                 <p className="p-4 text-sm text-foreground-muted">
                   {(workspace.data?.packages ?? []).length > 0
-                    ? "Leadership threads are private to the Lead Planner and each package's Package Lead."
+                    ? "No conversations are available to you yet. Package threads open to each package's team, and leadership threads to the Lead Planner and Package Lead."
                     : "Conversations will appear here"}
                 </p>
               ) : visibleConversations.length === 0 ? (
@@ -767,7 +904,7 @@ export function MessagesView() {
                               )}
                             >
                               {conversation.counterpartName ??
-                                "Leadership thread"}
+                                "Package team"}
                             </span>
                             <span
                               className={cn(
@@ -801,19 +938,19 @@ export function MessagesView() {
           </aside>
 
           <section
-            aria-label={activePackage ? `${activePackage.name} leadership thread` : "Message thread"}
+            aria-label={activePackage ? `${activePackage.name} thread` : "Message thread"}
             className={cn(
               "min-w-0 flex-1 flex-col md:h-full",
               selectedConversationId ? "flex" : "hidden md:flex",
             )}
           >
-            {!activePackage || !activeThread ? (
+            {!activePackage || !activeThreads ? (
               <div className={cn("flex min-h-[50svh] flex-1 items-center justify-center p-6 md:min-h-0")}>
                 <EmptyState
                   icon={<Icon name="Sms" size={20} />}
                   title="Welcome to Messages"
                   titleAs="h2"
-                  description="Select a package conversation to read the leadership thread and reply."
+                  description="Select a package conversation to read the thread and reply."
                   className={cn("border-0 bg-transparent")}
                 />
               </div>
@@ -834,9 +971,11 @@ export function MessagesView() {
                       <AvatarFallback
                         className={cn("text-[10px] font-semibold")}
                       >
-                        {counterpartInitials(
-                          activeThread.counterpart?.name ?? null,
-                        )}
+                        {activeThread === "PACKAGE_TEAM"
+                          ? "TM"
+                          : counterpartInitials(
+                              activeLeadership?.counterpartName ?? null,
+                            )}
                       </AvatarFallback>
                     </Avatar>
                     <span className={cn("min-w-0 flex-1")}>
@@ -844,7 +983,9 @@ export function MessagesView() {
                         {activePackage.name}
                       </span>
                       <span className={cn("block truncate text-xs text-foreground-muted")}>
-                        {counterpartName} · {counterpartLabel}
+                        {activeThread === "PACKAGE_TEAM"
+                          ? "Package team"
+                          : `${counterpartName} · ${counterpartLabel}`}
                       </span>
                     </span>
                     <Badge variant="outline">
@@ -860,6 +1001,37 @@ export function MessagesView() {
                     </MainButton>
                   </div>
                 </header>
+
+                {showThreadSwitch ? (
+                  <div
+                    aria-label="Thread"
+                    className={cn("flex gap-4 border-b border-border px-4")}
+                    role="tablist"
+                  >
+                    {(
+                      [
+                        { id: "PACKAGE_TEAM", label: "Package team" },
+                        { id: "LEADERSHIP", label: "Lead Planner" },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        aria-selected={activeThread === tab.id}
+                        key={tab.id}
+                        className={cn(
+                          "-mb-px border-b-2 px-1 py-2 text-xs font-medium transition-colors",
+                          activeThread === tab.id
+                            ? "border-primary text-foreground"
+                            : "border-transparent text-foreground-muted hover:text-foreground",
+                        )}
+                        onClick={() => setThread(tab.id)}
+                        role="tab"
+                        type="button"
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
 
                 {reviewBanner && activeAttention ? (
                   <div className={cn("border-b border-border px-4 py-3")}>
@@ -897,8 +1069,16 @@ export function MessagesView() {
                   {threadComments.length === 0 ? (
                     <EmptyState
                       icon={<Icon name="Sms" size={20} />}
-                      title="No leadership messages yet"
-                      description={`Start the private thread between the Package Lead and the Lead Planner for ${activePackage.name}.`}
+                      title={
+                        activeThread === "PACKAGE_TEAM"
+                          ? "No team messages yet"
+                          : "No leadership messages yet"
+                      }
+                      description={
+                        activeThread === "PACKAGE_TEAM"
+                          ? `Start the ${activePackage.name} package team thread.`
+                          : `Start the private thread between the Package Lead and the Lead Planner for ${activePackage.name}.`
+                      }
                       className={cn("border-0 bg-transparent")}
                     />
                   ) : (
@@ -913,8 +1093,6 @@ export function MessagesView() {
                         return (
                           <MessageBubble
                             key={comment.id}
-                            eventId={eventId ?? ""}
-                            deliveryPackage={activePackage}
                             comment={comment}
                             authorName={author?.name ?? "Package collaborator"}
                             authorInitials={author?.initials ?? "—"}
@@ -922,6 +1100,14 @@ export function MessagesView() {
                             replyToBody={parent?.body ?? null}
                             isAuthor={comment.authorId === session?.user.id}
                             canWrite={canWriteActive}
+                            editPending={editComment.isPending}
+                            deletePending={deleteComment.isPending}
+                            onSaveEdit={(input) =>
+                              editComment.mutateAsync(input)
+                            }
+                            onConfirmDelete={(input) =>
+                              deleteComment.mutateAsync(input)
+                            }
                             onReply={(target) =>
                               startReply(activePackage, target)
                             }
@@ -944,9 +1130,9 @@ export function MessagesView() {
                     >
                       {activePackage && isArchived(activePackage)
                         ? "This package is archived. Its messages remain visible, but no new updates can be added."
-                        : unavailableCopy(
-                            activeThread.unavailableReason ?? null,
-                          )}
+                        : activeThread === "PACKAGE_TEAM"
+                          ? "Package team discussion is read-only for your role."
+                          : unavailableCopy()}
                     </InlineNotice>
                   ) : (
                     <>
@@ -973,14 +1159,19 @@ export function MessagesView() {
                       ) : null}
                       <div className={cn("mt-2 flex items-end gap-2")}>
                         <Textarea
-                          aria-label={`Message ${counterpartName}`}
+                          aria-label={
+                            activeThread === "PACKAGE_TEAM"
+                              ? `Message the ${activePackage.name} package team`
+                              : `Message ${counterpartName}`
+                          }
                           className={cn("min-h-20")}
                           maxLength={5000}
                           onChange={(event) =>
-                            setDrafts((current) => ({
-                              ...current,
-                              [activePackage.id]: event.target.value,
-                            }))
+                            setDrafts((current) =>
+                              draftKey
+                                ? { ...current, [draftKey]: event.target.value }
+                                : current,
+                            )
                           }
                           onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey) {
@@ -988,12 +1179,20 @@ export function MessagesView() {
                               void submitMessage();
                             }
                           }}
-                          placeholder={`Message ${counterpartName}…`}
+                          placeholder={
+                            activeThread === "PACKAGE_TEAM"
+                              ? `Message the ${activePackage.name} package team…`
+                              : `Message ${counterpartName}…`
+                          }
                           rows={2}
                           value={draft}
                         />
                         <MainButton
-                          ariaLabel={`Send message to ${counterpartName}`}
+                          ariaLabel={
+                            activeThread === "PACKAGE_TEAM"
+                              ? `Send message to the ${activePackage.name} package team`
+                              : `Send message to ${counterpartName}`
+                          }
                           isDisabled={
                             !draft.trim() ||
                             draft.trim().length > 5000 ||
@@ -1009,8 +1208,10 @@ export function MessagesView() {
                       </div>
                       <p className={cn("mt-1 text-xs text-foreground-muted")}>
                         {draft.length.toLocaleString()} / 5,000 characters ·
-                        Enter sends, Shift + Enter adds a line · Notifies{" "}
-                        {counterpartName}
+                        Enter sends, Shift + Enter adds a line ·{" "}
+                        {activeThread === "PACKAGE_TEAM"
+                          ? "Notifies the package team"
+                          : `Notifies ${counterpartName}`}
                       </p>
                     </>
                   )}

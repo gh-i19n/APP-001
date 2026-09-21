@@ -169,6 +169,23 @@ export interface AddLeadershipCommentPayload {
   readonly body: string;
 }
 
+/** Explicit Messages thread discriminator, mirrored by the server API. */
+export type MessageThread = "PACKAGE_TEAM" | "LEADERSHIP";
+
+/** Package team thread for active package-team members. */
+export interface PackageTeamDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly viewerPackageRole: string | null;
+  readonly canPost: boolean;
+  readonly unavailableReason: "READ_ONLY" | null;
+}
+
+/** Team comment command; the server resolves the member recipients. */
+export interface AddTeamCommentPayload {
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
+}
+
 export interface UserNotificationDto {
   readonly id: string;
   readonly eventId: string;

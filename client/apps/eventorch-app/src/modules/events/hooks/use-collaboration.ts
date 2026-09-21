@@ -7,6 +7,7 @@ import type { CollaborationService } from "../services/collaboration.service";
 import type {
   AddLeadershipCommentPayload,
   AddPackageCommentPayload,
+  AddTeamCommentPayload,
   CreateTaskPayload,
   UpdateTaskPayload,
 } from "../types/collaboration";
@@ -118,7 +119,7 @@ export function usePackageLeadership(eventId?: string, packageId?: string) {
   );
 }
 
-/** Posts a leadership message and refreshes the thread and notifications. */
+/** Posts a leadership message and refreshes only that thread and notifications. */
 export function useAddLeadershipComment(eventId?: string, packageId?: string) {
   return useServiceMutation(
     (service, payload: AddLeadershipCommentPayload) =>
@@ -129,7 +130,6 @@ export function useAddLeadershipComment(eventId?: string, packageId?: string) {
           eventId ?? "",
           packageId ?? "",
         ),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],
     },
@@ -163,7 +163,6 @@ export function useEditLeadershipComment(
           eventId ?? "",
           packageId ?? "",
         ),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
       ],
     },
   );
@@ -191,7 +190,89 @@ export function useDeleteLeadershipComment(
           eventId ?? "",
           packageId ?? "",
         ),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Loads one package's team thread for active package-team members. */
+export function usePackageTeamThread(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageTeam(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageTeam(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Posts a team message and refreshes only that thread and notifications. */
+export function useAddTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddTeamCommentPayload) =>
+      service.addTeamComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one team comment without discarding the editor draft on failure. */
+export function useEditTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editTeamComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+      ],
+    },
+  );
+}
+
+/** Removes one team comment version through the same package boundary. */
+export function useDeleteTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deleteTeamComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
       ],
     },
   );

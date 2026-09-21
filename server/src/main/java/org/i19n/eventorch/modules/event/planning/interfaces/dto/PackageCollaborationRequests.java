@@ -40,4 +40,13 @@ public final class PackageCollaborationRequests {
         UUID replyToCommentId,
         @NotBlank @Size(max = 5000) String body
     ) {}
+
+    /**
+     * Posts one team-thread message. Recipients are the eligible package-team
+     * members resolved on the server — the request carries no recipient list.
+     */
+    public record TeamAddComment(
+        UUID replyToCommentId,
+        @NotBlank @Size(max = 5000) String body
+    ) {}
 }

@@ -58,6 +58,13 @@ public class PackageCollaborationService {
      * discussion because no other code path writes this context type.
      */
     public static final String LEADERSHIP = "PACKAGE_LEADERSHIP";
+    /**
+     * Dedicated context for the package team thread. Like leadership, it
+     * reuses the conversation/comment tables under a context type no normal
+     * discussion path writes, so neither Messages thread mixes with
+     * contextual package records.
+     */
+    public static final String TEAM = "PACKAGE_TEAM";
 
     private static final int COMMENT_PREVIEW_LENGTH = 200;
 
@@ -100,7 +107,8 @@ public class PackageCollaborationService {
                 Conversation conversation =
                     conversationById.get(comment.getConversationId());
                 return conversation == null
-                    || !LEADERSHIP.equals(conversation.getContextType());
+                    || (!LEADERSHIP.equals(conversation.getContextType())
+                        && !TEAM.equals(conversation.getContextType()));
             })
             .map(comment -> toView(
                 comment,
@@ -139,9 +147,10 @@ public class PackageCollaborationService {
                 throw new IllegalArgumentException(
                     "Reply to an active comment rather than one that was removed.");
             }
-            if (isLeadershipComment(event, deliveryPackage, parent)) {
+            if (isLeadershipComment(event, deliveryPackage, parent)
+                || isTeamComment(event, deliveryPackage, parent)) {
                 throw new IllegalArgumentException(
-                    "Replies to leadership messages belong in the leadership thread.");
+                    "Replies to Messages threads belong in the Messages thread.");
             }
         }
 
@@ -182,6 +191,7 @@ public class PackageCollaborationService {
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         WorkComment comment = requireComment(event, deliveryPackage, commentId);
         rejectLeadershipComment(event, deliveryPackage, comment);
+        rejectTeamComment(event, deliveryPackage, comment);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
         if (comment.getDeletedAt() != null) {
@@ -212,6 +222,7 @@ public class PackageCollaborationService {
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         WorkComment comment = requireComment(event, deliveryPackage, commentId);
         rejectLeadershipComment(event, deliveryPackage, comment);
+        rejectTeamComment(event, deliveryPackage, comment);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
         if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
@@ -362,6 +373,287 @@ public class PackageCollaborationService {
         if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
         WorkComment saved = commentPort.saveComment(comment);
         return toView(saved, conversation, List.of());
+    }
+
+    /**
+     * Loads the package team thread. Only active package-team members may see
+     * it; the Lead Planner sees it only when genuinely assigned to the team.
+     * Observers receive the thread read-only through the posting rule below.
+     */
+    @Transactional(readOnly = true)
+    public PackageTeamView viewTeam(String eventIdOrSlug, UUID packageId) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        PackageTeamRole role = requireTeamViewAccess(event, deliveryPackage);
+        Conversation conversation = findTeamConversation(event, deliveryPackage);
+        List<PackageCommentView> comments;
+        if (conversation == null) {
+            comments = List.of();
+        } else {
+            comments = commentPort.findByOrganizationIdAndConversationIdOrderByCreatedAtAsc(
+                    event.getOrganizationId(), conversation.getId()).stream()
+                .filter(item -> event.getId().equals(item.getEventId()))
+                .filter(item -> deliveryPackage.getId().equals(item.getDeliveryPackageId()))
+                .map(item -> toView(item, conversation, List.of()))
+                .toList();
+        }
+        boolean mutable = isMutable(deliveryPackage);
+        boolean canPost = mutable && postsToTeam(role);
+        return new PackageTeamView(
+            comments,
+            role.name(),
+            canPost,
+            mutable ? null : "READ_ONLY");
+    }
+
+    /**
+     * Posts to the team thread. Recipients are the eligible package-team
+     * members resolved on the server — the request carries no recipient
+     * list — and the Lead Planner is never notified merely by role.
+     */
+    @Transactional
+    public PackageCommentView addTeamComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID replyToCommentId,
+        String body
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        requireTeamPostAccess(event, deliveryPackage);
+        String normalizedBody = requireBody(body);
+        Conversation conversation = ensureTeamConversation(event, deliveryPackage);
+        if (replyToCommentId != null) {
+            WorkComment parent = requireComment(event, deliveryPackage, replyToCommentId);
+            if (!conversation.getId().equals(parent.getConversationId())) {
+                throw new IllegalArgumentException(
+                    "Replies here must target the team thread.");
+            }
+            if (parent.getDeletedAt() != null) {
+                throw new IllegalArgumentException(
+                    "Reply to an active comment rather than one that was removed.");
+            }
+        }
+        WorkComment comment = new WorkComment();
+        comment.setOrganizationId(event.getOrganizationId());
+        comment.setEventId(event.getId());
+        comment.setDeliveryPackageId(deliveryPackage.getId());
+        comment.setConversationId(conversation.getId());
+        comment.setAuthorId(tenantContext.getUserId());
+        comment.setReplyToCommentId(replyToCommentId);
+        comment.setBody(normalizedBody);
+        WorkComment saved = commentPort.saveComment(comment);
+        for (UUID recipientId : resolveTeamRecipients(event, deliveryPackage, saved)) {
+            collaborationService.notifyUser(
+                event, recipientId, tenantContext.getUserId(),
+                "PACKAGE_TEAM_COMMENT", "New team message",
+                preview(saved.getBody()), PACKAGE, deliveryPackage.getId());
+        }
+        return toView(saved, conversation, List.of());
+    }
+
+    /** Edits only the author's active team comment with the same guards. */
+    @Transactional
+    public PackageCommentView editTeamComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID commentId,
+        long expectedVersion,
+        String body
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        Conversation conversation = requireTeamComment(event, deliveryPackage, comment);
+        requireTeamViewAccess(event, deliveryPackage);
+        requireAuthor(comment);
+        requireCurrentVersion(comment, expectedVersion);
+        if (comment.getDeletedAt() != null) {
+            throw new IllegalStateException("A removed comment cannot be edited.");
+        }
+        comment.setBody(requireBody(body));
+        comment.setEditedAt(Instant.now());
+        WorkComment saved = commentPort.saveComment(comment);
+        return toView(saved, conversation, List.of());
+    }
+
+    /** Removes the author's team comment while retaining its tombstone. */
+    @Transactional
+    public PackageCommentView deleteTeamComment(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID commentId,
+        long expectedVersion
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        WorkComment comment = requireComment(event, deliveryPackage, commentId);
+        Conversation conversation = requireTeamComment(event, deliveryPackage, comment);
+        requireTeamViewAccess(event, deliveryPackage);
+        requireAuthor(comment);
+        requireCurrentVersion(comment, expectedVersion);
+        if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
+        WorkComment saved = commentPort.saveComment(comment);
+        return toView(saved, conversation, List.of());
+    }
+
+    /**
+     * Admits active package-team members of any role to the team thread. The
+     * Lead Planner is admitted only when genuinely assigned to the team; the
+     * event role alone grants nothing here.
+     */
+    private PackageTeamRole requireTeamViewAccess(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        UUID userId = tenantContext.getUserId();
+        if (userId != null) {
+            var match = commercialPort
+                .findActivePackageTeam(deliveryPackage.getId()).stream()
+                .filter(member -> member.getTeamMemberId() != null)
+                .filter(member -> teamMemberPort
+                    .findTeamMemberByIdAndEventId(
+                        member.getTeamMemberId(), event.getId())
+                    .map(teamMember -> userId.equals(teamMember.getUserId()))
+                    .orElse(false))
+                .findFirst();
+            if (match.isPresent()) {
+                return match.get().getRole();
+            }
+        }
+        throw new org.springframework.security.access.AccessDeniedException(
+            "Team discussion is limited to active members of this package delivery team.");
+    }
+
+    /**
+     * Applies the existing package-posting policy to the team thread:
+     * accountable, responsible, contributor, and reviewer members may post
+     * while observers stay read-only. Non-members are already denied above —
+     * including a Lead Planner who is not on the team.
+     */
+    private PackageTeamRole requireTeamPostAccess(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        PackageTeamRole role = requireTeamViewAccess(event, deliveryPackage);
+        if (!postsToTeam(role)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Team discussion is read-only for your package role.");
+        }
+        return role;
+    }
+
+    /** Mirrors the package-posting policy for team-thread writes. */
+    private static boolean postsToTeam(PackageTeamRole role) {
+        return role == PackageTeamRole.ACCOUNTABLE
+            || role == PackageTeamRole.RESPONSIBLE
+            || role == PackageTeamRole.CONTRIBUTOR
+            || role == PackageTeamRole.REVIEWER;
+    }
+
+    /**
+     * Resolves team-thread recipients on the server: active members with
+     * accepted accounts, excluding observers and never the author. Nobody is
+     * notified merely for holding the Lead Planner role.
+     */
+    private List<UUID> resolveTeamRecipients(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        Set<UUID> recipients = new LinkedHashSet<>();
+        for (PackageTeamMember member : commercialPort
+            .findActivePackageTeam(deliveryPackage.getId())) {
+            if (member.getRole() == PackageTeamRole.OBSERVER
+                || member.getTeamMemberId() == null) {
+                continue;
+            }
+            teamMemberPort.findTeamMemberByIdAndEventId(
+                    member.getTeamMemberId(), event.getId())
+                .map(EventTeamMember::getUserId)
+                .filter(userId -> userId != null
+                    && !userId.equals(comment.getAuthorId()))
+                .ifPresent(recipients::add);
+        }
+        return List.copyOf(recipients);
+    }
+
+    /** Finds this package's team conversation without creating one. */
+    private Conversation findTeamConversation(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+                event.getOrganizationId(), TEAM, deliveryPackage.getId())
+            .filter(existing -> event.getId().equals(existing.getEventId())
+                && deliveryPackage.getId().equals(existing.getDeliveryPackageId()))
+            .orElse(null);
+    }
+
+    /** Creates or reuses the one team conversation stamped to this package. */
+    private Conversation ensureTeamConversation(
+        Event event,
+        DeliveryPackage deliveryPackage
+    ) {
+        return conversationPort.findByOrganizationIdAndContextTypeAndContextId(
+                event.getOrganizationId(), TEAM, deliveryPackage.getId())
+            .map(existing -> {
+                if (!event.getId().equals(existing.getEventId())
+                    || !deliveryPackage.getId().equals(existing.getDeliveryPackageId())) {
+                    throw new IllegalArgumentException(
+                        "This discussion belongs to a different package.");
+                }
+                return existing;
+            })
+            .orElseGet(() -> {
+                Conversation conversation = new Conversation();
+                conversation.setOrganizationId(event.getOrganizationId());
+                conversation.setEventId(event.getId());
+                conversation.setDeliveryPackageId(deliveryPackage.getId());
+                conversation.setContextType(TEAM);
+                conversation.setContextId(deliveryPackage.getId());
+                return conversationPort.saveConversation(conversation);
+            });
+    }
+
+    /** True when a comment lives in this package's team conversation. */
+    private boolean isTeamComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        Conversation conversation =
+            findTeamConversation(event, deliveryPackage);
+        return conversation != null
+            && conversation.getId().equals(comment.getConversationId());
+    }
+
+    /** Keeps normal package discussion free of team-thread messages. */
+    private void rejectTeamComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        if (isTeamComment(event, deliveryPackage, comment)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "This message belongs to the package team thread.");
+        }
+    }
+
+    /** Admits a comment to the team endpoints only from that thread. */
+    private Conversation requireTeamComment(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        WorkComment comment
+    ) {
+        Conversation conversation =
+            findTeamConversation(event, deliveryPackage);
+        if (conversation == null
+            || !conversation.getId().equals(comment.getConversationId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "This message does not belong to the package team thread.");
+        }
+        return conversation;
     }
 
     /**
@@ -815,6 +1107,14 @@ public class PackageCollaborationService {
         List<PackageCommentView> comments,
         String viewerRole,
         CounterpartView counterpart,
+        boolean canPost,
+        String unavailableReason
+    ) {}
+
+    /** Package team thread projection: comments plus the viewer's team role. */
+    public record PackageTeamView(
+        List<PackageCommentView> comments,
+        String viewerPackageRole,
         boolean canPost,
         String unavailableReason
     ) {}

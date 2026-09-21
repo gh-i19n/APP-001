@@ -283,6 +283,39 @@ public class EventPermissions {
             .orElse(false);
     }
 
+    /**
+     * Admits active package-team members of any role to the package team
+     * thread. The Lead Planner is admitted only when genuinely assigned to
+     * the team; the event role alone grants nothing here. Observers pass this
+     * gate and stay read-only through the posting rule in the service.
+     *
+     * <p>Read-only transactional for the same reason as
+     * {@link #canPackageAction}: it is invoked from {@code @PreAuthorize} and
+     * reads through session-backed ports.</p>
+     */
+    @Transactional(readOnly = true)
+    public boolean canTeamThread(String idOrSlug, UUID packageId) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || packageId == null) return false;
+        UUID userId = tenantContext.getUserId();
+        if (userId == null) return false;
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.isMember(userId, organizationId)) return false;
+        if (eventRepository.findByIdAndOrganizationId(eventId, organizationId).isEmpty()) {
+            return false;
+        }
+        return coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .map(ignored -> coordinationCommercialPort
+                .findActivePackageTeam(packageId).stream()
+                .filter(member -> member.getTeamMemberId() != null)
+                .anyMatch(member -> teamMemberRepository
+                    .findById(member.getTeamMemberId())
+                    .map(teamMember -> userId.equals(teamMember.getUserId()))
+                    .orElse(false)))
+            .orElse(false);
+    }
+
     /** Lets a Package Lead submit planning work, while later delivery stages stay governed. */
     @Transactional(readOnly = true)
     public boolean canTransitionPackage(
