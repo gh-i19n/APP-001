@@ -18,6 +18,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useUpdatePackageDeliverableMutation } from "../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type {
   PackageDeliverable,
   PackageScheduleWindow,
@@ -25,6 +26,11 @@ import type {
 } from "../../types/coordination-commercial";
 import type { PackageMemberOption } from "./package-team-options";
 import { DELIVERABLE_TIMING_LABELS } from "./planner-language";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import {
+  formatEventWindowDate,
+  isOutsideEventWindow,
+} from "./package-readiness-action";
 
 interface EditPackageDeliverableDialogProps {
   readonly eventId: string;
@@ -45,6 +51,9 @@ export function EditPackageDeliverableDialog({
   onOpenChange,
 }: EditPackageDeliverableDialogProps) {
   const update = useUpdatePackageDeliverableMutation(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const eventStart = authorization.data?.startDate ?? null;
+  const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -55,6 +64,11 @@ export function EditPackageDeliverableDialog({
     useState<PackageScheduleWindow>("PRE_EVENT");
   const [deemedEnabled, setDeemedEnabled] = useState(true);
   const [deemedDays, setDeemedDays] = useState("5");
+
+  const dueOutsideEventWindow =
+    eventStart !== null &&
+    eventEnd !== null &&
+    isOutsideEventWindow(dueDate, eventStart, eventEnd);
 
   useEffect(() => {
     if (!deliverable) return;
@@ -218,6 +232,14 @@ export function EditPackageDeliverableDialog({
               placeholder="Select date"
               value={dueDate}
             />
+            {dueOutsideEventWindow && eventStart && eventEnd ? (
+              <InlineNotice
+                title="Outside the event window"
+                tone="warn"
+              >
+                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+              </InlineNotice>
+            ) : null}
           </div>
         </div>
         <div className={cn("flex items-start justify-between gap-3")}>

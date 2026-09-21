@@ -343,7 +343,10 @@ export function MessagesView() {
   const currentTeamMemberId =
     teamMembers.find((member) => member.userId === session?.user.id)?.id ??
     null;
-  const isLeadPlanner = authorization.data?.myEventRole === "LEAD_PLANNER";
+  const isLeadPlanner =
+    authorization.data?.myEventRole === "LEAD_PLANNER" ||
+    (authorization.data?.leadPlannerId != null &&
+      authorization.data.leadPlannerId === session?.user.id);
 
   const packages = useMemo(
     () => workspace.data?.packages ?? [],

@@ -91,7 +91,10 @@ export function useShortlistRfpVendorMutation(eventId?: string) {
 /** Extends the response window for an RFP that has not received a proposal. */
 export function useExtendProcurementRfpDeadlineMutation(eventId?: string) {
   return useServiceMutation(
-    (service, input: { readonly rfpId: string; readonly responseDeadline: string }) =>
+    (
+      service,
+      input: { readonly rfpId: string; readonly responseDeadline: string },
+    ) =>
       service.extendProcurementRfpDeadline(
         eventId!,
         input.rfpId,
@@ -485,6 +488,49 @@ export function useCreatePackageDependencyMutation(eventId?: string) {
   );
 }
 
+export function useCreateServiceDependencyMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly predecessorServiceId: string;
+        readonly successorServiceId: string;
+        readonly successorPackageId: string;
+        readonly reason?: string;
+      },
+    ) => service.createServiceDependency(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+export function useSetServiceDependencyStatusMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly dependencyId: string;
+        readonly status: "ACTIVE" | "SATISFIED" | "WAIVED";
+      },
+    ) =>
+      service.setServiceDependencyStatus(
+        eventId!,
+        input.dependencyId,
+        input.status,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
 /** Reassigns dependency follow-through within its enabling package. */
 export function useAssignPackageDependencyOwnerMutation(eventId?: string) {
   return useServiceMutation(
@@ -495,9 +541,13 @@ export function useAssignPackageDependencyOwnerMutation(eventId?: string) {
         readonly dependencyId: string;
         readonly ownerPackageMemberId: string;
       },
-    ) => service.assignPackageDependencyOwner(
-      eventId!, input.packageId, input.dependencyId, input.ownerPackageMemberId,
-    ),
+    ) =>
+      service.assignPackageDependencyOwner(
+        eventId!,
+        input.packageId,
+        input.dependencyId,
+        input.ownerPackageMemberId,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -539,9 +589,13 @@ export function useAssignPackageDecisionOwnerMutation(eventId?: string) {
         readonly decisionId: string;
         readonly ownerPackageMemberId: string;
       },
-    ) => service.assignPackageDecisionOwner(
-      eventId!, input.packageId, input.decisionId, input.ownerPackageMemberId,
-    ),
+    ) =>
+      service.assignPackageDecisionOwner(
+        eventId!,
+        input.packageId,
+        input.decisionId,
+        input.ownerPackageMemberId,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -562,9 +616,14 @@ export function useResolvePackageDecisionMutation(eventId?: string) {
         readonly action: "decide" | "waive";
         readonly resolution: string;
       },
-    ) => service.resolvePackageDecision(
-      eventId!, input.packageId, input.decisionId, input.action, input.resolution,
-    ),
+    ) =>
+      service.resolvePackageDecision(
+        eventId!,
+        input.packageId,
+        input.decisionId,
+        input.action,
+        input.resolution,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -731,7 +790,9 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
 }
 
 /** Assigns provider coordination without resubmitting unrelated service fields. */
-export function useAssignPackageEngagementCoordinatorMutation(eventId?: string) {
+export function useAssignPackageEngagementCoordinatorMutation(
+  eventId?: string,
+) {
   return useServiceMutation(
     (
       service,
@@ -888,12 +949,13 @@ export function useAssignPackageDeliverableOwnerMutation(eventId?: string) {
         readonly deliverableId: string;
         readonly ownerPackageMemberId: string;
       },
-    ) => service.assignPackageDeliverableOwner(
-      eventId!,
-      input.packageId,
-      input.deliverableId,
-      input.ownerPackageMemberId,
-    ),
+    ) =>
+      service.assignPackageDeliverableOwner(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.ownerPackageMemberId,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -1033,7 +1095,9 @@ export function useCoordinationControlHandoverMutation(eventId?: string) {
       invalidateQueries: () =>
         eventId
           ? [
-              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
               queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.events.detail(eventId),
               queryKeyRegistry.events.plannerBlueprint(eventId),

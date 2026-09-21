@@ -17,6 +17,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
@@ -71,6 +72,9 @@ public class CoordinationCommercialQueryService {
         List<PackageDependency> dependencies = plan == null
             ? List.of()
             : commercialPort.findDependenciesByPlanId(plan.getId());
+        List<ServiceDependency> serviceDependencies = plan == null
+            ? List.of()
+            : commercialPort.findServiceDependenciesByPlanId(plan.getId());
         List<PackageView> packages = plan == null
             ? List.of()
             : commercialPort.findPackagesByPlanId(plan.getId()).stream()
@@ -94,7 +98,8 @@ public class CoordinationCommercialQueryService {
             position,
             ledgerEntries,
             packages,
-            dependencies
+            dependencies,
+            serviceDependencies
         );
     }
 
@@ -217,6 +222,41 @@ public class CoordinationCommercialQueryService {
         CommercialPositionCalculator.CommercialPosition commercialPosition,
         List<CommercialLedgerEntry> ledgerEntries,
         List<PackageView> packages,
-        List<PackageDependency> dependencies
-    ) {}
+        List<PackageDependency> dependencies,
+        List<ServiceDependency> serviceDependencies
+    ) {
+        /** Backward-compatible fixture constructor for package-only callers. */
+        public Workspace(
+            UUID eventId,
+            String eventSlug,
+            LocalDate eventStartDate,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            CommercialPositionCalculator.CommercialPosition commercialPosition,
+            List<CommercialLedgerEntry> ledgerEntries,
+            List<PackageView> packages,
+            List<PackageDependency> dependencies
+        ) {
+            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+                commercialBudget, commercialPosition, ledgerEntries, packages,
+                dependencies, List.of());
+        }
+
+        /** Compatibility constructor for legacy readiness fixtures. */
+        public Workspace(
+            UUID eventId,
+            String eventSlug,
+            LocalDate eventStartDate,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            List<?> ignoredLegacyPosition,
+            List<PackageView> packages,
+            List<PackageDependency> dependencies
+        ) {
+            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+                commercialBudget, null, List.of(), packages, dependencies, List.of());
+        }
+    }
 }

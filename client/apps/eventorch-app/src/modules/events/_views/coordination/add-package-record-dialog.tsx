@@ -24,6 +24,7 @@ import {
   useCreatePackageEngagementMutation,
   useCreatePackageTaskMutation,
 } from "../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { Switch } from "@eventorch/ui/components/switch";
 import type {
   PackageAllocation,
@@ -35,6 +36,10 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERABLE_TIMING_LABELS,
 } from "./planner-language";
+import {
+  formatEventWindowDate,
+  isOutsideEventWindow,
+} from "./package-readiness-action";
 import type { PackageMemberOption } from "./package-team-options";
 
 export type PackageRecordKind =
@@ -100,6 +105,9 @@ export function AddPackageRecordDialog({
   const engage = useCreatePackageEngagementMutation(eventId);
   const deliver = useCreatePackageDeliverableMutation(eventId);
   const createTask = useCreatePackageTaskMutation(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const eventStart = authorization.data?.startDate ?? null;
+  const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -173,6 +181,11 @@ export function AddPackageRecordDialog({
       .some((word) =>
         `${packageName} ${packageScope}`.toLowerCase().includes(word),
       );
+  const dateOutsideEventWindow =
+    (kind === "task" || kind === "deliverable") &&
+    eventStart !== null &&
+    eventEnd !== null &&
+    isOutsideEventWindow(date, eventStart, eventEnd);
 
   /**
    * Clears the shared draft after any successful child-record command. Every
@@ -664,6 +677,14 @@ export function AddPackageRecordDialog({
               placeholder="Select date"
               value={date}
             />
+            {dateOutsideEventWindow && eventStart && eventEnd ? (
+              <InlineNotice
+                title="Outside the event window"
+                tone="warn"
+              >
+                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+              </InlineNotice>
+            ) : null}
           </div>
         ) : null}
 

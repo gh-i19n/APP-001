@@ -15,8 +15,14 @@ import {
 import { useEffect, useState } from 'react'
 import { feedback } from '@/lib/tools/feedback'
 import { useUpdateTask } from '../../hooks/use-collaboration'
+import { useEventAuthorization } from '../../hooks/use-planner-event'
 import type { PackageTask } from '../../types/coordination-commercial'
 import type { PackageMemberOption } from './package-team-options'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import {
+  formatEventWindowDate,
+  isOutsideEventWindow,
+} from './package-readiness-action'
 
 interface EditPackageTaskDialogProps {
   readonly eventId: string
@@ -35,10 +41,18 @@ export function EditPackageTaskDialog({
   onOpenChange,
 }: EditPackageTaskDialogProps) {
   const updateTask = useUpdateTask(eventId)
+  const authorization = useEventAuthorization(eventId)
+  const eventStart = authorization.data?.startDate ?? null
+  const eventEnd = authorization.data?.endDate ?? null
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [assignedPackageMemberId, setAssignedPackageMemberId] = useState('__none__')
+
+  const dueOutsideEventWindow =
+    eventStart !== null &&
+    eventEnd !== null &&
+    isOutsideEventWindow(dueDate, eventStart, eventEnd)
 
   useEffect(() => {
     if (!task) return
@@ -125,6 +139,11 @@ export function EditPackageTaskDialog({
           <div className='space-y-2'>
             <label className='text-sm text-foreground-muted'>Due date</label>
             <DatePicker onChange={setDueDate} placeholder='Select due date' value={dueDate} />
+            {dueOutsideEventWindow && eventStart && eventEnd ? (
+              <InlineNotice title='Outside the event window' tone='warn'>
+                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+              </InlineNotice>
+            ) : null}
           </div>
         </div>
         <div className='flex justify-end gap-2'>

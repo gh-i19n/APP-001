@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PackageDependencyGraphValidator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
@@ -11,6 +11,8 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPac
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
@@ -44,7 +46,6 @@ import java.util.UUID;
  * facts and provider engagement commands remain in their dedicated services.
  */
 @Service
-@RequiredArgsConstructor
 public class DeliveryPackageCommandService {
 
     private static final String ENTITY_TYPE = "DELIVERY_PACKAGE";
@@ -59,6 +60,48 @@ public class DeliveryPackageCommandService {
     private final CoordinationInitializationService initializationService;
     private final PackageWorkflowNotificationService packageNotifications;
     private final TenantContext tenantContext;
+
+    @Autowired
+    public DeliveryPackageCommandService(
+        CoordinationCommercialPort commercialPort,
+        EventCollaborationPort eventPort,
+        EventTeamMemberPort teamMemberPort,
+        EventCollaborationService collaborationService,
+        PackageDependencyGraphValidator packageDependencyGraphValidator,
+        PackageCommercialService packageCommercialService,
+        PackageDeliveryService packageDeliveryService,
+        CoordinationInitializationService initializationService,
+        PackageWorkflowNotificationService packageNotifications,
+        TenantContext tenantContext
+    ) {
+        this.commercialPort = commercialPort;
+        this.eventPort = eventPort;
+        this.teamMemberPort = teamMemberPort;
+        this.collaborationService = collaborationService;
+        this.packageDependencyGraphValidator = packageDependencyGraphValidator;
+        this.packageCommercialService = packageCommercialService;
+        this.packageDeliveryService = packageDeliveryService;
+        this.initializationService = initializationService;
+        this.packageNotifications = packageNotifications;
+        this.tenantContext = tenantContext;
+    }
+
+    /** Compatibility constructor for focused command tests that do not exercise notifications. */
+    public DeliveryPackageCommandService(
+        CoordinationCommercialPort commercialPort,
+        EventCollaborationPort eventPort,
+        EventTeamMemberPort teamMemberPort,
+        EventCollaborationService collaborationService,
+        PackageDependencyGraphValidator packageDependencyGraphValidator,
+        PackageCommercialService packageCommercialService,
+        PackageDeliveryService packageDeliveryService,
+        CoordinationInitializationService initializationService,
+        TenantContext tenantContext
+    ) {
+        this(commercialPort, eventPort, teamMemberPort, collaborationService,
+            packageDependencyGraphValidator, packageCommercialService, packageDeliveryService,
+            initializationService, null, tenantContext);
+    }
 
     /**
      * Creates a package from approved scope, planner judgment, or a governed
@@ -651,6 +694,86 @@ public class DeliveryPackageCommandService {
             tenantContext.getUserId(), predecessor.getName() + " blocks "
                 + successor.getName(), null);
         return saved;
+    }
+
+    /** Creates a planner-owned service handoff inside one Coordination plan. */
+    @Transactional
+    public ServiceDependency createServiceDependency(
+        String eventIdOrSlug,
+        CreateServiceDependencyCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ServiceEngagement predecessor = commercialPort
+            .findEngagementByIdAndEventId(command.predecessorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
+        ServiceEngagement successor = commercialPort
+            .findEngagementByIdAndEventId(command.successorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Dependent service not found."));
+        if (predecessor.getId().equals(successor.getId())) {
+            throw new IllegalArgumentException("A service cannot depend on itself.");
+        }
+        DeliveryPackage predecessorPackage = requirePackage(event, predecessor.getDeliveryPackageId());
+        DeliveryPackage successorPackage = requirePackage(event, successor.getDeliveryPackageId());
+        if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
+        }
+        List<ServiceDependency> existing = commercialPort
+            .findServiceDependenciesByPlanId(predecessorPackage.getCoordinationPlanId());
+        if (existing.stream().anyMatch(item -> item.getStatus() != PackageDependencyStatus.WAIVED
+            && item.getPredecessorServiceId().equals(predecessor.getId())
+            && item.getSuccessorServiceId().equals(successor.getId()))) {
+            throw new IllegalArgumentException("That service dependency already exists.");
+        }
+        requireServiceDependencyAcyclic(existing, predecessor.getId(), successor.getId());
+
+        ServiceDependency dependency = new ServiceDependency();
+        dependency.setId(UUID.randomUUID());
+        dependency.setCoordinationPlanId(predecessorPackage.getCoordinationPlanId());
+        dependency.setEventId(event.getId());
+        dependency.setPredecessorServiceId(predecessor.getId());
+        dependency.setSuccessorServiceId(successor.getId());
+        dependency.setReason(trimToNull(command.reason()));
+        ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), successorPackage.getId(),
+            "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
+            tenantContext.getUserId(), predecessor.getName() + " enables " + successor.getName(), null);
+        return saved;
+    }
+
+    @Transactional
+    public ServiceDependency setServiceDependencyStatus(
+        String eventIdOrSlug, UUID dependencyId, PackageDependencyStatus status
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        if (status == null) throw new IllegalArgumentException("Dependency status is required.");
+        ServiceDependency dependency = commercialPort
+            .findServiceDependencyByIdAndEventId(dependencyId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+        dependency.setStatus(status);
+        return commercialPort.saveServiceDependency(dependency);
+    }
+
+    private void requireServiceDependencyAcyclic(
+        List<ServiceDependency> dependencies, UUID predecessor, UUID successor
+    ) {
+        var outgoing = new java.util.HashMap<UUID, java.util.Set<UUID>>();
+        dependencies.stream()
+            .filter(item -> item.getStatus() != PackageDependencyStatus.WAIVED)
+            .forEach(item -> outgoing
+                .computeIfAbsent(item.getPredecessorServiceId(), ignored -> new java.util.HashSet<>())
+                .add(item.getSuccessorServiceId()));
+        var visited = new java.util.HashSet<UUID>();
+        var stack = new java.util.ArrayDeque<UUID>();
+        stack.push(successor);
+        while (!stack.isEmpty()) {
+            UUID current = stack.pop();
+            if (current.equals(predecessor)) {
+                throw new IllegalArgumentException("That connection would create a circular dependency.");
+            }
+            if (!visited.add(current)) continue;
+            outgoing.getOrDefault(current, java.util.Set.of()).forEach(stack::push);
+        }
     }
 
     /** Changes an edge's status without deleting the dependency history. */
@@ -1360,6 +1483,12 @@ public class DeliveryPackageCommandService {
         Priority criticality,
         String reason,
         UUID ownerPackageMemberId
+    ) {}
+
+    public record CreateServiceDependencyCommand(
+        UUID predecessorServiceId,
+        UUID successorServiceId,
+        String reason
     ) {}
 
     /** Opens one package decision with a named coordinator and deadline. */

@@ -133,6 +133,14 @@ public final class CoordinationCommercialRequests {
         UUID ownerPackageMemberId
     ) {}
 
+    /** Connects one service handoff to another service in the same plan. */
+    public record CreateServiceDependency(
+        @NotNull UUID predecessorServiceId,
+        @NotNull UUID successorServiceId,
+        @NotNull UUID successorPackageId,
+        String reason
+    ) {}
+
     /** Reassigns follow-through for an active dependency. */
     public record AssignPackageDependencyOwner(@NotNull UUID ownerPackageMemberId) {}
 

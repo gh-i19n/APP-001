@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -104,6 +105,22 @@ public final class CoordinationCommercialMutationResponse {
                 item.getCriticality().name(),
                 item.getStatus().name()
             );
+        }
+    }
+
+    /** Service-to-service dependency command result. */
+    public record ServiceDependencyResult(
+        UUID id,
+        long version,
+        UUID predecessorServiceId,
+        UUID successorServiceId,
+        String status,
+        String reason
+    ) {
+        public static ServiceDependencyResult from(ServiceDependency item) {
+            return new ServiceDependencyResult(
+                item.getId(), item.getVersion(), item.getPredecessorServiceId(),
+                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
         }
     }
 

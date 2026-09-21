@@ -15,6 +15,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 
 import java.util.List;
@@ -32,7 +33,8 @@ public record CoordinationCommercialWorkspaceResponse(
     CommercialPositionCalculator.CommercialPosition position,
     List<CommercialLedgerEntryDto> ledgerEntries,
     List<DeliveryPackageDto> packages,
-    List<PackageDependencyDto> dependencies
+    List<PackageDependencyDto> dependencies,
+    List<ServiceDependencyDto> serviceDependencies
 ) {
     /** Maps the application read model into the public API contract. */
     public static CoordinationCommercialWorkspaceResponse from(
@@ -50,7 +52,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 .map(view -> DeliveryPackageDto.from(
                     view, workspace.eventStartDate(), deemedAcceptanceEvaluator))
                 .toList(),
-            workspace.dependencies().stream().map(PackageDependencyDto::from).toList()
+            workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
+            workspace.serviceDependencies().stream().map(ServiceDependencyDto::from).toList()
         );
     }
 
@@ -349,6 +352,21 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getStatus().name(),
                 item.getReason()
             );
+        }
+    }
+
+    public record ServiceDependencyDto(
+        UUID id,
+        long version,
+        UUID predecessorServiceId,
+        UUID successorServiceId,
+        String status,
+        String reason
+    ) {
+        static ServiceDependencyDto from(ServiceDependency item) {
+            return new ServiceDependencyDto(
+                item.getId(), item.getVersion(), item.getPredecessorServiceId(),
+                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
         }
     }
 

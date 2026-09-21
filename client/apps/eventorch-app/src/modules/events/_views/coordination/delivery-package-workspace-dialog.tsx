@@ -13,6 +13,7 @@ import {
   AlertTitle,
   AlertDescription,
 } from '@eventorch/ui/components/alert'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Badge } from '@eventorch/ui/components/badge'
 import { Button } from '@eventorch/ui/components/button'
 import {
@@ -118,9 +119,9 @@ import {
   packageExecutionOwners,
   packageServiceCoordinators,
 } from './package-team-options'
-import { PackageDecisionsDependenciesPanel } from './package-decisions-dependencies-panel'
 import {
   readinessActionCopy,
+  needsCommercialAgreement,
   type PackageReadinessCheck,
   type PackageReadinessCode,
 } from './package-readiness-action'
@@ -166,7 +167,7 @@ type PackageWorkspaceTab =
   | 'budget'
   | 'delivery'
   | 'outputs'
-  | 'decisions'
+  | 'dependencies'
 
 function addDays(date: string, days: number): number {
   const value = new Date(`${date}T00:00:00Z`)
@@ -454,7 +455,7 @@ export function DeliveryPackageWorkspaceDialog({
       requestedTab === 'outputs' ||
       requestedTab === 'decisions'
     ) {
-      setActiveTab(requestedTab)
+      setActiveTab(requestedTab === 'decisions' ? 'dependencies' : requestedTab)
     }
   }, [])
   const packageAllocationAmount = deliveryPackage.allocations.reduce(
@@ -477,12 +478,6 @@ export function DeliveryPackageWorkspaceDialog({
           [member.id, memberName(teamMembers, member.teamMemberId)] as const,
       ),
     ),
-  )
-  const packageNameById = new Map(
-    (workspace.data?.packages ?? [deliveryPackage]).map((item) => [
-      item.id,
-      item.name,
-    ]),
   )
   const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
   const currency =
@@ -545,10 +540,6 @@ export function DeliveryPackageWorkspaceDialog({
     authorizationSnapshot,
     'MANAGE_COMMERCIALS',
   )
-  const canManageDependencies = canEventAction(
-    authorizationSnapshot,
-    'MANAGE_DEPENDENCIES',
-  )
   const canManageDelivery = canPackage(
     authorizationSnapshot,
     deliveryPackage,
@@ -589,6 +580,12 @@ export function DeliveryPackageWorkspaceDialog({
     readyForDelivery &&
     authorizationSnapshot?.role === 'LEAD_PLANNER' &&
     !isCurrentPackageLead
+  // The spending limit needs Lead Planner or financial authority, so while it
+  // is open the Package Lead is blocked on them — not the other way round.
+  const blockedOnCommercialAgreement = needsCommercialAgreement(
+    readinessChecks,
+    deliveryPackage.lifecycleStatus,
+  )
   const packageReadinessLabel = coordinationComplete
     ? 'Baseline captured'
     : awaitingPackageLeadSubmission
@@ -766,7 +763,7 @@ export function DeliveryPackageWorkspaceDialog({
       return
     }
     if (code === 'DECISIONS' || code === 'DEPENDENCIES') {
-      setActiveTab('decisions')
+      setActiveTab('dependencies')
       return
     }
     setReadinessOwnerId(accountable?.teamMemberId ?? '')
@@ -959,9 +956,7 @@ export function DeliveryPackageWorkspaceDialog({
                     Readiness
                   </dt>
                   <dd className={cn('mt-1 text-sm font-medium')}>
-                    <NumericText>
-                      {packageReadinessLabel}
-                    </NumericText>
+                    <NumericText>{packageReadinessLabel}</NumericText>
                   </dd>
                 </div>
               </dl>
@@ -984,9 +979,7 @@ export function DeliveryPackageWorkspaceDialog({
               <TabsTrigger value="budget">Costs & funding</TabsTrigger>
               <TabsTrigger value="delivery">Suppliers</TabsTrigger>
               <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
-              <TabsTrigger value="decisions">
-                Decisions & dependencies
-              </TabsTrigger>
+              <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
               {coordinationComplete ? (
@@ -1087,20 +1080,37 @@ export function DeliveryPackageWorkspaceDialog({
                   {deliveryPackage.lifecycleStatus === 'DRAFT' &&
                   authorizationSnapshot?.role === 'LEAD_PLANNER' &&
                   !isCurrentPackageLead ? (
-                    <Alert className="mb-5">
-                      <Icon name="Clock" size={16} />
-                      <AlertTitle>
-                        Waiting for{' '}
-                        {accountable
-                          ? memberName(teamMembers, accountable.teamMemberId)
-                          : 'a Package Lead'}
-                      </AlertTitle>
-                      <AlertDescription>
+                    <InlineNotice
+                      className="mb-5"
+                      icon={
+                        <Icon
+                          name={
+                            blockedOnCommercialAgreement ? 'Wallet' : 'Clock'
+                          }
+                          size={16}
+                        />
+                      }
+                      title={
+                        hasReviewFeedback
+                          ? `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
+                          : blockedOnCommercialAgreement
+                            ? 'Action needed: agree the package budget'
+                            : `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
+                      }
+                      tone={
+                        hasReviewFeedback || blockedOnCommercialAgreement
+                          ? 'warn'
+                          : 'neutral'
+                      }
+                    >
+                      <span className="text-sm text-foreground-muted">
                         {hasReviewFeedback
                           ? `${packageLeadName} is updating the requested changes. You will be notified when the package is submitted again.`
-                          : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
-                      </AlertDescription>
-                    </Alert>
+                          : blockedOnCommercialAgreement
+                            ? `${packageLeadName} cannot submit this package until its spending limit is agreed, and only a Lead Planner or financial owner can set it. Agree the package budget below to unblock the submission.`
+                            : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
+                      </span>
+                    </InlineNotice>
                   ) : null}
                   <section
                     aria-labelledby="package-readiness-heading"
@@ -1141,9 +1151,7 @@ export function DeliveryPackageWorkspaceDialog({
                             : 'outline'
                         }
                       >
-                        <NumericText>
-                          {packageReadinessLabel}
-                        </NumericText>
+                        <NumericText>{packageReadinessLabel}</NumericText>
                       </Badge>
                     </div>
                     {!awaitingPackageLeadSubmission ? (
@@ -1936,16 +1944,24 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
               </div>
             </TabsContent>
-            <TabsContent value="decisions">
-              <PackageDecisionsDependenciesPanel
-                canManageDependencies={canManageDependencies}
-                canManagePackage={canManagePackage}
-                coordinators={serviceCoordinatorOptions}
-                deliveryPackage={deliveryPackage}
-                eventId={eventId}
-                ownerNameById={packageMemberNameById}
-                packageNameById={packageNameById}
-              />
+            <TabsContent value="dependencies">
+              <InlineNotice
+                icon={<Icon name="Diagram" size={16} />}
+                title="Manage dependencies in the dependency plan"
+                tone="neutral"
+              >
+                Connect this package to another package, or select a service to
+                sequence services inside the package.
+                <div className={cn('mt-3')}>
+                  <MainButton
+                    href={`/events/${eventId}/coordination/master-plan/fullscreen`}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Open dependency plan
+                  </MainButton>
+                </div>
+              </InlineNotice>
             </TabsContent>
           </Tabs>
         </div>

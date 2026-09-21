@@ -12,6 +12,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 
 import java.util.List;
 import java.util.Optional;
@@ -89,6 +90,15 @@ public interface CoordinationCommercialPort {
     Optional<ServiceEngagement> findEngagementByIdAndPackageId(UUID engagementId, UUID packageId);
 
     ServiceEngagement saveEngagement(ServiceEngagement engagement);
+
+    List<ServiceDependency> findServiceDependenciesByPlanId(UUID coordinationPlanId);
+
+    Optional<ServiceDependency> findServiceDependencyByIdAndEventId(
+        UUID dependencyId, UUID eventId);
+
+    ServiceDependency saveServiceDependency(ServiceDependency dependency);
+
+    Optional<ServiceEngagement> findEngagementByIdAndEventId(UUID engagementId, UUID eventId);
 
     List<PackageDeliverable> findDeliverablesByPackageId(UUID packageId);
 

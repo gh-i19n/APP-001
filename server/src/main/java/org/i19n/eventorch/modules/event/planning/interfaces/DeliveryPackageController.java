@@ -176,7 +176,7 @@ public class DeliveryPackageController {
 
     /** Creates one graph edge showing that a package blocks another package. */
     @PostMapping("/package-dependencies")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES') || @eventPerms.canPackageAction(#eventId, #request.successorPackageId(), 'MANAGE_ASSIGNED_PACKAGE')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     createDependency(
         @PathVariable String eventId,
@@ -188,7 +188,37 @@ public class DeliveryPackageController {
             request.criticality(), request.reason(), request.ownerPackageMemberId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Dependency.from(
-                commandService.createDependency(eventId, command))));
+            commandService.createDependency(eventId, command))));
+    }
+
+    /** Creates a planner-owned service-to-service handoff. */
+    @PostMapping("/service-dependencies")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
+    createServiceDependency(
+        @PathVariable String eventId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreateServiceDependency request
+    ) {
+        var result = commandService.createServiceDependency(
+            eventId,
+            new DeliveryPackageCommandService.CreateServiceDependencyCommand(
+                request.predecessorServiceId(), request.successorServiceId(), request.reason()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
+    }
+
+    @PatchMapping("/service-dependencies/{dependencyId}/status")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
+    setServiceDependencyStatus(
+        @PathVariable String eventId,
+        @PathVariable UUID dependencyId,
+        @Valid @RequestBody CoordinationCommercialRequests.SetPackageDependencyStatus request
+    ) {
+        var result = commandService.setServiceDependencyStatus(
+            eventId, dependencyId, request.status());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
     }
 
     /** Reassigns dependency follow-through within its enabling package team. */

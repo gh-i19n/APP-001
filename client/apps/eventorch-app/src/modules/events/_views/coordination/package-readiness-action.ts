@@ -45,3 +45,43 @@ export function readinessActionCopy(
 
   return check;
 }
+
+/**
+ * True while a draft package still needs its spending limit agreed. Only a
+ * financial authority or Lead Planner can close the ALLOCATION requirement,
+ * so when this is open the Package Lead is blocked on them — a "waiting for
+ * the Package Lead" notice would name the wrong blocker.
+ */
+export function needsCommercialAgreement(
+  checks: readonly PackageReadinessCheck[],
+  lifecycleStatus: string,
+): boolean {
+  return (
+    lifecycleStatus === "DRAFT" &&
+    checks.some((check) => check.code === "ALLOCATION" && !check.complete)
+  );
+}
+
+/**
+ * True when a planner-entered date falls outside the event window. Both the
+ * form value and the event bounds are `yyyy-MM-dd`, so a plain string
+ * comparison orders them correctly. Missing bounds mean "unknown", never
+ * "outside" — the notice must not fire when the event dates aren't loaded.
+ */
+export function isOutsideEventWindow(
+  date: string | null | undefined,
+  eventStart: string | null | undefined,
+  eventEnd: string | null | undefined,
+): boolean {
+  if (!date || !eventStart || !eventEnd) return false;
+  return date < eventStart || date > eventEnd;
+}
+
+/** Formats one event-window bound for planner-facing copy. */
+export function formatEventWindowDate(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${value}T00:00:00Z`));
+}

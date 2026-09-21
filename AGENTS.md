@@ -18,7 +18,7 @@
 - Make the smallest coherent change that completes the requested outcome.
 - Do not modify generated files, applied migrations, lockfiles, public contracts, deployment configuration, or secrets unless the task requires it.
 - Enforce authorization on the server and validate data at trust boundaries.
-- Add or update tests for behavior, failures, permissions, and regressions.
+- Do not Add or update tests for behavior, failures, permissions, and regressions until stated explictly by the developer.
 - Use repository-native commands; do not substitute a different package manager or build system.
 
 ## SDLC evidence

@@ -15,6 +15,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDepe
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.springframework.stereotype.Component;
@@ -316,6 +317,48 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
     @Override
     public ServiceEngagement saveEngagement(ServiceEngagement engagement) {
         return entityManager.merge(engagement);
+    }
+
+    @Override
+    public Optional<ServiceEngagement> findEngagementByIdAndEventId(UUID engagementId, UUID eventId) {
+        return entityManager.createQuery("""
+                select e from ServiceEngagement e
+                join DeliveryPackage p on p.id = e.deliveryPackageId
+                where e.id = :engagementId and p.eventId = :eventId and e.active = true
+                """, ServiceEngagement.class)
+            .setParameter("engagementId", engagementId)
+            .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    @Override
+    public List<ServiceDependency> findServiceDependenciesByPlanId(UUID coordinationPlanId) {
+        return entityManager.createQuery("""
+                select d from ServiceDependency d
+                where d.coordinationPlanId = :planId
+                order by d.createdAt asc
+                """, ServiceDependency.class)
+            .setParameter("planId", coordinationPlanId)
+            .getResultList();
+    }
+
+    @Override
+    public Optional<ServiceDependency> findServiceDependencyByIdAndEventId(
+        UUID dependencyId, UUID eventId) {
+        return entityManager.createQuery("""
+                select d from ServiceDependency d
+                where d.id = :dependencyId and d.eventId = :eventId
+                """, ServiceDependency.class)
+            .setParameter("dependencyId", dependencyId)
+            .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    @Override
+    public ServiceDependency saveServiceDependency(ServiceDependency dependency) {
+        return entityManager.merge(dependency);
     }
 
     /** Returns outputs that prove whether a package can be accepted. */

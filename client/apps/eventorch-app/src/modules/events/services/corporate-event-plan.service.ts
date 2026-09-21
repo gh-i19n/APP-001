@@ -31,6 +31,7 @@ import type {
   FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
+import type { ServiceDependency } from "../types/coordination-commercial";
 import type {
   CommercialGuardrail,
   CoordinationCommercialWorkspace,
@@ -118,7 +119,9 @@ export class CorporateEventPlanService {
     rfpId: string,
     responseDeadline: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/response-deadline`,
       { responseDeadline },
     );
@@ -226,7 +229,10 @@ export class CorporateEventPlanService {
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/team`,
       input,
     );
-    return unwrap(response?.data, "Unable to add this person to the package team.");
+    return unwrap(
+      response?.data,
+      "Unable to add this person to the package team.",
+    );
   }
 
   /** Advances the package's business lifecycle after backend readiness checks. */
@@ -342,6 +348,34 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to create the package dependency.");
   }
 
+  async createServiceDependency(
+    eventId: string,
+    input: {
+      readonly predecessorServiceId: string;
+      readonly successorServiceId: string;
+      readonly successorPackageId: string;
+      readonly reason?: string;
+    },
+  ): Promise<ServiceDependency> {
+    const response = await this.http.post<ApiResponse<ServiceDependency>>(
+      `/api/v1/events/${eventId}/coordination/service-dependencies`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the service dependency.");
+  }
+
+  async setServiceDependencyStatus(
+    eventId: string,
+    dependencyId: string,
+    status: "ACTIVE" | "SATISFIED" | "WAIVED",
+  ): Promise<ServiceDependency> {
+    const response = await this.http.patch<ApiResponse<ServiceDependency>>(
+      `/api/v1/events/${eventId}/coordination/service-dependencies/${dependencyId}/status`,
+      { status },
+    );
+    return unwrap(response?.data, "Unable to update the service dependency.");
+  }
+
   /** Reassigns follow-through for an active dependency in its enabling package. */
   async assignPackageDependencyOwner(
     eventId: string,
@@ -349,11 +383,16 @@ export class CorporateEventPlanService {
     dependencyId: string,
     ownerPackageMemberId: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/dependencies/${dependencyId}/owner`,
       { ownerPackageMemberId },
     );
-    return unwrap(response?.data, "Unable to reassign dependency follow-through.");
+    return unwrap(
+      response?.data,
+      "Unable to reassign dependency follow-through.",
+    );
   }
 
   /** Opens one dated operational decision inside a package. */
@@ -381,7 +420,9 @@ export class CorporateEventPlanService {
     decisionId: string,
     ownerPackageMemberId: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions/${decisionId}/owner`,
       { ownerPackageMemberId },
     );
@@ -621,7 +662,9 @@ export class CorporateEventPlanService {
       readonly deemedAcceptanceDays: number;
     },
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}`,
       input,
     );
@@ -635,7 +678,9 @@ export class CorporateEventPlanService {
     deliverableId: string,
     ownerPackageMemberId: string,
   ): Promise<{ readonly id: string }> {
-    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/owner`,
       { ownerPackageMemberId },
     );
@@ -673,7 +718,10 @@ export class CorporateEventPlanService {
       `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/request-changes`,
       { reason },
     );
-    return unwrap(response?.data, "Unable to request changes on the deliverable.");
+    return unwrap(
+      response?.data,
+      "Unable to request changes on the deliverable.",
+    );
   }
 
   /**
@@ -726,7 +774,9 @@ export class CorporateEventPlanService {
   }
 
   /** Freezes the ready Coordination plan and starts Control in one operation. */
-  async handoverCoordination(eventId: string): Promise<{ readonly id: string }> {
+  async handoverCoordination(
+    eventId: string,
+  ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
       `/api/v1/events/${eventId}/coordination/handover`,
       {},
@@ -1619,5 +1669,4 @@ export class CorporateEventPlanService {
     });
     return unwrap(response?.data, "Unable to revert changes.");
   }
-
 }

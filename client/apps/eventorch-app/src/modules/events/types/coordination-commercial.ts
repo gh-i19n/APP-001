@@ -277,6 +277,15 @@ export interface PackageDependency {
   readonly reason: string | null;
 }
 
+export interface ServiceDependency {
+  readonly id: string;
+  readonly version: number;
+  readonly predecessorServiceId: string;
+  readonly successorServiceId: string;
+  readonly status: PackageDependencyStatus;
+  readonly reason: string | null;
+}
+
 export interface CoordinationCommercialWorkspace {
   readonly eventId: string;
   readonly guardrail: CommercialGuardrail | null;
@@ -300,6 +309,7 @@ export interface CoordinationCommercialWorkspace {
   readonly ledgerEntries: readonly CommercialLedgerEntry[];
   readonly packages: readonly DeliveryPackage[];
   readonly dependencies: readonly PackageDependency[];
+  readonly serviceDependencies: readonly ServiceDependency[];
 }
 
 /** An immutable commercial fact, with an optional commitment or invoice parent. */

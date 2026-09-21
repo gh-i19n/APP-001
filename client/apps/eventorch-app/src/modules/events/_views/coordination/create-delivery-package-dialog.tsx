@@ -29,6 +29,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useCreateDeliveryPackageMutation } from "../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
   DeliveryStrategy,
@@ -39,7 +40,12 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
 } from "./planner-language";
+import {
+  formatEventWindowDate,
+  isOutsideEventWindow,
+} from "./package-readiness-action";
 import { MainButton } from "@eventorch/ui/lib/button";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 
 export interface DeliveryPackageDraft {
   readonly name: string;
@@ -87,6 +93,9 @@ export function CreateDeliveryPackageDialog({
 }: CreateDeliveryPackageDialogProps) {
   const router = useRouter();
   const createPackage = useCreateDeliveryPackageMutation(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const eventStart = authorization.data?.startDate ?? null;
+  const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [outcome, setOutcome] = useState("");
   const [scope, setScope] = useState("");
@@ -399,6 +408,15 @@ export function CreateDeliveryPackageDialog({
               <DatePicker id="package-end-date" value={targetEndDate} onChange={setTargetEndDate} placeholder="Choose the package deadline" />
               <p className="text-xs text-foreground-muted">Template work inherits this date and can be refined in the package workspace.</p>
             </div>
+            {eventStart && eventEnd && (isOutsideEventWindow(targetStartDate, eventStart, eventEnd) || isOutsideEventWindow(targetEndDate, eventStart, eventEnd)) ? (
+              <InlineNotice
+                className="lg:col-span-12"
+                title="Outside the event window"
+                tone="warn"
+              >
+                {`This working window sits outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). The package can still be created, but confirm the dates are intentional.`}
+              </InlineNotice>
+            ) : null}
           </div>
         </TabsContent>
         <TabsContent className="mt-0" value="budget-delivery">
