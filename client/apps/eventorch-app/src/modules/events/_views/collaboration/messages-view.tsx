@@ -349,7 +349,10 @@ export function MessagesView() {
       authorization.data.leadPlannerId === session?.user.id);
 
   const packages = useMemo(
-    () => workspace.data?.packages ?? [],
+    () =>
+      (workspace.data?.packages ?? []).filter(
+        (deliveryPackage) => deliveryPackage.lifecycleStatus !== "CANCELLED",
+      ),
     [workspace.data?.packages],
   );
   const packageById = useMemo(
@@ -445,8 +448,7 @@ export function MessagesView() {
       },
     ][] = [];
     packages.forEach((deliveryPackage, index) => {
-      const team: PackageTeamDto | null =
-        teamQueries[index]?.data ?? null;
+      const team: PackageTeamDto | null = teamQueries[index]?.data ?? null;
       const leadership: PackageLeadershipDto | null =
         leadershipQueries[index]?.data ?? null;
       if (team || leadership) {
@@ -538,13 +540,13 @@ export function MessagesView() {
   const showThreadSwitch =
     activeThreads?.team?.viewerPackageRole === "ACCOUNTABLE" &&
     activeThreads?.leadership != null;
-  const activeThread: MessageThread =
-    showThreadSwitch
-      ? thread
-      : (activeThreads?.leadership
-          ? "LEADERSHIP"
-          : "PACKAGE_TEAM");
-  const activeTeam = activeThread === "PACKAGE_TEAM" ? activeThreads?.team : null;
+  const activeThread: MessageThread = showThreadSwitch
+    ? thread
+    : activeThreads?.leadership
+      ? "LEADERSHIP"
+      : "PACKAGE_TEAM";
+  const activeTeam =
+    activeThread === "PACKAGE_TEAM" ? activeThreads?.team : null;
   const activeLeadership =
     activeThread === "LEADERSHIP" ? activeThreads?.leadership : null;
   const threadComments = useMemo(
@@ -569,12 +571,18 @@ export function MessagesView() {
       ? (commentById.get(replyTo.commentId) ?? null)
       : null;
 
-  const addTeam = useAddTeamComment(eventId, selectedConversationId ?? undefined);
+  const addTeam = useAddTeamComment(
+    eventId,
+    selectedConversationId ?? undefined,
+  );
   const addLeadership = useAddLeadershipComment(
     eventId,
     selectedConversationId ?? undefined,
   );
-  const editTeam = useEditTeamComment(eventId, selectedConversationId ?? undefined);
+  const editTeam = useEditTeamComment(
+    eventId,
+    selectedConversationId ?? undefined,
+  );
   const editLeadership = useEditLeadershipComment(
     eventId,
     selectedConversationId ?? undefined,
@@ -587,8 +595,7 @@ export function MessagesView() {
     eventId,
     selectedConversationId ?? undefined,
   );
-  const addComment =
-    activeThread === "PACKAGE_TEAM" ? addTeam : addLeadership;
+  const addComment = activeThread === "PACKAGE_TEAM" ? addTeam : addLeadership;
   const editComment =
     activeThread === "PACKAGE_TEAM" ? editTeam : editLeadership;
   const deleteComment =
@@ -619,9 +626,7 @@ export function MessagesView() {
     workspace.isLoading ||
     eventTeam.isLoading ||
     (packages.length > 0 &&
-      [...teamQueries, ...leadershipQueries].some(
-        (query) => query.isLoading,
-      ) &&
+      [...teamQueries, ...leadershipQueries].some((query) => query.isLoading) &&
       threadsByPackageId.size === 0);
   const hasThreadError =
     packages.length > 0 &&
@@ -837,11 +842,7 @@ export function MessagesView() {
                         Your work has not been changed. Retry when the
                         connection is available.
                       </p>
-                      <MainButton
-                        size="sm"
-                        variant="outline"
-                        onClick={retry}
-                      >
+                      <MainButton size="sm" variant="outline" onClick={retry}>
                         Retry
                       </MainButton>
                     </div>
@@ -849,9 +850,12 @@ export function MessagesView() {
                 </div>
               ) : conversations.length === 0 ? (
                 <p className="p-4 text-sm text-foreground-muted">
-                  {(workspace.data?.packages ?? []).length > 0
+                  {(workspace.data?.packages ?? []).some(
+                    (deliveryPackage) =>
+                      deliveryPackage.lifecycleStatus !== "CANCELLED",
+                  )
                     ? "No conversations are available to you yet. Package threads open to each package's team, and leadership threads to the Lead Planner and Package Lead."
-                    : "Conversations will appear here"}
+                    : "There are no active package conversations. Archived package discussions are retained as history and do not appear in Messages."}
                 </p>
               ) : visibleConversations.length === 0 ? (
                 <p className="p-4 text-sm text-foreground-muted">
@@ -863,7 +867,8 @@ export function MessagesView() {
                 <ol className="divide-y divide-rule">
                   {visibleConversations.map((conversation) => {
                     const selected = conversation.id === selectedConversationId;
-                    const attention = attentionByPackageId.get(conversation.id) ?? null;
+                    const attention =
+                      attentionByPackageId.get(conversation.id) ?? null;
                     return (
                       <li key={conversation.id}>
                         <button
@@ -882,7 +887,9 @@ export function MessagesView() {
                             <AvatarFallback
                               className={cn("text-xs font-semibold")}
                             >
-                              {counterpartInitials(conversation.counterpartName)}
+                              {counterpartInitials(
+                                conversation.counterpartName,
+                              )}
                             </AvatarFallback>
                           </Avatar>
                           <span className={cn("min-w-0 flex-1")}>
@@ -900,7 +907,9 @@ export function MessagesView() {
                                 )}
                               >
                                 {conversation.latestAt
-                                  ? formatConversationTime(conversation.latestAt)
+                                  ? formatConversationTime(
+                                      conversation.latestAt,
+                                    )
                                   : conversation.packageCode}
                               </span>
                             </span>
@@ -909,8 +918,7 @@ export function MessagesView() {
                                 "mt-0.5 block truncate text-xs text-foreground-muted",
                               )}
                             >
-                              {conversation.counterpartName ??
-                                "Package team"}
+                              {conversation.counterpartName ?? "Package team"}
                             </span>
                             <span
                               className={cn(
@@ -944,14 +952,20 @@ export function MessagesView() {
           </aside>
 
           <section
-            aria-label={activePackage ? `${activePackage.name} thread` : "Message thread"}
+            aria-label={
+              activePackage ? `${activePackage.name} thread` : "Message thread"
+            }
             className={cn(
               "min-w-0 flex-1 flex-col md:h-full md:min-h-0",
               selectedConversationId ? "flex" : "hidden md:flex",
             )}
           >
             {!activePackage || !activeThreads ? (
-              <div className={cn("flex min-h-[50svh] flex-1 items-center justify-center p-6 md:min-h-0")}>
+              <div
+                className={cn(
+                  "flex min-h-[50svh] flex-1 items-center justify-center p-6 md:min-h-0",
+                )}
+              >
                 <EmptyState
                   icon={<Icon name="Sms" size={20} />}
                   title="Welcome to Messages"
@@ -985,10 +999,18 @@ export function MessagesView() {
                       </AvatarFallback>
                     </Avatar>
                     <span className={cn("min-w-0 flex-1")}>
-                      <span className={cn("block truncate text-sm font-semibold text-foreground")}>
+                      <span
+                        className={cn(
+                          "block truncate text-sm font-semibold text-foreground",
+                        )}
+                      >
                         {activePackage.name}
                       </span>
-                      <span className={cn("block truncate text-xs text-foreground-muted")}>
+                      <span
+                        className={cn(
+                          "block truncate text-xs text-foreground-muted",
+                        )}
+                      >
                         {activeThread === "PACKAGE_TEAM"
                           ? "Package team"
                           : `${counterpartName} · ${counterpartLabel}`}

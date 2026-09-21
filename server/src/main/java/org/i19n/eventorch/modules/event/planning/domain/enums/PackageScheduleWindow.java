@@ -6,6 +6,7 @@ package org.i19n.eventorch.modules.event.planning.domain.enums;
 public enum PackageScheduleWindow {
 
     PRE_EVENT,
+    HYBRID,
     EVENT_DAY,
     POST_EVENT
 }

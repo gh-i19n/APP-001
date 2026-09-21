@@ -53,6 +53,7 @@ public class DeemedAcceptanceEvaluator {
         return switch (deliverable.getTimingProfile()) {
             case EVENT_DAY -> Optional.of(submitted.plus(EVENT_DAY_WINDOW_HOURS, ChronoUnit.HOURS));
             case POST_EVENT -> Optional.of(submitted.plus(days, ChronoUnit.DAYS));
+            case HYBRID -> Optional.of(submitted.plus(days, ChronoUnit.DAYS));
             case PRE_EVENT -> {
                 Instant byDays = submitted.plus(days, ChronoUnit.DAYS);
                 if (eventStart == null) {

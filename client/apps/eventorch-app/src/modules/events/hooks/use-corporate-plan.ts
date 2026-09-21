@@ -748,6 +748,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
+        readonly scheduleWindow?: PackageScheduleWindow;
       },
     ) => service.createPackageEngagement(eventId!, input.packageId, input),
     {
@@ -772,6 +773,7 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
+        readonly scheduleWindow?: PackageScheduleWindow;
       },
     ) =>
       service.updatePackageEngagement(

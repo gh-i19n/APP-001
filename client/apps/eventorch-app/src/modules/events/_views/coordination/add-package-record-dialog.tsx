@@ -35,6 +35,7 @@ import type {
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERABLE_TIMING_LABELS,
+  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
 import {
   formatEventWindowDate,
@@ -133,6 +134,8 @@ export function AddPackageRecordDialog({
    */
   const [timingProfile, setTimingProfile] =
     useState<PackageScheduleWindow>("PRE_EVENT");
+  const [serviceScheduleWindow, setServiceScheduleWindow] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
   const [deemedEnabled, setDeemedEnabled] = useState(true);
   const [deemedDays, setDeemedDays] = useState("5");
 
@@ -154,6 +157,7 @@ export function AddPackageRecordDialog({
     setAllocationId(undefined);
     setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
+    setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(true);
     setDeemedDays("5");
   }, [kind]);
@@ -192,6 +196,7 @@ export function AddPackageRecordDialog({
     setAllocationId(undefined);
     setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
+    setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(true);
     setDeemedDays("5");
     onOpenChange(false);
@@ -242,6 +247,7 @@ export function AddPackageRecordDialog({
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
           targetDeliveryDate: date || undefined,
+          scheduleWindow: serviceScheduleWindow,
         },
         { onSuccess: complete, onError },
       );
@@ -432,6 +438,31 @@ export function AddPackageRecordDialog({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
+            </div>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <div className={cn("space-y-2")}>
+              <Label>Schedule placement</Label>
+              <Select
+                value={serviceScheduleWindow}
+                onValueChange={(value) =>
+                  setServiceScheduleWindow(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
             </div>
           ) : null}
 

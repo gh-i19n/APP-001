@@ -66,6 +66,7 @@ export const PACKAGE_SCHEDULE_WINDOW_LABELS: Record<
   string
 > = {
   PRE_EVENT: "Before event",
+  HYBRID: "Before event + event day",
   EVENT_DAY: "Event day",
   POST_EVENT: "After event",
 };
@@ -81,24 +82,22 @@ export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
 };
 
 /** Describes each provider step in the language of sourcing and delivery. */
-export const ENGAGEMENT_STATUS_LABELS: Record<
-  ServiceEngagementStatus,
-  string
-> = {
-  NEED_IDENTIFIED: "Service need identified",
-  BRIEF_READY: "Ready to prepare the RFP",
-  SOURCING: "RFP in market",
-  QUOTES_RECEIVED: "Proposals received",
-  RECOMMENDED: "Preferred vendor recommended",
-  AWARD_PENDING: "Waiting for award approval",
-  AWARDED: "Vendor selected",
-  CONTRACTED: "Contract confirmed",
-  IN_DELIVERY: "Provider work underway",
-  DELIVERED: "Provider work completed",
-  ACCEPTED: "Provider work approved",
-  CLOSED: "Engagement closed",
-  CANCELLED: "Engagement cancelled",
-};
+export const ENGAGEMENT_STATUS_LABELS: Record<ServiceEngagementStatus, string> =
+  {
+    NEED_IDENTIFIED: "Service need identified",
+    BRIEF_READY: "Ready to prepare the RFP",
+    SOURCING: "RFP in market",
+    QUOTES_RECEIVED: "Proposals received",
+    RECOMMENDED: "Preferred vendor recommended",
+    AWARD_PENDING: "Waiting for award approval",
+    AWARDED: "Vendor selected",
+    CONTRACTED: "Contract confirmed",
+    IN_DELIVERY: "Provider work underway",
+    DELIVERED: "Provider work completed",
+    ACCEPTED: "Provider work approved",
+    CLOSED: "Engagement closed",
+    CANCELLED: "Engagement cancelled",
+  };
 
 /**
  * The handful of sourcing phases a planner actually reasons about, collapsed
@@ -279,11 +278,13 @@ export const DELIVERABLE_STATUS_LABELS: Record<
  * same three windows a package uses, but chosen per-deliverable — a service
  * reads as "hybrid" when its outputs span more than one of these.
  */
-export const DELIVERABLE_TIMING_LABELS: Record<PackageScheduleWindow, string> = {
-  PRE_EVENT: "Before the event",
-  EVENT_DAY: "On event day",
-  POST_EVENT: "After the event",
-};
+export const DELIVERABLE_TIMING_LABELS: Record<PackageScheduleWindow, string> =
+  {
+    PRE_EVENT: "Before the event",
+    HYBRID: "Before the event and on event day",
+    EVENT_DAY: "On event day",
+    POST_EVENT: "After the event",
+  };
 
 /**
  * Explains how an accepted output came to be accepted. DEEMED means the

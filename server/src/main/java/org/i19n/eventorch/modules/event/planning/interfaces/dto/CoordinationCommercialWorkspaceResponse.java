@@ -516,7 +516,8 @@ public record CoordinationCommercialWorkspaceResponse(
         String lifecycleStatus,
         UUID providerId,
         UUID coordinatorPackageMemberId,
-        java.time.LocalDate targetDeliveryDate
+        java.time.LocalDate targetDeliveryDate,
+        String scheduleWindow
     ) {
         /** Maps one active provider engagement. */
         static ServiceEngagementDto from(ServiceEngagement item) {
@@ -529,7 +530,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),
                 item.getCoordinatorPackageMemberId(),
-                item.getTargetDeliveryDate()
+                item.getTargetDeliveryDate(),
+                item.getScheduleWindow().name()
             );
         }
     }

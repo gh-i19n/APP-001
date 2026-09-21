@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.planning.application.CoordinationCommerc
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,22 @@ class CoordinationReadinessEvaluatorTest {
 
         assertThat(result.ready()).isFalse();
         assertThat(readinessCheck(result, "NO_BLOCKED_PACKAGES").complete()).isFalse();
+    }
+
+    @Test
+    void excludesArchivedPackagesFromPackageReadinessChecks() {
+        DeliveryPackage archivedPackage = deliveryPackage();
+        archivedPackage.setLifecycleStatus(DeliveryPackageStatus.CANCELLED);
+        Task blockedTask = new Task();
+        blockedTask.setStatus("BLOCKED");
+
+        var result = evaluator.evaluate(workspace(packageView(
+                archivedPackage, List.of(blockedTask), List.of())));
+
+        assertThat(readinessCheck(result, "PACKAGE_ACCOUNTABILITY_COMPLETE").complete()).isTrue();
+        assertThat(readinessCheck(result, "PACKAGE_OUTPUTS_DEFINED").complete()).isTrue();
+        assertThat(readinessCheck(result, "EXTERNAL_ENGAGEMENTS_DEFINED").complete()).isTrue();
+        assertThat(readinessCheck(result, "NO_BLOCKED_PACKAGES").complete()).isTrue();
     }
 
     private DeliveryPackage deliveryPackage() {

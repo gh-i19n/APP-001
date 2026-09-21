@@ -39,6 +39,7 @@ import type {
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
+  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
@@ -111,6 +112,8 @@ export function CreateDeliveryPackageDialog({
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetStartDate, setTargetStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
+  const [scheduleWindow, setScheduleWindow] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
   const [providerServices, setProviderServices] = useState<
     { name: string; brief: string; estimatedAmount: number }[]
   >([]);
@@ -160,6 +163,7 @@ export function CreateDeliveryPackageDialog({
     setOwnerId(undefined);
     setTargetStartDate("");
     setTargetEndDate("");
+    setScheduleWindow(initialDraft?.scheduleWindow ?? "PRE_EVENT");
     setProviderServices(
       initialDraft?.providerServices?.map((item) => ({
         ...item,
@@ -184,6 +188,7 @@ export function CreateDeliveryPackageDialog({
         accountableTeamMemberId: ownerId,
         targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
+        scheduleWindow,
         providerServices: providerServices.filter(
           (item) => item.name.trim() && item.brief.trim(),
         ),
@@ -205,6 +210,7 @@ export function CreateDeliveryPackageDialog({
           setOwnerId(undefined);
           setTargetStartDate("");
           setTargetEndDate("");
+          setScheduleWindow("PRE_EVENT");
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
@@ -437,6 +443,33 @@ export function CreateDeliveryPackageDialog({
               <p className="text-xs text-foreground-muted">
                 Template work inherits this date and can be refined in the
                 package workspace.
+              </p>
+            </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label htmlFor="package-schedule-window">
+                Schedule placement
+              </Label>
+              <Select
+                value={scheduleWindow}
+                onValueChange={(value) =>
+                  setScheduleWindow(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger id="package-schedule-window" className="w-full">
+                  <SelectValue placeholder="Choose schedule placement" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-foreground-muted">
+                Where this package is planned to operate in the event lifecycle.
               </p>
             </div>
             {preparationStartsDuringOrAfterEvent ? (

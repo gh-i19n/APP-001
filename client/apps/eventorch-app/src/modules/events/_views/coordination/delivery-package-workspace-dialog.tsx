@@ -95,6 +95,7 @@ import type {
   PackageDeliverable,
   PackageTask,
   PackageHealth,
+  PackageScheduleWindow,
 } from '../../types/coordination-commercial'
 import { AcceptPackageFlow } from './accept-package-flow'
 import {
@@ -110,6 +111,7 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
+  PACKAGE_SCHEDULE_WINDOW_LABELS,
   PACKAGE_STATUS_LABELS,
 } from './planner-language'
 import { CancelProviderServiceDialog } from './cancel-provider-service-dialog'
@@ -124,6 +126,7 @@ import {
   packageServiceCoordinators,
 } from './package-team-options'
 import {
+  formatEventWindowDate,
   readinessActionCopy,
   needsCommercialAgreement,
   type PackageReadinessCheck,
@@ -385,6 +388,8 @@ export function DeliveryPackageWorkspaceDialog({
   const [serviceToEdit, setServiceToEdit] = useState<string | null>(null)
   const [removalOpen, setRemovalOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [riskOpen, setRiskOpen] = useState(false)
+  const [teamOpen, setTeamOpen] = useState(false)
   const [targetDatesOpen, setTargetDatesOpen] = useState(false)
   const [reviewChangesOpen, setReviewChangesOpen] = useState(false)
   const [reviewNote, setReviewNote] = useState('')
@@ -401,6 +406,10 @@ export function DeliveryPackageWorkspaceDialog({
     useState<DeliveryStrategy>(deliveryPackage.deliveryStrategy)
   const [readinessBudgetTreatment, setReadinessBudgetTreatment] =
     useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment)
+  const [setupDeliveryStrategy, setSetupDeliveryStrategy] =
+    useState<DeliveryStrategy>(deliveryPackage.deliveryStrategy)
+  const [setupBudgetTreatment, setSetupBudgetTreatment] =
+    useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment)
   const [activeTab, setActiveTab] = useState<PackageWorkspaceTab>('overview')
   const [dependencyPredecessorId, setDependencyPredecessorId] = useState('')
   const [dependencyReason, setDependencyReason] = useState('')
@@ -412,6 +421,9 @@ export function DeliveryPackageWorkspaceDialog({
   )
   const [targetEndDate, setTargetEndDate] = useState(
     deliveryPackage.targetEndDate ?? '',
+  )
+  const [scheduleWindow, setScheduleWindow] = useState<PackageScheduleWindow>(
+    deliveryPackage.scheduleWindow,
   )
 
   useEffect(() => {
@@ -460,7 +472,11 @@ export function DeliveryPackageWorkspaceDialog({
     'GBP'
   const hasUnsavedTargetDates =
     targetStartDate !== (deliveryPackage.targetStartDate ?? '') ||
-    targetEndDate !== (deliveryPackage.targetEndDate ?? '')
+    targetEndDate !== (deliveryPackage.targetEndDate ?? '') ||
+    scheduleWindow !== deliveryPackage.scheduleWindow
+  const hasUnsavedSetup =
+    setupDeliveryStrategy !== deliveryPackage.deliveryStrategy ||
+    setupBudgetTreatment !== deliveryPackage.budgetTreatment
   const accountable = deliveryPackage.packageTeam.find(
     (item) => item.role === 'ACCOUNTABLE',
   )
@@ -592,7 +608,9 @@ export function DeliveryPackageWorkspaceDialog({
       readinessChecks.filter((check) => check.code === code),
     ),
   )
-  const planningPackages = workspace.data?.packages ?? [deliveryPackage]
+  const planningPackages = (
+    workspace.data?.packages ?? [deliveryPackage]
+  ).filter((item) => item.lifecycleStatus !== 'CANCELLED')
   const serviceDependencies = workspace.data?.serviceDependencies ?? []
   const packageDependencies = deliveryPackage.dependencies.filter(
     (dependency) =>
@@ -794,6 +812,10 @@ export function DeliveryPackageWorkspaceDialog({
     setRiskDraft(deliveryPackage.health)
     setRiskReason(deliveryPackage.healthReason ?? '')
   }, [deliveryPackage.health, deliveryPackage.healthReason])
+  useEffect(() => {
+    setSetupDeliveryStrategy(deliveryPackage.deliveryStrategy)
+    setSetupBudgetTreatment(deliveryPackage.budgetTreatment)
+  }, [deliveryPackage.budgetTreatment, deliveryPackage.deliveryStrategy])
   return (
     <>
       <AppDialog
@@ -845,9 +867,37 @@ export function DeliveryPackageWorkspaceDialog({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {canManagePackage || canManageCommercials ? (
-                        <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            setSetupDeliveryStrategy(
+                              deliveryPackage.deliveryStrategy,
+                            )
+                            setSetupBudgetTreatment(
+                              deliveryPackage.budgetTreatment,
+                            )
+                            setDetailsOpen(true)
+                          }}
+                        >
                           <Icon name="Edit" size={14} />
-                          Package settings
+                          Delivery setup
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canManagePackage ? (
+                        <DropdownMenuItem onSelect={() => setRiskOpen(true)}>
+                          <Icon name="Warning2" size={14} />
+                          Update delivery risk
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
+                        <Icon name="People" size={14} />
+                        Delivery team
+                      </DropdownMenuItem>
+                      {canManagePackage ? (
+                        <DropdownMenuItem
+                          onSelect={() => setTargetDatesOpen(true)}
+                        >
+                          <Icon name="Calendar" size={14} />
+                          Package schedule
                         </DropdownMenuItem>
                       ) : null}
                       {canRemovePackage ? (
@@ -870,28 +920,67 @@ export function DeliveryPackageWorkspaceDialog({
               </CardAction>
             </CardHeader>
             <CardContent className={cn('p-5')}>
-              <dl
+              <div
                 className={cn(
-                  'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5',
+                  'grid gap-4 sm:grid-cols-2 lg:grid-cols-4',
                 )}
               >
-                <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>
-                    Package Lead
-                  </dt>
-                  <dd className={cn('mt-1 text-sm font-medium')}>
+                <dl
+                  className={cn(
+                    'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                  )}
+                >
+                  <div className={cn('flex items-center gap-3')}>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      )}
+                    >
+                      <Icon name="User" size={16} />
+                    </span>
+                    <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+                      Package Lead
+                    </dt>
+                  </div>
+                  <dd
+                    className={cn(
+                      'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
+                    )}
+                  >
                     {accountable
                       ? memberName(teamMembers, accountable.teamMemberId)
                       : 'Package Lead needed'}
                   </dd>
-                </div>
-                <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>Team</dt>
-                  <dd className={cn('mt-1 text-sm font-medium')}>
+                </dl>
+                <dl
+                  className={cn(
+                    'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                  )}
+                >
+                  <div className={cn('flex items-center gap-3')}>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      )}
+                    >
+                      <Icon name="People" size={16} />
+                    </span>
+                    <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+                      Team
+                    </dt>
+                  </div>
+                  <dd className={cn('mt-6 text-base font-semibold tracking-tight')}>
+                    {deliveryPackage.packageTeam.length}{' '}
+                    {deliveryPackage.packageTeam.length === 1
+                      ? 'member'
+                      : 'members'}
                     <PackageTeamPanel
-                      compact
                       packageTeam={deliveryPackage.packageTeam}
                       canManage={canManagePackageTeam}
+                      hideTrigger
+                      open={teamOpen}
                       onSave={async (teamMemberId, role, responsibility) => {
                         try {
                           await addTeamMember.mutateAsync({
@@ -911,43 +1000,70 @@ export function DeliveryPackageWorkspaceDialog({
                       }}
                       pending={addTeamMember.isPending}
                       eventTeam={teamMembers}
+                      onOpenChange={setTeamOpen}
                     />
                   </dd>
-                </div>
-                <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>Plan</dt>
-                  <dd className={cn('mt-1 text-sm font-medium')}>
-                    {coordinationComplete
-                      ? 'In Control'
-                      : awaitingPackageLeadSubmission
-                        ? 'Awaiting Package Lead submission'
-                        : deliveryPackage.lifecycleStatus === 'READY'
-                          ? 'Reviewed and ready for Control'
-                          : deliveryPackage.lifecycleStatus === 'PLANNED'
-                            ? 'Waiting for Lead Planner review'
-                            : 'Being prepared'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>
-                    Target window
-                  </dt>
-                  <dd className={cn('mt-1 text-sm font-medium')}>
+                </dl>
+                <dl
+                  className={cn(
+                    'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                  )}
+                >
+                  <div className={cn('flex items-center gap-3')}>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      )}
+                    >
+                      <Icon name="Calendar" size={16} />
+                    </span>
+                    <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+                      Target window
+                    </dt>
+                  </div>
+                  <dd
+                    className={cn(
+                      'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
+                    )}
+                  >
                     {deliveryPackage.targetStartDate ||
                     deliveryPackage.targetEndDate
-                      ? `${deliveryPackage.targetStartDate ?? 'Not set'} – ${deliveryPackage.targetEndDate ?? 'Not set'}`
+                      ? `${deliveryPackage.targetStartDate ? formatEventWindowDate(deliveryPackage.targetStartDate) : 'Not set'} – ${deliveryPackage.targetEndDate ? formatEventWindowDate(deliveryPackage.targetEndDate) : 'Not set'}`
                       : 'Not scheduled'}
                   </dd>
-                </div>
-                <div>
-                  <dt className={cn('text-xs text-foreground-muted')}>
-                    Readiness
-                  </dt>
-                  <dd className={cn('mt-1 text-sm font-medium')}>
-                    <NumericText>{packageReadinessLabel}</NumericText>
+                </dl>
+                <dl
+                  className={cn(
+                    'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                  )}
+                >
+                  <div className={cn('flex items-center gap-3')}>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      )}
+                    >
+                      <Icon name="Clock" size={16} />
+                    </span>
+                    <dt className={cn('min-w-0 text-sm text-foreground-muted')}>
+                      Schedule
+                    </dt>
+                  </div>
+                  <dd
+                    className={cn(
+                      'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
+                    )}
+                  >
+                    {
+                      PACKAGE_SCHEDULE_WINDOW_LABELS[
+                        deliveryPackage.scheduleWindow
+                      ]
+                    }
                   </dd>
-                </div>
-              </dl>
+                </dl>
+              </div>
             </CardContent>
           </Card>
 
@@ -2353,45 +2469,154 @@ export function DeliveryPackageWorkspaceDialog({
       </AppDialog>
 
       <AppDialog
-        description="Update delivery risk, approach, and funding. Package stage changes only through the review workflow."
+        description="Set how this package will be delivered and funded. Package status is managed separately."
         footer={
-          <div className={cn('flex flex-wrap justify-end gap-2')}>
-            {canManagePackage ? (
+          <div className={cn('flex justify-end gap-2')}>
+            <MainButton
+              variant="ghost"
+              onClick={() => {
+                setSetupDeliveryStrategy(deliveryPackage.deliveryStrategy)
+                setSetupBudgetTreatment(deliveryPackage.budgetTreatment)
+                setDetailsOpen(false)
+              }}
+            >
+              Cancel
+            </MainButton>
+            {(canManagePackage || canManageCommercials) ? (
               <MainButton
-                isDisabled={
-                  setHealth.isPending ||
-                  (riskDraft !== 'ON_TRACK' && !riskReason.trim())
-                }
-                isLoading={setHealth.isPending}
+                isDisabled={!hasUnsavedSetup || updateSetup.isPending}
+                isLoading={updateSetup.isPending}
                 onClick={() =>
-                  setHealth.mutate(
+                  updateSetup.mutate(
                     {
                       packageId: deliveryPackage.id,
-                      health: riskDraft,
-                      reason:
-                        riskDraft === 'ON_TRACK' ? null : riskReason.trim(),
+                      deliveryStrategy: setupDeliveryStrategy,
+                      budgetTreatment: setupBudgetTreatment,
                     },
                     {
-                      onSuccess: () =>
-                        feedback.success('Delivery risk updated'),
+                      onSuccess: () => {
+                        setDetailsOpen(false)
+                        feedback.success('Delivery setup saved')
+                      },
                       onError: (error) =>
                         feedback.error(
                           error,
-                          'Unable to update delivery risk.',
+                          'Unable to save delivery setup.',
                         ),
                     },
                   )
                 }
               >
-                Save delivery risk
+                Save changes
               </MainButton>
             ) : null}
-            <MainButton onClick={() => setDetailsOpen(false)}>Close</MainButton>
           </div>
         }
         open={detailsOpen}
-        title="Package settings"
-        onOpenChange={setDetailsOpen}
+        title="Delivery setup"
+        onOpenChange={(next) => {
+          setDetailsOpen(next)
+          if (!next) {
+            setSetupDeliveryStrategy(deliveryPackage.deliveryStrategy)
+            setSetupBudgetTreatment(deliveryPackage.budgetTreatment)
+          }
+        }}
+      >
+        <FieldGroup>
+          <Field>
+            <FieldLabel>Delivery approach</FieldLabel>
+            <Select
+              disabled={!canManagePackage || updateSetup.isPending}
+              value={setupDeliveryStrategy}
+              onValueChange={(deliveryStrategy) =>
+                setSetupDeliveryStrategy(deliveryStrategy as DeliveryStrategy)
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(DELIVERY_STRATEGY_LABELS).map(
+                  ([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel>Funding source</FieldLabel>
+            <Select
+              disabled={!canManageCommercials || updateSetup.isPending}
+              value={setupBudgetTreatment}
+              onValueChange={(budgetTreatment) =>
+                setSetupBudgetTreatment(
+                  budgetTreatment as PackageBudgetTreatment,
+                )
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(BUDGET_TREATMENT_LABELS).map(
+                  ([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </Field>
+        </FieldGroup>
+      </AppDialog>
+
+      <AppDialog
+        className={cn('sm:max-w-md')}
+        description="Record the current delivery condition. This does not change the package plan or stage."
+        footer={
+          <div className={cn('flex justify-end gap-2')}>
+            <MainButton variant="ghost" onClick={() => setRiskOpen(false)}>
+              Cancel
+            </MainButton>
+            <MainButton
+              isDisabled={
+                setHealth.isPending ||
+                (riskDraft !== 'ON_TRACK' && !riskReason.trim())
+              }
+              isLoading={setHealth.isPending}
+              onClick={() =>
+                setHealth.mutate(
+                  {
+                    packageId: deliveryPackage.id,
+                    health: riskDraft,
+                    reason:
+                      riskDraft === 'ON_TRACK' ? null : riskReason.trim(),
+                  },
+                  {
+                    onSuccess: () => {
+                      setRiskOpen(false)
+                      feedback.success('Delivery risk updated')
+                    },
+                    onError: (error) =>
+                      feedback.error(
+                        error,
+                        'Unable to update delivery risk.',
+                      ),
+                  },
+                )
+              }
+            >
+              Save risk update
+            </MainButton>
+          </div>
+        }
+        open={riskOpen}
+        title="Update delivery risk"
+        onOpenChange={setRiskOpen}
       >
         <FieldGroup>
           {hasBlockedTask ? (
@@ -2407,7 +2632,6 @@ export function DeliveryPackageWorkspaceDialog({
           <Field>
             <FieldLabel>Delivery risk</FieldLabel>
             <Select
-              disabled={!canManagePackage}
               value={riskDraft}
               onValueChange={(health) => setRiskDraft(health as PackageHealth)}
             >
@@ -2429,7 +2653,6 @@ export function DeliveryPackageWorkspaceDialog({
                   : 'Why does this package need attention?'}
               </FieldLabel>
               <Textarea
-                disabled={!canManagePackage}
                 id="package-risk-reason"
                 maxLength={1000}
                 placeholder="Describe the issue, its impact, and the next recovery step."
@@ -2441,82 +2664,6 @@ export function DeliveryPackageWorkspaceDialog({
               </p>
             </Field>
           ) : null}
-          <Field>
-            <FieldLabel>Delivery approach</FieldLabel>
-            <Select
-              disabled={!canManagePackage || updateSetup.isPending}
-              value={deliveryPackage.deliveryStrategy}
-              onValueChange={(deliveryStrategy) =>
-                updateSetup.mutate(
-                  {
-                    packageId: deliveryPackage.id,
-                    deliveryStrategy: deliveryStrategy as DeliveryStrategy,
-                    budgetTreatment: deliveryPackage.budgetTreatment,
-                  },
-                  {
-                    onSuccess: () =>
-                      feedback.success('Delivery approach updated'),
-                    onError: (error) =>
-                      feedback.error(
-                        error,
-                        'Unable to update the delivery approach.',
-                      ),
-                  },
-                )
-              }
-            >
-              <SelectTrigger className={cn('w-full')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(DELIVERY_STRATEGY_LABELS).map(
-                  ([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>Funding source</FieldLabel>
-            <Select
-              disabled={!canManageCommercials || updateSetup.isPending}
-              value={deliveryPackage.budgetTreatment}
-              onValueChange={(budgetTreatment) =>
-                updateSetup.mutate(
-                  {
-                    packageId: deliveryPackage.id,
-                    deliveryStrategy: deliveryPackage.deliveryStrategy,
-                    budgetTreatment: budgetTreatment as PackageBudgetTreatment,
-                  },
-                  {
-                    onSuccess: () =>
-                      feedback.success('Budget treatment updated'),
-                    onError: (error) =>
-                      feedback.error(
-                        error,
-                        'Unable to update the budget treatment.',
-                      ),
-                  },
-                )
-              }
-            >
-              <SelectTrigger className={cn('w-full')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(BUDGET_TREATMENT_LABELS).map(
-                  ([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
         </FieldGroup>
       </AppDialog>
 
@@ -2867,6 +3014,7 @@ export function DeliveryPackageWorkspaceDialog({
               onClick={() => {
                 setTargetStartDate(deliveryPackage.targetStartDate ?? '')
                 setTargetEndDate(deliveryPackage.targetEndDate ?? '')
+                setScheduleWindow(deliveryPackage.scheduleWindow)
                 setTargetDatesOpen(false)
               }}
             >
@@ -2888,31 +3036,35 @@ export function DeliveryPackageWorkspaceDialog({
                       packageId: deliveryPackage.id,
                       targetStartDate: targetStartDate || undefined,
                       targetEndDate: targetEndDate || undefined,
-                      scheduleWindow: deliveryPackage.scheduleWindow,
+                      scheduleWindow,
                     },
                     {
                       onSuccess: () => {
                         setTargetDatesOpen(false)
-                        feedback.success('Target dates updated')
+                        feedback.success('Package schedule updated')
                       },
                       onError: (error) =>
-                        feedback.error(error, 'Unable to save target dates.'),
+                        feedback.error(
+                          error,
+                          'Unable to save package schedule.',
+                        ),
                     },
                   )
                 }
               >
-                {schedule.isPending ? 'Saving dates…' : 'Save target dates'}
+                {schedule.isPending ? 'Saving schedule…' : 'Save schedule'}
               </MainButton>
             ) : null}
           </div>
         }
         open={targetDatesOpen}
-        title="Target dates"
+        title="Package schedule"
         onOpenChange={(next) => {
           setTargetDatesOpen(next)
           if (!next) {
             setTargetStartDate(deliveryPackage.targetStartDate ?? '')
             setTargetEndDate(deliveryPackage.targetEndDate ?? '')
+            setScheduleWindow(deliveryPackage.scheduleWindow)
           }
         }}
       >
@@ -2936,6 +3088,33 @@ export function DeliveryPackageWorkspaceDialog({
               placeholder="Select end date"
               value={targetEndDate}
             />
+          </Field>
+          <Field>
+            <FieldLabel>Schedule placement</FieldLabel>
+            <Select
+              disabled={!canManagePackage}
+              value={scheduleWindow}
+              onValueChange={(value) =>
+                setScheduleWindow(value as PackageScheduleWindow)
+              }
+            >
+              <SelectTrigger className={cn('w-full')}>
+                <SelectValue placeholder="Choose schedule placement" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                  ([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+            <p className={cn('text-xs text-foreground-muted')}>
+              Choose when this package operates: before the event, on the event
+              day, both, or after the event.
+            </p>
           </Field>
         </FieldGroup>
       </AppDialog>

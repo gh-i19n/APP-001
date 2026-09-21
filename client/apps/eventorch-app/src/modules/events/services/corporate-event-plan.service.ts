@@ -530,6 +530,7 @@ export class CorporateEventPlanService {
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
+      readonly scheduleWindow?: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -557,6 +558,7 @@ export class CorporateEventPlanService {
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
+      readonly scheduleWindow?: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<

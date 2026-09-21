@@ -150,21 +150,27 @@ export function DeliveryPackageBoard({
   return (
     <div className="mt-5 divide-y divide-border rounded-xl bg-surface ">
       {packages.map((deliveryPackage) => {
-        const nextAction = coordinationComplete ? undefined : readinessChecks.find(
-          (check) =>
-            !check.complete &&
-            check.references.some(
-              (reference) =>
-                reference.type === "DELIVERY_PACKAGE" &&
-                reference.id === deliveryPackage.id,
-            ),
-        );
+        const nextAction = coordinationComplete
+          ? undefined
+          : readinessChecks.find(
+              (check) =>
+                !check.complete &&
+                check.references.some(
+                  (reference) =>
+                    reference.type === "DELIVERY_PACKAGE" &&
+                    reference.id === deliveryPackage.id,
+                ),
+            );
         const packageHref = eventId
           ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
           : undefined;
         return (
           <article
-            className="grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+            className={
+              archived
+                ? "grid gap-5 bg-surface-subtle/50 px-5 py-5 opacity-60 grayscale lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+                : "grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+            }
             key={deliveryPackage.id}
           >
             <div className="min-w-0">
@@ -174,18 +180,20 @@ export function DeliveryPackageBoard({
                 </span>
                 <Badge
                   variant={
-                    nextAction && deliveryPackage.health === "ON_TRACK"
-                      ? "outline"
-                      : healthVariant(deliveryPackage.health)
+                    archived
+                      ? "secondary"
+                      : nextAction && deliveryPackage.health === "ON_TRACK"
+                        ? "outline"
+                        : healthVariant(deliveryPackage.health)
                   }
                 >
                   {archived
                     ? "Archived"
                     : coordinationComplete
                       ? "In Control"
-                    : nextAction && deliveryPackage.health === "ON_TRACK"
-                      ? "Planning incomplete"
-                      : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                      : nextAction && deliveryPackage.health === "ON_TRACK"
+                        ? "Planning incomplete"
+                        : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
               </div>
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">

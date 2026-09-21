@@ -29,6 +29,9 @@ interface PackageTeamPanelProps {
   readonly canManage: boolean
   readonly pending: boolean
   readonly compact?: boolean
+  readonly hideTrigger?: boolean
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
   readonly onSave: (
     teamMemberId: string,
     role: PackageTeamRole,
@@ -51,9 +54,12 @@ export function PackageTeamPanel({
   canManage,
   pending,
   compact = false,
+  hideTrigger = false,
+  open: controlledOpen,
+  onOpenChange,
   onSave,
 }: PackageTeamPanelProps) {
-  const [open, setOpen] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [teamMemberId, setTeamMemberId] = useState('')
   const [role, setRole] = useState<PackageTeamRole>('RESPONSIBLE')
@@ -62,6 +68,16 @@ export function PackageTeamPanel({
     packageMember,
     person: eventTeam.find((item) => item.id === packageMember.teamMemberId),
   }))
+  const open = controlledOpen ?? uncontrolledOpen
+
+  function setOpen(next: boolean) {
+    if (controlledOpen === undefined) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+    if (!next) {
+      setEditing(false)
+      resetEditor()
+    }
+  }
 
   function resetEditor() {
     setTeamMemberId('')
@@ -91,34 +107,35 @@ export function PackageTeamPanel({
 
   return (
     <>
-      <div className={cn(compact ? 'flex justify-start' : 'flex justify-end')}>
-        <MainButton
-          aria-label={compact ? 'View delivery team' : undefined}
-          className={cn(
-            'font-medium',
-            compact && 'h-auto justify-start px-0 text-foreground hover:bg-transparent',
-          )}
-          onClick={() => setOpen(true)}
-          size='sm'
-          variant='ghost'
-          title={compact ? 'View delivery team' : undefined}
-        >
-          {compact ? (
-            <>
-              <Icon name='Profile2User' size={14} />
-              {packageTeam.length}{' '}
-              {packageTeam.length === 1 ? 'member' : 'members'}
-            </>
-          ) : (
-            <>
-              View delivery team
-              <Badge className={cn('ml-1')} variant='info'>
-                {packageTeam.length}
-              </Badge>
-            </>
-          )}
-        </MainButton>
-      </div>
+      {!hideTrigger ? (
+        <div className={cn(compact ? 'flex justify-start' : 'flex justify-end')}>
+          <MainButton
+            aria-label={compact ? 'View delivery team' : undefined}
+            className={cn(
+              'font-medium',
+              compact && 'h-auto justify-start px-0 text-foreground hover:bg-transparent',
+            )}
+            onClick={() => setOpen(true)}
+            size='sm'
+            variant='ghost'
+            title={compact ? 'View delivery team' : undefined}
+          >
+            {compact ? (
+              <>
+                {packageTeam.length}{' '}
+                {packageTeam.length === 1 ? 'member' : 'members'}
+              </>
+            ) : (
+              <>
+                View delivery team
+                <Badge className={cn('ml-1')} variant='info'>
+                  {packageTeam.length}
+                </Badge>
+              </>
+            )}
+          </MainButton>
+        </div>
+      ) : null}
 
       <AppDialog
         className='max-w-xl!'
@@ -167,10 +184,6 @@ export function PackageTeamPanel({
         title={editing ? 'Manage package team' : 'Package delivery team'}
         onOpenChange={(next) => {
           setOpen(next)
-          if (!next) {
-            setEditing(false)
-            resetEditor()
-          }
         }}
       >
         {editing ? (

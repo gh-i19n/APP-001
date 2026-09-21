@@ -99,6 +99,8 @@ public class PackageDeliveryService {
         engagement.setCoordinatorPackageMemberId(
             coordinator == null ? null : coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
+        engagement.setScheduleWindow(command.scheduleWindow() == null
+            ? PackageScheduleWindow.PRE_EVENT : command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
@@ -259,6 +261,8 @@ public class PackageDeliveryService {
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
+        engagement.setScheduleWindow(command.scheduleWindow() == null
+            ? engagement.getScheduleWindow() : command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
@@ -1060,7 +1064,8 @@ public class PackageDeliveryService {
         ServiceEngagementStatus status,
         UUID providerId,
         UUID coordinatorPackageMemberId,
-        java.time.LocalDate targetDeliveryDate
+        java.time.LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /**
@@ -1075,7 +1080,8 @@ public class PackageDeliveryService {
         String brief,
         BigDecimal estimatedAmount,
         UUID coordinatorPackageMemberId,
-        java.time.LocalDate targetDeliveryDate
+        java.time.LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /**

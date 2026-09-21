@@ -31,7 +31,8 @@ public class CoordinationReadinessEvaluator {
     public Result evaluate(CoordinationCommercialQueryService.Workspace workspace) {
         List<PlanningDashboardSnapshotResponse.ReadinessCheck> checks = new ArrayList<>();
         List<CoordinationCommercialQueryService.PackageView> activePackages = workspace.packages().stream()
-                .filter(item -> item.deliveryPackage().isActive())
+                .filter(item -> item.deliveryPackage().isActive()
+                        && item.deliveryPackage().getLifecycleStatus() != DeliveryPackageStatus.CANCELLED)
                 .toList();
         List<CoordinationCommercialQueryService.PackageView> missingOwner = matching(
                 activePackages, item -> !hasAccountableOwner(item));

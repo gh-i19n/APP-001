@@ -201,7 +201,8 @@ public final class CoordinationCommercialRequests {
         ServiceEngagementStatus status,
         UUID providerId,
         @NotNull UUID coordinatorPackageMemberId,
-        LocalDate targetDeliveryDate
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /** Corrects the descriptive detail of a provider service already on a package. */
@@ -210,7 +211,8 @@ public final class CoordinationCommercialRequests {
         @NotBlank String brief,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
-        LocalDate targetDeliveryDate
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /** Assigns the internal package member responsible for one provider service. */

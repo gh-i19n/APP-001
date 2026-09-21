@@ -29,7 +29,11 @@ export type DeliveryPackageStatus =
 
 export type PackageHealth = "ON_TRACK" | "AT_RISK" | "BLOCKED";
 
-export type PackageScheduleWindow = "PRE_EVENT" | "EVENT_DAY" | "POST_EVENT";
+export type PackageScheduleWindow =
+  | "PRE_EVENT"
+  | "HYBRID"
+  | "EVENT_DAY"
+  | "POST_EVENT";
 
 /**
  * The lifecycle a single deliverable moves through. DEFINED → IN_PROGRESS →
@@ -143,6 +147,7 @@ export interface ServiceEngagement {
   readonly providerId: string | null;
   readonly coordinatorPackageMemberId: string | null;
   readonly targetDeliveryDate: string | null;
+  readonly scheduleWindow: PackageScheduleWindow;
 }
 
 export interface PackageDeliverable {

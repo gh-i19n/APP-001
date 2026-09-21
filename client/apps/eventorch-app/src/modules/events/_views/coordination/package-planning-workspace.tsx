@@ -140,6 +140,15 @@ export function PackagePlanningWorkspace({
   const authorization = useEventAuthorization(eventId);
   const readiness = useStageReadiness(eventId, "COORDINATION");
   const workspace = query.data;
+  const activePackages = (workspace?.packages ?? []).filter(
+    (item) => item.lifecycleStatus !== "CANCELLED",
+  );
+  const activePackageIds = new Set(activePackages.map((item) => item.id));
+  const activeServiceIds = new Set(
+    activePackages.flatMap((item) =>
+      item.serviceEngagements.map((service) => service.id),
+    ),
+  );
   const planningIncompletePackageIds = new Set(
     readiness.data?.groups
       .flatMap((group) => group.checks)
@@ -158,9 +167,17 @@ export function PackagePlanningWorkspace({
       isLoading={query.isLoading}
       isError={query.isError}
       onRetry={() => query.refetch()}
-      packages={workspace?.packages ?? []}
-      dependencies={workspace?.dependencies ?? []}
-      serviceDependencies={workspace?.serviceDependencies ?? []}
+      packages={activePackages}
+      dependencies={(workspace?.dependencies ?? []).filter(
+        (dependency) =>
+          activePackageIds.has(dependency.predecessorPackageId) &&
+          activePackageIds.has(dependency.successorPackageId),
+      )}
+      serviceDependencies={(workspace?.serviceDependencies ?? []).filter(
+        (dependency) =>
+          activeServiceIds.has(dependency.predecessorServiceId) &&
+          activeServiceIds.has(dependency.successorServiceId),
+      )}
       planningIncompletePackageIds={planningIncompletePackageIds}
     />
   );

@@ -39,7 +39,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
             request.name(), request.brief(), request.estimatedAmount(), request.status(), request.providerId(),
-            request.coordinatorPackageMemberId(), request.targetDeliveryDate());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.createEngagement(eventId, packageId, command))));
@@ -56,7 +56,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.UpdateEngagementCommand(
             request.name(), request.brief(), request.estimatedAmount(),
-            request.coordinatorPackageMemberId(), request.targetDeliveryDate());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
