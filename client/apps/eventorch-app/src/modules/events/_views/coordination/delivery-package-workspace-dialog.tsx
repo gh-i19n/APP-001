@@ -826,8 +826,8 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={onOpenChange}
       >
         <div className={cn('space-y-14')}>
-          <Card className={cn('gap-0 p-0 py-0')}>
-            <CardHeader className={cn('border-b border-border px-5 py-4')}>
+          <Card className={cn('gap-0 border-0 bg-transparent p-0 py-0 shadow-none')}>
+            <CardHeader className={cn('px-0 py-0')}>
               <CardTitle className={cn('flex items-center gap-2')}>
                 <Icon name="Briefcase" size={16} />
                 Package summary
@@ -919,7 +919,7 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
               </CardAction>
             </CardHeader>
-            <CardContent className={cn('p-5')}>
+            <CardContent className={cn('px-0 pt-5')}>
               <div
                 className={cn(
                   'grid gap-4 sm:grid-cols-2 lg:grid-cols-4',
