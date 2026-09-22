@@ -18,6 +18,7 @@ import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import { cn } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
 import { SidebarEventSwitcher } from "./sidebar-event-switcher";
 import {
@@ -28,6 +29,7 @@ import {
   eventStageNavigation,
   isNavigationPathActive,
   type EventNavigationItem,
+  type EventStageSlug,
 } from "../../../lib/event-navigation";
 import type { EventStageStates } from "../../../types/orchestration";
 import type { EventorchSectionId } from "./design-types";
@@ -73,6 +75,13 @@ const sharedIconById: Record<string, AnyIconName> = {
   activity: "Clock",
   messages: "Sms",
 };
+
+/**
+ * Keeps the planner's last explicitly visited lifecycle stage across route
+ * remounts. Event overview and record pages are intentionally stage-neutral,
+ * so they must not discard this navigation context.
+ */
+const lastViewedStageByEvent = new Map<string, EventStageSlug>();
 const settingsNavigation = [
   {
     group: "Workspace",
@@ -232,16 +241,51 @@ export function EventSidebar({
     (eventId !== undefined &&
       isNavigationPathActive(pathname, item.href(eventId)));
 
-  // The stage whose sub-pages actually expand in the sidebar: whichever
-  // lifecycle stage the user is currently viewing (`active` matches a
-  // stage id for every Concept/Coordination/etc. sub-page), falling back
-  // to the event's derived current stage when viewing a non-lifecycle
-  // page (Overview, My Work, Budget, ...). The other four stages stay inside
-  // the compact lifecycle switcher instead of permanently filling the rail.
+  // Keep the stage a planner deliberately entered as their navigation context.
+  // General workspace pages must not reset that context back to the event's
+  // current lifecycle stage. A new event starts from its current stage.
   const lifecycleCurrentStage = deriveCurrentStage(stageStates);
-  const viewedStage =
-    EVENT_LIFECYCLE_NAVIGATION.find((stage) => stage.id === active) ??
-    eventStageNavigation(lifecycleCurrentStage);
+  const activeStage = EVENT_LIFECYCLE_NAVIGATION.find(
+    (stage) => stage.id === active,
+  );
+  const eventContextKey = eventId ?? "";
+  const [navigationContext, setNavigationContext] = useState<{
+    readonly eventKey: string;
+    readonly stage: EventStageSlug;
+  }>(() => ({
+    eventKey: eventContextKey,
+    stage:
+      lastViewedStageByEvent.get(eventContextKey) ??
+      activeStage?.id ??
+      lifecycleCurrentStage,
+  }));
+
+  useEffect(() => {
+    if (activeStage) {
+      lastViewedStageByEvent.set(eventContextKey, activeStage.id);
+      setNavigationContext({ eventKey: eventContextKey, stage: activeStage.id });
+      return;
+    }
+    if (navigationContext.eventKey !== eventContextKey) {
+      setNavigationContext({
+        eventKey: eventContextKey,
+        stage: lastViewedStageByEvent.get(eventContextKey) ?? lifecycleCurrentStage,
+      });
+    }
+  }, [
+    activeStage,
+    eventContextKey,
+    lifecycleCurrentStage,
+    navigationContext.eventKey,
+  ]);
+
+  const viewedStage = eventStageNavigation(
+    activeStage?.id ??
+      (lastViewedStageByEvent.get(eventContextKey) ??
+        (navigationContext.eventKey === eventContextKey
+          ? navigationContext.stage
+          : lifecycleCurrentStage)),
+  );
 
   return (
     <Sidebar variant="inset" collapsible="icon">
