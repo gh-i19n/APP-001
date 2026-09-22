@@ -56,6 +56,7 @@ import type {
 } from '../../types/coordination-commercial'
 import type { RfpCandidate } from '../../types/procurement'
 import { DesignShell } from '../dashboards/shared/design-shell'
+import { useEventorchDesignData } from '../dashboards/shared/use-design-dashboard-data'
 import { ENGAGEMENT_STATUS_LABELS } from './planner-language'
 import { CreateRfpDialog } from './rfp-builder/create-rfp-dialog'
 import { ExtendRfpDeadlineDialog } from './rfp-builder/extend-rfp-deadline-dialog'
@@ -185,6 +186,7 @@ export function ServiceWorkspaceView() {
     typeof params.serviceId === 'string' ? params.serviceId : undefined
 
   const commercial = useCoordinationCommercialWorkspace(eventId)
+  const { data: eventWorkspace } = useEventorchDesignData()
   const procurement = useProcurementWorkspace(eventId)
   const authorization = useEventAuthorization(eventId)
   const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
@@ -643,13 +645,22 @@ export function ServiceWorkspaceView() {
                         'lg:col-span-2 bg-surface p-6 border border-border rounded-xl',
                       )}
                     >
-                      <h2
-                        className={cn(
-                          'm-0 text-sm font-semibold text-foreground',
-                        )}
-                      >
-                        Sourcing
-                      </h2>
+                      <div className={cn('flex flex-wrap items-center justify-between gap-3')}>
+                        <h2 className={cn('m-0 text-sm font-semibold text-foreground')}>
+                          Sourcing
+                        </h2>
+                        {canManageSourcing ? (
+                          <MainButton
+                            href={`/suppliers/discover?keyword=${encodeURIComponent(engagement.name)}${eventWorkspace?.event.venueAddress ? `&location=${encodeURIComponent(eventWorkspace.event.venueAddress)}` : ''}`}
+                            icon={<Icon name='SearchNormal' size={14} />}
+                            isLeftIconVisible
+                            size='sm'
+                            variant='outline'
+                          >
+                            Find suppliers
+                          </MainButton>
+                        ) : null}
+                      </div>
                       <div className={cn('mt-4')}>
                         {uncosted ? (
                           <Alert>

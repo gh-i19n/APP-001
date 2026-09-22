@@ -1,0 +1,62 @@
+package org.i19n.eventorch.modules.providermgmt.application.discovery;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class YelpVendorProvider implements VendorSearchProvider {
+    private final RestClient vendorDiscoveryRestClient;
+    private final VendorDiscoveryProperties properties;
+    private final VendorCategoryCatalog categories;
+
+    @Override public VendorSource source() { return VendorSource.YELP; }
+
+    @Override
+    public List<VendorResult> search(VendorSearchRequest request) {
+        if (properties.yelpApiKey() == null || properties.yelpApiKey().isBlank()) {
+            throw new VendorDiscoveryException("Yelp is not configured", null);
+        }
+        VendorCategoryMapping mapping = categories.forCategory(request.category());
+        long started = System.nanoTime();
+        try {
+            RestClient.RequestHeadersUriSpec<?> get = vendorDiscoveryRestClient.get();
+            JsonNode response = get.uri(builder -> {
+                builder.scheme("https").host("api.yelp.com").path("/v3/businesses/search")
+                    .queryParam("categories", mapping.yelpCategory())
+                    .queryParam("term", request.keyword() == null || request.keyword().isBlank() ? mapping.googleKeyword() : request.keyword())
+                    .queryParam("radius", Math.min(request.radiusMetres(), 40_000))
+                    .queryParam("limit", Math.min(request.size() * (request.page() + 1), 50));
+                if (request.latitude() != null) builder.queryParam("latitude", request.latitude()).queryParam("longitude", request.longitude());
+                else builder.queryParam("location", request.location());
+                return builder.build();
+            }).header("Authorization", "Bearer " + properties.yelpApiKey()).retrieve().body(JsonNode.class);
+            List<VendorResult> results = new ArrayList<>();
+            for (JsonNode business : response.path("businesses")) results.add(toResult(business, request.category()));
+            log.info("vendor_discovery source=YELP category={} count={} latencyMs={}", request.category(), results.size(), elapsedMillis(started));
+            return results;
+        } catch (RuntimeException exception) {
+            log.warn("vendor_discovery source=YELP category={} failed latencyMs={}", request.category(), elapsedMillis(started), exception);
+            throw new VendorDiscoveryException("Yelp is unavailable", exception);
+        }
+    }
+
+    private VendorResult toResult(JsonNode business, VendorCategory category) {
+        List<String> addressLines = new ArrayList<>();
+        business.path("location").path("display_address").forEach(line -> addressLines.add(line.asText()));
+        return new VendorResult(business.path("name").asText("Unnamed supplier"), category,
+            String.join(", ", addressLines), business.path("display_phone").asText(null), decimal(business, "rating"),
+            integer(business, "review_count"), business.path("image_url").asText(null), source(), business.path("id").asText(),
+            decimal(business.path("coordinates"), "latitude"), decimal(business.path("coordinates"), "longitude"));
+    }
+    private static Double decimal(JsonNode node, String field) { return node.hasNonNull(field) ? node.path(field).asDouble() : null; }
+    private static Integer integer(JsonNode node, String field) { return node.hasNonNull(field) ? node.path(field).asInt() : null; }
+    private static long elapsedMillis(long started) { return (System.nanoTime() - started) / 1_000_000; }
+}

@@ -6,6 +6,10 @@ import type {
   ProviderApiItem,
   ProviderCategory,
 } from "../types/orchestration";
+import type {
+  VendorDiscoveryResponse,
+  VendorDiscoverySearchParameters,
+} from '../types/vendor-discovery';
 
 export interface ProviderSearchParameters {
   readonly search?: string;
@@ -47,6 +51,25 @@ export class ProvidersService {
       ApiResponse<PaginatedResponse<ProviderApiItem>>
     >("/api/v1/providers", toQueryParams(parameters));
     return unwrap(response?.data, "Unable to search providers.");
+  }
+
+  /** Searches live external listings. These results are not saved providers. */
+  async discover(
+    parameters: VendorDiscoverySearchParameters,
+  ): Promise<VendorDiscoveryResponse> {
+    const query: Record<string, string | number | boolean> = {
+      category: parameters.category,
+      location: parameters.location,
+      keyword: parameters.keyword ?? '',
+      page: parameters.page ?? 0,
+      size: parameters.size ?? 20,
+    };
+    if (parameters.radius !== undefined) query.radius = parameters.radius;
+    const response = await this.http.get<ApiResponse<VendorDiscoveryResponse>>(
+      '/api/vendors/search',
+      query,
+    );
+    return unwrap(response?.data, 'Unable to discover suppliers.');
   }
 
   async getById(providerId: string): Promise<ProviderApiItem> {

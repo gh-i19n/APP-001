@@ -20,6 +20,7 @@ export { PackageWorkspacePage } from "./_views/coordination/package-workspace-pa
 export { ServicesView } from "./_views/coordination/services-view";
 export { ServiceWorkspaceView } from "./_views/coordination/service-workspace-view";
 export { VendorsView } from "./_views/coordination/rfp-builder/vendors-view";
+export { SupplierDiscoveryView } from './_views/suppliers/supplier-discovery-view';
 export { BudgetView } from "./_views/coordination/budget-builder/budget-view";
 export { CoordinationReadinessView } from "./_views/coordination/readiness-view";
 

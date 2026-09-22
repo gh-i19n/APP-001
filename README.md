@@ -47,6 +47,24 @@ pnpm dev                      # Turbo dev across apps/eventorch-app and packages
 
 Requires Node ≥20 and pnpm 10.4.1 (pinned via `packageManager` in `client/package.json`).
 
+## Live supplier discovery
+
+Eventorch can search live Geoapify Places listings without
+creating provider records. Copy `server/.env.example` to `server/.env` (or set
+the same deployment environment variables) and configure:
+
+- `GEOAPIFY_API_KEY` — create a Geoapify project and use a restricted
+  server-side Places API key.
+- `VENDOR_DISCOVERY_TIMEOUT_SECONDS` — defaults to `5`.
+
+The endpoint is `GET /api/vendors/search`. It accepts a supplier category,
+location text (or `lat` and `lng`), radius, and optional keyword. External
+results are attributed and remain discovery-only; they are not saved as
+Eventorch providers.
+
+Text locations are resolved to a Geoapify `place_id`, then searched inside that
+administrative boundary. Coordinate searches use the requested circular radius.
+
 ## Running the full stack in Docker
 
 `./gradlew bootRun` and `pnpm dev` above remain the fastest way to develop day-to-day (hot reload, debugger attachment). `compose.yaml` at the repo root also builds and runs the backend and frontend as containers, alongside Postgres, from `server/Dockerfile` and `client/apps/eventorch-app/Dockerfile` — useful for confirming the containerized, production-shaped build actually works before pushing:
