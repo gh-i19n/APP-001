@@ -22,6 +22,14 @@ public final class ProcurementRequests {
         LocalDate responseDeadline
     ) {}
 
+    /** Revises the content of an RFP that has not yet been issued. */
+    public record UpdateRfp(
+        @NotBlank String title,
+        @NotBlank String scope,
+        @NotBlank String evaluationCriteria,
+        LocalDate responseDeadline
+    ) {}
+
     /** Adds a provider-directory vendor to the RFP shortlist. */
     public record ShortlistVendor(@NotNull UUID providerId) {}
 

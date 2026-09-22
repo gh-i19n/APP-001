@@ -18,6 +18,8 @@ interface AppDialogProps {
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly className?: string;
+  /** Overrides the dialog body layout for bounded composite workspaces. */
+  readonly bodyClassName?: string;
   readonly presentation?: "dialog" | "page";
 }
 
@@ -30,6 +32,7 @@ export function AppDialog({
   children,
   footer,
   className,
+  bodyClassName,
   presentation = "dialog",
 }: AppDialogProps) {
   if (presentation === "page") {
@@ -92,6 +95,7 @@ export function AppDialog({
         <div
           className={cn(
             "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+            bodyClassName,
           )}
         >
           {children}

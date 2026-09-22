@@ -1,10 +1,17 @@
 export type VendorDiscoveryCategory =
   | 'VENUE'
   | 'CATERING'
+  | 'PRODUCTION'
   | 'SOUND_AV'
   | 'PHOTOGRAPHY'
   | 'FLORIST'
   | 'DECOR'
+  | 'TRANSPORT'
+  | 'STAFFING'
+  | 'ACCOMMODATION'
+  | 'INTERPRETATION'
+  | 'CULTURAL_EXPERIENCES'
+  | 'GENERAL_SERVICE'
 
 export type VendorDiscoverySource = 'GEOAPIFY'
 

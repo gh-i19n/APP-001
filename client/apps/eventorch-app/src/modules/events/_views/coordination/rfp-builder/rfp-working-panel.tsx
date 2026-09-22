@@ -58,6 +58,8 @@ export interface RfpWorkingPanelProps {
   readonly showScope?: boolean;
   /** Open the "prepare RFP" dialog (owned by the caller). */
   readonly onPrepareRfp: () => void;
+  /** Open the editable RFP draft form (owned by the caller). */
+  readonly onEditRfp: () => void;
   /** Open the "shortlist vendors" dialog (owned by the caller). */
   readonly onShortlist: () => void;
   /** Open the recovery dialog for an RFP whose response deadline has passed. */
@@ -100,6 +102,7 @@ export function RfpWorkingPanel({
   showIdentity = true,
   showScope = true,
   onPrepareRfp,
+  onEditRfp,
   onShortlist,
   onExtendDeadline,
   onRecordProposal,
@@ -211,6 +214,9 @@ export function RfpWorkingPanel({
               ) : null}
               {canManage && rfp.status === "DRAFT" ? (
                 <div className={cn("flex flex-wrap gap-2")}>
+                  <MainButton onClick={onEditRfp} size="sm" variant="outline">
+                    Edit RFP
+                  </MainButton>
                   <MainButton onClick={onShortlist} size="sm" variant="outline">
                     Shortlist vendors
                   </MainButton>

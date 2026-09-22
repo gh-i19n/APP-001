@@ -100,6 +100,24 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to prepare the RFP.");
   }
 
+  /** Revises an RFP while it remains a private draft. */
+  async updateProcurementRfp(
+    eventId: string,
+    rfpId: string,
+    input: {
+      readonly title: string;
+      readonly scope: string;
+      readonly evaluationCriteria: string;
+      readonly responseDeadline?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the RFP.");
+  }
+
   /** Adds a provider-directory vendor to an RFP shortlist. */
   async shortlistRfpVendor(
     eventId: string,

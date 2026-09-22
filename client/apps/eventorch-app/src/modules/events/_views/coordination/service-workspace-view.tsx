@@ -20,6 +20,7 @@ import {
   useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
+  useUpdateProcurementRfpMutation,
   useExtendProcurementRfpDeadlineMutation,
   useIssueProcurementRfpMutation,
   useProcurementWorkspace,
@@ -56,7 +57,6 @@ import type {
 } from '../../types/coordination-commercial'
 import type { RfpCandidate } from '../../types/procurement'
 import { DesignShell } from '../dashboards/shared/design-shell'
-import { useEventorchDesignData } from '../dashboards/shared/use-design-dashboard-data'
 import { ENGAGEMENT_STATUS_LABELS } from './planner-language'
 import { CreateRfpDialog } from './rfp-builder/create-rfp-dialog'
 import { ExtendRfpDeadlineDialog } from './rfp-builder/extend-rfp-deadline-dialog'
@@ -186,7 +186,6 @@ export function ServiceWorkspaceView() {
     typeof params.serviceId === 'string' ? params.serviceId : undefined
 
   const commercial = useCoordinationCommercialWorkspace(eventId)
-  const { data: eventWorkspace } = useEventorchDesignData()
   const procurement = useProcurementWorkspace(eventId)
   const authorization = useEventAuthorization(eventId)
   const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
@@ -198,6 +197,7 @@ export function ServiceWorkspaceView() {
       }
     : null
   const createRfp = useCreateProcurementRfpMutation(eventId)
+  const updateRfp = useUpdateProcurementRfpMutation(eventId)
   const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId)
   const shortlistVendor = useShortlistRfpVendorMutation(eventId)
   const issueRfp = useIssueProcurementRfpMutation(eventId)
@@ -649,17 +649,6 @@ export function ServiceWorkspaceView() {
                         <h2 className={cn('m-0 text-sm font-semibold text-foreground')}>
                           Sourcing
                         </h2>
-                        {canManageSourcing ? (
-                          <MainButton
-                            href={`/suppliers/discover?keyword=${encodeURIComponent(engagement.name)}${eventWorkspace?.event.venueAddress ? `&location=${encodeURIComponent(eventWorkspace.event.venueAddress)}` : ''}`}
-                            icon={<Icon name='SearchNormal' size={14} />}
-                            isLeftIconVisible
-                            size='sm'
-                            variant='outline'
-                          >
-                            Find suppliers
-                          </MainButton>
-                        ) : null}
                       </div>
                       <div className={cn('mt-4')}>
                         {uncosted ? (
@@ -711,6 +700,7 @@ export function ServiceWorkspaceView() {
                           onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
                           onExtendDeadline={() => setExtendDeadlineOpen(true)}
                           onPrepareRfp={() => setCreateRfpOpen(true)}
+                          onEditRfp={() => setCreateRfpOpen(true)}
                           onRecommend={(rfpId, proposalId) =>
                             recommendProposal.mutate({ rfpId, proposalId })
                           }
@@ -924,12 +914,20 @@ export function ServiceWorkspaceView() {
 
               {!isCancelled ? (
                 <CreateRfpDialog
-                  isPending={createRfp.isPending}
+                  isPending={rfp ? updateRfp.isPending : createRfp.isPending}
                   open={createRfpOpen}
+                  rfp={rfp?.status === 'DRAFT' ? rfp : null}
                   serviceBrief={engagement.brief}
                   serviceName={engagement.name}
                   onOpenChange={setCreateRfpOpen}
-                  onSubmit={(input) =>
+                  onSubmit={(input) => {
+                    if (rfp?.status === 'DRAFT') {
+                      updateRfp.mutate(
+                        { rfpId: rfp.id, ...input },
+                        { onSuccess: () => setCreateRfpOpen(false) },
+                      )
+                      return
+                    }
                     createRfp.mutate(
                       {
                         packageId: deliveryPackage.id,
@@ -938,7 +936,7 @@ export function ServiceWorkspaceView() {
                       },
                       { onSuccess: () => setCreateRfpOpen(false) },
                     )
-                  }
+                  }}
                 />
               ) : null}
 
@@ -946,6 +944,7 @@ export function ServiceWorkspaceView() {
                 <ShortlistRfpVendorDialog
                   isPending={shortlistVendor.isPending}
                   open={shortlistOpen}
+                  serviceName={engagement.name}
                   shortlistedProviderIds={rfp.candidates.map(
                     (candidate) => candidate.providerId,
                   )}

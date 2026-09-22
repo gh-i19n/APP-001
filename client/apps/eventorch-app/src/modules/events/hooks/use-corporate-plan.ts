@@ -76,6 +76,26 @@ export function useCreateProcurementRfpMutation(eventId?: string) {
   );
 }
 
+/** Revises a private RFP draft before it is issued to suppliers. */
+export function useUpdateProcurementRfpMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly rfpId: string;
+        readonly title: string;
+        readonly scope: string;
+        readonly evaluationCriteria: string;
+        readonly responseDeadline?: string;
+      },
+    ) => service.updateProcurementRfp(eventId!, input.rfpId, input),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
 /** Adds a provider-directory company to an RFP shortlist. */
 export function useShortlistRfpVendorMutation(eventId?: string) {
   return useServiceMutation(

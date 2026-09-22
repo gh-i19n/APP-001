@@ -87,6 +87,33 @@ public class ProcurementService {
         return procurementPort.saveRfp(rfp);
     }
 
+    /**
+     * Revises a draft before it is shared with suppliers. Issued RFPs are
+     * immutable so candidates never respond to a silently changed brief.
+     */
+    @Transactional
+    public ProcurementRfp updateRfp(
+        String eventIdOrSlug,
+        UUID rfpId,
+        UpdateRfpCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT) {
+            throw new IllegalStateException("Only an RFP draft can be edited. Create an amendment after issuing it.");
+        }
+        if (isBlank(command.title()) || isBlank(command.scope())
+            || isBlank(command.evaluationCriteria())) {
+            throw new IllegalArgumentException(
+                "RFP title, requested scope, and evaluation criteria are required.");
+        }
+        rfp.setTitle(command.title().trim());
+        rfp.setScope(command.scope().trim());
+        rfp.setEvaluationCriteria(command.evaluationCriteria().trim());
+        rfp.setResponseDeadline(command.responseDeadline());
+        return procurementPort.saveRfp(rfp);
+    }
+
     /** Adds a provider-directory company to an RFP shortlist. */
     @Transactional
     public RfpCandidate shortlist(
@@ -378,6 +405,14 @@ public class ProcurementService {
 
     /** Input for preparing an RFP draft. */
     public record CreateRfpCommand(
+        String title,
+        String scope,
+        String evaluationCriteria,
+        LocalDate responseDeadline
+    ) {}
+
+    /** Input for revising an RFP draft before it is issued. */
+    public record UpdateRfpCommand(
         String title,
         String scope,
         String evaluationCriteria,

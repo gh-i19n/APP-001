@@ -7,11 +7,14 @@ import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useEffect, useState } from "react";
+import type { ProcurementRfp } from "../../../types/procurement";
 
 interface CreateRfpDialogProps {
   readonly open: boolean;
   readonly serviceName: string;
   readonly serviceBrief: string;
+  /** An existing draft turns this same form into the edit experience. */
+  readonly rfp?: ProcurementRfp | null;
   readonly isPending: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: {
@@ -27,6 +30,7 @@ export function CreateRfpDialog({
   open,
   serviceName,
   serviceBrief,
+  rfp,
   isPending,
   onOpenChange,
   onSubmit,
@@ -36,15 +40,17 @@ export function CreateRfpDialog({
   const [criteria, setCriteria] = useState("");
   const [deadline, setDeadline] = useState("");
 
-  /** Prefills the RFP from the selected package service need. */
+  /** Prefills a new RFP from its service need, or restores a saved draft. */
   useEffect(() => {
     if (!open) return;
-    setTitle(`RFP: ${serviceName}`);
-    setScope(serviceBrief);
+    setTitle(rfp?.title ?? `RFP: ${serviceName}`);
+    setScope(rfp?.scope ?? serviceBrief);
     setCriteria(
-      "Relevant experience, understanding of the brief, delivery approach, team capacity, commercial value, and risk controls.",
+      rfp?.evaluationCriteria ??
+        "Relevant experience, understanding of the brief, delivery approach, team capacity, commercial value, and risk controls.",
     );
-  }, [open, serviceBrief, serviceName]);
+    setDeadline(rfp?.responseDeadline ?? "");
+  }, [open, rfp, serviceBrief, serviceName]);
 
   return (
     <AppDialog
@@ -56,10 +62,7 @@ export function CreateRfpDialog({
           </MainButton>
           <MainButton
             isDisabled={
-              isPending ||
-              !title.trim() ||
-              !scope.trim() ||
-              !criteria.trim()
+              isPending || !title.trim() || !scope.trim() || !criteria.trim()
             }
             isLoading={isPending}
             onClick={() =>
@@ -71,12 +74,18 @@ export function CreateRfpDialog({
               })
             }
           >
-            {isPending ? "Preparing…" : "Prepare RFP"}
+            {isPending
+              ? rfp
+                ? "Saving…"
+                : "Preparing…"
+              : rfp
+                ? "Save RFP draft"
+                : "Prepare RFP"}
           </MainButton>
         </div>
       }
       open={open}
-      title="Prepare the request for proposal"
+      title={rfp ? "Edit RFP draft" : "Prepare the request for proposal"}
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
@@ -99,9 +108,7 @@ export function CreateRfpDialog({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="rfp-criteria">
-            How will proposals be evaluated?
-          </Label>
+          <Label htmlFor="rfp-criteria">How will proposals be evaluated?</Label>
           <Textarea
             id="rfp-criteria"
             value={criteria}

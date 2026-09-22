@@ -347,23 +347,6 @@ export function EventSidebar({
 
             <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
               <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
-                <span className={hiddenWhenCollapsed}>Suppliers</span>
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-                  <NavItem
-                    href="/suppliers/discover"
-                    icon="SearchNormal"
-                    label="Discover suppliers"
-                    isActive={pathname === '/suppliers/discover'}
-                    onNavigate={handleNavigate}
-                  />
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-
-            <SidebarGroup className="mt-3 p-0 group-data-[collapsible=icon]:mt-2">
-              <SidebarGroupLabel className="mb-1 px-2 text-xs font-medium text-sidebar-foreground/55">
                 <span className={hiddenWhenCollapsed}>Records</span>
               </SidebarGroupLabel>
               <SidebarGroupContent>

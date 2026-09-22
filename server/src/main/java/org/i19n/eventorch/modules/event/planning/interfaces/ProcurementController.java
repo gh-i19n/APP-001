@@ -56,6 +56,22 @@ public class ProcurementController {
                     eventId, packageId, engagementId, command).getId())));
     }
 
+    /** Revises an RFP draft before it is issued to suppliers. */
+    @PatchMapping("/rfps/{rfpId}")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> update(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @Valid @RequestBody ProcurementRequests.UpdateRfp request
+    ) {
+        var command = new ProcurementService.UpdateRfpCommand(
+            request.title(), request.scope(), request.evaluationCriteria(),
+            request.responseDeadline());
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.updateRfp(eventId, rfpId, command).getId())));
+    }
+
     /** Adds a vendor from the provider directory to an RFP shortlist. */
     @PostMapping("/rfps/{rfpId}/candidates")
     @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
