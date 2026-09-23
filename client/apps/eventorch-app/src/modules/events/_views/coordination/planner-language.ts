@@ -172,7 +172,7 @@ export function engagementPhaseMeta(
 /** RFP lifecycle described in the planner's procurement language. */
 export const RFP_STATUS_LABELS: Record<string, string> = {
   DRAFT: "RFP being prepared",
-  ISSUED: "Issued — awaiting proposals",
+  ISSUED: "Open — invite suppliers",
   RESPONSES_RECEIVED: "Proposals received",
   EVALUATION: "Proposals under evaluation",
   RECOMMENDED: "Recommendation ready",
@@ -183,8 +183,9 @@ export const RFP_STATUS_LABELS: Record<string, string> = {
 
 /** Vendor shortlist states expressed as the sourcing action they invite. */
 export const RFP_CANDIDATE_STATUS_LABELS: Record<string, string> = {
-  SHORTLISTED: "Ready to receive the RFP",
-  INVITED: "RFP issued — awaiting response",
+  SHORTLISTED: "Shortlisted — not invited",
+  INVITED: "Quote request sent — awaiting response",
+  REVOKED: "Invitation revoked",
   RESPONDED: "Proposal received",
   DECLINED: "Declined to participate",
 };

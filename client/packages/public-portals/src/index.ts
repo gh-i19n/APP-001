@@ -1,5 +1,6 @@
 export { ClientPortal } from "./views/client-portal";
 export { VendorPortal } from "./views/vendor-portal";
+export { QuoteRequestPortal } from "./views/quote-request-portal";
 export { HttpAdapter } from "./http/http-adapter";
 export { BigIdeaReviewService } from "./services/big-idea-review.service";
 export { BriefUnderstandingReviewService } from "./services/brief-understanding-review.service";

@@ -44,6 +44,11 @@ public class ProcurementAdapter implements ProcurementPort {
             .findFirst();
     }
 
+    @Override
+    public Optional<ProcurementRfp> findRfpById(UUID rfpId) {
+        return Optional.ofNullable(entityManager.find(ProcurementRfp.class, rfpId));
+    }
+
     /** Finds the current procurement round for one external service need. */
     @Override
     public Optional<ProcurementRfp> findActiveRfpByEngagementId(UUID engagementId) {
@@ -83,6 +88,17 @@ public class ProcurementAdapter implements ProcurementPort {
                 """, RfpCandidate.class)
             .setParameter("candidateId", candidateId)
             .setParameter("rfpId", rfpId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    @Override
+    public Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash) {
+        return entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.invitationTokenHash = :tokenHash
+                """, RfpCandidate.class)
+            .setParameter("tokenHash", tokenHash)
             .getResultStream()
             .findFirst();
     }

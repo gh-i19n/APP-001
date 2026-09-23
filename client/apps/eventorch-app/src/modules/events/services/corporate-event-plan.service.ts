@@ -146,7 +146,7 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to extend the RFP deadline.");
   }
 
-  /** Issues a prepared RFP to every shortlisted vendor. */
+  /** Opens a prepared RFP for per-supplier invitations. */
   async issueProcurementRfp(
     eventId: string,
     rfpId: string,
@@ -156,6 +156,31 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to issue the RFP.");
+  }
+
+  async inviteRfpCandidate(
+    eventId: string,
+    rfpId: string,
+    candidateId: string,
+    recipientEmail: string,
+  ): Promise<void> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates/${candidateId}/invite`,
+      { recipientEmail },
+    );
+    unwrap(response?.data, "Unable to send quote request.");
+  }
+
+  async revokeRfpCandidateInvitation(
+    eventId: string,
+    rfpId: string,
+    candidateId: string,
+  ): Promise<void> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates/${candidateId}/revoke-invitation`,
+      {},
+    );
+    unwrap(response?.data, "Unable to revoke supplier access.");
   }
 
   /** Records a proposal received from one invited vendor. */

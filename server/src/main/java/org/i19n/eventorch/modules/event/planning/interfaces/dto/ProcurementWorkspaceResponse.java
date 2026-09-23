@@ -72,14 +72,18 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
         String contactPhone,
         String status,
         Instant invitedAt,
-        Instant respondedAt
+        Instant respondedAt,
+        Instant invitationExpiresAt,
+        Instant invitationOpenedAt,
+        String responseNote
     ) {
         /** Maps a vendor snapshot into the API response. */
         static CandidateDto from(RfpCandidate item) {
             return new CandidateDto(
                 item.getId(), item.getProviderId(), item.getProviderName(),
                 item.getContactEmail(), item.getContactPhone(), item.getStatus().name(),
-                item.getInvitedAt(), item.getRespondedAt());
+                item.getInvitedAt(), item.getRespondedAt(), item.getInvitationExpiresAt(),
+                item.getInvitationOpenedAt(), item.getResponseNote());
         }
     }
 

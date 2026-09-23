@@ -14,6 +14,7 @@ import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyR
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
+import org.i19n.eventorch.shared.email.EmailDeliveryException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -179,6 +180,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ReviewEmailDeliveryException.class)
     public ResponseEntity<ErrorResponse> handleReviewEmailDelivery(
             ReviewEmailDeliveryException exception) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> handleEmailDelivery(EmailDeliveryException exception) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
     }
 

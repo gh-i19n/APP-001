@@ -416,6 +416,11 @@ export interface CreateProviderPayload {
   readonly rating?: number;
 }
 
+export interface UpdateProviderContactPayload {
+  readonly contactEmail?: string;
+  readonly contactPhone?: string;
+}
+
 export type EventTypeLabel = "Corporate event" | "Social event";
 
 /**

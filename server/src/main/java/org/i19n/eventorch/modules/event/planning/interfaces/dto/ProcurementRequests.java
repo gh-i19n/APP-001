@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -32,6 +33,9 @@ public final class ProcurementRequests {
 
     /** Adds a provider-directory vendor to the RFP shortlist. */
     public record ShortlistVendor(@NotNull UUID providerId) {}
+
+    /** Selects the recipient used for one supplier's quote request. */
+    public record InviteCandidate(@NotBlank @Email String recipientEmail) {}
 
     /** Sets a new deadline after an issued RFP has received no responses. */
     public record ExtendResponseDeadline(@NotNull LocalDate responseDeadline) {}

@@ -86,7 +86,7 @@ public class ProcurementController {
                     eventId, rfpId, request.providerId()).getId())));
     }
 
-    /** Issues the prepared RFP to all shortlisted vendors. */
+    /** Opens the RFP for supplier invitations. */
     @PostMapping("/rfps/{rfpId}/issue")
     @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> issue(
@@ -96,6 +96,34 @@ public class ProcurementController {
         return ResponseEntity.ok(ApiResponse.success(
             new ProcurementMutationResponse(
                 procurementService.issue(eventId, rfpId).getId())));
+    }
+
+    /** Sends one issued RFP to one supplier through the configured email channel. */
+    @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/invite")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> inviteCandidate(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId,
+        @Valid @RequestBody ProcurementRequests.InviteCandidate request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.inviteCandidate(
+                    eventId, rfpId, candidateId, request.recipientEmail()).getId())));
+    }
+
+    /** Revokes one supplier's quote-request link. */
+    @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/revoke-invitation")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> revokeCandidateInvitation(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.revokeCandidateInvitation(eventId, rfpId, candidateId).getId())));
     }
 
     /** Extends an unanswered RFP deadline without restarting the sourcing record. */

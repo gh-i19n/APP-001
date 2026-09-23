@@ -23,6 +23,8 @@ import {
   useUpdateProcurementRfpMutation,
   useExtendProcurementRfpDeadlineMutation,
   useIssueProcurementRfpMutation,
+  useInviteRfpCandidateMutation,
+  useRevokeRfpCandidateInvitationMutation,
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
   useRecordRfpProposalMutation,
@@ -201,6 +203,8 @@ export function ServiceWorkspaceView() {
   const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId)
   const shortlistVendor = useShortlistRfpVendorMutation(eventId)
   const issueRfp = useIssueProcurementRfpMutation(eventId)
+  const inviteRfpCandidate = useInviteRfpCandidateMutation(eventId)
+  const revokeRfpCandidateInvitation = useRevokeRfpCandidateInvitationMutation(eventId)
   const recordProposal = useRecordRfpProposalMutation(eventId)
   const recommendProposal = useRecommendRfpProposalMutation(eventId)
   const awardProposal = useAwardRfpProposalMutation(eventId)
@@ -681,6 +685,8 @@ export function ServiceWorkspaceView() {
                           need={resolved}
                           pending={{
                             issue: issueRfp.isPending,
+                            invite: inviteRfpCandidate.isPending,
+                            revoke: revokeRfpCandidateInvitation.isPending,
                             recommend: recommendProposal.isPending,
                             award: awardProposal.isPending,
                             contract: transitionEngagement.isPending,
@@ -698,6 +704,19 @@ export function ServiceWorkspaceView() {
                             })
                           }
                           onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
+                          onInviteCandidate={(candidate, recipientEmail) =>
+                            inviteRfpCandidate.mutateAsync({
+                              rfpId: rfp!.id,
+                              candidateId: candidate.id,
+                              recipientEmail,
+                            }).then(() => undefined)
+                          }
+                          onRevokeCandidate={(candidate) =>
+                            revokeRfpCandidateInvitation.mutateAsync({
+                              rfpId: rfp!.id,
+                              candidateId: candidate.id,
+                            }).then(() => undefined)
+                          }
                           onExtendDeadline={() => setExtendDeadlineOpen(true)}
                           onPrepareRfp={() => setCreateRfpOpen(true)}
                           onEditRfp={() => setCreateRfpOpen(true)}

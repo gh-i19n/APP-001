@@ -5,6 +5,7 @@ import type {
   PaginatedResponse,
   ProviderApiItem,
   ProviderCategory,
+  UpdateProviderContactPayload,
 } from "../types/orchestration";
 import type {
   VendorDiscoveryResponse,
@@ -85,6 +86,17 @@ export class ProvidersService {
       payload,
     );
     return unwrap(response?.data, "Unable to create provider.");
+  }
+
+  async updateContact(
+    providerId: string,
+    payload: UpdateProviderContactPayload,
+  ): Promise<ProviderApiItem> {
+    const response = await this.http.put<ApiResponse<ProviderApiItem>>(
+      `/api/v1/providers/${providerId}`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to update supplier contact details.");
   }
 
 }

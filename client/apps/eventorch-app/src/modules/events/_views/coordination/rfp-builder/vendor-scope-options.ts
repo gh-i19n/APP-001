@@ -53,6 +53,21 @@ const CATEGORY_RULES: ReadonlyArray<{
     providerCategory: "STAFFING",
   },
   {
+    pattern: /security|guard|access control/i,
+    discoveryCategory: "STAFFING",
+    providerCategory: "SECURITY",
+  },
+  {
+    pattern: /technology|software|registration|network|connectivity/i,
+    discoveryCategory: "GENERAL_SERVICE",
+    providerCategory: "TECHNOLOGY",
+  },
+  {
+    pattern: /logistic|freight|storage|handling/i,
+    discoveryCategory: "GENERAL_SERVICE",
+    providerCategory: "LOGISTICS",
+  },
+  {
     pattern: /accommodation|hotel|lodging/i,
     discoveryCategory: "ACCOMMODATION",
     providerCategory: "OTHER",

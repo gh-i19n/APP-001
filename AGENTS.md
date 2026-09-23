@@ -14,19 +14,11 @@
 ## Working agreement
 
 - Inspect branch and worktree state before editing. Preserve unrelated changes.
-- Run `ai-sdlc status` for a new product, major initiative, release, or consequential maintenance change. Work only within the active gate unless the user explicitly waives an earlier gate.
 - Make the smallest coherent change that completes the requested outcome.
 - Do not modify generated files, applied migrations, lockfiles, public contracts, deployment configuration, or secrets unless the task requires it.
 - Enforce authorization on the server and validate data at trust boundaries.
 - Do not Add or update tests for behavior, failures, permissions, and regressions until stated explictly by the developer.
 - Use repository-native commands; do not substitute a different package manager or build system.
-
-## SDLC evidence
-
-- Keep gate artifacts under `docs/sdlc/` and machine-readable state under `.ai/sdlc/state.json`.
-- Set an artifact's frontmatter to `status: complete` only when its claims are supported by evidence, then pass it with `ai-sdlc pass` and an allowed approver role.
-- Only the user may waive or reopen a gate, pass the release gate, or authorize production changes.
-- Route maintenance through the earliest affected lifecycle gate; do not treat an existing application as exempt from requirements, design, verification, security, or release controls.
 
 ## Commands
 

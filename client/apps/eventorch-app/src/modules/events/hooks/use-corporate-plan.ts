@@ -127,10 +127,46 @@ export function useExtendProcurementRfpDeadlineMutation(eventId?: string) {
   );
 }
 
-/** Issues a prepared RFP to every shortlisted vendor. */
+/** Opens a prepared RFP so planners can invite suppliers individually. */
 export function useIssueProcurementRfpMutation(eventId?: string) {
   return useServiceMutation(
     (service, rfpId: string) => service.issueProcurementRfp(eventId!, rfpId),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Sends an issued RFP to one shortlisted supplier by email. */
+export function useInviteRfpCandidateMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly rfpId: string;
+        readonly candidateId: string;
+        readonly recipientEmail: string;
+      },
+    ) => service.inviteRfpCandidate(
+      eventId!, input.rfpId, input.candidateId, input.recipientEmail,
+    ),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Revokes one supplier's quote-request link. */
+export function useRevokeRfpCandidateInvitationMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly candidateId: string },
+    ) => service.revokeRfpCandidateInvitation(
+      eventId!, input.rfpId, input.candidateId,
+    ),
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],

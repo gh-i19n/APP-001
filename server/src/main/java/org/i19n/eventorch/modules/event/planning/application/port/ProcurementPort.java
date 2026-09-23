@@ -15,6 +15,8 @@ public interface ProcurementPort {
 
     Optional<ProcurementRfp> findRfpByIdAndEventId(UUID rfpId, UUID eventId);
 
+    Optional<ProcurementRfp> findRfpById(UUID rfpId);
+
     Optional<ProcurementRfp> findActiveRfpByEngagementId(UUID engagementId);
 
     ProcurementRfp saveRfp(ProcurementRfp rfp);
@@ -22,6 +24,8 @@ public interface ProcurementPort {
     List<RfpCandidate> findCandidatesByRfpId(UUID rfpId);
 
     Optional<RfpCandidate> findCandidateByIdAndRfpId(UUID candidateId, UUID rfpId);
+
+    Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash);
 
     RfpCandidate saveCandidate(RfpCandidate candidate);
 

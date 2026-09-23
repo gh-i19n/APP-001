@@ -1,6 +1,7 @@
 "use client";
 
 import { NumericText } from "@eventorch/ui/components/numeric-text";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Alert,
   AlertDescription,
@@ -9,7 +10,7 @@ import {
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type {
   DeliveryPackage,
   ServiceEngagement,
@@ -21,6 +22,7 @@ import {
   RFP_STATUS_LABELS,
 } from "../planner-language";
 import { ServiceIdentityHeader } from "./service-identity-header";
+import { InviteRfpCandidateDialog } from "./invite-rfp-candidate-dialog";
 
 /** Formats a commercial figure with the given currency, no decimals. */
 function formatMoney(amount: number | null | undefined, currency: string): string {
@@ -68,6 +70,13 @@ export interface RfpWorkingPanelProps {
   readonly onRecordProposal: (candidate: RfpCandidate) => void;
   /** Issue the drafted RFP to its shortlist. */
   readonly onIssueRfp: (rfpId: string) => void;
+  /** Send a reviewed request to one shortlisted supplier. */
+  readonly onInviteCandidate: (
+    candidate: RfpCandidate,
+    recipientEmail: string,
+  ) => Promise<void>;
+  /** Revoke a supplier's active, unanswered invitation link. */
+  readonly onRevokeCandidate: (candidate: RfpCandidate) => Promise<void>;
   /** Mark a received proposal as the recommended one. */
   readonly onRecommend: (rfpId: string, proposalId: string) => void;
   /** Award the recommended proposal. */
@@ -77,6 +86,8 @@ export interface RfpWorkingPanelProps {
   /** Per-action loading flags, so each button shows its own spinner. */
   readonly pending: {
     readonly issue: boolean;
+    readonly invite: boolean;
+    readonly revoke: boolean;
     readonly recommend: boolean;
     readonly award: boolean;
     readonly contract: boolean;
@@ -107,11 +118,17 @@ export function RfpWorkingPanel({
   onExtendDeadline,
   onRecordProposal,
   onIssueRfp,
+  onInviteCandidate,
+  onRevokeCandidate,
   onRecommend,
   onAward,
   onConfirmContract,
   pending,
 }: RfpWorkingPanelProps) {
+  const [candidateToInvite, setCandidateToInvite] = useState<RfpCandidate | null>(null);
+  const [candidateToRevoke, setCandidateToRevoke] = useState<RfpCandidate | null>(null);
+  const invitationsOpen =
+    rfp?.status === "ISSUED" || rfp?.status === "RESPONSES_RECEIVED";
   // Index this RFP's candidates by id so each proposal can name its vendor.
   const candidateById = useMemo(
     () =>
@@ -227,7 +244,7 @@ export function RfpWorkingPanel({
                     size="sm"
                     variant="primary"
                   >
-                    Issue RFP
+                    Open RFP for invitations
                   </MainButton>
                 </div>
               ) : null}
@@ -276,7 +293,52 @@ export function RfpWorkingPanel({
                       <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
                         {RFP_CANDIDATE_STATUS_LABELS[candidate.status] ?? candidate.status}
                       </p>
+                      {candidate.invitationOpenedAt ? (
+                        <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
+                          Quote request link opened
+                        </p>
+                      ) : null}
+                      {candidate.status === "INVITED" && candidate.contactEmail ? (
+                        <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
+                          Sent to {candidate.contactEmail}
+                        </p>
+                      ) : null}
+                      {candidate.status === "DECLINED" && candidate.responseNote ? (
+                        <p className={cn("m-0 mt-0.5 text-xs text-foreground-muted")}>
+                          Supplier note: {candidate.responseNote}
+                        </p>
+                      ) : null}
                     </div>
+                    {canManage && invitationsOpen && (candidate.status === "SHORTLISTED" || candidate.status === "REVOKED") ? (
+                      <MainButton
+                        isDisabled={pending.invite}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCandidateToInvite(candidate)}
+                      >
+                        Invite to quote
+                      </MainButton>
+                    ) : null}
+                    {canManage && invitationsOpen && candidate.status === "INVITED" ? (
+                      <div className={cn("flex flex-wrap gap-2")}>
+                        <MainButton
+                          isDisabled={pending.invite || pending.revoke}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setCandidateToInvite(candidate)}
+                        >
+                          Resend request
+                        </MainButton>
+                        <MainButton
+                          isDisabled={pending.invite || pending.revoke}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setCandidateToRevoke(candidate)}
+                        >
+                          Revoke link
+                        </MainButton>
+                      </div>
+                    ) : null}
                     {canManage && candidate.status === "INVITED" ? (
                       <MainButton
                         onClick={() => onRecordProposal(candidate)}
@@ -374,6 +436,55 @@ export function RfpWorkingPanel({
           ) : null}
         </>
       )}
+      <InviteRfpCandidateDialog
+        candidate={candidateToInvite}
+        isPending={pending.invite}
+        open={candidateToInvite !== null}
+        rfp={rfp}
+        onOpenChange={(open) => {
+          if (!open && !pending.invite) setCandidateToInvite(null);
+        }}
+        onSubmit={async (recipientEmail) => {
+          if (!candidateToInvite) return;
+          await onInviteCandidate(candidateToInvite, recipientEmail);
+          setCandidateToInvite(null);
+        }}
+      />
+      <AppDialog
+        className="sm:max-w-md"
+        footer={
+          <div className={cn("flex justify-end gap-2")}>
+            <MainButton
+              isDisabled={pending.revoke}
+              variant="ghost"
+              onClick={() => setCandidateToRevoke(null)}
+            >
+              Keep access
+            </MainButton>
+            <MainButton
+              isDisabled={pending.revoke}
+              isLoading={pending.revoke}
+              variant="primary"
+              onClick={async () => {
+                if (!candidateToRevoke) return;
+                await onRevokeCandidate(candidateToRevoke);
+                setCandidateToRevoke(null);
+              }}
+            >
+              Revoke link
+            </MainButton>
+          </div>
+        }
+        open={candidateToRevoke !== null}
+        title={`Revoke ${candidateToRevoke?.providerName ?? "supplier"}'s link?`}
+        onOpenChange={(open) => {
+          if (!open && !pending.revoke) setCandidateToRevoke(null);
+        }}
+      >
+        <p className={cn("m-0 text-sm leading-relaxed text-foreground-muted")}>
+          This supplier will lose access to the quote request link. You can send a new invitation later.
+        </p>
+      </AppDialog>
     </div>
   );
 }

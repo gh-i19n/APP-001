@@ -25,12 +25,14 @@ import { feedback } from "@/lib/tools/feedback";
 import {
   useCreateProviderMutation,
   useProviderSearch,
+  useUpdateProviderContactMutation,
   useVendorDiscoverySearch,
 } from "../../../hooks/use-providers";
 import type {
   VendorDiscoveryResult,
   VendorDiscoverySearchParameters,
 } from "../../../types/vendor-discovery";
+import { providerCategoryLabels } from "../../../types/orchestration";
 import { useEventorchDesignData } from "../../dashboards/shared/use-design-dashboard-data";
 import { vendorScopeOptions } from "./vendor-scope-options";
 
@@ -78,6 +80,11 @@ export function ShortlistRfpVendorDialog({
   const [savingExternalListing, setSavingExternalListing] = useState<
     string | null
   >(null);
+  const [contactCaptureListingKey, setContactCaptureListingKey] = useState<
+    string | null
+  >(null);
+  const [externalContactEmail, setExternalContactEmail] = useState("");
+  const [externalContactPhone, setExternalContactPhone] = useState("");
   const [submitted, setSubmitted] =
     useState<VendorDiscoverySearchParameters | null>(null);
   const discovery = useVendorDiscoverySearch(
@@ -89,9 +96,16 @@ export function ShortlistRfpVendorDialog({
   );
 
   const [search, setSearch] = useState("");
+  const [editingContactProviderId, setEditingContactProviderId] = useState<
+    string | null
+  >(null);
+  const [contactEmailDraft, setContactEmailDraft] = useState("");
+  const [contactPhoneDraft, setContactPhoneDraft] = useState("");
   const createProvider = useCreateProviderMutation();
+  const updateProviderContact = useUpdateProviderContactMutation();
   const providersQuery = useProviderSearch({
     search: search.trim() || undefined,
+    category: serviceCategory?.providerCategory,
     size: 100,
     sort: "updatedAt,desc",
   });
@@ -134,33 +148,77 @@ export function ShortlistRfpVendorDialog({
     });
   }
 
-  function saveAndShortlist(supplier: VendorDiscoveryResult) {
+  async function saveAndShortlist(
+    event: FormEvent<HTMLFormElement>,
+    supplier: VendorDiscoveryResult,
+  ) {
+    event.preventDefault();
     if (!serviceCategory) return;
     const listingKey = externalListingKey(supplier);
     setSavingExternalListing(listingKey);
-    createProvider.mutate(
-      {
+    try {
+      const provider = await createProvider.mutateAsync({
         name: supplier.name,
         category: serviceCategory.providerCategory,
         location: supplier.address || location.trim(),
-        contactPhone: supplier.phone ?? undefined,
+        contactPhone: externalContactPhone.trim() || undefined,
+        contactEmail: externalContactEmail.trim() || undefined,
         description: `Discovered through Geoapify for ${serviceName}. External listing reference: ${supplier.sourceId}`,
-      },
-      {
-        onSuccess: (provider) => {
-          setShortlistedExternalListings((current) =>
-            new Set(current).add(listingKey),
-          );
-          onShortlist(provider.id);
-          feedback.success(
-            `${provider.name} was saved and added to the RFP shortlist`,
-          );
+      });
+      setShortlistedExternalListings((current) =>
+        new Set(current).add(listingKey),
+      );
+      onShortlist(provider.id);
+      setContactCaptureListingKey(null);
+      setExternalContactEmail("");
+      setExternalContactPhone("");
+      feedback.success(
+        provider.contactEmail || provider.contactPhone
+          ? `${provider.name} was saved with contact details and added to the RFP shortlist`
+          : `${provider.name} was added to the shortlist. Add a contact route before outreach.`,
+      );
+    } catch (error) {
+      feedback.error(error, "Unable to save and shortlist this supplier.");
+    } finally {
+      setSavingExternalListing(null);
+    }
+  }
+
+  function beginContactEdit(providerId: string, email: string | null, phone: string | null) {
+    setEditingContactProviderId(providerId);
+    setContactEmailDraft(email ?? "");
+    setContactPhoneDraft(phone ?? "");
+  }
+
+  async function saveProviderContact(
+    event: FormEvent<HTMLFormElement>,
+    providerId: string,
+    providerName: string,
+  ) {
+    event.preventDefault();
+    const contactEmail = contactEmailDraft.trim();
+    const contactPhone = contactPhoneDraft.trim();
+    if (!contactEmail && !contactPhone) {
+      feedback.error(
+        new Error("Add an email address or phone number to save a contact route."),
+        "Contact details are still missing.",
+      );
+      return;
+    }
+
+    try {
+      await updateProviderContact.mutateAsync({
+        providerId,
+        payload: {
+          contactEmail: contactEmail || undefined,
+          contactPhone: contactPhone || undefined,
         },
-        onError: (error) =>
-          feedback.error(error, "Unable to save and shortlist this supplier."),
-        onSettled: () => setSavingExternalListing(null),
-      },
-    );
+      });
+      setEditingContactProviderId(null);
+      feedback.success(`${providerName}'s contact details were saved.`);
+    } catch (error) {
+      feedback.error(error, "Unable to save supplier contact details.");
+    }
   }
 
   return (
@@ -174,8 +232,8 @@ export function ShortlistRfpVendorDialog({
     >
       <Tabs className="flex h-full min-h-0 flex-col" defaultValue="discover">
         <TabsList aria-label="Supplier source" className="shrink-0" variant="pill">
-          <TabsTrigger value="discover">Discover</TabsTrigger>
-          <TabsTrigger value="directory">Vendor directory</TabsTrigger>
+          <TabsTrigger value="discover">External search</TabsTrigger>
+          <TabsTrigger value="directory">Our suppliers</TabsTrigger>
         </TabsList>
 
         <TabsContent className="mt-5 flex min-h-0 flex-1 flex-col" value="discover">
@@ -186,7 +244,7 @@ export function ShortlistRfpVendorDialog({
                 <p className="m-0 text-xs font-medium text-foreground-muted">Service requirement</p>
                 <h3 className="m-0 mt-1 text-base font-semibold text-foreground">{serviceName}</h3>
                 <p className="m-0 mt-1 text-sm text-foreground-muted">
-                  Search external listings, then save only the suppliers you want to shortlist for this RFP.
+                  Search public listings. Available contact details vary; add an email or phone before outreach.
                 </p>
               </div>
             </div>
@@ -313,28 +371,117 @@ export function ShortlistRfpVendorDialog({
                             <p className="m-0 mt-1 text-xs text-foreground-muted">
                               {supplier.address || "Address not available"}
                             </p>
+                            {supplier.phone ? (
+                              <a
+                                className="mt-2 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                href={`tel:${supplier.phone}`}
+                              >
+                                <Icon name="Call" size={15} />
+                                Call {supplier.phone}
+                              </a>
+                            ) : (
+                              <p className="m-0 mt-2 text-xs text-foreground-muted">
+                                No public phone listed
+                              </p>
+                            )}
                             <p className="m-0 mt-1 inline-flex items-center gap-1 text-xs text-foreground-muted">
                               <Icon name="Star" size={13} />{" "}
                               {ratingText(supplier.rating, supplier.reviewCount)}
                             </p>
+                            <p className="m-0 mt-1 text-xs text-foreground-muted">
+                              Public listing via {supplier.sourceProvider === "GEOAPIFY" ? "Geoapify" : supplier.sourceProvider}; email not provided
+                            </p>
                           </div>
-                          <MainButton
-                            icon={
-                              isShortlisted ? (
-                                <Icon name="TickCircle" size={15} />
-                              ) : undefined
-                            }
-                            isDisabled={
-                              isShortlisted || createProvider.isPending || isPending
-                            }
-                            isLeftIconVisible={isShortlisted}
-                            isLoading={isSaving}
-                            onClick={() => saveAndShortlist(supplier)}
-                            size="sm"
-                            variant="outline"
-                          >
-                            {isShortlisted ? "Shortlisted" : "Save and shortlist"}
-                          </MainButton>
+                          <div className="w-full sm:w-auto sm:shrink-0">
+                            {isShortlisted ? (
+                              <MainButton
+                                icon={<Icon name="TickCircle" size={15} />}
+                                isLeftIconVisible
+                                isDisabled
+                                size="sm"
+                                variant="outline"
+                              >
+                                Shortlisted
+                              </MainButton>
+                            ) : contactCaptureListingKey === listingKey ? (
+                              <form
+                                className="w-full space-y-3 rounded-lg border border-border bg-surface-subtle p-3 sm:w-72"
+                                onSubmit={(event) => saveAndShortlist(event, supplier)}
+                              >
+                                <p className="m-0 text-sm font-medium text-foreground">
+                                  {supplier.phone ? "Save supplier and contact" : "Save supplier lead"}
+                                </p>
+                                <p className="m-0 text-xs leading-relaxed text-foreground-muted">
+                                  {supplier.phone
+                                    ? "No email came from this listing. Add one if you have it, or keep the public phone."
+                                    : "This listing has no public contact route. Add one if you know it, or save the lead and follow up later."}
+                                </p>
+                                <div className="space-y-1.5">
+                                  <Label htmlFor={`external-email-${encodeURIComponent(listingKey)}`}>
+                                    Business email <span className="font-normal text-foreground-muted">(optional)</span>
+                                  </Label>
+                                  <Input
+                                    autoComplete="email"
+                                    id={`external-email-${encodeURIComponent(listingKey)}`}
+                                    onChange={(event) => setExternalContactEmail(event.target.value)}
+                                    placeholder="name@company.com"
+                                    type="email"
+                                    value={externalContactEmail}
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label htmlFor={`external-phone-${encodeURIComponent(listingKey)}`}>
+                                    Business phone <span className="font-normal text-foreground-muted">(optional)</span>
+                                  </Label>
+                                  <Input
+                                    autoComplete="tel"
+                                    id={`external-phone-${encodeURIComponent(listingKey)}`}
+                                    onChange={(event) => setExternalContactPhone(event.target.value)}
+                                    placeholder="+234 800 000 0000"
+                                    type="tel"
+                                    value={externalContactPhone}
+                                  />
+                                </div>
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <MainButton
+                                    isDisabled={isSaving}
+                                    size="sm"
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setContactCaptureListingKey(null);
+                                      setExternalContactEmail("");
+                                      setExternalContactPhone("");
+                                    }}
+                                  >
+                                    Cancel
+                                  </MainButton>
+                                  <MainButton
+                                    isLoading={isSaving}
+                                    isDisabled={isPending}
+                                    size="sm"
+                                    type="submit"
+                                    variant="outline"
+                                  >
+                                    Save and shortlist
+                                  </MainButton>
+                                </div>
+                              </form>
+                            ) : (
+                              <MainButton
+                                isDisabled={createProvider.isPending || isPending}
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setExternalContactEmail("");
+                                  setExternalContactPhone(supplier.phone ?? "");
+                                  setContactCaptureListingKey(listingKey);
+                                }}
+                              >
+                                Save and shortlist
+                              </MainButton>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -346,12 +493,20 @@ export function ShortlistRfpVendorDialog({
         </TabsContent>
 
         <TabsContent className="mt-5 flex min-h-0 flex-1 flex-col" value="directory">
+          <div className="mb-3">
+            <p className="m-0 text-xs font-medium text-foreground-muted">
+              Suppliers for this service
+            </p>
+            <p className="m-0 mt-1 text-sm text-foreground">
+              {serviceName} · {serviceCategory ? providerCategoryLabels[serviceCategory.providerCategory] : "Other"}
+            </p>
+          </div>
           <SearchInput
             aria-label="Search vendor directory"
             className="shrink-0"
             delay={250}
             onSearch={setSearch}
-            placeholder="Search by company name or category"
+            placeholder="Search supplier names in this category"
           />
           {providersQuery.isLoading ? (
             <div className="mt-4 space-y-2">
@@ -363,14 +518,14 @@ export function ShortlistRfpVendorDialog({
               className="mt-4 flex-1 border border-border"
               description={
                 search.trim()
-                  ? "No registered vendor matches this search. Try another company name or category."
-                  : "Create and manage vendor records in Vendors. Registered vendors will be available here to shortlist for this RFP."
+                  ? `No ${serviceCategory ? providerCategoryLabels[serviceCategory.providerCategory].toLowerCase() : "other"} supplier matches this name. Try another search.`
+                  : `Your team's saved ${serviceCategory ? providerCategoryLabels[serviceCategory.providerCategory].toLowerCase() : "other"} suppliers will appear here. Add suppliers under Vendors or save one from external search.`
               }
               icon={<Icon name="People" size={20} />}
               title={
                 search.trim()
-                  ? "No matching registered vendors"
-                  : "No registered vendors yet"
+                  ? "No matching suppliers"
+                  : "No suppliers saved yet"
               }
             />
           ) : (
@@ -382,32 +537,127 @@ export function ShortlistRfpVendorDialog({
                   );
                   return (
                     <div
-                      className="flex items-center justify-between gap-4 px-4 py-3"
+                      className="space-y-3 px-4 py-3"
                       key={provider.id}
                     >
-                      <div>
-                        <p className="m-0 text-sm font-medium text-foreground">
-                          {provider.name}
-                        </p>
-                        <div className="mt-1 flex items-center gap-2">
-                          <Badge variant="secondary">{provider.category}</Badge>
-                          <span className="text-xs text-foreground-muted">
-                            {provider.location}
-                          </span>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="m-0 text-sm font-medium text-foreground">
+                            {provider.name}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Badge variant="secondary">{provider.category}</Badge>
+                            <span className="text-xs text-foreground-muted">
+                              {provider.location}
+                            </span>
+                            {!provider.contactEmail && !provider.contactPhone ? (
+                              <Badge variant="warning">Contact needed</Badge>
+                            ) : null}
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground-muted">
+                            {provider.contactEmail ? (
+                              <a className="underline underline-offset-2" href={`mailto:${provider.contactEmail}`}>
+                                Email {provider.contactEmail}
+                              </a>
+                            ) : null}
+                            {provider.contactPhone ? (
+                              <a className="underline underline-offset-2" href={`tel:${provider.contactPhone}`}>
+                                Call {provider.contactPhone}
+                              </a>
+                            ) : null}
+                            {!provider.contactEmail && !provider.contactPhone ? (
+                              <span>No contact route saved</span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          {!provider.contactEmail || !provider.contactPhone ? (
+                            <MainButton
+                              isDisabled={updateProviderContact.isPending}
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                beginContactEdit(
+                                  provider.id,
+                                  provider.contactEmail,
+                                  provider.contactPhone,
+                                )
+                              }
+                            >
+                              Add contact detail
+                            </MainButton>
+                          ) : null}
+                          <MainButton
+                            icon={
+                              shortlisted ? <Icon name="TickCircle" size={15} /> : undefined
+                            }
+                            isDisabled={isPending || shortlisted}
+                            isLeftIconVisible={shortlisted}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onShortlist(provider.id)}
+                          >
+                            {shortlisted ? "Shortlisted" : "Add to shortlist"}
+                          </MainButton>
                         </div>
                       </div>
-                      <MainButton
-                        icon={
-                          shortlisted ? <Icon name="TickCircle" size={15} /> : undefined
-                        }
-                        isDisabled={isPending || shortlisted}
-                        isLeftIconVisible={shortlisted}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onShortlist(provider.id)}
-                      >
-                        {shortlisted ? "Shortlisted" : "Add to shortlist"}
-                      </MainButton>
+                      {editingContactProviderId === provider.id ? (
+                        <form
+                          className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-3 sm:grid-cols-2"
+                          onSubmit={(event) =>
+                            saveProviderContact(event, provider.id, provider.name)
+                          }
+                        >
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`supplier-email-${provider.id}`}>
+                              Business email
+                            </Label>
+                            <Input
+                              autoComplete="email"
+                              id={`supplier-email-${provider.id}`}
+                              onChange={(event) => setContactEmailDraft(event.target.value)}
+                              placeholder="name@company.com"
+                              type="email"
+                              value={contactEmailDraft}
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`supplier-phone-${provider.id}`}>
+                              Business phone
+                            </Label>
+                            <Input
+                              autoComplete="tel"
+                              id={`supplier-phone-${provider.id}`}
+                              onChange={(event) => setContactPhoneDraft(event.target.value)}
+                              placeholder="+234 800 000 0000"
+                              type="tel"
+                              value={contactPhoneDraft}
+                            />
+                          </div>
+                          <p className="m-0 text-xs leading-relaxed text-foreground-muted sm:col-span-2">
+                            Use a public business contact or one confirmed by your team. This does not verify the supplier&apos;s identity.
+                          </p>
+                          <div className="flex justify-end gap-2 sm:col-span-2">
+                            <MainButton
+                              isDisabled={updateProviderContact.isPending}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                              onClick={() => setEditingContactProviderId(null)}
+                            >
+                              Cancel
+                            </MainButton>
+                            <MainButton
+                              isLoading={updateProviderContact.isPending}
+                              size="sm"
+                              type="submit"
+                              variant="outline"
+                            >
+                              Save contact details
+                            </MainButton>
+                          </div>
+                        </form>
+                      ) : null}
                     </div>
                   );
                 })}

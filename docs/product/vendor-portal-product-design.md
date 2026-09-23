@@ -1,6 +1,6 @@
 # Vendor product design: event delivery workspace
 
-**Status:** Exploratory product direction; not user-validated and not an approved SDLC gate artifact.
+**Status:** Exploratory product direction; not user-validated.
 
 ## Design brief
 
@@ -17,6 +17,12 @@ Build the supplier-facing part of Eventorch around the work a selected supplier 
 | Statement | Status | Evidence/source | Design consequence |
 | --- | --- | --- | --- |
 | Eventorch has a separate Next.js vendor app and shared public portal package. | Observed | `client/apps/vendor`; `client/packages/public-portals` | Keep the supplier-facing boundary; do not put vendor work inside planner navigation. |
+| The planner's current RFP shortlist has external discovery and an organization vendor directory. | Observed | `shortlist-rfp-vendor-dialog.tsx` | Keep the three origins distinguishable, but let them converge on one contact-and-invite flow. |
+| External discovery data includes phone but no email. The shortlist action saves the listing as an organization-owned provider and copies its phone, but the result row does not display that phone. | Observed | `types/vendor-discovery.ts`; `shortlist-rfp-vendor-dialog.tsx`; `Provider.java` | Show the available public phone and source; treat a listing with a usable phone as contactable by phone, but do not imply email is available. |
+| In-house provider email and phone are optional, and the current list is tenant-scoped. | Observed | `CreateProviderRequest.java`; `Provider.java`; `ProviderController.java` | Allow incomplete saved records, but show a clear “Contact needed” state before sending an invitation. |
+| Vendor portal access currently resolves an organization provider and issues an event/provider-scoped token. | Observed | `ExternalPortalAccessService.java` | The proposed contact-level event invitation will need a deliberate identity/access design; company record creation and portal access are separate steps. |
+| The default invitation gateway is a development logging adapter; it logs the invitation instead of delivering it to the supplier. | Observed | `LoggingMessagingGateway.java`; `MessagingGateway.java` | A production design must distinguish “invitation prepared”, “sent”, and “delivered”; do not show “sent” without a real delivery adapter and provider confirmation. |
+| A global supplier directory with KYB/KYC profiles is part of the requested future model. | Reported | User statement; no global registry or KYB/KYC path found in inspected code | Treat it as a distinct opt-in network capability; do not make it a prerequisite for event participation. |
 | The backend vendor projection includes awarded services, commercial position, invoices, target delivery dates, and package deliverables. | Observed | `modules/invitation/application/VendorPortalService.java` | Reuse event-scoped supplier data rather than inventing a parallel supplier record. |
 | The current shared portal view and its `VendorPortalView` type center on quote requests; the frontend does not render the backend's awarded-service projection. | Observed | `views/vendor-portal.tsx`; `types/vendor-portal.ts`; backend service above | First design slice closes the post-award visibility and action gap. Verify the API contract before implementation. |
 | Vendors often use phones to respond or coordinate. | Reported | User statement | Make essential reading and actions work at narrow widths and touch input; validate the actual contexts with suppliers. |
@@ -29,6 +35,8 @@ Build the supplier-facing part of Eventorch around the work a selected supplier 
 Eventorch Vendor is a **mobile-friendly event delivery workspace**, not a vendor marketplace and not a second general-purpose project management system. It links an event planning team to the supplier's real service commitment and creates a shared place to see what was agreed, what is due, what was submitted, and what needs attention.
 
 The product should lower the effort for suppliers while improving the planning team's visibility. Each surface should answer: **What service is this? What do I need to do next? By when? Who can help?**
+
+Supplier registration is optional for an individual event invitation. A planner needs a supplier record and a real contact route to start outreach; the supplier needs a low-friction, event-scoped way to respond and deliver. Those are different needs and should not be coupled to full platform onboarding.
 
 ## Core model and ownership
 
@@ -47,6 +55,106 @@ The product should lower the effort for suppliers while improving the planning t
 - A vendor submission is distinct from planner acceptance. Revisions retain a visible outcome and next owner.
 - Material changes to scope, dates, or commercial commitment are explicit changes for planner review, not silent edits to the accepted record.
 - The Eventorch record is authoritative for assignment state, submitted evidence, and acceptance. Notifications are pointers to that record.
+
+## Planner journey: source, contact, and invite a supplier
+
+The planner should experience one supplier workflow with three source origins. Source affects what Eventorch knows and how it can reach the supplier; it should not create three unrelated procurement workflows.
+
+### Keep three facts separate
+
+Store and show these independently:
+
+1. **Supplier source/provenance:** external listing, this planning organization's supplier list, or Eventorch network profile.
+2. **Contact readiness:** no route; phone/website/email supplied; contact verified or confirmed by the supplier. Do not infer email from a public listing or call planner-entered details verified.
+3. **Event participation/access:** lead saved; event invitation sent; supplier responded; awarded service active; delivery underway; closed. Portal access is scoped to the invited event relationship.
+
+KYB/KYC status is a separate trust signal, not a contact method or portal permission. Show only a relevant verification outcome and freshness to planners who need it. Do not expose raw identity documents, personal identifiers, or verification artifacts as ordinary supplier profile fields. The exact verification policy is outside this design and needs privacy/security and product-owner decisions.
+
+### One “Add supplier” flow
+
+Use a single planner entry point with three clearly labeled sources:
+
+- **Search external businesses** — discovery listing, with its source and available public contact route. “Save to suppliers” creates a lead; if only a phone or website is available, the record remains “Contact needed” until the planner confirms or adds a route.
+- **Our suppliers** — organization-owned known supplier records. Show saved contacts and whether email/phone is present; offer “Add contact” inline when missing. A saved company does not imply an invited person or an active portal account.
+- **Eventorch network** — only if/when a real cross-organization supplier directory exists. Show the public business profile and relevant verification status, then let the planner select a specific supplier contact for this event. Avoid representing the current tenant-local provider directory as a platform-wide registry.
+
+After selecting a source, all three paths converge:
+
+```text
+Find or select supplier
+        ↓
+Match existing supplier? ── yes → use existing record / confirm match
+        │ no
+        ↓
+Save a supplier lead or profile with its source
+        ↓
+Is there a usable contact route?
+   no → keep as “Contact needed”; add details or record outreach outside Eventorch
+   yes
+        ↓
+Choose the named event contact and a usable channel
+        ↓
+Review what the supplier will see → send event-scoped invitation
+        ↓
+Supplier responds through the mobile web portal; full registration remains optional
+```
+
+If the same business may already exist, show a possible match and let the planner confirm it; do not silently merge fuzzy name matches. Preserve discovery provenance when a result is converted into a saved supplier record.
+
+### First-contact step: invite supplier to quote
+
+**Proposed product decision:** the first supplier invitation is a request to quote for one service requirement, not a delivery-workspace invitation. The supplier must understand the opportunity and be able to respond before Eventorch marks them appointed. Awarded delivery access remains a later, separate step.
+
+**Planner entry:** after adding suppliers to the RFP shortlist, the planner selects **Invite to quote** for a supplier. This opens a focused review-and-send step in the service workspace. The action is available only when the RFP has been issued and the supplier has a usable contact route. Shortlisting alone does not send anything.
+
+**Review-and-send content:**
+
+- Supplier business name and recipient destination. A named contact is preferable; until named-contact records exist, the planner confirms the supplier email or phone for this invitation.
+- Service requested, concise scope, event date, venue/location, quote deadline with timezone, and planner-selected files or instructions already attached to the RFP.
+- The delivery channel is explicit. Send only through a configured channel that returns an actual provider response. A public phone number is not proof of WhatsApp availability or consent to automated messaging.
+- A readable message preview with Eventorch identity, event/service context, a revocable invitation link, what response is requested, and how to contact the planner. Do not expose other suppliers or confidential event material.
+- Final action: **Send quote request**. If the organization uses a planner-operated channel, label the action **Copy invitation link** and leave delivery state as not sent until evidence exists.
+
+**Supplier mobile landing:** the link opens a mobile web page for this specific request. It shows who invited them, the requesting organization, event/service, scope, date/location, deadline, and planner contact. The supplier can **Interested — prepare a quote**, **Decline**, or **Ask the planner**. Interest opens a short, event-scoped response form for the requested quote information and optional note/file; no organization registration is required. A later award creates or activates the separate delivery workspace.
+
+**Invitation states and recovery:**
+
+| State | Planner sees | Supplier sees / next action |
+| --- | --- | --- |
+| Not sent | “Not invited”; edit recipient/details or send | No access |
+| Sending | “Sending…”; duplicate action prevented | No claim of access until link is live |
+| Sent | Channel, destination, timestamp, expiry, and “Invitation sent”; resend or revoke | Quote request opens |
+| Delivery failed | “Could not send”; request and inputs retained; correct destination or retry | No valid invitation is implied |
+| Opened | “Opened” only when link access is observed | Review the request |
+| Interested / declined / question received | Response and timestamp; planner owns follow-up | Submit quote or contact planner |
+| Expired / revoked | Explicit state; issue replacement link and invalidate the old one | Explain expiry/revocation and show planner contact |
+
+**Access and data rules:** an invitation is tied to one supplier, one event, and one service request; it is time-limited and individually revocable, and cannot expose another supplier's participation or quote. Link possession may show the request, but quote submission or commercial changes should require a verified contact step (email/phone code or an existing authenticated account). The verification method and quote fields remain product/security decisions; do not treat a bearer link as verified identity.
+
+**Implementation boundary:** the older `ProviderInvitation` path remains tied to service requirements and a logging-only messaging adapter. The package-centred RFP flow now has its own per-candidate email invitation, server-derived event/RFP content, hashed expiring link, and mobile quote/decline page. It uses the shared Resend email port when configured; local no-op email configuration returns a delivery-unavailable error and does not mark the supplier invited. Phone/SMS/WhatsApp delivery and a supplier question thread are not part of this first implementation slice.
+
+### What the planner sees
+
+| Supplier state | Planner-facing wording/action |
+| --- | --- |
+| External result has a public phone, no email | Show the phone with its source and “Call supplier”; “Save lead” retains it. Offer a portal invite by phone only when a real, supported messaging channel is configured. Do not offer “Send email”. |
+| External result has no usable contact route | “Contact details unavailable”; allow “Save lead” and keep the planner's current RFP context. No invitation action is shown until a route is added. |
+| Supplier record has no contact method | “Contact needed”; “Add email or phone”. Keep it searchable, but do not claim an invitation was sent. |
+| Contact supplied by planner, not confirmed by supplier | “Contact added by your team”; permit outreach through that route, but do not show a verified badge. |
+| Supplier already has an Eventorch profile | “Eventorch supplier”; select a named contact and reuse the profile's allowed business contact channel. No re-registration. |
+| Invitation sent to a named contact | Show the exact channel and recipient; distinguish queued/sent/delivered/failed based on evidence the channel returns. Provide retry, correct-contact, and revoke/reissue recovery. |
+| Supplier responds without a full account | “Responded” and then the normal quote/engagement state. The event-scoped supplier workspace is enough for this event. |
+
+**Proposed channel rule:** email is not a prerequisite for supplier identity or portal use. Use the channel the named contact can actually receive: public business phone for a planner-placed call, or a supported messaging/email route for a portal link. Keep the action explicit (“Call supplier”, “Send portal link by SMS”, “Email invitation”) and record which route was used. A phone number in a third-party listing is a public business contact, not proof that the supplier opted into automated messaging. The interface should only offer automated send through a real configured channel. The current default gateway is logging-only, so it must never report successful delivery. If no usable route exists, retain the lead and say what contact detail is needed; do not fabricate or infer an email address.
+
+### Registration and verification ladder
+
+- **Event participation:** no full vendor organization registration required. A named contact uses a scoped invitation to review the event request or service and take permitted actions. A supplier may use an existing account if they already have one, but event access must not depend on completing KYB/KYC first.
+- **Repeat supplier use:** after a successful event interaction, offer the supplier the option to claim/manage a reusable business profile and invite colleagues. Do not interrupt the current task with this upgrade prompt.
+- **Business verification:** request KYB only when a defined product capability or customer policy needs it (for example, access to a verified-only network or a later commercial control). Keep the business verification result separate from the event portal access state. Eventorch can still work with a planner-added lead without claiming that business has been verified.
+- **Individual identity checks:** do not require planner-visible KYC for routine supplier coordination unless a specific, approved risk or policy requires it. If needed, keep evidence restricted to authorized verification operations and expose only the outcome required for the planner's decision.
+
+This sequence avoids forcing every caterer, AV crew, photographer, venue contact, or one-time specialist to become a platform account holder before they can participate, while still allowing a supplier network and reusable profiles to grow over time.
 
 ## Primary journey: deliver an awarded service
 
@@ -174,3 +282,9 @@ Set success targets only after establishing a baseline. No supplier validation h
 ## Next design slice
 
 Prototype the mobile **service detail → submit deliverable → planner review outcome** loop, including expired access, upload failure, and revision requested. Validate that loop with suppliers before broadening the portal or introducing a native app.
+
+## Planner-side implementation note
+
+The RFP shortlist distinguishes **External search** from **Our suppliers** and filters the saved supplier directory to the provider category mapped from the current service requirement. External results expose their public contact details and provenance; planners can add or correct contact routes while saving. Existing supplier records can have missing email or phone added through the provider update API.
+
+Issuing an RFP now opens it for sourcing without implying that any supplier has been contacted. The planner can invite each shortlisted supplier individually, review the RFP scope, confirm/correct the recipient email, and send a quote request. A successful email send records that candidate as invited; the supplier receives a unique, expiring link to a mobile page where they can submit a quote or decline. The API does not expose the raw link token in planner data; only its hash is stored on the candidate. With local no-op email delivery, the send action fails visibly and the supplier remains not invited. The flow currently supports email only; the cross-organization Eventorch network, phone/SMS/WhatsApp delivery, named-contact records, KYB/KYC, and planner question thread remain outside this slice.

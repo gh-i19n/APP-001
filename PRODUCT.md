@@ -56,7 +56,7 @@ Canonical coordination vocabulary:
 
 - `README.md` — product overview and the 5C model.
 - The running implementation in `client/` and `server/` — domain enums, permissions, and surfaces are the source of truth for terminology and behavior.
-- Absent and must not be fabricated: `docs/product/event-lifecycle-workspace.md` and `docs/engineering/` referenced in the README do not exist in the tree; `docs/sdlc/*` are empty templates. There are no real testimonials, customer names, case studies, benchmarks, or pricing to draw on.
+- Absent and must not be fabricated: `docs/product/event-lifecycle-workspace.md` and `docs/engineering/` referenced in the README do not exist in the tree. There are no real testimonials, customer names, case studies, benchmarks, or pricing to draw on.
 
 ## Product Principles
 
