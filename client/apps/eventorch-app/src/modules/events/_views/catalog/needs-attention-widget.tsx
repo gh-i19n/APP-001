@@ -1,8 +1,15 @@
 'use client'
 
-import { cn } from '@eventorch/ui/lib/utils'
-import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { Badge } from '@eventorch/ui/components/badge'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { cn } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
 import { useUnassignedIssuesAcrossOrg } from '../../hooks/use-collaboration'
 import type { OrgPlanningIssueDto } from '../../types/collaboration'
@@ -181,27 +188,32 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   return (
     <li>
       <Link
-        className='flex items-start gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs transition-colors hover:bg-surface-subtle'
+        className={cn(
+          'group flex items-center border border-transparent bg-surface-subtle gap-3 rounded-md px-3 py-3 hover:border-border',
+          critical ? 'bg-danger-subtle' : 'bg-warning-subtle',
+        )}
         href={primary.href}
       >
         <div className='min-w-0 flex-1'>
           <p
             className={cn(
-              'text-sm flex flex-wrap items-center gap-2',
+              'flex flex-wrap items-center gap-2 text-sm',
               critical ? 'text-danger' : 'text-warning',
             )}
           >
+            {critical ? (
+              <span
+                aria-hidden
+                className='size-2 shrink-0 rounded-full bg-danger'
+              />
+            ) : null}
             {event.eventName}
           </p>
           <span className='block text-xs text-foreground-muted'>
             {event.signals.map((s) => s.label).join(' · ')}
           </span>
         </div>
-        <Icon
-          className='mt-1 shrink-0 text-foreground-muted'
-          name='ChevronRight'
-          size={14}
-        />
+        <Icon className='' name='ArrowRight2' size={14} />
       </Link>
     </li>
   )
@@ -215,23 +227,43 @@ export function NeedsAttentionWidget({
 }) {
   const unassignedIssues = useUnassignedIssuesAcrossOrg()
   const events = buildEventAttention(items, unassignedIssues.data ?? [])
+  const criticalCount = events.filter((event) =>
+    event.signals.some((signal) => signal.critical),
+  ).length
 
   if (events.length === 0) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 shadow-xs'
-        icon={<Icon className='text-success' name='Check' />}
-        title='Portfolio is on track'
+        className='min-h-48 bg-surface p-6 border border-border'
+        icon={<Icon size={16} className='text-success' name='TickCircle' />}
+        title='Event is on track'
         description='No stalled gates, blocked services, or unresolved conflicts.'
       />
     )
   }
 
   return (
-    <ul className='m-0 grid list-none gap-2.5 p-0'>
-      {events.map((event) => (
-        <EventAttentionRow event={event} key={event.eventId} />
-      ))}
-    </ul>
+    <Card className='border-border shadow-none'>
+      <CardHeader className='px-1 pb-0 pt-0'>
+        <div className='flex items-center justify-between gap-3'>
+          <CardTitle className='text-base'>Needs attention</CardTitle>
+          <Badge
+            className='h-5 rounded-md px-1.5 text-[11px]'
+            variant={criticalCount > 0 ? 'danger' : 'secondary'}
+          >
+            {criticalCount > 0
+              ? `${criticalCount} critical`
+              : `${events.length} to review`}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className='px-0'>
+        <ul className='m-0 list-none space-y-1 p-0'>
+          {events.map((event) => (
+            <EventAttentionRow event={event} key={event.eventId} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   )
 }

@@ -5,9 +5,13 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatCurrency } from "@eventorch/ui/lib/utils";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+import type {
+  EventTeamMemberResponse,
+  PlanningReadinessCheck,
+} from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import {
   DELIVERY_STRATEGY_LABELS,
@@ -27,6 +31,9 @@ interface DeliveryPackageBoardProps {
   ) => void;
   readonly canCreate?: boolean;
   readonly archived?: boolean;
+  readonly currency?: string;
+  readonly readinessChecks?: readonly PlanningReadinessCheck[];
+  readonly coordinationComplete?: boolean;
 }
 
 /** Converts package health into the shared semantic status variants. */
@@ -38,17 +45,17 @@ function healthVariant(
   return "success";
 }
 
-/** Resolves the accountable planner without leaking assignment identifiers into the UI. */
+/** Resolves the accountable planner from the package's operating team. */
 function accountableOwner(
   deliveryPackage: DeliveryPackage,
   teamMembers: readonly EventTeamMemberResponse[],
 ): string {
-  const assignment = deliveryPackage.assignments.find(
+  const accountable = deliveryPackage.packageTeam.find(
     (item) => item.role === "ACCOUNTABLE",
   );
   return (
-    teamMembers.find((member) => member.id === assignment?.teamMemberId)
-      ?.name ?? "Owner needed"
+    teamMembers.find((member) => member.id === accountable?.teamMemberId)
+      ?.name ?? "Package Lead needed"
   );
 }
 
@@ -65,7 +72,7 @@ function PackageBoardSkeleton() {
   return (
     <div
       aria-label="Loading delivery packages"
-      className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs"
+      className="mt-5 divide-y divide-border rounded-xl bg-surface "
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -97,6 +104,9 @@ export function DeliveryPackageBoard({
   onCreate,
   canCreate = true,
   archived = false,
+  currency = "GBP",
+  readinessChecks = [],
+  coordinationComplete = false,
 }: DeliveryPackageBoardProps) {
   const router = useRouter();
 
@@ -118,55 +128,84 @@ export function DeliveryPackageBoard({
   if (packages.length === 0 && !archived) {
     return (
       <EmptyState
-        className="mt-5 min-h-72 bg-surface shadow-xs"
+        className="mt-5 min-h-72 bg-surface border border-border"
         icon={<Icon name="Briefcase" size={20} />}
         title="Build the first delivery package"
-        description="Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
+        description={
+          canCreate
+            ? "Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
+            : "There are no delivery packages to review yet. The Lead Planner or coordination authority must create the first package."
+        }
         actions={
-          <MainButton
-            isDisabled={!canCreate}
-            onClick={onCreate}
-            variant="primary"
-          >
-            Choose a starting point
-          </MainButton>
+          canCreate ? (
+            <MainButton onClick={onCreate} variant="primary">
+              Choose a starting point
+            </MainButton>
+          ) : undefined
         }
       />
     );
   }
 
   return (
-    <div className="mt-5 divide-y divide-border rounded-xl bg-surface shadow-xs">
+    <div className="mt-5 divide-y divide-border rounded-xl bg-surface ">
       {packages.map((deliveryPackage) => {
+        const nextAction = coordinationComplete
+          ? undefined
+          : readinessChecks.find(
+              (check) =>
+                !check.complete &&
+                check.references.some(
+                  (reference) =>
+                    reference.type === "DELIVERY_PACKAGE" &&
+                    reference.id === deliveryPackage.id,
+                ),
+            );
         const packageHref = eventId
           ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
           : undefined;
         return (
           <article
-            className="grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+            className={
+              archived
+                ? "grid gap-5 bg-surface-subtle/50 px-5 py-5 opacity-60 grayscale lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+                : "grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+            }
             key={deliveryPackage.id}
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-foreground-muted">
+                <span className="text-xs lowercase font-medium text-foreground-muted/60">
                   {deliveryPackage.packageCode}
                 </span>
-                <Badge variant={healthVariant(deliveryPackage.health)}>
+                <Badge
+                  variant={
+                    archived
+                      ? "secondary"
+                      : nextAction && deliveryPackage.health === "ON_TRACK"
+                        ? "outline"
+                        : healthVariant(deliveryPackage.health)
+                  }
+                >
                   {archived
                     ? "Archived"
-                    : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                    : coordinationComplete
+                      ? "In Control"
+                      : nextAction && deliveryPackage.health === "ON_TRACK"
+                        ? "Planning incomplete"
+                        : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
               </div>
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
                 {deliveryPackage.name}
               </h3>
-              <p className="m-0 mt-1 line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+              <p className="m-0 mt-1 line-clamp-2 text-xs text-foreground-muted/70">
                 {deliveryPackage.outcome}
               </p>
             </div>
             <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4 lg:grid-cols-2">
               <div>
-                <dt className="text-foreground-muted">Owner</dt>
+                <dt className="text-foreground-muted">Package Lead</dt>
                 <dd className="m-0 mt-1 font-medium text-foreground">
                   {accountableOwner(deliveryPackage, teamMembers)}
                 </dd>
@@ -178,9 +217,9 @@ export function DeliveryPackageBoard({
                 </dd>
               </div>
               <div>
-                <dt className="text-foreground-muted">Planned</dt>
+                <dt className="text-foreground-muted">Allocated budget</dt>
                 <dd className="m-0 mt-1 font-medium text-foreground">
-                  {allocatedAmount(deliveryPackage).toLocaleString()}
+                  {formatCurrency(allocatedAmount(deliveryPackage), currency)}
                 </dd>
               </div>
               <div>
@@ -192,16 +231,18 @@ export function DeliveryPackageBoard({
                 </dd>
               </div>
             </dl>
-            <MainButton
-              href={packageHref}
-              icon={<Icon name="ArrowRight" size={14} />}
-              isDisabled={!packageHref}
-              isRightIconVisible
-              size="sm"
-              variant="outline"
-            >
-              Open workspace
-            </MainButton>
+            <div className="min-w-44 lg:text-right">
+              <MainButton
+                href={packageHref}
+                icon={<Icon name="ArrowRight" size={14} />}
+                isDisabled={!packageHref}
+                isRightIconVisible
+                size="sm"
+                variant="primaryOutline"
+              >
+                Open workspace
+              </MainButton>
+            </div>
           </article>
         );
       })}

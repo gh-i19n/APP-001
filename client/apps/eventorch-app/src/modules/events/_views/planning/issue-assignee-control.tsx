@@ -86,7 +86,7 @@ export function IssueAssigneeControl({
           size="icon"
           isIconOnly
           ariaLabel="Close assignment"
-          icon={<Icon name="X" size={14} />}
+          icon={<Icon name="CloseCircle" size={14} />}
           onClick={onClose}
           className="size-8 shrink-0 rounded-md text-foreground-muted shadow-none hover:bg-surface-subtle hover:text-foreground"
         />

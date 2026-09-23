@@ -60,11 +60,18 @@ function EmptyMedia({
   );
 }
 
-function EmptyTitle({ className, ...properties }: React.ComponentProps<'div'>) {
+type EmptyTitleElement = 'h2' | 'h3' | 'h4';
+
+function EmptyTitle({
+  className,
+  as = 'h3',
+  ...properties
+}: React.ComponentProps<'div'> & { as?: EmptyTitleElement }) {
+  const Comp = as;
   return (
-    <div
+    <Comp
       data-slot="empty-title"
-      className={cn('text-lg font-medium tracking-tight', className)}
+      className={cn('m-0 text-lg font-medium tracking-tight', className)}
       {...properties}
     />
   );

@@ -202,7 +202,7 @@ export function PlanningIssueEscalationFlow({
         ) : (
           <EmptyState
             className="border-0 p-2 md:p-4"
-            icon={<Icon name="Users" size={20} />}
+            icon={<Icon name="People" size={20} />}
             title="No client contact is available yet"
             description="Add the stakeholder responsible for this decision. You will return here with that person already selected."
           />
@@ -244,7 +244,7 @@ export function PlanningIssueEscalationFlow({
         <div className={cn("py-2 text-center")}>
           <Icon
             className={cn("mx-auto mb-3 text-success")}
-            name="CheckCircle"
+            name="TickCircle"
             size={32}
           />
           <p className={cn("m-0 text-sm text-foreground")}>

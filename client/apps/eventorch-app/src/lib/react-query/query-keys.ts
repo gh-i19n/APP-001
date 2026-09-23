@@ -63,6 +63,8 @@ export const queryKeyRegistry = {
     search: (parameters?: Record<string, string>) =>
       ["providers", "search", parameters] as const,
     detail: (providerId: string) => ["providers", providerId] as const,
+    discovery: (parameters: Record<string, string>) =>
+      ["providers", "discovery", parameters] as const,
   },
 
   tasks: {
@@ -96,16 +98,20 @@ export const queryKeyRegistry = {
     myIssuesOrg: () => ["collaboration", "org", "my-issues"] as const,
     unassignedIssuesOrg: () =>
       ["collaboration", "org", "unassigned-issues"] as const,
-    workItems: (eventId: string, stage: string) =>
-      ["collaboration", eventId, "work-items", stage] as const,
+    tasks: (eventId: string, stage: string) =>
+      ["collaboration", eventId, "tasks", stage] as const,
     comments: (eventId: string, contextType: string, contextId: string) =>
       ["collaboration", eventId, "comments", contextType, contextId] as const,
     activity: (eventId: string) =>
       ["collaboration", eventId, "activity"] as const,
+    packageCollaboration: (eventId: string, packageId: string) =>
+      ["collaboration", eventId, "package", packageId] as const,
+    packageLeadership: (eventId: string, packageId: string) =>
+      ["collaboration", eventId, "leadership", packageId] as const,
+    packageTeam: (eventId: string, packageId: string) =>
+      ["collaboration", eventId, "team", packageId] as const,
     notifications: (eventId: string) =>
       ["collaboration", eventId, "notifications"] as const,
-    serviceWorkspace: (eventId: string, serviceId: string) =>
-      ["collaboration", eventId, "service-workspace", serviceId] as const,
   },
 
   corporate: {

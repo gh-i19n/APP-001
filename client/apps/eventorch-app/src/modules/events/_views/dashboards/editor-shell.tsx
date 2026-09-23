@@ -31,7 +31,7 @@ export function EditorShell({ children }: EditorShellProps) {
             type="button"
             variant="ghost"
           >
-            <Icon name="Pencil" provider="lucide" size={14} />
+            <Icon name="Edit" size={14} />
           </MainButton>
         ) : (
           <>
@@ -47,8 +47,7 @@ export function EditorShell({ children }: EditorShellProps) {
             >
               <Icon
                 className={isPending ? "animate-spin" : undefined}
-                name={isPending ? "Loader2" : "Check"}
-                provider="lucide"
+                name={isPending ? "Refresh2" : "TickCircle"}
                 size={14}
               />
             </MainButton>
@@ -61,7 +60,7 @@ export function EditorShell({ children }: EditorShellProps) {
               type="button"
               variant="ghost"
             >
-              <Icon name="X" provider="lucide" size={14} />
+              <Icon name="CloseCircle" size={14} />
             </MainButton>
           </>
         )}

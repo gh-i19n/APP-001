@@ -82,7 +82,7 @@ export function ReopenConceptDialog({
           >
             <Icon
               className={cn("mt-0.5 shrink-0 text-warning")}
-              name="AlertTriangle"
+              name="Danger"
               size={15}
             />
             <p className={cn("m-0 text-xs text-foreground-muted")}>

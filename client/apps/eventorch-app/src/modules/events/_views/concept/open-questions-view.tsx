@@ -30,13 +30,13 @@ function OpenQuestionsLoading() {
       aria-busy='true'
       aria-label='Loading open questions'
     >
-      <div className={cn('rounded-xl bg-surface p-5 shadow-xs sm:p-6')}>
+      <div className={cn('rounded-xl bg-surface p-5 border border-border sm:p-6')}>
         <Skeleton className={cn('h-3 w-28')} />
         <Skeleton className={cn('mt-4 h-7 w-2/3')} />
         <Skeleton className={cn('mt-3 h-4 w-full max-w-xl')} />
         <Skeleton className={cn('mt-6 h-2 w-full')} />
       </div>
-      <div className={cn('overflow-hidden rounded-xl bg-surface shadow-xs')}>
+      <div className={cn('overflow-hidden rounded-xl bg-surface border border-border')}>
         {[0, 1, 2].map((row) => (
           <div
             className={cn('border-b border-border p-5 last:border-b-0')}
@@ -74,7 +74,7 @@ function DecisionOverview({
   const progress = Math.round((resolvedCount / totalCount) * 100)
 
   return (
-    <section className={cn('rounded-xl bg-surface p-6 shadow-xs sm:p-8')}>
+    <section className={cn('rounded-xl bg-surface p-6 border border-border sm:p-8')}>
       {/* The two-column-plus-aside idiom the reference pages use (overview's
           next-action band, concept's approval path): the working content takes
           two thirds, a quiet third column carries the supporting link. Using
@@ -82,15 +82,6 @@ function DecisionOverview({
           of a bespoke rem-width track. */}
       <div className={cn('grid gap-8 lg:grid-cols-3')}>
         <div className={cn('min-w-0 lg:col-span-2')}>
-          {/* Section eyebrow: capitalize, not all-caps — all-caps is reserved
-              for the page eyebrow above the h1 (see typography.tsx). */}
-          <p
-            className={cn(
-              'text-xs font-semibold capitalize tracking-widest text-primary',
-            )}
-          >
-            Decision progress
-          </p>
           <div
             className={cn(
               'mt-3 flex flex-wrap items-end justify-between gap-3',
@@ -161,7 +152,7 @@ function DecisionOverview({
 
         <aside
           className={cn(
-            'border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0',
+            'bg-surface-subtle p-6 rounded-xl',
           )}
         >
           <div
@@ -169,7 +160,7 @@ function DecisionOverview({
               'flex items-center gap-2 text-sm font-semibold text-foreground',
             )}
           >
-            <Icon name='FileText' size={16} />
+            <Icon name='DocumentText' size={16} />
             Connected to the Brief
           </div>
           <p className={cn('mt-2 text-sm leading-relaxed font-light')}>
@@ -223,8 +214,6 @@ export function OpenQuestionsView() {
             opens exactly like the Brief and Big Idea rather than a hand-rolled
             sans heading. */}
         <PageHeader
-          display
-          eyebrow='Concept · Brief'
           title='Open Questions'
           description='Turn gaps and contradictions from the Brief into owned decisions, then carry the approved answers into the event plan.'
         />
@@ -234,8 +223,8 @@ export function OpenQuestionsView() {
             <OpenQuestionsLoading />
           ) : issues.isError ? (
             <EmptyState
-              className={cn('min-h-80 bg-surface shadow-xs')}
-              icon={<Icon name='AlertCircle' size={20} />}
+              className={cn('min-h-80 bg-surface border border-border')}
+              icon={<Icon name='Warning2' size={20} />}
               title='Open Questions could not be loaded'
               description='The decision queue is temporarily unavailable. Your existing questions and answers have not been changed.'
               actions={
@@ -250,8 +239,8 @@ export function OpenQuestionsView() {
             />
           ) : questions.length === 0 ? (
             <EmptyState
-              className={cn('min-h-96 bg-surface shadow-xs')}
-              icon={<Icon name='CheckCircle' size={20} />}
+              className={cn('min-h-96 bg-surface border border-border')}
+              icon={<Icon name='TickCircle' size={20} />}
               title='The brief has no open decisions'
               description='When the Brief identifies missing information or a conflicting value, it will arrive here with its source context intact.'
               actions={

@@ -27,12 +27,11 @@ import type {
   CapabilityCatalogResult,
   CapabilityCatalogListResult,
   EventCapability,
-  DeliverableItem,
-  TaskItem,
   BriefDocumentVersion,
   FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
+import type { ServiceDependency } from "../types/coordination-commercial";
 import type {
   CommercialGuardrail,
   CoordinationCommercialWorkspace,
@@ -40,9 +39,10 @@ import type {
   CreateDeliveryPackageInput,
   DeliveryPackageTemplateContents,
   DeliveryPackageStatus,
+  DeliveryStrategy,
   PackageDependencyStatus,
   PackageDependencyType,
-  PackageAssignmentRole,
+  PackageTeamRole,
   PackageBudgetTreatment,
   PackageHealth,
   PackageScheduleWindow,
@@ -100,6 +100,24 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to prepare the RFP.");
   }
 
+  /** Revises an RFP while it remains a private draft. */
+  async updateProcurementRfp(
+    eventId: string,
+    rfpId: string,
+    input: {
+      readonly title: string;
+      readonly scope: string;
+      readonly evaluationCriteria: string;
+      readonly responseDeadline?: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the RFP.");
+  }
+
   /** Adds a provider-directory vendor to an RFP shortlist. */
   async shortlistRfpVendor(
     eventId: string,
@@ -111,6 +129,21 @@ export class CorporateEventPlanService {
       { providerId },
     );
     return unwrap(response?.data, "Unable to shortlist the vendor.");
+  }
+
+  /** Gives an unanswered RFP a new future response deadline. */
+  async extendProcurementRfpDeadline(
+    eventId: string,
+    rfpId: string,
+    responseDeadline: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/response-deadline`,
+      { responseDeadline },
+    );
+    return unwrap(response?.data, "Unable to extend the RFP deadline.");
   }
 
   /** Issues a prepared RFP to every shortlisted vendor. */
@@ -200,20 +233,24 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to complete the package setup.");
   }
 
-  /** Adds or replaces one package accountability relationship. */
-  async assignDeliveryPackage(
+  /** Adds an event-team member to one defined package responsibility. */
+  async addPackageTeamMember(
     eventId: string,
     packageId: string,
     input: {
       readonly teamMemberId: string;
-      readonly role: PackageAssignmentRole;
+      readonly role: PackageTeamRole;
+      readonly responsibility: string;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
-      `/api/v1/events/${eventId}/coordination/packages/${packageId}/assignments`,
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/team`,
       input,
     );
-    return unwrap(response?.data, "Unable to assign the delivery package.");
+    return unwrap(
+      response?.data,
+      "Unable to add this person to the package team.",
+    );
   }
 
   /** Advances the package's business lifecycle after backend readiness checks. */
@@ -221,11 +258,13 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     status: DeliveryPackageStatus,
+    note?: string,
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
       ApiResponse<{ readonly id: string }>
     >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/status`, {
       status,
+      note,
     });
     return unwrap(response?.data, "Unable to change the package status.");
   }
@@ -258,13 +297,33 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     health: PackageHealth,
+    reason: string | null,
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
       ApiResponse<{ readonly id: string }>
     >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/health`, {
       health,
+      reason,
     });
     return unwrap(response?.data, "Unable to change package health.");
+  }
+
+  /** Corrects how an existing package will be delivered and funded. */
+  async updateDeliveryPackageSetup(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly deliveryStrategy: DeliveryStrategy;
+      readonly budgetTreatment: PackageBudgetTreatment;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/setup`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update package setup.");
   }
 
   /** Places a package in the event-time timeline without changing its 5C stage. */
@@ -297,6 +356,7 @@ export class CorporateEventPlanService {
       readonly blocking?: boolean;
       readonly criticality?: string;
       readonly reason?: string;
+      readonly ownerPackageMemberId?: string;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -304,6 +364,102 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package dependency.");
+  }
+
+  async createServiceDependency(
+    eventId: string,
+    input: {
+      readonly predecessorServiceId: string;
+      readonly successorServiceId: string;
+      readonly successorPackageId: string;
+      readonly reason?: string;
+    },
+  ): Promise<ServiceDependency> {
+    const response = await this.http.post<ApiResponse<ServiceDependency>>(
+      `/api/v1/events/${eventId}/coordination/service-dependencies`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to create the service dependency.");
+  }
+
+  async setServiceDependencyStatus(
+    eventId: string,
+    dependencyId: string,
+    status: "ACTIVE" | "SATISFIED" | "WAIVED",
+  ): Promise<ServiceDependency> {
+    const response = await this.http.patch<ApiResponse<ServiceDependency>>(
+      `/api/v1/events/${eventId}/coordination/service-dependencies/${dependencyId}/status`,
+      { status },
+    );
+    return unwrap(response?.data, "Unable to update the service dependency.");
+  }
+
+  /** Reassigns follow-through for an active dependency in its enabling package. */
+  async assignPackageDependencyOwner(
+    eventId: string,
+    packageId: string,
+    dependencyId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/dependencies/${dependencyId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(
+      response?.data,
+      "Unable to reassign dependency follow-through.",
+    );
+  }
+
+  /** Opens one dated operational decision inside a package. */
+  async createPackageDecision(
+    eventId: string,
+    packageId: string,
+    input: {
+      readonly title: string;
+      readonly context?: string;
+      readonly ownerPackageMemberId: string;
+      readonly dueDate: string;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to open the package decision.");
+  }
+
+  /** Reassigns one unresolved package decision. */
+  async assignPackageDecisionOwner(
+    eventId: string,
+    packageId: string,
+    decisionId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions/${decisionId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to reassign the package decision.");
+  }
+
+  /** Records or waives an open decision while retaining its explanation. */
+  async resolvePackageDecision(
+    eventId: string,
+    packageId: string,
+    decisionId: string,
+    action: "decide" | "waive",
+    resolution: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/decisions/${decisionId}/${action}`,
+      { resolution },
+    );
+    return unwrap(response?.data, "Unable to resolve the package decision.");
   }
 
   /** Marks a package dependency active, satisfied, or waived without deleting it. */
@@ -366,6 +522,7 @@ export class CorporateEventPlanService {
     input: {
       readonly packageAllocationId?: string;
       readonly serviceEngagementId?: string;
+      readonly parentEntryId?: string;
       readonly entryType: CommercialLedgerEntryType;
       readonly status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "POSTED";
       readonly amount: number;
@@ -389,7 +546,9 @@ export class CorporateEventPlanService {
       readonly name: string;
       readonly brief: string;
       readonly estimatedAmount: number;
+      readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
+      readonly scheduleWindow?: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -415,7 +574,9 @@ export class CorporateEventPlanService {
       readonly name: string;
       readonly brief: string;
       readonly estimatedAmount: number;
+      readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
+      readonly scheduleWindow?: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
@@ -425,6 +586,22 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to update the provider service.");
+  }
+
+  /** Assigns the package member coordinating a provider service. */
+  async assignPackageEngagementCoordinator(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    coordinatorPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/coordinator`,
+      { coordinatorPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to assign the service coordinator.");
   }
 
   /** Advances the provider relationship independently of package status. */
@@ -462,10 +639,23 @@ export class CorporateEventPlanService {
     eventId: string,
     packageId: string,
     input: {
+      // The provider engagement this output belongs to, when it is a service's
+      // deliverable rather than package-level internal work. Optional because an
+      // internal-strategy package legitimately owns deliverables with no service.
+      readonly serviceEngagementId?: string;
       readonly name: string;
       readonly description?: string;
       readonly acceptanceCriteria: string;
+      readonly ownerPackageMemberId: string;
       readonly dueDate?: string;
+      // Where this output sits on the event timeline; the backend defaults it to
+      // PRE_EVENT if omitted. Shapes how long it may sit before deemed accept.
+      readonly timingProfile?: PackageScheduleWindow;
+      // When false, this output requires an explicit human sign-off (no
+      // auto-accept). Backend default is true.
+      readonly deemedAcceptanceEnabled?: boolean;
+      // Days from submission before deemed-acceptance; backend default is 5.
+      readonly deemedAcceptanceDays?: number;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -473,6 +663,102 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the package deliverable.");
+  }
+
+  /** Corrects an unfinished package deliverable without changing its lifecycle. */
+  async updatePackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    input: {
+      readonly serviceEngagementId?: string;
+      readonly name: string;
+      readonly description?: string;
+      readonly acceptanceCriteria: string;
+      readonly ownerPackageMemberId: string;
+      readonly dueDate?: string;
+      readonly timingProfile: PackageScheduleWindow;
+      readonly deemedAcceptanceEnabled: boolean;
+      readonly deemedAcceptanceDays: number;
+    },
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}`,
+      input,
+    );
+    return unwrap(response?.data, "Unable to update the package deliverable.");
+  }
+
+  /** Moves preparation of an unfinished output to another package member. */
+  async assignPackageDeliverableOwner(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    ownerPackageMemberId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/owner`,
+      { ownerPackageMemberId },
+    );
+    return unwrap(response?.data, "Unable to reassign the deliverable.");
+  }
+
+  /**
+   * Records that the provider has handed a deliverable over for review. This
+   * starts its deemed-acceptance clock (the backend stamps submittedAt), so an
+   * unreviewed output can auto-accept once its window elapses.
+   */
+  async submitPackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/submit`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to submit the deliverable.");
+  }
+
+  /**
+   * Sends a submitted deliverable back for rework with a reason. The backend
+   * stops its deemed clock, so a deliverable awaiting changes never auto-accepts.
+   */
+  async requestPackageDeliverableChanges(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/request-changes`,
+      { reason },
+    );
+    return unwrap(
+      response?.data,
+      "Unable to request changes on the deliverable.",
+    );
+  }
+
+  /**
+   * Waives a deliverable that is no longer required, with a reason. A waived
+   * output counts as "done" for package acceptance without ever being accepted.
+   */
+  async wavePackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/waive`,
+      { reason },
+    );
+    return unwrap(response?.data, "Unable to waive the deliverable.");
   }
 
   /** Records explicit acceptance of one inspectable package output. */
@@ -488,7 +774,7 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to accept the package deliverable.");
   }
 
-  /** Creates a person-level task within the package outcome. */
+  /** Creates a package task owned by an exact active package-team membership. */
   async createPackageTask(
     eventId: string,
     packageId: string,
@@ -496,7 +782,7 @@ export class CorporateEventPlanService {
       readonly title: string;
       readonly description?: string;
       readonly priority?: string;
-      readonly assignedTo?: string;
+      readonly assignedPackageMemberId?: string;
       readonly dueDate?: string;
     },
   ): Promise<{ readonly id: string }> {
@@ -507,14 +793,15 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to create the package task.");
   }
 
-  /** Freezes the ready package portfolio as the next Coordination baseline. */
-  async baselineCoordination(
+  /** Freezes the ready Coordination plan and starts Control in one operation. */
+  async handoverCoordination(
     eventId: string,
-  ): Promise<{ readonly baselineId: string; readonly version: number }> {
-    const response = await this.http.post<
-      ApiResponse<{ readonly baselineId: string; readonly version: number }>
-    >(`/api/v1/events/${eventId}/coordination/baseline`, {});
-    return unwrap(response?.data, "Unable to baseline Coordination.");
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/handover`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to move the event into Control.");
   }
 
   /** Saves the Concept commercial target and ceiling without estimating services. */
@@ -668,6 +955,17 @@ export class CorporateEventPlanService {
     throw new Error(
       response?.data?.message ?? "Unable to confirm the chapter.",
     );
+  }
+
+  /** Records the planner's review of every Brief Understanding chapter. */
+  async confirmAllUnderstandingChapters(
+    planId: string,
+  ): Promise<BriefUnderstanding> {
+    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
+      `/api/v1/planning/plans/${planId}/understanding/chapters/confirm-all`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to confirm all chapters.");
   }
 
   async unconfirmUnderstandingChapter(
@@ -1390,133 +1688,5 @@ export class CorporateEventPlanService {
       batchId,
     });
     return unwrap(response?.data, "Unable to revert changes.");
-  }
-
-  // ---- Deliverables ----
-
-  async listDeliverables(
-    planId: string,
-    serviceId: string,
-  ): Promise<DeliverableItem[]> {
-    const response = await this.http.get<ApiResponse<DeliverableItem[]>>(
-      `/api/v1/planning/services/${serviceId}/deliverables`,
-    );
-    return unwrap(response?.data, "Unable to load deliverables.");
-  }
-
-  async createDeliverable(
-    planId: string,
-    serviceId: string,
-    payload: {
-      description: string;
-      dueDate?: string | null;
-      assignedTo?: string | null;
-      acceptanceCriteria?: string | null;
-    },
-  ): Promise<DeliverableItem> {
-    const response = await this.http.post<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/services/${serviceId}/deliverables`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create deliverable.");
-  }
-
-  async updateDeliverable(
-    planId: string,
-    serviceId: string,
-    deliverableId: string,
-    payload: {
-      description: string;
-      dueDate?: string | null;
-      assignedTo?: string | null;
-      acceptanceCriteria?: string | null;
-    },
-  ): Promise<DeliverableItem> {
-    const response = await this.http.patch<ApiResponse<DeliverableItem>>(
-      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update deliverable.");
-  }
-
-  async deleteDeliverable(
-    planId: string,
-    serviceId: string,
-    deliverableId: string,
-  ): Promise<void> {
-    await this.http.delete<void>(
-      `/api/v1/planning/services/${serviceId}/deliverables/${deliverableId}`,
-    );
-  }
-
-  // ---- Tasks ----
-
-  async listTasks(planId: string, serviceId: string): Promise<TaskItem[]> {
-    const response = await this.http.get<ApiResponse<TaskItem[]>>(
-      `/api/v1/planning/services/${serviceId}/tasks`,
-    );
-    return unwrap(response?.data, "Unable to load tasks.");
-  }
-
-  async createTask(
-    planId: string,
-    serviceId: string,
-    payload: {
-      title: string;
-      description?: string | null;
-      priority?: string | null;
-      assignedTo?: string | null;
-      dueDate?: string | null;
-    },
-  ): Promise<TaskItem> {
-    const response = await this.http.post<ApiResponse<TaskItem>>(
-      `/api/v1/planning/services/${serviceId}/tasks`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create task.");
-  }
-
-  async updateTask(
-    planId: string,
-    serviceId: string,
-    taskId: string,
-    payload: {
-      title?: string | null;
-      description?: string | null;
-      priority?: string | null;
-      assignedTo?: string | null;
-      dueDate?: string | null;
-    },
-  ): Promise<TaskItem> {
-    const response = await this.http.patch<ApiResponse<TaskItem>>(
-      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update task.");
-  }
-
-  async deleteTask(
-    planId: string,
-    serviceId: string,
-    taskId: string,
-  ): Promise<void> {
-    await this.http.delete<void>(
-      `/api/v1/planning/services/${serviceId}/tasks/${taskId}`,
-    );
-  }
-
-  // ---- Lifecycle Transition ----
-
-  async transitionLifecycle(
-    planId: string,
-    serviceId: string,
-    lifecycleStatus: string,
-  ): Promise<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]> {
-    const response = await this.http.patch<
-      ApiResponse<PlanningDashboardSnapshot["serviceGraph"]["nodes"][number]>
-    >(`/api/v1/planning/services/${serviceId}/lifecycle`, {
-      lifecycleStatus,
-    });
-    return unwrap(response?.data, "Unable to transition lifecycle.");
   }
 }

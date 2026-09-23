@@ -1,58 +1,62 @@
-"use client";
+'use client'
 
-
-import { cn } from "@eventorch/ui/lib/utils";
-import { MainButton } from "@eventorch/ui/lib/button/index";
-import { EmptyState } from "@eventorch/ui/components/empty-state";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Skeleton } from "@eventorch/ui/components/skeleton";
+import { cn } from '@eventorch/ui/lib/utils'
+import { MainButton } from '@eventorch/ui/lib/button/index'
+import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { Skeleton } from '@eventorch/ui/components/skeleton'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@eventorch/ui/components/dropdown-menu";
-import { useParams } from "next/navigation";
-import { useState } from "react";
-import { feedback } from "@/lib/tools/feedback";
+} from '@eventorch/ui/components/dropdown-menu'
+import { useParams } from 'next/navigation'
+import { useState } from 'react'
+import { feedback } from '@/lib/tools/feedback'
 // Still needed for the query-failure empty state below: a page that failed to
 // load needs a persistent explanation in place of its content, not a toast.
-import { getApiErrorMessage } from "@/lib/tools/api-error-message";
+import { getApiErrorMessage } from '@/lib/tools/api-error-message'
 import {
   useBriefUnderstanding,
   useExportBriefUnderstandingMutation,
   useFieldMetadata,
   usePlanningDashboardSnapshotByEvent,
-} from "../../hooks/use-corporate-plan";
+} from '../../hooks/use-corporate-plan'
 import {
   useEventAuthorization,
   useReopenConceptMutation,
-} from "../../hooks/use-planner-event";
-import { canEventAction } from "../../lib/event-authorization";
-import { EventActionGuard, ReadOnlyNotice } from "../../components/event-permission-guard";
+} from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
+import {
+  EventActionGuard,
+  ReadOnlyNotice,
+} from '../../components/event-permission-guard'
 import {
   BriefUnderstandingDocument,
   BriefUnderstandingReviewPanel,
   UNDERSTANDING_CHAPTER_COUNT,
-} from "../dashboards/brief-understanding-document";
-import { buildProvenanceBySection } from "../dashboards/brief-understanding-provenance";
-import { DesignShell } from "../dashboards/shared/design-shell";
-import { UnderstandingFactStrip } from "../dashboards/understanding-fact-strip";
-import { ReopenConceptDialog } from "./reopen-concept-dialog";
+} from '../dashboards/brief-understanding-document'
+import { buildProvenanceBySection } from '../dashboards/brief-understanding-provenance'
+import { DesignShell } from '../dashboards/shared/design-shell'
+import { UnderstandingFactStrip } from '../dashboards/understanding-fact-strip'
+import { ReopenConceptDialog } from './reopen-concept-dialog'
 
 const understandingStatusLabel: Record<string, string> = {
-  DRAFT: "Draft",
-  UNDER_REVIEW: "Under review",
-  CHANGES_REQUESTED: "Changes requested",
-  CONFIRMED: "Confirmed",
-};
+  DRAFT: 'Draft',
+  UNDER_REVIEW: 'Under review',
+  CHANGES_REQUESTED: 'Changes requested',
+  CONFIRMED: 'Confirmed',
+}
 
 interface UnderstandingContentProps {
-  readonly embedded?: boolean;
+  readonly embedded?: boolean
+  readonly showReviewPanel?: boolean
+  readonly onUploadBrief?: () => void
 }
 
 interface BriefUnderstandingMenuProps {
-  readonly planId?: string;
+  readonly planId?: string
 }
 
 /**
@@ -62,23 +66,23 @@ interface BriefUnderstandingMenuProps {
 export function BriefUnderstandingMenu({
   planId,
 }: BriefUnderstandingMenuProps) {
-  const exportMutation = useExportBriefUnderstandingMutation(planId);
+  const exportMutation = useExportBriefUnderstandingMutation(planId)
 
   /** Downloads the current interpreted baseline in the planner's chosen format. */
-  async function handleExport(format: "pdf" | "docx") {
+  async function handleExport(format: 'pdf' | 'docx') {
     try {
-      const blob = await exportMutation.mutateAsync(format);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `brief-understanding.${format}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      URL.revokeObjectURL(url);
-      feedback.success("Brief Understanding exported");
+      const blob = await exportMutation.mutateAsync(format)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `brief-understanding.${format}`
+      document.body.appendChild(anchor)
+      anchor.click()
+      document.body.removeChild(anchor)
+      URL.revokeObjectURL(url)
+      feedback.success('Brief Understanding exported')
     } catch (error) {
-      feedback.error(error, "Unable to export the Brief Understanding.");
+      feedback.error(error, 'Unable to export the Brief Understanding.')
     }
   }
 
@@ -87,53 +91,53 @@ export function BriefUnderstandingMenu({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: "Understanding of the brief",
+          title: 'Understanding of the brief',
           url: window.location.href,
-        });
-        return;
+        })
+        return
       }
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(window.location.href)
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      feedback.errorMessage("Unable to share this brief.");
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      feedback.errorMessage('Unable to share this brief.')
     }
   }
 
-  if (!planId) return null;
+  if (!planId) return null
 
   return (
-    <div className={cn("relative")}>
+    <div className={cn('relative')}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <MainButton
-            ariaLabel="Share and download"
-            className={cn("size-9")}
+            ariaLabel='Share and download'
+            className={cn('size-9')}
             isDisabled={exportMutation.isPending}
-            size="icon"
-            title="Share and download"
-            type="button"
-            variant="outline"
+            size='icon'
+            title='Share and download'
+            type='button'
+            variant='ghost'
           >
-            <Icon name="MoreHorizontal" provider="lucide" size={16} />
+            <Icon name='MoreHorizontal' size={16} />
           </MainButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align='end'>
           <DropdownMenuItem onSelect={handleShare}>
-            <Icon name="Copy" provider="lucide" size={14} />
+            <Icon name='Copy' size={14} />
             Share
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => handleExport("pdf")}>
-            <Icon name="Download" provider="lucide" size={14} />
+          <DropdownMenuItem onSelect={() => handleExport('pdf')}>
+            <Icon name='DocumentDownload' size={14} />
             Download as PDF
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => handleExport("docx")}>
-            <Icon name="Download" provider="lucide" size={14} />
+          <DropdownMenuItem onSelect={() => handleExport('docx')}>
+            <Icon name='DocumentDownload' size={14} />
             Download as DOCX
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-  );
+  )
 }
 
 /**
@@ -143,61 +147,91 @@ export function BriefUnderstandingMenu({
  */
 export function UnderstandingContent({
   embedded = false,
+  showReviewPanel = true,
+  onUploadBrief,
 }: UnderstandingContentProps) {
-  const params = useParams<{ readonly eventId?: string }>();
+  const params = useParams<{ readonly eventId?: string }>()
   const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
-  const planId = snapshotQuery.data?.overview.planId;
-  const understandingQuery = useBriefUnderstanding(planId);
-  const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data);
-  const hasUnderstanding = Boolean(understandingQuery.data);
-  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false;
-  const authorization = useEventAuthorization(eventId);
+    typeof params.eventId === 'string' ? params.eventId : undefined
+  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const planId = snapshotQuery.data?.overview.planId
+  const understandingQuery = useBriefUnderstanding(planId)
+  const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data)
+  const hasUnderstanding = Boolean(understandingQuery.data)
+  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
+  const authorization = useEventAuthorization(eventId)
   const canEditConcept = canEventAction(
     authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
       : null,
-    "EDIT_CONCEPT",
-  );
-  const reopenConcept = useReopenConceptMutation(eventId);
-  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+    'EDIT_CONCEPT',
+  )
+  const canApprovePlan = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    'APPROVE_PLAN',
+  )
+  const reopenConcept = useReopenConceptMutation(eventId)
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false)
 
   return (
     <article
       className={cn(
-        "mx-auto w-full max-w-6xl",
+        'mx-auto w-full',
         embedded
-          ? "pb-8 pt-8"
-          : "px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12",
+          ? 'pb-8 pt-8'
+          : 'px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12',
       )}
-      id="brief-understanding"
+      id='brief-understanding'
     >
       <div
         className={cn(
           embedded
-            ? "hidden"
-            : "mb-8 flex flex-wrap items-start justify-between gap-4",
+            ? 'hidden'
+            : 'mb-8 flex flex-wrap items-start justify-between gap-4',
         )}
       >
         {!embedded ? (
           <div>
             <>
-              <p className={cn("text-xs font-semibold uppercase tracking-widest text-primary")}>
+              <p
+                className={cn(
+                  'text-xs font-semibold uppercase tracking-widest text-primary',
+                )}
+              >
                 Concept
               </p>
-              <div className={cn("mt-1 flex flex-wrap items-center gap-2.5")}>
-                <h1 className={cn("font-sans text-3xl font-semibold text-foreground")}>
+              <div className={cn('mt-1 flex flex-wrap items-center gap-2.5')}>
+                <h1
+                  className={cn(
+                    'font-sans text-3xl font-semibold text-foreground',
+                  )}
+                >
                   Brief Understanding
                 </h1>
                 {understandingQuery.data ? (
-                  <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold text-success")}>
-                    <Icon name="CheckCircle2" size={13} />
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 text-xs font-semibold text-success',
+                    )}
+                  >
+                    <Icon name='TickCircle' size={13} />
                     {understandingStatusLabel[understandingQuery.data.status]}
                   </span>
                 ) : null}
               </div>
-              <p className={cn("mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted")}>
+              <p
+                className={cn(
+                  'mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted',
+                )}
+              >
                 Derive event decisions from the source brief, resolve open
                 questions, and confirm this baseline before the Big Idea is
                 generated.
@@ -210,23 +244,31 @@ export function UnderstandingContent({
         ) : null}
       </div>
       {conceptLocked && hasUnderstanding ? (
-        <div className={cn("mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs")}>
-          <Icon className={cn("shrink-0 text-foreground-muted")} name="FileCheck" size={15} />
-          <p className={cn("m-0 flex-1 text-sm text-foreground-muted")}>
-            <span className={cn("font-medium text-foreground")}>
+        <div
+          className={cn(
+            'mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-surface-subtle p-4 border border-border',
+          )}
+        >
+          <Icon
+            className={cn('shrink-0 text-foreground-muted')}
+            name='TaskSquare'
+            size={15}
+          />
+          <p className={cn('m-0 flex-1 text-sm text-foreground-muted')}>
+            <span className={cn('font-medium text-foreground')}>
               Concept approved &amp; locked.
-            </span>{" "}
+            </span>{' '}
             This is the baseline the client signed off on — it can&rsquo;t be
             edited in place. Reopen it for amendment to make changes; the client
             must re-approve before you can complete Concept.
           </p>
           {eventId ? (
-            <EventActionGuard eventId={eventId} action="EDIT_CONCEPT">
+            <EventActionGuard eventId={eventId} action='EDIT_CONCEPT'>
               <MainButton
                 onClick={() => setReopenDialogOpen(true)}
-                size="sm"
-                type="button"
-                variant="outline"
+                size='sm'
+                type='button'
+                variant='outline'
               >
                 Reopen for amendment
               </MainButton>
@@ -242,11 +284,11 @@ export function UnderstandingContent({
               { eventId, reason },
               {
                 onSuccess: () => {
-                  setReopenDialogOpen(false);
-                  feedback.success("Concept reopened for amendment");
+                  setReopenDialogOpen(false)
+                  feedback.success('Concept reopened for amendment')
                 },
                 onError: (error) =>
-                  feedback.error(error, "Unable to reopen the concept."),
+                  feedback.error(error, 'Unable to reopen the concept.'),
               },
             )
           }
@@ -255,18 +297,21 @@ export function UnderstandingContent({
           reopening={reopenConcept.isPending}
         />
       ) : null}
-      {snapshotQuery.data?.overview ? (
+      {/* When embedded in the Brief workspace the event facts already live in
+          that page's merged status panel, so we skip the strip to avoid showing
+          the same facts twice. Standalone, the strip still leads the view. */}
+      {!embedded && snapshotQuery.data?.overview ? (
         <UnderstandingFactStrip overview={snapshotQuery.data.overview} />
       ) : null}
-      {planId && understandingQuery.data ? (
-        <div className={cn("mb-8")}>
+      {showReviewPanel && planId && understandingQuery.data ? (
+        <div className={cn('mb-8')}>
           <EventActionGuard
             eventId={eventId}
-            action="EDIT_CONCEPT"
+            action='APPROVE_PLAN'
             fallback={
               <ReadOnlyNotice>
-                Concept review actions are restricted to planners with Concept
-                governance access.
+                Brief confirmation is restricted to planners with approval
+                authority.
               </ReadOnlyNotice>
             }
           >
@@ -276,7 +321,7 @@ export function UnderstandingContent({
                 UNDERSTANDING_CHAPTER_COUNT
               }
               clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
-              confirmedUnedited={understandingQuery.data.status === "CONFIRMED"}
+              confirmedUnedited={understandingQuery.data.status === 'CONFIRMED'}
               eventId={eventId}
               latestVersionNumber={understandingQuery.data.latestVersionNumber}
               planId={planId}
@@ -285,19 +330,19 @@ export function UnderstandingContent({
         </div>
       ) : null}
       {understandingQuery.isLoading || snapshotQuery.isLoading ? (
-        <Skeleton className={cn("h-64 w-full rounded-lg")} />
+        <Skeleton className={cn('h-64 w-full rounded-lg')} />
       ) : understandingQuery.isError ? (
         <EmptyState
-          icon={<Icon name="FileText" />}
-          title="Unable to load the Brief Understanding"
+          icon={<Icon name='DocumentText' />}
+          title='Unable to load the Brief Understanding'
           description={getApiErrorMessage(
             understandingQuery.error,
-            "An unexpected error occurred while loading the Brief Understanding.",
+            'An unexpected error occurred while loading the Brief Understanding.',
           )}
           actions={
             <MainButton
-              variant="outline"
-              size="sm"
+              variant='outline'
+              size='sm'
               onClick={() => understandingQuery.refetch()}
             >
               Retry
@@ -306,17 +351,18 @@ export function UnderstandingContent({
         />
       ) : understandingQuery.data == null && eventId ? (
         <EmptyState
-          icon={<Icon name="ClipboardList" />}
-          title="No brief understanding yet"
-          description="Upload the event brief on the Brief page to generate the understanding document."
+          icon={<Icon name='ClipboardText' />}
+          title='No brief understanding yet'
+          description='Upload the event brief on the Brief page to generate the understanding document.'
           actions={
             <MainButton
-              href={`/events/${eventId}/concept/brief`}
-              size="sm"
-              variant="outline"
+              href={onUploadBrief ? undefined : `/events/${eventId}/concept/brief`}
+              onClick={onUploadBrief}
+              size='sm'
+              variant='primary'
             >
-              <Icon className={cn("mr-2 size-4")} name="Upload" />
-              Go to the Brief
+              <Icon className={cn('mr-2 size-4')} name='DocumentUpload' />
+              Upload brief
             </MainButton>
           }
         />
@@ -327,18 +373,19 @@ export function UnderstandingContent({
           planId={planId}
           provenance={provenance}
           understanding={understandingQuery.data}
+          canConfirmChapters={canApprovePlan}
           readOnly={!canEditConcept}
         />
       ) : null}
     </article>
-  );
+  )
 }
 
 /** Compatibility wrapper for callers outside the canonical Brief route. */
 export function UnderstandingView() {
   return (
-    <DesignShell active="concept">
+    <DesignShell active='concept'>
       <UnderstandingContent />
     </DesignShell>
-  );
+  )
 }

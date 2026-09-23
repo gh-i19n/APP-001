@@ -132,7 +132,7 @@ export function StakeholdersUnderstandingView({
               </div>
               {decides ? (
                 <Badge className='gap-1.5 px-3' variant='primary'>
-                  <Icon name='CheckCircle2' provider='lucide' size={12} />
+                  <Icon name='TickCircle' size={12} />
                   Decision maker
                 </Badge>
               ) : null}

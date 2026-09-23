@@ -3,7 +3,6 @@
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import { Progress } from '@eventorch/ui/components/progress'
 import {
   Tabs,
   TabsContent,
@@ -26,16 +25,15 @@ import {
   BriefUnderstandingMenu,
   UnderstandingContent,
 } from './understanding-view'
-import { UNDERSTANDING_CHAPTER_COUNT } from '../dashboards/brief-understanding-document'
+import {
+  BriefUnderstandingMeta,
+  BriefUnderstandingReviewPanel,
+  UNDERSTANDING_CHAPTER_COUNT,
+} from '../dashboards/brief-understanding-document'
+import { BriefStatusPanel } from '../dashboards/brief-status-panel'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
-
-const understandingStatusLabel: Record<string, string> = {
-  DRAFT: 'Draft',
-  UNDER_REVIEW: 'Under review',
-  CHANGES_REQUESTED: 'Changes requested',
-  CONFIRMED: 'Client confirmed',
-}
+import { EventActionGuard } from '../../components/event-permission-guard'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -57,14 +55,6 @@ export function BriefView() {
   const briefVersions = useBriefVersions(eventId).data ?? []
   const confirmedChapterCount =
     understandingQuery.data?.confirmedChapters?.length ?? 0
-  const chapterProgress = Math.min(
-    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
-    100,
-  )
-  const status = understandingQuery.data
-    ? (understandingStatusLabel[understandingQuery.data.status] ??
-      understandingQuery.data.status)
-    : 'Awaiting source'
 
   return (
     <DesignShell active='concept'>
@@ -72,7 +62,7 @@ export function BriefView() {
         const overview = snapshotQuery.data?.overview
         return (
           <>
-            {overview && eventId ? (
+            {overview && eventId && (
               <EditEventForm
                 defaults={{
                   name: overview.eventName ?? '',
@@ -100,9 +90,9 @@ export function BriefView() {
                 open={editOpen}
                 planActive={data.capabilities.length > 0}
               />
-            ) : null}
+            )}
 
-            {eventId ? (
+            {eventId && (
               <AppDialog
                 className={cn('sm:max-w-4xl')}
                 description='Add the client source material used to build the Brief Understanding.'
@@ -130,14 +120,14 @@ export function BriefView() {
                   }}
                 />
               </AppDialog>
-            ) : null}
+            )}
 
             <div
               className={cn(
                 'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
               )}
             >
-              {briefFeedback ? (
+              {briefFeedback && (
                 <InlineNotice
                   className={cn('mb-7')}
                   title='Brief saved'
@@ -145,14 +135,12 @@ export function BriefView() {
                 >
                   {briefFeedback}
                 </InlineNotice>
-              ) : null}
+              )}
 
               {/* Same header as /events and the Concept overview: the serif
                   display title via the shared PageHeader (`display`), with the
                   source-upload actions in its right-aligned actions slot. */}
               <PageHeader
-                display
-                eyebrow='Concept · Brief'
                 title='Event Brief'
                 description='The shared planning baseline for what the event must achieve, who it serves, and the boundaries the team must respect.'
                 actions={
@@ -160,69 +148,63 @@ export function BriefView() {
                     <MainButton
                       onClick={() => setBriefDialogOpen(true)}
                       type='button'
-                      variant={hasUnderstanding ? 'outline' : 'primary'}
-                      size="sm"
-                      className={cn("h-9")}
+                      variant={hasUnderstanding ? 'primaryOutline' : 'primary'}
+                      size='sm'
+                      className={cn('h-9')}
                     >
-                      <Icon className={cn('mr-2 size-4')} name='Upload' />
+                      <Icon className={cn('mr-2 size-4')} name='DocumentUpload' />
                       {hasUnderstanding ? 'Add new source' : 'Upload brief'}
                     </MainButton>
-                    {hasUnderstanding ? (
+                    {hasUnderstanding && (
                       <BriefUnderstandingMenu planId={planId} />
-                    ) : null}
+                    )}
                   </>
                 }
               />
 
-              <section
-                aria-label='Brief status'
-                className={cn(
-                  'mt-9 grid gap-5 rounded-2xl bg-surface-subtle p-5 shadow-xs sm:grid-cols-3 sm:items-center',
-                )}
-              >
-                <BriefStatusFact label='Document status' value={status} />
-                <BriefStatusFact
-                  label='Current version'
-                  value={
-                    understandingQuery.data
-                      ? `Version ${understandingQuery.data.latestVersionNumber}`
-                      : 'Not generated'
-                  }
-                />
-                <div>
-                  <div
-                    className={cn(
-                      'mb-2 flex items-baseline justify-between gap-3',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'text-xs font-medium text-foreground-muted',
-                      )}
+              {/* One quiet reference band: the document's live status over a
+                  hairline over the static event facts. This replaces the two
+                  competing filled cards that previously stacked here and pulled
+                  attention off the chapter list below. */}
+              <BriefStatusPanel
+                footer={
+                  planId && understandingQuery.data ? (
+                    <EventActionGuard
+                      action='APPROVE_PLAN'
+                      eventId={eventId}
+                      fallback={null}
                     >
-                      Chapter confirmation
-                    </span>
-                    <span
-                      className={cn(
-                        'text-sm font-medium tabular-nums text-foreground',
-                      )}
-                    >
-                      {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT}
-                    </span>
-                  </div>
-                  <Progress
-                    aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
-                    className={cn('h-1.5 bg-surface')}
-                    indicatorClassName={cn('bg-primary')}
-                    value={chapterProgress}
-                  />
-                </div>
-              </section>
+                      <BriefUnderstandingReviewPanel
+                        allChaptersConfirmed={
+                          confirmedChapterCount >= UNDERSTANDING_CHAPTER_COUNT
+                        }
+                        clientContacts={
+                          snapshotQuery.data?.overview.clientContacts ?? []
+                        }
+                        confirmedUnedited={
+                          understandingQuery.data.status === 'CONFIRMED'
+                        }
+                        eventId={eventId}
+                        latestVersionNumber={
+                          understandingQuery.data.latestVersionNumber
+                        }
+                        planId={planId}
+                      />
+                    </EventActionGuard>
+                  ) : null
+                }
+                overview={snapshotQuery.data?.overview}
+                status={
+                  understandingQuery.data ? (
+                    <BriefUnderstandingMeta
+                      understanding={understandingQuery.data}
+                    />
+                  ) : null
+                }
+              />
 
-              <Tabs className={cn('mt-10 gap-0')} defaultValue='understanding'>
-                <TabsList
-                  className={cn('w-full justify-start overflow-x-auto')}
-                >
+              <Tabs className={cn('mt-20 gap-0')} defaultValue='understanding'>
+                <TabsList>
                   <TabsTrigger value='understanding'>
                     Brief Understanding
                   </TabsTrigger>
@@ -231,7 +213,11 @@ export function BriefView() {
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent className={cn('mt-0')} value='understanding'>
-                  <UnderstandingContent embedded />
+                  <UnderstandingContent
+                    embedded
+                    onUploadBrief={() => setBriefDialogOpen(true)}
+                    showReviewPanel={false}
+                  />
                 </TabsContent>
                 <TabsContent className={cn('mt-0')} value='sources'>
                   <BriefPageBody eventId={eventId} versions={briefVersions} />
@@ -242,21 +228,5 @@ export function BriefView() {
         )
       }}
     </DesignShell>
-  )
-}
-
-/** Displays one compact piece of document metadata in the shared status band. */
-function BriefStatusFact({
-  label,
-  value,
-}: {
-  readonly label: string
-  readonly value: string
-}) {
-  return (
-    <div>
-      <p className={cn('text-xs font-medium text-foreground-muted')}>{label}</p>
-      <p className={cn('mt-1 text-sm font-medium text-foreground')}>{value}</p>
-    </div>
   )
 }

@@ -72,7 +72,7 @@ function PackageList({ items }: { readonly items: readonly string[] }) {
         >
           <Icon
             className={cn("mt-1 shrink-0 text-primary")}
-            name="Check"
+            name="TickCircle"
             size={13}
           />
           <span className={cn("min-w-0 break-words")}>{item}</span>
@@ -223,7 +223,7 @@ export function ConceptSummaryPreview({
           </div>
 
           {commercial ? (
-            <div className={cn("min-w-0 rounded-xl bg-surface p-4 shadow-xs")}>
+            <div className={cn("min-w-0 rounded-xl bg-surface p-4 border border-border")}>
               <p
                 className={cn(
                   "m-0 text-xs font-semibold text-foreground-muted",

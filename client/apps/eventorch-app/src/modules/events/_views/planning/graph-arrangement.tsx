@@ -15,9 +15,9 @@ export const GRAPH_ARRANGEMENTS: readonly {
   readonly label: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "capability", label: "Capability", icon: "LayoutDashboard" },
+  { value: "capability", label: "Capability", icon: "Element3" },
   { value: "timeline", label: "Timeline", icon: "Calendar" },
-  { value: "critical-path", label: "Critical path", icon: "TrendingUp" },
+  { value: "critical-path", label: "Critical path", icon: "TrendUp" },
 ];
 
 export function ArrangementToggle({
@@ -43,7 +43,7 @@ export function ArrangementToggle({
       {GRAPH_ARRANGEMENTS.map((arrangement) => (
         <ToggleGroupItem
           aria-label={`Arrange by ${arrangement.label}`}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={arrangement.value}
           value={arrangement.value}
         >
@@ -101,7 +101,7 @@ export function OrientationToggle({
       {GRAPH_ORIENTATIONS.map((orientation) => (
         <ToggleGroupItem
           aria-label={orientation.ariaLabel}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={orientation.value}
           value={orientation.value}
         >
@@ -120,8 +120,8 @@ const GRAPH_OVERLAYS: readonly {
   readonly label: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "risks", label: "Risks", icon: "AlertTriangle" },
-  { value: "blockers", label: "Blockers", icon: "AlertCircle" },
+  { value: "risks", label: "Risks", icon: "Danger" },
+  { value: "blockers", label: "Blockers", icon: "Warning2" },
 ];
 
 export function OverlayToggle({
@@ -145,7 +145,7 @@ export function OverlayToggle({
       {GRAPH_OVERLAYS.map((overlay) => (
         <ToggleGroupItem
           aria-label={`Toggle ${overlay.label} overlay`}
-          className="px-3"
+          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={overlay.value}
           value={overlay.value}
         >

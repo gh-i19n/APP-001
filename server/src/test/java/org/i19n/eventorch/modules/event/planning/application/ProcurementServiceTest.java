@@ -4,11 +4,17 @@ import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCo
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ProcurementRfp;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpCandidate;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RfpProposalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -33,6 +39,8 @@ class ProcurementServiceTest {
     private final ProcurementPort procurementPort = mock(ProcurementPort.class);
     private final CoordinationCommercialPort commercialPort =
         mock(CoordinationCommercialPort.class);
+    private final PackageCommercialService packageCommercialService =
+        mock(PackageCommercialService.class);
     private final EventCollaborationPort eventPort = mock(EventCollaborationPort.class);
     private final ProviderCatalogPort providerCatalogPort = mock(ProviderCatalogPort.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
@@ -47,6 +55,7 @@ class ProcurementServiceTest {
         service = new ProcurementService(
             procurementPort,
             commercialPort,
+            packageCommercialService,
             eventPort,
             providerCatalogPort,
             tenantContext);
@@ -112,7 +121,23 @@ class ProcurementServiceTest {
         proposal.setRfpId(rfp.getId());
         proposal.setCandidateId(candidate.getId());
         proposal.setProposedAmount(BigDecimal.TEN);
+        proposal.setCurrency("GBP");
         proposal.setStatus(RfpProposalStatus.RECOMMENDED);
+        CommercialBudget budget = new CommercialBudget();
+        budget.setId(UUID.randomUUID());
+        budget.setCurrency("GBP");
+        PackageAllocation allocation = new PackageAllocation();
+        allocation.setId(UUID.randomUUID());
+        allocation.setDeliveryPackageId(deliveryPackage.getId());
+        allocation.setAmount(BigDecimal.valueOf(100));
+        allocation.setFundingTreatment(PackageBudgetTreatment.CONTROLLED_BUDGET);
+        CommercialLedgerEntry quote = new CommercialLedgerEntry();
+        quote.setId(UUID.randomUUID());
+        quote.setDeliveryPackageId(deliveryPackage.getId());
+        quote.setServiceEngagementId(engagement.getId());
+        quote.setEntryType(CommercialLedgerEntryType.SUPPLIER_QUOTE);
+        quote.setStatus(CommercialLedgerStatus.APPROVED);
+        quote.setReference("RFP-PROPOSAL:" + proposal.getId());
         when(procurementPort.findRfpByIdAndEventId(rfp.getId(), event.getId()))
             .thenReturn(Optional.of(rfp));
         when(procurementPort.findProposalByIdAndRfpId(proposal.getId(), rfp.getId()))
@@ -120,6 +145,12 @@ class ProcurementServiceTest {
         when(procurementPort.findCandidateByIdAndRfpId(candidate.getId(), rfp.getId()))
             .thenReturn(Optional.of(candidate));
         when(procurementPort.saveProposal(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(commercialPort.findBudgetByEventId(event.getId()))
+            .thenReturn(Optional.of(budget));
+        when(commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()))
+            .thenReturn(java.util.List.of(allocation));
+        when(commercialPort.findLedgerEntriesByBudgetId(budget.getId()))
+            .thenReturn(java.util.List.of(quote));
 
         RfpProposal awarded = service.award(
             "event", rfp.getId(), proposal.getId());

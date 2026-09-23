@@ -308,21 +308,21 @@ export function DeliveryPackageBlueprintPanel({
     >
       <div className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <p className="max-w-2xl text-sm leading-relaxed text-foreground-muted">
+          <p className="max-w-xl text-sm leading-relaxed">
             Each starting point prefills the outcome, scope, provider needs,
-            tasks, outputs, delivery approach, and budget treatment. Nothing is
+            tasks, outputs, delivery approach, and funding source. Nothing is
             added until you review it.
           </p>
           <MainButton
-            icon={<Icon name="Plus" size={14} />}
+            icon={<Icon name="Add" size={14} />}
             isLeftIconVisible
-            variant="outline"
+            variant="primary"
             onClick={onCreateCustom}
           >
             Create custom package
           </MainButton>
         </div>
-        <div className="divide-y divide-border rounded-xl bg-surface px-5 shadow-xs">
+        <div className="divide-y divide-border rounded-xl bg-surface px-5 ">
           {BLUEPRINTS.map((blueprint) => {
             const acceptedPackage = packageByBlueprint.get(blueprint.id);
             const accepted = Boolean(acceptedPackage);
@@ -360,7 +360,7 @@ export function DeliveryPackageBlueprintPanel({
                 <MainButton
                   isDisabled={accepted && !incomplete}
                   size="sm"
-                  variant={accepted ? "outline" : "primary"}
+                  variant={accepted ? "outline" : "primaryOutline"}
                   onClick={() => {
                     if (acceptedPackage && incomplete) {
                       onCompleteBlueprint(acceptedPackage.id, blueprint.draft);

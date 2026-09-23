@@ -11,7 +11,7 @@ import java.util.List;
  * The AI-generated (or deterministically derived) bottom-up budget estimate for
  * an event, produced from the confirmed Understanding of the Brief (scope,
  * location, attendance, programme). It is a Concept-stage advisory artifact —
- * it never overwrites the planner-owned {@code EventBudget.totalAmount}; the
+ * it never overwrites the planner-owned commercial guardrail; the
  * {@link BudgetEstimateAnalysis} compares the two.
  *
  * <p>Each {@link EstimateLine} names the catalog service it funds, so the

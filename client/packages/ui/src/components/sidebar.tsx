@@ -18,7 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "./sheet";
-import { Separator } from "@radix-ui/react-context-menu";
+import { Separator } from "./separator";
 import { Input } from "./input";
 import { Skeleton } from "./skeleton";
 import { MainButton } from "../lib/button";
@@ -26,7 +26,7 @@ import { TooltipContent } from "./tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "calc(var(--spacing) * 80)";
+const SIDEBAR_WIDTH = "calc(var(--spacing) * 70)";
 const SIDEBAR_WIDTH_MOBILE = "calc(var(--spacing) * 68)";
 const SIDEBAR_WIDTH_ICON = "calc(var(--spacing) * 14)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
@@ -252,7 +252,7 @@ function Sidebar({
           className={cn(
             "flex h-full w-full flex-col bg-sidebar bg-sidebar-bg",
             "group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border",
-            "group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm",
+            "group-data-[variant=floating]:border-sidebar-border",
           )}
         >
           {children}
@@ -335,7 +335,7 @@ function SidebarInset({
       className={cn(
         "relative flex w-full flex-1 flex-col",
         "md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl",
-        "md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+        "md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:border-border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
         className,
       )}
       {...properties}
@@ -662,10 +662,7 @@ function SidebarMenuSkeleton({
           data-sidebar="menu-skeleton-icon"
         />
       )}
-      <Skeleton
-        className={cn("h-4 w-3/4")}
-        data-sidebar="menu-skeleton-text"
-      />
+      <Skeleton className={cn("h-4 w-3/4")} data-sidebar="menu-skeleton-text" />
     </div>
   );
 }

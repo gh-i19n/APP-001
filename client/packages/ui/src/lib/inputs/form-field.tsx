@@ -88,9 +88,7 @@ export function FormField({
   const error = errors[name];
   const [showPassword, setShowPassword] = useState(false);
 
-  const errorCls = error
-    ? "border-danger"
-    : "placeholder:text-xs! text-xs!";
+  const errorCls = error ? "ring-2 ring-danger" : "placeholder:text-xs! text-xs!";
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -127,6 +125,7 @@ export function FormField({
                   <Textarea
                     {...field}
                     {...shared}
+                    variant="inset"
                     className={cn("min-h-20 resize-y", errorCls)}
                   />
                 );
@@ -154,6 +153,7 @@ export function FormField({
                       aria-disabled={readOnly || undefined}
                       data-testid={name}
                       tabIndex={readOnly ? -1 : undefined}
+                      variant="inset"
                       className={cn(
                         "w-full",
                         readOnly && "pointer-events-none opacity-100",
@@ -181,6 +181,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type="number"
+                    variant="inset"
                     className={errorCls}
                     value={field.value ?? ""}
                     onChange={(e) => {
@@ -198,6 +199,7 @@ export function FormField({
                         {...field}
                         {...shared}
                         type={showPassword ? "text" : "password"}
+                        variant="inset"
                         className={cn("pr-10", errorCls)}
                         onChange={(e) => {
                           field.onChange(e.target.value);
@@ -251,6 +253,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type="tel"
+                    variant="inset"
                     className={errorCls}
                   />
                 );
@@ -261,6 +264,7 @@ export function FormField({
                     {...field}
                     {...shared}
                     type={type}
+                    variant="inset"
                     className={errorCls}
                   />
                 );

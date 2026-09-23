@@ -250,7 +250,7 @@ export function ClarificationQuestionsPanel({
       <div
         aria-busy="true"
         aria-label="Loading clarification questions"
-        className={cn("overflow-hidden rounded-xl bg-surface shadow-xs")}
+        className={cn("overflow-hidden rounded-xl bg-surface border border-border")}
       >
         {[0, 1, 2].map((row) => (
           <div
@@ -270,8 +270,8 @@ export function ClarificationQuestionsPanel({
   if (issuesQuery.isError) {
     return (
       <EmptyState
-        className="min-h-72 bg-surface shadow-xs"
-        icon={<Icon name="AlertCircle" size={20} />}
+        className="min-h-72 bg-surface border border-border"
+        icon={<Icon name="Warning2" size={20} />}
         title="Clarification questions are unavailable"
         description="The existing decision record is safe. Reconnect and try loading the queue again."
         actions={
@@ -306,7 +306,7 @@ export function ClarificationQuestionsPanel({
       ) : null}
       {snapshotQuery.isError ? (
         <InlineNotice
-          icon={<Icon name="AlertCircle" size={14} />}
+          icon={<Icon name="Warning2" size={14} />}
           title="Some Brief context could not be loaded"
           tone="risk"
         >

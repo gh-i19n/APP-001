@@ -3,6 +3,7 @@
 import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import {
   SidebarInset,
@@ -14,11 +15,13 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { useLogout } from '@/modules/auth'
 import { NotificationBell } from '../../collaboration/notification-bell'
 import { useEventStream } from '../../../hooks/use-event-stream'
+import { usePlanningIssues } from '../../../hooks/use-corporate-plan'
+import { useApprovals } from '../../../hooks/use-approvals'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -34,10 +37,18 @@ import type { EventorchData, EventorchSectionId } from './design-types'
 import { EventSidebar } from './event-sidebar'
 import { LifecycleSwitcher } from './lifecycle-switcher'
 import { useEventorchDesignData } from './use-design-dashboard-data'
+import { ConceptSummaryPreviewFromJson } from '../../lifecycle/concept-summary-preview'
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId
   readonly children: ReactNode | ((data: EventorchData) => ReactNode)
+}
+
+const settingsPageLabels: Readonly<Record<string, string>> = {
+  '/settings/profile': 'Profile',
+  '/settings/collaborators': 'Collaborators',
+  '/settings/notifications': 'Notification preferences',
+  '/settings/roles': 'Roles & Permissions',
 }
 
 /** Converts server stage state into the compact lifecycle switcher's view model. */
@@ -81,6 +92,8 @@ export function DesignShell({ active, children }: DesignShellProperties) {
     isError,
     isFetching,
   } = useEventorchDesignData()
+  const planningIssues = usePlanningIssues(eventId)
+  const approvals = useApprovals(eventId)
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
@@ -88,16 +101,26 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   const owner =
     session?.user?.employee?.fullName ?? designData?.event.owner ?? 'Planner'
   const userEmail = session?.user?.employee?.email
+  const [frozenConceptOpen, setFrozenConceptOpen] = useState(false)
+  const frozenConcept = (approvals.data ?? []).find(
+    (approval) =>
+      approval.subjectType === 'EVENT_PLAN' && Boolean(approval.snapshotJson),
+  )
 
   const stageStates = resolveStageStates(eventStageStates, eventStatus)
+  const openQuestionCount = (planningIssues.data ?? []).filter(
+    (issue) => !['RESOLVED', 'DISMISSED', 'CLOSED'].includes(issue.status),
+  ).length
   const currentStage = deriveCurrentStage(stageStates)
   const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
-  const breadcrumbItems = buildEventBreadcrumbTrail(
-    active,
-    eventId,
-    eventName,
-    pathname,
-  )
+  const settingsPageLabel = settingsPageLabels[pathname]
+  const breadcrumbItems =
+    active === 'settings'
+      ? [
+          { label: 'Settings', href: settingsPageLabel ? '/settings' : undefined },
+          ...(settingsPageLabel ? [{ label: settingsPageLabel }] : []),
+        ]
+      : buildEventBreadcrumbTrail(active, eventId, eventName, pathname)
 
   useEffect(() => {
     const canonicalSlug = designData?.event.slug
@@ -106,7 +129,9 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   }, [designData?.event.slug, eventId, pathname, router])
 
   return (
-    <SidebarProvider className={cn('bg-background text-foreground')}>
+    <SidebarProvider
+      className={cn('h-svh overflow-hidden bg-background text-foreground')}
+    >
       <a
         className={cn(
           'sr-only fixed left-4 top-4 z-60 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground',
@@ -119,12 +144,13 @@ export function DesignShell({ active, children }: DesignShellProperties) {
       <EventSidebar
         active={active}
         eventId={eventId}
+        openQuestionCount={eventId ? openQuestionCount : undefined}
         stageStates={stageStates}
       />
-      <SidebarInset className={cn('min-w-0 bg-background')}>
+      <SidebarInset className={cn('flex min-h-0 min-w-0 flex-col bg-background overflow-hidden')}>
         <header
           className={cn(
-            'sticky top-0 z-50 bg-surface/90 shadow-xs backdrop-blur-md',
+            'sticky top-0 z-50 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm',
           )}
         >
           <div className={cn('flex h-14 items-center gap-2 px-3 sm:px-5')}>
@@ -137,6 +163,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
 
             <div className={cn('min-w-0 flex-1 overflow-hidden')}>
               <BreadcrumbTrail
+                ariaLabel={active === 'settings' ? 'Settings' : 'Event workspace'}
                 className={cn(
                   'min-w-0 overflow-hidden',
                   '[&_[data-slot=breadcrumb-item]:not(:last-child)]:hidden',
@@ -152,6 +179,20 @@ export function DesignShell({ active, children }: DesignShellProperties) {
               currentStageId={currentStage}
               items={stepperItems}
             />
+
+            {frozenConcept?.snapshotJson ? (
+              <MainButton
+                aria-label='View frozen Concept package'
+                className={cn('shrink-0')}
+                size='sm'
+                title='View frozen Concept package'
+                variant='outline'
+                onClick={() => setFrozenConceptOpen(true)}
+              >
+                <Icon name='DocumentText' size={14} />
+                <span className={cn('hidden lg:inline')}>Concept package</span>
+              </MainButton>
+            ) : null}
 
             <div
               className={cn(
@@ -174,7 +215,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                   {
                     label: 'Settings',
                     href: '/settings',
-                    icon: 'Settings',
+                    icon: 'Setting2',
                   },
                 ]}
               />
@@ -183,7 +224,9 @@ export function DesignShell({ active, children }: DesignShellProperties) {
         </header>
 
         <div
-          className={cn('flex min-w-0 flex-1')}
+          className={cn(
+            'flex min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
+          )}
           id='event-workspace-content'
         >
           {typeof children !== 'function' ? (
@@ -202,7 +245,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             >
               <EmptyState
                 className='min-h-96 border-0 bg-surface'
-                icon={<Icon name='LayoutDashboard' size={20} />}
+                icon={<Icon name='Element3' size={20} />}
                 title={
                   isFetching
                     ? 'Loading event snapshot'
@@ -225,6 +268,18 @@ export function DesignShell({ active, children }: DesignShellProperties) {
           )}
         </div>
       </SidebarInset>
+
+      <AppDialog
+        className={cn('sm:max-w-5xl')}
+        description='Read the frozen Concept package that established this event baseline.'
+        open={frozenConceptOpen}
+        title='Frozen Concept package'
+        onOpenChange={setFrozenConceptOpen}
+      >
+        {frozenConcept?.snapshotJson ? (
+          <ConceptSummaryPreviewFromJson json={frozenConcept.snapshotJson} />
+        ) : null}
+      </AppDialog>
     </SidebarProvider>
   )
 }

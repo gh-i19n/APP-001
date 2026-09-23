@@ -197,7 +197,7 @@ class ApplyBriefUnderstandingEditServiceTest {
     private Map<String, tools.jackson.databind.JsonNode> eventNameEdit(String newName) {
         return Map.of(
                 "eventName",
-                JsonMapper.builder().build().createObjectNode().textNode(newName));
+                JsonMapper.builder().build().createObjectNode().stringNode(newName));
     }
 
     @Test

@@ -2,14 +2,20 @@ import { HttpAdapter } from "@/lib/http/http-adapter";
 import type { ApiResponse } from "../types/orchestration";
 import type {
   ActivityEntryDto,
-  CreateWorkItemPayload,
+  AddLeadershipCommentPayload,
+  AddPackageCommentPayload,
+  AddTeamCommentPayload,
+  CreateTaskPayload,
   OrgPlanningIssueDto,
-  OrgWorkItemDto,
-  UpdateWorkItemPayload,
+  OrgTaskDto,
+  UpdateTaskPayload,
   UserNotificationDto,
   WorkCommentDto,
-  WorkItemDto,
-  ServiceCoordinationWorkspaceDto,
+  TaskDto,
+  PackageCollaborationDto,
+  PackageCommentDto,
+  PackageLeadershipDto,
+  PackageTeamDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -22,17 +28,17 @@ function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
 export class CollaborationService {
   constructor(private readonly http: HttpAdapter) {}
 
-  async getMyWork(eventId: string): Promise<readonly WorkItemDto[]> {
-    const response = await this.http.get<ApiResponse<readonly WorkItemDto[]>>(
+  async getMyWork(eventId: string): Promise<readonly TaskDto[]> {
+    const response = await this.http.get<ApiResponse<readonly TaskDto[]>>(
       `/api/v1/events/${eventId}/collaboration/my-work`,
     );
     return unwrap(response?.data, "Unable to load assigned work.");
   }
 
   /** Org-wide counterpart to getMyWork — every event in the current org, not just one. */
-  async getMyWorkAcrossOrg(): Promise<readonly OrgWorkItemDto[]> {
+  async getMyWorkAcrossOrg(): Promise<readonly OrgTaskDto[]> {
     const response = await this.http.get<
-      ApiResponse<readonly OrgWorkItemDto[]>
+      ApiResponse<readonly OrgTaskDto[]>
     >(`/api/v1/organization/collaboration/my-work`);
     return unwrap(response?.data, "Unable to load your open items.");
   }
@@ -88,6 +94,165 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to load event activity.");
   }
 
+  /** Loads one package's contextual discussion and factual activity history. */
+  async getPackageCollaboration(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageCollaborationDto> {
+    const response = await this.http.get<ApiResponse<PackageCollaborationDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration`,
+    );
+    return unwrap(response?.data, "Unable to load package activity and discussion.");
+  }
+
+  /** Posts one durable package discussion update. */
+  async addPackageComment(
+    eventId: string,
+    packageId: string,
+    payload: AddPackageCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the discussion update.");
+  }
+
+  /** Corrects the author's current comment version. */
+  async editPackageComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the discussion update.");
+  }
+
+  /** Removes the author's current comment while retaining its audit tombstone. */
+  async deletePackageComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the discussion update.");
+  }
+
+  /** Loads one package's private Lead Planner ↔ Package Lead thread. */
+  async getPackageLeadership(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageLeadershipDto> {
+    const response = await this.http.get<ApiResponse<PackageLeadershipDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership`,
+    );
+    return unwrap(response?.data, "Unable to load the leadership thread.");
+  }
+
+  /** Posts to the leadership thread; the server resolves the counterpart. */
+  async addLeadershipComment(
+    eventId: string,
+    packageId: string,
+    payload: AddLeadershipCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the leadership message.");
+  }
+
+  /** Corrects the author's current leadership comment version. */
+  async editLeadershipComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the leadership message.");
+  }
+
+  /** Removes the author's leadership comment while retaining its audit tombstone. */
+  async deleteLeadershipComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/leadership/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the leadership message.");
+  }
+
+  /** Loads one package's team thread for active package-team members. */
+  async getPackageTeam(
+    eventId: string,
+    packageId: string,
+  ): Promise<PackageTeamDto> {
+    const response = await this.http.get<ApiResponse<PackageTeamDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team`,
+    );
+    return unwrap(response?.data, "Unable to load the team thread.");
+  }
+
+  /** Posts to the team thread; the server resolves the member recipients. */
+  async addTeamComment(
+    eventId: string,
+    packageId: string,
+    payload: AddTeamCommentPayload,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.post<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to post the team message.");
+  }
+
+  /** Corrects the author's current team comment version. */
+  async editTeamComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+    body: string,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.patch<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments/${commentId}`,
+      { expectedVersion, body },
+    );
+    return unwrap(response?.data, "Unable to edit the team message.");
+  }
+
+  /** Removes the author's team comment while retaining its audit tombstone. */
+  async deleteTeamComment(
+    eventId: string,
+    packageId: string,
+    commentId: string,
+    expectedVersion: number,
+  ): Promise<PackageCommentDto> {
+    const response = await this.http.delete<ApiResponse<PackageCommentDto>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/collaboration/team/comments/${commentId}`,
+      { expectedVersion },
+    );
+    return unwrap(response?.data, "Unable to remove the team message.");
+  }
+
   async getNotifications(
     eventId?: string,
   ): Promise<readonly UserNotificationDto[]> {
@@ -100,12 +265,12 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to load notifications.");
   }
 
-  async listWorkItems(eventId: string, stage?: string): Promise<WorkItemDto[]> {
+  async listTasks(eventId: string, stage?: string): Promise<TaskDto[]> {
     const suffix = stage ? `?stage=${encodeURIComponent(stage)}` : "";
-    const response = await this.http.get<ApiResponse<WorkItemDto[]>>(
-      `/api/v1/events/${eventId}/collaboration/work-items${suffix}`,
+    const response = await this.http.get<ApiResponse<TaskDto[]>>(
+      `/api/v1/events/${eventId}/collaboration/tasks${suffix}`,
     );
-    return unwrap(response?.data, "Unable to load work items.");
+    return unwrap(response?.data, "Unable to load tasks.");
   }
 
   async markNotificationRead(
@@ -133,108 +298,26 @@ export class CollaborationService {
     return unwrap(response?.data, "Unable to mark notifications read.");
   }
 
-  async createWorkItem(
+  async createTask(
     eventId: string,
-    payload: CreateWorkItemPayload,
-  ): Promise<WorkItemDto> {
-    const response = await this.http.post<ApiResponse<WorkItemDto>>(
-      `/api/v1/events/${eventId}/collaboration/work-items`,
+    payload: CreateTaskPayload,
+  ): Promise<TaskDto> {
+    const response = await this.http.post<ApiResponse<TaskDto>>(
+      `/api/v1/events/${eventId}/collaboration/tasks`,
       payload,
     );
-    return unwrap(response?.data, "Unable to create the work item.");
+    return unwrap(response?.data, "Unable to create the task.");
   }
 
-  async updateWorkItem(
+  async updateTask(
     eventId: string,
-    { workItemId, ...payload }: UpdateWorkItemPayload,
-  ): Promise<WorkItemDto> {
-    const response = await this.http.patch<ApiResponse<WorkItemDto>>(
-      `/api/v1/events/${eventId}/collaboration/work-items/${workItemId}`,
+    { taskId, ...payload }: UpdateTaskPayload,
+  ): Promise<TaskDto> {
+    const response = await this.http.patch<ApiResponse<TaskDto>>(
+      `/api/v1/events/${eventId}/collaboration/tasks/${taskId}`,
       payload,
     );
-    return unwrap(response?.data, "Unable to update the work item.");
+    return unwrap(response?.data, "Unable to update the task.");
   }
 
-  async getServiceWorkspace(
-    eventId: string,
-    serviceId: string,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.get<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination`);
-    return unwrap(response?.data, "Unable to load service workspace.");
-  }
-
-  async assignServiceOwner(
-    eventId: string,
-    serviceId: string,
-    teamMemberId: string | null,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/owner`, {
-      teamMemberId,
-    });
-    return unwrap(response?.data, "Unable to assign service owner.");
-  }
-
-  async saveServiceBrief(
-    eventId: string,
-    serviceId: string,
-    briefJson: string,
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(`/api/v1/events/${eventId}/services/${serviceId}/coordination/brief`, {
-      briefJson,
-    });
-    return unwrap(response?.data, "Unable to save service brief.");
-  }
-
-  async createServiceTask(
-    eventId: string,
-    serviceId: string,
-    payload: {
-      readonly title: string;
-      readonly description?: string | null;
-      readonly priority?: string | null;
-      readonly assignedTo?: string | null;
-      readonly dueDate?: string | null;
-    },
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.post<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(
-      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to create service task.");
-  }
-
-  async updateServiceTask(
-    eventId: string,
-    serviceId: string,
-    taskId: string,
-    payload: {
-      readonly title?: string;
-      readonly description?: string | null;
-      readonly clearDescription?: boolean;
-      readonly status?: string;
-      readonly blockedReason?: string | null;
-      readonly clearBlockedReason?: boolean;
-      readonly priority?: string;
-      readonly assignedTo?: string | null;
-      readonly clearAssignedTo?: boolean;
-      readonly dueDate?: string | null;
-      readonly clearDueDate?: boolean;
-    },
-  ): Promise<ServiceCoordinationWorkspaceDto> {
-    const response = await this.http.patch<
-      ApiResponse<ServiceCoordinationWorkspaceDto>
-    >(
-      `/api/v1/events/${eventId}/services/${serviceId}/coordination/tasks/${taskId}`,
-      payload,
-    );
-    return unwrap(response?.data, "Unable to update service task.");
-  }
 }

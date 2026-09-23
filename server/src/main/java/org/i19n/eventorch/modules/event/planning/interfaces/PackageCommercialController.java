@@ -79,4 +79,33 @@ public class PackageCommercialController {
             CoordinationCommercialMutationResponse.LedgerEntry.from(
                 commercialService.appendEntry(eventId, packageId, command))));
     }
+
+    /** Approves one provider invoice after planner-side matching. */
+    @PostMapping("/ledger/{entryId}/approve")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.LedgerEntry>> approveInvoice(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID entryId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.LedgerEntry.from(
+                commercialService.approveInvoice(eventId, packageId, entryId))));
+    }
+
+    /** Rejects a pending invoice with a reason the provider can act on. */
+    @PostMapping("/ledger/{entryId}/reject")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_COMMERCIALS')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.LedgerEntry>> rejectInvoice(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID entryId,
+        @RequestBody RejectInvoiceRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.LedgerEntry.from(
+                commercialService.rejectInvoice(eventId, packageId, entryId, request.reason()))));
+    }
+
+    public record RejectInvoiceRequest(String reason) {}
 }

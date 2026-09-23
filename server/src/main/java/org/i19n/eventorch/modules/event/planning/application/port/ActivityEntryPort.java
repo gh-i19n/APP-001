@@ -12,4 +12,11 @@ public interface ActivityEntryPort {
     );
 
     ActivityEntry saveActivity(ActivityEntry activityEntry);
+
+    /** Returns the durable operational history for one package. */
+    List<ActivityEntry> findTop200ByOrganizationIdAndEventIdAndDeliveryPackageIdOrderByCreatedAtDesc(
+        UUID organizationId,
+        UUID eventId,
+        UUID deliveryPackageId
+    );
 }

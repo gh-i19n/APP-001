@@ -6,7 +6,6 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.TaskDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.ServiceDefinition;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.CapabilityPlan;
-import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.TaskDefinition;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PhaseScope;

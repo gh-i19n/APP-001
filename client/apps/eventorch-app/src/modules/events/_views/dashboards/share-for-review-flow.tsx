@@ -55,6 +55,12 @@ interface ShareForReviewFlowProperties {
    */
   readonly subjectNoun?: string
   readonly disabled?: boolean
+  /**
+   * Extra classes for the trigger button, so a caller can control its width or
+   * emphasis in context — e.g. a full-width primary CTA on mobile that becomes
+   * auto-width on desktop. Merged after the button's own classes via cn().
+   */
+  readonly triggerClassName?: string
 }
 
 /**
@@ -88,6 +94,7 @@ export function ShareForReviewFlow({
   subjectDescription,
   subjectNoun = 'brief',
   disabled = false,
+  triggerClassName,
 }: ShareForReviewFlowProperties) {
   const [step, setStep] = useState<Step>('closed')
   const [selectedEmails, setSelectedEmails] = useState<readonly string[]>([])
@@ -169,13 +176,14 @@ export function ShareForReviewFlow({
   return (
     <>
       <MainButton
+        className={cn(triggerClassName)}
         isDisabled={disabled}
         onClick={() => setStep('recipients')}
         size="default"
         type="button"
         variant="primary"
       >
-        <Icon className="mr-2" name="ExternalLink" size={14} />
+        <Icon className="mr-2" name="Export" size={14} />
         {triggerLabel}
       </MainButton>
 
@@ -266,8 +274,7 @@ export function ShareForReviewFlow({
           <div className="py-2 text-center">
             <Icon
               className="mx-auto mb-3 text-foreground-muted"
-              name="Users"
-              provider="lucide"
+              name="People"
               size={28}
             />
             <p className="m-0 text-sm font-medium text-foreground">
@@ -325,8 +332,7 @@ export function ShareForReviewFlow({
         <div className="py-2 text-center">
           <Icon
             className="mx-auto mb-3 text-success"
-            name="CheckCircle2"
-            provider="lucide"
+            name="TickCircle"
             size={32}
           />
           <p className="m-0 text-sm text-foreground">

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormField } from "@eventorch/ui/lib/inputs";
+import { FormSection } from "@eventorch/ui/components/form-section";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
@@ -27,7 +28,8 @@ import {
 import { updateEventSchema, type UpdateEventFormData } from "../../schemas";
 import {
   CreateEventFormSchema,
-  getSortedFields,
+  CreateEventFormGroups,
+  getGroupedFields,
   resolveFieldType,
   resolveFieldOptions,
 } from "../../form-schemas";
@@ -343,7 +345,7 @@ export function EditEventForm({
   );
 
   const rootError = form.formState.errors.root?.message;
-  const sortedFields = getSortedFields(CreateEventFormSchema);
+  const groupedFields = getGroupedFields(CreateEventFormSchema, CreateEventFormGroups);
   const isPreviewing = previewMutation.isPending;
   const isSaving = mutation.isPending;
 
@@ -353,15 +355,17 @@ export function EditEventForm({
         className="max-w-2xl!"
         footer={
           <div className="flex justify-end gap-3">
-            <Button
+            <MainButton
               onClick={() => onOpenChange(false)}
+              size="default"
               type="button"
               variant="outline"
             >
               Cancel
-            </Button>
-            <Button
-              disabled={isSaving || isPreviewing}
+            </MainButton>
+            <MainButton
+              isDisabled={isSaving || isPreviewing}
+              size="default"
               type="submit"
               variant="primary"
               form="edit-event-form"
@@ -371,7 +375,7 @@ export function EditEventForm({
                 : isSaving
                   ? "Saving…"
                   : "Save changes"}
-            </Button>
+            </MainButton>
           </div>
         }
         onOpenChange={handleFormClose}
@@ -380,14 +384,14 @@ export function EditEventForm({
       >
         {rootError ? (
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
-            <Icon name="AlertTriangle" size={16} />
+            <Icon name="Danger" size={16} />
             {rootError}
           </div>
         ) : null}
 
         {hasUnderstanding ? (
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-sm text-foreground-muted">
-            <Icon className="mt-0.5 shrink-0 text-primary" name="FileText" size={15} />
+            <Icon className="mt-0.5 shrink-0 text-primary" name="DocumentText" size={15} />
             <p className="m-0">
               Brief details are managed in the Brief Understanding — the source
               of truth for this event.{" "}
@@ -396,7 +400,7 @@ export function EditEventForm({
                 href={`/events/${params.eventId ?? eventId}/concept/understanding`}
               >
                 Edit in Brief Understanding
-                <Icon name="ChevronRight" size={12} />
+                <Icon name="ArrowRight2" size={12} />
               </Link>
             </p>
           </div>
@@ -404,29 +408,40 @@ export function EditEventForm({
 
         <FormProvider {...form}>
           <form
-            className="grid grid-cols-2 gap-4"
+            className="space-y-6"
             id="edit-event-form"
             onSubmit={submitForm}
           >
-            {sortedFields.map(([name, fieldSchema]) => (
-              <FormField
-                key={name}
-                name={name}
-                label={fieldSchema["x-label"]}
-                type={resolveFieldType(fieldSchema["x-source"], name)}
-                placeholder={fieldSchema["x-description"]}
-                required={false}
-                readOnly={
-                  ALWAYS_READ_ONLY_FIELDS.has(name) ||
-                  (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
-                }
-                options={
-                  name === "leadPlannerId"
-                    ? memberOptions
-                    : resolveFieldOptions(fieldSchema["x-source"])
-                }
-                className={cn(name === "description" && "col-span-2")}
-              />
+            {groupedFields.map(({ group, fields }, groupIndex) => (
+              <FormSection
+                key={group.key}
+                title={group.label}
+                headingLevel={3}
+                divider={groupIndex > 0}
+              >
+                <div className="grid grid-cols-2 gap-4">
+                  {fields.map(([name, fieldSchema]) => (
+                    <FormField
+                      key={name}
+                      name={name}
+                      label={fieldSchema["x-label"]}
+                      type={resolveFieldType(fieldSchema["x-source"], name)}
+                      placeholder={fieldSchema["x-description"]}
+                      required={false}
+                      readOnly={
+                        ALWAYS_READ_ONLY_FIELDS.has(name) ||
+                        (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
+                      }
+                      options={
+                        name === "leadPlannerId"
+                          ? memberOptions
+                          : resolveFieldOptions(fieldSchema["x-source"])
+                      }
+                      className={cn(name === "description" && "col-span-2")}
+                    />
+                  ))}
+                </div>
+              </FormSection>
             ))}
           </form>
         </FormProvider>

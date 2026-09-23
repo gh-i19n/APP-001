@@ -1,0 +1,35 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - link "e Eventorch" [ref=e6] [cursor=pointer]:
+          - /url: /
+          - generic [ref=e7]: e
+          - generic [ref=e8]: Eventorch
+        - button "Change theme" [ref=e10] [cursor=pointer]:
+          - generic [ref=e17]: Toggle theme
+      - generic [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]: Workspace access
+          - paragraph [ref=e23]: Enter your credentials to continue to your organization.
+        - group [ref=e27]:
+          - generic [ref=e28]:
+            - generic [ref=e29]: Email Address
+            - textbox "Email Address" [ref=e32]:
+              - /placeholder: your@email.com
+          - generic [ref=e33]:
+            - generic [ref=e34]: Password
+            - generic [ref=e37]:
+              - generic [ref=e38]:
+                - textbox "Password" [ref=e39]:
+                  - /placeholder: Enter your password
+                - button "Show password" [ref=e40] [cursor=pointer]
+              - link "Forgot password?" [ref=e45] [cursor=pointer]:
+                - /url: /forgot-password
+          - button "Sign in" [ref=e46] [cursor=pointer]
+        - paragraph [ref=e47]:
+          - text: No account?
+          - link "Create an organization" [ref=e48] [cursor=pointer]:
+            - /url: /register
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e54] [cursor=pointer]

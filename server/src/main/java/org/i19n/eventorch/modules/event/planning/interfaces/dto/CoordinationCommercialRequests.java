@@ -3,12 +3,13 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageAssignmentRole;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
@@ -88,17 +89,30 @@ public final class CoordinationCommercialRequests {
         List<InitialTask> tasks
     ) {}
 
-    /** Assigns a planning-team member to package accountability. */
-    public record AssignPackage(
+    /** Adds an event-team member to a defined package responsibility. */
+    public record AddPackageTeamMember(
         @NotNull UUID teamMemberId,
-        @NotNull PackageAssignmentRole role
+        @NotNull PackageTeamRole role,
+        @NotBlank String responsibility
     ) {}
 
     /** Advances a package's business lifecycle. */
-    public record TransitionPackage(@NotNull DeliveryPackageStatus status) {}
+    public record TransitionPackage(
+        @NotNull DeliveryPackageStatus status,
+        String note
+    ) {}
 
     /** Changes risk/blocked health independently from lifecycle. */
-    public record SetPackageHealth(@NotNull PackageHealth health) {}
+    public record SetPackageHealth(
+        @NotNull PackageHealth health,
+        @Size(max = 1000) String reason
+    ) {}
+
+    /** Updates the package's delivery and funding setup decisions. */
+    public record UpdatePackageSetup(
+        @NotNull DeliveryStrategy deliveryStrategy,
+        @NotNull PackageBudgetTreatment budgetTreatment
+    ) {}
 
     /** Places a package on the event timeline without changing its lifecycle stage. */
     public record SchedulePackage(
@@ -115,8 +129,34 @@ public final class CoordinationCommercialRequests {
         Integer lagDays,
         Boolean blocking,
         Priority criticality,
+        String reason,
+        UUID ownerPackageMemberId
+    ) {}
+
+    /** Connects one service handoff to another service in the same plan. */
+    public record CreateServiceDependency(
+        @NotNull UUID predecessorServiceId,
+        @NotNull UUID successorServiceId,
+        @NotNull UUID successorPackageId,
         String reason
     ) {}
+
+    /** Reassigns follow-through for an active dependency. */
+    public record AssignPackageDependencyOwner(@NotNull UUID ownerPackageMemberId) {}
+
+    /** Opens one operational decision inside a package. */
+    public record CreatePackageDecision(
+        @NotBlank String title,
+        String context,
+        @NotNull UUID ownerPackageMemberId,
+        @NotNull LocalDate dueDate
+    ) {}
+
+    /** Reassigns an unresolved package decision. */
+    public record AssignPackageDecisionOwner(@NotNull UUID ownerPackageMemberId) {}
+
+    /** Records either the decision outcome or why the decision was waived. */
+    public record ResolvePackageDecision(@NotBlank String resolution) {}
 
     /** Changes whether a dependency is still active in the package graph. */
     public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
@@ -160,7 +200,9 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
-        LocalDate targetDeliveryDate
+        @NotNull UUID coordinatorPackageMemberId,
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /** Corrects the descriptive detail of a provider service already on a package. */
@@ -168,8 +210,13 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         @NotBlank String brief,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
-        LocalDate targetDeliveryDate
+        @NotNull UUID coordinatorPackageMemberId,
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow
     ) {}
+
+    /** Assigns the internal package member responsible for one provider service. */
+    public record AssignEngagementCoordinator(@NotNull UUID coordinatorPackageMemberId) {}
 
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
@@ -186,16 +233,41 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         String description,
         @NotBlank String acceptanceCriteria,
-        UUID ownerTeamMemberId,
-        LocalDate dueDate
+        @NotNull UUID ownerPackageMemberId,
+        LocalDate dueDate,
+        PackageScheduleWindow timingProfile,
+        Boolean deemedAcceptanceEnabled,
+        Integer deemedAcceptanceDays
     ) {}
+
+    /** Corrects an unfinished package output without changing its lifecycle. */
+    public record UpdateDeliverable(
+        UUID serviceEngagementId,
+        @NotBlank String name,
+        String description,
+        @NotBlank String acceptanceCriteria,
+        @NotNull UUID ownerPackageMemberId,
+        LocalDate dueDate,
+        @NotNull PackageScheduleWindow timingProfile,
+        @NotNull Boolean deemedAcceptanceEnabled,
+        @NotNull Integer deemedAcceptanceDays
+    ) {}
+
+    /** Moves an unfinished output to another executing package member. */
+    public record AssignDeliverableOwner(@NotNull UUID ownerPackageMemberId) {}
+
+    /** Sends a submitted deliverable back for rework with a reason. */
+    public record RequestDeliverableChanges(@NotBlank String reason) {}
+
+    /** Waives a deliverable that is no longer required, with a reason. */
+    public record WaiveDeliverable(@NotBlank String reason) {}
 
     /** Creates a person-level action inside a package. */
     public record CreateTask(
         @NotBlank String title,
         String description,
         String priority,
-        UUID assignedTo,
+        UUID assignedPackageMemberId,
         LocalDate dueDate
     ) {}
 }

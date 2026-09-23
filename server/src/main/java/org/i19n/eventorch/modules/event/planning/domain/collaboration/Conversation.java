@@ -10,6 +10,7 @@ import org.i19n.eventorch.shared.TenantAwareEntity;
 
 import java.util.UUID;
 
+/** Identifies one durable discussion context inside an event or package. */
 @Entity
 @Table(name = "conversations")
 @Getter
@@ -19,6 +20,10 @@ public class Conversation extends TenantAwareEntity {
 
     @Column(name = "event_id", nullable = false)
     private UUID eventId;
+
+    /** Package boundary for Coordination discussions; null for event-wide contexts. */
+    @Column(name = "delivery_package_id")
+    private UUID deliveryPackageId;
 
     @Column(name = "context_type", nullable = false, length = 40)
     private String contextType;

@@ -14,7 +14,7 @@ export function ConceptCommercialLoading() {
     >
       <div
         className={cn(
-          "rounded-xl bg-surface p-5 shadow-xs sm:p-6 lg:col-span-3",
+          "rounded-xl bg-surface p-5 border border-border sm:p-6 lg:col-span-3",
         )}
       >
         <Skeleton className={cn("h-3 w-32")} />
@@ -24,7 +24,7 @@ export function ConceptCommercialLoading() {
         <Skeleton className={cn("mt-6 h-10 w-full")} />
         <Skeleton className={cn("mt-6 h-28 w-full")} />
       </div>
-      <div className={cn("rounded-xl bg-surface p-5 shadow-xs")}>
+      <div className={cn("rounded-xl bg-surface p-5 border border-border")}>
         <Skeleton className={cn("h-4 w-36")} />
         <Skeleton className={cn("mt-5 h-12 w-full")} />
         <Skeleton className={cn("mt-4 h-12 w-full")} />
@@ -42,8 +42,8 @@ export function ConceptCommercialError({
 }) {
   return (
     <EmptyState
-      className={cn("rounded-xl bg-surface shadow-xs")}
-      icon={<Icon name="AlertCircle" />}
+      className={cn("rounded-xl bg-surface border border-border")}
+      icon={<Icon name="Warning2" />}
       title="Budget estimate could not be loaded"
       description="The commercial authority is still safe. Retry to reconnect to the latest Concept record."
       actions={

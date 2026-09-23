@@ -1,4 +1,4 @@
-'use client';
+'use client'
 
 import {
   AlertDialog,
@@ -9,43 +9,43 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from './alert-dialog';
-import { cn } from '../lib/utils';
-import { Loader2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+} from './alert-dialog'
+import { cn } from '../lib/utils'
+import { Loader2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 export interface ConfirmDialogProps {
   /** Whether the dialog is showing. Controlled by the caller. */
-  readonly open: boolean;
+  readonly open: boolean
   /** Fired when the dialog wants to close (cancel, escape, overlay click). */
-  readonly onOpenChange: (open: boolean) => void;
+  readonly onOpenChange: (open: boolean) => void
   /** Short question naming the action, e.g. "Remove client contact?" */
-  readonly title: ReactNode;
+  readonly title: ReactNode
   /** What will happen, including anything irreversible. */
-  readonly description?: ReactNode;
+  readonly description?: ReactNode
   /** Label for the confirming button. Defaults to "Confirm". */
-  readonly confirmLabel?: string;
+  readonly confirmLabel?: string
   /** Label for the dismissing button. Defaults to "Cancel". */
-  readonly cancelLabel?: string;
+  readonly cancelLabel?: string
   /**
    * Marks the action as destructive, styling the confirm button accordingly.
    * Use for anything that deletes or revokes.
    */
-  readonly destructive?: boolean;
+  readonly destructive?: boolean
   /**
    * Puts the confirm button into its loading state: spinner, `pendingLabel`,
    * and both buttons disabled so the action cannot be fired twice.
    */
-  readonly isPending?: boolean;
+  readonly isPending?: boolean
   /**
    * What the button says while working — phrase it as the action in progress
    * ("Sending…", "Removing…") so the user can see which action they triggered.
    */
-  readonly pendingLabel?: string;
+  readonly pendingLabel?: string
   /** Runs when the user confirms. The caller closes the dialog. */
-  readonly onConfirm: () => void;
+  readonly onConfirm: () => void
   /** Optional extra content rendered between description and footer. */
-  readonly children?: ReactNode;
+  readonly children?: ReactNode
 }
 
 /**
@@ -78,9 +78,9 @@ export function ConfirmDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description ? (
+          {description && (
             <AlertDialogDescription>{description}</AlertDialogDescription>
-          ) : null}
+          )}
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
@@ -90,14 +90,14 @@ export function ConfirmDialog({
           <AlertDialogAction
             className={cn(
               destructive &&
-                'bg-danger text-danger-foreground hover:bg-danger-hover'
+                'bg-danger text-danger-foreground hover:bg-danger-hover',
             )}
             disabled={isPending}
             onClick={(event) => {
               // The caller decides when to close — a mutation may need to run
               // first — so the dialog's own auto-close is suppressed here.
-              event.preventDefault();
-              onConfirm();
+              event.preventDefault()
+              onConfirm()
             }}
           >
             {/*
@@ -108,7 +108,7 @@ export function ConfirmDialog({
             */}
             {isPending ? (
               <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
+                <Loader2 className='mr-2 size-4 animate-spin' />
                 {pendingLabel ?? 'Working…'}
               </>
             ) : (
@@ -118,5 +118,5 @@ export function ConfirmDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
+  )
 }

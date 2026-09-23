@@ -63,7 +63,7 @@ public class ToolRegistry {
         register(VENUE_SOURCING,       "Venue Sourcing",         "Source and evaluate venue options",
             EventCapability.VENUE_AND_PRODUCTION, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), null);
         register(PRODUCTION_CHECKLIST, "Production Checklist",   "Track AV, staging and production tasks",
-            EventCapability.VENUE_AND_PRODUCTION, allPlanningRoles(), "ServiceTask");
+            EventCapability.VENUE_AND_PRODUCTION, allPlanningRoles(), "Task");
         register(GUEST_LIST,           "Guest List",             "Manage attendees and invitations",
             EventCapability.GUEST_MANAGEMENT, allPlanningRoles(), null);
         register(RSVP_TRACKER,         "RSVP Tracker",           "Track responses and attendance confirmations",
@@ -77,7 +77,7 @@ public class ToolRegistry {
         register(SOCIAL_TRACKER,       "Social Media Tracker",   "Track social content and posting schedule",
             EventCapability.MARKETING_AND_COMMS, allPlanningRoles(), null);
         register(BUDGET_BUILDER,       "Budget Builder",         "Build and manage the event budget",
-            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), "EventBudget");
+            EventCapability.RISK_AND_COMPLIANCE, roles(EventRole.LEAD_PLANNER, EventRole.DELIVERY_LEAD), "CommercialBudget");
         register(RFP_BUILDER,          "RFP & Sourcing",         "Issue RFPs and manage supplier proposals",
             EventCapability.RISK_AND_COMPLIANCE, allPlanningRoles(), "Proposal");
         register(RISK_REGISTER,        "Risk Register",          "Identify and track event risks",
@@ -87,7 +87,7 @@ public class ToolRegistry {
         register(TEAM_MANAGER,         "Team Manager",           "Manage event team members and delivery leads",
             EventCapability.TEAM_AND_DELIVERY, roles(EventRole.LEAD_PLANNER), "EventTeamMember");
         register(TASK_BOARD,           "Task Board",             "Track delivery tasks across capabilities",
-            EventCapability.TEAM_AND_DELIVERY, allPlanningRoles(), "ServiceTask");
+            EventCapability.TEAM_AND_DELIVERY, allPlanningRoles(), "Task");
     }
 
     public Collection<ToolDefinition> getAll() {

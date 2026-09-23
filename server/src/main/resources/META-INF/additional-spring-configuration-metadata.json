@@ -53,6 +53,11 @@
     {
       "name": "eventorch.plan-agent.anthropic",
       "description": "Anthropic plan-agent gateway settings."
+    },
+    {
+      "name": "eventorch.vendor-discovery",
+      "type": "org.i19n.eventorch.modules.providermgmt.application.discovery.VendorDiscoveryProperties",
+      "description": "Live external supplier discovery settings."
     }
   ],
   "properties": [
@@ -175,6 +180,11 @@
       "name": "eventorch.plan-agent.anthropic.model",
       "type": "java.lang.String",
       "description": "Model id used by the Anthropic plan-agent gateway."
+    },
+    {
+      "name": "eventorch.vendor-discovery.geoapify-api-key",
+      "type": "java.lang.String",
+      "description": "A description for 'eventorch.vendor-discovery.geoapify-api-key'"
     }
   ]
 }

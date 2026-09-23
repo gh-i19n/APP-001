@@ -41,7 +41,7 @@ class ErrorBoundary extends Component<Properties, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-72 flex-col items-center justify-center rounded-lg bg-surface-subtle p-6 shadow-md">
+        <div className="flex min-h-72 flex-col items-center justify-center rounded-lg border border-border bg-surface-subtle p-6">
           <h2 className="text-xl font-semibold text-danger">
             Something went wrong.
           </h2>

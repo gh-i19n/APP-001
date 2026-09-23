@@ -2,8 +2,8 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateAnalysis;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetEstimateDraft;
+import org.i19n.eventorch.modules.event.planning.application.extraction.model.BudgetComparisonBaseline;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
-import org.i19n.eventorch.modules.event.planning.domain.planning.EventBudget;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -14,8 +14,8 @@ import java.util.Map;
 
 /**
  * Canonical owner of the estimate-vs-given budget comparison. Stateless — the
- * caller (BudgetEstimateService) fetches the estimate draft and the given
- * {@link EventBudget} and passes them in. No repository access, no side effects.
+ * caller fetches the estimate draft and the UOB-derived comparison baseline
+ * and passes them in. No repository access, no side effects.
  *
  * <p>This is the single authoritative place that computes budget variance for
  * the Concept package; no other surface may re-derive it with a parallel
@@ -30,10 +30,13 @@ public class BudgetEstimateAnalyzer {
      */
     private static final BigDecimal TOLERANCE = new BigDecimal("0.10");
 
-    public BudgetEstimateAnalysis analyze(BudgetEstimateDraft estimate, EventBudget givenBudget) {
+    public BudgetEstimateAnalysis analyze(
+        BudgetEstimateDraft estimate,
+        BudgetComparisonBaseline givenBudget
+    ) {
         BudgetEstimateDraft draft = estimate != null ? estimate : BudgetEstimateDraft.empty();
         BigDecimal estimatedTotal = estimatedTotal(draft);
-        BigDecimal given = givenBudget != null ? givenBudget.getTotalAmount() : null;
+        BigDecimal given = givenBudget != null ? givenBudget.amount() : null;
         String currency = resolveCurrency(draft, givenBudget);
 
         BigDecimal variance = null;
@@ -129,12 +132,15 @@ public class BudgetEstimateAnalyzer {
             .doubleValue();
     }
 
-    private String resolveCurrency(BudgetEstimateDraft draft, EventBudget givenBudget) {
+    private String resolveCurrency(
+        BudgetEstimateDraft draft,
+        BudgetComparisonBaseline givenBudget
+    ) {
         if (draft.currency() != null && !draft.currency().isBlank()) {
             return draft.currency();
         }
-        if (givenBudget != null && givenBudget.getCurrency() != null) {
-            return givenBudget.getCurrency();
+        if (givenBudget != null && givenBudget.currency() != null) {
+            return givenBudget.currency();
         }
         return "GBP";
     }

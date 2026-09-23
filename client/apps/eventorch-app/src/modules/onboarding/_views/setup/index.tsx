@@ -88,7 +88,7 @@ export function OnboardingSetup() {
       <CreateEventChooserView
         description="Paste or upload a brief and we'll turn it into a live plan — or start from scratch."
         heading="Let's plan your first event."
-        initialMode={initialPrompt ? "brief" : "choose"}
+        initialMode="brief"
         initialPrompt={initialPrompt}
         key={initialPrompt ?? "choose"}
         onCreated={handleCreated}

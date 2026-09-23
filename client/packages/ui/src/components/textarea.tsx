@@ -1,16 +1,24 @@
 import { cn } from "../lib/utils";
 import * as React from "react";
 
-/** Provides the shared, visibly bounded surface for multi-line form values. */
+/**
+ * Provides the shared, visibly bounded surface for multi-line form values.
+ * `variant="inset"` is grey (inside a card or dialog); `variant="surface"` is
+ * white (on the app background).
+ */
 function Textarea({
   className,
+  variant = "inset",
   ...properties
-}: React.ComponentProps<"textarea">) {
+}: React.ComponentProps<"textarea"> & { variant?: "surface" | "inset" }) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        "text-foreground placeholder:text-foreground-muted placeholder:text-sm placeholder:italic aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 aria-invalid:border-danger flex field-sizing-content min-h-50 w-full rounded-lg border border-border-strong bg-surface-subtle/40 px-3.5 py-2.5 text-sm shadow-none transition-[color,box-shadow] outline-none hover:border-primary/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60",
+        "flex field-sizing-content min-h-32 w-full rounded-md border border-input px-3 py-2.5 text-sm text-foreground placeholder:text-foreground-muted aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/20 transition-[background-color,border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60",
+        variant === "surface"
+          ? "bg-surface hover:border-border-strong"
+          : "bg-surface-subtle hover:border-border-strong focus-visible:bg-surface",
         className,
       )}
       {...properties}

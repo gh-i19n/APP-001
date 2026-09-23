@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { useParams } from "next/navigation";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
@@ -27,16 +27,11 @@ export function RunOfShowView() {
         return (
           <section className="mx-auto w-full max-w-5xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-                Culmination
-              </p>
-              <h1 className="mt-1 font-sans text-3xl font-semibold text-foreground">
-                Run of Show
-              </h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-                A chronological delivery sequence generated from the current
-                service schedule. Open a service to refine its execution work.
-              </p>
+              <PageHeader
+                eyebrow="Culmination · Run of Show"
+                title="Run of Show"
+                description="A chronological delivery sequence generated from the current service schedule. Open a service to refine its execution work."
+              />
             </div>
 
             <LiveTasksPanel eventId={eventId} />
@@ -50,7 +45,7 @@ export function RunOfShowView() {
               <ol className="space-y-3">
                 {scheduledItems.map((item, index) => (
                   <li key={item.id}>
-                    <Card className="border border-border-strong bg-surface py-4">
+                    <Card className="border border-border bg-surface py-4">
                       <CardContent className="flex flex-col items-stretch gap-3 px-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-subtle font-mono text-xs font-semibold text-primary">
                           {index + 1}
@@ -65,19 +60,15 @@ export function RunOfShowView() {
                           </p>
                         </div>
                         {eventId ? (
-                          <Button
-                            asChild
+                          <MainButton
+                            href={`/events/${eventId}/coordination/services`}
                             className="w-full border-border text-primary sm:w-auto"
                             size="sm"
                             variant="outline"
                           >
-                            <Link
-                              href={`/events/${eventId}/services/${item.id}`}
-                            >
-                              Open service
-                              <Icon name="ChevronRight" size={13} />
-                            </Link>
-                          </Button>
+                            Open service
+                            <Icon name="ArrowRight2" size={13} />
+                          </MainButton>
                         ) : null}
                       </CardContent>
                     </Card>

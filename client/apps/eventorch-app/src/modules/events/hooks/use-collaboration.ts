@@ -5,8 +5,11 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { CollaborationService } from "../services/collaboration.service";
 import type {
-  CreateWorkItemPayload,
-  UpdateWorkItemPayload,
+  AddLeadershipCommentPayload,
+  AddPackageCommentPayload,
+  AddTeamCommentPayload,
+  CreateTaskPayload,
+  UpdateTaskPayload,
 } from "../types/collaboration";
 
 const { useServiceQuery, useServiceMutation } =
@@ -92,6 +95,262 @@ export function useEventActivity(eventId?: string) {
   );
 }
 
+/** Loads the package's contextual conversation and factual history. */
+export function usePackageCollaboration(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageCollaboration(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageCollaboration(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Loads one package's private Lead Planner ↔ Package Lead thread. */
+export function usePackageLeadership(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageLeadership(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageLeadership(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Posts a leadership message and refreshes only that thread and notifications. */
+export function useAddLeadershipComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddLeadershipCommentPayload) =>
+      service.addLeadershipComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one leadership comment without discarding the editor draft on failure. */
+export function useEditLeadershipComment(
+  eventId?: string,
+  packageId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editLeadershipComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+      ],
+    },
+  );
+}
+
+/** Removes one leadership comment version through the same package boundary. */
+export function useDeleteLeadershipComment(
+  eventId?: string,
+  packageId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deleteLeadershipComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageLeadership(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Loads one package's team thread for active package-team members. */
+export function usePackageTeamThread(eventId?: string, packageId?: string) {
+  return useServiceQuery(
+    queryKeyRegistry.collaboration.packageTeam(
+      eventId ?? "",
+      packageId ?? "",
+    ),
+    (service) => service.getPackageTeam(eventId!, packageId!),
+    { enabled: Boolean(eventId && packageId), refetchInterval: 60_000 },
+  );
+}
+
+/** Posts a team message and refreshes only that thread and notifications. */
+export function useAddTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddTeamCommentPayload) =>
+      service.addTeamComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one team comment without discarding the editor draft on failure. */
+export function useEditTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editTeamComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+      ],
+    },
+  );
+}
+
+/** Removes one team comment version through the same package boundary. */
+export function useDeleteTeamComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deleteTeamComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageTeam(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+      ],
+    },
+  );
+}
+
+/** Posts a package update and refreshes both package and event histories. */
+export function useAddPackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (service, payload: AddPackageCommentPayload) =>
+      service.addPackageComment(eventId!, packageId!, payload),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+        queryKeyRegistry.collaboration.notifications(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Corrects one comment without discarding the editor draft on failure. */
+export function useEditPackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly commentId: string;
+        readonly expectedVersion: number;
+        readonly body: string;
+      },
+    ) =>
+      service.editPackageComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+        input.body,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
+/** Removes one current comment version through the same package boundary. */
+export function useDeletePackageComment(eventId?: string, packageId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly commentId: string; readonly expectedVersion: number },
+    ) =>
+      service.deletePackageComment(
+        eventId!,
+        packageId!,
+        input.commentId,
+        input.expectedVersion,
+      ),
+    {
+      invalidateQueries: () => [
+        queryKeyRegistry.collaboration.packageCollaboration(
+          eventId ?? "",
+          packageId ?? "",
+        ),
+        queryKeyRegistry.collaboration.activity(eventId ?? ""),
+      ],
+    },
+  );
+}
+
 export function useEventNotifications(eventId?: string) {
   const queryKey = eventId
     ? queryKeyRegistry.collaboration.notifications(eventId)
@@ -103,10 +362,10 @@ export function useEventNotifications(eventId?: string) {
   );
 }
 
-export function useEventWorkItems(eventId?: string, stage?: string) {
+export function useEventTasks(eventId?: string, stage?: string) {
   return useServiceQuery(
-    queryKeyRegistry.collaboration.workItems(eventId ?? "", stage ?? "all"),
-    (service) => service.listWorkItems(eventId!, stage),
+    queryKeyRegistry.collaboration.tasks(eventId ?? "", stage ?? "all"),
+    (service) => service.listTasks(eventId!, stage),
     { enabled: Boolean(eventId), refetchInterval: 30_000 },
   );
 }
@@ -138,14 +397,15 @@ export function useMarkAllNotificationsRead(eventId?: string) {
   );
 }
 
-export function useCreateWorkItem(eventId?: string) {
+export function useCreateTask(eventId?: string) {
   return useServiceMutation(
-    (service, payload: CreateWorkItemPayload) =>
-      service.createWorkItem(eventId!, payload),
+    (service, payload: CreateTaskPayload) =>
+      service.createTask(eventId!, payload),
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        ["collaboration", eventId ?? "", "work-items"],
+        ["collaboration", eventId ?? "", "tasks"],
+        queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId ?? ""),
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
       ],
@@ -153,131 +413,18 @@ export function useCreateWorkItem(eventId?: string) {
   );
 }
 
-export function useUpdateWorkItem(eventId?: string) {
+export function useUpdateTask(eventId?: string) {
   return useServiceMutation(
-    (service, payload: UpdateWorkItemPayload) =>
-      service.updateWorkItem(eventId!, payload),
+    (service, payload: UpdateTaskPayload) =>
+      service.updateTask(eventId!, payload),
     {
       invalidateQueries: () => [
         queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        ["collaboration", eventId ?? "", "work-items"],
+        ["collaboration", eventId ?? "", "tasks"],
+        queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId ?? ""),
+        queryKeyRegistry.events.stageReadiness(eventId ?? "", "COORDINATION"),
         queryKeyRegistry.collaboration.activity(eventId ?? ""),
         queryKeyRegistry.collaboration.notifications(eventId ?? ""),
-      ],
-    },
-  );
-}
-
-export function useServiceCoordination(eventId?: string, serviceId?: string) {
-  return useServiceQuery(
-    queryKeyRegistry.collaboration.serviceWorkspace(
-      eventId ?? "",
-      serviceId ?? "",
-    ),
-    (service) => service.getServiceWorkspace(eventId!, serviceId!),
-    { enabled: Boolean(eventId && serviceId) },
-  );
-}
-
-export function useAssignServiceOwner(eventId?: string, serviceId?: string) {
-  return useServiceMutation(
-    (service, teamMemberId: string | null) =>
-      service.assignServiceOwner(eventId!, serviceId!, teamMemberId),
-    {
-      invalidateQueries: () => [
-        queryKeyRegistry.collaboration.serviceWorkspace(
-          eventId ?? "",
-          serviceId ?? "",
-        ),
-        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
-        queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId ?? ""),
-      ],
-    },
-  );
-}
-
-export function useSaveServiceBrief(eventId?: string, serviceId?: string) {
-  return useServiceMutation(
-    (service, briefJson: string) =>
-      service.saveServiceBrief(eventId!, serviceId!, briefJson),
-    {
-      invalidateQueries: () => [
-        queryKeyRegistry.collaboration.serviceWorkspace(
-          eventId ?? "",
-          serviceId ?? "",
-        ),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
-      ],
-    },
-  );
-}
-
-export function useCreateServiceTask(eventId?: string, serviceId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      payload: {
-        readonly title: string;
-        readonly description?: string | null;
-        readonly priority?: string | null;
-        readonly assignedTo?: string | null;
-        readonly dueDate?: string | null;
-      },
-    ) => service.createServiceTask(eventId!, serviceId!, payload),
-    {
-      invalidateQueries: () => [
-        queryKeyRegistry.collaboration.serviceWorkspace(
-          eventId ?? "",
-          serviceId ?? "",
-        ),
-        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
-      ],
-    },
-  );
-}
-
-export function useUpdateServiceTask(eventId?: string, serviceId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      input: {
-        readonly taskId: string;
-        readonly title?: string;
-        readonly description?: string | null;
-        readonly clearDescription?: boolean;
-        readonly status?: string;
-        readonly blockedReason?: string | null;
-        readonly clearBlockedReason?: boolean;
-        readonly priority?: string;
-        readonly assignedTo?: string | null;
-        readonly clearAssignedTo?: boolean;
-        readonly dueDate?: string | null;
-        readonly clearDueDate?: boolean;
-      },
-    ) =>
-      service.updateServiceTask(eventId!, serviceId!, input.taskId, {
-        title: input.title,
-        description: input.description,
-        clearDescription: input.clearDescription,
-        status: input.status,
-        blockedReason: input.blockedReason,
-        clearBlockedReason: input.clearBlockedReason,
-        priority: input.priority,
-        assignedTo: input.assignedTo,
-        clearAssignedTo: input.clearAssignedTo,
-        dueDate: input.dueDate,
-        clearDueDate: input.clearDueDate,
-      }),
-    {
-      invalidateQueries: () => [
-        queryKeyRegistry.collaboration.serviceWorkspace(
-          eventId ?? "",
-          serviceId ?? "",
-        ),
-        queryKeyRegistry.collaboration.myWork(eventId ?? ""),
-        queryKeyRegistry.collaboration.activity(eventId ?? ""),
       ],
     },
   );

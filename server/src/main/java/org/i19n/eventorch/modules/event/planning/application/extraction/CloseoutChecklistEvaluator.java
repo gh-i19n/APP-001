@@ -1,11 +1,12 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -14,8 +15,8 @@ import java.util.List;
 /**
  * Canonical Completion Checklist for the Closeout stage: the single owner of
  * "what must be true before this event can be closed". Callers pass
- * pre-loaded aggregates; financial totals come from FinancialControlService's
- * snapshot (the variance owner) — this component never recomputes money.
+ * pre-loaded aggregates; financial totals come from the package-commercial
+ * calculator (the variance owner) — this component never recomputes money.
  */
 @Component
 public class CloseoutChecklistEvaluator {
@@ -36,10 +37,11 @@ public class CloseoutChecklistEvaluator {
 
     public ChecklistReport evaluate(
         Event event,
-        List<ServiceTask> tasks,
-        List<WorkItem> workItems,
+        List<PackageDeliverable> deliverables,
+        List<Task> tasks,
         List<Approval> approvals,
         BigDecimal outstandingTotal,
+        long pendingInvoiceCount,
         BigDecimal variance,
         String currency
     ) {
@@ -48,17 +50,18 @@ public class CloseoutChecklistEvaluator {
         boolean stagesClosed =
             event.getStageStatus(EventStage.CONTROL) == StageStatus.COMPLETE
                 && event.getStageStatus(EventStage.CULMINATION) == StageStatus.COMPLETE;
-        long openTasks = safe(tasks).stream()
-            .filter(task -> !"COMPLETED".equalsIgnoreCase(task.getStatus()))
+        long openDeliverables = safe(deliverables).stream()
+            .filter(deliverable -> deliverable.getStatus() != PackageDeliverableStatus.ACCEPTED
+                && deliverable.getStatus() != PackageDeliverableStatus.WAIVED)
             .count();
-        long openWork = safe(workItems).stream()
+        long openWork = safe(tasks).stream()
             .filter(item -> !"DONE".equalsIgnoreCase(item.getStatus()))
             .count();
         long pendingApprovals = safe(approvals).stream()
             .filter(Approval::isPending)
             .count();
-        boolean invoicesSettled = outstandingTotal == null
-            || outstandingTotal.signum() <= 0;
+        boolean invoicesSettled = (outstandingTotal == null
+            || outstandingTotal.signum() <= 0) && pendingInvoiceCount == 0;
         boolean withinAllocation = variance == null || variance.signum() <= 0;
         String money = currency == null ? "" : currency + " ";
 
@@ -73,21 +76,21 @@ public class CloseoutChecklistEvaluator {
                 base + "/overview"
             ),
             new ChecklistItem(
-                "SERVICE_TASKS_COMPLETE",
-                "Service tasks completed",
-                openTasks == 0,
-                openTasks == 0
-                    ? "Every service task is completed."
-                    : openTasks + " task(s) still open across services.",
+                "PACKAGE_OUTPUTS_COMPLETE",
+                "Package outputs accepted",
+                openDeliverables == 0,
+                openDeliverables == 0
+                    ? "Every package output is accepted or waived."
+                    : openDeliverables + " package output(s) still need acceptance.",
                 base + "/coordination/services"
             ),
             new ChecklistItem(
-                "WORK_ITEMS_COMPLETE",
-                "Work items closed",
+                "TASKS_COMPLETE",
+                "Tasks closed",
                 openWork == 0,
                 openWork == 0
-                    ? "No open work items remain."
-                    : openWork + " work item(s) still open.",
+                    ? "No open tasks remain."
+                    : openWork + " task(s) still open.",
                 base + "/my-work"
             ),
             new ChecklistItem(
@@ -104,17 +107,19 @@ public class CloseoutChecklistEvaluator {
                 "Invoices settled",
                 invoicesSettled,
                 invoicesSettled
-                    ? "Nothing is outstanding — invoiced amounts are paid."
-                    : money + plain(outstandingTotal) + " invoiced but not yet paid.",
+                    ? "Nothing is outstanding — invoices are matched and paid."
+                    : pendingInvoiceCount > 0
+                        ? pendingInvoiceCount + " invoice(s) still need planner matching."
+                        : money + plain(outstandingTotal) + " invoiced but not yet paid.",
                 base + "/closeout/reconciliation"
             ),
             new ChecklistItem(
                 "SPEND_WITHIN_ALLOCATION",
-                "Spend within allocation",
+                "Final cost within package budgets",
                 withinAllocation,
                 withinAllocation
-                    ? "Committed spend is within the allocated budget."
-                    : "Committed spend exceeds the allocation by "
+                    ? "Final package forecasts are within their approved budgets."
+                    : "Final package forecasts exceed their approved budgets by "
                         + money + plain(variance) + ".",
                 base + "/closeout/reconciliation"
             )
@@ -122,6 +127,20 @@ public class CloseoutChecklistEvaluator {
 
         int completed = (int) items.stream().filter(ChecklistItem::complete).count();
         return new ChecklistReport(items, completed, items.size());
+    }
+
+    /** Preserves the existing evaluator contract for callers without ledger detail. */
+    public ChecklistReport evaluate(
+        Event event,
+        List<PackageDeliverable> deliverables,
+        List<Task> tasks,
+        List<Approval> approvals,
+        BigDecimal outstandingTotal,
+        BigDecimal variance,
+        String currency
+    ) {
+        return evaluate(
+            event, deliverables, tasks, approvals, outstandingTotal, 0, variance, currency);
     }
 
     private String plain(BigDecimal amount) {

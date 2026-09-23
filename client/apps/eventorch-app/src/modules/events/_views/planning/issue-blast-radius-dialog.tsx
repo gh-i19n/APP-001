@@ -4,7 +4,7 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ImpactPreviewPanel } from "@eventorch/ui/lib/impact-preview";
 import type { ImpactPreviewData } from "@eventorch/ui/lib/impact-preview";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useIssueBlastRadius } from "../../hooks/use-corporate-plan";
 import type { PlanImpactPreviewResponse } from "../../types/corporate-planning";
@@ -71,7 +71,7 @@ export function IssueBlastRadiusDialog({
             changedFieldLabel="this unresolved question"
           />
           {onLogAsRisk ? (
-            <Button
+            <MainButton
               size="sm"
               variant="outline"
               className="w-full gap-2"
@@ -80,9 +80,9 @@ export function IssueBlastRadiusDialog({
                 onLogAsRisk();
               }}
             >
-              <Icon name="Flame" size={14} />
+              <Icon name="Flash" size={14} />
               Log as risk
-            </Button>
+            </MainButton>
           ) : null}
         </div>
       ) : null}

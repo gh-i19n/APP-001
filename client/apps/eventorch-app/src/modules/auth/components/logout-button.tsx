@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button/index';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useState } from 'react';
 import { useLogout } from '../hooks/use-logout';
@@ -20,10 +20,10 @@ export function LogoutButton({ className }: LogoutButtonProperties) {
   };
 
   return (
-    <Button
-      aria-label="Log out"
+    <MainButton
+      ariaLabel="Log out"
       className={className}
-      disabled={isLoggingOut}
+      isDisabled={isLoggingOut}
       onClick={handleLogout}
       size="sm"
       type="button"
@@ -33,6 +33,6 @@ export function LogoutButton({ className }: LogoutButtonProperties) {
       <span className="hidden sm:inline">
         {isLoggingOut ? 'Logging out...' : 'Logout'}
       </span>
-    </Button>
+    </MainButton>
   );
 }

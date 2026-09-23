@@ -22,12 +22,12 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <p className="text-primary-hover/80 text-xs font-semibold mb-4">
+            <p className="mb-4 text-xs font-semibold text-inverse-muted">
               Event orchestration platform
             </p>
             <h1 className="font-sans text-4xl lg:text-5xl 2xl:text-6xl font-normal tracking-tight leading-none text-inverse-foreground m-0 max-w-96">
               A calm workspace for{" "}
-              <em className="text-primary-hover italic">brief-led</em> event
+              <em className="text-inverse-muted italic">brief-led</em> event
               operations.
             </h1>
 

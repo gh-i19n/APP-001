@@ -6,7 +6,7 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import * as React from "react";
 
 function DropdownMenu({
-  modal = false,
+  modal = true,
   ...properties
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return (
@@ -110,7 +110,11 @@ function DropdownMenuCheckboxItem({
       checked={checked}
       {...properties}
     >
-      <span className={cn("pointer-events-none absolute left-2 flex size-3.5 items-center justify-center")}>
+      <span
+        className={cn(
+          "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center",
+        )}
+      >
         <DropdownMenuPrimitive.ItemIndicator>
           <CheckIcon className={cn("size-4")} />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -145,7 +149,11 @@ function DropdownMenuRadioItem({
       )}
       {...properties}
     >
-      <span className={cn("pointer-events-none absolute left-2 flex size-3.5 items-center justify-center")}>
+      <span
+        className={cn(
+          "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center",
+        )}
+      >
         <DropdownMenuPrimitive.ItemIndicator>
           <CircleIcon className={cn("size-2 fill-current")} />
         </DropdownMenuPrimitive.ItemIndicator>

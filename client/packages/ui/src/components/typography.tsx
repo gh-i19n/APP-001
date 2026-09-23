@@ -1,5 +1,5 @@
-import { cn } from '../lib/utils';
-import type { ReactNode } from 'react';
+import { cn } from "../lib/utils";
+import type { ReactNode } from "react";
 
 /**
  * The application's label typography, in one place.
@@ -32,8 +32,8 @@ export function PageEyebrow({ children, className }: LabelProperties) {
   return (
     <p
       className={cn(
-        'm-0 text-xs font-semibold uppercase tracking-widest text-primary',
-        className
+        "m-0 font-mono text-xs font-medium uppercase tracking-wider text-foreground-muted",
+        className,
       )}
     >
       {children}
@@ -48,7 +48,7 @@ export function PageEyebrow({ children, className }: LabelProperties) {
  */
 export function SectionHeading({ children, className }: LabelProperties) {
   return (
-    <p className={cn('m-0 text-sm font-medium text-foreground', className)}>
+    <p className={cn("m-0 text-sm font-medium text-foreground", className)}>
       {children}
     </p>
   );
@@ -60,7 +60,9 @@ export function SectionHeading({ children, className }: LabelProperties) {
  */
 export function FieldLabel({ children, className }: LabelProperties) {
   return (
-    <span className={cn('text-xs font-medium text-foreground-muted', className)}>
+    <span
+      className={cn("text-xs font-medium text-foreground-muted", className)}
+    >
       {children}
     </span>
   );
@@ -73,7 +75,9 @@ export function FieldLabel({ children, className }: LabelProperties) {
  */
 export function ColumnLabel({ children, className }: LabelProperties) {
   return (
-    <span className={cn('text-xs font-medium text-foreground-muted', className)}>
+    <span
+      className={cn("text-xs font-medium text-foreground-muted", className)}
+    >
       {children}
     </span>
   );

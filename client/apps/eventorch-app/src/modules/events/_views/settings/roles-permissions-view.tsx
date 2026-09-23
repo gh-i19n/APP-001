@@ -190,10 +190,10 @@ const ASSIGNMENT_ACCESS_RULES: readonly AssignmentAccessRule[] = [
     condition: "RFP belongs to an accessible package",
   },
   {
-    area: "Work item",
+    area: "Task",
     actor: "Assigned person",
-    access: "Update the assigned work item",
-    condition: "The person is the work item assignee",
+    access: "Update the assigned task",
+    condition: "The person is the task assignee",
   },
   {
     area: "Planning issue",
@@ -217,7 +217,7 @@ const ORG_ROLE_LABEL: Record<string, string> = {
 /** Renders the compact allow/deny marker used in each permission matrix cell. */
 function Cell({ granted }: { readonly granted: boolean }) {
   return granted ? (
-    <Icon name="Check" size={15} className="mx-auto block text-success" />
+    <Icon name="TickCircle" size={15} className="mx-auto block text-success" />
   ) : (
     <span className="mx-auto block text-center text-foreground-muted">—</span>
   );
@@ -312,10 +312,11 @@ export function RolesPermissionsView() {
       <section>
         <h2 className="mb-1 text-sm font-semibold text-foreground">Event roles</h2>
         <p className="mb-3 text-xs text-foreground-muted">
-          Event roles are assigned on each event&rsquo;s People page. Organization
-          Admin access is managed separately through organization membership and
-          grants full event access; package and service assignments further scope
-          what collaborators can edit.
+          These are stable authority profiles, assigned on each event&rsquo;s
+          People page. The planner&rsquo;s local title—such as Technical Producer
+          or Workstream Lead—can be customised there without changing the
+          authority rules. Package and service assignments further scope what
+          collaborators can edit.
         </p>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-sm">
@@ -359,7 +360,7 @@ export function RolesPermissionsView() {
       <section>
         <h2 className="mb-1 text-sm font-semibold text-foreground">Assignment-scoped access</h2>
         <p className="mb-3 text-xs text-foreground-muted">
-          These controls apply to a specific package, service, work item, issue,
+          These controls apply to a specific package, service, task, issue,
           or review. An assignment narrows access to that record; it does not
           grant broad event editing rights.
         </p>

@@ -19,6 +19,8 @@ public record RealtimeSignal(UUID eventId, String topic, UUID recipientId) {
     public static final String TOPIC_NOTIFICATION = "notification";
     /** A client's review/approval decision on the portal (event-wide). */
     public static final String TOPIC_REVIEW = "review";
+    /** A package discussion or package-scoped lifecycle fact changed. */
+    public static final String TOPIC_PACKAGE_COLLABORATION = "package-collaboration";
 
     public static RealtimeSignal activity(UUID eventId) {
         return new RealtimeSignal(eventId, TOPIC_ACTIVITY, null);
@@ -30,5 +32,10 @@ public record RealtimeSignal(UUID eventId, String topic, UUID recipientId) {
 
     public static RealtimeSignal review(UUID eventId) {
         return new RealtimeSignal(eventId, TOPIC_REVIEW, null);
+    }
+
+    /** Nudges package feeds while REST remains the authoritative data path. */
+    public static RealtimeSignal packageCollaboration(UUID eventId) {
+        return new RealtimeSignal(eventId, TOPIC_PACKAGE_COLLABORATION, null);
     }
 }

@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.StageReadinessResponse;
@@ -31,6 +32,7 @@ public class CompleteStageService {
 
     private final EventService eventService;
     private final StageReadinessService stageReadinessService;
+    private final CoordinationCommercialQueryService coordinationQueryService;
 
     @Transactional
     public Event completeStage(String idOrSlug, EventStage stage) {
@@ -51,6 +53,12 @@ public class CompleteStageService {
             }
         } else if (stage == EventStage.COORDINATION) {
             List<String> unmet = unmetBlockers(idOrSlug, stage);
+            var workspace = coordinationQueryService.getWorkspace(idOrSlug);
+            if (workspace.coordinationPlan() == null
+                || workspace.coordinationPlan().getStatus() != CoordinationPlanStatus.BASELINED
+                || workspace.coordinationPlan().getLatestBaselineVersion() < 1) {
+                unmet.add("Approved Coordination baseline");
+            }
             if (!unmet.isEmpty()) {
                 throw new StageGateBlockedException(unmet);
             }

@@ -14,7 +14,8 @@ import type {
   DeliveryPackageTemplateContents,
   CommercialLedgerEntryType,
   DeliveryPackageStatus,
-  PackageAssignmentRole,
+  DeliveryStrategy,
+  PackageTeamRole,
   PackageBudgetTreatment,
   PackageDependencyStatus,
   PackageDependencyType,
@@ -75,11 +76,50 @@ export function useCreateProcurementRfpMutation(eventId?: string) {
   );
 }
 
+/** Revises a private RFP draft before it is issued to suppliers. */
+export function useUpdateProcurementRfpMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly rfpId: string;
+        readonly title: string;
+        readonly scope: string;
+        readonly evaluationCriteria: string;
+        readonly responseDeadline?: string;
+      },
+    ) => service.updateProcurementRfp(eventId!, input.rfpId, input),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
 /** Adds a provider-directory company to an RFP shortlist. */
 export function useShortlistRfpVendorMutation(eventId?: string) {
   return useServiceMutation(
     (service, input: { readonly rfpId: string; readonly providerId: string }) =>
       service.shortlistRfpVendor(eventId!, input.rfpId, input.providerId),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
+/** Extends the response window for an RFP that has not received a proposal. */
+export function useExtendProcurementRfpDeadlineMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly responseDeadline: string },
+    ) =>
+      service.extendProcurementRfpDeadline(
+        eventId!,
+        input.rfpId,
+        input.responseDeadline,
+      ),
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
@@ -270,20 +310,22 @@ export function useApplyDeliveryPackageTemplateMutation(eventId?: string) {
   );
 }
 
-/** Changes package accountability independently from team membership/access. */
-export function useAssignDeliveryPackageMutation(eventId?: string) {
+/** Adds one event-team member to an explicit package responsibility. */
+export function useAddPackageTeamMemberMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
       input: {
         readonly packageId: string;
         readonly teamMemberId: string;
-        readonly role: PackageAssignmentRole;
+        readonly role: PackageTeamRole;
+        readonly responsibility: string;
       },
     ) =>
-      service.assignDeliveryPackage(eventId!, input.packageId, {
+      service.addPackageTeamMember(eventId!, input.packageId, {
         teamMemberId: input.teamMemberId,
         role: input.role,
+        responsibility: input.responsibility,
       }),
     {
       invalidateQueries: () =>
@@ -307,12 +349,14 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
       input: {
         readonly packageId: string;
         readonly status: DeliveryPackageStatus;
+        readonly note?: string;
       },
     ) =>
       service.transitionDeliveryPackage(
         eventId!,
         input.packageId,
         input.status,
+        input.note,
       ),
     {
       invalidateQueries: () =>
@@ -377,9 +421,38 @@ export function useSetDeliveryPackageHealthMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
-      input: { readonly packageId: string; readonly health: PackageHealth },
+      input: {
+        readonly packageId: string;
+        readonly health: PackageHealth;
+        readonly reason: string | null;
+      },
     ) =>
-      service.setDeliveryPackageHealth(eventId!, input.packageId, input.health),
+      service.setDeliveryPackageHealth(
+        eventId!,
+        input.packageId,
+        input.health,
+        input.reason,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Updates the package's delivery and funding setup decisions. */
+export function useUpdateDeliveryPackageSetupMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliveryStrategy: DeliveryStrategy;
+        readonly budgetTreatment: PackageBudgetTreatment;
+      },
+    ) => service.updateDeliveryPackageSetup(eventId!, input.packageId, input),
     {
       invalidateQueries: () =>
         eventId
@@ -423,8 +496,154 @@ export function useCreatePackageDependencyMutation(eventId?: string) {
         readonly blocking?: boolean;
         readonly criticality?: string;
         readonly reason?: string;
+        readonly ownerPackageMemberId?: string;
       },
     ) => service.createPackageDependency(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+export function useCreateServiceDependencyMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly predecessorServiceId: string;
+        readonly successorServiceId: string;
+        readonly successorPackageId: string;
+        readonly reason?: string;
+      },
+    ) => service.createServiceDependency(eventId!, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+export function useSetServiceDependencyStatusMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly dependencyId: string;
+        readonly status: "ACTIVE" | "SATISFIED" | "WAIVED";
+      },
+    ) =>
+      service.setServiceDependencyStatus(
+        eventId!,
+        input.dependencyId,
+        input.status,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns dependency follow-through within its enabling package. */
+export function useAssignPackageDependencyOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly dependencyId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) =>
+      service.assignPackageDependencyOwner(
+        eventId!,
+        input.packageId,
+        input.dependencyId,
+        input.ownerPackageMemberId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Opens a package decision with a named coordinator and deadline. */
+export function useCreatePackageDecisionMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly title: string;
+        readonly context?: string;
+        readonly ownerPackageMemberId: string;
+        readonly dueDate: string;
+      },
+    ) => service.createPackageDecision(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns one unresolved package decision. */
+export function useAssignPackageDecisionOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly decisionId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) =>
+      service.assignPackageDecisionOwner(
+        eventId!,
+        input.packageId,
+        input.decisionId,
+        input.ownerPackageMemberId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Records the outcome of one open package decision. */
+export function useResolvePackageDecisionMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly decisionId: string;
+        readonly action: "decide" | "waive";
+        readonly resolution: string;
+      },
+    ) =>
+      service.resolvePackageDecision(
+        eventId!,
+        input.packageId,
+        input.decisionId,
+        input.action,
+        input.resolution,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -519,6 +738,7 @@ export function useAppendPackageLedgerEntryMutation(eventId?: string) {
         readonly packageId: string;
         readonly packageAllocationId?: string;
         readonly serviceEngagementId?: string;
+        readonly parentEntryId?: string;
         readonly entryType: CommercialLedgerEntryType;
         readonly status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "POSTED";
         readonly amount: number;
@@ -546,7 +766,9 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly name: string;
         readonly brief: string;
         readonly estimatedAmount: number;
+        readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
+        readonly scheduleWindow?: PackageScheduleWindow;
       },
     ) => service.createPackageEngagement(eventId!, input.packageId, input),
     {
@@ -569,7 +791,9 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly name: string;
         readonly brief: string;
         readonly estimatedAmount: number;
+        readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
+        readonly scheduleWindow?: PackageScheduleWindow;
       },
     ) =>
       service.updatePackageEngagement(
@@ -577,6 +801,34 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         input.packageId,
         input.engagementId,
         input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Assigns provider coordination without resubmitting unrelated service fields. */
+export function useAssignPackageEngagementCoordinatorMutation(
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly coordinatorPackageMemberId: string;
+      },
+    ) =>
+      service.assignPackageEngagementCoordinator(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input.coordinatorPackageMemberId,
       ),
     {
       invalidateQueries: () =>
@@ -651,12 +903,81 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
       service,
       input: {
         readonly packageId: string;
+        // Links this output to the provider engagement it belongs to; omitted
+        // for package-level internal deliverables (see the service wrapper).
+        readonly serviceEngagementId?: string;
         readonly name: string;
         readonly description?: string;
         readonly acceptanceCriteria: string;
+        readonly ownerPackageMemberId: string;
         readonly dueDate?: string;
+        // Slice 2 timing + deemed-acceptance config (backend supplies defaults
+        // when omitted: PRE_EVENT, enabled, 5 days).
+        readonly timingProfile?: PackageScheduleWindow;
+        readonly deemedAcceptanceEnabled?: boolean;
+        readonly deemedAcceptanceDays?: number;
       },
     ) => service.createPackageDeliverable(eventId!, input.packageId, input),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Corrects an unfinished deliverable's definition without changing its status. */
+export function useUpdatePackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly serviceEngagementId?: string;
+        readonly name: string;
+        readonly description?: string;
+        readonly acceptanceCriteria: string;
+        readonly ownerPackageMemberId: string;
+        readonly dueDate?: string;
+        readonly timingProfile: PackageScheduleWindow;
+        readonly deemedAcceptanceEnabled: boolean;
+        readonly deemedAcceptanceDays: number;
+      },
+    ) =>
+      service.updatePackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Reassigns preparation of one unfinished accepted output. */
+export function useAssignPackageDeliverableOwnerMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly ownerPackageMemberId: string;
+      },
+    ) =>
+      service.assignPackageDeliverableOwner(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.ownerPackageMemberId,
+      ),
     {
       invalidateQueries: () =>
         eventId
@@ -687,7 +1008,80 @@ export function useAcceptPackageDeliverableMutation(eventId?: string) {
   );
 }
 
-/** Creates a person-level WorkItem within the package outcome. */
+/** Records a deliverable as handed over for review (starts the deemed clock). */
+export function useSubmitPackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly packageId: string; readonly deliverableId: string },
+    ) =>
+      service.submitPackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Sends a submitted deliverable back for rework with a required reason. */
+export function useRequestPackageDeliverableChangesMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.requestPackageDeliverableChanges(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.reason,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Waives a no-longer-required deliverable with a required reason. */
+export function useWaivePackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly deliverableId: string;
+        readonly reason: string;
+      },
+    ) =>
+      service.wavePackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+        input.reason,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Creates a task whose assignee is an active executing package-team member. */
 export function useCreatePackageTaskMutation(eventId?: string) {
   return useServiceMutation(
     (
@@ -697,7 +1091,7 @@ export function useCreatePackageTaskMutation(eventId?: string) {
         readonly title: string;
         readonly description?: string;
         readonly priority?: string;
-        readonly assignedTo?: string;
+        readonly assignedPackageMemberId?: string;
         readonly dueDate?: string;
       },
     ) => service.createPackageTask(eventId!, input.packageId, input),
@@ -708,17 +1102,17 @@ export function useCreatePackageTaskMutation(eventId?: string) {
               queryKeyRegistry.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
-              queryKeyRegistry.collaboration.workItems(eventId, "COORDINATION"),
+              queryKeyRegistry.collaboration.tasks(eventId, "COORDINATION"),
             ]
           : [],
     },
   );
 }
 
-/** Freezes the complete ready portfolio as the Coordination baseline. */
-export function useBaselineCoordinationMutation(eventId?: string) {
+/** Freezes Coordination and enters Control through the governed handover. */
+export function useCoordinationControlHandoverMutation(eventId?: string) {
   return useServiceMutation(
-    (service) => service.baselineCoordination(eventId!),
+    (service) => service.handoverCoordination(eventId!),
     {
       invalidateQueries: () =>
         eventId
@@ -728,6 +1122,8 @@ export function useBaselineCoordinationMutation(eventId?: string) {
               ),
               queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.events.detail(eventId),
+              queryKeyRegistry.events.plannerBlueprint(eventId),
+              queryKeyRegistry.events.all,
             ]
           : [],
     },
@@ -902,6 +1298,28 @@ export function useConfirmUnderstandingChapterMutation(
       input.confirm
         ? service.confirmUnderstandingChapter(planId!, input.chapterId)
         : service.unconfirmUnderstandingChapter(planId!, input.chapterId),
+    {
+      invalidateQueries: () =>
+        [
+          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
+          planId
+            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
+            : null,
+          eventId
+            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
+            : null,
+        ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+/** Confirms all canonical Brief Understanding chapters in one governed action. */
+export function useConfirmAllUnderstandingChaptersMutation(
+  planId?: string,
+  eventId?: string,
+) {
+  return useServiceMutation(
+    (service) => service.confirmAllUnderstandingChapters(planId!),
     {
       invalidateQueries: () =>
         [

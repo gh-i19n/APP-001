@@ -27,13 +27,13 @@ export function BriefPageBody({
   return (
     <section className={cn("py-8 sm:py-10")}>
       <div className={cn("max-w-2xl")}>
-        <p className={cn("text-xs font-semibold uppercase tracking-widest text-foreground-muted")}>
+        <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
           Evidence trail
         </p>
         <h2 className={cn("mt-2 text-2xl font-semibold text-foreground")}>
           Client source history
         </h2>
-        <p className={cn("mt-2 text-sm leading-relaxed text-foreground-muted")}>
+        <p className={cn("mt-2 text-sm leading-relaxed font-light")}>
           Every uploaded brief remains attached to the interpretation it
           informed, so revisions can be traced without replacing the record.
         </p>
@@ -52,8 +52,8 @@ export function BriefPageBody({
         </div>
       ) : (
         <EmptyState
-          className="mt-8 bg-surface-subtle shadow-xs"
-          icon={<Icon name="FileText" />}
+          className="mt-8 bg-surface-subtle border border-border"
+          icon={<Icon name="DocumentText" />}
           title="No source brief yet"
           description="Upload or paste the client brief to generate the planning baseline."
         />

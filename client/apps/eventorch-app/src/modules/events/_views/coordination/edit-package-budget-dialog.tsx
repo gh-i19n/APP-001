@@ -4,13 +4,6 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
@@ -25,6 +18,7 @@ interface EditPackageBudgetDialogProps {
   readonly eventId: string;
   readonly packageId: string;
   readonly allocation: PackageAllocation | null;
+  readonly budgetTreatment: PackageBudgetTreatment;
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -33,22 +27,18 @@ export function EditPackageBudgetDialog({
   eventId,
   packageId,
   allocation,
+  budgetTreatment,
   onOpenChange,
 }: EditPackageBudgetDialogProps) {
   const revise = useReviseDeliveryPackageAllocationMutation(eventId);
-  const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
-  const [fundingTreatment, setFundingTreatment] =
-    useState<PackageBudgetTreatment>("CONTROLLED_BUDGET");
   const [notes, setNotes] = useState("");
   const [reason, setReason] = useState("");
 
   /** Loads the selected purpose each time the planner opens the editor. */
   useEffect(() => {
     if (!allocation) return;
-    setLabel(allocation.label);
     setAmount(String(allocation.amount));
-    setFundingTreatment(allocation.fundingTreatment);
     setNotes(allocation.notes ?? "");
     setReason("");
   }, [allocation]);
@@ -60,9 +50,9 @@ export function EditPackageBudgetDialog({
       {
         packageId,
         allocationId: allocation.id,
-        label,
+        label: "Package budget",
         amount: Number(amount),
-        fundingTreatment,
+        fundingTreatment: budgetTreatment,
         notes: notes || undefined,
         reason,
       },
@@ -72,10 +62,7 @@ export function EditPackageBudgetDialog({
           feedback.success("Package budget revised");
         },
         onError: (requestError) =>
-          feedback.error(
-            requestError,
-            "Unable to revise the package budget.",
-          ),
+          feedback.error(requestError, "Unable to revise the package budget."),
       },
     );
   }
@@ -91,7 +78,6 @@ export function EditPackageBudgetDialog({
           <MainButton
             isDisabled={
               revise.isPending ||
-              !label.trim() ||
               !amount ||
               Number.isNaN(Number(amount)) ||
               Number(amount) < 0 ||
@@ -110,14 +96,6 @@ export function EditPackageBudgetDialog({
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="edit-budget-purpose">Budget purpose</Label>
-          <Input
-            id="edit-budget-purpose"
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor="edit-budget-amount">Planned amount</Label>
           <Input
             id="edit-budget-amount"
@@ -127,28 +105,10 @@ export function EditPackageBudgetDialog({
             onChange={(event) => setAmount(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
-          <Label>How will this be paid for?</Label>
-          <Select
-            value={fundingTreatment}
-            onValueChange={(value) =>
-              setFundingTreatment(value as PackageBudgetTreatment)
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(BUDGET_TREATMENT_LABELS)
-                .filter(([value]) => value !== "TO_BE_ESTIMATED")
-                .map(([value, text]) => (
-                  <SelectItem key={value} value={value}>
-                    {text}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <p className="text-xs text-foreground-muted">
+          Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this in
+          package setup.
+        </p>
         <div className="space-y-2">
           <Label htmlFor="edit-budget-notes">Planning notes</Label>
           <Textarea

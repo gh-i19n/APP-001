@@ -1,125 +1,125 @@
-"use client";
+'use client'
 
-import { cn } from "../lib/utils";
-import * as React from "react";
+import { cn } from '../lib/utils'
+import * as React from 'react'
 
 function Table({
   className,
   containerClassName,
   ...properties
-}: React.ComponentProps<"table"> & { readonly containerClassName?: string }) {
+}: React.ComponentProps<'table'> & { readonly containerClassName?: string }) {
   return (
     <div
-      data-slot="table-container"
+      data-slot='table-container'
       className={cn(
-        "relative min-w-0 max-w-full overflow-x-auto",
+        'relative min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/60 bg-surface shadow-none shadow-black/5',
         containerClassName,
       )}
     >
       <table
-        data-slot="table"
-        className={cn("w-full max-w-full caption-bottom text-sm", className)}
+        data-slot='table'
+        className={cn('w-full max-w-full caption-bottom text-sm', className)}
         {...properties}
       />
     </div>
-  );
+  )
 }
 
 function TableHeader({
   className,
   ...properties
-}: React.ComponentProps<"thead">) {
+}: React.ComponentProps<'thead'>) {
   return (
     <thead
-      data-slot="table-header"
-      className={cn("[&_tr]:border-b bg-surface", className)}
+      data-slot='table-header'
+      className={cn('bg-muted [&_tr]:border-b-0', className)}
       {...properties}
     />
-  );
+  )
 }
 
 function TableBody({
   className,
   ...properties
-}: React.ComponentProps<"tbody">) {
+}: React.ComponentProps<'tbody'>) {
   return (
     <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      data-slot='table-body'
+      className={cn('[&_tr:last-child]:border-0', className)}
       {...properties}
     />
-  );
+  )
 }
 
 function TableFooter({
   className,
   ...properties
-}: React.ComponentProps<"tfoot">) {
+}: React.ComponentProps<'tfoot'>) {
   return (
     <tfoot
-      data-slot="table-footer"
+      data-slot='table-footer'
       className={cn(
-        "bg-surface-subtle/50 border-t font-medium [&>tr]:last:border-b-0",
+        'border-t border-border/60 bg-muted/30 font-medium [&>tr]:last:border-b-0',
         className,
       )}
       {...properties}
     />
-  );
+  )
 }
 
-function TableRow({ className, ...properties }: React.ComponentProps<"tr">) {
+function TableRow({ className, ...properties }: React.ComponentProps<'tr'>) {
   return (
     <tr
-      data-slot="table-row"
+      data-slot='table-row'
       className={cn(
-        "hover:bg-surface-subtle data-[state=selected]:bg-surface-subtle border-b transition-colors",
+        'border-b border-border/60 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/40',
         className,
       )}
       {...properties}
     />
-  );
+  )
 }
 
-function TableHead({ className, ...properties }: React.ComponentProps<"th">) {
+function TableHead({ className, ...properties }: React.ComponentProps<'th'>) {
   return (
     <th
-      data-slot="table-head"
+      data-slot='table-head'
       className={cn(
-        "text-foreground-muted h-10 px-4 text-left text-xs font-medium align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        'h-11 px-4 text-left align-middle text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5',
         className,
       )}
       {...properties}
     />
-  );
+  )
 }
 
 // Cells wrap by default. Forcing nowrap here made every table wider than its
 // container and pushed the whole page into a horizontal scrollbar; a cell that
 // genuinely must stay on one line (a date, a short code) opts in instead.
-function TableCell({ className, ...properties }: React.ComponentProps<"td">) {
+function TableCell({ className, ...properties }: React.ComponentProps<'td'>) {
   return (
     <td
-      data-slot="table-cell"
+      data-slot='table-cell'
       className={cn(
-        "px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5",
+        'px-4 py-3.5 align-middle text-sm text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-0.5',
         className,
       )}
       {...properties}
     />
-  );
+  )
 }
 
 function TableCaption({
   className,
   ...properties
-}: React.ComponentProps<"caption">) {
+}: React.ComponentProps<'caption'>) {
   return (
     <caption
-      data-slot="table-caption"
-      className={cn("text-foreground-muted mt-4 text-sm", className)}
+      data-slot='table-caption'
+      className={cn('text-foreground-muted mt-4 text-sm', className)}
       {...properties}
     />
-  );
+  )
 }
 
 export {
@@ -131,4 +131,4 @@ export {
   TableRow,
   TableCell,
   TableCaption,
-};
+}

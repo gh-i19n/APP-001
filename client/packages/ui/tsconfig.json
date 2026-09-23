@@ -1,8 +1,8 @@
 {
   "extends": "@eventorch/typescript-config/react-library.json",
-  "compilerOptions": {
-    "baseUrl": "."
-  },
+  // "compilerOptions": {
+  //   "baseUrl": "."
+  // },
   "include": [
     "src"
   ],

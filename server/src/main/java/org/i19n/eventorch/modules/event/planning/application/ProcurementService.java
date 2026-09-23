@@ -4,12 +4,17 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ProcurementRfp;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpCandidate;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RfpCandidateStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RfpProposalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
@@ -34,6 +39,7 @@ public class ProcurementService {
 
     private final ProcurementPort procurementPort;
     private final CoordinationCommercialPort commercialPort;
+    private final PackageCommercialService packageCommercialService;
     private final EventCollaborationPort eventPort;
     private final ProviderCatalogPort providerCatalogPort;
     private final TenantContext tenantContext;
@@ -81,6 +87,33 @@ public class ProcurementService {
         return procurementPort.saveRfp(rfp);
     }
 
+    /**
+     * Revises a draft before it is shared with suppliers. Issued RFPs are
+     * immutable so candidates never respond to a silently changed brief.
+     */
+    @Transactional
+    public ProcurementRfp updateRfp(
+        String eventIdOrSlug,
+        UUID rfpId,
+        UpdateRfpCommand command
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT) {
+            throw new IllegalStateException("Only an RFP draft can be edited. Create an amendment after issuing it.");
+        }
+        if (isBlank(command.title()) || isBlank(command.scope())
+            || isBlank(command.evaluationCriteria())) {
+            throw new IllegalArgumentException(
+                "RFP title, requested scope, and evaluation criteria are required.");
+        }
+        rfp.setTitle(command.title().trim());
+        rfp.setScope(command.scope().trim());
+        rfp.setEvaluationCriteria(command.evaluationCriteria().trim());
+        rfp.setResponseDeadline(command.responseDeadline());
+        return procurementPort.saveRfp(rfp);
+    }
+
     /** Adds a provider-directory company to an RFP shortlist. */
     @Transactional
     public RfpCandidate shortlist(
@@ -90,8 +123,10 @@ public class ProcurementService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
-        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT) {
-            throw new IllegalStateException("Add vendors while the RFP is still being prepared.");
+        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT
+            && rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
+            throw new IllegalStateException(
+                "Vendors can be added while the RFP is being prepared or awaiting responses.");
         }
         Provider provider = providerCatalogPort
             .findProviderByIdAndOrganizationId(providerId, tenantContext.getOrganizationId())
@@ -107,7 +142,33 @@ public class ProcurementService {
         candidate.setProviderName(provider.getName());
         candidate.setContactEmail(provider.getContactEmail());
         candidate.setContactPhone(provider.getContactPhone());
+        if (rfp.getStatus() == ProcurementRfpStatus.ISSUED) {
+            candidate.setStatus(RfpCandidateStatus.INVITED);
+            candidate.setInvitedAt(Instant.now());
+        }
         return procurementPort.saveCandidate(candidate);
+    }
+
+    /** Extends an issued RFP only when vendors have not yet responded. */
+    @Transactional
+    public ProcurementRfp extendResponseDeadline(
+        String eventIdOrSlug,
+        UUID rfpId,
+        LocalDate responseDeadline
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
+            throw new IllegalStateException("Only an RFP awaiting responses can have its deadline extended.");
+        }
+        if (responseDeadline == null || !responseDeadline.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Choose a new response deadline after today.");
+        }
+        if (!procurementPort.findProposalsByRfpId(rfpId).isEmpty()) {
+            throw new IllegalStateException("Responses have been received. Review them instead of extending the deadline.");
+        }
+        rfp.setResponseDeadline(responseDeadline);
+        return procurementPort.saveRfp(rfp);
     }
 
     /** Issues the RFP to every shortlisted vendor in one deliberate action. */
@@ -186,7 +247,9 @@ public class ProcurementService {
         proposal.setStatus(RfpProposalStatus.RECOMMENDED);
         rfp.setStatus(ProcurementRfpStatus.RECOMMENDED);
         procurementPort.saveRfp(rfp);
-        return procurementPort.saveProposal(proposal);
+        RfpProposal saved = procurementPort.saveProposal(proposal);
+        recordSupplierQuote(event, rfp, saved);
+        return saved;
     }
 
     /** Awards the recommended proposal and binds the selected vendor to the service engagement. */
@@ -210,8 +273,93 @@ public class ProcurementService {
         engagement.setSelectedProposalId(proposal.getId());
         engagement.setLifecycleStatus(ServiceEngagementStatus.AWARDED);
         commercialPort.saveEngagement(engagement);
+        recordCommitment(event, rfp, proposal);
         procurementPort.saveRfp(rfp);
         return procurementPort.saveProposal(proposal);
+    }
+
+    /** Records the recommended supplier quote as the current forecast evidence. */
+    private void recordSupplierQuote(
+        Event event,
+        ProcurementRfp rfp,
+        RfpProposal proposal
+    ) {
+        CommercialBudget budget = requireCommercialBudget(event.getId());
+        PackageAllocation allocation = requirePackageAllocation(rfp.getDeliveryPackageId());
+        CommercialLedgerEntry previousQuote = commercialPort
+            .findLedgerEntriesByBudgetId(budget.getId()).stream()
+            .filter(entry -> rfp.getServiceEngagementId().equals(entry.getServiceEngagementId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.SUPPLIER_QUOTE)
+            .filter(entry -> entry.getStatus() == CommercialLedgerStatus.APPROVED
+                || entry.getStatus() == CommercialLedgerStatus.POSTED)
+            .max(java.util.Comparator.comparing(CommercialLedgerEntry::getCreatedAt))
+            .orElse(null);
+        packageCommercialService.appendEntry(
+            event.getId().toString(),
+            rfp.getDeliveryPackageId(),
+            new PackageCommercialService.AppendLedgerEntryCommand(
+                allocation.getId(),
+                rfp.getServiceEngagementId(),
+                null,
+                previousQuote == null ? null : previousQuote.getId(),
+                CommercialLedgerEntryType.SUPPLIER_QUOTE,
+                CommercialLedgerStatus.APPROVED,
+                proposal.getProposedAmount(),
+                proposal.getCurrency(),
+                "RFP-PROPOSAL:" + proposal.getId(),
+                proposal.getDeliverySummary(),
+                LocalDate.now()
+            )
+        );
+    }
+
+    /** Records the awarded quote as a commitment linked to its quote evidence. */
+    private void recordCommitment(
+        Event event,
+        ProcurementRfp rfp,
+        RfpProposal proposal
+    ) {
+        CommercialBudget budget = requireCommercialBudget(event.getId());
+        PackageAllocation allocation = requirePackageAllocation(rfp.getDeliveryPackageId());
+        CommercialLedgerEntry quote = commercialPort.findLedgerEntriesByBudgetId(budget.getId()).stream()
+            .filter(entry -> rfp.getServiceEngagementId().equals(entry.getServiceEngagementId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.SUPPLIER_QUOTE)
+            .filter(entry -> ("RFP-PROPOSAL:" + proposal.getId()).equals(entry.getReference()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(
+                "The recommended supplier quote must be recorded before it can be awarded."));
+        packageCommercialService.appendEntry(
+            event.getId().toString(),
+            rfp.getDeliveryPackageId(),
+            new PackageCommercialService.AppendLedgerEntryCommand(
+                allocation.getId(),
+                rfp.getServiceEngagementId(),
+                quote.getId(),
+                null,
+                CommercialLedgerEntryType.COMMITMENT,
+                CommercialLedgerStatus.APPROVED,
+                proposal.getProposedAmount(),
+                proposal.getCurrency(),
+                "RFP-AWARD:" + proposal.getId(),
+                "Awarded supplier proposal",
+                LocalDate.now()
+            )
+        );
+    }
+
+    /** Loads the executable Coordination budget for one event. */
+    private CommercialBudget requireCommercialBudget(UUID eventId) {
+        return commercialPort.findBudgetByEventId(eventId)
+            .orElseThrow(() -> new IllegalStateException(
+                "The event does not have an executable Coordination budget."));
+    }
+
+    /** Loads the package's single authoritative funding allocation. */
+    private PackageAllocation requirePackageAllocation(UUID packageId) {
+        return commercialPort.findActiveAllocationsByPackageId(packageId).stream()
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(
+                "Set the package funding before selecting a supplier."));
     }
 
     /** Resolves an event inside the signed-in organization. */
@@ -257,6 +405,14 @@ public class ProcurementService {
 
     /** Input for preparing an RFP draft. */
     public record CreateRfpCommand(
+        String title,
+        String scope,
+        String evaluationCriteria,
+        LocalDate responseDeadline
+    ) {}
+
+    /** Input for revising an RFP draft before it is issued. */
+    public record UpdateRfpCommand(
         String title,
         String scope,
         String evaluationCriteria,

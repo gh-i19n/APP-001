@@ -44,15 +44,12 @@ export function Login() {
           <div className='text-foreground-muted text-xs font-medium mb-2'>
             Workspace access
           </div>
-          <h1 className='font-sans text-2xl font-medium tracking-tight text-foreground m-0'>
-            Sign in
-          </h1>
           <p className='text-foreground-muted text-sm mt-1.5 m-0'>
             Enter your credentials to continue to your organization.
           </p>
         </div>
 
-        <Card className='border border-border-strong rounded-lg bg-surface'>
+        <Card className='border border-border rounded-lg bg-surface'>
           <CardContent className='p-6'>
             <FormProvider {...form}>
               <form onSubmit={submitLogin} className='space-y-5'>

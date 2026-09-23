@@ -328,7 +328,7 @@ function ScopeListEditor({
           type="button"
           variant="ghost"
         >
-          <Icon name="Plus" size={12} />
+          <Icon name="Add" size={12} />
           Add
         </MainButton>
       </div>

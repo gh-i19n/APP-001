@@ -1,4 +1,4 @@
-export interface WorkItemDto {
+export interface TaskDto {
   readonly id: string;
   readonly eventId: string;
   readonly conversationId: string | null;
@@ -11,8 +11,10 @@ export interface WorkItemDto {
   readonly title: string;
   readonly description: string | null;
   readonly status: string;
+  readonly blockedReason: string | null;
   readonly priority: string;
   readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
   readonly reportedBy: string | null;
   readonly dueDate: string | null;
   readonly completedAt: string | null;
@@ -21,8 +23,8 @@ export interface WorkItemDto {
   readonly version: number;
 }
 
-/** Same shape as WorkItemDto, plus the owning event's identity — backs the org-wide "your open items" view on the Events list. */
-export interface OrgWorkItemDto extends WorkItemDto {
+/** Same shape as TaskDto, plus the owning event's identity — backs the org-wide "your open items" view on the Events list. */
+export interface OrgTaskDto extends TaskDto {
   readonly eventName: string | null;
   readonly eventSlug: string | null;
   readonly eventStatus: string | null;
@@ -48,7 +50,7 @@ export interface OrgPlanningIssueDto {
   readonly createdAt: string;
 }
 
-export interface CreateWorkItemPayload {
+export interface CreateTaskPayload {
   readonly title: string;
   readonly description?: string | null;
   readonly stage?: string | null;
@@ -57,121 +59,21 @@ export interface CreateWorkItemPayload {
   readonly priority?: string | null;
 }
 
-export interface UpdateWorkItemPayload {
-  readonly workItemId: string;
+export interface UpdateTaskPayload {
+  readonly taskId: string;
   readonly expectedVersion?: number;
   readonly title?: string;
   readonly description?: string | null;
   readonly stage?: string | null;
   readonly status?: string;
+  readonly blockedReason?: string | null;
   readonly assignedTo?: string | null;
+  /** Exact package-team responsibility used when updating a package task. */
+  readonly assignedPackageMemberId?: string | null;
   readonly clearAssignedTo?: boolean;
   readonly dueDate?: string | null;
   readonly clearDueDate?: boolean;
   readonly priority?: string | null;
-}
-
-export interface ServiceCoordinationTaskDto {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string | null;
-  readonly status:
-    | "PENDING"
-    | "READY"
-    | "IN_PROGRESS"
-    | "COMPLETED"
-    | "BLOCKED"
-    | "CANCELLED";
-  readonly priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  readonly assignedTo: string | null;
-  readonly dueDate: string | null;
-  readonly blockedReason: string | null;
-  readonly sortOrder: number;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface ServiceCoordinationProposalDto {
-  readonly id: string;
-  readonly providerId: string;
-  readonly providerName: string;
-  readonly offeringId: string | null;
-  readonly invitationId: string | null;
-  readonly title: string;
-  readonly proposedScope: string | null;
-  readonly proposedAmount: number | null;
-  readonly currency: string;
-  readonly validUntil: string | null;
-  readonly status: string;
-  readonly submittedAt: string | null;
-  readonly reviewedAt: string | null;
-  readonly reviewNotes: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface ServiceCoordinationAssignmentDto {
-  readonly id: string;
-  readonly providerId: string;
-  readonly providerName: string;
-  readonly offeringId: string | null;
-  readonly status: string;
-  readonly agreedScope: string | null;
-  readonly agreedCost: number | null;
-  readonly contractReference: string | null;
-  readonly startDate: string | null;
-  readonly endDate: string | null;
-  readonly invitationId: string | null;
-  readonly assignedBy: string;
-  readonly assignedAt: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface ServiceCoordinationInvitationDto {
-  readonly id: string;
-  readonly providerId: string;
-  readonly providerName: string;
-  readonly status: string;
-  readonly channel: string;
-  readonly phoneSnapshot: string;
-  readonly sentAt: string;
-  readonly respondedAt: string | null;
-  readonly expiresAt: string;
-}
-
-export interface ServiceCoordinationActivityDto {
-  readonly id: string;
-  readonly activityType: string;
-  readonly entityType: string;
-  readonly entityId: string;
-  readonly actorId: string | null;
-  readonly summary: string;
-  readonly detailsJson: string | null;
-  readonly createdAt: string;
-}
-
-export interface ServiceCoordinationWorkspaceDto {
-  readonly serviceId: string;
-  readonly planId: string;
-  readonly serviceName: string;
-  readonly category: string;
-  readonly lifecycleStatus: string;
-  readonly priority: string;
-  readonly assignedTeamMemberId: string | null;
-  readonly owner: {
-    readonly teamMemberId: string;
-    readonly userId: string;
-    readonly name: string;
-    readonly role: string | null;
-  } | null;
-  readonly workspaceBriefJson: string | null;
-  readonly taskProgressPercent: number;
-  readonly tasks: readonly ServiceCoordinationTaskDto[];
-  readonly proposals: readonly ServiceCoordinationProposalDto[];
-  readonly assignments: readonly ServiceCoordinationAssignmentDto[];
-  readonly invitations: readonly ServiceCoordinationInvitationDto[];
-  readonly vendorActivity: readonly ServiceCoordinationActivityDto[];
 }
 
 export interface WorkCommentDto {
@@ -194,6 +96,94 @@ export interface ActivityEntryDto {
   readonly summary: string;
   readonly detailsJson: string | null;
   readonly createdAt: string;
+}
+
+/** One saved package discussion update attached to a validated subject. */
+export interface PackageCommentDto {
+  readonly id: string;
+  readonly version: number;
+  readonly authorId: string;
+  readonly contextType: string;
+  readonly contextId: string;
+  readonly replyToCommentId: string | null;
+  readonly body: string | null;
+  readonly mentionedPackageMemberIds: readonly string[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly editedAt: string | null;
+  readonly deletedAt: string | null;
+}
+
+/** One automatic package lifecycle fact, separate from human discussion. */
+export interface PackageActivityDto {
+  readonly id: string;
+  readonly activityType: string;
+  readonly entityType: string;
+  readonly entityId: string;
+  readonly actorId: string | null;
+  readonly summary: string;
+  readonly detailsJson: string | null;
+  readonly createdAt: string;
+}
+
+/** Complete package collaboration feed loaded over the durable REST path. */
+export interface PackageCollaborationDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly activity: readonly PackageActivityDto[];
+}
+
+/** Contextual comment command; mentions use exact package membership IDs. */
+export interface AddPackageCommentPayload {
+  readonly contextType: string;
+  readonly contextId: string;
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
+  readonly mentionedPackageMemberIds: readonly string[];
+}
+
+/** Which side of a leadership thread the caller stands on, per the server. */
+export type LeadershipViewerRole = "LEAD_PLANNER" | "PACKAGE_LEAD";
+
+/** The other side of a leadership thread, resolved by the server. */
+export interface LeadershipCounterpartDto {
+  readonly name: string | null;
+  readonly reachable: boolean;
+}
+
+/** Private Lead Planner ↔ Package Lead thread for one delivery package. */
+export interface PackageLeadershipDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly viewerRole: LeadershipViewerRole;
+  readonly counterpart: LeadershipCounterpartDto | null;
+  readonly canPost: boolean;
+  readonly unavailableReason:
+    | "NO_PACKAGE_LEAD"
+    | "NO_LEAD_PLANNER"
+    | "READ_ONLY"
+    | null;
+}
+
+/** Leadership comment command; the server resolves the counterpart recipient. */
+export interface AddLeadershipCommentPayload {
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
+}
+
+/** Explicit Messages thread discriminator, mirrored by the server API. */
+export type MessageThread = "PACKAGE_TEAM" | "LEADERSHIP";
+
+/** Package team thread for active package-team members. */
+export interface PackageTeamDto {
+  readonly comments: readonly PackageCommentDto[];
+  readonly viewerPackageRole: string | null;
+  readonly canPost: boolean;
+  readonly unavailableReason: "READ_ONLY" | null;
+}
+
+/** Team comment command; the server resolves the member recipients. */
+export interface AddTeamCommentPayload {
+  readonly replyToCommentId?: string | null;
+  readonly body: string;
 }
 
 export interface UserNotificationDto {

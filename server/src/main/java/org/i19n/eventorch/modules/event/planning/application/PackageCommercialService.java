@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -84,9 +85,10 @@ public class PackageCommercialService {
         PackageAllocation saved = commercialPort.saveAllocation(allocation);
         deliveryPackage.setBudgetTreatment(command.fundingTreatment());
         commercialPort.savePackage(deliveryPackage);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "PACKAGE_BUDGET_ALLOCATED",
             PACKAGE_ENTITY,
             deliveryPackage.getId(),
@@ -134,9 +136,10 @@ public class PackageCommercialService {
         allocation.setAmount(command.amount());
         allocation.setNotes(trimToNull(command.notes()));
         PackageAllocation saved = commercialPort.saveAllocation(allocation);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "PACKAGE_BUDGET_REVISED",
             PACKAGE_ENTITY,
             deliveryPackage.getId(),
@@ -185,11 +188,108 @@ public class PackageCommercialService {
         UUID packageId,
         AppendLedgerEntryCommand command
     ) {
+        return appendEntry(eventIdOrSlug, packageId, command, tenantContext.getUserId());
+    }
+
+    /** Records a provider-submitted invoice without granting provider planner authority. */
+    @Transactional
+    public CommercialLedgerEntry appendExternalInvoice(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID providerId,
+        AppendLedgerEntryCommand command
+    ) {
+        if (command.entryType() != CommercialLedgerEntryType.INVOICE
+            || command.status() != CommercialLedgerStatus.PENDING_APPROVAL) {
+            throw new IllegalArgumentException("A vendor portal submission must be a pending invoice.");
+        }
+        return appendEntry(eventIdOrSlug, packageId, command, providerId);
+    }
+
+    /** Approves a pending invoice after the planner has matched it to its commitment. */
+    @Transactional
+    public CommercialLedgerEntry approveInvoice(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID entryId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        requireNotClosed(deliveryPackage);
+        CommercialBudget budget = requireBudget(event.getId());
+        CommercialLedgerEntry invoice = commercialPort.findLedgerEntriesByBudgetId(budget.getId()).stream()
+            .filter(entry -> entry.getId().equals(entryId))
+            .filter(entry -> packageId.equals(entry.getDeliveryPackageId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+            .findFirst()
+            .orElseThrow(() -> new NoSuchElementException("Invoice not found."));
+        if (invoice.getStatus() != CommercialLedgerStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Only pending invoices can be approved.");
+        }
+        ServiceEngagement engagement = commercialPort.findEngagementByIdAndPackageId(
+                invoice.getServiceEngagementId(), packageId)
+            .orElseThrow(() -> new IllegalStateException("Invoice service is no longer available."));
+        validateInvoiceCapacityOnApproval(invoice, engagement, budget);
+        invoice.setStatus(CommercialLedgerStatus.APPROVED);
+        invoice.setApprovedBy(tenantContext.getUserId());
+        invoice.setApprovedAt(Instant.now());
+        CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(invoice);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
+            "COMMERCIAL_INVOICE_APPROVED", LEDGER_ENTITY, saved.getId(),
+            tenantContext.getUserId(), "Invoice " + saved.getReference() + " approved", null);
+        return saved;
+    }
+
+    /** Rejects a pending invoice while preserving the provider's original submission. */
+    @Transactional
+    public CommercialLedgerEntry rejectInvoice(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID entryId,
+        String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        requireNotClosed(deliveryPackage);
+        CommercialBudget budget = requireBudget(event.getId());
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Explain why the invoice needs correction.");
+        }
+        CommercialLedgerEntry invoice = commercialPort.findLedgerEntriesByBudgetId(budget.getId()).stream()
+            .filter(entry -> entry.getId().equals(entryId))
+            .filter(entry -> packageId.equals(entry.getDeliveryPackageId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+            .findFirst()
+            .orElseThrow(() -> new NoSuchElementException("Invoice not found."));
+        if (invoice.getStatus() != CommercialLedgerStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Only pending invoices can be rejected.");
+        }
+        invoice.setStatus(CommercialLedgerStatus.REJECTED);
+        invoice.setDescription("Correction requested: " + reason.trim());
+        invoice.setApprovedBy(tenantContext.getUserId());
+        invoice.setApprovedAt(Instant.now());
+        CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(invoice);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
+            "COMMERCIAL_INVOICE_REJECTED", LEDGER_ENTITY, saved.getId(),
+            tenantContext.getUserId(), "Invoice " + saved.getReference() + " needs correction", reason.trim());
+        return saved;
+    }
+
+    /** Performs the shared append-only ledger write for internal and external actors. */
+    private CommercialLedgerEntry appendEntry(
+        String eventIdOrSlug,
+        UUID packageId,
+        AppendLedgerEntryCommand command,
+        UUID actorId
+    ) {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         CommercialBudget budget = requireBudget(event.getId());
         validateCancelledPackageEntry(deliveryPackage, command.entryType());
         validateEntry(command, budget);
+        validateCommitmentCapacity(deliveryPackage, command, budget);
         ServiceEngagement engagement = command.serviceEngagementId() == null
             ? null
             : commercialPort.findEngagementByIdAndPackageId(
@@ -201,6 +301,13 @@ public class PackageCommercialService {
             && engagement == null) {
             throw new IllegalStateException(
                 "A supplier commitment must reference an authorised service engagement.");
+        }
+        if (command.entryType() == CommercialLedgerEntryType.INVOICE) {
+            validateInvoice(command, engagement, budget);
+        }
+        if (command.entryType() == CommercialLedgerEntryType.PAYMENT
+            || command.entryType() == CommercialLedgerEntryType.CREDIT) {
+            validateSettlementEntry(command, deliveryPackage, budget);
         }
 
         CommercialLedgerEntry entry = new CommercialLedgerEntry();
@@ -218,24 +325,136 @@ public class PackageCommercialService {
         entry.setReference(trimToNull(command.reference()));
         entry.setDescription(trimToNull(command.description()));
         entry.setEffectiveDate(command.effectiveDate());
-        entry.setCreatedBy(tenantContext.getUserId());
+        entry.setCreatedBy(actorId);
         if (entry.getStatus() == CommercialLedgerStatus.APPROVED
             || entry.getStatus() == CommercialLedgerStatus.POSTED) {
-            entry.setApprovedBy(tenantContext.getUserId());
+            entry.setApprovedBy(actorId);
             entry.setApprovedAt(Instant.now());
         }
         CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(entry);
-        collaborationService.trackActivity(
+        collaborationService.trackPackageActivity(
             event.getOrganizationId(),
             event.getId(),
+            deliveryPackage.getId(),
             "COMMERCIAL_LEDGER_ENTRY_APPENDED",
             LEDGER_ENTITY,
             saved.getId(),
-            tenantContext.getUserId(),
+            actorId,
             saved.getEntryType() + " recorded for " + deliveryPackage.getName(),
             null
         );
         return saved;
+    }
+
+    /** Ensures an invoice is tied to one commitment and stays within its balance. */
+    private void validateInvoice(
+        AppendLedgerEntryCommand command,
+        ServiceEngagement engagement,
+        CommercialBudget budget
+    ) {
+        if (engagement == null || command.parentEntryId() == null) {
+            throw new IllegalArgumentException(
+                "An invoice must reference an awarded service and its commitment.");
+        }
+        List<CommercialLedgerEntry> entries = commercialPort.findLedgerEntriesByBudgetId(budget.getId());
+        CommercialLedgerEntry commitment = entries.stream()
+            .filter(entry -> entry.getId().equals(command.parentEntryId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT)
+            .filter(entry -> engagement.getId().equals(entry.getServiceEngagementId()))
+            .filter(this::isAuthoritative)
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "The invoice must reference an approved commitment for this service."));
+        if (command.reference() != null && !command.reference().isBlank()
+            && entries.stream()
+                .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+                .filter(entry -> isAuthoritative(entry)
+                    || entry.getStatus() == CommercialLedgerStatus.PENDING_APPROVAL)
+                .anyMatch(entry -> command.reference().trim().equalsIgnoreCase(entry.getReference()))) {
+            throw new IllegalStateException("An invoice with this reference has already been submitted.");
+        }
+        var position = positionCalculator.calculatePackage(
+            commitment.getDeliveryPackageId(),
+            commercialPort.findActiveAllocationsByPackageId(commitment.getDeliveryPackageId()),
+            entries,
+            commercialPort.findActiveEngagementsByPackageId(commitment.getDeliveryPackageId())
+        ).services().stream()
+            .filter(item -> engagement.getId().equals(item.serviceEngagementId()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("The awarded service commercial position is unavailable."));
+        BigDecimal pending = entries.stream()
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+            .filter(entry -> engagement.getId().equals(entry.getServiceEngagementId()))
+            .filter(entry -> entry.getStatus() == CommercialLedgerStatus.PENDING_APPROVAL)
+            .map(CommercialLedgerEntry::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (position.invoiced().add(pending).add(command.amount()).compareTo(position.committed()) > 0) {
+            throw new IllegalStateException(
+                "This invoice is higher than the remaining awarded commitment.");
+        }
+    }
+
+    /** Rechecks the commitment ceiling when a planner approves an invoice. */
+    private void validateInvoiceCapacityOnApproval(
+        CommercialLedgerEntry invoice,
+        ServiceEngagement engagement,
+        CommercialBudget budget
+    ) {
+        List<CommercialLedgerEntry> entries = commercialPort.findLedgerEntriesByBudgetId(budget.getId());
+        CommercialLedgerEntry commitment = entries.stream()
+            .filter(entry -> entry.getId().equals(invoice.getParentEntryId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT)
+            .filter(entry -> engagement.getId().equals(entry.getServiceEngagementId()))
+            .filter(this::isAuthoritative)
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("The invoice commitment is unavailable."));
+        BigDecimal otherInvoices = entries.stream()
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+            .filter(entry -> engagement.getId().equals(entry.getServiceEngagementId()))
+            .filter(entry -> !invoice.getId().equals(entry.getId()))
+            .filter(entry -> isAuthoritative(entry)
+                || entry.getStatus() == CommercialLedgerStatus.PENDING_APPROVAL)
+            .map(CommercialLedgerEntry::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (otherInvoices.add(invoice.getAmount()).compareTo(commitment.getAmount()) > 0) {
+            throw new IllegalStateException("Approving this invoice exceeds the remaining commitment.");
+        }
+    }
+
+    /** Keeps payments and credits attached to an approved invoice and within its value. */
+    private void validateSettlementEntry(
+        AppendLedgerEntryCommand command,
+        DeliveryPackage deliveryPackage,
+        CommercialBudget budget
+    ) {
+        if (command.parentEntryId() == null) {
+            throw new IllegalArgumentException("A payment or credit must reference an invoice.");
+        }
+        List<CommercialLedgerEntry> entries = commercialPort.findLedgerEntriesByBudgetId(budget.getId());
+        CommercialLedgerEntry invoice = entries.stream()
+            .filter(entry -> entry.getId().equals(command.parentEntryId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.INVOICE)
+            .filter(entry -> entry.getStatus() == CommercialLedgerStatus.APPROVED
+                || entry.getStatus() == CommercialLedgerStatus.POSTED)
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Settlement must reference an approved invoice."));
+        if (!deliveryPackage.getId().equals(invoice.getDeliveryPackageId())
+            || !Objects.equals(command.serviceEngagementId(), invoice.getServiceEngagementId())) {
+            throw new IllegalArgumentException(
+                "Settlement must use the same package and service as its invoice.");
+        }
+        BigDecimal settled = entries.stream()
+            .filter(entry -> invoice.getId().equals(entry.getParentEntryId()))
+            .filter(entry -> entry.getEntryType() == CommercialLedgerEntryType.PAYMENT
+                || entry.getEntryType() == CommercialLedgerEntryType.CREDIT)
+            .filter(this::isAuthoritative)
+            .map(CommercialLedgerEntry::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (settled.add(command.amount()).compareTo(invoice.getAmount()) > 0) {
+            throw new IllegalStateException(
+                "This payment or credit is higher than the invoice balance.");
+        }
     }
 
     /**
@@ -288,9 +507,10 @@ public class PackageCommercialService {
         );
 
         if (!allocations.isEmpty() || !planningEntries.isEmpty()) {
-            collaborationService.trackActivity(
+            collaborationService.trackPackageActivity(
                 event.getOrganizationId(),
                 event.getId(),
+                deliveryPackage.getId(),
                 "PACKAGE_COMMERCIAL_RELEASED",
                 PACKAGE_ENTITY,
                 deliveryPackage.getId(),
@@ -349,22 +569,52 @@ public class PackageCommercialService {
             || entry.getStatus() == CommercialLedgerStatus.REVERSED;
     }
 
-    /** Prevents cancelled work from reserving or revising planning capacity. */
+    /**
+     * Freezes invoice approval/rejection on a closed package. Closing follows
+     * acceptance and locks the package as read-only history, so an invoice left
+     * pending at close is a record to read, not one to still act on here.
+     */
+    private void requireNotClosed(DeliveryPackage deliveryPackage) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException(
+                "A closed package is read-only and its invoices cannot be changed.");
+        }
+    }
+
+    /**
+     * Prevents cancelled or closed work from reserving or revising planning
+     * capacity. A CLOSED package is finished, read-only history — the sibling
+     * delivery and command services freeze it through {@code requireMutablePackage},
+     * and the commercial ledger must apply the same rule so no funding change can
+     * be written to a package the workspace presents as closed.
+     */
     private void requireOpenForPlanning(DeliveryPackage deliveryPackage) {
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
             throw new IllegalStateException(
                 "Restore the package before changing its planned budget.");
+        }
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException(
+                "A closed package is read-only and its budget cannot be changed.");
         }
     }
 
     /**
      * Allows post-cancellation settlement records but rejects new estimates,
      * quotes, commitments, and budget changes for work that is no longer live.
+     * A CLOSED package is fully frozen: unlike cancellation, closing follows
+     * acceptance and finishes the coordination-stage commercial work, so no
+     * further ledger entry — including settlement — is written here. Any cash
+     * movement after close belongs to Closeout, not Coordination.
      */
     private void validateCancelledPackageEntry(
         DeliveryPackage deliveryPackage,
         CommercialLedgerEntryType entryType
     ) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException(
+                "A closed package is read-only and cannot receive new commercial records.");
+        }
         if (deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CANCELLED) {
             return;
         }
@@ -392,7 +642,9 @@ public class PackageCommercialService {
         if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Allocation amount cannot be negative.");
         }
-        if (!sharesScopeLanguage(deliveryPackage, command.label())
+        boolean canonicalPackageFunding = "Package funding".equalsIgnoreCase(
+            command.label().trim());
+        if (!canonicalPackageFunding && !sharesScopeLanguage(deliveryPackage, command.label())
             && (command.notes() == null || command.notes().isBlank())) {
             throw new IllegalArgumentException(
                 "Explain how this budget purpose supports the package scope, "
@@ -420,6 +672,10 @@ public class PackageCommercialService {
         if (command.entryType() == null) {
             throw new IllegalArgumentException("Ledger entry type is required.");
         }
+        if (command.entryType() == CommercialLedgerEntryType.PACKAGE_ESTIMATE) {
+            throw new IllegalArgumentException(
+                "Package estimates come from provider service estimates; record the service estimate instead.");
+        }
         if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Ledger amount must be greater than zero.");
         }
@@ -427,6 +683,34 @@ public class PackageCommercialService {
             && !budget.getCurrency().equalsIgnoreCase(command.currency().trim())) {
             throw new IllegalArgumentException(
                 "Ledger currency must match the event commercial budget.");
+        }
+    }
+
+    /** Prevents an awarded supplier commitment from exceeding package funding. */
+    private void validateCommitmentCapacity(
+        DeliveryPackage deliveryPackage,
+        AppendLedgerEntryCommand command,
+        CommercialBudget budget
+    ) {
+        if (command.entryType() != CommercialLedgerEntryType.COMMITMENT) {
+            return;
+        }
+        List<PackageAllocation> allocations = commercialPort
+            .findActiveAllocationsByPackageId(deliveryPackage.getId());
+        if (allocations.stream().noneMatch(item ->
+            item.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)) {
+            return;
+        }
+        CommercialPositionCalculator.PackageCommercialPosition current =
+            positionCalculator.calculatePackage(
+                deliveryPackage.getId(),
+                allocations,
+                commercialPort.findLedgerEntriesByBudgetId(budget.getId()),
+                commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId())
+            );
+        if (current.committed().add(command.amount()).compareTo(current.funding()) > 0) {
+            throw new IllegalStateException(
+                "This supplier award exceeds the package budget. Revise the package funding or choose another proposal.");
         }
     }
 

@@ -639,6 +639,17 @@ public class BriefUnderstandingService {
         return response(understandingRepository.saveUnderstanding(understanding));
     }
 
+    /** Records the planner's review of every canonical chapter in one action. */
+    @Transactional
+    public BriefUnderstandingResponse confirmAllChapters(UUID planId, UUID userId) {
+        conceptBaselineService.requireEditablePlan(planId);
+        BriefUnderstanding understanding = requireUnderstanding(planId);
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        confirmed.addAll(UNDERSTANDING_CHAPTERS);
+        writeConfirmedChapters(understanding, confirmed);
+        return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
     /** All chapters planner-reviewed — the precondition for client review. */
     @Transactional(readOnly = true)
     public boolean allChaptersConfirmed(UUID planId) {

@@ -5,10 +5,10 @@ import org.i19n.eventorch.modules.event.planning.application.port.ActivityEntryP
 import org.i19n.eventorch.modules.event.planning.application.port.ConversationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.UserNotificationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.WorkCommentPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkComment;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class EventCollaborationServiceTest {
     @Mock
     private ConversationPort conversationPort;
     @Mock
-    private WorkItemPort workItemPort;
+    private TaskPort taskPort;
     @Mock
     private WorkCommentPort commentPort;
     @Mock
@@ -79,7 +79,7 @@ class EventCollaborationServiceTest {
             conversation.setId(conversationId);
             return conversation;
         });
-        when(workItemPort.findByOrganizationIdAndContextTypeAndContextId(
+        when(taskPort.findByOrganizationIdAndContextTypeAndContextId(
             organizationId,
             EventCollaborationService.PLANNING_ISSUE,
             issueId
@@ -93,21 +93,21 @@ class EventCollaborationServiceTest {
             "Clarification assigned"
         );
 
-        ArgumentCaptor<WorkItem> workItemCaptor = ArgumentCaptor.forClass(WorkItem.class);
-        verify(workItemPort).saveWorkItem(workItemCaptor.capture());
-        WorkItem workItem = workItemCaptor.getValue();
-        assertThat(workItem.getAssignedTo()).isEqualTo(assigneeId);
-        assertThat(workItem.getConversationId()).isEqualTo(conversationId);
-        assertThat(workItem.getContextId()).isEqualTo(issueId);
-        assertThat(workItem.getStatus()).isEqualTo("OPEN");
+        ArgumentCaptor<Task> taskCaptor = ArgumentCaptor.forClass(Task.class);
+        verify(taskPort).saveTask(taskCaptor.capture());
+        Task task = taskCaptor.getValue();
+        assertThat(task.getAssignedTo()).isEqualTo(assigneeId);
+        assertThat(task.getConversationId()).isEqualTo(conversationId);
+        assertThat(task.getContextId()).isEqualTo(issueId);
+        assertThat(task.getStatus()).isEqualTo("OPEN");
         verify(activityPort).saveActivity(any());
     }
 
     @Test
-    void aLongContradictionQuestionIsTruncatedForTheWorkItemTitleNotDropped() {
+    void aLongContradictionQuestionIsTruncatedForTheTaskTitleNotDropped() {
         // A conflict over a long free-text field (e.g. description) embeds
         // the full value twice in the generated question — comfortably over
-        // WorkItem.title's 500-char column limit. Regression guard for the
+        // Task.title's 500-char column limit. Regression guard for the
         // "value too long for type character varying(500)" failure that
         // rolled back the whole resolveIssue transaction.
         UUID organizationId = UUID.randomUUID();
@@ -144,23 +144,23 @@ class EventCollaborationServiceTest {
             conversation.setId(UUID.randomUUID());
             return conversation;
         });
-        when(workItemPort.findByOrganizationIdAndContextTypeAndContextId(
+        when(taskPort.findByOrganizationIdAndContextTypeAndContextId(
             organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
         )).thenReturn(Optional.empty());
 
         service.synchronizePlanningIssue(
             issue, event, actorId, "CLARIFICATION_RESOLVED", "Clarification resolved");
 
-        ArgumentCaptor<WorkItem> workItemCaptor = ArgumentCaptor.forClass(WorkItem.class);
-        verify(workItemPort).saveWorkItem(workItemCaptor.capture());
-        String title = workItemCaptor.getValue().getTitle();
+        ArgumentCaptor<Task> taskCaptor = ArgumentCaptor.forClass(Task.class);
+        verify(taskPort).saveTask(taskCaptor.capture());
+        String title = taskCaptor.getValue().getTitle();
         assertThat(title).hasSizeLessThanOrEqualTo(500);
         assertThat(title).endsWith("…");
         assertThat(longQuestion).startsWith(title.substring(0, title.length() - 1));
     }
 
     @Test
-    void aShortQuestionIsStoredAsTheWorkItemTitleUnchanged() {
+    void aShortQuestionIsStoredAsTheTaskTitleUnchanged() {
         UUID organizationId = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
         UUID issueId = UUID.randomUUID();
@@ -186,16 +186,16 @@ class EventCollaborationServiceTest {
             conversation.setId(UUID.randomUUID());
             return conversation;
         });
-        when(workItemPort.findByOrganizationIdAndContextTypeAndContextId(
+        when(taskPort.findByOrganizationIdAndContextTypeAndContextId(
             organizationId, EventCollaborationService.PLANNING_ISSUE, issueId
         )).thenReturn(Optional.empty());
 
         service.synchronizePlanningIssue(
             issue, event, actorId, "CLARIFICATION_ASSIGNED", "Clarification assigned");
 
-        ArgumentCaptor<WorkItem> workItemCaptor = ArgumentCaptor.forClass(WorkItem.class);
-        verify(workItemPort).saveWorkItem(workItemCaptor.capture());
-        assertThat(workItemCaptor.getValue().getTitle())
+        ArgumentCaptor<Task> taskCaptor = ArgumentCaptor.forClass(Task.class);
+        verify(taskPort).saveTask(taskCaptor.capture());
+        assertThat(taskCaptor.getValue().getTitle())
             .isEqualTo("What is the final guest count?");
     }
 

@@ -61,11 +61,14 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
   if (memberships.length <= 1) {
     if (isSidebar) {
       return (
-        <div className="flex h-8 w-full items-center gap-2.5 px-2 text-left">
+        <div
+          aria-label={activeName}
+          className="flex h-8 w-full items-center gap-2.5 px-2 text-left group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-1"
+        >
           <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
             {orgInitials}
           </span>
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground group-data-[collapsible=icon]:hidden">
             {activeName}
           </span>
         </div>
@@ -101,20 +104,20 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
           <MainButton
             type="button"
             disabled={switching}
-            className="h-8 w-full justify-start gap-2.5 px-2 text-left text-sidebar-foreground shadow-none hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
+            className="h-8 w-full justify-start gap-2.5 px-2 text-left text-sidebar-foreground shadow-none hover:bg-sidebar-accent/60 hover:text-sidebar-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-1"
             size="sm"
             variant="ghost"
           >
             <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-sidebar-foreground/10 font-mono text-xs font-bold text-sidebar-foreground">
               {orgInitials}
             </span>
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground">
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               {activeName}
             </span>
             <Icon
               name="ChevronsUpDown"
               size={12}
-              className="shrink-0 text-sidebar-foreground/45"
+              className="shrink-0 text-sidebar-foreground/45 group-data-[collapsible=icon]:hidden"
             />
           </MainButton>
         ) : (
@@ -125,7 +128,11 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             size="sm"
             variant="ghost"
           >
-            <Icon name="Building2" size={14} className="shrink-0 text-foreground-muted" />
+            <Icon
+              name="Building2"
+              size={14}
+              className="shrink-0 text-foreground-muted"
+            />
             <span className="truncate">{activeName}</span>
             <Icon
               name="ChevronsUpDown"
@@ -137,7 +144,10 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className={cn("min-w-52", isSidebar && "w-(--radix-dropdown-menu-trigger-width)")}
+        className={cn(
+          "min-w-52",
+          isSidebar && "w-(--radix-dropdown-menu-trigger-width)",
+        )}
       >
         {memberships.map((membership) => (
           <DropdownMenuItem

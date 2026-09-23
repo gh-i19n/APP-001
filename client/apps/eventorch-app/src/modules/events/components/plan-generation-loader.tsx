@@ -38,14 +38,14 @@ export function PlanGenerationLoader({
         <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
           <span className="inline-flex size-14 items-center justify-center rounded-full border border-primary/30 bg-primary-subtle text-primary">
             {isComplete ? (
-              <Icon name="CheckCircle2" size={28} />
+              <Icon name="TickCircle" size={28} />
             ) : (
               <span className="relative inline-flex size-7 items-center justify-center">
                 <span
                   aria-hidden
                   className="absolute inset-0 animate-ping rounded-full bg-primary/40"
                 />
-                <Icon className="relative" name="LucideSparkles" size={20} />
+                <Icon className="relative" name="MagicStar" size={20} />
               </span>
             )}
           </span>
@@ -129,7 +129,7 @@ function PhaseRow({
     >
       <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
         {state === "done" ? (
-          <Icon className="text-success" name="CheckCircle2" size={18} />
+          <Icon className="text-success" name="TickCircle" size={18} />
         ) : state === "active" ? (
           <span
             aria-hidden
@@ -138,7 +138,7 @@ function PhaseRow({
         ) : (
           <span
             aria-hidden
-            className="size-2 rounded-full border border-border-strong bg-surface-subtle"
+            className="size-2 rounded-full border border-border bg-surface-subtle"
           />
         )}
       </span>

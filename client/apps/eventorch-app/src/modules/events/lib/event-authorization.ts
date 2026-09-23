@@ -1,10 +1,16 @@
 import type { EventPermission, EventRole } from "../types/orchestration";
-import type { DeliveryPackage } from "../types/coordination-commercial";
+import type {
+  DeliveryPackage,
+  ServiceEngagement,
+} from "../types/coordination-commercial";
 
 export type PackageAuthorizationAction =
+  | "MANAGE_PACKAGE_TEAM"
   | "MANAGE_ASSIGNED_PACKAGE"
+  | "SUBMIT_PACKAGE_FOR_REVIEW"
   | "MANAGE_ASSIGNED_DELIVERY"
-  | "ACCEPT_PACKAGE_OUTPUT";
+  | "ACCEPT_PACKAGE_OUTPUT"
+  | "POST_TO_FEED";
 
 /** Event-level actions shared with the backend policy vocabulary. */
 export type EventAuthorizationAction =
@@ -13,6 +19,8 @@ export type EventAuthorizationAction =
   | "MANAGE_TEAM"
   | "GOVERN_COORDINATION"
   | "MANAGE_DEPENDENCIES"
+  | "CONFIRM_PACKAGE_PLAN"
+  | "MANAGE_ASSIGNED_DELIVERY"
   | "MANAGE_COMMERCIALS"
   | "MANAGE_RISKS"
   | "MANAGE_LIFECYCLE"
@@ -48,6 +56,7 @@ export function canEventAction(
   if (authorization.role !== "DELIVERY_LEAD") return false;
   return (
     action === "POST_TO_FEED" ||
+    action === "MANAGE_ASSIGNED_DELIVERY" ||
     action === "MANAGE_DEPENDENCIES" ||
     action === "MANAGE_RISKS"
   );
@@ -67,27 +76,81 @@ export function canPackage(
   if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
     return true;
   }
+  if (action === "SUBMIT_PACKAGE_FOR_REVIEW") {
+    if (!currentTeamMemberId) return false;
+    return deliveryPackage.packageTeam.some(
+      (item) =>
+        item.teamMemberId === currentTeamMemberId &&
+        item.role === "ACCOUNTABLE",
+    );
+  }
   if (authorization.role === "LEAD_PLANNER") return true;
-  if (action === "ACCEPT_PACKAGE_OUTPUT") return false;
   if (
     authorization.role === "DELIVERY_LEAD" &&
-    action === "MANAGE_ASSIGNED_DELIVERY"
+    action === "POST_TO_FEED"
+  )
+    return true;
+  if (
+    authorization.role === "DELIVERY_LEAD" &&
+    (action === "MANAGE_PACKAGE_TEAM" ||
+      action === "MANAGE_ASSIGNED_DELIVERY")
   )
     return true;
   if (!currentTeamMemberId) return false;
-  const assignment = deliveryPackage.assignments.find(
+  const packageMember = deliveryPackage.packageTeam.find(
     (item) =>
       item.teamMemberId === currentTeamMemberId && item.role !== "OBSERVER",
   );
-  if (!assignment) return false;
+  if (!packageMember) return false;
+  if (action === "POST_TO_FEED") return packageMember.role !== "OBSERVER";
   if (
-    (assignment.role === "ACCOUNTABLE" || assignment.role === "RESPONSIBLE") &&
-    (action === "MANAGE_ASSIGNED_PACKAGE" ||
-      action === "MANAGE_ASSIGNED_DELIVERY")
+    action === "ACCEPT_PACKAGE_OUTPUT" &&
+    packageMember.role === "REVIEWER"
   ) {
     return true;
   }
+  if (
+    packageMember.role === "ACCOUNTABLE" &&
+    action === "MANAGE_PACKAGE_TEAM"
+  ) {
+    return true;
+  }
+  if (
+    (packageMember.role === "ACCOUNTABLE" ||
+      packageMember.role === "RESPONSIBLE") &&
+    action === "MANAGE_ASSIGNED_PACKAGE"
+  ) {
+    return true;
+  }
+  if (
+    (packageMember.role === "ACCOUNTABLE" ||
+      packageMember.role === "RESPONSIBLE") &&
+    action === "MANAGE_ASSIGNED_DELIVERY"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Limits provider sourcing to the service's assigned coordinator or Package Lead. */
+export function canSourceService(
+  authorization: EventAuthorizationSnapshot | null | undefined,
+  deliveryPackage: DeliveryPackage,
+  engagement: ServiceEngagement,
+  currentTeamMemberId: string | null | undefined,
+): boolean {
+  if (!authorization) return false;
+  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
+    return true;
+  }
+  if (authorization.role === "LEAD_PLANNER") return true;
+  if (!currentTeamMemberId) return false;
+  const packageMember = deliveryPackage.packageTeam.find(
+    (member) => member.teamMemberId === currentTeamMemberId,
+  );
+  if (!packageMember) return false;
   return (
-    assignment.role === "CONTRIBUTOR" && action === "MANAGE_ASSIGNED_DELIVERY"
+    packageMember.role === "ACCOUNTABLE" ||
+    engagement.coordinatorPackageMemberId === packageMember.id
   );
 }

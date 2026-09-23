@@ -6,7 +6,7 @@ import { XIcon } from "lucide-react";
 import * as React from "react";
 
 function Sheet({
-  modal = false,
+  modal = true,
   ...properties
 }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return (
@@ -35,21 +35,12 @@ function SheetPortal({
 function SheetOverlay({
   className,
   ...properties
-}: React.ComponentProps<"div">) {
-  // Radix's own SheetPrimitive.Overlay (react-dialog's Overlay) renders null
-  // whenever the Sheet's `modal` prop is falsy, and Sheet defaults
-  // modal={false}. A plain div here still mounts/unmounts correctly because
-  // SheetPortal wraps every direct child in its own Presence keyed on the
-  // sheet's open state, independent of `modal`. pointer-events-none keeps it
-  // purely visual so background content stays interactive, matching the
-  // non-modal behavior.
+}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
   return (
-    <div
+    <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      data-state="open"
       className={cn(
-        "animate-in fade-in-0 pointer-events-none fixed inset-0 z-50" +
-          " bg-overlay/50",
+        "fixed inset-0 z-50 bg-overlay/45 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
         className,
       )}
       {...properties}
@@ -71,7 +62,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
+          "fixed z-50 flex flex-col gap-4 bg-surface shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-200",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
           side === "left" &&

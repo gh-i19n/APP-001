@@ -70,7 +70,7 @@ export function CoordinationEntryPrompt({
       <div className="flex gap-3">
         <Icon
           className="mt-0.5 shrink-0 text-primary"
-          name="ClipboardList"
+          name="ClipboardText"
           size={16}
         />
         <div className="space-y-2 text-sm leading-relaxed text-foreground-muted">

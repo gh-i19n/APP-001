@@ -26,12 +26,12 @@ export function ActivityView() {
             Activity
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-            Package lifecycle, assignments, discussions, commercial decisions,
-            and resolutions recorded across this event.
+            Package lifecycle, assignments, commercial decisions, and
+            resolutions recorded across this event.
           </p>
         </div>
 
-        <div className="max-w-3xl rounded-xl border border-border-strong bg-surface">
+        <div className="max-w-3xl rounded-xl border border-border bg-surface">
           {activity.isLoading ? (
             <p className="p-6 text-sm text-foreground-muted">Loading event activity...</p>
           ) : activity.isError ? (
@@ -46,7 +46,7 @@ export function ActivityView() {
             <EmptyState
               icon={<Icon name="Clock" size={20} />}
               title="No activity recorded yet"
-              description="Package lifecycle, assignments, discussions and resolutions will appear here as work happens on this event."
+              description="Package lifecycle, assignments, and resolutions will appear here as work happens on this event."
             />
           ) : (
             <ol className="divide-y divide-rule">
@@ -57,7 +57,7 @@ export function ActivityView() {
                 return (
                   <li className="flex gap-3 p-4" key={entry.id}>
                     <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-primary">
-                      <Icon name="Check" size={13} />
+                      <Icon name="TickCircle" size={13} />
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">

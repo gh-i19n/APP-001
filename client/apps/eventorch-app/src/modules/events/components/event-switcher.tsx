@@ -93,7 +93,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               </span>
               <Icon
                 className={cn("shrink-0", state === "collapsed" && "hidden")}
-                name="ChevronsUpDown"
+                name="ArrowSwapVertical"
                 size={14}
               />
             </SidebarMenuButton>
@@ -118,7 +118,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                 >
                   <div className="grid size-7 shrink-0 place-items-center rounded-md border bg-sidebar">
                     <Icon
-                      name={isSelected ? "CheckCircle2" : "Calendar"}
+                      name={isSelected ? "TickCircle" : "Calendar"}
                       size={15}
                     />
                   </div>

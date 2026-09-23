@@ -3,12 +3,13 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
-import org.i19n.eventorch.modules.event.planning.application.BaselineCoordinationService;
+import org.i19n.eventorch.modules.event.planning.application.CoordinationControlHandoverService;
 import org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService;
+import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialMutationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialWorkspaceResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationBaselineResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,7 +36,8 @@ public class DeliveryPackageController {
 
     private final CoordinationCommercialQueryService queryService;
     private final DeliveryPackageCommandService commandService;
-    private final BaselineCoordinationService baselineService;
+    private final CoordinationControlHandoverService handoverService;
+    private final DeemedAcceptanceEvaluator deemedAcceptanceEvaluator;
 
     /** Returns the complete package-centred Coordination workspace. */
     @GetMapping("/workspace")
@@ -45,12 +47,12 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialWorkspaceResponse.from(
-                queryService.getWorkspace(eventId))));
+                queryService.getWorkspace(eventId), deemedAcceptanceEvaluator)));
     }
 
     /** Creates one accountable delivery outcome. */
     @PostMapping("/packages")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> create(
         @PathVariable String eventId,
         @Valid @RequestBody CoordinationCommercialRequests.CreatePackage request
@@ -75,31 +77,31 @@ public class DeliveryPackageController {
                     eventId, packageId, toTemplateContentsCommand(request)))));
     }
 
-    /** Adds or replaces a package accountability relationship. */
-    @PostMapping("/packages/{packageId}/assignments")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
-    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> assign(
+    /** Adds or updates one member of the package operating team. */
+    @PostMapping("/packages/{packageId}/team")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_PACKAGE_TEAM')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> addTeamMember(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
-        @Valid @RequestBody CoordinationCommercialRequests.AssignPackage request
+        @Valid @RequestBody CoordinationCommercialRequests.AddPackageTeamMember request
     ) {
-        var command = new DeliveryPackageCommandService.AssignPackageCommand(
-            request.teamMemberId(), request.role());
+        var command = new DeliveryPackageCommandService.AddPackageTeamMemberCommand(
+            request.teamMemberId(), request.role(), request.responsibility());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
-                commandService.assign(eventId, packageId, command))));
+                commandService.addTeamMember(eventId, packageId, command))));
     }
 
     /** Advances package business lifecycle after its invariants pass. */
     @PatchMapping("/packages/{packageId}/status")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
+    @PreAuthorize("@eventPerms.canTransitionPackage(#eventId, #packageId, #request.status())")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> transition(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
         @Valid @RequestBody CoordinationCommercialRequests.TransitionPackage request
     ) {
         var command = new DeliveryPackageCommandService.TransitionPackageCommand(
-            request.status());
+            request.status(), request.note());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
                 commandService.transition(eventId, packageId, command))));
@@ -139,7 +141,22 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Package.from(
-                commandService.setHealth(eventId, packageId, request.health()))));
+                commandService.setHealth(eventId, packageId, request.health(), request.reason()))));
+    }
+
+    /** Updates the package's delivery approach and funding treatment. */
+    @PatchMapping("/packages/{packageId}/setup")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Package>> updateSetup(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdatePackageSetup request
+    ) {
+        var command = new DeliveryPackageCommandService.UpdatePackageSetupCommand(
+            request.deliveryStrategy(), request.budgetTreatment());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Package.from(
+                commandService.updateSetup(eventId, packageId, command))));
     }
 
     /** Places one package on the pre-event/event-day/post-event timeline. */
@@ -159,7 +176,7 @@ public class DeliveryPackageController {
 
     /** Creates one graph edge showing that a package blocks another package. */
     @PostMapping("/package-dependencies")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES') || @eventPerms.canPackageAction(#eventId, #request.successorPackageId(), 'MANAGE_ASSIGNED_PACKAGE')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     createDependency(
         @PathVariable String eventId,
@@ -168,10 +185,124 @@ public class DeliveryPackageController {
         var command = new DeliveryPackageCommandService.CreateDependencyCommand(
             request.predecessorPackageId(), request.successorPackageId(),
             request.dependencyType(), request.lagDays(), request.blocking(),
-            request.criticality(), request.reason());
+            request.criticality(), request.reason(), request.ownerPackageMemberId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Dependency.from(
-                commandService.createDependency(eventId, command))));
+            commandService.createDependency(eventId, command))));
+    }
+
+    /** Creates a planner-owned service-to-service handoff. */
+    @PostMapping("/service-dependencies")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
+    createServiceDependency(
+        @PathVariable String eventId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreateServiceDependency request
+    ) {
+        var result = commandService.createServiceDependency(
+            eventId,
+            new DeliveryPackageCommandService.CreateServiceDependencyCommand(
+                request.predecessorServiceId(), request.successorServiceId(), request.reason()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
+    }
+
+    @PatchMapping("/service-dependencies/{dependencyId}/status")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
+    setServiceDependencyStatus(
+        @PathVariable String eventId,
+        @PathVariable UUID dependencyId,
+        @Valid @RequestBody CoordinationCommercialRequests.SetPackageDependencyStatus request
+    ) {
+        var result = commandService.setServiceDependencyStatus(
+            eventId, dependencyId, request.status());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
+    }
+
+    /** Reassigns dependency follow-through within its enabling package team. */
+    @PatchMapping("/packages/{packageId}/dependencies/{dependencyId}/owner")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
+    assignDependencyOwner(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID dependencyId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignPackageDependencyOwner request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Dependency.from(
+                commandService.assignDependencyOwner(
+                    eventId, packageId, dependencyId, request.ownerPackageMemberId()))));
+    }
+
+    /** Opens one dated decision inside the package coordination workspace. */
+    @PostMapping("/packages/{packageId}/decisions")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Decision>>
+    createDecision(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @Valid @RequestBody CoordinationCommercialRequests.CreatePackageDecision request
+    ) {
+        var command = new DeliveryPackageCommandService.CreateDecisionCommand(
+            request.title(), request.context(), request.ownerPackageMemberId(), request.dueDate());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Decision.from(
+                commandService.createDecision(eventId, packageId, command))));
+    }
+
+    /** Reassigns one unresolved decision within the package team. */
+    @PatchMapping("/packages/{packageId}/decisions/{decisionId}/owner")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Decision>>
+    assignDecisionOwner(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID decisionId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignPackageDecisionOwner request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Decision.from(
+                commandService.assignDecisionOwner(
+                    eventId, packageId, decisionId, request.ownerPackageMemberId()))));
+    }
+
+    /** Records the outcome of an open package decision. */
+    @PostMapping("/packages/{packageId}/decisions/{decisionId}/decide")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Decision>>
+    decide(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID decisionId,
+        @Valid @RequestBody CoordinationCommercialRequests.ResolvePackageDecision request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Decision.from(
+                commandService.resolveDecision(
+                    eventId, packageId, decisionId,
+                    org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus.DECIDED,
+                    request.resolution()))));
+    }
+
+    /** Waives an obsolete decision while retaining the planner's reason. */
+    @PostMapping("/packages/{packageId}/decisions/{decisionId}/waive")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Decision>>
+    waiveDecision(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID decisionId,
+        @Valid @RequestBody CoordinationCommercialRequests.ResolvePackageDecision request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Decision.from(
+                commandService.resolveDecision(
+                    eventId, packageId, decisionId,
+                    org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus.WAIVED,
+                    request.resolution()))));
     }
 
     /** Marks a package graph edge active, satisfied, or waived without deleting history. */
@@ -188,14 +319,12 @@ public class DeliveryPackageController {
                 commandService.setDependencyStatus(eventId, dependencyId, request.status()))));
     }
 
-    /** Freezes the ready package portfolio as the next Coordination baseline. */
-    @PostMapping("/baseline")
+    /** Freezes the executable plan and moves the event into Control atomically. */
+    @PostMapping("/handover")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'APPROVE_PLAN')")
-    public ResponseEntity<ApiResponse<CoordinationBaselineResponse>> baseline(
-        @PathVariable String eventId
-    ) {
+    public ResponseEntity<ApiResponse<EventResponse>> handover(@PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(
-            CoordinationBaselineResponse.from(baselineService.baseline(eventId))));
+            EventResponse.from(handoverService.handover(eventId))));
     }
 
     /** Maps the package request and its reviewed template children to one command. */

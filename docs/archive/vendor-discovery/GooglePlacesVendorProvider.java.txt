@@ -1,0 +1,90 @@
+package org.i19n.eventorch.modules.providermgmt.application.discovery;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Google Places API (New) text-search adapter. */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class GooglePlacesVendorProvider implements VendorSearchProvider {
+    private static final String FIELD_MASK = "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.rating,places.userRatingCount,places.photos,places.location";
+
+    private final RestClient vendorDiscoveryRestClient;
+    private final VendorDiscoveryProperties properties;
+    private final VendorCategoryCatalog categories;
+
+    @Override
+    public VendorSource source() {
+        return VendorSource.GOOGLE;
+    }
+
+    @Override
+    public List<VendorResult> search(VendorSearchRequest request) {
+        if (properties.googlePlacesApiKey() == null || properties.googlePlacesApiKey().isBlank()) {
+            throw new VendorDiscoveryException("Google Places is not configured", null);
+        }
+        VendorCategoryMapping mapping = categories.forCategory(request.category());
+        long started = System.nanoTime();
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("textQuery", (request.keyword() == null || request.keyword().isBlank() ? mapping.googleKeyword()
+                    : request.keyword()) + " near " + locationText(request));
+            body.put("maxResultCount", Math.min(request.size() * (request.page() + 1), 20));
+            JsonNode response = vendorDiscoveryRestClient.post()
+                    .uri("https://places.googleapis.com/v1/places:searchText")
+                    .header("X-Goog-Api-Key", properties.googlePlacesApiKey())
+                    .header("X-Goog-FieldMask", FIELD_MASK)
+                    .body(body)
+                    .retrieve().body(JsonNode.class);
+            List<VendorResult> results = new ArrayList<>();
+            for (JsonNode place : response.path("places"))
+                results.add(toResult(place, request.category()));
+            log.info("vendor_discovery source=GOOGLE category={} count={} latencyMs={}", request.category(),
+                    results.size(), elapsedMillis(started));
+            return results;
+        } catch (RuntimeException exception) {
+            log.warn("vendor_discovery source=GOOGLE category={} failed latencyMs={}", request.category(),
+                    elapsedMillis(started), exception);
+            throw new VendorDiscoveryException("Google Places is unavailable", exception);
+        }
+    }
+
+    private static String locationText(VendorSearchRequest request) {
+        return request.location() != null && !request.location().isBlank() ? request.location()
+                : request.latitude() + "," + request.longitude();
+    }
+
+    private VendorResult toResult(JsonNode place, VendorCategory category) {
+        String photoUrl = place.path("photos").isEmpty() ? null
+                : "/api/vendors/photos/google?name="
+                        + URLEncoder.encode(place.path("photos").get(0).path("name").asText(), StandardCharsets.UTF_8);
+        return new VendorResult(place.path("displayName").path("text").asText("Unnamed supplier"), category,
+                place.path("formattedAddress").asText(null), place.path("internationalPhoneNumber").asText(null),
+                decimal(place, "rating"),
+                integer(place, "userRatingCount"), photoUrl, source(), place.path("id").asText(),
+                decimal(place.path("location"), "latitude"), decimal(place.path("location"), "longitude"));
+    }
+
+    private static Double decimal(JsonNode node, String field) {
+        return node.hasNonNull(field) ? node.path(field).asDouble() : null;
+    }
+
+    private static Integer integer(JsonNode node, String field) {
+        return node.hasNonNull(field) ? node.path(field).asInt() : null;
+    }
+
+    private static long elapsedMillis(long started) {
+        return (System.nanoTime() - started) / 1_000_000;
+    }
+}

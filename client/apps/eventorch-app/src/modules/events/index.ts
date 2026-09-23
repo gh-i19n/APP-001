@@ -18,6 +18,7 @@ export { MasterPlanView } from "./_views/coordination/master-plan-view";
 export { PackagePlanningWorkspace } from "./_views/coordination/package-planning-workspace";
 export { PackageWorkspacePage } from "./_views/coordination/package-workspace-page";
 export { ServicesView } from "./_views/coordination/services-view";
+export { ServiceWorkspaceView } from "./_views/coordination/service-workspace-view";
 export { VendorsView } from "./_views/coordination/rfp-builder/vendors-view";
 export { BudgetView } from "./_views/coordination/budget-builder/budget-view";
 export { CoordinationReadinessView } from "./_views/coordination/readiness-view";
@@ -47,6 +48,7 @@ export { CollaboratorsView } from "./_views/collaborators/collaborators-view";
 /* Collaboration core */
 export { MyWorkView } from "./_views/collaboration/my-work-view";
 export { ActivityView } from "./_views/collaboration/activity-view";
+export { MessagesView } from "./_views/collaboration/messages-view";
 
 /* Services */
 export { EventsService } from "./services/events.service";

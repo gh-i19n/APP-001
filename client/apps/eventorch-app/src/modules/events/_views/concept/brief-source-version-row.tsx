@@ -37,7 +37,7 @@ export function BriefSourceVersionRow({
     <>
       <span className={cn("flex min-w-0 items-start gap-3 sm:w-64 sm:shrink-0")}>
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary")}>
-          <Icon name="FileText" size={16} />
+          <Icon name="DocumentText" size={16} />
         </span>
         <span className={cn("min-w-0")}>
           <span className={cn("block text-sm font-semibold text-foreground")}>
@@ -63,7 +63,7 @@ export function BriefSourceVersionRow({
   const className = cn(
     "group grid gap-4 rounded-xl px-4 py-4 sm:flex sm:items-center",
     current
-      ? "bg-surface shadow-xs"
+      ? "bg-surface border border-border"
       : "hover:bg-surface-subtle",
   );
 

@@ -1,5 +1,5 @@
 export {
-  Home as HomeBold,
+  Home,
   User,
   Diagram,
   Eye,

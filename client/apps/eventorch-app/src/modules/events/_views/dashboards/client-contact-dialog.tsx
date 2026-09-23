@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldError, FieldLabel } from "@eventorch/ui/components/field";
 
 const CLIENT_ROLES = [
   "Executive sponsor",
@@ -103,11 +104,10 @@ export function ClientContactDialog({
       }
     >
       <div className={cn("grid gap-3.5 py-1")}>
-        <div className={cn("grid gap-1.5")}>
-          <label className={cn("text-xs font-medium text-foreground-muted")}>
-            Name *
-          </label>
+        <Field>
+          <FieldLabel htmlFor="client-contact-name">Name *</FieldLabel>
           <Input
+            id="client-contact-name"
             value={values.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder="Full name"
@@ -115,13 +115,16 @@ export function ClientContactDialog({
               "bg-surface border-border text-foreground placeholder:text-foreground-muted",
             )}
           />
-        </div>
-        <div className={cn("grid gap-1.5")}>
-          <label className={cn("text-xs font-medium text-foreground-muted")}>
-            Email *
-          </label>
+        </Field>
+        <Field data-invalid={localError ? "true" : undefined}>
+          <FieldLabel htmlFor="client-contact-email">Email *</FieldLabel>
           <Input
+            id="client-contact-email"
             type="email"
+            aria-invalid={localError ? true : undefined}
+            aria-describedby={
+              localError ? "client-contact-email-error" : undefined
+            }
             value={values.email}
             onChange={(e) => set({ email: e.target.value })}
             placeholder="email@example.com"
@@ -129,13 +132,17 @@ export function ClientContactDialog({
               "bg-surface border-border text-foreground placeholder:text-foreground-muted",
             )}
           />
-        </div>
-        <div className={cn("grid gap-1.5")}>
-          <label className={cn("text-xs font-medium text-foreground-muted")}>
-            Role
-          </label>
+          {localError ? (
+            <FieldError id="client-contact-email-error">
+              {localError}
+            </FieldError>
+          ) : null}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="client-contact-role">Role</FieldLabel>
           <Select value={values.role} onValueChange={(v) => set({ role: v })}>
             <SelectTrigger
+              id="client-contact-role"
               className={cn("w-full bg-surface border-border text-foreground")}
             >
               <SelectValue />
@@ -148,15 +155,7 @@ export function ClientContactDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        {/*
-          Field validation stays inline — a toast cannot point at the input
-          that is wrong. The API failure that used to render here as an Alert
-          is now reported by the caller through the toast channel.
-        */}
-        {localError ? (
-          <p className={cn("text-xs text-danger")}>{localError}</p>
-        ) : null}
+        </Field>
       </div>
     </AppDialog>
   );

@@ -74,13 +74,13 @@ function formatDate(value: string | null): string | null {
 
 /** Maps an individual client decision to the icon used in its audit row. */
 function recipientIcon(recipient: ApprovalRecipientDto): {
-  readonly icon: 'CheckCircle2' | 'AlertCircle' | 'Clock'
+  readonly icon: 'TickCircle' | 'Warning2' | 'Clock'
   readonly className: string
   readonly label: string
 } {
   if (recipient.decision === 'APPROVED') {
     return {
-      icon: 'CheckCircle2',
+      icon: 'TickCircle',
       className: 'text-success',
       label: 'Approved',
     }
@@ -90,7 +90,7 @@ function recipientIcon(recipient: ApprovalRecipientDto): {
     recipient.decision === 'REJECTED'
   ) {
     return {
-      icon: 'AlertCircle',
+      icon: 'Warning2',
       className: 'text-danger',
       label:
         recipient.decision === 'REJECTED'
@@ -228,7 +228,7 @@ export function ClientApprovalGate({
           </div>
         ) : approvalsQuery.isError || contactsQuery.isError ? (
           <InlineNotice
-            icon={<Icon name='AlertCircle' size={15} />}
+            icon={<Icon name='Warning2' size={15} />}
             title='Client approval could not be loaded'
             tone='risk'
           >
@@ -313,30 +313,36 @@ export function ClientApprovalGate({
         ) : conceptLocked && latest?.status === 'APPROVED' ? (
           <div className={cn('space-y-4')}>
             <InlineNotice
-              icon={<Icon name='CheckCircle2' size={15} />}
+              icon={<Icon name='TickCircle' size={15} />}
               title='Client approval recorded'
               tone='ok'
             >
               The approved Concept is locked as the planning baseline for
               Coordination.
             </InlineNotice>
-            <div className={cn('flex flex-wrap gap-2')}>
-              <MainButton
-                onClick={() => setPreviewOpen(true)}
-                size='sm'
-                type='button'
-                variant='outline'
-              >
-                View approved package
-              </MainButton>
-              <MainButton
-                href={`/events/${eventId}/coordination`}
-                size='sm'
-                type='button'
-              >
-                Open Coordination
-              </MainButton>
-              {canManageApproval ? (
+            <section
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-2',
+              )}
+            >
+              <div className={cn('flex flex-wrap gap-2')}>
+                <MainButton
+                  onClick={() => setPreviewOpen(true)}
+                  size='sm'
+                  type='button'
+                  variant='outline'
+                >
+                  View approved package
+                </MainButton>
+                <MainButton
+                  href={`/events/${eventId}/coordination/master-plan`}
+                  size='sm'
+                  type='button'
+                >
+                  Open Coordination
+                </MainButton>
+              </div>
+              {canManageApproval && (
                 <MainButton
                   onClick={() => setReopenOpen(true)}
                   size='sm'
@@ -345,15 +351,15 @@ export function ClientApprovalGate({
                 >
                   Reopen for amendment
                 </MainButton>
-              ) : null}
-            </div>
+              )}
+            </section>
           </div>
         ) : (
           <div className={cn('space-y-5')}>
             {latest &&
             ['CHANGES_REQUESTED', 'REJECTED'].includes(latest.status) ? (
               <InlineNotice
-                icon={<Icon name='AlertTriangle' size={15} />}
+                icon={<Icon name='Danger' size={15} />}
                 title={STATUS_LABEL[latest.status]}
                 tone='risk'
               >
@@ -364,7 +370,7 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : reopenedAfterApproval ? (
               <InlineNotice
-                icon={<Icon name='RefreshCw' size={15} />}
+                icon={<Icon name='Refresh' size={15} />}
                 title='The approved Concept was reopened'
                 tone='warn'
               >
@@ -385,8 +391,7 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : canRequest ? (
               <EmptyState
-                className='p-0 md:p-0'
-                icon={<Icon name='Send' size={10} />}
+                icon={<Icon name='Send2' size={10} />}
                 title='Ready for the client decision'
                 description='Choose every required approver, review the frozen package, and confirm exactly who will receive it.'
                 actions={
@@ -452,7 +457,7 @@ export function ClientApprovalGate({
           <ConceptSummaryPreview snapshot={summaryQuery.data} />
         ) : (
           <InlineNotice
-            icon={<Icon name='AlertCircle' size={15} />}
+            icon={<Icon name='Warning2' size={15} />}
             title='The Concept package could not be loaded'
             tone='risk'
           >

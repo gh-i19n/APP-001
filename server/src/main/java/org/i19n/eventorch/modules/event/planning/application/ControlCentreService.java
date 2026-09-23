@@ -3,15 +3,31 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
-import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ControlBaselineComparator;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ProcurementRfp;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Control Centre read model: loads the event's planning aggregates and the
@@ -24,44 +40,189 @@ import java.util.List;
 public class ControlCentreService {
 
     private final EventService eventService;
-    private final PlanningDashboardSnapshotPort snapshotPort;
-    private final WorkItemPort workItemPort;
-    private final FinancialControlService financialControlService;
+    private final TaskPort taskPort;
+    private final ApprovalService approvalService;
     private final ControlExceptionEvaluator exceptionEvaluator;
+    private final ControlBaselineComparator baselineComparator;
+    private final CoordinationCommercialQueryService coordinationQueryService;
+    private final CoordinationCommercialPort commercialPort;
+    private final EventTeamMemberPort teamMemberPort;
+    private final ProcurementPort procurementPort;
 
     public record ControlCentreData(
         ControlExceptionEvaluator.ControlExceptionReport report,
-        ControlExceptionEvaluator.FinancialTotals financials
+        ControlExceptionEvaluator.FinancialTotals financials,
+        String eventSlug,
+        BaselineAudit baseline,
+        List<SupplierAssurance> supplierServices
+    ) {}
+
+    /** Current RFP and award assurance for one external package service. */
+    public record SupplierAssurance(
+        UUID serviceEngagementId,
+        UUID deliveryPackageId,
+        String packageName,
+        String serviceName,
+        LocalDate targetDeliveryDate,
+        LocalDate responseDeadline,
+        UUID rfpId,
+        String rfpStatus,
+        String statusLabel,
+        boolean complete
+    ) {}
+
+    public record BaselineAudit(
+        int version,
+        UUID approverId,
+        String approverName,
+        Instant approvedAt,
+        int acceptedExceptionCount
     ) {}
 
     @Transactional(readOnly = true)
     public ControlCentreData getControlCentre(String idOrSlug) {
         Event event = eventService.findEventByIdOrSlug(idOrSlug);
-        PlanningDashboardSnapshotPort.SnapshotData data =
-            snapshotPort.findByEventId(event.getId()).orElse(null);
-        List<WorkItem> adHocItems = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+        List<Task> adHocItems = taskPort.findByOrganizationIdAndEventIdAndContextType(
             event.getOrganizationId(),
             event.getId(),
             EventCollaborationService.AD_HOC
         );
-        FinancialControlService.FinancialSnapshot financialSnapshot =
-            financialControlService.getSnapshot(idOrSlug);
+        CoordinationCommercialQueryService.Workspace coordination =
+            coordinationQueryService.getWorkspace(idOrSlug);
+        List<ProcurementRfp> activeRfps = procurementPort.findActiveRfpsByEventId(event.getId());
+        List<SupplierAssurance> supplierServices = supplierAssurance(
+            coordination, activeRfps);
+        var position = coordination.commercialPosition();
         ControlExceptionEvaluator.FinancialTotals totals =
             new ControlExceptionEvaluator.FinancialTotals(
-                financialSnapshot.allocatedTotal(),
-                financialSnapshot.committedTotal(),
-                financialSnapshot.variance(),
-                financialSnapshot.currency()
+                position == null ? java.math.BigDecimal.ZERO : position.allocated(),
+                position == null ? java.math.BigDecimal.ZERO : position.committed(),
+                position == null ? java.math.BigDecimal.ZERO : position.variance(),
+                coordination.commercialBudget() == null
+                    ? null
+                    : coordination.commercialBudget().getCurrency()
             );
 
-        ControlExceptionEvaluator.ControlExceptionReport report = exceptionEvaluator.evaluate(
+        ControlExceptionEvaluator.ControlExceptionReport liveReport = exceptionEvaluator.evaluate(
             LocalDate.now(),
-            data == null ? List.of() : data.services(),
-            data == null ? List.of() : data.tasks(),
+            coordination.packages().stream()
+                .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
+                .toList(),
+            coordination.packages().stream()
+                .flatMap(item -> item.deliverables().stream())
+                .toList(),
+            coordination.packages().stream()
+                .flatMap(item -> item.tasks().stream())
+                .toList(),
             adHocItems,
-            data == null ? List.of() : data.approvals(),
+            approvalService.listByEvent(event.getId()),
             totals
         );
-        return new ControlCentreData(report, totals);
+        var latestBaseline = coordination.coordinationPlan() == null
+            ? java.util.Optional.<org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBaselineVersion>empty()
+            : commercialPort.findLatestBaselineVersionByPlanId(
+                coordination.coordinationPlan().getId());
+        List<ControlExceptionEvaluator.ControlException> allExceptions =
+            new ArrayList<>(liveReport.exceptions());
+        supplierServices.stream()
+            .filter(item -> !item.complete()
+                && item.rfpId() != null
+                && item.responseDeadline() != null
+                && item.responseDeadline().isBefore(LocalDate.now()))
+            .map(item -> new ControlExceptionEvaluator.ControlException(
+                "SUPPLIER_RFP_OVERDUE",
+                ControlExceptionEvaluator.Severity.CRITICAL,
+                "Supplier appointment overdue: " + item.serviceName(),
+                item.packageName() + " · " + item.statusLabel(),
+                "SERVICE_ENGAGEMENT",
+                item.serviceEngagementId(),
+                item.deliveryPackageId(),
+                item.responseDeadline()
+            ))
+            .forEach(allExceptions::add);
+        latestBaseline.ifPresent(baseline ->
+            allExceptions.addAll(baselineComparator.compare(baseline, coordination)));
+        ControlExceptionEvaluator.ControlExceptionReport report =
+            exceptionEvaluator.report(allExceptions);
+        BaselineAudit baselineAudit = latestBaseline.map(baseline -> new BaselineAudit(
+            baseline.getVersionNumber(),
+            baseline.getBaselinedBy(),
+            teamMemberPort.findTeamMemberByUserIdAndEventId(
+                    baseline.getBaselinedBy(), event.getId())
+                .map(member -> member.getName())
+                .orElse("Recorded planner"),
+            baseline.getBaselinedAt(),
+            0
+        )).orElse(null);
+        return new ControlCentreData(
+            report, totals, coordination.eventSlug(), baselineAudit, supplierServices);
+    }
+
+    /** Keeps procurement assurance independent from package-planning readiness. */
+    private List<SupplierAssurance> supplierAssurance(
+        CoordinationCommercialQueryService.Workspace coordination,
+        List<ProcurementRfp> activeRfps
+    ) {
+        Map<UUID, ProcurementRfp> rfpByService = activeRfps.stream()
+            .collect(Collectors.toMap(
+                ProcurementRfp::getServiceEngagementId,
+                Function.identity(),
+                (first, second) -> second));
+        return coordination.packages().stream()
+            .flatMap(packageView -> packageView.serviceEngagements().stream()
+                .filter(service -> service.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED)
+                .map(service -> supplierAssurance(
+                    packageView.deliveryPackage().getId(),
+                    packageView.deliveryPackage().getName(),
+                    service,
+                    rfpByService.get(service.getId()),
+                    coordination.ledgerEntries())))
+            .toList();
+    }
+
+    private SupplierAssurance supplierAssurance(
+        UUID packageId,
+        String packageName,
+        ServiceEngagement service,
+        ProcurementRfp rfp,
+        List<CommercialLedgerEntry> ledgerEntries
+    ) {
+        boolean commitmentRecorded = ledgerEntries.stream()
+            .filter(entry -> service.getId().equals(entry.getServiceEngagementId()))
+            .anyMatch(entry -> entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT
+                && (entry.getStatus() == CommercialLedgerStatus.APPROVED
+                    || entry.getStatus() == CommercialLedgerStatus.POSTED));
+        boolean awardRecorded = rfp != null
+            && (rfp.getStatus() == ProcurementRfpStatus.AWARDED
+                || rfp.getStatus() == ProcurementRfpStatus.CLOSED)
+            && service.getProviderId() != null
+            && commitmentRecorded;
+        String statusLabel;
+        if (awardRecorded) {
+            statusLabel = "Supplier awarded and committed";
+        } else if (rfp == null) {
+            statusLabel = "RFP not started";
+        } else if (rfp.getStatus() == ProcurementRfpStatus.DRAFT) {
+            statusLabel = "RFP draft";
+        } else if (rfp.getStatus() == ProcurementRfpStatus.RECOMMENDED) {
+            statusLabel = "Award approval pending";
+        } else if (rfp.getStatus() == ProcurementRfpStatus.AWARDED
+            || rfp.getStatus() == ProcurementRfpStatus.CLOSED) {
+            statusLabel = "Award commitment missing";
+        } else {
+            statusLabel = "RFP " + rfp.getStatus().name().toLowerCase().replace('_', ' ');
+        }
+        return new SupplierAssurance(
+            service.getId(),
+            packageId,
+            packageName,
+            service.getName(),
+            service.getTargetDeliveryDate(),
+            rfp == null ? null : rfp.getResponseDeadline(),
+            rfp == null ? null : rfp.getId(),
+            rfp == null ? null : rfp.getStatus().name(),
+            statusLabel,
+            awardRecorded
+        );
     }
 }

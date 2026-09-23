@@ -22,7 +22,7 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.model.Corp
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.domain.enums.*;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
@@ -31,8 +31,7 @@ import org.i19n.eventorch.modules.event.planning.application.planning.SystemRule
 import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanGenerationStore;
 import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
-import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
+import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.shared.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -98,9 +97,8 @@ public class CorporatePlanGenerationService {
     private final PlanningDashboardSnapshotService planningDashboardSnapshotService;
     private final SystemRulePlanningIssueService systemRulePlanningIssueService;
     private final EventCollaborationService collaborationService;
-    private final WorkItemPort workItemPort;
+    private final TaskPort taskPort;
     private final BudgetEstimateService budgetEstimateService;
-    private final BudgetService budgetService;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
@@ -284,13 +282,13 @@ public class CorporatePlanGenerationService {
      * by its absence rather than by a timestamp that left with it.
      */
     private String budgetFingerprint(CorporateEventPlan plan) {
-        String canonical = approvedBudgetLines(plan).stream()
+        String canonical = approvedBudgetScopeSignals(plan).stream()
                 .map(line -> String.join("|",
-                        String.valueOf(line.getSourceEstimateRef()),
-                        String.valueOf(line.getLabel()),
-                        String.valueOf(line.getCapabilityType()),
-                        line.getAllocatedAmount() != null
-                                ? line.getAllocatedAmount().stripTrailingZeros().toPlainString()
+                        String.valueOf(line.scopeReference()),
+                        String.valueOf(line.label()),
+                        String.valueOf(line.capability()),
+                        line.amount() != null
+                                ? line.amount().stripTrailingZeros().toPlainString()
                                 : "0"))
                 .sorted()
                 .collect(Collectors.joining("\n"));
@@ -1059,7 +1057,7 @@ public class CorporatePlanGenerationService {
     }
 
     /**
-     * Materializes each capability's internal tasks as unassigned WorkItems.
+     * Materializes each capability's internal tasks as unassigned Tasks.
      *
      * <p>Tasks are read from the catalog rather than from the generated payload,
      * and they are <strong>unconditional</strong>: internal work is not purchased,
@@ -1078,12 +1076,12 @@ public class CorporatePlanGenerationService {
      */
     private void persistTasks(CorporateEventPlan plan, List<CapabilityPlan> capabilityPlans) {
         UUID organizationId = tenantContext.getOrganizationId();
-        List<WorkItem> existingTasks = workItemPort.findByOrganizationIdAndEventIdAndContextType(
+        List<Task> existingTasks = taskPort.findByOrganizationIdAndEventIdAndContextType(
                 organizationId,
                 plan.getEventId(),
                 "TASK");
-        Map<UUID, WorkItem> existingByContextId = new LinkedHashMap<>();
-        for (WorkItem existing : existingTasks) {
+        Map<UUID, Task> existingByContextId = new LinkedHashMap<>();
+        for (Task existing : existingTasks) {
             existingByContextId.put(existing.getContextId(), existing);
         }
         Set<UUID> generatedContextIds = new HashSet<>();
@@ -1095,9 +1093,9 @@ public class CorporatePlanGenerationService {
                         (plan.getId() + ":" + capability.name() + ":" + task.slug())
                                 .getBytes(StandardCharsets.UTF_8));
                 generatedContextIds.add(contextId);
-                WorkItem existing = existingByContextId.get(contextId);
-                collaborationService.synchronizeWorkItem(
-                        new EventCollaborationService.WorkItemProjection(
+                Task existing = existingByContextId.get(contextId);
+                collaborationService.synchronizeTask(
+                        new EventCollaborationService.TaskProjection(
                                 organizationId,
                                 plan.getEventId(),
                                 "TASK",
@@ -1121,10 +1119,10 @@ public class CorporatePlanGenerationService {
 
         // Tasks the catalog no longer defines are removed, but a planner-added one
         // is never swept away by a regeneration it had nothing to do with.
-        for (WorkItem existing : existingTasks) {
+        for (Task existing : existingTasks) {
             if (!"PLANNER_ADDED".equals(existing.getSourceType())
                     && !generatedContextIds.contains(existing.getContextId())) {
-                workItemPort.deleteWorkItem(existing);
+                taskPort.deleteTask(existing);
             }
         }
     }
@@ -1232,7 +1230,6 @@ public class CorporatePlanGenerationService {
         // Promote the primary funding line to the real foreign key so the
         // service and its budget are linked without the planner having to
         // wire them together by hand afterwards.
-        sr.setBudgetLineId(firstBudgetLineId(def.budgetLineIds()));
         sr.setCreatedAt(Instant.now());
         refreshGeneratedProvenance(sr, def);
         return sr;
@@ -1253,14 +1250,10 @@ public class CorporatePlanGenerationService {
             PlanningPlanGeneration.ServiceDef def) {
         sr.setSourceJson(serialize(def.source()));
         sr.setRiskIdsJson(serialize(def.riskIds()));
-        sr.setBudgetLineIdsJson(serialize(def.budgetLineIds()));
         sr.setMissingFieldIdsJson(serialize(def.missingFieldIds()));
         sr.setCoordinationRulesJson(serialize(def.coordinationRules()));
         sr.setReadinessJson(serialize(def.readiness()));
         sr.setLifecycleJson(serialize(def.lifecycle()));
-        if (sr.getBudgetLineId() == null) {
-            sr.setBudgetLineId(firstBudgetLineId(def.budgetLineIds()));
-        }
     }
 
     /**
@@ -1464,15 +1457,14 @@ public class CorporatePlanGenerationService {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
         List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
-        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
-        boolean catalogNativeBudget = budgetNamesCatalogServices(budgetLines, subtypeName);
+        boolean catalogNativeBudget = budgetNamesCatalogServices(budgetSignals, subtypeName);
         List<CapabilityPlan> scopedCapabilities = budgetScopedCatalog(plan);
         List<EventCatalogEntry> baseline = EventPlanningCatalog.toEntries(scopedCapabilities);
         List<RiskTemplate> riskTemplates = catalog.defaultRisks(subtypeName);
 
         List<PlanningPlanGeneration.ServiceDef> services = baseline.stream()
                 .map(e -> buildServiceFromConceptEvidence(
-                        e, normalization, plan, budgetSignals, budgetLines, catalogNativeBudget))
+                        e, normalization, plan, budgetSignals, catalogNativeBudget))
                 .toList();
 
         List<PlanningPlanGeneration.RiskDef> risks = riskTemplates.stream()
@@ -1516,11 +1508,11 @@ public class CorporatePlanGenerationService {
     private List<CapabilityPlan> budgetScopedCatalog(CorporateEventPlan plan) {
         EventPlanningCatalog catalog = catalogRegistry.forEventType(EventType.CORPORATE_EVENT);
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
-        List<BudgetLine> budgetLines = approvedBudgetLines(plan);
+        List<BudgetScopeSignal> budgetSignals = approvedBudgetScopeSignals(plan);
         return budgetScopedCapabilities(
                 catalog.capabilities(subtypeName),
-                budgetLines,
-                budgetNamesCatalogServices(budgetLines, subtypeName));
+                budgetSignals,
+                budgetNamesCatalogServices(budgetSignals, subtypeName));
     }
 
     /** Flattens the budget-scoped catalog into the entry shape merging expects. */
@@ -1540,16 +1532,16 @@ public class CorporatePlanGenerationService {
      * detected mode rather than a hard cutover that would strand every plan
      * generated to date.
      */
-    private boolean budgetNamesCatalogServices(List<BudgetLine> budgetLines, String subtypeName) {
-        if (budgetLines == null || budgetLines.isEmpty()) {
+    private boolean budgetNamesCatalogServices(List<BudgetScopeSignal> budgetSignals, String subtypeName) {
+        if (budgetSignals == null || budgetSignals.isEmpty()) {
             return false;
         }
         Set<String> catalogSlugs = EventPlanningCatalog.toEntries(
                 catalogRegistry.forEventType(EventType.CORPORATE_EVENT).capabilities(subtypeName)).stream()
                 .map(EventCatalogEntry::slug)
                 .collect(Collectors.toSet());
-        return budgetLines.stream()
-                .map(BudgetLine::getSourceEstimateRef)
+        return budgetSignals.stream()
+                .map(BudgetScopeSignal::scopeReference)
                 .anyMatch(catalogSlugs::contains);
     }
 
@@ -1570,7 +1562,7 @@ public class CorporatePlanGenerationService {
      */
     private List<CapabilityPlan> budgetScopedCapabilities(
             List<CapabilityPlan> capabilityPlans,
-            List<BudgetLine> budgetLines,
+            List<BudgetScopeSignal> budgetSignals,
             boolean catalogNativeBudget) {
         List<CapabilityPlan> reconciled = new ArrayList<>();
         for (CapabilityPlan capabilityPlan : capabilityPlans != null ? capabilityPlans
@@ -1578,7 +1570,7 @@ public class CorporatePlanGenerationService {
             Map<String, ServiceDefinition> fundedBySlug = new LinkedHashMap<>();
             for (ServiceDefinition candidate : capabilityPlan.services()) {
                 EventCatalogEntry entry = catalogEntryFor(capabilityPlan, candidate);
-                if (!budgetLinesForService(entry, budgetLines, catalogNativeBudget).isEmpty()) {
+                if (!budgetLinesForService(entry, budgetSignals, catalogNativeBudget).isEmpty()) {
                     fundedBySlug.put(candidate.slug(), candidate);
                 }
             }
@@ -1625,7 +1617,6 @@ public class CorporatePlanGenerationService {
             CorporateEventNormalization normalization,
             CorporateEventPlan plan,
             List<BudgetScopeSignal> budgetSignals,
-            List<BudgetLine> budgetLines,
             boolean catalogNativeBudget) {
         List<String> knownScope = new ArrayList<>(conceptEvidenceForService(entry, normalization, plan));
         List<BudgetScopeSignal> matchingBudgetSignals = budgetSignalsForService(entry, budgetSignals);
@@ -1634,10 +1625,10 @@ public class CorporatePlanGenerationService {
                 .forEach(knownScope::add);
         // The real funding rows, so the persisted service points at budget the
         // planner can actually open on the Budget page.
-        List<String> fundingBudgetLineIds = budgetLinesForService(
-                entry, budgetLines, catalogNativeBudget).stream()
-                .map(line -> line.getId().toString())
-                .toList();
+        // Funding is now represented by the package allocation and commercial
+        // ledger. The old event-level budget-line foreign key is intentionally
+        // no longer populated by generation.
+        List<String> fundingBudgetLineIds = List.of();
         List<String> openQuestions = questionsForService(entry, normalization);
         String sourceSection = sourceSectionForService(entry);
         String sourceText = knownScope.isEmpty()
@@ -1821,32 +1812,6 @@ public class CorporatePlanGenerationService {
      * the catalog reconciler can match whatever the budget engine produced.
      */
     /**
-     * Picks the budget line that funds a generated service.
-     *
-     * Services can reference several funding lines, but the entity carries a
-     * single foreign key, so the first match is treated as the primary source
-     * of funds. Older saved proposals stored placeholder ids rather than real
-     * rows, so anything that is not a UUID is ignored instead of failing the
-     * whole generation run.
-     */
-    private UUID firstBudgetLineId(List<String> budgetLineIds) {
-        if (budgetLineIds == null) {
-            return null;
-        }
-        for (String candidate : budgetLineIds) {
-            if (candidate == null || candidate.isBlank()) {
-                continue;
-            }
-            try {
-                return UUID.fromString(candidate.trim());
-            } catch (IllegalArgumentException ignored) {
-                // Not a persisted budget line reference; keep looking.
-            }
-        }
-        return null;
-    }
-
-    /**
      * Refuses to generate Coordination until the shared budget exists.
      *
      * Services are now derived from the imported budget, so
@@ -1856,28 +1821,10 @@ public class CorporatePlanGenerationService {
      * estimate on the Budget page.
      */
     private void requireImportedBudget(CorporateEventPlan plan) {
-        if (approvedBudgetLines(plan).isEmpty()) {
+        if (approvedBudgetScopeSignals(plan).isEmpty()) {
             throw new IllegalStateException(
-                    "Import the approved estimate as budget lines before generating the services and tasks plan.");
+                    "Approve the Concept cost estimate before generating the services and tasks plan.");
         }
-    }
-
-    /**
-     * Reads the planner's actual imported budget lines for this event.
-     *
-     * These are the real, persisted BudgetLine rows created by "Import as
-     * budget lines" on the Budget page — the shared operational budget. This
-     * is deliberately NOT the approved estimate document: the estimate is the
-     * Concept-stage cost projection, and it only becomes spendable budget once
-     * a planner imports it. The two diverge as soon as a planner edits, adds,
-     * or removes a line after import, and Coordination must reflect what the
-     * event actually has budget for.
-     */
-    private List<BudgetLine> approvedBudgetLines(CorporateEventPlan plan) {
-        if (plan == null || plan.getEventId() == null) {
-            return List.of();
-        }
-        return budgetService.getBudget(plan.getEventId()).lines();
     }
 
     private List<BudgetScopeSignal> approvedBudgetScopeSignals(CorporateEventPlan plan) {
@@ -2005,17 +1952,17 @@ public class CorporatePlanGenerationService {
      * They are kept so plans generated to date still work, and they are not
      * reachable from a budget that speaks the catalog.
      */
-    private List<BudgetLine> budgetLinesForService(
+    private List<BudgetScopeSignal> budgetLinesForService(
             EventCatalogEntry entry,
-            List<BudgetLine> budgetLines,
+            List<BudgetScopeSignal> budgetLines,
             boolean catalogNativeBudget) {
         if (budgetLines == null || budgetLines.isEmpty()) {
             return List.of();
         }
 
-        List<BudgetLine> byCatalogIdentity = budgetLines.stream()
+        List<BudgetScopeSignal> byCatalogIdentity = budgetLines.stream()
                 .filter(line -> entry.slug() != null
-                        && entry.slug().equals(line.getSourceEstimateRef()))
+                        && entry.slug().equals(line.scopeReference()))
                 .toList();
         if (catalogNativeBudget) {
             return byCatalogIdentity;
@@ -2027,9 +1974,9 @@ public class CorporatePlanGenerationService {
         // Tier 1: money filed under this service's capability. Both sides carry the
         // same enum now, so this is exact equality on one vocabulary rather than
         // the lane-id-then-heading pair of lookups it replaces.
-        List<BudgetLine> sameCapability = budgetLines.stream()
+        List<BudgetScopeSignal> sameCapability = budgetLines.stream()
                 .filter(line -> entry.capability() != null
-                        && entry.capability() == line.getCapabilityType())
+                        && entry.capability() == line.capability())
                 .limit(3)
                 .toList();
         if (!sameCapability.isEmpty()) {
@@ -2040,8 +1987,8 @@ public class CorporatePlanGenerationService {
         // lines are in this state until an imported estimate is decomposed, so
         // without this the gate would starve and generate almost nothing.
         return budgetLines.stream()
-                .filter(line -> line.getCapabilityType() == null)
-                .filter(line -> textMatchesService(line.getLabel(), entry))
+                .filter(line -> line.capability() == null)
+                .filter(line -> textMatchesService(line.label(), entry))
                 .limit(3)
                 .toList();
     }

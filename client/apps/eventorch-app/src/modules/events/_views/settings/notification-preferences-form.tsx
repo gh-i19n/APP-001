@@ -4,7 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { Switch } from "@eventorch/ui/components/switch";
-import { Button } from "@eventorch/ui/components/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useNotificationPreferences,
@@ -199,19 +199,19 @@ export function NotificationPreferencesForm() {
       <div className="flex items-center justify-between pt-2">
         {saved && !dirty ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-success">
-            <Icon name="Check" size={13} />
+            <Icon name="TickCircle" size={13} />
             Preferences saved
           </span>
         ) : (
           <span />
         )}
-        <Button
+        <MainButton
           onClick={handleSave}
-          disabled={!dirty || update.isPending}
+          isDisabled={!dirty || update.isPending}
           size="sm"
         >
           {update.isPending ? "Saving…" : "Save preferences"}
-        </Button>
+        </MainButton>
       </div>
     </div>
   );

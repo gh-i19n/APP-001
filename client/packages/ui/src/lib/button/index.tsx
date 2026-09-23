@@ -70,7 +70,7 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
     {
       type = "button",
       variant,
-      size = "lg",
+      size = "default",
       children,
       isLoading = false,
       isLeftIconVisible = false,
@@ -93,7 +93,7 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
       cloneElement(
         icon as ReactElement,
         {
-          className: "w-4 h-4 shadow-none",
+          className: "size-4",
           "data-testid": "icon",
         } as React.HTMLAttributes<HTMLElement>,
       )
@@ -118,8 +118,8 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
     );
 
     const buttonClasses = cn(
-      "transition-all duration-300 ease-in-out rounded-md shadow-none",
-      isDisabled && "",
+      "rounded-md",
+      isDisabled && "pointer-events-none opacity-60",
       className,
     );
 
@@ -129,6 +129,16 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
         setTimeout(() => setIsPressed(false), 200);
       }
       onClick?.(event);
+    };
+
+    /** Preserves link semantics while honoring the button API's disabled state. */
+    const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (isDisabled) {
+        event.preventDefault();
+        return;
+      }
+
+      onClick?.(event as unknown as React.MouseEvent<HTMLButtonElement>);
     };
 
     if (href) {
@@ -141,44 +151,39 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
           : `${process.env.NEXT_PUBLIC_DASHBOARD_URL ?? (typeof window !== "undefined" ? window.location.origin : "http://localhost:3000")}${href}`;
 
         return (
-          <a
-            href={resolvedHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={ariaLabel}
+          <Button
+            asChild
+            variant={variant}
+            size={size}
+            className={buttonClasses}
           >
-            <Button
-              type={type}
-              variant={variant}
-              size={size}
-              disabled={isDisabled}
+            <a
+              href={isDisabled ? undefined : resolvedHref}
+              target={isDisabled ? undefined : "_blank"}
+              rel={isDisabled ? undefined : "noopener noreferrer"}
+              aria-disabled={isDisabled || undefined}
               aria-label={ariaLabel}
-              className={buttonClasses}
-              onClick={handleClick}
-              role="button"
-              ref={reference}
+              onClick={handleLinkClick}
+              tabIndex={isDisabled ? -1 : undefined}
             >
               {buttonContent}
-            </Button>
-          </a>
+            </a>
+          </Button>
         );
       }
 
       return (
-        <Link href={isDisabled ? "" : href} passHref aria-label={ariaLabel}>
-          <Button
-            variant={variant}
-            size={size}
-            disabled={isDisabled}
+        <Button asChild variant={variant} size={size} className={buttonClasses}>
+          <Link
+            href={isDisabled ? "#" : href}
+            aria-disabled={isDisabled || undefined}
             aria-label={ariaLabel}
-            className={buttonClasses}
-            onClick={handleClick}
-            role="button"
-            ref={reference}
+            onClick={handleLinkClick}
+            tabIndex={isDisabled ? -1 : undefined}
           >
             {buttonContent}
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       );
     }
 
@@ -191,7 +196,6 @@ const MainButton = forwardRef<HTMLButtonElement, ButtonProperties>(
         aria-label={ariaLabel}
         className={buttonClasses}
         onClick={handleClick}
-        role="button"
         ref={reference}
         {...properties}
       >

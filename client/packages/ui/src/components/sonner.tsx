@@ -30,6 +30,7 @@ const Toaster = ({ ...properties }: ToasterProps) => {
       position="bottom-right"
       offset={20}
       gap={10}
+      // closeButton
       icons={{
         success: <CheckCircle2 className="text-success" size={18} />,
         error: <XCircle className="text-danger" size={18} />,
@@ -39,18 +40,18 @@ const Toaster = ({ ...properties }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'group w-full sm:w-[380px] items-start gap-3 rounded-lg border border-border bg-surface p-4 shadow-lg',
+            'group relative w-full sm:w-[380px] items-start gap-3 rounded-lg border !border-white/15 !bg-[#18181b] p-4 !text-white shadow-lg',
           // The icon is the only status-coloured element, aligned to the first
           // line of the title rather than centred against a two-line block.
-          icon: 'mt-0.5 shrink-0',
-          title: 'text-sm font-medium leading-snug text-foreground',
-          description: 'mt-1 text-sm leading-relaxed text-foreground-muted',
+          icon: 'order-last mt-0.5 !ml-auto !mr-0 shrink-0',
+          title: 'text-xs font-medium leading-snug !text-white',
+          description: 'mt-1 text-[9.5px] leading-relaxed !text-white/70',
           actionButton:
             'rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary-hover',
           cancelButton:
             'rounded-md bg-surface-subtle px-2.5 py-1 text-xs font-medium text-foreground-muted',
           closeButton:
-            'border-border bg-surface text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
+            '!absolute !left-0 !top-0 !size-5 !-translate-x-1/2 !-translate-y-1/2 !rounded-full !border-danger !bg-danger-subtle !p-0 !text-danger hover:!bg-danger-hover hover:!text-danger-foreground',
         },
       }}
       {...properties}

@@ -59,6 +59,52 @@ export function isRequired(schema: FormSchemaGroup, name: string): boolean {
   return (schema.required as readonly string[]).includes(name);
 }
 
+/**
+ * The ordered sections of the create-event form, used to render the 14 fields
+ * as grouped sections instead of one flat wall. Every field in
+ * CreateEventFormSchema carries the matching `x-group` key.
+ */
+export const CreateEventFormGroups: readonly {
+  readonly key: string;
+  readonly label: string;
+  readonly description: string;
+}[] = [
+  {
+    key: "essentials",
+    label: "Essentials",
+    description: "What the event is and when it runs.",
+  },
+  {
+    key: "details",
+    label: "Details",
+    description: "Where it takes place, who it is for, and how many attend.",
+  },
+  {
+    key: "planning",
+    label: "Planning setup",
+    description: "Who leads planning, the budget, and the target deadline.",
+  },
+];
+
+/**
+ * Splits the sorted schema fields into their labelled groups, preserving the
+ * group order from `groups` and the `x-order` of each field inside a group.
+ * Fields without an `x-group` fall into the first group so the helper is safe
+ * for schemas that never opted into grouping.
+ */
+export function getGroupedFields(
+  schema: FormSchemaGroup,
+  groups: readonly { readonly key: string; readonly label: string; readonly description: string }[],
+): { readonly group: (typeof groups)[number]; readonly fields: readonly [string, FormFieldSchema][] }[] {
+  const sorted = getSortedFields(schema);
+  return groups
+    .map((group) => ({
+      group,
+      fields: sorted.filter(([, field]) => field["x-group"] === group.key),
+    }))
+    .filter(({ fields }) => fields.length > 0);
+}
+
 export const CreateEventFormSchema: FormSchemaGroup = {
   type: "object",
   required: ["name", "startDate"],
@@ -67,6 +113,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Event name",
       "x-order": 0,
+      "x-group": "essentials",
       "x-source": { type: "text" },
       "x-description": "e.g. QBR Q3 Austin, Leadership Offsite 2026",
       minLength: 1,
@@ -79,6 +126,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Event type",
       "x-order": 1,
+      "x-group": "essentials",
       "x-source": {
         type: "array",
         data: [
@@ -91,6 +139,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Start date",
       "x-order": 2,
+      "x-group": "essentials",
       "x-source": { type: "date", data: {} },
       errorMessage: { minLength: "Start date is required." },
     },
@@ -98,12 +147,14 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "End date",
       "x-order": 3,
+      "x-group": "essentials",
       "x-source": { type: "date", data: {} },
     },
     venueName: {
       type: "string",
       "x-label": "Venue name",
       "x-order": 4,
+      "x-group": "details",
       "x-source": { type: "text" },
       "x-description": "e.g. Austin HQ Auditorium A",
     },
@@ -111,6 +162,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Venue address",
       "x-order": 5,
+      "x-group": "details",
       "x-source": { type: "text" },
       "x-description": "Full address of the venue",
     },
@@ -118,12 +170,14 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Timezone",
       "x-order": 6,
+      "x-group": "details",
       "x-source": { type: "text" },
     },
     description: {
       type: "string",
       "x-label": "Description",
       "x-order": 7,
+      "x-group": "essentials",
       "x-source": { type: "text" },
       "x-description": "Brief description of the event",
     },
@@ -131,6 +185,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "number",
       "x-label": "On-site attendees",
       "x-order": 8,
+      "x-group": "details",
       "x-source": { type: "number" },
       "x-description": "Expected number of on-site attendees",
     },
@@ -138,6 +193,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "number",
       "x-label": "Planning budget",
       "x-order": 9,
+      "x-group": "planning",
       "x-source": { type: "number" },
       "x-description": "Overall planning budget amount",
     },
@@ -145,6 +201,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Corporate client",
       "x-order": 10,
+      "x-group": "details",
       "x-source": { type: "text" },
       "x-description": "Organisation this event is for",
     },
@@ -152,6 +209,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Lead planner",
       "x-order": 11,
+      "x-group": "planning",
       "x-source": { type: "array", data: [] },
       "x-description": "Search or select a team member",
     },
@@ -159,6 +217,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Planning deadline",
       "x-order": 12,
+      "x-group": "planning",
       "x-source": { type: "date", data: {} },
       "x-description": "Target date for plan completion",
     },
@@ -166,6 +225,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       type: "string",
       "x-label": "Currency",
       "x-order": 13,
+      "x-group": "planning",
       "x-source": { type: "text" },
       "x-description": "ISO code, e.g. USD, NGN, KES",
     },

@@ -2,17 +2,21 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
-import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAssignment;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,11 +33,13 @@ public record CoordinationCommercialWorkspaceResponse(
     CommercialPositionCalculator.CommercialPosition position,
     List<CommercialLedgerEntryDto> ledgerEntries,
     List<DeliveryPackageDto> packages,
-    List<PackageDependencyDto> dependencies
+    List<PackageDependencyDto> dependencies,
+    List<ServiceDependencyDto> serviceDependencies
 ) {
     /** Maps the application read model into the public API contract. */
     public static CoordinationCommercialWorkspaceResponse from(
-        CoordinationCommercialQueryService.Workspace workspace
+        CoordinationCommercialQueryService.Workspace workspace,
+        DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
     ) {
         return new CoordinationCommercialWorkspaceResponse(
             workspace.eventId(),
@@ -42,8 +48,12 @@ public record CoordinationCommercialWorkspaceResponse(
             CommercialBudgetDto.from(workspace.commercialBudget()),
             workspace.commercialPosition(),
             workspace.ledgerEntries().stream().map(CommercialLedgerEntryDto::from).toList(),
-            workspace.packages().stream().map(DeliveryPackageDto::from).toList(),
-            workspace.dependencies().stream().map(PackageDependencyDto::from).toList()
+            workspace.packages().stream()
+                .map(view -> DeliveryPackageDto.from(
+                    view, workspace.eventStartDate(), deemedAcceptanceEvaluator))
+                .toList(),
+            workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
+            workspace.serviceDependencies().stream().map(ServiceDependencyDto::from).toList()
         );
     }
 
@@ -128,6 +138,8 @@ public record CoordinationCommercialWorkspaceResponse(
         String deliveryStrategy,
         String lifecycleStatus,
         String health,
+        String healthReason,
+        String reviewFeedback,
         String budgetTreatment,
         String reportingCategory,
         String sourceType,
@@ -135,16 +147,34 @@ public record CoordinationCommercialWorkspaceResponse(
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,
         String scheduleWindow,
-        List<PackageAssignmentDto> assignments,
+        List<PackageTeamMemberDto> packageTeam,
         List<PackageAllocationDto> allocations,
         List<ServiceEngagementDto> serviceEngagements,
         List<PackageDeliverableDto> deliverables,
         List<PackageTaskDto> tasks,
-        boolean deletable
+        List<PackageDecisionDto> decisions,
+        List<PackageDependencyDto> dependencies,
+        PackageCommercialPositionDto commercialPosition,
+        PackageAttentionDto attention,
+        boolean deletable,
+        boolean readyToAccept
     ) {
-        /** Maps one package and all of its operational children. */
-        static DeliveryPackageDto from(CoordinationCommercialQueryService.PackageView view) {
+        /**
+         * Maps one package and all of its operational children. The event start
+         * date and evaluator are threaded down so each deliverable can carry its
+         * computed, event-aware deemed-acceptance deadline.
+         */
+        static DeliveryPackageDto from(
+            CoordinationCommercialQueryService.PackageView view,
+            java.time.LocalDate eventStart,
+            DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        ) {
             DeliveryPackage item = view.deliveryPackage();
+            PackageAttentionDto attention = PackageAttentionDto.from(
+                view.tasks(), view.decisions(), view.dependencies(), item.getId());
+            String effectiveHealth = "BLOCKED".equals(attention.state())
+                ? PackageHealth.BLOCKED.name()
+                : item.getHealth().name();
             return new DeliveryPackageDto(
                 item.getId(),
                 item.getVersion(),
@@ -154,7 +184,9 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getScope(),
                 item.getDeliveryStrategy().name(),
                 item.getLifecycleStatus().name(),
-                item.getHealth().name(),
+                effectiveHealth,
+                item.getHealthReason(),
+                item.getReviewFeedback(),
                 item.getBudgetTreatment().name(),
                 item.getReportingCategory(),
                 item.getSourceType(),
@@ -162,12 +194,131 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getTargetStartDate(),
                 item.getTargetEndDate(),
                 item.getScheduleWindow().name(),
-                view.assignments().stream().map(PackageAssignmentDto::from).toList(),
+                view.packageTeam().stream().map(PackageTeamMemberDto::from).toList(),
                 view.allocations().stream().map(PackageAllocationDto::from).toList(),
                 view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
-                view.deliverables().stream().map(PackageDeliverableDto::from).toList(),
+                view.deliverables().stream()
+                    .map(deliverable -> PackageDeliverableDto.from(
+                        deliverable, eventStart, deemedAcceptanceEvaluator))
+                    .toList(),
                 view.tasks().stream().map(PackageTaskDto::from).toList(),
-                view.deletable()
+                view.decisions().stream().map(PackageDecisionDto::from).toList(),
+                view.dependencies().stream().map(PackageDependencyDto::from).toList(),
+                PackageCommercialPositionDto.from(view.commercialPosition()),
+                attention,
+                view.deletable(),
+                view.readyToAccept()
+            );
+        }
+    }
+
+    /**
+     * Package-level attention projection. It combines task exceptions, overdue
+     * decisions, and incoming blockers into one accountable next action without
+     * copying or replacing any of those source records.
+     */
+    public record PackageAttentionDto(
+        String state,
+        int totalTasks,
+        int completedTasks,
+        int inProgressTasks,
+        int blockedTasks,
+        int unassignedTasks,
+        String nextAction,
+        List<PackageAttentionTaskDto> items
+    ) {
+        /** Builds attention from the canonical package responsibility records. */
+        static PackageAttentionDto from(
+            List<Task> tasks,
+            List<PackageDecision> decisions,
+            List<PackageDependency> dependencies,
+            UUID packageId
+        ) {
+            int completed = count(tasks, "DONE");
+            int inProgress = count(tasks, "IN_PROGRESS");
+            int blocked = count(tasks, "BLOCKED");
+            int unassigned = (int) tasks.stream()
+                .filter(task -> task.getAssignedPackageMemberId() == null)
+                .filter(task -> !"DONE".equals(task.getStatus()))
+                .count();
+            List<PackageAttentionTaskDto> items = tasks.stream()
+                .filter(task -> !"DONE".equals(task.getStatus())
+                    && !"CANCELLED".equals(task.getStatus()))
+                .map(PackageAttentionTaskDto::from)
+                .toList();
+            boolean incomingBlocker = dependencies.stream()
+                .anyMatch(item -> item.getSuccessorPackageId().equals(packageId)
+                    && item.isBlocking()
+                    && "ACTIVE".equals(item.getStatus().name()));
+            boolean overdueDecision = decisions.stream()
+                .anyMatch(item -> "OPEN".equals(item.getStatus().name())
+                    && item.getDueDate().isBefore(java.time.LocalDate.now()));
+            boolean unownedDependency = dependencies.stream()
+                .anyMatch(item -> item.getPredecessorPackageId().equals(packageId)
+                    && "ACTIVE".equals(item.getStatus().name())
+                    && item.getOwnerPackageMemberId() == null);
+            String state = blocked > 0
+                ? "BLOCKED"
+                : incomingBlocker || overdueDecision || unownedDependency
+                    ? "NEEDS_ATTENTION"
+                    : inProgress > 0 ? "IN_PROGRESS" : "CLEAR";
+            String nextAction = blocked > 0
+                ? "Resolve or reassign the blocked task(s)."
+                : incomingBlocker
+                    ? "Track the active dependency and keep its owner and dates current."
+                    : overdueDecision
+                        ? "Record the overdue decision or explain why it is no longer required."
+                        : unownedDependency
+                            ? "Assign follow-through for the dependency this package must enable."
+                : unassigned > 0
+                    ? "Assign the unowned task(s) before delivery moves on."
+                    : inProgress > 0
+                        ? "Keep the active delivery work moving."
+                        : tasks.isEmpty()
+                            ? "Define the first delivery task."
+                            : "No task, decision, or dependency needs attention.";
+            return new PackageAttentionDto(
+                state,
+                tasks.size(),
+                completed,
+                inProgress,
+                blocked,
+                unassigned,
+                nextAction,
+                items
+            );
+        }
+
+        /** Counts tasks in one canonical collaboration state. */
+        private static int count(List<Task> tasks, String status) {
+            return (int) tasks.stream()
+                .filter(task -> status.equals(task.getStatus()))
+                .count();
+        }
+    }
+
+    /** The task facts an accountable planner needs to choose the next action. */
+    public record PackageAttentionTaskDto(
+        UUID id,
+        String title,
+        String status,
+        String blockedReason,
+        String priority,
+        UUID assignedTo,
+        UUID assignedPackageMemberId,
+        java.time.LocalDate dueDate
+    ) {
+        /** Maps one open package task into the attention list. */
+        static PackageAttentionTaskDto from(Task task) {
+            return new PackageAttentionTaskDto(
+                task.getId(),
+                task.getTitle(),
+                task.getStatus(),
+                task.getBlockedReason(),
+                task.getPriority(),
+                task.getAssignedTo(),
+                task.getAssignedPackageMemberId(),
+                task.getDueDate()
             );
         }
     }
@@ -178,6 +329,7 @@ public record CoordinationCommercialWorkspaceResponse(
         long version,
         UUID predecessorPackageId,
         UUID successorPackageId,
+        UUID ownerPackageMemberId,
         String dependencyType,
         int lagDays,
         boolean blocking,
@@ -192,6 +344,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getVersion(),
                 item.getPredecessorPackageId(),
                 item.getSuccessorPackageId(),
+                item.getOwnerPackageMemberId(),
                 item.getDependencyType().name(),
                 item.getLagDays(),
                 item.isBlocking(),
@@ -202,20 +355,67 @@ public record CoordinationCommercialWorkspaceResponse(
         }
     }
 
-    /** Package-level accountability projection. */
-    public record PackageAssignmentDto(
+    public record ServiceDependencyDto(
+        UUID id,
+        long version,
+        UUID predecessorServiceId,
+        UUID successorServiceId,
+        String status,
+        String reason
+    ) {
+        static ServiceDependencyDto from(ServiceDependency item) {
+            return new ServiceDependencyDto(
+                item.getId(), item.getVersion(), item.getPredecessorServiceId(),
+                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
+        }
+    }
+
+    /** One package-owned operational decision and its retained outcome. */
+    public record PackageDecisionDto(
+        UUID id,
+        long version,
+        String title,
+        String context,
+        UUID ownerPackageMemberId,
+        java.time.LocalDate dueDate,
+        String status,
+        String resolution,
+        UUID resolvedBy,
+        java.time.Instant resolvedAt
+    ) {
+        /** Maps the decision without interpreting its planner-entered outcome. */
+        static PackageDecisionDto from(PackageDecision item) {
+            return new PackageDecisionDto(
+                item.getId(),
+                item.getVersion(),
+                item.getTitle(),
+                item.getContext(),
+                item.getOwnerPackageMemberId(),
+                item.getDueDate(),
+                item.getStatus().name(),
+                item.getResolution(),
+                item.getResolvedBy(),
+                item.getResolvedAt()
+            );
+        }
+    }
+
+    /** One active member of the package operating team. */
+    public record PackageTeamMemberDto(
         UUID id,
         UUID teamMemberId,
         String role,
-        java.time.Instant assignedAt
+        String responsibility,
+        java.time.Instant joinedAt
     ) {
-        /** Maps a current package assignment. */
-        static PackageAssignmentDto from(PackageAssignment item) {
-            return new PackageAssignmentDto(
+        /** Maps a current package-team membership. */
+        static PackageTeamMemberDto from(PackageTeamMember item) {
+            return new PackageTeamMemberDto(
                 item.getId(),
                 item.getTeamMemberId(),
-                item.getAssignmentRole().name(),
-                item.getAssignedAt()
+                item.getRole().name(),
+                item.getResponsibility(),
+                item.getJoinedAt()
             );
         }
     }
@@ -242,6 +442,70 @@ public record CoordinationCommercialWorkspaceResponse(
         }
     }
 
+    /** Planner-facing package money position derived from funding and evidence. */
+    public record PackageCommercialPositionDto(
+        java.math.BigDecimal funding,
+        java.math.BigDecimal estimated,
+        java.math.BigDecimal quoted,
+        java.math.BigDecimal forecast,
+        java.math.BigDecimal committed,
+        java.math.BigDecimal invoiced,
+        java.math.BigDecimal paid,
+        java.math.BigDecimal outstanding,
+        java.math.BigDecimal remainingForecast,
+        List<ServiceCostPositionDto> services
+    ) {
+        /** Maps the canonical calculator result without repeating its formulas. */
+        static PackageCommercialPositionDto from(
+            CommercialPositionCalculator.PackageCommercialPosition position
+        ) {
+            return new PackageCommercialPositionDto(
+                position.funding(),
+                position.estimated(),
+                position.quoted(),
+                position.forecast(),
+                position.committed(),
+                position.invoiced(),
+                position.paid(),
+                position.outstanding(),
+                position.remainingForecast(),
+                position.services().stream().map(ServiceCostPositionDto::from).toList()
+            );
+        }
+    }
+
+    /** One provider service's contribution to the package forecast. */
+    public record ServiceCostPositionDto(
+        UUID serviceEngagementId,
+        String serviceName,
+        java.math.BigDecimal estimated,
+        java.math.BigDecimal quoted,
+        java.math.BigDecimal forecast,
+        java.math.BigDecimal committed,
+        java.math.BigDecimal invoiced,
+        java.math.BigDecimal paid,
+        java.math.BigDecimal outstanding,
+        String forecastBasis
+    ) {
+        /** Maps one canonical service-cost row. */
+        static ServiceCostPositionDto from(
+            CommercialPositionCalculator.ServiceCostPosition position
+        ) {
+            return new ServiceCostPositionDto(
+                position.serviceEngagementId(),
+                position.serviceName(),
+                position.estimated(),
+                position.quoted(),
+                position.forecast(),
+                position.committed(),
+                position.invoiced(),
+                position.paid(),
+                position.outstanding(),
+                position.forecastBasis()
+            );
+        }
+    }
+
     /** External provider relationship projection. */
     public record ServiceEngagementDto(
         UUID id,
@@ -251,7 +515,9 @@ public record CoordinationCommercialWorkspaceResponse(
         java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId,
-        java.time.LocalDate targetDeliveryDate
+        UUID coordinatorPackageMemberId,
+        java.time.LocalDate targetDeliveryDate,
+        String scheduleWindow
     ) {
         /** Maps one active provider engagement. */
         static ServiceEngagementDto from(ServiceEngagement item) {
@@ -263,7 +529,9 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),
-                item.getTargetDeliveryDate()
+                item.getCoordinatorPackageMemberId(),
+                item.getTargetDeliveryDate(),
+                item.getScheduleWindow().name()
             );
         }
     }
@@ -277,12 +545,28 @@ public record CoordinationCommercialWorkspaceResponse(
         String description,
         String acceptanceCriteria,
         String status,
-        UUID ownerTeamMemberId,
+        UUID ownerPackageMemberId,
         java.time.LocalDate dueDate,
-        java.time.Instant acceptedAt
+        java.time.Instant acceptedAt,
+        String timingProfile,
+        java.time.Instant submittedAt,
+        String submissionEvidenceUrl,
+        String submissionNote,
+        boolean deemedAcceptanceEnabled,
+        int deemedAcceptanceDays,
+        String acceptanceMethod,
+        java.time.Instant deemedDeadline
     ) {
-        /** Maps one package deliverable. */
-        static PackageDeliverableDto from(PackageDeliverable item) {
+        /**
+         * Maps one package deliverable, computing its event-aware deemed deadline
+         * (null unless it is a live deemed-acceptance candidate — SUBMITTED,
+         * deemed-enabled, and with a submission time).
+         */
+        static PackageDeliverableDto from(
+            PackageDeliverable item,
+            java.time.LocalDate eventStart,
+            DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        ) {
             return new PackageDeliverableDto(
                 item.getId(),
                 item.getVersion(),
@@ -291,9 +575,17 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getDescription(),
                 item.getAcceptanceCriteria(),
                 item.getStatus().name(),
-                item.getOwnerTeamMemberId(),
+                item.getOwnerPackageMemberId(),
                 item.getDueDate(),
-                item.getAcceptedAt()
+                item.getAcceptedAt(),
+                item.getTimingProfile().name(),
+                item.getSubmittedAt(),
+                item.getSubmissionEvidenceUrl(),
+                item.getSubmissionNote(),
+                item.isDeemedAcceptanceEnabled(),
+                item.getDeemedAcceptanceDays(),
+                item.getAcceptanceMethod() == null ? null : item.getAcceptanceMethod().name(),
+                deemedAcceptanceEvaluator.deemedDeadline(item, eventStart).orElse(null)
             );
         }
     }
@@ -301,24 +593,30 @@ public record CoordinationCommercialWorkspaceResponse(
     /** Person-level package task projection. */
     public record PackageTaskDto(
         UUID id,
+        UUID contextId,
         long version,
         String title,
         String description,
         String status,
+        String blockedReason,
         String priority,
         UUID assignedTo,
+        UUID assignedPackageMemberId,
         java.time.LocalDate dueDate
     ) {
-        /** Maps one shared WorkItem beneath the package. */
-        static PackageTaskDto from(WorkItem item) {
+        /** Maps one shared Task beneath the package. */
+        static PackageTaskDto from(Task item) {
             return new PackageTaskDto(
                 item.getId(),
+                item.getContextId(),
                 item.getVersion(),
                 item.getTitle(),
                 item.getDescription(),
                 item.getStatus(),
+                item.getBlockedReason(),
                 item.getPriority(),
                 item.getAssignedTo(),
+                item.getAssignedPackageMemberId(),
                 item.getDueDate()
             );
         }
@@ -329,6 +627,7 @@ public record CoordinationCommercialWorkspaceResponse(
         UUID id,
         UUID deliveryPackageId,
         UUID serviceEngagementId,
+        UUID parentEntryId,
         UUID supersedesEntryId,
         String entryType,
         String status,
@@ -345,6 +644,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getId(),
                 item.getDeliveryPackageId(),
                 item.getServiceEngagementId(),
+                item.getParentEntryId(),
                 item.getSupersedesEntryId(),
                 item.getEntryType().name(),
                 item.getStatus().name(),

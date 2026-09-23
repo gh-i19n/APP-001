@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.ControlE
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,7 +13,9 @@ public record ControlCentreResponse(
     List<ControlExceptionItem> exceptions,
     int criticalCount,
     int warningCount,
-    FinancialSummary financials
+    FinancialSummary financials,
+    BaselineSummary baseline,
+    List<SupplierAssuranceItem> supplierServices
 ) {
     public record ControlExceptionItem(
         String type,
@@ -22,7 +25,17 @@ public record ControlCentreResponse(
         String entityType,
         UUID entityId,
         UUID serviceId,
-        LocalDate dueDate
+        LocalDate dueDate,
+        String route,
+        boolean reapprovalRequired
+    ) {}
+
+    public record BaselineSummary(
+        int version,
+        UUID approverId,
+        String approverName,
+        Instant approvedAt,
+        int acceptedExceptionCount
     ) {}
 
     public record FinancialSummary(
@@ -30,6 +43,20 @@ public record ControlCentreResponse(
         BigDecimal committedTotal,
         BigDecimal variance,
         String currency
+    ) {}
+
+    public record SupplierAssuranceItem(
+        UUID serviceEngagementId,
+        UUID deliveryPackageId,
+        String packageName,
+        String serviceName,
+        LocalDate targetDeliveryDate,
+        LocalDate responseDeadline,
+        UUID rfpId,
+        String rfpStatus,
+        String statusLabel,
+        boolean complete,
+        String route
     ) {}
 
     public static ControlCentreResponse from(ControlCentreService.ControlCentreData data) {
@@ -42,7 +69,9 @@ public record ControlCentreResponse(
                 e.entityType(),
                 e.entityId(),
                 e.serviceId(),
-                e.dueDate()
+                e.dueDate(),
+                route(data.eventSlug(), e),
+                requiresReapproval(e.type())
             ))
             .toList();
         ControlExceptionEvaluator.FinancialTotals totals = data.financials();
@@ -55,7 +84,69 @@ public record ControlCentreResponse(
                 totals.committedTotal(),
                 totals.variance(),
                 totals.currency()
-            )
+            ),
+            data.baseline() == null ? null : new BaselineSummary(
+                data.baseline().version(),
+                data.baseline().approverId(),
+                data.baseline().approverName(),
+                data.baseline().approvedAt(),
+                data.baseline().acceptedExceptionCount()
+            ),
+            data.supplierServices().stream()
+                .map(item -> new SupplierAssuranceItem(
+                    item.serviceEngagementId(),
+                    item.deliveryPackageId(),
+                    item.packageName(),
+                    item.serviceName(),
+                    item.targetDeliveryDate(),
+                    item.responseDeadline(),
+                    item.rfpId(),
+                    item.rfpStatus(),
+                    item.statusLabel(),
+                    item.complete(),
+                    "/events/" + data.eventSlug() + "/coordination/packages/"
+                        + item.deliveryPackageId() + "?tab=delivery"
+                ))
+                .toList()
         );
+    }
+
+    private static String route(
+        String eventSlug,
+        ControlExceptionEvaluator.ControlException exception
+    ) {
+        String root = "/events/" + eventSlug;
+        if ("PACKAGE_TASK".equals(exception.entityType())
+            || "PACKAGE_DELIVERABLE".equals(exception.entityType())) {
+            return root + "/coordination/packages/" + exception.serviceId() + "?tab=outputs";
+        }
+        if ("DELIVERY_PACKAGE".equals(exception.entityType())) {
+            return root + "/coordination/packages/" + exception.entityId();
+        }
+        if ("SERVICE_ENGAGEMENT".equals(exception.entityType())) {
+            if (exception.type().startsWith("SUPPLIER_")) {
+                return root + "/coordination/packages/" + exception.serviceId()
+                    + "?tab=delivery";
+            }
+            return root + "/coordination/services/" + exception.serviceId();
+        }
+        if ("TASK".equals(exception.entityType())) {
+            return root + "/my-work?taskId=" + exception.entityId();
+        }
+        if ("APPROVAL".equals(exception.entityType())) {
+            return root + "/control/approvals?approvalId=" + exception.entityId();
+        }
+        if ("BUDGET".equals(exception.entityType())) {
+            return root + "/budget";
+        }
+        return root + "/control/centre";
+    }
+
+    private static boolean requiresReapproval(String type) {
+        return "SCOPE_CHANGE".equals(type)
+            || "SCHEDULE_CHANGE".equals(type)
+            || "COST_CHANGE".equals(type)
+            || "OWNERSHIP_CHANGE".equals(type)
+            || "BUDGET_VARIANCE".equals(type);
     }
 }

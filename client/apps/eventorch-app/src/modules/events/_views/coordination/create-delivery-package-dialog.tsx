@@ -1,6 +1,11 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import {
@@ -18,10 +23,13 @@ import {
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useCreateDeliveryPackageMutation } from "../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
   DeliveryStrategy,
@@ -31,8 +39,11 @@ import type {
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
+  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
 import { MainButton } from "@eventorch/ui/lib/button";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { formatEventWindowDate } from "./package-readiness-action";
 
 export interface DeliveryPackageDraft {
   readonly name: string;
@@ -44,6 +55,7 @@ export interface DeliveryPackageDraft {
   readonly sourceType?: string;
   readonly sourceReference?: string;
   readonly scheduleWindow?: PackageScheduleWindow;
+  /** Legacy template data; package budgets are now set after creation. */
   readonly budgetPurposes?: readonly {
     readonly label: string;
     readonly amount: number;
@@ -70,6 +82,13 @@ interface CreateDeliveryPackageDialogProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
+function currentLocalDate(): string {
+  const date = new Date();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /** Provides the minimum fields needed to create a real outcome boundary. */
 export function CreateDeliveryPackageDialog({
   eventId,
@@ -78,7 +97,12 @@ export function CreateDeliveryPackageDialog({
   initialDraft,
   onOpenChange,
 }: CreateDeliveryPackageDialogProps) {
+  const router = useRouter();
   const createPackage = useCreateDeliveryPackageMutation(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const eventStart = authorization.data?.startDate ?? null;
+  const eventEnd = authorization.data?.endDate ?? null;
+  const today = currentLocalDate();
   const [name, setName] = useState("");
   const [outcome, setOutcome] = useState("");
   const [scope, setScope] = useState("");
@@ -86,9 +110,10 @@ export function CreateDeliveryPackageDialog({
   const [budgetTreatment, setBudgetTreatment] =
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
   const [ownerId, setOwnerId] = useState<string | undefined>();
-  const [budgetPurposes, setBudgetPurposes] = useState<
-    { label: string; amount: number }[]
-  >([{ label: "", amount: 0 }]);
+  const [targetStartDate, setTargetStartDate] = useState("");
+  const [targetEndDate, setTargetEndDate] = useState("");
+  const [scheduleWindow, setScheduleWindow] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
   const [providerServices, setProviderServices] = useState<
     { name: string; brief: string; estimatedAmount: number }[]
   >([]);
@@ -96,8 +121,10 @@ export function CreateDeliveryPackageDialog({
     { name: string; acceptanceCriteria: string }[]
   >([]);
   const [tasks, setTasks] = useState<{ title: string }[]>([]);
+  const eligiblePackageLeads = teamMembers.filter(
+    (member) => member.eventRole !== "LEAD_PLANNER" && member.userId,
+  );
   const hasIncompleteChildren =
-    budgetPurposes.some((item) => !item.label.trim() || item.amount < 0) ||
     providerServices.some(
       (item) =>
         !item.name.trim() || !item.brief.trim() || item.estimatedAmount < 0,
@@ -106,6 +133,24 @@ export function CreateDeliveryPackageDialog({
       (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
     ) ||
     tasks.some((item) => !item.title.trim());
+  const requiresOwner = true;
+  const invalidDateRange =
+    Boolean(targetStartDate && targetEndDate) &&
+    targetEndDate < targetStartDate;
+  const preparationStartsDuringOrAfterEvent =
+    eventStart !== null &&
+    targetStartDate !== "" &&
+    targetStartDate >= eventStart;
+  const readinessFallsDuringEvent =
+    eventStart !== null &&
+    eventEnd !== null &&
+    targetEndDate !== "" &&
+    targetEndDate >= eventStart &&
+    targetEndDate <= eventEnd;
+  const eventDateRanges =
+    eventStart !== null && eventEnd !== null
+      ? [{ from: eventStart, to: eventEnd }]
+      : [];
 
   /** Loads either a prefilled template or a clean custom package builder. */
   useEffect(() => {
@@ -116,19 +161,9 @@ export function CreateDeliveryPackageDialog({
     setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
     setOwnerId(undefined);
-    setBudgetPurposes(
-      initialDraft?.budgetPurposes?.length
-        ? [
-            {
-              label: initialDraft.budgetPurposes[0].label,
-              amount: initialDraft.budgetPurposes.reduce(
-                (total, item) => total + item.amount,
-                0,
-              ),
-            },
-          ]
-        : [{ label: "", amount: 0 }],
-    );
+    setTargetStartDate("");
+    setTargetEndDate("");
+    setScheduleWindow(initialDraft?.scheduleWindow ?? "PRE_EVENT");
     setProviderServices(
       initialDraft?.providerServices?.map((item) => ({
         ...item,
@@ -151,7 +186,9 @@ export function CreateDeliveryPackageDialog({
         deliveryStrategy: strategy,
         budgetTreatment,
         accountableTeamMemberId: ownerId,
-        budgetPurposes: budgetPurposes.filter((item) => item.label.trim()),
+        targetStartDate: targetStartDate || undefined,
+        targetEndDate: targetEndDate || undefined,
+        scheduleWindow,
         providerServices: providerServices.filter(
           (item) => item.name.trim() && item.brief.trim(),
         ),
@@ -164,19 +201,24 @@ export function CreateDeliveryPackageDialog({
         sourceReference: initialDraft?.sourceReference,
       },
       {
-        onSuccess: () => {
+        onSuccess: (createdPackage) => {
           setName("");
           setOutcome("");
           setScope("");
           setStrategy("UNDECIDED");
           setBudgetTreatment("TO_BE_ESTIMATED");
           setOwnerId(undefined);
-          setBudgetPurposes([{ label: "", amount: 0 }]);
+          setTargetStartDate("");
+          setTargetEndDate("");
+          setScheduleWindow("PRE_EVENT");
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
           onOpenChange(false);
           feedback.success(`${name} created`);
+          router.push(
+            `/events/${eventId}/coordination/packages/${createdPackage.id}?tab=overview`,
+          );
         },
         onError: (requestError) =>
           feedback.error(
@@ -201,7 +243,15 @@ export function CreateDeliveryPackageDialog({
               !name.trim() ||
               !outcome.trim() ||
               !scope.trim() ||
-              hasIncompleteChildren
+              strategy === "UNDECIDED" ||
+              !ownerId ||
+              !targetStartDate ||
+              !targetEndDate ||
+              hasIncompleteChildren ||
+              invalidDateRange ||
+              preparationStartsDuringOrAfterEvent ||
+              readinessFallsDuringEvent ||
+              (requiresOwner && (!ownerId || !targetEndDate))
             }
             isLoading={createPackage.isPending}
             onClick={submit}
@@ -209,22 +259,31 @@ export function CreateDeliveryPackageDialog({
             {createPackage.isPending
               ? "Creating…"
               : initialDraft
-                ? "Accept blueprint"
-                : "Create package"}
+                ? "Create package"
+                : "Create package workspace"}
           </MainButton>
         </div>
       }
       open={open}
-      title={
-        initialDraft ? "Review package blueprint" : "Create delivery package"
+      description={
+        initialDraft
+          ? "Review the proposed scope, ownership, funding, supplier needs, and work before creating this package."
+          : "Define the outcome and appoint the Package Lead who will prepare it for review."
       }
+      title={initialDraft ? "Review package draft" : "Create planning package"}
       onOpenChange={onOpenChange}
     >
       <Tabs className="w-full" defaultValue="overview">
-        <TabsList className="mb-4 grid w-full grid-cols-3">
+        <TabsList className={initialDraft ? "mb-4" : "sr-only"} variant="pill">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="budget-delivery">Budget & delivery</TabsTrigger>
-          <TabsTrigger value="outputs">Tasks & outputs</TabsTrigger>
+          {initialDraft ? (
+            <>
+              <TabsTrigger value="budget-delivery">
+                Costs & suppliers
+              </TabsTrigger>
+              <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
+            </>
+          ) : null}
         </TabsList>
         <TabsContent className="mt-0" value="overview">
           <div className="grid gap-3 lg:grid-cols-12">
@@ -258,14 +317,19 @@ export function CreateDeliveryPackageDialog({
               />
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-5">
-              <Label>Who will deliver this?</Label>
+              <Label htmlFor="package-delivery-strategy">
+                Delivery approach
+              </Label>
               <Select
                 value={strategy}
                 onValueChange={(value) =>
                   setStrategy(value as DeliveryStrategy)
                 }
               >
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger
+                  id="package-delivery-strategy"
+                  className="w-full min-w-0"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -280,14 +344,17 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-4">
-              <Label>How will this be paid for?</Label>
+              <Label htmlFor="package-budget-treatment">Funding source</Label>
               <Select
                 value={budgetTreatment}
                 onValueChange={(value) =>
                   setBudgetTreatment(value as PackageBudgetTreatment)
                 }
               >
-                <SelectTrigger className="w-full min-w-0">
+                <SelectTrigger
+                  id="package-budget-treatment"
+                  className="w-full min-w-0"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,13 +369,19 @@ export function CreateDeliveryPackageDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label>Package owner</Label>
+              <Label htmlFor="package-lead">
+                {requiresOwner ? "Package Lead required" : "Package Lead"}
+              </Label>
               <Select value={ownerId} onValueChange={setOwnerId}>
-                <SelectTrigger className="w-full min-w-0">
-                  <SelectValue placeholder="Assign later" />
+                <SelectTrigger id="package-lead" className="w-full min-w-0">
+                  <SelectValue
+                    placeholder={
+                      requiresOwner ? "Choose the Package Lead" : "Assign later"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  {teamMembers.map((member) => (
+                  {eligiblePackageLeads.map((member) => (
                     <SelectItem key={member.id} value={member.id}>
                       {member.name}
                       {member.role ? ` · ${member.role}` : ""}
@@ -316,56 +389,122 @@ export function CreateDeliveryPackageDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {requiresOwner && !ownerId ? (
+                <p
+                  aria-live="polite"
+                  className="m-0 text-xs text-foreground-muted"
+                >
+                  The Package Lead receives an immediate assignment and owns
+                  this package through review readiness.
+                </p>
+              ) : null}
+              {eligiblePackageLeads.length === 0 ? (
+                <Alert>
+                  <Icon name="People" size={16} />
+                  <AlertTitle>Add a Package Lead first</AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      Add another planner to the event team before creating this
+                      package.
+                    </p>
+                    <MainButton
+                      className="mt-2"
+                      href={`/events/${eventId}/people`}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Open event team
+                    </MainButton>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
             </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label htmlFor="package-start-date">Preparation starts</Label>
+              <DatePicker
+                id="package-start-date"
+                disabledDateRanges={eventDateRanges}
+                minDate={today}
+                value={targetStartDate}
+                onChange={setTargetStartDate}
+                placeholder="Choose start date"
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label htmlFor="package-end-date">Ready by</Label>
+              <DatePicker
+                id="package-end-date"
+                disabledDateRanges={eventDateRanges}
+                minDate={today}
+                value={targetEndDate}
+                onChange={setTargetEndDate}
+                placeholder="Choose the package deadline"
+              />
+              <p className="text-xs text-foreground-muted">
+                Template work inherits this date and can be refined in the
+                package workspace.
+              </p>
+            </div>
+            <div className="min-w-0 space-y-1.5 lg:col-span-3">
+              <Label htmlFor="package-schedule-window">
+                Schedule placement
+              </Label>
+              <Select
+                value={scheduleWindow}
+                onValueChange={(value) =>
+                  setScheduleWindow(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger id="package-schedule-window" className="w-full">
+                  <SelectValue placeholder="Choose schedule placement" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-foreground-muted">
+                Where this package is planned to operate in the event lifecycle.
+              </p>
+            </div>
+            {preparationStartsDuringOrAfterEvent ? (
+              <InlineNotice
+                className="lg:col-span-12"
+                title="Preparation must start before the event"
+                tone="warn"
+              >
+                This package starts during or after the event. Choose a
+                preparation start date before{" "}
+                {formatEventWindowDate(eventStart!)}.
+              </InlineNotice>
+            ) : readinessFallsDuringEvent ? (
+              <InlineNotice
+                className="lg:col-span-12"
+                title="Readiness cannot fall during the event"
+                tone="warn"
+              >
+                Choose a “Ready by” date before{" "}
+                {formatEventWindowDate(eventStart!)}
+                or after {formatEventWindowDate(eventEnd!)}.
+              </InlineNotice>
+            ) : invalidDateRange ? (
+              <InlineNotice
+                className="lg:col-span-12"
+                title="Invalid date range"
+                tone="warn"
+              >
+                The “Ready by” date must be on or after the “Preparation starts”
+                date.
+              </InlineNotice>
+            ) : null}
           </div>
         </TabsContent>
         <TabsContent className="mt-0" value="budget-delivery">
-          <BuilderSection
-            actionLabel="Set package budget"
-            showAction={false}
-            title="Package budget"
-            onAdd={() =>
-              setBudgetPurposes((current) =>
-                current.length === 0 ? [{ label: "", amount: 0 }] : current,
-              )
-            }
-          >
-            {budgetPurposes.map((purpose, index) => (
-              <div className="grid gap-2 lg:grid-cols-12" key={index}>
-                <Input
-                  aria-label="Package budget name"
-                  className="lg:col-span-9"
-                  placeholder="Package budget name"
-                  value={purpose.label}
-                  onChange={(event) =>
-                    setBudgetPurposes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, label: event.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-                <Input
-                  aria-label={`Budget amount ${index + 1}`}
-                  className="lg:col-span-3"
-                  min="0"
-                  type="number"
-                  value={purpose.amount}
-                  onChange={(event) =>
-                    setBudgetPurposes((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, amount: Number(event.target.value) }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-              </div>
-            ))}
-          </BuilderSection>
           <div className="grid gap-3 lg:grid-cols-2">
             <BuilderSection
               actionLabel="Add provider service"
@@ -579,12 +718,12 @@ function BuilderSection({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {showAction ? (
           <MainButton
-            icon={<Icon name="Plus" size={14} />}
+            icon={<Icon name="Add" size={14} />}
             isDisabled={!canAdd}
             isLeftIconVisible
             size="sm"
             type="button"
-            variant="outline"
+            variant="primary"
             onClick={onAdd}
           >
             {actionLabel}

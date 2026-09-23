@@ -6,7 +6,9 @@ import {
   type DocumentOutlineTone,
 } from '@eventorch/ui/components/document-outline'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { Badge } from '@eventorch/ui/components/badge'
 import { MainButton } from '@eventorch/ui/lib/button/index'
+import { Progress } from '@eventorch/ui/components/progress'
 import {
   Accordion,
   AccordionContent,
@@ -15,9 +17,7 @@ import {
 } from '@eventorch/ui/components/accordion'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
-import { useBudget } from '../../hooks/use-budget'
+import { useState } from 'react'
 import type {
   BriefUnderstanding,
   ClientContact,
@@ -26,6 +26,7 @@ import type {
 import {
   useAcknowledgeAssumption,
   useBriefUnderstandingReviewStatus,
+  useConfirmAllUnderstandingChaptersMutation,
   useCreateBriefUnderstandingReviewLinkMutation,
   useDismissContradiction,
 } from '../../hooks/use-corporate-plan'
@@ -76,6 +77,8 @@ interface BriefUnderstandingDocumentProperties {
   readonly locked?: boolean
   /** Event authorization may make an otherwise unlocked concept read-only. */
   readonly readOnly?: boolean
+  /** Planner may review chapters without being able to edit the brief itself. */
+  readonly canConfirmChapters?: boolean
 }
 
 interface UnderstandingSection {
@@ -119,7 +122,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-identity',
     title: 'Event overview and objectives',
-    icon: 'ClipboardList',
+    icon: 'ClipboardText',
     singleColumn: true,
     sections: [
       { key: 'eventIdentity', title: 'Executive summary' },
@@ -129,7 +132,7 @@ const chapters: readonly UnderstandingChapter[] = [
   {
     id: 'uob-audience',
     title: 'Audience and experience',
-    icon: 'Users',
+    icon: 'People',
     sections: [
       { key: 'audience', title: 'Audience and desired response', wide: true },
       { key: 'stakeholders', title: 'Stakeholders and decision makers' },
@@ -239,15 +242,19 @@ function InlineContradictionChips({
     <div className={cn('mb-4 space-y-2')}>
       {entries.map((entry, index) => (
         <div
-          className={cn('flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3')}
+          className={cn(
+            'flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3',
+          )}
           key={index}
         >
           <Icon
             className={cn('mt-0.5 shrink-0 text-warning')}
-            name='AlertTriangle'
+            name='Danger'
             size={13}
           />
-          <span className={cn('min-w-0 text-xs leading-relaxed text-foreground')}>
+          <span
+            className={cn('min-w-0 text-xs leading-relaxed text-foreground')}
+          >
             {contradictionSummary(entry)}
           </span>
         </div>
@@ -327,32 +334,16 @@ export function BriefUnderstandingDocument({
   provenance,
   locked = false,
   readOnly: authorizationReadOnly = false,
+  canConfirmChapters = false,
 }: BriefUnderstandingDocumentProperties) {
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
   const readOnly = publicReview || locked || authorizationReadOnly
+  const canConfirm = !publicReview && !locked && canConfirmChapters
 
-  const params = useParams<{ readonly eventId?: string }>()
-  const budgetIdentifier =
-    typeof params.eventId === 'string' ? params.eventId : undefined
-  // The Budget understanding is a read-only projection of the canonical
-  // EventBudget. Budget management belongs on the shared Budget surface; this
-  // document only explains the current ceiling in its planning context. Other
-  // budget fields (notes, VAT, source) remain brief-derived evidence.
-  const { data: canonicalBudget } = useBudget(budgetIdentifier)
-  const budgetSectionValue = useMemo(() => {
-    const base = sectionValue(understanding.content, 'budget')
-    if (!canonicalBudget) return base
-    return {
-      ...base,
-      ...(canonicalBudget.totalAmount != null
-        ? { total: canonicalBudget.totalAmount }
-        : {}),
-      ...(canonicalBudget.currency
-        ? { currency: canonicalBudget.currency }
-        : {}),
-    }
-  }, [understanding.content, canonicalBudget])
+  // The brief preserves the budget understood and signed off in Concept.
+  // Live allocations and expenditure belong to the Coordination budget.
+  const budgetSectionValue = sectionValue(understanding.content, 'budget')
 
   const contradictions = (understanding.content.contradictions ??
     []) as readonly ContradictionEntry[]
@@ -479,7 +470,9 @@ export function BriefUnderstandingDocument({
             outline has room to travel while the chapters scroll. */}
         <div className={cn('hidden lg:block')}>
           <DocumentOutline
-            className={cn('sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 shadow-xs')}
+            className={cn(
+              'sticky top-24 max-h-screen overflow-y-auto rounded-xl bg-surface-subtle p-4 border border-border',
+            )}
             items={outlineItems}
             onNavigate={handleOutlineNavigate}
           />
@@ -504,20 +497,23 @@ export function BriefUnderstandingDocument({
               const fill = chapterFillCount(chapter, understanding.content)
               return (
                 <AccordionItem
-                  className={cn('scroll-mt-24 overflow-hidden rounded-xl border-0 bg-surface shadow-xs')}
+                  className={cn(
+                    'scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface ',
+                  )}
                   id={chapter.id}
                   key={chapter.id}
                   value={chapter.id}
                 >
                   <AccordionTrigger
                     bare
-                    className={cn('w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90')}
+                    className={cn(
+                      'w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90',
+                    )}
                   >
                     <span className={cn('flex items-center gap-3')}>
                       <Icon
                         className={cn('shrink-0 text-foreground-muted')}
                         name={chapter.icon}
-                        provider='lucide'
                         size={14}
                       />
                       <span className={cn('font-medium text-foreground')}>
@@ -525,7 +521,11 @@ export function BriefUnderstandingDocument({
                       </span>
                     </span>
                     <span className={cn('flex shrink-0 items-center gap-3')}>
-                      <span className={cn('hidden text-xs text-foreground-muted sm:inline')}>
+                      <span
+                        className={cn(
+                          'hidden text-xs text-foreground-muted sm:inline',
+                        )}
+                      >
                         {fill.filled} of {fill.total} captured
                       </span>
                       {/*
@@ -535,9 +535,11 @@ export function BriefUnderstandingDocument({
                       panel rather than on a separate render.
                     */}
                       <Icon
-                        className={cn('text-foreground-muted transition-transform duration-300 ease-in-out')}
+                        className={cn(
+                          'text-foreground-muted transition-transform duration-300 ease-in-out',
+                        )}
                         data-chapter-chevron=''
-                        name='ChevronRight'
+                        name='ArrowRight2'
                         size={14}
                       />
                     </span>
@@ -555,12 +557,14 @@ export function BriefUnderstandingDocument({
                           EDITABLE_SECTIONS.has(section.key)
                         return (
                           <section
-                            className={cn('relative scroll-mt-24 py-8 first:pt-0')}
+                            className={cn(
+                              'relative scroll-mt-24 py-8 first:pt-0',
+                            )}
                             id={sectionAnchorId(chapter.id, section.key)}
                             key={section.key}
                           >
                             <div className={cn('group/editor relative mb-5')}>
-                              {!readOnly && planId && sectionIndex === 0 ? (
+                              {canConfirm && planId && sectionIndex === 0 ? (
                                 <MainButton
                                   ariaLabel={
                                     confirmedChapters.has(chapter.id)
@@ -595,10 +599,9 @@ export function BriefUnderstandingDocument({
                                   <Icon
                                     name={
                                       confirmedChapters.has(chapter.id)
-                                        ? 'CheckCircle2'
-                                        : 'FileCheck'
+                                        ? 'TickCircle'
+                                        : 'TaskSquare'
                                     }
-                                    provider='lucide'
                                     size={15}
                                   />
                                   {confirmedChapters.has(chapter.id)
@@ -609,19 +612,23 @@ export function BriefUnderstandingDocument({
                               <div
                                 className={cn(
                                   editable &&
-                                  !readOnly &&
-                                  planId &&
-                                  sectionIndex === 0
+                                    !readOnly &&
+                                    planId &&
+                                    sectionIndex === 0
                                     ? 'pr-52'
                                     : editable ||
-                                        (!readOnly &&
+                                        (canConfirm &&
                                           planId &&
                                           sectionIndex === 0)
                                       ? 'pr-40'
                                       : undefined,
                                 )}
                               >
-                                <h4 className={cn('m-0 text-xl font-medium text-foreground')}>
+                                <h4
+                                  className={cn(
+                                    'm-0 text-xl font-medium text-foreground',
+                                  )}
+                                >
                                   {section.title}
                                 </h4>
                               </div>
@@ -711,6 +718,66 @@ export function BriefUnderstandingDocument({
   )
 }
 
+export function BriefUnderstandingMeta({
+  understanding,
+}: {
+  readonly understanding: BriefUnderstanding
+}) {
+  const statusLabel: Record<string, string> = {
+    DRAFT: 'Draft',
+    UNDER_REVIEW: 'Under review',
+    CHANGES_REQUESTED: 'Changes requested',
+    CONFIRMED: 'Client confirmed',
+  }
+  const statusVariant: Record<
+    string,
+    'warning' | 'info' | 'danger' | 'success'
+  > = {
+    DRAFT: 'warning',
+    UNDER_REVIEW: 'warning',
+    CHANGES_REQUESTED: 'danger',
+    CONFIRMED: 'success',
+  }
+  const confirmedChapterCount = understanding.confirmedChapters?.length ?? 0
+  const chapterProgress = Math.min(
+    Math.round((confirmedChapterCount / UNDERSTANDING_CHAPTER_COUNT) * 100),
+    100,
+  )
+
+  return (
+    <div
+      aria-label='Brief Understanding status'
+      className={cn('flex w-full items-center justify-between gap-6')}
+    >
+      <div className={cn('flex items-start justify-end gap-6')}>
+        <Badge
+          aria-label='Document status'
+          variant={statusVariant[understanding.status] ?? 'warning'}
+        >
+          {statusLabel[understanding.status] ?? understanding.status}
+        </Badge>
+        <Badge aria-label='Current version' variant='outline'>
+          Version {understanding.latestVersionNumber}
+        </Badge>
+      </div>
+      <div
+        aria-label='Chapter confirmation'
+        className={cn('flex items-center min-w-0 gap-2')}
+      >
+        <Progress
+          aria-label={`${chapterProgress}% of Brief Understanding chapters confirmed`}
+          className={cn('h-1.5 w-44 bg-surface-subtle')}
+          indicatorClassName={cn('bg-primary')}
+          value={chapterProgress}
+        />
+        <p className={cn('text-xs font-foreground-muted/20')}>
+          {confirmedChapterCount}/{UNDERSTANDING_CHAPTER_COUNT} captured
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export function BriefUnderstandingReviewPanel({
   clientContacts,
   eventId,
@@ -729,6 +796,7 @@ export function BriefUnderstandingReviewPanel({
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
+  const confirmAll = useConfirmAllUnderstandingChaptersMutation(planId, eventId)
   const recipients = reviewQuery.data?.recipients ?? []
   const pending = recipients.filter(
     (recipient) => recipient.status === 'PENDING' && !recipient.expired,
@@ -757,7 +825,7 @@ export function BriefUnderstandingReviewPanel({
   const changesNotice =
     changes.length > 0 ? (
       <InlineNotice
-        icon={<Icon name='AlertTriangle' size={14} />}
+        icon={<Icon name='Danger' size={14} />}
         title='Client changes requested'
         tone='warn'
       >
@@ -799,7 +867,7 @@ export function BriefUnderstandingReviewPanel({
       <div className={cn('space-y-3')}>
         {changesNotice}
         <InlineNotice
-          icon={<Icon name='CheckCircle2' size={14} />}
+          icon={<Icon name='TickCircle' size={14} />}
           title='Client confirmed'
           tone='ok'
         >
@@ -812,45 +880,91 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className={cn('space-y-3')}>
       {changesNotice}
-      <div className={cn('flex flex-col gap-3 rounded-xl bg-surface-subtle p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between')}>
-        <div>
-          <div className={cn('text-sm font-medium text-foreground')}>Client confirmation</div>
-          <p className={cn('m-0 mt-0.5 text-xs text-foreground-muted')}>
-            {blockedReason === 'Confirm all chapters first'
-              ? 'Confirm every chapter before sharing this brief with the client.'
-              : latestVersionNumber > 0
-                ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
-                : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
-          </p>
+      <section
+        aria-labelledby='client-confirmation-heading'
+        className={cn(
+          'overflow-hidden rounded-xl border border-border bg-primary-subtle',
+        )}
+      >
+        <div className={cn('grid gap-4 p-2 lg:grid-cols-3')}>
+          <div className={cn('p-5 sm:p-7 lg:col-span-2')}>
+            <h2
+              className={cn(
+                'mt-3 text-xl font-semibold tracking-tight text-foreground',
+              )}
+              id='client-confirmation-heading'
+            >
+              Share the Brief Understanding with the client
+            </h2>
+            <p
+              className={cn(
+                'mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted',
+              )}
+            >
+              {blockedReason === 'Confirm all chapters first'
+                ? 'Confirm every chapter before sharing this brief with the client.'
+                : latestVersionNumber > 0
+                  ? `Version ${latestVersionNumber} is confirmed. Sharing will start a new review cycle.`
+                  : 'Ask the client stakeholders to confirm the brief has been understood correctly.'}
+            </p>
+            {blockedReason ? (
+              <MainButton
+                className={cn('mt-6')}
+                isDisabled={confirmAll.isPending}
+                isLoading={confirmAll.isPending}
+                onClick={() => confirmAll.mutate()}
+                size='sm'
+                type='button'
+              >
+                <Icon className={cn('mr-2')} name='TickCircle' size={16} />
+                Confirm all {UNDERSTANDING_CHAPTER_COUNT} chapters
+              </MainButton>
+            ) : null}
+            <ShareForReviewFlow
+              clientContacts={clientContacts}
+              disabled={Boolean(blockedReason)}
+              eventId={eventId}
+              isSending={sendReview.isPending}
+              onSend={(emails) => sendReview.mutateAsync([...emails])}
+              subjectDescription={
+                latestVersionNumber > 0
+                  ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
+                  : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
+              }
+              triggerClassName={cn(blockedReason ? 'mt-3' : 'mt-6')}
+              triggerLabel={
+                latestVersionNumber > 0
+                  ? 'Share revised brief with client'
+                  : 'Share with client for review'
+              }
+            />
+          </div>
+
+          <div className={cn('m-3 rounded-xl bg-surface p-5')}>
+            <p
+              className={cn(
+                'mt-2 text-2xl font-semibold tracking-tight text-foreground',
+              )}
+            >
+              {blockedReason ? 'Waiting' : 'Ready'}
+            </p>
+            <p className={cn('mt-1 text-sm font-medium text-foreground')}>
+              for {blockedReason ? 'Chapter confirmation' : 'client review'}
+            </p>
+            <p
+              className={cn(
+                'mt-3 text-xs leading-relaxed text-foreground-muted',
+              )}
+            >
+              {blockedReason
+                ? 'The share action unlocks when all chapters are confirmed.'
+                : latestVersionNumber > 0
+                  ? `Revision ${latestVersionNumber} is ready to send.`
+                  : 'The current brief is ready to send for client confirmation.'}
+            </p>
+          </div>
         </div>
-        {/*
-         * Sending the brief for client review is a major request lifecycle — it
-         * leaves the app and creates an obligation for someone outside the team
-         * — so it runs as a guided modal journey rather than an inline form.
-         * The flow owns recipient selection, the add-a-contact detour,
-         * confirmation and the terminal acknowledgement; this component only
-         * supplies the data and the send call. See ShareForReviewFlow for the
-         * step contract.
-         */}
-        <ShareForReviewFlow
-          clientContacts={clientContacts}
-          disabled={Boolean(blockedReason)}
-          eventId={eventId}
-          isSending={sendReview.isPending}
-          onSend={(emails) => sendReview.mutateAsync([...emails])}
-          subjectDescription={
-            latestVersionNumber > 0
-              ? `Share revised brief understanding (v${latestVersionNumber + 1}) with the client stakeholders responsible for confirming it.`
-              : 'Share this brief with the client stakeholders responsible for confirming it has been understood correctly.'
-          }
-          triggerLabel={
-            blockedReason ??
-            (latestVersionNumber > 0
-              ? 'Share revised brief with client'
-              : 'Share with client for review')
-          }
-        />
-      </div>
+      </section>
     </div>
   )
 }

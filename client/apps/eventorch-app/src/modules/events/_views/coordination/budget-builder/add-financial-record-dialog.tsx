@@ -14,8 +14,12 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
+import { feedback } from "@/lib/tools/feedback";
 import { useAppendPackageLedgerEntryMutation } from "../../../hooks/use-corporate-plan";
-import type { DeliveryPackage } from "../../../types/coordination-commercial";
+import type {
+  CommercialLedgerEntry,
+  DeliveryPackage,
+} from "../../../types/coordination-commercial";
 
 export type FinancialRecordKind = "invoice" | "payment";
 
@@ -23,6 +27,7 @@ interface AddFinancialRecordDialogProps {
   readonly eventId: string;
   readonly kind: FinancialRecordKind | null;
   readonly packages: readonly DeliveryPackage[];
+  readonly ledgerEntries: readonly CommercialLedgerEntry[];
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -31,16 +36,65 @@ export function AddFinancialRecordDialog({
   eventId,
   kind,
   packages,
+  ledgerEntries,
   onOpenChange,
 }: AddFinancialRecordDialogProps) {
   const appendEntry = useAppendPackageLedgerEntryMutation(eventId);
   const [packageId, setPackageId] = useState<string | undefined>();
   const [engagementId, setEngagementId] = useState<string | undefined>();
+  const [parentEntryId, setParentEntryId] = useState<string | undefined>();
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState("");
   const selectedPackage = packages.find((item) => item.id === packageId);
+  const commitmentByServiceId = new Map(
+    ledgerEntries
+      .filter(
+        (entry) =>
+          entry.entryType === "COMMITMENT" &&
+          (entry.status === "APPROVED" || entry.status === "POSTED") &&
+          entry.serviceEngagementId !== null,
+      )
+      .map((entry) => [entry.serviceEngagementId!, entry] as const),
+  );
+  const eligibleServices = selectedPackage?.serviceEngagements.filter((engagement) =>
+    commitmentByServiceId.has(engagement.id),
+  ) ?? [];
+  const settledByInvoiceId = new Map<string, number>();
+  ledgerEntries
+    .filter(
+      (entry) =>
+        (entry.entryType === "PAYMENT" || entry.entryType === "CREDIT") &&
+        (entry.status === "APPROVED" || entry.status === "POSTED") &&
+        entry.parentEntryId !== null,
+    )
+    .forEach((entry) => {
+      settledByInvoiceId.set(
+        entry.parentEntryId!,
+        (settledByInvoiceId.get(entry.parentEntryId!) ?? 0) + entry.amount,
+      );
+    });
+  const payableInvoices = ledgerEntries.filter(
+    (entry) =>
+      entry.entryType === "INVOICE" &&
+      (entry.status === "APPROVED" || entry.status === "POSTED") &&
+      entry.amount - (settledByInvoiceId.get(entry.id) ?? 0) > 0,
+  );
+  const selectedInvoice = payableInvoices.find((entry) => entry.id === parentEntryId);
+  const selectedInvoiceBalance = selectedInvoice
+    ? selectedInvoice.amount - (settledByInvoiceId.get(selectedInvoice.id) ?? 0)
+    : undefined;
+
+  function resetForm() {
+    setPackageId(undefined);
+    setEngagementId(undefined);
+    setParentEntryId(undefined);
+    setAmount("");
+    setReference("");
+    setDescription("");
+    setDate("");
+  }
 
   /** Records one actual financial event and clears the form after success. */
   function submit() {
@@ -49,6 +103,7 @@ export function AddFinancialRecordDialog({
       {
         packageId,
         serviceEngagementId: engagementId,
+        parentEntryId,
         entryType: kind === "invoice" ? "INVOICE" : "PAYMENT",
         status: "POSTED",
         amount: Number(amount),
@@ -58,14 +113,15 @@ export function AddFinancialRecordDialog({
       },
       {
         onSuccess: () => {
-          setPackageId(undefined);
-          setEngagementId(undefined);
-          setAmount("");
-          setReference("");
-          setDescription("");
-          setDate("");
+          resetForm();
           onOpenChange(false);
+          feedback.success(kind === "invoice" ? "Invoice recorded" : "Payment recorded");
         },
+        onError: (error) =>
+          feedback.error(
+            error,
+            kind === "invoice" ? "Unable to record the invoice." : "Unable to record the payment.",
+          ),
       },
     );
   }
@@ -82,8 +138,15 @@ export function AddFinancialRecordDialog({
             isDisabled={
               appendEntry.isPending ||
               !packageId ||
+              !parentEntryId ||
+              (kind === "invoice" && !engagementId) ||
+              !reference.trim() ||
+              !date ||
               !amount ||
-              Number(amount) <= 0
+              Number(amount) <= 0 ||
+              (kind === "payment" &&
+                selectedInvoiceBalance !== undefined &&
+                Number(amount) > selectedInvoiceBalance)
             }
             isLoading={appendEntry.isPending}
             onClick={submit}
@@ -98,16 +161,21 @@ export function AddFinancialRecordDialog({
       }
       open={kind !== null}
       title={kind === "invoice" ? "Add vendor invoice" : "Record payment made"}
-      onOpenChange={onOpenChange}
+      onOpenChange={(open) => {
+        if (!open) resetForm();
+        onOpenChange(open);
+      }}
     >
       <div className="space-y-4">
-        <div className="space-y-2">
+        {kind === "invoice" ? (
+          <div className="space-y-2">
           <Label>Delivery package</Label>
           <Select
-            value={packageId}
+            value={packageId ?? ""}
             onValueChange={(value) => {
               setPackageId(value);
               setEngagementId(undefined);
+              setParentEntryId(undefined);
             }}
           >
             <SelectTrigger>
@@ -121,22 +189,68 @@ export function AddFinancialRecordDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        {selectedPackage?.serviceEngagements.length ? (
+          </div>
+        ) : (
           <div className="space-y-2">
-            <Label>Related provider service</Label>
-            <Select value={engagementId} onValueChange={setEngagementId}>
+            <Label>Approved invoice to settle</Label>
+            <Select
+              value={parentEntryId ?? ""}
+              onValueChange={(value) => {
+                const invoice = payableInvoices.find((entry) => entry.id === value);
+                setParentEntryId(value);
+                setPackageId(invoice?.deliveryPackageId);
+                setEngagementId(invoice?.serviceEngagementId ?? undefined);
+              }}
+            >
               <SelectTrigger>
-                <SelectValue placeholder="Choose the provider service" />
+                <SelectValue placeholder="Choose the approved invoice" />
               </SelectTrigger>
               <SelectContent>
-                {selectedPackage.serviceEngagements.map((engagement) => (
+                {payableInvoices.map((invoice) => {
+                  const invoicePackage = packages.find(
+                    (item) => item.id === invoice.deliveryPackageId,
+                  );
+                  return (
+                    <SelectItem key={invoice.id} value={invoice.id}>
+                      {`${invoice.reference ?? "Invoice"} · ${invoicePackage?.name ?? "Package"} · ${invoice.amount - (settledByInvoiceId.get(invoice.id) ?? 0)} remaining`}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+            {payableInvoices.length === 0 ? (
+              <p className="m-0 text-xs text-foreground-muted">
+                No approved invoice has an outstanding balance.
+              </p>
+            ) : null}
+          </div>
+        )}
+        {kind === "invoice" && selectedPackage ? (
+          <div className="space-y-2">
+            <Label>Approved provider commitment</Label>
+            <Select
+              value={engagementId ?? ""}
+              onValueChange={(value) => {
+                setEngagementId(value);
+                setParentEntryId(commitmentByServiceId.get(value)?.id);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Choose the service commitment" />
+              </SelectTrigger>
+              <SelectContent>
+                {eligibleServices.map((engagement) => (
                   <SelectItem key={engagement.id} value={engagement.id}>
                     {engagement.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {eligibleServices.length === 0 ? (
+              <p className="m-0 text-xs text-foreground-muted">
+                An invoice needs an approved provider commitment in this package.
+              </p>
+            ) : null}
           </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -144,6 +258,7 @@ export function AddFinancialRecordDialog({
             <Label htmlFor="financial-record-amount">Amount</Label>
             <Input
               id="financial-record-amount"
+              max={kind === "payment" ? selectedInvoiceBalance : undefined}
               min="0"
               type="number"
               value={amount}
@@ -152,7 +267,7 @@ export function AddFinancialRecordDialog({
           </div>
           <div className="space-y-2">
             <Label>
-              {kind === "invoice" ? "Invoice date" : "Payment date"}
+              {kind === "invoice" ? "Invoice date" : "Payment date"} *
             </Label>
             <DatePicker
               placeholder={
@@ -167,7 +282,7 @@ export function AddFinancialRecordDialog({
         </div>
         <div className="space-y-2">
           <Label htmlFor="financial-record-reference">
-            {kind === "invoice" ? "Invoice number" : "Payment reference"}
+            {kind === "invoice" ? "Invoice number" : "Payment reference"} *
           </Label>
           <Input
             id="financial-record-reference"

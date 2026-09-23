@@ -53,7 +53,7 @@ export function GraphView() {
             size="sm"
             variant="outline"
             href={`/events/${eventId}/coordination/master-plan?view=dependencies`}
-            icon={<Icon name="ArrowLeft" size={14} />}
+            icon={<Icon name="ArrowLeft2" size={14} />}
             isLeftIconVisible
           >
             Master Plan

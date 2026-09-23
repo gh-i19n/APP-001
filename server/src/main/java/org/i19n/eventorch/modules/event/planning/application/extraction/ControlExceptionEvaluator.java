@@ -1,11 +1,12 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceTask;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -22,7 +23,7 @@ import java.util.stream.Collectors;
  * baselined, this is the single owner of "what deviates from baseline" —
  * overdue and blocked work, services flagged at risk, stalled client
  * approvals, and budget overcommitment. Callers pass pre-loaded aggregates;
- * budget totals must come from FinancialControlService's snapshot (the
+ * budget totals must come from the package-commercial calculator (the
  * variance owner) — this component never recomputes financial math.
  */
 @Component
@@ -59,23 +60,31 @@ public class ControlExceptionEvaluator {
 
     public ControlExceptionReport evaluate(
         LocalDate today,
-        List<ServiceRequirement> services,
-        List<ServiceTask> tasks,
-        List<WorkItem> adHocWorkItems,
+        List<DeliveryPackage> packages,
+        List<PackageDeliverable> deliverables,
+        List<Task> packageTasks,
+        List<Task> adHocTasks,
         List<Approval> approvals,
         FinancialTotals financials
     ) {
         List<ControlException> exceptions = new ArrayList<>();
-        Map<UUID, String> serviceNames = safe(services).stream()
-            .collect(Collectors.toMap(ServiceRequirement::getId,
-                ServiceRequirement::getServiceName, (a, b) -> a));
+        Map<UUID, String> packageNames = safe(packages).stream()
+            .collect(Collectors.toMap(DeliveryPackage::getId,
+                DeliveryPackage::getName, (a, b) -> a));
 
-        collectTaskExceptions(exceptions, safe(tasks), serviceNames, today);
-        collectWorkItemExceptions(exceptions, safe(adHocWorkItems), today);
-        collectServiceExceptions(exceptions, safe(services));
+        collectTaskExceptions(exceptions, safe(packageTasks), packageNames, today);
+        collectDeliverableExceptions(exceptions, safe(deliverables), packageNames, today);
+        collectTaskExceptions(exceptions, safe(adHocTasks), today);
+        collectPackageExceptions(exceptions, safe(packages));
         collectApprovalExceptions(exceptions, safe(approvals), today);
         collectBudgetVariance(exceptions, financials);
 
+        return report(exceptions);
+    }
+
+    /** Normalizes ordering and counts after other Control detectors add exceptions. */
+    public ControlExceptionReport report(List<ControlException> detected) {
+        List<ControlException> exceptions = new ArrayList<>(safe(detected));
         exceptions.sort(java.util.Comparator
             .comparing(ControlException::severity)
             .thenComparing(ControlException::dueDate,
@@ -88,21 +97,21 @@ public class ControlExceptionEvaluator {
 
     private void collectTaskExceptions(
         List<ControlException> out,
-        List<ServiceTask> tasks,
-        Map<UUID, String> serviceNames,
+        List<Task> tasks,
+        Map<UUID, String> packageNames,
         LocalDate today
     ) {
-        for (ServiceTask task : tasks) {
-            if ("COMPLETED".equalsIgnoreCase(task.getStatus())) continue;
-            String serviceName = serviceNames.get(task.getServiceRequirementId());
-            String scope = serviceName == null ? "" : " · " + serviceName;
-            if (task.getBlockedReason() != null && !task.getBlockedReason().isBlank()) {
+        for (Task task : tasks) {
+            if ("DONE".equalsIgnoreCase(task.getStatus())) continue;
+            String packageName = packageNames.get(task.getParentContextId());
+            String scope = packageName == null ? "" : " · " + packageName;
+            if ("BLOCKED".equalsIgnoreCase(task.getStatus())) {
                 out.add(new ControlException(
                     "BLOCKED_TASK", Severity.CRITICAL,
                     "Blocked task: " + task.getTitle(),
-                    task.getBlockedReason().trim() + scope,
-                    "SERVICE_TASK", task.getId(),
-                    task.getServiceRequirementId(), task.getDueDate()
+                    (task.getDescription() == null ? "Marked blocked." : task.getDescription().trim()) + scope,
+                    "PACKAGE_TASK", task.getId(),
+                    task.getParentContextId(), task.getDueDate()
                 ));
                 continue;
             }
@@ -111,53 +120,77 @@ public class ControlExceptionEvaluator {
                     "OVERDUE_TASK", overdueSeverity(task.getPriority()),
                     "Overdue task: " + task.getTitle(),
                     "Due " + task.getDueDate() + scope,
-                    "SERVICE_TASK", task.getId(),
-                    task.getServiceRequirementId(), task.getDueDate()
+                    "PACKAGE_TASK", task.getId(),
+                    task.getParentContextId(), task.getDueDate()
                 ));
             }
         }
     }
 
-    private void collectWorkItemExceptions(
+    /** Finds package outputs that are blocked or overdue before acceptance. */
+    private void collectDeliverableExceptions(
         List<ControlException> out,
-        List<WorkItem> items,
+        List<PackageDeliverable> deliverables,
+        Map<UUID, String> packageNames,
         LocalDate today
     ) {
-        for (WorkItem item : items) {
+        for (PackageDeliverable deliverable : deliverables) {
+            if (deliverable.getStatus() == PackageDeliverableStatus.ACCEPTED
+                || deliverable.getStatus() == PackageDeliverableStatus.WAIVED) continue;
+            String packageName = packageNames.get(deliverable.getDeliveryPackageId());
+            String scope = packageName == null ? "" : " · " + packageName;
+            if (deliverable.getDueDate() != null && deliverable.getDueDate().isBefore(today)) {
+                out.add(new ControlException(
+                    "OVERDUE_DELIVERABLE", Severity.CRITICAL,
+                    "Overdue deliverable: " + deliverable.getName(),
+                    "Due " + deliverable.getDueDate() + scope,
+                    "PACKAGE_DELIVERABLE", deliverable.getId(),
+                    deliverable.getDeliveryPackageId(), deliverable.getDueDate()
+                ));
+            }
+        }
+    }
+
+    private void collectTaskExceptions(
+        List<ControlException> out,
+        List<Task> items,
+        LocalDate today
+    ) {
+        for (Task item : items) {
             if ("DONE".equalsIgnoreCase(item.getStatus())) continue;
             if ("BLOCKED".equalsIgnoreCase(item.getStatus())) {
                 out.add(new ControlException(
-                    "BLOCKED_WORK_ITEM", Severity.CRITICAL,
-                    "Blocked work item: " + item.getTitle(),
+                    "BLOCKED_TASK", Severity.CRITICAL,
+                    "Blocked task: " + item.getTitle(),
                     item.getDescription() == null ? "Marked blocked." : item.getDescription(),
-                    "WORK_ITEM", item.getId(), null, item.getDueDate()
+                    "TASK", item.getId(), null, item.getDueDate()
                 ));
                 continue;
             }
             if (item.getDueDate() != null && item.getDueDate().isBefore(today)) {
                 out.add(new ControlException(
-                    "OVERDUE_WORK_ITEM", overdueSeverity(item.getPriority()),
-                    "Overdue work item: " + item.getTitle(),
+                    "OVERDUE_TASK", overdueSeverity(item.getPriority()),
+                    "Overdue task: " + item.getTitle(),
                     "Due " + item.getDueDate(),
-                    "WORK_ITEM", item.getId(), null, item.getDueDate()
+                    "TASK", item.getId(), null, item.getDueDate()
                 ));
             }
         }
     }
 
-    private void collectServiceExceptions(
+    private void collectPackageExceptions(
         List<ControlException> out,
-        List<ServiceRequirement> services
+        List<DeliveryPackage> packages
     ) {
-        for (ServiceRequirement service : services) {
-            if (service.getLifecycleStatus() == ServiceRequirementLifecycle.AT_RISK) {
+        for (DeliveryPackage deliveryPackage : packages) {
+            if (deliveryPackage.getHealth() == PackageHealth.BLOCKED) {
                 out.add(new ControlException(
-                    "SERVICE_AT_RISK", Severity.CRITICAL,
-                    "Service at risk: " + service.getServiceName(),
-                    service.getRiskIfMissing() != null
-                        ? service.getRiskIfMissing()
-                        : "The service owner flagged this service as at risk.",
-                    "SERVICE_REQUIREMENT", service.getId(), service.getId(), null
+                    "PACKAGE_BLOCKED", Severity.CRITICAL,
+                    "Package blocked: " + deliveryPackage.getName(),
+                    deliveryPackage.getHealthReason() == null
+                        ? "The delivery package is marked blocked."
+                        : deliveryPackage.getHealthReason(),
+                    "DELIVERY_PACKAGE", deliveryPackage.getId(), deliveryPackage.getId(), null
                 ));
             }
         }
@@ -209,9 +242,11 @@ public class ControlExceptionEvaluator {
         out.add(new ControlException(
             "BUDGET_VARIANCE",
             critical ? Severity.CRITICAL : Severity.WARNING,
-            "Budget overcommitted by " + currency + variance.stripTrailingZeros().toPlainString(),
-            "Committed " + currency + safeAmount(financials.committedTotal())
-                + " against " + currency + safeAmount(allocated) + " allocated.",
+            "Package forecasts exceed budget by "
+                + currency + variance.stripTrailingZeros().toPlainString(),
+            "The current package forecast exceeds " + currency
+                + safeAmount(allocated) + " assigned across packages. Committed so far: "
+                + currency + safeAmount(financials.committedTotal()) + ".",
             "BUDGET", null, null, null
         ));
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from '@eventorch/ui/components/button';
+import { MainButton } from '@eventorch/ui/lib/button/index';
 import {
   Dialog,
   DialogContent,
@@ -136,24 +136,24 @@ export function ConvertOpenItemToServiceModal({
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <Button
+            <MainButton
               type="button"
               variant={mode === 'EXISTING_SERVICE' ? 'primary' : 'primaryOutline'}
               size="sm"
-              disabled={services.length === 0 || saving}
+              isDisabled={services.length === 0 || saving}
               onClick={() => setMode('EXISTING_SERVICE')}
             >
               Existing service
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant={mode === 'NEW_SERVICE' ? 'primary' : 'primaryOutline'}
               size="sm"
-              disabled={saving}
+              isDisabled={saving}
               onClick={() => setMode('NEW_SERVICE')}
             >
               New service
-            </Button>
+            </MainButton>
           </div>
 
           {mode === 'EXISTING_SERVICE' ? (
@@ -166,7 +166,7 @@ export function ConvertOpenItemToServiceModal({
               >
                 <SelectTrigger
                   id="conversion-target-service"
-                  className="w-full border-border-strong bg-surface"
+                  className="w-full border-border bg-surface"
                 >
                   <SelectValue placeholder="Select a service"/>
                 </SelectTrigger>
@@ -188,7 +188,7 @@ export function ConvertOpenItemToServiceModal({
                   value={serviceName}
                   disabled={saving}
                   onChange={(event) => setServiceName(event.target.value)}
-                  className="border-border-strong bg-surface"
+                  className="border-border bg-surface"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -203,7 +203,7 @@ export function ConvertOpenItemToServiceModal({
                   >
                     <SelectTrigger
                       id="conversion-capability"
-                      className="w-full shadow-none! border-border-strong bg-surface"
+                      className="w-full shadow-none! border-border bg-surface"
                     >
                       <SelectValue placeholder="Select capability"/>
                     </SelectTrigger>
@@ -221,7 +221,7 @@ export function ConvertOpenItemToServiceModal({
                   <Select value={priority} onValueChange={setPriority} disabled={saving}>
                     <SelectTrigger
                       id="conversion-priority"
-                      className="w-full border-border-strong bg-surface"
+                      className="w-full border-border bg-surface"
                     >
                       <SelectValue/>
                     </SelectTrigger>
@@ -242,7 +242,7 @@ export function ConvertOpenItemToServiceModal({
                   value={description}
                   disabled={saving}
                   onChange={(event) => setDescription(event.target.value)}
-                  className="border-border-strong bg-surface"
+                  className="border-border bg-surface"
                 />
               </div>
             </>
@@ -255,7 +255,7 @@ export function ConvertOpenItemToServiceModal({
               value={requirementText}
               disabled={saving}
               onChange={(event) => setRequirementText(event.target.value)}
-              className="min-h-24 border-border-strong bg-surface"
+              className="min-h-24 border-border bg-surface"
             />
           </div>
 
@@ -270,24 +270,24 @@ export function ConvertOpenItemToServiceModal({
           </Alert>
 
           <div className="flex justify-end gap-2">
-            <Button
+            <MainButton
               type="button"
               variant="primaryOutline"
               size="sm"
-              disabled={saving}
+              isDisabled={saving}
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </MainButton>
+            <MainButton
               type="button"
               variant="primary"
               size="sm"
-              disabled={!canSubmit || saving}
+              isDisabled={!canSubmit || saving}
               onClick={submit}
             >
               {saving ? 'Converting...' : 'Convert'}
-            </Button>
+            </MainButton>
           </div>
         </div>
       </DialogContent>

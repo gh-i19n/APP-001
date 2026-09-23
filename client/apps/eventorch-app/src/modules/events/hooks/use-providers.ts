@@ -5,8 +5,10 @@ import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
 import type { ProvidersService } from "../services/providers.service";
 import type { ProviderSearchParameters } from "../services/providers.service";
+import type { CreateProviderPayload } from "../types/orchestration";
+import type { VendorDiscoverySearchParameters } from '../types/vendor-discovery';
 
-const { useServiceQuery } =
+const { useServiceQuery, useServiceMutation } =
   createServiceHooks<ProvidersService>(dependencies.PROVIDERS_SERVICE);
 
 export function useProviderSearch(parameters: ProviderSearchParameters) {
@@ -18,5 +20,29 @@ export function useProviderSearch(parameters: ProviderSearchParameters) {
     ),
     (service) => service.search(parameters),
     { staleTime: 30_000 },
+  );
+}
+
+export function useCreateProviderMutation() {
+  return useServiceMutation(
+    (service, payload: CreateProviderPayload) => service.create(payload),
+    {
+      invalidateQueries: () => [queryKeyRegistry.providers.all],
+    },
+  );
+}
+
+export function useVendorDiscoverySearch(
+  parameters: VendorDiscoverySearchParameters,
+  enabled: boolean,
+) {
+  return useServiceQuery(
+    queryKeyRegistry.providers.discovery(
+      Object.fromEntries(
+        Object.entries(parameters).filter(([, value]) => value != null && value !== ''),
+      ) as Record<string, string>,
+    ),
+    (service) => service.discover(parameters),
+    { enabled, retry: false, staleTime: 0 },
   );
 }

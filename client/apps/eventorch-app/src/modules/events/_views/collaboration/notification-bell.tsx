@@ -2,8 +2,7 @@
 
 
 import { cn } from "@eventorch/ui/lib/utils";
-import { Button } from "@eventorch/ui/components/button";
-import { MainButton } from "@eventorch/ui/lib/button";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Popover,
   PopoverContent,
@@ -17,6 +16,7 @@ import {
 } from "../../hooks/use-collaboration";
 import { useUserNotificationStream } from "../../hooks/use-user-notification-stream";
 import type { UserNotificationDto } from "../../types/collaboration";
+import { useRouter } from "next/navigation";
 
 function relativeTime(iso: string): string {
   const elapsedMs = Date.now() - new Date(iso).getTime();
@@ -37,6 +37,7 @@ export function NotificationBell({
 }: {
   readonly eventId: string | undefined;
 }) {
+  const router = useRouter();
   useUserNotificationStream(eventId === undefined);
   const notificationsQuery = useEventNotifications(eventId);
   const markRead = useMarkNotificationRead(eventId);
@@ -49,13 +50,14 @@ export function NotificationBell({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          aria-label={
+        <MainButton
+          ariaLabel={
             unreadCount > 0
               ? `Notifications (${unreadCount} unread)`
               : "Notifications"
           }
           className="relative size-9 border-border bg-surface p-0 text-foreground-muted shadow-none hover:text-foreground sm:size-8"
+          size="default"
           type="button"
           variant="outline"
         >
@@ -68,7 +70,7 @@ export function NotificationBell({
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           ) : null}
-        </Button>
+        </MainButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -100,6 +102,11 @@ export function NotificationBell({
                     onClick={() => {
                       if (notification.readAt === null) {
                         markRead.mutate(notification.id);
+                      }
+                      if (notification.entityType === "DELIVERY_PACKAGE") {
+                        router.push(
+                          `/events/${eventId ?? notification.eventId}/coordination/packages/${notification.entityId}`,
+                        );
                       }
                     }}
                     type="button"

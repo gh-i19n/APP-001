@@ -40,6 +40,8 @@ export function useEventStream(eventId: string | undefined) {
       if (topic === "notification") {
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
         invalidate(queryKeyRegistry.notifications.list());
+        invalidate(["collaboration", eventId, "leadership"]);
+        invalidate(["collaboration", eventId, "team"]);
         invalidate(queryKeyRegistry.events.all);
         invalidate(queryKeyRegistry.collaboration.myWork(eventId));
         invalidate(queryKeyRegistry.collaboration.myWorkOrg());
@@ -67,10 +69,19 @@ export function useEventStream(eventId: string | undefined) {
         invalidate(["events", eventId, "stage-readiness"]);
         return;
       }
+      if (topic === "package-collaboration") {
+        // The signal intentionally carries no package data. Invalidate the
+        // event's package-feed prefix and let authenticated REST refetch it.
+        invalidate(["collaboration", eventId, "package"]);
+        invalidate(queryKeyRegistry.collaboration.activity(eventId));
+        invalidate(queryKeyRegistry.collaboration.notifications(eventId));
+        invalidate(queryKeyRegistry.notifications.list());
+        return;
+      }
       // Event-wide change: refresh the collaboration + planning surfaces.
       invalidate(queryKeyRegistry.collaboration.activity(eventId));
       invalidate(queryKeyRegistry.collaboration.myWork(eventId));
-      invalidate(["collaboration", eventId, "work-items"]);
+      invalidate(["collaboration", eventId, "tasks"]);
       invalidate(queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId));
       invalidate(queryKeyRegistry.corporate.planningIssues(eventId));
       invalidate(["events", eventId, "stage-readiness"]);

@@ -44,6 +44,11 @@ export const config = [
               name: 'iconsax-react',
               message: 'Use @eventorch/ui/icons instead.',
             },
+            {
+              name: '@eventorch/ui/components/button',
+              message:
+                'Use MainButton from @eventorch/ui/lib/button/index instead. The raw Button primitive is reserved for the ui package internals.',
+            },
           ],
         },
       ],

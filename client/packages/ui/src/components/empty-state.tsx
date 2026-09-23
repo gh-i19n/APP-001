@@ -5,7 +5,6 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from './empty'
 
@@ -47,8 +46,10 @@ interface EmptyStateProperties {
    * card or checkpoint, where centred content would read as misplaced.
    */
   align?: 'center' | 'start'
-  /** Passed to the root `Empty` — use for surface/spacing overrides like `min-h-80 bg-surface shadow-xs`. */
+  /** Passed to the root `Empty` for token-backed surface and spacing overrides. */
   className?: string
+  /** Heading level for the title. Defaults to `h3` so an empty state inside a card reads as a sibling of the card's own heading. */
+  titleAs?: 'h2' | 'h3' | 'h4'
 }
 
 export function EmptyState({
@@ -58,22 +59,34 @@ export function EmptyState({
   actions,
   align = 'center',
   className,
+  titleAs = 'h3',
 }: EmptyStateProperties) {
   // The primitives default to centred; for an inline prompt we flip the root,
   // header, and action cluster to the leading edge in one place instead of at
   // every call site. `className` is applied last so a caller can still override.
   const start = align === 'start'
   return (
-    <Empty className={cn(start && 'items-start text-left', className)}>
+    <Empty
+      className={cn('border', start && 'items-start text-left', className)}
+    >
       <EmptyHeader className={cn(start && 'items-start text-left')}>
-        {icon && <EmptyMedia variant='icon'>{icon}</EmptyMedia>}
+        {icon && (
+          <span className='rounded-md border border-border bg-surface-subtle p-2'>
+            {icon}
+          </span>
+        )}
         {title && (
-          <EmptyTitle className='font-medium tracking-tight'>
+          <EmptyTitle
+            as={titleAs}
+            className='font-medium text-sm tracking-tight'
+          >
             {title}
           </EmptyTitle>
         )}
         {description && (
-          <EmptyDescription className='text-xs'>{description}</EmptyDescription>
+          <EmptyDescription className='text-sm text-foreground-muted'>
+            {description}
+          </EmptyDescription>
         )}
       </EmptyHeader>
       {actions && (

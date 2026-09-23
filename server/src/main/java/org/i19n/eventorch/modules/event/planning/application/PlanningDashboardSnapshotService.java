@@ -10,8 +10,8 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.PlanRead
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
-import org.i19n.eventorch.modules.event.planning.application.port.WorkItemPort;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkItem;
+import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 
 /**
  * Assembles the read model consumed by Coordination dashboards from canonical
- * planning aggregates and collaboration work items.
+ * planning aggregates and collaboration tasks.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,7 +56,6 @@ public class PlanningDashboardSnapshotService {
     private final DependencyGraphValidator dependencyGraphValidator;
     private final PlanReadinessEvaluator planReadinessEvaluator;
     private final CommercialGuardrailService commercialGuardrailService;
-    private final WorkItemPort workItemPort;
     private final CostCategoryPort costCategoryPort;
     private final TenantContext tenantContext;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -88,6 +87,7 @@ public class PlanningDashboardSnapshotService {
         UUID eventId = plan.getEventId();
         Event event = data.event();
         List<ServiceRequirement> services = data.services();
+        List<DeliveryPackage> packages = data.packages();
         List<DependencyEdge> dependencies = data.dependencies();
         List<RiskItem> risks = data.risks();
         List<PlannerAssumption> assumptions = data.assumptions();
@@ -103,14 +103,10 @@ public class PlanningDashboardSnapshotService {
         // Tasks are keyed by the capability they sit under. The parent context id
         // was a workstream row's UUID; a capability is an enum, so the parent is
         // now the capability name and grouping is a plain string key.
-        Map<String, List<WorkItem>> tasksByCapability = workItemPort
-                .findByOrganizationIdAndEventIdAndContextType(
-                        tenantContext.getOrganizationId(),
-                        eventId,
-                        "TASK")
+        Map<String, List<Task>> tasksByCapability = data.packageTasks()
                 .stream()
                 .filter(item -> item.getParentContextKey() != null)
-                .collect(Collectors.groupingBy(WorkItem::getParentContextKey));
+                .collect(Collectors.groupingBy(Task::getParentContextKey));
 
         DependencyGraphValidator.GraphValidation graphValidation = dependencyGraphValidator.validate(dependencies);
         Integer planProgressPercent = progressCalculator.planProgress(services);
@@ -126,14 +122,14 @@ public class PlanningDashboardSnapshotService {
                         understanding != null ? understanding.content() : null,
                         plan.getBigIdeaJson() != null && !plan.getBigIdeaJson().isBlank(),
                         bigIdeaApproved,
-                        !services.isEmpty(),
+                        !packages.isEmpty() || !services.isEmpty(),
                         objectives,
                         services,
                         data.issues(),
-                        data.tasks(),
-                        data.deliverables(),
+                        packages,
+                        data.packageDeliverables(),
+                        data.packageTasks(),
                         data.approvals(),
-                        data.budgetLines(),
                         dependencies,
                         risks,
                         graphValidation.valid(),
@@ -241,7 +237,7 @@ public class PlanningDashboardSnapshotService {
             List<ServiceRequirement> planServices,
             List<RiskItem> planRisks,
             Map<UUID, EventTeamMember> teamMembersByUserId,
-            Map<String, List<WorkItem>> tasksByCapability) {
+            Map<String, List<Task>> tasksByCapability) {
         Map<String, CostCategory> categoriesByCode = costCategoryPort
                 .findAssignableCostCategories(tenantContext.getOrganizationId()).stream()
                 .collect(Collectors.toMap(CostCategory::getCode, category -> category, (a, b) -> a));
@@ -251,7 +247,7 @@ public class PlanningDashboardSnapshotService {
             List<ServiceRequirement> capServices = planServices.stream()
                     .filter(service -> service.getCapabilityType() == capability)
                     .toList();
-            List<WorkItem> capTasks = tasksByCapability.getOrDefault(capability.name(), List.of());
+            List<Task> capTasks = tasksByCapability.getOrDefault(capability.name(), List.of());
             if (capServices.isEmpty() && capTasks.isEmpty()) continue;
 
             Set<UUID> capServiceIds = capServices.stream()
@@ -288,11 +284,11 @@ public class PlanningDashboardSnapshotService {
     }
 
     /**
-     * Maps the lifecycle-wide WorkItem into the task shape consumed by Master
+     * Maps the lifecycle-wide Task into the task shape consumed by Master
      * Plan, keeping assignee identity separate from the suggested role.
      */
     private PlanningDashboardSnapshotResponse.CapabilityTaskItem toTaskItem(
-            WorkItem item,
+            Task item,
             Map<UUID, EventTeamMember> teamMembersByUserId) {
         return new PlanningDashboardSnapshotResponse.CapabilityTaskItem(
                 item.getId(),
@@ -380,7 +376,7 @@ public class PlanningDashboardSnapshotService {
                         service.getConstraintsJson(),
                         PlanningPlanGeneration.ServiceConstraintDef.class),
                 deserializeStringList(service.getRiskIdsJson()),
-                deserializeStringList(service.getBudgetLineIdsJson()),
+                List.of(),
                 deserializeStringList(service.getProgrammeItemIdsJson()),
                 deserializeStringList(service.getMissingFieldIdsJson()),
                 deserializeList(
@@ -396,7 +392,7 @@ public class PlanningDashboardSnapshotService {
                 catalogEntry != null ? catalogEntry.finishByOffsetDays() : null,
                 toTeamMemberRef(teamMembersById.get(service.getAssignedTeamMemberId())),
                 service.getVersion(),
-                service.getBudgetLineId());
+                null);
     }
 
     private PlanningDashboardSnapshotResponse.TeamMemberRef toTeamMemberRef(EventTeamMember m) {

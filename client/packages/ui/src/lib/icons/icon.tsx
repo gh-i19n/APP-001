@@ -19,7 +19,7 @@ export function Icon({
   size = 20,
   className,
   color,
-  variant = 'Bulk',
+  variant = 'Linear',
   strokeWidth,
   ...props
 }: IconProps) {
@@ -50,6 +50,7 @@ export function Icon({
         size={size}
         color={color ?? 'currentColor'}
         variant={variant}
+        strokeWidth={strokeWidth}
         {...sharedProps}
       />
     );

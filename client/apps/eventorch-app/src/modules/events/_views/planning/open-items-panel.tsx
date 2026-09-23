@@ -110,7 +110,9 @@ export function ResolutionEngine({
             Showing {visibleItems.length} of {queue.length} decisions
           </p>
           <div
-            className={cn("flex items-center gap-5")}
+            className={cn(
+              "flex h-9 items-center gap-0 rounded-xl bg-surface-subtle p-1",
+            )}
             role="group"
             aria-label="Filter decisions"
           >
@@ -124,10 +126,10 @@ export function ResolutionEngine({
               <MainButton
                 aria-pressed={filter === status}
                 className={cn(
-                  "h-8 rounded-none border-b-2 px-0 text-xs font-semibold shadow-none hover:bg-transparent",
+                  "h-full rounded-lg border border-transparent px-3 py-1 text-xs font-semibold shadow-none",
                   filter === status
-                    ? "border-primary text-primary"
-                    : "border-transparent text-foreground-muted hover:text-foreground",
+                    ? "border-border bg-surface text-foreground shadow-sm"
+                    : "text-foreground-muted hover:bg-transparent hover:text-foreground",
                 )}
                 key={status}
                 onClick={() => setFilter(status)}
@@ -153,10 +155,10 @@ export function ResolutionEngine({
          */
         <EmptyState
           className={cn(
-            "border border-border-strong bg-surface",
-            appearance === "workspace" && "shadow-xs",
+            "border border-border bg-surface",
+            appearance === "workspace" && "border border-border",
           )}
-          icon={<Icon name="ClipboardList" size={20} />}
+          icon={<Icon name="ClipboardText" size={20} />}
           description={
             emptyMessage ??
             `No ${filter === "ALL" ? "" : `${filter.toLowerCase()} `}items.`
@@ -170,7 +172,7 @@ export function ResolutionEngine({
               : "m-0 flex list-none flex-col p-0",
             appearance === "cards" && layout === "list" && "gap-1.5 pb-6",
             appearance === "workspace" &&
-              "overflow-hidden rounded-xl bg-surface shadow-xs [&>li]:rounded-none [&>li]:border-x-0 [&>li]:border-t-0 [&>li]:border-b [&>li]:border-border [&>li]:p-4 [&>li>span:first-child]:hidden [&>li:last-child]:border-b-0 sm:[&>li]:p-5",
+              "gap-4 [&>li]:p-5 [&>li>span:first-child]:hidden",
           )}
         >
           {visibleItems.map((item) => (

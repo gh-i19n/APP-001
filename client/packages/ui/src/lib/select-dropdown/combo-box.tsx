@@ -115,7 +115,7 @@ export function ComboBox({
         <Command className="w-full">
           <CommandInput
             placeholder={searchPlaceholder}
-            className="placeholder:text-primary-hover"
+            className="placeholder:text-muted-foreground"
           />
           <CommandList className="max-h-50">
             <CommandEmpty className="py-6 text-center text-sm text-primary">

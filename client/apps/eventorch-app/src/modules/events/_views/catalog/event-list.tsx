@@ -6,11 +6,18 @@ import { Input } from '@eventorch/ui/components/input'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UserMenu } from '@eventorch/ui/lib/user-menu'
 import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLogout } from '@/modules/auth'
 import { OrgSwitcher } from '@/modules/auth/components/org-switcher'
 import { useSession } from '@/lib/session'
@@ -31,12 +38,26 @@ import {
 import { NeedsAttentionWidget } from './needs-attention-widget'
 import { OpenItemsWidget } from './open-items-widget'
 import { UpcomingEvents } from './upcoming-events'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@eventorch/ui/components/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table'
+import { Badge } from '@eventorch/ui/components/badge'
 
 const PORTFOLIO_SIZE = 100
 const PAGE_SIZE = 20
 
-const stageFilters: { label: string; value: LifecycleStatus | null }[] = [
-  { label: 'All', value: null },
+const stageOptions: { label: string; value: LifecycleStatus }[] = [
   { label: 'Concept', value: 'CONCEPT' },
   { label: 'Coordination', value: 'COORDINATION' },
   { label: 'Control', value: 'CONTROL' },
@@ -48,11 +69,6 @@ const stageFilters: { label: string; value: LifecycleStatus | null }[] = [
 /** Returns the planner-facing name used consistently across the portfolio. */
 function displayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
-}
-
-/** Formats a count with a singular or plural label without hiding zero values. */
-function countLabel(count: number, singular: string): string {
-  return `${count} ${singular}${count === 1 ? '' : 's'}`
 }
 
 /** Summarises the portfolio without introducing a chart whose segments repeat the directory below. */
@@ -78,109 +94,78 @@ function PortfolioSummary({
     )
     .sort((left, right) => left.startDate!.localeCompare(right.startDate!))[0]
 
-  return (
-    <section
-      aria-label='Portfolio summary'
-      className='grid gap-5 rounded-xl bg-surface-subtle p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-4 lg:p-6'
-    >
-      <div>
-        <p className='m-0 text-xs text-foreground-muted'>Active portfolio</p>
-        <p className='m-0 mt-2 text-2xl font-mono font-semibold tabular-nums tracking-tight text-foreground'>
-          {countLabel(active.length, 'event')}
-        </p>
-      </div>
-      <div>
-        <p className='m-0 text-xs text-foreground-muted'>Shaping the concept</p>
-        <p className='m-0 mt-2 text-2xl font-semibold font-mono tabular-nums tracking-tight text-foreground'>
-          {concept.length}
-        </p>
-      </div>
-      <div>
-        <p className='m-0 text-xs text-foreground-muted'>In coordination</p>
-        <p className='m-0 mt-2 text-2xl font-semibold font-mono tabular-nums tracking-tight text-foreground'>
-          {coordination.length}
-        </p>
-      </div>
-      <div>
-        <p className='m-0 text-xs text-foreground-muted'>Next event</p>
-        <p className='m-0 mt-2 truncate text-sm font-semibold text-foreground'>
-          {nextDate ? displayName(nextDate.name) : 'No date scheduled'}
-        </p>
-        {nextDate ? (
-          <p className='m-0 mt-1 text-xs text-foreground-muted font-medium'>
-            {formatDateRange(nextDate.startDate, nextDate.endDate)}
-          </p>
-        ) : null}
-      </div>
-    </section>
-  )
-}
-
-/** Renders one event as a scannable portfolio record with its current lifecycle context. */
-function EventPortfolioRow({ item }: { readonly item: EventApiListItem }) {
-  const status = getEventLifecycleStatus(item)
-  const typeLabel = item.eventType
-    ? (eventTypeOptions.find((option) => option.value === item.eventType)
-        ?.label ?? item.eventType)
-    : 'Event'
-  const href = getEventLifecyclePath(
-    item.id,
-    item.status ?? 'PLANNING',
-    item.slug,
-  )
+  const metrics = [
+    {
+      label: 'Events',
+      value: String(active.length),
+      context: 'Active across the portfolio',
+      icon: 'Briefcase',
+    },
+    {
+      label: 'Concept',
+      value: String(concept.length),
+      context: 'In the concept stage',
+      icon: 'ClipboardText',
+    },
+    {
+      label: 'Coordination',
+      value: String(coordination.length),
+      context: 'In the coordination stage',
+      icon: 'ArrowRotateRight',
+    },
+    {
+      label: 'Next event',
+      value: nextDate ? displayName(nextDate.name) : 'None scheduled',
+      context: nextDate
+        ? formatDateRange(nextDate.startDate, null)
+        : 'Add a date to surface the next event',
+      icon: 'Calendar',
+    },
+  ] as const
 
   return (
-    <article className='group grid gap-4 px-5 py-5 transition-colors hover:bg-surface-subtle sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:px-6'>
-      <Link className='min-w-0 no-underline' href={href}>
-        <div className='flex flex-wrap items-center gap-2'>
-          <h3 className='m-0 truncate text-base font-medium text-primary transition-colors group-hover:text-primary'>
-            {displayName(item.name)}
-          </h3>
-          <span
+    <section aria-labelledby='portfolio-summary-title' className=''>
+      <h2 id='portfolio-summary-title' className='sr-only'>
+        Portfolio summary
+      </h2>
+      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-5'>
+        {metrics.map((metric) => (
+          <Card
+            key={metric.label}
             className={cn(
-              'inline-flex h-6 items-center rounded-md px-2 text-xs font-medium',
-              statusPill[status],
+              'min-h-36 px-0',
+              metric.label === 'Next event' && 'sm:col-span-2 lg:col-span-2',
             )}
           >
-            {getEventStatusLabel(status)}
-          </span>
-        </div>
-        <div className='mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-foreground-muted'>
-          <span>{typeLabel}</span>
-          <span className='inline-flex items-center gap-1.5'>
-            <Icon name='Calendar' size={14} />
-            {formatDateRange(item.startDate, item.endDate)}
-          </span>
-          {item.attendeeCount ? (
-            <span>{item.attendeeCount.toLocaleString()} attendees</span>
-          ) : null}
-        </div>
-      </Link>
-      <div className='flex items-center justify-between gap-4 sm:justify-end'>
-        {item.totalServices > 0 ? (
-          <div className='text-right'>
-            <p className='m-0 text-xs font-medium text-foreground'>
-              {item.completedServices} of {item.totalServices} services ready
-            </p>
-            <div className='mt-2 h-1.5 w-24 overflow-hidden rounded-full bg-border'>
-              <span
-                className='block h-full rounded-full bg-primary'
-                style={{
-                  width: `${Math.round((item.completedServices / item.totalServices) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-        ) : (
-          <span className='text-xs text-foreground-muted'>Planning setup</span>
-        )}
-        <DeleteEventDialog
-          eventId={item.id}
-          eventName={displayName(item.name)}
-          status={item.status ?? 'PLANNING'}
-        />
+            <CardContent className='flex flex-1 flex-col justify-between gap-6'>
+              <div className='flex items-center justify-between gap-4'>
+                <h3 className='text-sm font-normal text-foreground-muted'>
+                  {metric.label}
+                </h3>
+                <div className='bg-muted p-2 rounded-lg'>
+                  <Icon
+                    aria-hidden='true'
+                    className='size-4 shrink-0 text-foreground-muted'
+                    name={metric.icon}
+                  />
+                </div>
+              </div>
+              <div className='min-w-0'>
+                <p
+                  className='truncate text-2xl font-semibold tracking-tight text-foreground tabular-nums'
+                  title={metric.value}
+                >
+                  {metric.value}
+                </p>
+                <p className='mt-1 text-xs text-foreground-muted'>
+                  {metric.context}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
-    </article>
+    </section>
   )
 }
 
@@ -189,7 +174,7 @@ function EventDirectorySkeleton() {
   return (
     <div
       aria-label='Loading events'
-      className='divide-y divide-border rounded-xl bg-surface shadow-xs'
+      className='divide-y divide-border rounded-xl bg-surface '
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -227,6 +212,20 @@ export function EventListView() {
     ? allItems.filter((item) => getEventLifecycleStatus(item) === stageFilter)
     : allItems
   const portfolioItems = portfolio?.content ?? []
+  const stageCounts = useMemo(() => {
+    const counts: Record<LifecycleStatus, number> = {
+      CONCEPT: 0,
+      COORDINATION: 0,
+      CONTROL: 0,
+      CULMINATION: 0,
+      CLOSEOUT: 0,
+      CANCELLED: 0,
+    }
+    for (const item of portfolio?.content ?? []) {
+      counts[getEventLifecycleStatus(item)] += 1
+    }
+    return counts
+  }, [portfolio])
   const userName = session?.user?.employee?.fullName ?? 'Planner'
 
   return (
@@ -255,26 +254,21 @@ export function EventListView() {
                 href: '/settings/profile',
                 icon: 'Profile',
               },
-              { label: 'Settings', href: '/settings', icon: 'Settings' },
+              { label: 'Setting2', href: '/settings', icon: 'Setting2' },
             ]}
           />
         </div>
       </header>
 
-      <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-10'>
-        {/* The portfolio landing is the app's marquee surface, so its title is
-            the one place we set the page heading in the Fraunces display serif
-            (`display`). Every deeper working page keeps the quiet sans title. */}
+      <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-10 space-y-10'>
         <PageHeader
           display
-          eyebrow='Event portfolio'
-          title='Plan every event from one place'
-          description='See what is moving, what needs a decision, and where your team should focus next.'
+          title='Events Overview'
           actions={
             <MainButton
               data-tour='create-event'
               href='/events/new'
-              icon={<Icon name='Plus' />}
+              icon={<Icon name='Add' />}
               isLeftIconVisible
               variant='primary'
             >
@@ -282,195 +276,260 @@ export function EventListView() {
             </MainButton>
           }
         />
-
-        <div className='mt-8'>
+        <div className=''>
           <PortfolioSummary items={portfolioItems} />
         </div>
-
-        <section className='mt-12'>
-          <div className='flex flex-wrap items-end justify-between gap-4'>
-            <div>
-              <h2 className='m-0 text-2xl font-semibold tracking-tight text-foreground'>
-                My Events
-              </h2>
-              <p className='m-0 mt-1 text-sm text-foreground-muted font-light'>
-                Open an event to continue from its current lifecycle stage.
-              </p>
-            </div>
-            <div className='relative w-full sm:w-72'>
-              <Icon
-                className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted'
-                name='Search'
-                size={15}
-              />
-              <Input
-                aria-label='Search events'
-                className='pl-9 placeholder:font-light'
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(0)
-                }}
-                placeholder='Search by event name'
-                type='search'
-                value={search}
-              />
-            </div>
+        <section className=''>
+          <div className='grid items-start gap-6 lg:grid-cols-3'>
+            <NeedsAttentionWidget items={portfolioItems} />
+            <UpcomingEvents items={portfolioItems} />
+            <OpenItemsWidget />
           </div>
-
-          <div
-            className='mt-5 flex gap-1 overflow-x-auto pb-1'
-            role='group'
-            aria-label='Filter events by lifecycle stage'
-          >
-            {stageFilters.map((filter) => {
-              const active = stageFilter === filter.value
-              return (
-                <MainButton
-                  aria-pressed={active}
-                  className={cn(
-                    'shrink-0 shadow-none font-normal',
-                    active && 'bg-primary-subtle text-primary font-medium',
-                  )}
-                  key={filter.value ?? 'all'}
-                  onClick={() => {
-                    setStageFilter(filter.value)
+        </section>
+        <section className=''>
+          <Card className='overflow-hidden'>
+            <CardHeader className='flex flex-wrap items-center justify-between gap-3 py-4'>
+              <CardTitle className='text-xl font-semibold tracking-tight text-foreground'>
+                My Events
+              </CardTitle>
+              <div className='flex flex-wrap items-center justify-end gap-3'>
+                <Select
+                  onValueChange={(value) => {
+                    setStageFilter(
+                      value === 'ALL' ? null : (value as LifecycleStatus),
+                    )
                     setPage(0)
                   }}
-                  size='sm'
-                  variant={'ghost'}
+                  value={stageFilter ?? 'ALL'}
                 >
-                  {filter.label}
-                </MainButton>
-              )
-            })}
-          </div>
-
-          <div className='mt-4' data-tour='event-list'>
-            {isLoading ? (
-              <EventDirectorySkeleton />
-            ) : isError ? (
-              <InlineNotice
-                icon={<Icon name='AlertCircle' size={16} />}
-                title='Events could not be loaded'
-                tone='risk'
-              >
-                <div className='mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted'>
-                  <span>
-                    {(error as Error)?.message ??
-                      'Check your connection and try again.'}
-                  </span>
-                  <MainButton
-                    onClick={() => void refetch()}
-                    size='sm'
-                    variant='outline'
+                  <SelectTrigger
+                    aria-label='Filter events by lifecycle stage'
+                    className='min-h-11 w-full sm:min-h-9 sm:w-64'
                   >
-                    Try again
-                  </MainButton>
-                </div>
-              </InlineNotice>
-            ) : items.length === 0 ? (
-              <EmptyState
-                className='min-h-80 bg-surface shadow-xs'
-                icon={
+                    <SelectValue placeholder='Filter by stage' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='ALL'>
+                      All stages ({portfolioItems.length})
+                    </SelectItem>
+                    {stageOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label} ({stageCounts[option.value]})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className='relative w-full sm:w-72'>
                   <Icon
-                    name={portfolioItems.length === 0 ? 'Calendar' : 'Search'}
+                    className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2'
+                    name='SearchNormal'
+                    size={15}
                   />
-                }
-                title={
-                  portfolioItems.length === 0
-                    ? 'Create your first event'
-                    : 'No events match this view'
-                }
-                description={
-                  portfolioItems.length === 0
-                    ? 'Start with a brief and Eventorch will guide the event from Concept through Closeout.'
-                    : 'Try another lifecycle stage or clear the current search.'
-                }
-                actions={
-                  portfolioItems.length === 0 ? (
-                    <MainButton href='/events/new' variant='primary'>
-                      Create event
-                    </MainButton>
-                  ) : (
+                  <Input
+                    aria-label='Search events'
+                    className='h-11 pl-9 placeholder:font-light sm:h-9'
+                    id='event-search'
+                    name='search'
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setPage(0)
+                    }}
+                    placeholder='Search by event name'
+                    type='search'
+                    value={search}
+                  />
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className='p-0' data-tour='event-list'>
+              {isLoading ? (
+                <EventDirectorySkeleton />
+              ) : isError ? (
+                <InlineNotice
+                  icon={<Icon name='Warning2' size={16} />}
+                  title='Events could not be loaded'
+                  tone='risk'
+                >
+                  <div className='mt-1 flex flex-wrap items-center gap-3 text-sm'>
+                    <span>
+                      {(error as Error)?.message ??
+                        'Check your connection and try again.'}
+                    </span>
                     <MainButton
-                      onClick={() => {
-                        setSearch('')
-                        setStageFilter(null)
-                        setPage(0)
-                      }}
+                      onClick={() => void refetch()}
+                      size='sm'
                       variant='outline'
                     >
-                      Clear filters
+                      Try again
                     </MainButton>
-                  )
-                }
-              />
-            ) : (
-              <div className='divide-y divide-border rounded-xl bg-surface shadow-xs'>
-                {items.map((item) => (
-                  <EventPortfolioRow item={item} key={item.id} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {(paginated?.totalPages ?? 0) > 1 ? (
-            <div className='mt-4 flex items-center justify-between'>
-              <p className='m-0 text-xs text-foreground-muted'>
-                Page {page + 1} of {paginated?.totalPages}
-              </p>
-              <div className='flex gap-2'>
-                <MainButton
-                  isDisabled={page === 0}
-                  onClick={() => setPage((current) => Math.max(0, current - 1))}
-                  size='sm'
-                  variant='outline'
+                  </div>
+                </InlineNotice>
+              ) : items.length === 0 ? (
+                <EmptyState
+                  className='min-h-80 bg-surface border-0 rounded-none'
+                  icon={
+                    <Icon
+                      name={
+                        portfolioItems.length === 0
+                          ? 'Calendar'
+                          : 'SearchNormal'
+                      }
+                      variant='Outline'
+                    />
+                  }
+                  title={
+                    portfolioItems.length === 0
+                      ? 'Create your first event'
+                      : 'No events match this view'
+                  }
+                  description={
+                    portfolioItems.length === 0
+                      ? 'Start with a brief and Eventorch will guide the event from Concept through Closeout.'
+                      : 'Try another lifecycle stage or clear the current search.'
+                  }
+                  actions={
+                    portfolioItems.length === 0 ? (
+                      <MainButton href='/events/new' variant='primary'>
+                        Create event
+                      </MainButton>
+                    ) : (
+                      <MainButton
+                        onClick={() => {
+                          setSearch('')
+                          setStageFilter(null)
+                          setPage(0)
+                        }}
+                        variant='outline'
+                      >
+                        Clear filters
+                      </MainButton>
+                    )
+                  }
+                />
+              ) : (
+                <Table
+                  className='table-fixed'
+                  containerClassName='overflow-hidden rounded-xl border border-border/60 bg-surface shadow-none'
                 >
-                  Previous
-                </MainButton>
-                <MainButton
-                  isDisabled={page + 1 >= (paginated?.totalPages ?? 0)}
-                  onClick={() => setPage((current) => current + 1)}
-                  size='sm'
-                  variant='outline'
-                >
-                  Next
-                </MainButton>
-              </div>
-            </div>
-          ) : null}
+                  <TableHeader className='bg-muted'>
+                    <TableRow>
+                      <TableHead className='w-[32%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Event
+                      </TableHead>
+                      <TableHead className='w-[22%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Services
+                      </TableHead>
+                      <TableHead className='w-[18%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Stage
+                      </TableHead>
+                      <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        Start Date
+                      </TableHead>
+                      <TableHead className='w-[20%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        End Date
+                      </TableHead>
+                      <TableHead className='w-[8%] text-right text-[11px] uppercase tracking-[0.12em] text-muted-foreground'>
+                        <span className='sr-only'>Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => {
+                      const status = getEventLifecycleStatus(item)
+                      return (
+                        <TableRow key={item.id} className='hover:bg-muted/50'>
+                          <TableCell className='py-4'>
+                            <Link
+                              className='no-underline'
+                              href={getEventLifecyclePath(
+                                item.id,
+                                item.status ?? 'PLANNING',
+                                item.slug,
+                              )}
+                            >
+                              <span className='block font-medium text-primary truncate'>
+                                {displayName(item.name)}
+                              </span>
+                              <span className='mt-0.5 block text-xs text-foreground-muted/50'>
+                                {eventTypeOptions.find(
+                                  (option) => option.value === item.eventType,
+                                )?.label ??
+                                  item.eventType ??
+                                  'Event'}
+                              </span>
+                            </Link>
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {item.totalServices > 0 ? (
+                              <span className='text-xs'>
+                                {item.completedServices} of {item.totalServices}{' '}
+                                services
+                              </span>
+                            ) : (
+                              <span className='text-xs text-foreground-muted/50'>
+                                No services yet
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            <Badge
+                              className={cn(
+                                'inline-flex h-6 items-center rounded-md px-2 text-xs font-light!',
+                                statusPill[status],
+                              )}
+                            >
+                              {getEventStatusLabel(status)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {formatDateRange(item.startDate, null)}
+                          </TableCell>
+                          <TableCell className='py-4'>
+                            {formatDateRange(item.endDate, null)}
+                          </TableCell>
+                          <TableCell className='py-4 text-right'>
+                            <DeleteEventDialog
+                              eventId={item.id}
+                              eventName={displayName(item.name)}
+                              status={item.status ?? 'PLANNING'}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </section>
 
-        <section className='mt-20'>
-          <div>
-            <h2 className='m-0 text-2xl font-semibold tracking-tight text-foreground'>
-              Planning pulse
-            </h2>
-            <p className='m-0 mt-1 text-sm text-foreground-muted font-light'>
-              Upcoming dates, portfolio risks, and work assigned to you.
+        {(paginated?.totalPages ?? 0) > 1 ? (
+          <div className='mt-4 flex items-center justify-between'>
+            <p className='m-0 text-xs text-foreground-muted'>
+              Page {page + 1} of {paginated?.totalPages}
             </p>
-          </div>
-          <div className='mt-5 grid gap-6 lg:grid-cols-3'>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Coming up
-              </h3>
-              <UpcomingEvents items={portfolioItems} />
-            </div>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Needs attention
-              </h3>
-              <NeedsAttentionWidget items={portfolioItems} />
-            </div>
-            <div>
-              <h3 className='m-0 mb-3 text-sm font-medium text-foreground'>
-                Your open work
-              </h3>
-              <OpenItemsWidget />
+            <div className='flex gap-2'>
+              <MainButton
+                isDisabled={page === 0}
+                onClick={() => setPage((current) => Math.max(0, current - 1))}
+                size='sm'
+                variant='outline'
+              >
+                Previous
+              </MainButton>
+              <MainButton
+                isDisabled={page + 1 >= (paginated?.totalPages ?? 0)}
+                onClick={() => setPage((current) => current + 1)}
+                size='sm'
+                variant='outline'
+              >
+                Next
+              </MainButton>
             </div>
           </div>
-        </section>
+        ) : null}
       </main>
     </div>
   )

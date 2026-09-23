@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@eventorch/ui/components/button'
+import { MainButton } from '@eventorch/ui/lib/button/index'
 import {
   Dialog,
   DialogContent,
@@ -55,7 +55,7 @@ export function SelectServiceCapabilityDialog({
 
         <div className='grid gap-2 py-2 sm:grid-cols-2'>
           {EVENT_CAPABILITIES.map((capability) => (
-            <Button
+            <MainButton
               className='justify-start'
               key={capability}
               size='sm'
@@ -64,20 +64,22 @@ export function SelectServiceCapabilityDialog({
               onClick={() => setSelected(capability)}
             >
               {CAPABILITY_LABELS[capability]}
-            </Button>
+            </MainButton>
           ))}
         </div>
 
         <DialogFooter>
-          <Button
+          <MainButton
+            size="default"
             type='button'
             variant='ghost'
             onClick={() => onOpenChange(false)}
           >
             Cancel
-          </Button>
-          <Button
-            disabled={selected === null}
+          </MainButton>
+          <MainButton
+            isDisabled={selected === null}
+            size="default"
             type='button'
             onClick={() => {
               if (!selected) return
@@ -86,7 +88,7 @@ export function SelectServiceCapabilityDialog({
             }}
           >
             Continue
-          </Button>
+          </MainButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

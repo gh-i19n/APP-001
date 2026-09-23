@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
@@ -33,6 +34,21 @@ public class CommercialPositionCalculator {
         List<PackageAllocation> allocations,
         List<CommercialLedgerEntry> entries
     ) {
+        return calculate(budget, allocations, entries, List.of());
+    }
+
+    /**
+     * Produces the event roll-up from package funding and package-owned cost
+     * evidence. Service estimates are the earliest forecast; a quote,
+     * commitment, or invoice replaces that estimate for the same service
+     * rather than being added on top of it.
+     */
+    public CommercialPosition calculate(
+        CommercialBudget budget,
+        List<PackageAllocation> allocations,
+        List<CommercialLedgerEntry> entries,
+        List<ServiceEngagement> engagements
+    ) {
         BigDecimal authorised = safe(budget.getAuthorisedAmount());
         BigDecimal contingency = safe(budget.getContingencyAmount());
         BigDecimal allocated = allocations.stream()
@@ -44,13 +60,17 @@ public class CommercialPositionCalculator {
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<CommercialLedgerEntry> effectiveEntries = effective(entries);
-        BigDecimal estimated = sum(effectiveEntries, CommercialLedgerEntryType.PACKAGE_ESTIMATE);
+        BigDecimal estimated = safe(engagements).stream()
+            .map(ServiceEngagement::getEstimatedAmount)
+            .map(this::safe)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal quoted = sum(effectiveEntries, CommercialLedgerEntryType.SUPPLIER_QUOTE);
         BigDecimal committed = sum(effectiveEntries, CommercialLedgerEntryType.COMMITMENT);
         BigDecimal invoiced = sum(effectiveEntries, CommercialLedgerEntryType.INVOICE);
         BigDecimal paid = sum(effectiveEntries, CommercialLedgerEntryType.PAYMENT);
         BigDecimal credits = sum(effectiveEntries, CommercialLedgerEntryType.CREDIT);
-        BigDecimal forecast = forecastByPackage(effectiveEntries);
+        BigDecimal forecast = forecastByPackage(
+            safe(allocations), effectiveEntries, safe(engagements));
 
         return new CommercialPosition(
             authorised,
@@ -65,7 +85,50 @@ public class CommercialPositionCalculator {
             credits,
             invoiced.subtract(credits).subtract(paid),
             forecast,
-            allocated.subtract(forecast)
+            forecast.subtract(allocated)
+        );
+    }
+
+    /**
+     * Explains one package's money position and every provider service that
+     * contributes to it. This is the canonical source for both the package
+     * workspace and event-level roll-up.
+     */
+    public PackageCommercialPosition calculatePackage(
+        UUID packageId,
+        List<PackageAllocation> allocations,
+        List<CommercialLedgerEntry> entries,
+        List<ServiceEngagement> engagements
+    ) {
+        List<CommercialLedgerEntry> effectiveEntries = effective(safe(entries)).stream()
+            .filter(entry -> packageId.equals(entry.getDeliveryPackageId()))
+            .toList();
+        List<ServiceCostPosition> services = safe(engagements).stream()
+            .filter(service -> packageId.equals(service.getDeliveryPackageId()))
+            .map(service -> servicePosition(service, effectiveEntries))
+            .toList();
+        BigDecimal funding = safe(allocations).stream()
+            .filter(PackageAllocation::isActive)
+            .filter(allocation -> packageId.equals(allocation.getDeliveryPackageId()))
+            .map(PackageAllocation::getAmount)
+            .map(this::safe)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal forecast = total(services, ServiceCostPosition::forecast)
+            .add(unlinkedForecast(effectiveEntries));
+        BigDecimal committed = sum(effectiveEntries, CommercialLedgerEntryType.COMMITMENT);
+        BigDecimal invoiced = sum(effectiveEntries, CommercialLedgerEntryType.INVOICE);
+        BigDecimal paid = sum(effectiveEntries, CommercialLedgerEntryType.PAYMENT);
+        return new PackageCommercialPosition(
+            funding,
+            total(services, ServiceCostPosition::estimated),
+            total(services, ServiceCostPosition::quoted),
+            forecast,
+            committed,
+            invoiced,
+            paid,
+            invoiced.subtract(paid).max(BigDecimal.ZERO),
+            funding.subtract(forecast),
+            services
         );
     }
 
@@ -114,22 +177,79 @@ public class CommercialPositionCalculator {
      * commitments, then sums packages. This avoids one heavily committed
      * package hiding another package's uncommitted expected cost.
      */
-    private BigDecimal forecastByPackage(List<CommercialLedgerEntry> entries) {
-        Map<UUID, List<CommercialLedgerEntry>> byPackage = entries.stream()
-            .collect(Collectors.groupingBy(CommercialLedgerEntry::getDeliveryPackageId));
-        return byPackage.values().stream()
-            .map(packageEntries -> {
-                BigDecimal estimate = sum(
-                    packageEntries,
-                    CommercialLedgerEntryType.PACKAGE_ESTIMATE
-                );
-                BigDecimal commitment = sum(
-                    packageEntries,
-                    CommercialLedgerEntryType.COMMITMENT
-                );
-                return estimate.max(commitment);
-            })
+    private BigDecimal forecastByPackage(
+        List<PackageAllocation> allocations,
+        List<CommercialLedgerEntry> entries,
+        List<ServiceEngagement> engagements
+    ) {
+        Set<UUID> packageIds = new HashSet<>();
+        allocations.stream().map(PackageAllocation::getDeliveryPackageId)
+            .forEach(packageIds::add);
+        entries.stream().map(CommercialLedgerEntry::getDeliveryPackageId)
+            .forEach(packageIds::add);
+        engagements.stream().map(ServiceEngagement::getDeliveryPackageId)
+            .forEach(packageIds::add);
+        return packageIds.stream()
+            .map(packageId -> calculatePackage(
+                packageId, allocations, entries, engagements).forecast())
             .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Builds one service forecast without double-counting lifecycle stages. */
+    private ServiceCostPosition servicePosition(
+        ServiceEngagement service,
+        List<CommercialLedgerEntry> entries
+    ) {
+        List<CommercialLedgerEntry> serviceEntries = entries.stream()
+            .filter(entry -> service.getId().equals(entry.getServiceEngagementId()))
+            .toList();
+        BigDecimal estimated = safe(service.getEstimatedAmount());
+        BigDecimal quoted = sum(serviceEntries, CommercialLedgerEntryType.SUPPLIER_QUOTE);
+        BigDecimal committed = sum(serviceEntries, CommercialLedgerEntryType.COMMITMENT);
+        BigDecimal invoiced = sum(serviceEntries, CommercialLedgerEntryType.INVOICE);
+        BigDecimal paid = sum(serviceEntries, CommercialLedgerEntryType.PAYMENT);
+        BigDecimal forecast;
+        String basis;
+        if (invoiced.signum() > 0 || committed.signum() > 0) {
+            forecast = committed.max(invoiced);
+            basis = invoiced.compareTo(committed) > 0 ? "INVOICE" : "COMMITMENT";
+        } else if (quoted.signum() > 0) {
+            forecast = quoted;
+            basis = "SUPPLIER_QUOTE";
+        } else {
+            forecast = estimated;
+            basis = "PLANNER_ESTIMATE";
+        }
+        return new ServiceCostPosition(
+            service.getId(), service.getName(), estimated, quoted, forecast,
+            committed, invoiced, paid,
+            invoiced.subtract(paid).max(BigDecimal.ZERO), basis);
+    }
+
+    /** Includes explicit package costs that are not attached to a provider service. */
+    private BigDecimal unlinkedForecast(List<CommercialLedgerEntry> entries) {
+        List<CommercialLedgerEntry> unlinked = entries.stream()
+            .filter(entry -> entry.getServiceEngagementId() == null)
+            .toList();
+        BigDecimal quoted = sum(unlinked, CommercialLedgerEntryType.SUPPLIER_QUOTE);
+        BigDecimal committed = sum(unlinked, CommercialLedgerEntryType.COMMITMENT);
+        BigDecimal invoiced = sum(unlinked, CommercialLedgerEntryType.INVOICE);
+        return invoiced.signum() > 0 || committed.signum() > 0
+            ? committed.max(invoiced)
+            : quoted;
+    }
+
+    /** Sums one numeric projection from a package's provider-service rows. */
+    private BigDecimal total(
+        List<ServiceCostPosition> services,
+        java.util.function.Function<ServiceCostPosition, BigDecimal> value
+    ) {
+        return services.stream().map(value).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Normalizes nullable lists at the calculator boundary. */
+    private <T> List<T> safe(List<T> items) {
+        return items == null ? List.of() : items;
     }
 
     /** Normalizes nullable persisted amounts at the calculation boundary. */
@@ -152,5 +272,33 @@ public class CommercialPositionCalculator {
         BigDecimal outstanding,
         BigDecimal forecast,
         BigDecimal variance
+    ) {}
+
+    /** Package-level roll-up shown wherever planners coordinate its outcome. */
+    public record PackageCommercialPosition(
+        BigDecimal funding,
+        BigDecimal estimated,
+        BigDecimal quoted,
+        BigDecimal forecast,
+        BigDecimal committed,
+        BigDecimal invoiced,
+        BigDecimal paid,
+        BigDecimal outstanding,
+        BigDecimal remainingForecast,
+        List<ServiceCostPosition> services
+    ) {}
+
+    /** One provider service's cost progression without double-counting stages. */
+    public record ServiceCostPosition(
+        UUID serviceEngagementId,
+        String serviceName,
+        BigDecimal estimated,
+        BigDecimal quoted,
+        BigDecimal forecast,
+        BigDecimal committed,
+        BigDecimal invoiced,
+        BigDecimal paid,
+        BigDecimal outstanding,
+        String forecastBasis
     ) {}
 }

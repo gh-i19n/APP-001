@@ -66,7 +66,7 @@ export function LifecycleSwitcher({
           </span>
           <Icon
             className={cn('text-foreground-muted')}
-            name='ChevronsUpDown'
+            name='ArrowSwapVertical'
             size={12}
           />
         </MainButton>
@@ -91,7 +91,7 @@ export function LifecycleSwitcher({
                 )}
               >
                 {item.status === 'complete' ? (
-                  <Icon name='Check' size={13} />
+                  <Icon name='TickCircle' size={13} />
                 ) : (
                   item.number
                 )}
@@ -114,7 +114,7 @@ export function LifecycleSwitcher({
                 </span>
               </span>
               {active ? (
-                <Icon className={cn('text-primary')} name='Check' size={14} />
+                <Icon className={cn('text-primary')} name='TickCircle' size={14} />
               ) : null}
             </>
           )

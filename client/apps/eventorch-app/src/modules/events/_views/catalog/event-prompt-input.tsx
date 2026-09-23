@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@eventorch/ui/components/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
@@ -40,6 +40,8 @@ export function EventPromptInput({
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const generateButtonRef = useRef<HTMLButtonElement>(null);
 
   const combinedBrief = uploadedFile
     ? brief.trim()
@@ -100,6 +102,9 @@ export function EventPromptInput({
       e.preventDefault();
       handleGenerate();
     }
+    if (e.key === "Escape") {
+      uploadButtonRef.current?.focus();
+    }
   };
 
   const handleBriefChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -145,82 +150,99 @@ export function EventPromptInput({
   };
 
   return (
-    <div
-      data-tour="event-prompt"
-      className="overflow-hidden rounded-lg border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
-    >
-      <textarea
-        ref={textareaRef}
-        className="block max-h-48 w-full resize-none bg-transparent px-4 pt-4 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none"
-        disabled={isGenerating}
-        onChange={handleBriefChange}
-        onKeyDown={handleKeyDown}
-        placeholder="Describe your event \u2014 type, date, venue, attendees, budget, agenda, team..."
-        rows={1}
-        value={brief}
-      />
-      <div className="flex items-center justify-between border-t border-border px-4 py-2">
-        <div className="flex items-center gap-2">
-          <Button
-            className="size-7 p-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
-            disabled={isGenerating || isReadingFile}
-            onClick={() => document.getElementById("brief-file-input")?.click()}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <Icon
-              name={isReadingFile ? "LucideSparkles" : "Upload"}
-              size={15}
+    <div className="space-y-3">
+      <div
+        data-tour="event-prompt"
+        className="overflow-hidden rounded-xl border border-border bg-surface  transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
+      >
+        <textarea
+          ref={textareaRef}
+          autoFocus
+          id="brief-description"
+          className="block min-h-40 w-full resize-y bg-transparent px-4 pt-4 text-sm leading-relaxed text-foreground placeholder:text-foreground-muted focus:outline-none"
+          disabled={isGenerating}
+          onChange={handleBriefChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Describe your event — type, date, venue, attendees, budget, agenda, team..."
+          rows={6}
+          aria-describedby="brief-input-hint"
+          value={brief}
+        />
+        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <MainButton
+              ref={uploadButtonRef}
+              ariaLabel="Upload a brief file"
+              className="gap-1.5 px-2 py-1 text-xs font-medium text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
+              isDisabled={isGenerating || isReadingFile}
+              isLeftIconVisible
+              icon={
+                <Icon
+                  name={isReadingFile ? "MagicStar" : "DocumentUpload"}
+                  size={15}
+                />
+              }
+              onClick={() => document.getElementById("brief-file-input")?.click()}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Upload brief
+            </MainButton>
+            <input
+              accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
+              className="hidden"
+              id="brief-file-input"
+              onChange={handleFile}
+              type="file"
             />
-          </Button>
-          <input
-            accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
-            className="hidden"
-            id="brief-file-input"
-            onChange={handleFile}
-            type="file"
-          />
-          {uploadedFile ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
-              <Icon name="FileText" size={12} />
-              {uploadedFile.name}
-              <Button
-                aria-label="Remove uploaded brief"
-                className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
-                onClick={() => setUploadedFile(null)}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                &times;
-              </Button>
-            </span>
-          ) : null}
-          <span className="text-xs text-foreground-muted">
-            {isGenerating
-              ? "Generating \u2026"
-              : isReadingFile
-                ? "Reading file \u2026"
-                : "Shift+Enter for new line"}
-          </span>
+            {uploadedFile ? (
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
+                <Icon name="DocumentText" size={12} />
+                <span className="truncate">{uploadedFile.name}</span>
+                <MainButton
+                  ariaLabel="Remove uploaded brief"
+                  className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
+                  onClick={() => setUploadedFile(null)}
+                  size="icon"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Icon name="CloseCircle" size={12} />
+                </MainButton>
+              </span>
+            ) : null}
+          </div>
+          <MainButton
+            ref={generateButtonRef}
+            ariaLabel="Generate event plan"
+            className="gap-1.5 px-3.5"
+            isDisabled={!combinedBrief.trim() || isGenerating || isReadingFile}
+            isLoading={isGenerating}
+            isLeftIconVisible
+            icon={<Icon name="ArrowRight2" size={15} />}
+            onClick={handleGenerate}
+            size="sm"
+            type="button"
+            variant="primary"
+          >
+            {isGenerating ? "Generating…" : "Generate plan"}
+          </MainButton>
         </div>
-        <Button
-          className="size-7 p-0"
-          disabled={!combinedBrief.trim() || isGenerating || isReadingFile}
-          onClick={handleGenerate}
-          size="icon"
-          type="button"
-          variant="primary"
-        >
-          <Icon name="ChevronRight" size={15} />
-        </Button>
+        {error ? (
+          <p className="border-t border-border bg-danger-subtle/30 px-4 pb-3 pt-2 text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
       </div>
-      {error ? (
-        <p className="border-t border-border px-4 pb-3 pt-2 text-sm text-danger bg-danger-subtle/30">
-          {error}
-        </p>
-      ) : null}
+      <p
+        id="brief-input-hint"
+        className="flex items-center gap-1.5 text-xs text-foreground-muted"
+      >
+        <Icon name="InfoCircle" size={13} />
+        Eventorch reads the brief into a Brief Understanding your whole team
+        can see. Press Enter to generate, Shift+Enter for a new line.
+      </p>
     </div>
   );
 }

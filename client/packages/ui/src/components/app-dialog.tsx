@@ -18,6 +18,8 @@ interface AppDialogProps {
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly className?: string;
+  /** Overrides the dialog body layout for bounded composite workspaces. */
+  readonly bodyClassName?: string;
   readonly presentation?: "dialog" | "page";
 }
 
@@ -30,6 +32,7 @@ export function AppDialog({
   children,
   footer,
   className,
+  bodyClassName,
   presentation = "dialog",
 }: AppDialogProps) {
   if (presentation === "page") {
@@ -37,19 +40,34 @@ export function AppDialog({
       <main
         className={cn("min-h-screen bg-surface text-foreground", className)}
       >
-        <header className={cn("border-b border-border bg-surface px-5 py-4")}>
-          <h1 className={cn("text-sm font-semibold text-foreground")}>
-            {title}
-          </h1>
+        {/*
+          Page-mode title: this is the page's `h1`, so it uses the same display
+          treatment every full lifecycle page uses (the events portfolio,
+          Overview, Concept, Master Plan) — Geist, semibold weight,
+          tight tracking/leading — rather than a quiet inline label.
+          The header is constrained to the same max-w-6xl column as the body so
+          the title sits directly above the content instead of hard against the
+          viewport edge.
+        */}
+        <header className={cn("border-b border-border bg-surface")}>
+          <div className={cn("mx-auto w-full max-w-6xl px-8 py-6")}>
+            <h1
+              className={cn(
+                "m-0 text-2xl font-semibold leading-tight tracking-tight text-foreground",
+              )}
+            >
+              {title}
+            </h1>
+          </div>
         </header>
-        <div className={cn("mx-auto w-full max-w-6xl px-5 py-6")}>
+        <div className={cn("mx-auto w-full max-w-6xl px-8 py-6")}>
           {children}
         </div>
-        {footer ? (
-          <div className={cn("border-t border-border bg-surface px-5 py-4")}>
+        {footer && (
+          <div className={cn("border-t border-border bg-surface px-8 py-4")}>
             {footer}
           </div>
-        ) : null}
+        )}
       </main>
     );
   }
@@ -63,10 +81,10 @@ export function AppDialog({
         )}
       >
         <DialogHeader
-          className={cn("shrink-0 border-b border-border bg-surface px-5 py-4")}
+          className={cn("shrink-0 border-b border-border bg-surface p-5")}
         >
           <DialogTitle
-            className={cn("text-sm font-semibold leading-none text-foreground")}
+            className={cn("text-xl font-semibold leading-none text-foreground")}
           >
             {title}
           </DialogTitle>
@@ -77,11 +95,12 @@ export function AppDialog({
         <div
           className={cn(
             "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+            bodyClassName,
           )}
         >
           {children}
         </div>
-        {footer ? (
+        {footer && (
           <div
             className={cn(
               "shrink-0 border-t border-border bg-surface px-5 py-4",
@@ -89,7 +108,7 @@ export function AppDialog({
           >
             {footer}
           </div>
-        ) : null}
+        )}
       </DialogContent>
     </Dialog>
   );

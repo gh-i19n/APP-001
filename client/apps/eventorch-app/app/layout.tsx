@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ReactNode } from "react";
-import { fraunces, interTight, jetbrainsMono } from "./fonts";
+import { geist, geistMono } from "./fonts";
 
 export const metadata: Metadata = {
-  title: "Starter App — eventorch",
-  description: "Built with eventorch",
+  title: "Eventorch",
+  description:
+    "Plan every event from Concept to Closeout in one lifecycle workspace.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(fraunces.variable, interTight.variable, jetbrainsMono.variable)}
+      className={cn(geist.variable, geistMono.variable)}
     >
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
@@ -23,5 +24,3 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     </html>
   );
 }
-
-

@@ -29,7 +29,7 @@ export function StatusBadge({
 
   return (
     <Badge className="gap-1.5 px-2.5 py-1" variant={tone}>
-      <Icon className="fill-current" name="Circle" size={8} />
+      <Icon className="fill-current" name="RecordCircle" size={8} />
       {label}
     </Badge>
   );

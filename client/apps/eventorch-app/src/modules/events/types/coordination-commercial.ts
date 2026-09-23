@@ -29,13 +29,39 @@ export type DeliveryPackageStatus =
 
 export type PackageHealth = "ON_TRACK" | "AT_RISK" | "BLOCKED";
 
-export type PackageScheduleWindow = "PRE_EVENT" | "EVENT_DAY" | "POST_EVENT";
+export type PackageScheduleWindow =
+  | "PRE_EVENT"
+  | "HYBRID"
+  | "EVENT_DAY"
+  | "POST_EVENT";
+
+/**
+ * The lifecycle a single deliverable moves through. DEFINED → IN_PROGRESS →
+ * SUBMITTED → ACCEPTED is the happy path; SUBMITTED can bounce to
+ * CHANGES_REQUIRED and back; WAIVED is a terminal "no longer required" that
+ * still counts as done. Mirrors the backend `PackageDeliverableStatus`.
+ */
+export type PackageDeliverableStatus =
+  | "DEFINED"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "CHANGES_REQUIRED"
+  | "ACCEPTED"
+  | "WAIVED";
+
+/**
+ * How an accepted deliverable came to be accepted: EXPLICIT (a human signed
+ * off) or DEEMED (the scheduled sweep auto-accepted it once its window
+ * elapsed). Null until the deliverable is accepted.
+ */
+export type DeliverableAcceptanceMethod = "EXPLICIT" | "DEEMED";
 
 export type PackageDependencyStatus = "ACTIVE" | "SATISFIED" | "WAIVED";
+export type PackageDecisionStatus = "OPEN" | "DECIDED" | "WAIVED";
 
 export type PackageDependencyType = "FS" | "SS" | "FF" | "SF";
 
-export type PackageAssignmentRole =
+export type PackageTeamRole =
   | "ACCOUNTABLE"
   | "RESPONSIBLE"
   | "CONTRIBUTOR"
@@ -94,11 +120,12 @@ export interface CommercialPosition {
   readonly variance: number;
 }
 
-export interface PackageAssignment {
+export interface PackageTeamMember {
   readonly id: string;
   readonly teamMemberId: string;
-  readonly role: PackageAssignmentRole;
-  readonly assignedAt: string;
+  readonly role: PackageTeamRole;
+  readonly responsibility: string;
+  readonly joinedAt: string;
 }
 
 export interface PackageAllocation {
@@ -118,7 +145,9 @@ export interface ServiceEngagement {
   readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;
   readonly providerId: string | null;
+  readonly coordinatorPackageMemberId: string | null;
   readonly targetDeliveryDate: string | null;
+  readonly scheduleWindow: PackageScheduleWindow;
 }
 
 export interface PackageDeliverable {
@@ -128,21 +157,77 @@ export interface PackageDeliverable {
   readonly name: string;
   readonly description: string | null;
   readonly acceptanceCriteria: string;
-  readonly status: string;
-  readonly ownerTeamMemberId: string | null;
+  readonly status: PackageDeliverableStatus;
+  readonly ownerPackageMemberId: string | null;
   readonly dueDate: string | null;
   readonly acceptedAt: string | null;
+  /** Where this output sits on the event timeline; shapes the deemed window. */
+  readonly timingProfile: PackageScheduleWindow;
+  /** When it entered SUBMITTED (starts the deemed clock); null otherwise. */
+  readonly submittedAt: string | null;
+  /** When false, this output requires an explicit human sign-off — no auto-accept. */
+  readonly deemedAcceptanceEnabled: boolean;
+  /** Tunable N: days from submission before deemed-acceptance, per profile. */
+  readonly deemedAcceptanceDays: number;
+  /** How it was accepted once accepted (explicit vs. deemed); null until then. */
+  readonly acceptanceMethod: DeliverableAcceptanceMethod | null;
+  /**
+   * The computed moment this SUBMITTED output will auto-accept, event-aware.
+   * Only present for a live deemed candidate (submitted, deemed-enabled); null
+   * otherwise. Drives the "Auto-accepts in N days" countdown.
+   */
+  readonly deemedDeadline: string | null;
 }
 
 export interface PackageTask {
   readonly id: string;
+  /** Stable discussion identity shared with My Work for this package task. */
+  readonly contextId: string;
   readonly version: number;
   readonly title: string;
   readonly description: string | null;
   readonly status: string;
+  readonly blockedReason: string | null;
   readonly priority: string;
   readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
   readonly dueDate: string | null;
+}
+
+/** One internal package decision with its responsible coordinator and outcome. */
+export interface PackageDecision {
+  readonly id: string;
+  readonly version: number;
+  readonly title: string;
+  readonly context: string | null;
+  readonly ownerPackageMemberId: string;
+  readonly dueDate: string;
+  readonly status: PackageDecisionStatus;
+  readonly resolution: string | null;
+  readonly resolvedBy: string | null;
+  readonly resolvedAt: string | null;
+}
+
+export interface PackageAttentionTask {
+  readonly id: string;
+  readonly title: string;
+  readonly status: string;
+  readonly blockedReason: string | null;
+  readonly priority: string;
+  readonly assignedTo: string | null;
+  readonly assignedPackageMemberId: string | null;
+  readonly dueDate: string | null;
+}
+
+export interface PackageAttention {
+  readonly state: "CLEAR" | "IN_PROGRESS" | "NEEDS_ATTENTION" | "BLOCKED";
+  readonly totalTasks: number;
+  readonly completedTasks: number;
+  readonly inProgressTasks: number;
+  readonly blockedTasks: number;
+  readonly unassignedTasks: number;
+  readonly nextAction: string;
+  readonly items: readonly PackageAttentionTask[];
 }
 
 export interface DeliveryPackage {
@@ -155,6 +240,9 @@ export interface DeliveryPackage {
   readonly deliveryStrategy: DeliveryStrategy;
   readonly lifecycleStatus: DeliveryPackageStatus;
   readonly health: PackageHealth;
+  readonly healthReason: string | null;
+  /** Outstanding instructions from the Lead Planner after a review return. */
+  readonly reviewFeedback: string | null;
   readonly budgetTreatment: PackageBudgetTreatment;
   readonly reportingCategory: string | null;
   readonly sourceType: string;
@@ -162,12 +250,22 @@ export interface DeliveryPackage {
   readonly targetStartDate: string | null;
   readonly targetEndDate: string | null;
   readonly scheduleWindow: PackageScheduleWindow;
-  readonly assignments: readonly PackageAssignment[];
+  readonly packageTeam: readonly PackageTeamMember[];
   readonly allocations: readonly PackageAllocation[];
   readonly serviceEngagements: readonly ServiceEngagement[];
   readonly deliverables: readonly PackageDeliverable[];
   readonly tasks: readonly PackageTask[];
+  readonly decisions: readonly PackageDecision[];
+  readonly dependencies: readonly PackageDependency[];
+  readonly attention: PackageAttention;
   readonly deletable: boolean;
+  /**
+   * True when every active engagement is accepted and every deliverable is
+   * accepted or waived, so the package can be signed off. The backend never
+   * auto-advances the package on this — it stays a guided human action; this
+   * flag only tells the UI when to surface the guided "Accept package" journey.
+   */
+  readonly readyToAccept: boolean;
 }
 
 export interface PackageDependency {
@@ -175,10 +273,20 @@ export interface PackageDependency {
   readonly version: number;
   readonly predecessorPackageId: string;
   readonly successorPackageId: string;
+  readonly ownerPackageMemberId: string | null;
   readonly dependencyType: PackageDependencyType;
   readonly lagDays: number;
   readonly blocking: boolean;
   readonly criticality: string;
+  readonly status: PackageDependencyStatus;
+  readonly reason: string | null;
+}
+
+export interface ServiceDependency {
+  readonly id: string;
+  readonly version: number;
+  readonly predecessorServiceId: string;
+  readonly successorServiceId: string;
   readonly status: PackageDependencyStatus;
   readonly reason: string | null;
 }
@@ -203,22 +311,27 @@ export interface CoordinationCommercialWorkspace {
     readonly latestBaselineVersion: number;
   } | null;
   readonly position: CommercialPosition | null;
-  readonly ledgerEntries: readonly {
-    readonly id: string;
-    readonly deliveryPackageId: string;
-    readonly serviceEngagementId: string | null;
-    readonly supersedesEntryId: string | null;
-    readonly entryType: string;
-    readonly status: string;
-    readonly amount: number;
-    readonly currency: string;
-    readonly reference: string | null;
-    readonly description: string | null;
-    readonly effectiveDate: string | null;
-    readonly createdAt: string;
-  }[];
+  readonly ledgerEntries: readonly CommercialLedgerEntry[];
   readonly packages: readonly DeliveryPackage[];
   readonly dependencies: readonly PackageDependency[];
+  readonly serviceDependencies: readonly ServiceDependency[];
+}
+
+/** An immutable commercial fact, with an optional commitment or invoice parent. */
+export interface CommercialLedgerEntry {
+  readonly id: string;
+  readonly deliveryPackageId: string;
+  readonly serviceEngagementId: string | null;
+  readonly parentEntryId: string | null;
+  readonly supersedesEntryId: string | null;
+  readonly entryType: string;
+  readonly status: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly reference: string | null;
+  readonly description: string | null;
+  readonly effectiveDate: string | null;
+  readonly createdAt: string;
 }
 
 export interface CreateDeliveryPackageInput {

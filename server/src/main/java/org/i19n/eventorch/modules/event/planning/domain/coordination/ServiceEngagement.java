@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
@@ -52,11 +53,20 @@ public class ServiceEngagement extends BaseEntity {
     @Column(name = "provider_id")
     private UUID providerId;
 
+    /** Internal package member accountable for coordinating this provider relationship. */
+    @Column(name = "coordinator_package_member_id")
+    private UUID coordinatorPackageMemberId;
+
     @Column(name = "selected_proposal_id")
     private UUID selectedProposalId;
 
     @Column(name = "target_delivery_date")
     private LocalDate targetDeliveryDate;
+
+    /** Where this service work sits relative to the event. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "schedule_window", nullable = false, length = 20)
+    private PackageScheduleWindow scheduleWindow = PackageScheduleWindow.PRE_EVENT;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;

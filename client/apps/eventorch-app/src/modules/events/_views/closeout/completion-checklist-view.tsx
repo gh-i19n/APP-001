@@ -3,6 +3,7 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Progress } from "@eventorch/ui/components/progress";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -26,13 +27,12 @@ export function CompletionChecklistView() {
   return (
     <DesignShell active="closeout">
       <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
-          <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
-            Completion Checklist
-          </h1>
-          <p className="max-w-2xl text-sm text-foreground-muted">
-            Everything that must be true before this event can be closed.
-          </p>
+        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+          <PageHeader
+            eyebrow="Closeout · Checklist"
+            title="Completion Checklist"
+            description="Everything that must be true before this event can be closed."
+          />
         </div>
         <div className="mx-auto w-full max-w-4xl px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           {checklist.isLoading ? (
@@ -69,9 +69,9 @@ export function CompletionChecklistView() {
                         aria-hidden
                         className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", item.complete
                             ? "bg-success text-surface"
-                            : "border border-border-strong text-transparent")}
+                            : "border border-border text-transparent")}
                       >
-                        <Icon name="Check" size={11} />
+                        <Icon name="TickCircle" size={11} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
@@ -90,7 +90,7 @@ export function CompletionChecklistView() {
                       {!item.complete ? (
                         <Icon
                           className="mt-1 shrink-0 text-foreground-muted"
-                          name="ChevronRight"
+                          name="ArrowRight2"
                           size={14}
                         />
                       ) : null}

@@ -26,7 +26,7 @@ export function OverlayNodeComponent({ data }: NodeProps<OverlayNode>) {
   return (
     <div
       className={cn(
-        "rounded-md border px-2.5 py-1.5 shadow-sm transition-opacity",
+        "rounded-md border px-2.5 py-1.5  transition-opacity",
         isRisk
           ? "border-danger/40 bg-danger-subtle text-danger"
           : "border-warning/40 bg-warning-subtle text-warning",
@@ -35,7 +35,7 @@ export function OverlayNodeComponent({ data }: NodeProps<OverlayNode>) {
       style={{ width: OVERLAY_W }}
     >
       <div className="flex items-center gap-1.5 text-xs font-medium">
-        <Icon name={isRisk ? "AlertTriangle" : "AlertCircle"} size={12} />
+        <Icon name={isRisk ? "Danger" : "Warning2"} size={12} />
         <span className="truncate">{data.title}</span>
       </div>
       {data.subtitle ? (

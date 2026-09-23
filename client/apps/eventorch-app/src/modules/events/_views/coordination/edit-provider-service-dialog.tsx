@@ -6,15 +6,29 @@ import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { cn } from "@eventorch/ui/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useUpdatePackageEngagementMutation } from "../../hooks/use-corporate-plan";
-import type { ServiceEngagement } from "../../types/coordination-commercial";
+import type {
+  PackageScheduleWindow,
+  ServiceEngagement,
+} from "../../types/coordination-commercial";
+import type { PackageMemberOption } from "./package-team-options";
+import { PACKAGE_SCHEDULE_WINDOW_LABELS } from "./planner-language";
 
 interface EditProviderServiceDialogProps {
   readonly eventId: string;
   readonly packageId: string;
   readonly engagement: ServiceEngagement | null;
+  readonly coordinators: readonly PackageMemberOption[];
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -36,6 +50,7 @@ export function EditProviderServiceDialog({
   eventId,
   packageId,
   engagement,
+  coordinators,
   onOpenChange,
 }: EditProviderServiceDialogProps) {
   const update = useUpdatePackageEngagementMutation(eventId);
@@ -43,6 +58,9 @@ export function EditProviderServiceDialog({
   const [brief, setBrief] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
+  const [coordinatorId, setCoordinatorId] = useState("");
+  const [scheduleWindow, setScheduleWindow] =
+    useState<PackageScheduleWindow>("PRE_EVENT");
 
   /** Reloads the selected service each time the planner opens the editor. */
   useEffect(() => {
@@ -55,6 +73,8 @@ export function EditProviderServiceDialog({
         : String(engagement.estimatedAmount),
     );
     setDate(engagement.targetDeliveryDate ?? "");
+    setCoordinatorId(engagement.coordinatorPackageMemberId ?? "");
+    setScheduleWindow(engagement.scheduleWindow);
   }, [engagement]);
 
   /** Saves the corrected detail, leaving lifecycle and vendor state untouched. */
@@ -67,7 +87,9 @@ export function EditProviderServiceDialog({
         name,
         brief,
         estimatedAmount: Number(amount),
+        coordinatorPackageMemberId: coordinatorId,
         targetDeliveryDate: date || undefined,
+        scheduleWindow,
       },
       {
         onSuccess: () => {
@@ -75,16 +97,19 @@ export function EditProviderServiceDialog({
           feedback.success(`${name} updated`);
         },
         onError: (requestError) =>
-          feedback.error(requestError, "Unable to update the provider service."),
+          feedback.error(
+            requestError,
+            "Unable to update the provider service.",
+          ),
       },
     );
   }
 
   return (
     <AppDialog
-      className="sm:max-w-lg"
+      className={cn("sm:max-w-lg")}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={cn("flex justify-end gap-2")}>
           <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </MainButton>
@@ -95,7 +120,8 @@ export function EditProviderServiceDialog({
               !brief.trim() ||
               !amount ||
               Number.isNaN(Number(amount)) ||
-              Number(amount) < 0
+              Number(amount) < 0 ||
+              !coordinatorId
             }
             isLoading={update.isPending}
             onClick={submit}
@@ -108,8 +134,8 @@ export function EditProviderServiceDialog({
       title="Edit provider service"
       onOpenChange={onOpenChange}
     >
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className={cn("space-y-4")}>
+        <div className={cn("space-y-2")}>
           <Label htmlFor="edit-provider-service-name">Name</Label>
           <Input
             id="edit-provider-service-name"
@@ -117,7 +143,7 @@ export function EditProviderServiceDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
+        <div className={cn("space-y-2")}>
           <Label htmlFor="edit-provider-service-estimate">
             Service estimate
           </Label>
@@ -129,7 +155,7 @@ export function EditProviderServiceDialog({
             onChange={(event) => setAmount(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
+        <div className={cn("space-y-2")}>
           <Label htmlFor="edit-provider-service-brief">
             What must the provider deliver?
           </Label>
@@ -139,7 +165,25 @@ export function EditProviderServiceDialog({
             onChange={(event) => setBrief(event.target.value)}
           />
         </div>
-        <div className="space-y-2">
+        <div className={cn("space-y-2")}>
+          <Label>Service coordinator</Label>
+          <Select value={coordinatorId} onValueChange={setCoordinatorId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Choose a service coordinator" />
+            </SelectTrigger>
+            <SelectContent>
+              {coordinators.map((coordinator) => (
+                <SelectItem
+                  key={coordinator.packageMemberId}
+                  value={coordinator.packageMemberId}
+                >
+                  {coordinator.name} — {coordinator.responsibility}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className={cn("space-y-2")}>
           <Label htmlFor="edit-provider-service-date">
             Target delivery date
           </Label>
@@ -148,6 +192,28 @@ export function EditProviderServiceDialog({
             placeholder="Select date"
             value={date}
           />
+        </div>
+        <div className={cn("space-y-2")}>
+          <Label>Schedule placement</Label>
+          <Select
+            value={scheduleWindow}
+            onValueChange={(value) =>
+              setScheduleWindow(value as PackageScheduleWindow)
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                ([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ),
+              )}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </AppDialog>

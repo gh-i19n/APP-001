@@ -3,6 +3,24 @@
 import { useState } from "react";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { Avatar, AvatarFallback } from "@eventorch/ui/components/avatar";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eventorch/ui/components/table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { feedback } from "@/lib/tools/feedback";
 import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
@@ -27,7 +45,10 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   const authorization = useEventAuthorization(eventId);
   const canManageTeam = canEventAction(
     authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
       : null,
     "MANAGE_TEAM",
   );
@@ -47,135 +68,220 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-        <p className="flex-1 text-sm leading-relaxed text-foreground-muted">
-          Client-side contacts for this event. These are stakeholders who need
-          visibility into planning progress.
-        </p>
-        {canManageTeam ? <MainButton
-          type="button"
-          variant="primaryOutline"
-          className="w-full sm:w-auto"
-          onClick={() => setAddOpen(true)}
-        >
-          <Icon name="Plus" size={14} className="mr-1.5" />
-          Add contact
-        </MainButton> : null}
-      </div>
-
-      {availableSavedContacts.length > 0 ? (
-        <div className="mb-6">
-          <div className="mb-2">
-            <div className="text-xs font-semibold text-foreground">
-              Saved contacts
-            </div>
-            <div className="text-xs text-foreground-muted">
-              Contacts from your organization directory. Add them to make them
-              visible to this event.
-            </div>
-          </div>
-          <div className="bg-surface border border-dashed border-primary/40 rounded-lg overflow-hidden divide-y divide-rule">
-            {availableSavedContacts.map((contact) => (
+      {isLoading ? (
+        <Card aria-label="Loading client contacts">
+          <CardHeader>
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-72 max-w-full" />
+          </CardHeader>
+          <CardContent className="space-y-3 px-0">
+            {[0, 1, 2].map((row) => (
               <div
-                key={contact.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex items-center gap-3 border-t border-border px-4 pt-3"
+                key={row}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-foreground">
-                    {contact.name}
-                  </div>
-                  <div className="text-xs text-foreground-muted">
-                    {contact.email}
-                    {contact.role ? ` · ${contact.role}` : ""}
-                  </div>
+                <Skeleton className="size-8 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3 w-40" />
+                  <Skeleton className="h-3 w-56 max-w-full" />
                 </div>
-                {canManageTeam ? <MainButton
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    add.mutate(
-                      {
-                        name: contact.name,
-                        email: contact.email,
-                        role: contact.role ?? undefined,
-                      },
-                      {
-                        onSuccess: () =>
-                          feedback.success(`${contact.name} added to this event`),
-                        onError: (error) =>
-                          feedback.error(
-                            error,
-                            "The contact could not be added to this event.",
-                          ),
-                      },
-                    );
-                  }}
-                  isDisabled={add.isPending}
-                >
-                  Add to event
-                </MainButton> : null}
               </div>
             ))}
-          </div>
-        </div>
-      ) : null}
-
-      {isLoading ? (
-        <div className="text-foreground-muted text-sm py-8 text-center">
-          Loading contacts…
-        </div>
+          </CardContent>
+        </Card>
       ) : (
-        <>
+        <div className="space-y-6 mt-4">
+          {availableSavedContacts.length > 0 ? (
+            <Card >
+              <CardHeader>
+                <CardTitle>Saved contacts</CardTitle>
+                <CardDescription>
+                  Add contacts from your organization directory to this event.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table containerClassName="rounded-md">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Action</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {availableSavedContacts.map((contact) => {
+                      const initials = contact.name
+                        .split(" ")
+                        .map((part) => part[0] ?? "")
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase();
+                      return (
+                        <TableRow key={contact.id}>
+                          <TableCell>
+                            <div className="flex min-w-0 items-center gap-3">
+                              <Avatar className="border border-border">
+                                <AvatarFallback className="text-xs font-semibold">
+                                  {initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">
+                                  {contact.name}
+                                </div>
+                                <div className="truncate text-xs text-foreground-muted">
+                                  {contact.email}
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-foreground-muted">
+                            {contact.role || "Not specified"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {canManageTeam ? (
+                              <MainButton
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                  add.mutate(
+                                    {
+                                      name: contact.name,
+                                      email: contact.email,
+                                      role: contact.role ?? undefined,
+                                    },
+                                    {
+                                      onSuccess: () =>
+                                        feedback.success(
+                                          `${contact.name} added to this event`,
+                                        ),
+                                      onError: (error) =>
+                                        feedback.error(
+                                          error,
+                                          "The contact could not be added to this event.",
+                                        ),
+                                    },
+                                  );
+                                }}
+                                isDisabled={add.isPending}
+                              >
+                                <Icon name="Add" size={13} className="mr-1.5" />
+                                Add to event
+                              </MainButton>
+                            ) : null}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ) : null}
+
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
             <EmptyState
               className="bg-surface border border-border"
-              icon={<Icon name="Users" size={20} />}
+              icon={<Icon name="People" size={20} />}
               title="No client contacts added yet"
               description="Add client-side stakeholders who should have visibility into this event."
+              actions={
+                canManageTeam ? (
+                  <MainButton type="button" onClick={() => setAddOpen(true)}>
+                    <Icon name="Add" size={14} className="mr-1.5" />
+                    Add contact
+                  </MainButton>
+                ) : undefined
+              }
             />
           ) : null}
           {contacts.length > 0 ? (
-            <div className="bg-surface border border-border rounded-lg overflow-hidden divide-y divide-rule">
-              {contacts.map((contact) => (
-                <ClientContactRow
-                  key={contact.id}
-                  contact={contact}
-                  eventId={eventId}
-                  portalAccess={portalAccessByContactId.get(contact.id) ?? null}
-                  canManageTeam={canManageTeam}
-                />
-              ))}
-            </div>
+            <Card className="bg-transparent p-0 border-none">
+              <CardHeader>
+                <CardTitle>Client contacts</CardTitle>
+                <CardDescription>
+                  {contacts.length}{" "}
+                  {contacts.length === 1 ? "stakeholder" : "stakeholders"} with
+                  event visibility.
+                </CardDescription>
+                {canManageTeam ? (
+                  <CardAction>
+                    <MainButton
+                      type="button"
+                      variant="primary"
+                      onClick={() => setAddOpen(true)}
+                    >
+                      <Icon name="Add" size={14} className="mr-1.5" />
+                      Add contact
+                    </MainButton>
+                  </CardAction>
+                ) : null}
+              </CardHeader>
+              <CardContent className="px-0">
+                <Table containerClassName="rounded-md">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Portal access</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {contacts.map((contact) => (
+                      <ClientContactRow
+                        key={contact.id}
+                        contact={contact}
+                        eventId={eventId}
+                        portalAccess={
+                          portalAccessByContactId.get(contact.id) ?? null
+                        }
+                        canManageTeam={canManageTeam}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           ) : null}
-        </>
+        </div>
       )}
 
-      {canManageTeam ? <ClientContactDialog
-        open={addOpen}
-        onOpenChange={(open) => {
-          if (!open) setAddOpen(false);
-        }}
-        initial={EMPTY_CONTACT_FORM}
-        saving={add.isPending}
-        onSave={(values) => {
-          add.mutate(
-            {
-              name: values.name,
-              email: values.email,
-              role: values.role || undefined,
-            },
-            {
-              onSuccess: () => {
-                setAddOpen(false);
-                feedback.success(`${values.name} added as a client contact`);
+      {canManageTeam ? (
+        <ClientContactDialog
+          open={addOpen}
+          onOpenChange={(open) => {
+            if (!open) setAddOpen(false);
+          }}
+          initial={EMPTY_CONTACT_FORM}
+          saving={add.isPending}
+          onSave={(values) => {
+            add.mutate(
+              {
+                name: values.name,
+                email: values.email,
+                role: values.role || undefined,
               },
-              onError: (error) =>
-                feedback.error(error, "The client contact could not be added."),
-            },
-          );
-        }}
-      /> : null}
+              {
+                onSuccess: () => {
+                  setAddOpen(false);
+                  feedback.success(`${values.name} added as a client contact`);
+                },
+                onError: (error) =>
+                  feedback.error(
+                    error,
+                    "The client contact could not be added.",
+                  ),
+              },
+            );
+          }}
+        />
+      ) : null}
     </div>
   );
 }

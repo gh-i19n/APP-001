@@ -38,7 +38,7 @@ export function ScheduleItemCard({
   readonly item: ScheduleCardItem;
 }) {
   return (
-    <Card className="border border-border-strong bg-surface py-4">
+    <Card className="border border-border bg-surface py-4">
       <CardContent className="px-4">
         <div className="flex items-start gap-3">
           <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
@@ -56,8 +56,8 @@ export function ScheduleItemCard({
         {eventId ? (
           <MainButton
             className="mt-4 w-full border-border text-primary"
-            href={`/events/${eventId}/services/${item.id}`}
-            icon={<Icon name="ChevronRight" size={13} />}
+            href={`/events/${eventId}/coordination/services`}
+            icon={<Icon name="ArrowRight2" size={13} />}
             isRightIconVisible
             size="sm"
             variant="outline"

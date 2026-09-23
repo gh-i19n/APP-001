@@ -1,0 +1,33 @@
+package org.i19n.eventorch.modules.providermgmt.application.discovery;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+
+/** Retrieves Google Place photos without exposing the Google API key to browsers. */
+@Service
+@RequiredArgsConstructor
+public class GooglePlacesPhotoService {
+    private final RestClient vendorDiscoveryRestClient;
+    private final VendorDiscoveryProperties properties;
+
+    public GooglePhoto fetch(String photoName) {
+        if (properties.googlePlacesApiKey() == null || properties.googlePlacesApiKey().isBlank()) {
+            throw new VendorDiscoveryException("Google Places is not configured", null);
+        }
+        try {
+            return vendorDiscoveryRestClient.get()
+                .uri(builder -> builder.scheme("https").host("places.googleapis.com").path("/v1/{name}/media")
+                    .queryParam("maxHeightPx", 160).queryParam("skipHttpRedirect", true).queryParam("key", properties.googlePlacesApiKey()).build(photoName))
+                .exchange((request, response) -> {
+                    MediaType contentType = response.getHeaders().getContentType();
+                    return new GooglePhoto(response.getBody().readAllBytes(), contentType == null ? MediaType.IMAGE_JPEG_VALUE : contentType.toString());
+                });
+        } catch (Exception exception) {
+            throw new VendorDiscoveryException("Google photo is unavailable", exception);
+        }
+    }
+
+    public record GooglePhoto(byte[] bytes, String contentType) {}
+}

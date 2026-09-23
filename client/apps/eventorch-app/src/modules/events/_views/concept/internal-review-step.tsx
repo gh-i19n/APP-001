@@ -182,7 +182,7 @@ export function InternalReviewStep({
           </div>
         ) : reviewQuery.isError || teamMembersQuery.isError ? (
           <InlineNotice
-            icon={<Icon name="AlertCircle" size={15} />}
+            icon={<Icon name="Warning2" size={15} />}
             title="Internal review could not be loaded"
             tone="risk"
           >
@@ -192,7 +192,7 @@ export function InternalReviewStep({
           <div className={cn("space-y-5")}>
             {review && !review.current && !conceptLocked ? (
               <InlineNotice
-                icon={<Icon name="RefreshCw" size={15} />}
+                icon={<Icon name="Refresh" size={15} />}
                 title="The Concept changed after this review was created"
                 tone="warn"
               >
@@ -201,7 +201,7 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : review?.status === "APPROVED" ? (
               <InlineNotice
-                icon={<Icon name="CheckCircle2" size={15} />}
+                icon={<Icon name="TickCircle" size={15} />}
                 title="Internal sign-off recorded"
                 tone="ok"
               >
@@ -213,7 +213,7 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : review?.status === "CHANGES_REQUESTED" ? (
               <InlineNotice
-                icon={<Icon name="AlertTriangle" size={15} />}
+                icon={<Icon name="Danger" size={15} />}
                 title="The reviewer requested changes"
                 tone="risk"
               >
@@ -345,7 +345,7 @@ export function InternalReviewStep({
                 <EmptyState
                   align="start"
                   className="border-0 p-0 md:p-0"
-                  icon={<Icon name="Users" size={20} />}
+                  icon={<Icon name="People" size={20} />}
                   title="Add a second planner first"
                   description="Internal sign-off must come from another event team member. Add them without losing this checkpoint."
                   actions={

@@ -155,8 +155,7 @@ function RequirementRow({
     <li className='flex items-center gap-2.5'>
       <Icon
         className={cn('shrink-0', met ? 'text-primary' : 'text-foreground-muted')}
-        name={met ? 'CheckCircle2' : 'Circle'}
-        provider='lucide'
+        name={met ? 'TickCircle' : 'RecordCircle'}
         size={14}
       />
       <span className={cn('text-sm', met ? 'text-foreground' : 'text-foreground-muted')}>

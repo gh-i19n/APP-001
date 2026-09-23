@@ -13,7 +13,8 @@
 #   ./server/scripts/seed-concept-ready-event.sh
 #   ./server/scripts/seed-concept-ready-event.sh "Northwind Summit Demo"
 #
-# Both local demo accounts are forced back to password 0000000000 on every run:
+# All seeded planning-team accounts are forced back to password 0000000000 on
+# every run. These are local lifecycle-demo identities, not production users:
 #   kinxly@gmail.com
 #   binaryart1.0@gmail.com
 
@@ -30,6 +31,41 @@ OWNER_EMAIL="${OWNER_EMAIL:-kinxly@gmail.com}"
 REVIEWER_EMAIL="${REVIEWER_EMAIL:-binaryart1.0@gmail.com}"
 DEFAULT_PASSWORD="${DEFAULT_PASSWORD:-0000000000}"
 EVENT_NAME="${1:-Northwind Global Leadership Summit 2027}"
+
+# These functional titles make the seeded team realistic while eventRole below
+# remains the application's stable authorization vocabulary.
+PLANNER_EMAILS=(
+    "${OWNER_EMAIL}"
+    "${REVIEWER_EMAIL}"
+    "event.coordinator@example.com"
+    "project.manager@example.com"
+    "operations.manager@example.com"
+    "production.manager@example.com"
+    "technical.director@example.com"
+    "logistics.lead@example.com"
+    "budget.manager@example.com"
+    "vendor.manager@example.com"
+    "creative.director@example.com"
+    "marketing.comms@example.com"
+    "content.programme@example.com"
+    "guest.services@example.com"
+    "sponsorship.manager@example.com"
+    "event.technologist@example.com"
+    "staffing.coordinator@example.com"
+    "risk.security@example.com"
+    "speaker.coordinator@example.com"
+    "venue.coordinator@example.com"
+    "accessibility.coordinator@example.com"
+    "travel.hospitality@example.com"
+    "entertainment.coordinator@example.com"
+    "registration.lead@example.com"
+    "broadcast.producer@example.com"
+    "stakeholder.manager@example.com"
+    "onsite.staff.lead@example.com"
+    "data.insights.manager@example.com"
+    "sustainability.lead@example.com"
+    "executive.protocol@example.com"
+)
 
 if ! command -v curl >/dev/null 2>&1; then
     echo "error: curl is required." >&2
@@ -109,6 +145,8 @@ DECLARE
     v_owner_email TEXT := current_setting('seed.owner_email');
     v_reviewer_email TEXT := current_setting('seed.reviewer_email');
     v_password_hash TEXT := current_setting('seed.password_hash');
+    v_person RECORD;
+    v_user_id UUID;
 BEGIN
     SELECT u.id INTO v_owner_id
       FROM eventorch.users u
@@ -130,66 +168,87 @@ BEGIN
         SELECT id INTO v_org_id FROM eventorch.organizations WHERE slug = 'i19n' LIMIT 1;
     END IF;
 
-    IF v_owner_id IS NULL THEN
-        v_owner_id := gen_random_uuid();
-        INSERT INTO eventorch.users (
-            id, email, password_hash, first_name, last_name,
-            onboarding_completed, user_type, created_at, updated_at
+    -- Keep the identity fixture in one idempotent loop so every planner gets
+    -- the same password, onboarding state, and organization membership.
+    FOR v_person IN
+        SELECT * FROM (VALUES
+            (LOWER(v_owner_email), 'Kingsley', 'Ifijeh'),
+            (LOWER(v_reviewer_email), 'Binary', 'Art'),
+            ('event.coordinator@example.com', 'Aisha', 'Bello'),
+            ('project.manager@example.com', 'Marcus', 'Chen'),
+            ('operations.manager@example.com', 'Priya', 'Shah'),
+            ('production.manager@example.com', 'Daniel', 'Okafor'),
+            ('technical.director@example.com', 'Sofia', 'Martins'),
+            ('logistics.lead@example.com', 'Tunde', 'Adeyemi'),
+            ('budget.manager@example.com', 'Grace', 'Mensah'),
+            ('vendor.manager@example.com', 'Liam', 'O''Connor'),
+            ('creative.director@example.com', 'Nadia', 'Ibrahim'),
+            ('marketing.comms@example.com', 'Ethan', 'Williams'),
+            ('content.programme@example.com', 'Chiamaka', 'Nwosu'),
+            ('guest.services@example.com', 'Olivia', 'Brown'),
+            ('sponsorship.manager@example.com', 'Samuel', 'Johnson'),
+            ('event.technologist@example.com', 'Fatima', 'Yusuf'),
+            ('staffing.coordinator@example.com', 'Noah', 'Smith'),
+            ('risk.security@example.com', 'Maya', 'Patel'),
+            ('speaker.coordinator@example.com', 'James', 'Adekunle'),
+            ('venue.coordinator@example.com', 'Zainab', 'Musa'),
+            ('accessibility.coordinator@example.com', 'Helen', 'Okoro'),
+            ('travel.hospitality@example.com', 'Michael', 'Davies'),
+            ('entertainment.coordinator@example.com', 'Leila', 'Hassan'),
+            ('registration.lead@example.com', 'Peter', 'Ndlovu'),
+            ('broadcast.producer@example.com', 'Rachel', 'Kim'),
+            ('stakeholder.manager@example.com', 'Ifeoma', 'Eze'),
+            ('onsite.staff.lead@example.com', 'Victor', 'Garcia'),
+            ('data.insights.manager@example.com', 'Amelia', 'Taylor'),
+            ('sustainability.lead@example.com', 'Kofi', 'Boateng'),
+            ('executive.protocol@example.com', 'Laura', 'Bennett')
+        ) AS people(email, first_name, last_name)
+    LOOP
+        SELECT u.id INTO v_user_id
+          FROM eventorch.users u
+         WHERE LOWER(u.email) = v_person.email
+         LIMIT 1;
+
+        IF v_user_id IS NULL THEN
+            v_user_id := gen_random_uuid();
+            INSERT INTO eventorch.users (
+                id, email, password_hash, first_name, last_name,
+                onboarding_completed, user_type, created_at, updated_at
+            ) VALUES (
+                v_user_id, v_person.email, v_password_hash,
+                v_person.first_name, v_person.last_name,
+                TRUE, 'PLANNER', NOW(), NOW()
+            );
+        ELSE
+            UPDATE eventorch.users
+               SET password_hash = v_password_hash,
+                   first_name = v_person.first_name,
+                   last_name = v_person.last_name,
+                   onboarding_completed = TRUE,
+                   user_type = 'PLANNER',
+                   updated_at = NOW()
+             WHERE id = v_user_id;
+        END IF;
+
+        INSERT INTO eventorch.organization_memberships (
+            id, user_id, organization_id, org_role, status, created_at, updated_at
         ) VALUES (
-            v_owner_id, LOWER(v_owner_email), v_password_hash,
-            'Kingsley', 'Ifijeh', TRUE, 'PLANNER', NOW(), NOW()
-        );
-    ELSE
-        UPDATE eventorch.users
-           SET password_hash = v_password_hash,
-               first_name = COALESCE(NULLIF(first_name, ''), 'Kingsley'),
-               last_name = COALESCE(NULLIF(last_name, ''), 'Ifijeh'),
-               onboarding_completed = TRUE,
-               user_type = COALESCE(user_type, 'PLANNER'),
-               updated_at = NOW()
-         WHERE id = v_owner_id;
-    END IF;
+            gen_random_uuid(), v_user_id, v_org_id,
+            CASE WHEN v_person.email = LOWER(v_owner_email)
+                 THEN 'ORG_ADMIN' ELSE 'ORG_MEMBER' END,
+            'ACTIVE', NOW(), NOW()
+        )
+        ON CONFLICT (user_id, organization_id) DO UPDATE
+           SET org_role = CASE WHEN v_person.email = LOWER(v_owner_email)
+                               THEN 'ORG_ADMIN' ELSE 'ORG_MEMBER' END,
+               status = 'ACTIVE', updated_at = NOW();
 
-    INSERT INTO eventorch.organization_memberships (
-        id, user_id, organization_id, org_role, status, created_at, updated_at
-    ) VALUES (
-        gen_random_uuid(), v_owner_id, v_org_id, 'ORG_ADMIN', 'ACTIVE', NOW(), NOW()
-    )
-    ON CONFLICT (user_id, organization_id) DO UPDATE
-       SET org_role = 'ORG_ADMIN', status = 'ACTIVE', updated_at = NOW();
-
-    SELECT u.id INTO v_reviewer_id
-      FROM eventorch.users u
-     WHERE LOWER(u.email) = LOWER(v_reviewer_email)
-     LIMIT 1;
-
-    IF v_reviewer_id IS NULL THEN
-        v_reviewer_id := gen_random_uuid();
-        INSERT INTO eventorch.users (
-            id, email, password_hash, first_name, last_name,
-            onboarding_completed, user_type, created_at, updated_at
-        ) VALUES (
-            v_reviewer_id, LOWER(v_reviewer_email), v_password_hash,
-            'Binary', 'Art', TRUE, 'PLANNER', NOW(), NOW()
-        );
-    ELSE
-        UPDATE eventorch.users
-           SET password_hash = v_password_hash,
-               first_name = COALESCE(NULLIF(first_name, ''), 'Binary'),
-               last_name = COALESCE(NULLIF(last_name, ''), 'Art'),
-               onboarding_completed = TRUE,
-               user_type = COALESCE(user_type, 'PLANNER'),
-               updated_at = NOW()
-         WHERE id = v_reviewer_id;
-    END IF;
-
-    INSERT INTO eventorch.organization_memberships (
-        id, user_id, organization_id, org_role, status, created_at, updated_at
-    ) VALUES (
-        gen_random_uuid(), v_reviewer_id, v_org_id, 'ORG_MEMBER', 'ACTIVE', NOW(), NOW()
-    )
-    ON CONFLICT (user_id, organization_id) DO UPDATE
-       SET org_role = 'ORG_MEMBER', status = 'ACTIVE', updated_at = NOW();
+        IF v_person.email = LOWER(v_owner_email) THEN
+            v_owner_id := v_user_id;
+        ELSIF v_person.email = LOWER(v_reviewer_email) THEN
+            v_reviewer_id := v_user_id;
+        END IF;
+    END LOOP;
 END $$;
 SQL
 }
@@ -256,6 +315,15 @@ bootstrap_users
 OWNER_TOKEN="$(login "${OWNER_EMAIL}")"
 REVIEWER_TOKEN="$(login "${REVIEWER_EMAIL}")"
 
+# Prove every seeded identity can authenticate before the lifecycle seed starts.
+for planner_email in "${PLANNER_EMAILS[@]}"; do
+    planner_token="$(login "${planner_email}")"
+    if [[ -z "${planner_token}" || "${planner_token}" == "null" ]]; then
+        echo "error: seeded planner ${planner_email} could not authenticate." >&2
+        exit 1
+    fi
+done
+
 OWNER_PROFILE="$(api_json GET /api/v1/users/me "${OWNER_TOKEN}")"
 OWNER_ID="$(echo "${OWNER_PROFILE}" | jq -r '.data.id')"
 ORG_ID="$(echo "${OWNER_PROFILE}" | jq -r '.data.organization.id')"
@@ -292,6 +360,8 @@ run_psql \
     -v "event_id=${EVENT_ID}" \
     -v "owner_id=${OWNER_ID}" \
     -v "reviewer_id=${REVIEWER_ID}" \
+    -v "owner_email=${OWNER_EMAIL}" \
+    -v "reviewer_email=${REVIEWER_EMAIL}" \
     -v "event_name=${EVENT_NAME}" < "${FOUNDATION_SQL}"
 
 TEAM_BODY="$(jq -n \
@@ -301,10 +371,10 @@ TEAM_BODY="$(jq -n \
         userId: $userId,
         name: "Binary Art",
         email: $email,
-        role: "Planning Reviewer",
+        role: "Concept Reviewer",
         orgType: "INTERNAL",
-        layer: "PLANNING",
-        eventRole: "COLLABORATOR"
+        layer: "GOVERNANCE",
+        eventRole: "REVIEWER"
     }')"
 api_json POST "/api/v1/events/${EVENT_ID}/team" "${OWNER_TOKEN}" "${TEAM_BODY}" >/dev/null
 
@@ -382,6 +452,8 @@ create_delivery_package() {
     local package_body
     local package_response
     local package_id
+    local package_workspace
+    local accountable_package_member_id
     local allocation_response
     local allocation_id
     local engagement_id=""
@@ -410,6 +482,10 @@ create_delivery_package() {
         }')"
     package_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages" "${OWNER_TOKEN}" "${package_body}")"
     package_id="$(echo "${package_response}" | jq -r '.data.id')"
+    package_workspace="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
+    accountable_package_member_id="$(echo "${package_workspace}" | jq -r \
+        --arg packageId "${package_id}" \
+        '.data.packages[] | select(.id == $packageId) | .packageTeam[] | select(.role == "ACCOUNTABLE") | .id' | head -1)"
 
     allocation_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/commercial/allocations" "${OWNER_TOKEN}" \
         "$(jq -n --arg label "${name} budget allocation" --arg treatment "${treatment}" --argjson amount "${amount}" \
@@ -419,36 +495,20 @@ create_delivery_package() {
     if [[ "${strategy}" != "INTERNAL" ]]; then
         local engagement_response
         engagement_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements" "${OWNER_TOKEN}" \
-            "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" \
-                '{name: $name, brief: $brief, status: "BRIEF_READY", providerId: null, targetDeliveryDate: "2027-03-10"}')")"
+            "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" \
+                '{name: $name, brief: $brief, status: "BRIEF_READY", providerId: null, coordinatorPackageMemberId: $coordinator, targetDeliveryDate: "2027-03-10"}')")"
         engagement_id="$(echo "${engagement_response}" | jq -r '.data.id')"
     fi
 
     api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/deliverables" "${OWNER_TOKEN}" \
-        "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg owner "${ACCOUNTABLE_TEAM_MEMBER_ID}" \
+        "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg owner "${accountable_package_member_id}" \
             '{
                 serviceEngagementId: ($engagementId | select(length > 0)),
                 name: $name,
                 description: "Inspectable output for this delivery package.",
                 acceptanceCriteria: "Accepted by the accountable planner against the approved concept scope.",
-                ownerTeamMemberId: $owner,
+                ownerPackageMemberId: $owner,
                 dueDate: "2027-03-10"
-            }')" >/dev/null
-
-    api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/commercial/ledger" "${OWNER_TOKEN}" \
-        "$(jq -n --arg allocationId "${allocation_id}" --arg engagementId "${engagement_id}" --argjson amount "${amount}" \
-            '{
-                packageAllocationId: $allocationId,
-                serviceEngagementId: ($engagementId | select(length > 0)),
-                parentEntryId: null,
-                supersedesEntryId: null,
-                entryType: "PACKAGE_ESTIMATE",
-                status: "APPROVED",
-                amount: $amount,
-                currency: "GBP",
-                reference: "SEED-CONCEPT-APPROVED",
-                description: "Package estimate seeded from the approved Concept commercial guardrail.",
-                effectiveDate: "2027-01-15"
             }')" >/dev/null
 
     api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
@@ -511,6 +571,8 @@ echo "  Event slug: ${EVENT_SLUG}"
 echo "  Plan ID:    ${PLAN_ID}"
 echo "  Owner:      ${OWNER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Reviewer:   ${REVIEWER_EMAIL} / ${DEFAULT_PASSWORD}"
+echo "  Planners:   ${#PLANNER_EMAILS[@]} seeded accounts; all use the same password"
+printf '    - %s\n' "${PLANNER_EMAILS[@]}"
 echo "  Open:       http://localhost:3003/events/${EVENT_ID}/overview"
 echo
 echo "Proof:"

@@ -39,7 +39,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
             request.name(), request.brief(), request.estimatedAmount(), request.status(), request.providerId(),
-            request.targetDeliveryDate());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.createEngagement(eventId, packageId, command))));
@@ -55,15 +55,32 @@ public class PackageDeliveryController {
         @Valid @RequestBody CoordinationCommercialRequests.UpdateEngagement request
     ) {
         var command = new PackageDeliveryService.UpdateEngagementCommand(
-            request.name(), request.brief(), request.estimatedAmount(), request.targetDeliveryDate());
+            request.name(), request.brief(), request.estimatedAmount(),
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
     }
 
+    /** Assigns the internal coordinator without rewriting other service details. */
+    @PatchMapping("/service-engagements/{engagementId}/coordinator")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>>
+    assignCoordinator(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignEngagementCoordinator request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.assignEngagementCoordinator(
+                    eventId, packageId, engagementId, request.coordinatorPackageMemberId()))));
+    }
+
     /** Advances one provider relationship without changing package lifecycle. */
     @PatchMapping("/service-engagements/{engagementId}/status")
-    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    @PreAuthorize("@eventPerms.canSourceService(#eventId, #packageId, #engagementId)")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> transition(
         @PathVariable String eventId,
         @PathVariable UUID packageId,
@@ -101,10 +118,50 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateDeliverableCommand(
             request.serviceEngagementId(), request.name(), request.description(),
-            request.acceptanceCriteria(), request.ownerTeamMemberId(), request.dueDate());
+            request.acceptanceCriteria(), request.ownerPackageMemberId(), request.dueDate(),
+            request.timingProfile(), request.deemedAcceptanceEnabled(), request.deemedAcceptanceDays());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.createDeliverable(eventId, packageId, command))));
+    }
+
+    /** Corrects an unfinished output without changing its lifecycle status. */
+    @PatchMapping("/deliverables/{deliverableId}")
+    @PreAuthorize("@eventPerms.canEditDeliverable(#eventId, #packageId, #deliverableId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> updateDeliverable(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.UpdateDeliverable request
+    ) {
+        var command = new PackageDeliveryService.UpdateDeliverableCommand(
+            request.serviceEngagementId(), request.name(), request.description(),
+            request.acceptanceCriteria(), request.ownerPackageMemberId(), request.dueDate(),
+            request.timingProfile(), request.deemedAcceptanceEnabled(), request.deemedAcceptanceDays());
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.updateDeliverable(eventId, packageId, deliverableId, command))));
+    }
+
+    /** Reassigns preparation of one unfinished output within the package team. */
+    @PatchMapping("/deliverables/{deliverableId}/owner")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> assignDeliverableOwner(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.AssignDeliverableOwner request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.assignDeliverableOwner(
+                    eventId,
+                    packageId,
+                    deliverableId,
+                    request.ownerPackageMemberId()
+                )
+            )
+        ));
     }
 
     /** Explicitly accepts one package output. */
@@ -120,6 +177,49 @@ public class PackageDeliveryController {
                 deliveryService.acceptDeliverable(eventId, packageId, deliverableId))));
     }
 
+    /** Records the provider's submission of one output for review. */
+    @PostMapping("/deliverables/{deliverableId}/submit")
+    @PreAuthorize("@eventPerms.ownsDeliverable(#eventId, #packageId, #deliverableId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> submit(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.submitDeliverable(eventId, packageId, deliverableId))));
+    }
+
+    /** Sends one submitted output back for rework with a reason. */
+    @PostMapping("/deliverables/{deliverableId}/request-changes")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> requestChanges(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.RequestDeliverableChanges request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.requestDeliverableChanges(
+                    eventId, packageId, deliverableId, request.reason()))));
+    }
+
+    /** Waives one output that is no longer required, with a reason. */
+    @PostMapping("/deliverables/{deliverableId}/waive")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> waive(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId,
+        @Valid @RequestBody CoordinationCommercialRequests.WaiveDeliverable request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.waiveDeliverable(
+                    eventId, packageId, deliverableId, request.reason()))));
+    }
+
     /** Creates a person-level planning action beneath the package. */
     @PostMapping("/tasks")
     @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
@@ -130,7 +230,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreatePackageTaskCommand(
             request.title(), request.description(), request.priority(),
-            request.assignedTo(), request.dueDate());
+            request.assignedPackageMemberId(), request.dueDate());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Task.from(
                 deliveryService.createTask(eventId, packageId, command))));

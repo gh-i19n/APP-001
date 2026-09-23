@@ -1,440 +1,368 @@
 "use client";
 
-
-import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/components/badge";
-import { MainButton } from "@eventorch/ui/lib/button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { NumericText } from "@eventorch/ui/components/numeric-text";
+import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/components/toggle-group";
+import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { cn } from "@eventorch/ui/lib/utils";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  useAwardRfpProposalMutation,
   useCoordinationCommercialWorkspace,
-  useCreateProcurementRfpMutation,
-  useIssueProcurementRfpMutation,
   useProcurementWorkspace,
-  useRecommendRfpProposalMutation,
-  useRecordRfpProposalMutation,
   useShortlistRfpVendorMutation,
-  useTransitionPackageEngagementMutation,
 } from "../../../hooks/use-corporate-plan";
+import { useEventAuthorization } from "../../../hooks/use-planner-event";
+import { canEventAction } from "../../../lib/event-authorization";
 import type {
   DeliveryPackage,
   ServiceEngagement,
 } from "../../../types/coordination-commercial";
-import type { RfpCandidate } from "../../../types/procurement";
+import type { ProcurementRfp } from "../../../types/procurement";
 import { DesignShell } from "../../dashboards/shared/design-shell";
-import { CreateRfpDialog } from "./create-rfp-dialog";
-import { RecordRfpProposalDialog } from "./record-rfp-proposal-dialog";
+import {
+  PROCUREMENT_STAGES,
+  type ProcurementStageKey,
+  RFP_STATUS_LABELS,
+  procurementStage,
+} from "../planner-language";
 import { ShortlistRfpVendorDialog } from "./shortlist-rfp-vendor-dialog";
 
-interface ServiceNeed {
+interface ProcurementNeed {
   readonly deliveryPackage: DeliveryPackage;
   readonly engagement: ServiceEngagement;
+  readonly rfp: ProcurementRfp | null;
 }
 
-/** Translates RFP states into familiar procurement language. */
-function rfpStatusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    DRAFT: "RFP being prepared",
-    ISSUED: "Waiting for proposals",
-    RESPONSES_RECEIVED: "Proposals received",
-    EVALUATION: "Proposals under evaluation",
-    RECOMMENDED: "Recommendation ready",
-    AWARDED: "Vendor awarded",
-    CLOSED: "Procurement complete",
-    CANCELLED: "RFP cancelled",
-  };
-  return labels[status] ?? "Procurement status unavailable";
-}
+const STAGE_TONE: Record<ProcurementStageKey, string> = {
+  TO_PREPARE: "text-foreground-muted",
+  DRAFTING: "text-primary",
+  IN_MARKET: "text-primary",
+  EVALUATING: "text-warning",
+  AWARDED: "text-success",
+};
 
-/** Flattens package service needs for the procurement selection rail. */
-function packageServiceNeeds(
-  packages: readonly DeliveryPackage[],
-): readonly ServiceNeed[] {
-  return packages.flatMap((deliveryPackage) =>
-    deliveryPackage.serviceEngagements.map((engagement) => ({
-      deliveryPackage,
-      engagement,
-    })),
+function ProcurementPosition({
+  needs,
+}: {
+  readonly needs: readonly ProcurementNeed[];
+}) {
+  const count = (key: ProcurementStageKey) =>
+    needs.filter((need) => procurementStage(need.rfp?.status) === key).length;
+  const figures = [
+    { label: "Service needs", value: needs.length },
+    { label: "RFPs to prepare", value: count("TO_PREPARE") },
+    { label: "Drafting", value: count("DRAFTING") },
+    { label: "In market", value: count("IN_MARKET") },
+    { label: "Evaluating", value: count("EVALUATING") },
+    { label: "Awarded", value: count("AWARDED") },
+  ];
+  return (
+    <section
+      aria-label="Vendor procurement position"
+      className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
+    >
+      {figures.map((figure) => (
+        <div
+          className="rounded-lg border border-border bg-surface p-4"
+          key={figure.label}
+        >
+          <div className="flex items-center gap-2 text-foreground-muted">
+            <Icon name="Briefcase" size={15} />
+            <p className="m-0 text-xs">{figure.label}</p>
+          </div>
+          <p className="m-0 mt-3 text-lg font-semibold text-foreground">
+            <NumericText>{String(figure.value)}</NumericText>
+          </p>
+        </div>
+      ))}
+    </section>
   );
 }
 
-/** Runs the new package-centred RFP process without reading legacy services. */
+function VendorPipelineRow({
+  eventId,
+  need,
+  canManage,
+  onDiscover,
+}: {
+  readonly eventId: string;
+  readonly need: ProcurementNeed;
+  readonly canManage: boolean;
+  readonly onDiscover: () => void;
+}) {
+  const stage = procurementStage(need.rfp?.status);
+  const candidates = need.rfp?.candidates ?? [];
+  const proposals = need.rfp?.proposals ?? [];
+  const serviceHref = `/events/${eventId}/coordination/services/${need.engagement.id}`;
+  const stageLabel = need.rfp
+    ? RFP_STATUS_LABELS[need.rfp.status]
+    : "RFP not prepared";
+
+  return (
+    <div className="grid gap-4 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(13rem,1.4fr)_minmax(9rem,1fr)_minmax(8rem,.8fr)_minmax(10rem,1fr)_auto] lg:items-center">
+      <div className="min-w-0">
+        <p className="m-0 text-sm font-medium text-foreground">
+          {need.engagement.name}
+        </p>
+        <p className="m-0 mt-1 truncate text-xs text-foreground-muted">
+          {need.engagement.brief}
+        </p>
+      </div>
+      <div>
+        <p className="m-0 text-xs text-foreground-muted lg:hidden">Package</p>
+        <p className="m-0 mt-1 text-sm text-foreground lg:mt-0">
+          {need.deliveryPackage.name}
+        </p>
+      </div>
+      <div>
+        <p className="m-0 text-xs text-foreground-muted lg:hidden">Stage</p>
+        <p className={cn("m-0 mt-1 text-sm lg:mt-0", STAGE_TONE[stage])}>
+          {stageLabel}
+        </p>
+      </div>
+      <div>
+        <p className="m-0 text-xs text-foreground-muted lg:hidden">
+          Supplier activity
+        </p>
+        <p className="m-0 mt-1 text-sm text-foreground lg:mt-0">
+          {candidates.length === 0
+            ? "No suppliers shortlisted"
+            : `${candidates.length} shortlisted · ${proposals.length} proposal${proposals.length === 1 ? "" : "s"}`}
+        </p>
+      </div>
+      <div className="flex justify-start lg:justify-end">
+        {!need.rfp ? (
+          <MainButton href={serviceHref} size="sm" variant="outline">
+            Prepare RFP
+          </MainButton>
+        ) : need.rfp.status === "DRAFT" && canManage ? (
+          <MainButton
+            icon={<Icon name="SearchNormal" size={14} />}
+            isLeftIconVisible
+            onClick={onDiscover}
+            size="sm"
+            variant={candidates.length === 0 ? "primary" : "outline"}
+          >
+            {candidates.length === 0 ? "Find suppliers" : "Add suppliers"}
+          </MainButton>
+        ) : (
+          <MainButton href={serviceHref} size="sm" variant="outline">
+            Open sourcing
+          </MainButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Cross-service procurement register. Service definition remains in Services. */
 export function VendorsView() {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const commercial = useCoordinationCommercialWorkspace(eventId);
   const procurement = useProcurementWorkspace(eventId);
-  const createRfp = useCreateProcurementRfpMutation(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const actor = authorization.data
+    ? {
+        role: authorization.data.myEventRole,
+        permissions: authorization.data.myPermissions,
+      }
+    : null;
+  const canManage = canEventAction(actor, "MANAGE_ASSIGNED_DELIVERY");
   const shortlistVendor = useShortlistRfpVendorMutation(eventId);
-  const issueRfp = useIssueProcurementRfpMutation(eventId);
-  const recordProposal = useRecordRfpProposalMutation(eventId);
-  const recommendProposal = useRecommendRfpProposalMutation(eventId);
-  const awardProposal = useAwardRfpProposalMutation(eventId);
-  const transitionEngagement = useTransitionPackageEngagementMutation(eventId);
-  const needs = packageServiceNeeds(commercial.data?.packages ?? []);
-  const [selectedNeedId, setSelectedNeedId] = useState<string | null>(null);
-  const [createRfpOpen, setCreateRfpOpen] = useState(false);
-  const [shortlistOpen, setShortlistOpen] = useState(false);
-  const [proposalCandidate, setProposalCandidate] =
-    useState<RfpCandidate | null>(null);
-  const selectedNeed =
-    needs.find((item) => item.engagement.id === selectedNeedId) ?? needs[0] ?? null;
-  const selectedRfp = procurement.data?.rfps.find(
-    (item) => item.serviceEngagementId === selectedNeed?.engagement.id,
+  const [stageFilter, setStageFilter] = useState<ProcurementStageKey | "ALL">(
+    "ALL",
   );
-  const candidateById = useMemo(
-    () =>
-      new Map(
-        (selectedRfp?.candidates ?? []).map((candidate) => [
-          candidate.id,
-          candidate,
-        ]),
-      ),
-    [selectedRfp?.candidates],
+  const [discoveryEngagementId, setDiscoveryEngagementId] = useState<
+    string | null
+  >(null);
+
+  const needs = useMemo<ProcurementNeed[]>(() => {
+    const rfpByEngagement = new Map(
+      (procurement.data?.rfps ?? []).map((rfp) => [
+        rfp.serviceEngagementId,
+        rfp,
+      ]),
+    );
+    return (commercial.data?.packages ?? [])
+      .filter((item) => item.lifecycleStatus !== "CANCELLED")
+      .flatMap((deliveryPackage) =>
+        deliveryPackage.serviceEngagements
+          .filter((engagement) => engagement.lifecycleStatus !== "CANCELLED")
+          .map((engagement) => ({
+            deliveryPackage,
+            engagement,
+            rfp: rfpByEngagement.get(engagement.id) ?? null,
+          })),
+      );
+  }, [commercial.data?.packages, procurement.data?.rfps]);
+
+  const presentStages = PROCUREMENT_STAGES.filter((stage) =>
+    needs.some((need) => procurementStage(need.rfp?.status) === stage.key),
   );
+  const visibleNeeds =
+    stageFilter === "ALL"
+      ? needs
+      : needs.filter(
+          (need) => procurementStage(need.rfp?.status) === stageFilter,
+        );
+  const discoveryNeed =
+    needs.find((need) => need.engagement.id === discoveryEngagementId) ?? null;
+  const discoveryRfp = discoveryNeed?.rfp ?? null;
   const loading = commercial.isLoading || procurement.isLoading;
+  const isError = commercial.isError || procurement.isError;
+
+  function retry() {
+    void commercial.refetch();
+    void procurement.refetch();
+  }
 
   return (
     <DesignShell active="coordination">
-      <section className="flex w-full flex-col">
-        <div className="border-b border-border px-4 pb-4 pt-6 sm:px-6 lg:px-8">
-          <h1 className="font-sans text-xl font-semibold text-foreground">
-            Vendor sourcing
-          </h1>
-          <p className="mt-1 text-sm text-foreground-muted">
-            Prepare RFPs from package service needs, shortlist vendors, compare
-            proposals, and record the award decision.
-          </p>
-        </div>
+      {() => (
+        <section className="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16">
+          <PageHeader
+            description="Track supplier discovery, RFPs, proposals, and awards across every external service. Define service scope in Services; manage the supplier decision here."
+            eyebrow="Coordination · Vendors"
+            title="Vendor procurement"
+          />
 
-        <div className="flex min-h-0 flex-1 divide-x divide-rule lg:grid lg:grid-cols-4">
-          <aside className="overflow-y-auto lg:col-span-1">
-            <div className="sticky top-0 z-10 border-b border-border bg-surface px-3 py-2">
-              <span className="text-xs font-semibold text-foreground-muted">
-                Services requiring vendors
-              </span>
+          {isError ? (
+            <InlineNotice
+              className="mt-6"
+              icon={<Icon name="Warning2" size={16} />}
+              title="Vendor procurement could not be loaded"
+              tone="risk"
+            >
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
+                <span>We could not retrieve the procurement register.</span>
+                <MainButton onClick={retry} size="sm" variant="outline">
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
+
+          {loading ? (
+            <div className="mt-7 space-y-4">
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-72 w-full rounded-xl" />
             </div>
-            {loading ? (
-              <div className="space-y-2 p-2">
-                <Skeleton className="h-16 rounded-lg" />
-                <Skeleton className="h-16 rounded-lg" />
-              </div>
-            ) : needs.length === 0 ? (
-              <p className="px-4 py-8 text-sm leading-relaxed text-foreground-muted">
-                No package has an external service need yet. Define provider
-                work in a delivery package before starting procurement.
-              </p>
-            ) : (
-              <div className="space-y-1 p-1">
-                {needs.map(({ deliveryPackage, engagement }) => {
-                  const active =
-                    engagement.id === selectedNeed?.engagement.id;
-                  const rfp = procurement.data?.rfps.find(
-                    (item) => item.serviceEngagementId === engagement.id,
-                  );
-                  return (
-                    <MainButton
-                      className={cn("h-auto w-full !flex-col !items-start !justify-start rounded-lg px-3 py-3 text-left shadow-none transition-colors", active
-                          ? "bg-foreground text-surface hover:bg-foreground"
-                          : "bg-transparent text-foreground hover:bg-surface")}
-                      key={engagement.id}
-                      variant="ghost"
-                      onClick={() => setSelectedNeedId(engagement.id)}
-                    >
-                      <span className="block text-sm font-medium">
-                        {engagement.name}
-                      </span>
-                      <span
-                        className={cn("mt-1 block text-xs", active ? "text-surface/70" : "text-foreground-muted")}
-                      >
-                        {deliveryPackage.name} ·{" "}
-                        {rfp ? rfpStatusLabel(rfp.status) : "No RFP prepared"}
-                      </span>
-                    </MainButton>
-                  );
-                })}
-              </div>
-            )}
-          </aside>
+          ) : null}
 
-          <main className="min-w-0 overflow-y-auto px-4 py-5 sm:px-6 lg:col-span-3">
-            {!selectedNeed ? (
-              <EmptyState
-                icon={<Icon name="FileText" size={20} />}
-                title="No service selected"
-                description="Choose a package service need to prepare its RFP."
-              />
-            ) : !selectedRfp ? (
-              <div className="max-w-2xl">
-                <p className="text-xs font-medium text-primary">
-                  {selectedNeed.deliveryPackage.name}
-                </p>
-                <h2 className="mt-1 text-2xl font-semibold text-foreground">
-                  {selectedNeed.engagement.name}
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
-                  {selectedNeed.engagement.brief}
-                </p>
-                <div className="mt-6 rounded-lg border border-border bg-surface p-4">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Start with the service brief
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
-                    Prepare the requested scope, proposal deadline, and
-                    evaluation criteria. Vendors are shortlisted only after the
-                    RFP has been reviewed.
-                  </p>
+          {!loading && !isError && needs.length === 0 ? (
+            <EmptyState
+              actions={
+                eventId ? (
                   <MainButton
-                    className="mt-4"
-                    onClick={() => setCreateRfpOpen(true)}
+                    href={`/events/${eventId}/coordination/master-plan`}
                   >
-                    Prepare RFP
+                    Go to Master Plan
                   </MainButton>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <Badge variant="outline">
-                      {rfpStatusLabel(selectedRfp.status)}
-                    </Badge>
-                    <h2 className="mt-2 text-2xl font-semibold text-foreground">
-                      {selectedRfp.title}
-                    </h2>
-                    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-foreground-muted">
-                      {selectedRfp.scope}
-                    </p>
-                  </div>
-                  {selectedRfp.status === "DRAFT" ? (
-                    <div className="flex gap-2">
-                      <MainButton
-                        variant="outline"
-                        onClick={() => setShortlistOpen(true)}
-                      >
-                        Shortlist vendors
-                      </MainButton>
-                      <MainButton
-                        isDisabled={
-                          issueRfp.isPending ||
-                          selectedRfp.candidates.length === 0
-                        }
-                        isLoading={issueRfp.isPending}
-                        onClick={() => issueRfp.mutate(selectedRfp.id)}
-                      >
-                        Issue RFP
-                      </MainButton>
-                    </div>
-                  ) : selectedRfp.status === "AWARDED" &&
-                    selectedNeed.engagement.lifecycleStatus === "AWARDED" ? (
-                    <MainButton
-                      isDisabled={transitionEngagement.isPending}
-                      isLoading={transitionEngagement.isPending}
-                      onClick={() =>
-                        transitionEngagement.mutate({
-                          packageId: selectedNeed.deliveryPackage.id,
-                          engagementId: selectedNeed.engagement.id,
-                          status: "CONTRACTED",
-                        })
-                      }
-                    >
-                      Confirm contract signed
-                    </MainButton>
-                  ) : null}
-                </div>
+                ) : undefined
+              }
+              className="mt-7 border border-border bg-surface"
+              description="Vendor procurement starts when a delivery package has an external service need."
+              icon={<Icon name="People" size={20} />}
+              title="No services need suppliers yet"
+            />
+          ) : null}
 
-                <section>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Vendor shortlist
-                    </h3>
-                    <span className="text-xs text-foreground-muted">
-                      {selectedRfp.candidates.length}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    {selectedRfp.candidates.map((candidate) => (
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
-                        key={candidate.id}
-                      >
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            {candidate.providerName}
-                          </p>
-                          <p className="mt-1 text-xs text-foreground-muted">
-                            {candidate.status === "SHORTLISTED"
-                              ? "Ready to receive the RFP"
-                              : candidate.status === "INVITED"
-                                ? "RFP issued, waiting for response"
-                                : candidate.status === "RESPONDED"
-                                  ? "Proposal received"
-                                  : "Declined to participate"}
-                          </p>
-                        </div>
-                        {candidate.status === "INVITED" ? (
-                          <MainButton
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setProposalCandidate(candidate)}
-                          >
-                            Record proposal
-                          </MainButton>
-                        ) : null}
-                      </div>
+          {!loading && !isError && needs.length > 0 ? (
+            <>
+              <ProcurementPosition needs={needs} />
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="m-0 text-lg font-semibold text-foreground">
+                    Procurement register
+                  </h2>
+                  <p className="m-0 mt-1 text-sm text-foreground-muted">
+                    Each row is one approved service need and its supplier
+                    decision trail.
+                  </p>
+                </div>
+                {presentStages.length > 1 ? (
+                  <ToggleGroup
+                    aria-label="Filter procurement by stage"
+                    onValueChange={(value) =>
+                      value &&
+                      setStageFilter(value as ProcurementStageKey | "ALL")
+                    }
+                    size="sm"
+                    type="single"
+                    value={stageFilter}
+                    variant="outline"
+                  >
+                    <ToggleGroupItem value="ALL">All</ToggleGroupItem>
+                    {presentStages.map((stage) => (
+                      <ToggleGroupItem key={stage.key} value={stage.key}>
+                        {stage.label}
+                      </ToggleGroupItem>
                     ))}
-                  </div>
-                </section>
-
-                <section>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Proposal comparison
-                    </h3>
-                    <span className="text-xs text-foreground-muted">
-                      {selectedRfp.proposals.length}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-3">
-                    {selectedRfp.proposals.map((proposal) => {
-                      const vendor = candidateById.get(proposal.candidateId);
-                      return (
-                        <div
-                          className="rounded-lg border border-border p-4"
-                          key={proposal.id}
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-foreground">
-                                {vendor?.providerName ?? "Vendor proposal"}
-                              </p>
-                              <p className="mt-1 text-lg font-semibold text-foreground">
-                                {proposal.currency}{" "}
-                                {proposal.proposedAmount.toLocaleString()}
-                              </p>
-                            </div>
-                            <Badge variant="outline">
-                              {proposal.status === "RECEIVED"
-                                ? "Ready for evaluation"
-                                : proposal.status === "RECOMMENDED"
-                                  ? "Recommended"
-                                  : proposal.status === "AWARDED"
-                                    ? "Vendor selected"
-                                    : proposal.status === "UNDER_REVIEW"
-                                      ? "Under review"
-                                      : "Not selected"}
-                            </Badge>
-                          </div>
-                          <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
-                            {proposal.deliverySummary}
-                          </p>
-                          <div className="mt-4 flex justify-end gap-2">
-                            {proposal.status !== "RECOMMENDED" &&
-                            proposal.status !== "AWARDED" ? (
-                              <MainButton
-                                isDisabled={recommendProposal.isPending}
-                                isLoading={recommendProposal.isPending}
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  recommendProposal.mutate({
-                                    rfpId: selectedRfp.id,
-                                    proposalId: proposal.id,
-                                  })
-                                }
-                              >
-                                Recommend vendor
-                              </MainButton>
-                            ) : null}
-                            {proposal.status === "RECOMMENDED" ? (
-                              <MainButton
-                                isDisabled={awardProposal.isPending}
-                                isLoading={awardProposal.isPending}
-                                size="sm"
-                                onClick={() =>
-                                  awardProposal.mutate({
-                                    rfpId: selectedRfp.id,
-                                    proposalId: proposal.id,
-                                  })
-                                }
-                              >
-                                Award vendor
-                              </MainButton>
-                            ) : null}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                  </ToggleGroup>
+                ) : null}
               </div>
-            )}
-          </main>
-        </div>
 
-        {selectedNeed ? (
-          <CreateRfpDialog
-            isPending={createRfp.isPending}
-            open={createRfpOpen}
-            serviceBrief={selectedNeed.engagement.brief}
-            serviceName={selectedNeed.engagement.name}
-            onOpenChange={setCreateRfpOpen}
-            onSubmit={(input) =>
-              createRfp.mutate(
-                {
-                  packageId: selectedNeed.deliveryPackage.id,
-                  engagementId: selectedNeed.engagement.id,
-                  ...input,
-                },
-                { onSuccess: () => setCreateRfpOpen(false) },
-              )
-            }
-          />
-        ) : null}
+              <section
+                className="mt-5 overflow-hidden rounded-lg border border-border bg-surface"
+                aria-label="Vendor procurement register"
+              >
+                <div className="hidden grid-cols-[minmax(13rem,1.4fr)_minmax(9rem,1fr)_minmax(8rem,.8fr)_minmax(10rem,1fr)_auto] gap-4 border-b border-border bg-surface-subtle px-5 py-3 text-xs font-medium text-foreground-muted lg:grid">
+                  <span>Service need</span>
+                  <span>Package</span>
+                  <span>Stage</span>
+                  <span>Supplier activity</span>
+                  <span className="text-right">Next action</span>
+                </div>
+                <div className="divide-y divide-border">
+                  {visibleNeeds.map((need) => (
+                    <VendorPipelineRow
+                      canManage={canManage}
+                      eventId={eventId ?? ""}
+                      key={need.engagement.id}
+                      need={need}
+                      onDiscover={() =>
+                        setDiscoveryEngagementId(need.engagement.id)
+                      }
+                    />
+                  ))}
+                </div>
+                {visibleNeeds.length === 0 ? (
+                  <p className="m-0 px-5 py-8 text-center text-sm text-foreground-muted">
+                    No service needs are at this stage.
+                  </p>
+                ) : null}
+              </section>
+            </>
+          ) : null}
 
-        {selectedRfp ? (
-          <ShortlistRfpVendorDialog
-            isPending={shortlistVendor.isPending}
-            open={shortlistOpen}
-            shortlistedProviderIds={selectedRfp.candidates.map(
-              (candidate) => candidate.providerId,
-            )}
-            onOpenChange={setShortlistOpen}
-            onShortlist={(providerId) =>
-              shortlistVendor.mutate({
-                rfpId: selectedRfp.id,
-                providerId,
-              })
-            }
-          />
-        ) : null}
-
-        {selectedRfp && proposalCandidate ? (
-          <RecordRfpProposalDialog
-            isPending={recordProposal.isPending}
-            open
-            vendorName={proposalCandidate.providerName}
-            onOpenChange={(next) => {
-              if (!next) setProposalCandidate(null);
-            }}
-            onSubmit={(input) =>
-              recordProposal.mutate(
-                {
-                  rfpId: selectedRfp.id,
-                  candidateId: proposalCandidate.id,
-                  ...input,
-                },
-                { onSuccess: () => setProposalCandidate(null) },
-              )
-            }
-          />
-        ) : null}
-      </section>
+          {discoveryRfp ? (
+            <ShortlistRfpVendorDialog
+              isPending={shortlistVendor.isPending}
+              open={discoveryEngagementId !== null}
+              serviceName={discoveryNeed?.engagement.name ?? "Service"}
+              shortlistedProviderIds={discoveryRfp.candidates.map(
+                (candidate) => candidate.providerId,
+              )}
+              onOpenChange={(next) => {
+                if (!next) setDiscoveryEngagementId(null);
+              }}
+              onShortlist={(providerId) =>
+                shortlistVendor.mutate({ rfpId: discoveryRfp.id, providerId })
+              }
+            />
+          ) : null}
+        </section>
+      )}
     </DesignShell>
   );
 }
