@@ -33,14 +33,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Verifies the new RFP workflow remains independent from legacy service requirements. */
+/**
+ * Verifies the new RFP workflow remains independent from legacy service
+ * requirements.
+ */
 class ProcurementServiceTest {
 
     private final ProcurementPort procurementPort = mock(ProcurementPort.class);
-    private final CoordinationCommercialPort commercialPort =
-        mock(CoordinationCommercialPort.class);
-    private final PackageCommercialService packageCommercialService =
-        mock(PackageCommercialService.class);
+    private final CoordinationCommercialPort commercialPort = mock(CoordinationCommercialPort.class);
+    private final PackageCommercialService packageCommercialService = mock(PackageCommercialService.class);
     private final EventCollaborationPort eventPort = mock(EventCollaborationPort.class);
     private final ProviderCatalogPort providerCatalogPort = mock(ProviderCatalogPort.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
@@ -53,12 +54,12 @@ class ProcurementServiceTest {
     @BeforeEach
     void setUp() {
         service = new ProcurementService(
-            procurementPort,
-            commercialPort,
-            packageCommercialService,
-            eventPort,
-            providerCatalogPort,
-            tenantContext);
+                procurementPort,
+                commercialPort,
+                packageCommercialService,
+                eventPort,
+                providerCatalogPort,
+                tenantContext, null);
         UUID organizationId = UUID.randomUUID();
         event = new Event();
         event.setId(UUID.randomUUID());
@@ -71,20 +72,22 @@ class ProcurementServiceTest {
         engagement.setDeliveryPackageId(deliveryPackage.getId());
         when(tenantContext.getOrganizationId()).thenReturn(organizationId);
         when(eventPort.findEventByIdOrSlug("event", organizationId))
-            .thenReturn(Optional.of(event));
+                .thenReturn(Optional.of(event));
         when(commercialPort.findPackageByIdAndEventId(
-            deliveryPackage.getId(), event.getId()))
-            .thenReturn(Optional.of(deliveryPackage));
+                deliveryPackage.getId(), event.getId()))
+                .thenReturn(Optional.of(deliveryPackage));
         when(commercialPort.findEngagementByIdAndPackageId(
-            engagement.getId(), deliveryPackage.getId()))
-            .thenReturn(Optional.of(engagement));
+                engagement.getId(), deliveryPackage.getId()))
+                .thenReturn(Optional.of(engagement));
     }
 
-    /** Confirms RFP preparation stores package service identity and no vendor state. */
+    /**
+     * Confirms RFP preparation stores package service identity and no vendor state.
+     */
     @Test
     void createsDraftBeneathPackageServiceNeed() {
         when(procurementPort.findActiveRfpByEngagementId(engagement.getId()))
-            .thenReturn(Optional.empty());
+                .thenReturn(Optional.empty());
         when(procurementPort.saveRfp(any())).thenAnswer(invocation -> {
             ProcurementRfp saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
@@ -92,11 +95,11 @@ class ProcurementServiceTest {
         });
 
         ProcurementRfp created = service.createRfp(
-            "event",
-            deliveryPackage.getId(),
-            engagement.getId(),
-            new ProcurementService.CreateRfpCommand(
-                "Venue RFP", "Venue scope", "Experience and value", null));
+                "event",
+                deliveryPackage.getId(),
+                engagement.getId(),
+                new ProcurementService.CreateRfpCommand(
+                        "Venue RFP", "Venue scope", "Experience and value", null));
 
         assertThat(created.getDeliveryPackageId()).isEqualTo(deliveryPackage.getId());
         assertThat(created.getServiceEngagementId()).isEqualTo(engagement.getId());
@@ -104,7 +107,10 @@ class ProcurementServiceTest {
         assertThat(created.getIssuedAt()).isNull();
     }
 
-    /** Confirms award binds only the recommended proposal's provider to the service need. */
+    /**
+     * Confirms award binds only the recommended proposal's provider to the service
+     * need.
+     */
     @Test
     void awardsRecommendedProposalToServiceNeed() {
         ProcurementRfp rfp = new ProcurementRfp();
@@ -139,21 +145,21 @@ class ProcurementServiceTest {
         quote.setStatus(CommercialLedgerStatus.APPROVED);
         quote.setReference("RFP-PROPOSAL:" + proposal.getId());
         when(procurementPort.findRfpByIdAndEventId(rfp.getId(), event.getId()))
-            .thenReturn(Optional.of(rfp));
+                .thenReturn(Optional.of(rfp));
         when(procurementPort.findProposalByIdAndRfpId(proposal.getId(), rfp.getId()))
-            .thenReturn(Optional.of(proposal));
+                .thenReturn(Optional.of(proposal));
         when(procurementPort.findCandidateByIdAndRfpId(candidate.getId(), rfp.getId()))
-            .thenReturn(Optional.of(candidate));
+                .thenReturn(Optional.of(candidate));
         when(procurementPort.saveProposal(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(commercialPort.findBudgetByEventId(event.getId()))
-            .thenReturn(Optional.of(budget));
+                .thenReturn(Optional.of(budget));
         when(commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()))
-            .thenReturn(java.util.List.of(allocation));
+                .thenReturn(java.util.List.of(allocation));
         when(commercialPort.findLedgerEntriesByBudgetId(budget.getId()))
-            .thenReturn(java.util.List.of(quote));
+                .thenReturn(java.util.List.of(quote));
 
         RfpProposal awarded = service.award(
-            "event", rfp.getId(), proposal.getId());
+                "event", rfp.getId(), proposal.getId());
 
         assertThat(awarded.getStatus()).isEqualTo(RfpProposalStatus.AWARDED);
         assertThat(engagement.getProviderId()).isEqualTo(candidate.getProviderId());

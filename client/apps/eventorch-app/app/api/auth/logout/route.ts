@@ -26,7 +26,11 @@ function cookieOptions(): {
   };
 }
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "invalid origin" }, { status: 403 });
+  }
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get(COOKIE_REFRESH_TOKEN)?.value;
 

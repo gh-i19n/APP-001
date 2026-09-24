@@ -61,7 +61,7 @@ http.interceptors.response.use(
       _retried?: boolean;
     };
 
-    if (error.response?.status === 401 && !originalRequest._retried) {
+    if (error.response?.status === 401 && !isAuthenticationEndpoint(originalRequest?.url) && !originalRequest._retried) {
       originalRequest._retried = true;
 
       const newToken = await tokenManager.refreshAccessToken();

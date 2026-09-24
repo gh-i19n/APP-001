@@ -1,87 +1,61 @@
 import Link from "next/link";
 import { ThemeSwitcher } from "@eventorch/ui/components/theme-switcher";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 
-/** Frames authentication forms with a restrained Eventorch brand panel. */
-export function AuthShell({ children }: { children: React.ReactNode }) {
+interface AuthShellProps {
+  eyebrow: string;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}
+
+/** Shared frame for account entry and recovery. The task owns the main heading. */
+export function AuthShell({ eyebrow, title, description, children, footer }: AuthShellProps) {
   return (
-    <main className="min-h-dvh overflow-hidden">
-      <div className="flex min-h-dvh">
-        {/* Brand/Story panel */}
-        <div className="relative hidden flex-col justify-between overflow-hidden bg-inverse-surface p-10 text-inverse-foreground lg:flex lg:w-5/12 xl:w-2/5 xl:p-14">
-          <div className="absolute -top-1/5 -right-1/5 w-3/5 aspect-square rounded-full bg-primary/6 blur-3xl" />
-          <div className="absolute -bottom-1/10 -left-1/10 w-2/5 aspect-square rounded-full bg-primary-hover/4 blur-2xl" />
+    <main className="min-h-dvh bg-background text-foreground">
+      <div className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5 sm:px-8 lg:px-12">
+          <Link className="inline-flex items-center gap-2.5 rounded-md font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="/">
+            <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Icon name="Calendar" size={18} aria-hidden="true" />
+            </span>
+            <span>Eventorch</span>
+          </Link>
+          <ThemeSwitcher />
+        </header>
 
-          <div className="relative z-1">
-            <Link className="inline-flex items-center gap-2.5 mb-12" href="/">
-              <span className="grid place-items-center w-8 h-8 rounded-lg bg-inverse-foreground text-inverse-surface font-serif text-lg italic font-medium">
-                e
-              </span>
-              <span className="font-serif text-xl italic font-semibold tracking-tight text-inverse-foreground">
-                Event
-                <span className="not-italic font-normal opacity-60">orch</span>
-              </span>
-            </Link>
+        <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <aside className="hidden border-r border-border bg-surface-subtle px-12 py-14 lg:flex lg:flex-col lg:justify-between xl:px-16" aria-label="About the planner workspace">
+            <div className="max-w-md">
+              <p className="m-0 text-xs font-semibold uppercase tracking-widest text-foreground-muted">Planner workspace</p>
+              <h2 className="mt-8 text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
+                Keep the whole event in view.
+              </h2>
+              <p className="mt-5 text-base leading-7 text-foreground-muted">
+                Turn a brief into a plan, coordinate delivery, and keep decisions and evidence together.
+              </p>
+            </div>
+            <div className="flex max-w-md flex-col gap-5 border-t border-border pt-7 text-sm">
+              <div className="flex items-start gap-3"><Icon name="FileText" size={19} className="mt-0.5 text-foreground-muted" aria-hidden="true" /><span>Capture the brief and the plan it shapes.</span></div>
+              <div className="flex items-start gap-3"><Icon name="Users" size={19} className="mt-0.5 text-foreground-muted" aria-hidden="true" /><span>Coordinate teams, clients, and providers.</span></div>
+              <div className="flex items-start gap-3"><Icon name="FileCheck" size={19} className="mt-0.5 text-foreground-muted" aria-hidden="true" /><span>Track readiness and delivery evidence.</span></div>
+            </div>
+          </aside>
 
-            <p className="mb-4 text-xs font-semibold text-inverse-muted">
-              Event orchestration platform
-            </p>
-            <h1 className="font-sans text-4xl lg:text-5xl 2xl:text-6xl font-normal tracking-tight leading-none text-inverse-foreground m-0 max-w-96">
-              A calm workspace for{" "}
-              <em className="text-inverse-muted italic">brief-led</em> event
-              operations.
-            </h1>
-
-            <div className="grid grid-cols-3 gap-6 py-5 mt-10 border-t border-b border-inverse-muted/25 max-w-96">
-              {[
-                { value: "01", label: "Capture" },
-                { value: "02", label: "Plan" },
-                { value: "03", label: "Operate" },
-              ].map((item) => (
-                <span key={item.label}>
-                  <span className="block text-3xl leading-none text-inverse-foreground">
-                    {item.value}
-                  </span>
-                  <span className="block text-xs text-inverse-muted mt-2">
-                    {item.label}
-                  </span>
-                </span>
-              ))}
+          <div className="flex min-w-0 flex-col justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-14 xl:px-20">
+            <div className="mx-auto w-full max-w-md">
+              <p className="m-0 text-xs font-semibold uppercase tracking-widest text-foreground-muted">{eyebrow}</p>
+              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+              <p className="mt-3 text-sm leading-6 text-foreground-muted">{description}</p>
+              <div className="mt-8">{children}</div>
+              {footer ? <div className="mt-7 text-sm text-foreground-muted">{footer}</div> : null}
             </div>
           </div>
-
-          <div className="relative z-1">
-            <p className="text-lg leading-relaxed text-inverse-muted max-w-md m-0">
-              Coordinate services, dependencies, risks, and readiness from a
-              workspace shaped for repeated planning work.
-            </p>
-          </div>
         </div>
-
-        {/* Form panel */}
-        <div className="flex-1 flex flex-col min-h-dvh">
-          <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
-            <Link
-              className="inline-flex items-center gap-2.5 lg:hidden"
-              href="/"
-            >
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-primary font-serif text-base italic text-primary-foreground">
-                e
-              </span>
-              <span className="font-serif text-lg italic font-medium tracking-tight text-foreground">
-                Event
-                <span className="text-primary not-italic font-normal">orch</span>
-              </span>
-            </Link>
-            <div className="hidden lg:block" />
-            <div className="flex items-center gap-3">
-              <ThemeSwitcher />
-            </div>
-          </header>
-
-          <div className="flex flex-1 items-center justify-center overflow-y-auto px-4 py-8 sm:p-6 lg:p-12">
-            <div className="w-full max-w-md">{children}</div>
-          </div>
-        </div>
+        <footer className="border-t border-border px-5 py-4 text-xs text-foreground-muted sm:px-8 lg:px-12">
+          Planner access · <Link href="/" className="underline underline-offset-4 hover:text-foreground">Eventorch home</Link>
+        </footer>
       </div>
     </main>
   );

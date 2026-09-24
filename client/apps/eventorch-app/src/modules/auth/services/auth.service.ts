@@ -50,4 +50,24 @@ export class AuthService {
       refreshToken,
     })
   }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const response = await this.http.post<ApiResponse<null>>(
+      '/api/v1/authentication/request-password-reset',
+      { email },
+    )
+    if (!response || response.status >= 400 || response.data?.status !== 'success') {
+      throw new Error(response?.data?.message ?? 'Password recovery is unavailable. Try again later.')
+    }
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    const response = await this.http.post<ApiResponse<null>>(
+      '/api/v1/authentication/reset-password',
+      { token, password },
+    )
+    if (!response || response.status >= 400 || response.data?.status !== 'success') {
+      throw new Error(response?.data?.message ?? 'Could not reset your password. Request a new link.')
+    }
+  }
 }

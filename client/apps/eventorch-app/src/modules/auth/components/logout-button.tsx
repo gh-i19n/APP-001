@@ -3,6 +3,7 @@
 import { MainButton } from '@eventorch/ui/lib/button/index';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useLogout } from '../hooks/use-logout';
 
 interface LogoutButtonProperties {
@@ -16,7 +17,12 @@ export function LogoutButton({ className }: LogoutButtonProperties) {
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    await logout();
+    try {
+      await logout();
+    } catch {
+      toast.error('Could not sign out. Check your connection and try again.');
+      setIsLoggingOut(false);
+    }
   };
 
   return (

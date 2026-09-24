@@ -31,7 +31,13 @@ export const getAuthErrorMessage = (
   error: unknown,
   context: AuthContext
 ): string => {
+  if (context === 'login' && error instanceof Error && /invalid (credentials|email or password)/i.test(error.message)) {
+    return 'Invalid email or password. Check your details or reset your password.';
+  }
   if (error instanceof AxiosError) {
+    if (!error.response) {
+      return 'We could not reach Eventorch. Check your connection and try again.';
+    }
     const status = error.response?.status;
     const contextMessages = STATUS_MESSAGES[context];
     if (status !== undefined && contextMessages[status]) {

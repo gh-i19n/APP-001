@@ -1,112 +1,64 @@
-'use client'
+"use client";
 
-import Link from 'next/link'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { FormProvider, useForm } from 'react-hook-form'
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@eventorch/ui/components/alert'
-import { Card, CardContent } from '@eventorch/ui/components/card'
-import { FormField } from '@eventorch/ui/lib/inputs'
-import { loginSchema, type LoginFormData } from '../../schemas'
-import { LoginFormSchema } from '../../form-schemas'
-import { AuthShell } from '../../components/auth-shell'
-import { useLoginMutation } from '../../services/use-auth-service'
-import { getAuthErrorMessage } from '../../services/auth-errors'
-import { Field } from '@eventorch/ui/components/field'
-import { MainButton } from '@eventorch/ui/lib/button'
+import Link from "next/link";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { FormProvider, useForm } from "react-hook-form";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { Button } from "@eventorch/ui/components/button";
+import { FieldGroup } from "@eventorch/ui/components/field";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { loginSchema, type LoginFormData } from "../../schemas";
+import { AuthField } from "../../components/auth-field";
+import { AuthShell } from "../../components/auth-shell";
+import { useLoginMutation } from "../../services/use-auth-service";
+import { getAuthErrorMessage } from "../../services/auth-errors";
 
 export function Login() {
-  const login = useLoginMutation()
+  const login = useLoginMutation();
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
-  })
+    defaultValues: { email: "", password: "" },
+  });
 
-  const submitLogin = form.handleSubmit((payload) => {
-    login.mutate(payload, {
-      onError: (error) => {
-        form.setError('root', { message: getAuthErrorMessage(error, 'login') })
-      },
-    })
-  })
-  const rootError = form.formState.errors.root?.message
-  const sortedFields = Object.entries(LoginFormSchema.properties).sort(
-    ([, a], [, b]) => a['x-order'] - b['x-order'],
-  )
+  const submit = form.handleSubmit(async (payload) => {
+    form.clearErrors("root");
+    try {
+      await login.mutateAsync(payload);
+    } catch (error) {
+      form.setError("root", { message: getAuthErrorMessage(error, "login") });
+    }
+  });
+  const rootError = form.formState.errors.root?.message;
+  const pending = login.isPending || form.formState.isSubmitting;
 
   return (
-    <AuthShell>
-      <div className='space-y-6'>
-        <div>
-          <div className='text-foreground-muted text-xs font-medium mb-2'>
-            Workspace access
-          </div>
-          <p className='text-foreground-muted text-sm mt-1.5 m-0'>
-            Enter your credentials to continue to your organization.
-          </p>
-        </div>
-
-        <Card className='border border-border rounded-lg bg-surface'>
-          <CardContent className='p-6'>
-            <FormProvider {...form}>
-              <form onSubmit={submitLogin} className='space-y-5'>
-                {rootError ? (
-                  <Alert variant='destructive'>
-                    <AlertTitle>Unable to sign in</AlertTitle>
-                    <AlertDescription>{rootError}</AlertDescription>
-                  </Alert>
-                ) : null}
-
-                <Field className='space-y-4'>
-                  {sortedFields.map(([name, field]) => (
-                    <FormField
-                      key={name}
-                      name={name}
-                      label={field['x-label']}
-                      type={
-                        field['x-source'].type === 'email'
-                          ? 'email'
-                          : 'password'
-                      }
-                      placeholder={field['x-description']}
-                      showForgotPasswordLink={name === `password`}
-                    />
-                  ))}
-                  <MainButton
-                    size='lg'
-                    variant='primary'
-                    type='submit'
-                    disabled={login.isPending}
-                    className='mt-1 h-11 w-full text-sm'
-                  >
-                    {login.isPending ? (
-                      <span className='inline-flex items-center gap-2'>
-                        <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground' />
-                        Signing in...
-                      </span>
-                    ) : (
-                      'Sign in'
-                    )}
-                  </MainButton>
-                </Field>
-              </form>
-            </FormProvider>
-          </CardContent>
-        </Card>
-
-        <p className='text-center text-xs text-foreground-muted m-0'>
-          No account?{' '}
-          <Link
-            href='/register'
-            className='text-primary font-semibold underline-offset-4 hover:underline'
-          >
-            Create an organization
-          </Link>
-        </p>
-      </div>
+    <AuthShell
+      eyebrow="Workspace access"
+      title="Sign in to your workspace"
+      description="Use your planner account to continue with your organization and events."
+      footer={<>New to Eventorch? <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/register">Create a planner organization</Link></>}
+    >
+      <FormProvider {...form}>
+        <form onSubmit={submit} noValidate>
+          <FieldGroup className="gap-5">
+            {rootError ? (
+              <Alert variant="destructive" role="alert">
+                <AlertTitle>Could not sign in</AlertTitle>
+                <AlertDescription>{rootError}</AlertDescription>
+              </Alert>
+            ) : null}
+            <AuthField name="email" label="Email address" type="email" autoComplete="username" placeholder="name@organization.com" />
+            <div className="flex flex-col gap-2">
+              <AuthField name="password" label="Password" type="password" autoComplete="current-password" />
+              <Link className="self-end text-sm font-medium text-foreground underline underline-offset-4 hover:text-primary" href="/forgot-password">Forgot password?</Link>
+            </div>
+            <Button className="mt-1 h-11 w-full" type="submit" disabled={pending}>
+              {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+              {pending ? "Signing in…" : "Sign in"}
+            </Button>
+          </FieldGroup>
+        </form>
+      </FormProvider>
     </AuthShell>
-  )
+  );
 }

@@ -6,7 +6,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { supplierApi, SupplierApiError, type SupplierProfile } from "../lib/supplier-client";
 
 const navigation = [
@@ -22,11 +22,22 @@ export function useSupplierProfile() {
 export function SupplierAccountShell({ title, children }: { title: string; children: ReactNode }) {
   const router = useRouter();
   const profile = useSupplierProfile();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   async function signOut() {
-    await fetch("/api/supplier/session", { method: "DELETE" });
-    router.replace("/login");
-    router.refresh();
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      const response = await fetch("/api/supplier/session", { method: "DELETE" });
+      if (!response.ok) throw new Error("Sign out failed");
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setSignOutError("Could not sign out. Check your connection and try again.");
+      setSigningOut(false);
+    }
   }
 
   if (profile.isLoading) return <main className="mx-auto max-w-5xl p-8" role="status">
@@ -52,10 +63,11 @@ export function SupplierAccountShell({ title, children }: { title: string; child
     navigation={navigation}>
     <div className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex items-center justify-end">
-        <Button size="sm" type="button" variant="ghost" onClick={signOut}>
-          <Icon name="LogoutCurve" size={15} />Sign out
+        <Button size="sm" type="button" variant="ghost" onClick={signOut} disabled={signingOut}>
+          <Icon name={signingOut ? "Loader2" : "LogoutCurve"} size={15} className={signingOut ? "animate-spin" : undefined} />{signingOut ? "Signing out…" : "Sign out"}
         </Button>
       </div>
+      {signOutError ? <p className="mb-5 text-sm text-destructive" role="alert">{signOutError}</p> : null}
       {children}
     </div>
   </VendorWorkspaceShell>;

@@ -32,11 +32,10 @@ public class OrganizationRegistrationService {
         String firstName,
         String lastName,
         String email,
-        String password,
-        String userType
+        String password
     ) {
         return registerWithType(organizationName, firstName, lastName, email, password,
-            userType, "PLANNER_ORG");
+            "PLANNER", "PLANNER_ORG");
     }
 
     @Transactional
@@ -61,8 +60,8 @@ public class OrganizationRegistrationService {
         }
 
         Organization organization = new Organization();
-        organization.setName(organizationName);
-        organization.setSlug(generateUniqueSlug(organizationName));
+        organization.setName(organizationName.trim());
+        organization.setSlug(generateUniqueSlug(organizationName.trim()));
         organization.setOrgType(orgType);
         organization = organizationRepository.save(organization);
 
@@ -71,8 +70,8 @@ public class OrganizationRegistrationService {
         User user = new User();
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(password));
-        user.setFirstName(firstName);
-        user.setLastName(lastName);
+        user.setFirstName(firstName.trim());
+        user.setLastName(lastName.trim());
         user.setUserType(userType);
         user = userRepository.save(user);
 

@@ -2,109 +2,93 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { useTour } from "@eventorch/ui/hooks";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { Button } from "@eventorch/ui/components/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
 import { CreateEventChooserView } from "@/modules/events";
 import { useCompleteOnboardingMutation } from "../../services/onboarding.service";
-import { PLANNER_TOUR_STEPS } from "../../tour/planner-tour-steps";
 import { QuickStartPrompts } from "../../_components/quick-start-prompts";
 import { requiredPublicEnv } from "@/lib/env";
 
-const PORTAL_URL = requiredPublicEnv(
-  "NEXT_PUBLIC_PORTAL_URL",
-  process.env.NEXT_PUBLIC_PORTAL_URL,
-);
-const VENDOR_URL = requiredPublicEnv(
-  "NEXT_PUBLIC_VENDOR_URL",
-  process.env.NEXT_PUBLIC_VENDOR_URL,
-);
+const PORTAL_URL = requiredPublicEnv("NEXT_PUBLIC_PORTAL_URL", process.env.NEXT_PUBLIC_PORTAL_URL);
+const VENDOR_URL = requiredPublicEnv("NEXT_PUBLIC_VENDOR_URL", process.env.NEXT_PUBLIC_VENDOR_URL);
 
-// First screen a new planner sees after signing up. Clients and vendors are
-// redirected straight to their own portal (they don't onboard as planners);
-// planners get a quick-start prompt picker plus the "create your first
-// event" flow, with a skip option that still marks onboarding complete so
-// they aren't shown this screen again.
+/** First use is optional; completing it is a persisted account state. */
 export function OnboardingSetup() {
   const router = useRouter();
-  const { data: session } = useSession();
-  const { start } = useTour({ showProgress: true });
+  const { data: session, refresh } = useSession();
   const completeOnboarding = useCompleteOnboardingMutation();
-
   const [initialPrompt, setInitialPrompt] = useState<string | undefined>();
-
+  const [createdSlug, setCreatedSlug] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const userType = session?.user?.userType ?? null;
+  const completed = session?.user?.onboardingCompleted ?? false;
 
   useEffect(() => {
-    if (userType === "CLIENT") {
-      window.location.href = PORTAL_URL;
-    } else if (userType === "VENDOR") {
-      window.location.href = VENDOR_URL;
-    }
-  }, [userType]);
+    if (userType === "CLIENT") window.location.replace(PORTAL_URL);
+    else if (userType === "SUPPLIER" || userType === "VENDOR") window.location.replace(VENDOR_URL);
+    else if (completed) router.replace("/events");
+  }, [userType, completed, router]);
 
-  const finishOnboarding = async () => {
+  const finish = async (eventSlug?: string) => {
+    if (completeOnboarding.isPending) return;
+    setError(null);
     try {
-      await completeOnboarding.mutateAsync({ userType: userType ?? "PLANNER" });
+      await completeOnboarding.mutateAsync({ userType: "PLANNER" });
+      await refresh();
+      router.replace(eventSlug ? `/events/${eventSlug}/overview?onboarding=1` : "/events");
     } catch {
-      // non-blocking
+      setError("We could not confirm your setup. Your event is safe; try continuing again.");
     }
   };
 
   const handleCreated = async (eventSlug: string) => {
-    await finishOnboarding();
-    router.push(`/events/${eventSlug}/overview?onboarding=1`);
+    setCreatedSlug(eventSlug);
+    await finish(eventSlug);
   };
 
-  const handleSkip = async () => {
-    await finishOnboarding();
-    router.push("/events");
-    setTimeout(() => start(PLANNER_TOUR_STEPS), 800);
-  };
-
-  if (userType === "CLIENT" || userType === "VENDOR") {
-    return (
-      <div className="space-y-8 text-center">
-        <div>
-          <h1 className="font-sans text-3xl font-medium tracking-tight text-foreground m-0 mb-3">
-            Redirecting to your portal
-          </h1>
-          <p className="text-foreground-muted text-sm leading-relaxed max-w-sm mx-auto m-0">
-            {userType === "CLIENT"
-              ? "Taking you to the client portal."
-              : "Taking you to the vendor portal."}
-          </p>
-        </div>
-      </div>
-    );
+  if (userType === "CLIENT" || userType === "SUPPLIER" || userType === "VENDOR" || completed) {
+    return <div className="flex items-center gap-3 text-sm text-foreground-muted" role="status"><Icon name="Loader2" size={18} className="animate-spin" />Opening your workspace…</div>;
   }
 
   return (
-    <div className="space-y-6">
-      <QuickStartPrompts
-        onSelect={(seed) => setInitialPrompt(seed)}
-      />
+    <div className="flex flex-col gap-7">
+      <header className="flex flex-col gap-3 border-b border-border pb-6">
+        <p className="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-foreground-muted"><Icon name="Calendar" size={16} />Planner setup</p>
+        <h1 className="m-0 text-3xl font-semibold tracking-tight">Your workspace is ready</h1>
+        <p className="m-0 max-w-2xl text-sm leading-6 text-foreground-muted">Start with an event brief, begin from scratch, or go to your empty workspace. You can create an event later.</p>
+      </header>
 
-      <CreateEventChooserView
-        description="Paste or upload a brief and we'll turn it into a live plan — or start from scratch."
-        heading="Let's plan your first event."
-        initialMode="brief"
-        initialPrompt={initialPrompt}
-        key={initialPrompt ?? "choose"}
-        onCreated={handleCreated}
-        showBreadcrumb={false}
-      />
+      {error ? <Alert variant="destructive" role="alert"><AlertTitle>Could not finish setup</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
 
-      <MainButton
-        className="mx-auto block text-xs text-foreground-muted underline underline-offset-2 hover:text-foreground"
-        isDisabled={completeOnboarding.isPending}
-        onClick={handleSkip}
-        type="button"
-        variant="link"
-        size="link"
-      >
-        Skip for now
-      </MainButton>
+      {createdSlug ? (
+        <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-6">
+          <div className="flex items-center gap-2 font-semibold"><Icon name="CheckCircle2" size={19} />Event created</div>
+          <p className="m-0 text-sm text-foreground-muted">Your event is saved. Continue to open it.</p>
+          <Button type="button" onClick={() => finish(createdSlug)} disabled={completeOnboarding.isPending}>
+            {completeOnboarding.isPending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+            {completeOnboarding.isPending ? "Saving setup…" : "Open event"}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <QuickStartPrompts onSelect={setInitialPrompt} />
+          <CreateEventChooserView
+            description="Paste or upload a brief and turn it into a plan, or start from scratch."
+            heading="Plan your first event"
+            initialMode="brief"
+            initialPrompt={initialPrompt}
+            key={initialPrompt ?? "choose"}
+            onCreated={handleCreated}
+            showBreadcrumb={false}
+          />
+          <Button className="self-start" type="button" variant="outline" disabled={completeOnboarding.isPending} onClick={() => finish()}>
+            {completeOnboarding.isPending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+            {completeOnboarding.isPending ? "Opening workspace…" : "Go to workspace for now"}
+          </Button>
+        </>
+      )}
     </div>
   );
 }

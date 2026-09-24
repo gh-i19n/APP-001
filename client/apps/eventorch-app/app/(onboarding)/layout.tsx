@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useSession } from "@/lib/session";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export default function OnboardingLayout({
   children,
@@ -11,18 +12,20 @@ export default function OnboardingLayout({
   readonly children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { status } = useSession();
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.push("/login");
+      router.replace(`/login?returnTo=${encodeURIComponent(pathname)}`);
     }
-  }, [status, router]);
+  }, [status, router, pathname]);
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="size-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+      <div className="flex min-h-dvh items-center justify-center gap-3" role="status">
+        <Icon name="Loader2" size={20} className="animate-spin" />
+        Loading your workspace…
       </div>
     );
   }

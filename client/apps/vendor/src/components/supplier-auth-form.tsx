@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@eventorch/ui/components/button";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
+import { PasswordInput } from "@eventorch/ui/components/password-input";
 import { Label } from "@eventorch/ui/components/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -17,8 +19,10 @@ function Field({ name, label, type = "text", required = true, autoComplete, plac
 }) {
   return <div className="space-y-1.5">
     <Label htmlFor={name}>{label}</Label>
-    <Input id={name} name={name} type={type} autoComplete={autoComplete}
-      placeholder={placeholder} required={required} minLength={type === "password" ? 8 : undefined} />
+    {type === "password" ? <PasswordInput id={name} name={name} autoComplete={autoComplete}
+      placeholder={placeholder} required={required} minLength={8} maxLength={72} />
+      : <Input id={name} name={name} type={type} autoComplete={autoComplete}
+        placeholder={placeholder} required={required} />}
   </div>;
 }
 
@@ -48,7 +52,8 @@ export function SupplierAuthForm({ mode, nextPath }: { mode: "login" | "register
       router.replace(nextPath?.startsWith("/quote/") ? nextPath : "/workspace");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to continue. Please try again.");
+      setError(cause instanceof TypeError ? "We could not reach Eventorch. Check your connection and try again."
+        : cause instanceof Error ? cause.message : "Unable to continue. Please try again.");
     } finally {
       setPending(false);
     }
@@ -57,7 +62,7 @@ export function SupplierAuthForm({ mode, nextPath }: { mode: "login" | "register
   return <main className="min-h-dvh bg-background px-5 py-10 sm:px-8 lg:py-16">
     <div className="mx-auto max-w-5xl">
       <Link className="inline-flex items-center gap-2 text-sm font-semibold text-foreground" href="/">
-        <span className="grid size-7 place-items-center rounded-md bg-foreground text-background">e</span>
+        <span className="grid size-7 place-items-center rounded-md bg-foreground text-background"><Icon name="Briefcase" size={17} /></span>
         Eventorch
       </Link>
       <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-20">
@@ -81,14 +86,14 @@ export function SupplierAuthForm({ mode, nextPath }: { mode: "login" | "register
             </Link>
           </p>
         </div>
-        <form className="min-w-0 space-y-6" onSubmit={submit}>
+        <form className="min-w-0 space-y-6" onSubmit={submit} onChange={() => error && setError(null)}>
           {mode === "register" ? <>
             <section className="space-y-4" aria-labelledby="business-heading">
               <h2 className="m-0 text-lg font-semibold" id="business-heading">Business details</h2>
               <Field name="businessName" label="Business name" autoComplete="organization" />
               <div className="space-y-1.5">
                 <Label htmlFor="category">Main service</Label>
-                <Select name="category" value={category} onValueChange={setCategory}>
+                <Select name="category" value={category} onValueChange={(value) => { setCategory(value); setError(null); }}>
                   <SelectTrigger className="w-full" id="category" size="lg" variant="surface" aria-required="true">
                     <SelectValue placeholder="Choose a service" />
                   </SelectTrigger>
@@ -120,9 +125,10 @@ export function SupplierAuthForm({ mode, nextPath }: { mode: "login" | "register
           <Field name="email" label="Account email" type="email" autoComplete="username" />
           <Field name="password" label="Password" type="password"
             autoComplete={mode === "register" ? "new-password" : "current-password"} />
-          {error ? <p className="m-0 text-sm text-destructive" role="alert">{error}</p> : null}
+          {mode === "login" ? <Link className="block text-right text-sm font-medium text-foreground underline underline-offset-4" href="/forgot-password">Forgot password?</Link> : null}
+          {error ? <Alert variant="destructive" role="alert"><AlertTitle>Could not {mode === "register" ? "create account" : "sign in"}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
           <Button className="h-11 w-full" disabled={pending} type="submit">
-            <Icon name={mode === "register" ? "Briefcase" : "ArrowRight"} size={16} />
+            <Icon name={pending ? "Loader2" : mode === "register" ? "Briefcase" : "ArrowRight"} size={16} className={pending ? "animate-spin" : undefined} />
             {pending ? "Please wait…" : mode === "register" ? "Create supplier account" : "Sign in"}
           </Button>
         </form>

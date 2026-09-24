@@ -10,10 +10,11 @@ export function useLogout() {
   const router = useRouter();
 
   return async () => {
-    bffClient.post("auth/logout").catch(() => undefined);
+    await bffClient.post("auth/logout");
     tokenManager.invalidate();
     clearUser();
     await refresh();
     router.replace("/login");
+    router.refresh();
   };
 }

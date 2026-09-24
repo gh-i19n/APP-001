@@ -53,24 +53,11 @@ export interface UseSessionReturn {
   refresh: () => Promise<void>;
 }
 
-/** Body sent to POST /api/auth/session after a successful login/register/accept */
+/** Only the refresh token crosses the session boundary; metadata is resolved by the backend. */
 export interface SetSessionBody {
-  employee: {
-    id: string;
-    fullName: string;
-    email: string;
-    onboardingCompleted: boolean;
-    userType?: string | null;
-  };
   tokens: {
-    accessToken: string;
     refreshToken: string;
   };
-  organizationId: string | null;
-  organizationName: string | null;
-  orgRole: string | null;
-  claims: string[];
-  memberships: MembershipSummary[];
 }
 
 /** Response from GET /api/auth/token */

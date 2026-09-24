@@ -122,10 +122,10 @@ public class SupplierNetworkController {
         @NotBlank @Size(max = 30) String contactPhone,
         @URL @Size(max = 500) String website,
         String description,
-        @NotBlank String firstName,
-        @NotBlank String lastName,
-        @NotBlank @Email String email,
-        @NotBlank @Size(min = 8) String password
+        @NotBlank @Size(max = 100) String firstName,
+        @NotBlank @Size(max = 100) String lastName,
+        @NotBlank @Email @Size(max = 320) String email,
+        @NotBlank @Size(min = 8, max = 72) String password
     ) {}
 
     public record ClaimRequest(@NotBlank String token) {}

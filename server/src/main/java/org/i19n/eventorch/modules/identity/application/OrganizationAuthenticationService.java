@@ -8,6 +8,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -20,12 +21,14 @@ public class OrganizationAuthenticationService {
 
     @Transactional
     public AuthenticationResult login(String email, String password) {
-        User user = userRepository.findByEmail(email.toLowerCase().trim())
+        User user = userRepository.findByEmailForUpdate(email.toLowerCase().trim())
                                   .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid email or password");
         }
+
+        user.setLastLoginAt(Instant.now());
 
         // Fresh login lands in the default (oldest active) organization; the
         // client can switch afterwards. Refreshes preserve the pinned org.

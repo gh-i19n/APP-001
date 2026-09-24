@@ -18,7 +18,12 @@ export async function POST(request: Request) {
   if (origin && origin !== new URL(request.url).origin) {
     return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
   }
-  const body = await request.json();
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ message: "Check the form and try again." }, { status: 400 });
+  }
   const mode = body?.mode;
   if (mode !== "login" && mode !== "register") {
     return NextResponse.json({ message: "Choose sign in or registration." }, { status: 400 });
@@ -53,7 +58,11 @@ export async function POST(request: Request) {
   return response;
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+  }
   const refreshToken = (await cookies()).get("eventorch_supplier_refresh")?.value;
   if (refreshToken) {
     await fetch(`${backendUrl}/api/v1/authentication/logout`, {

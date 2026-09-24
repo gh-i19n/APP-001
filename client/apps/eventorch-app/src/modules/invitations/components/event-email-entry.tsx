@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/al
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { AuthShell } from "@/modules/auth/components/auth-shell";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { bffClient } from "@/lib/http/bff-client";
 import { tokenManager } from "@/lib/http/token-manager";
 import { useSession } from "@/lib/session";
@@ -89,7 +90,7 @@ export function EventEmailEntry() {
   ]);
 
   return (
-    <AuthShell>
+    <AuthShell eyebrow="Event invitation" title="Opening your event" description="Checking your account and organization access.">
       <Card className="border border-border bg-surface">
         <CardContent className="space-y-4 p-6">
           {error ? (
@@ -110,7 +111,7 @@ export function EventEmailEntry() {
             </>
           ) : (
             <div className="flex items-center justify-center gap-3 py-8 text-sm text-foreground-muted">
-              <span className="size-5 animate-spin rounded-full border-2 border-border border-t-accent" />
+              <Icon name="Loader2" size={20} className="animate-spin" />
               Opening your event workspace...
             </div>
           )}

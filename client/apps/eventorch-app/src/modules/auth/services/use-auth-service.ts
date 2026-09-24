@@ -21,12 +21,24 @@ const { useServiceMutation } = createServiceHooks<AuthService>(
   dependencies.AUTH_SERVICE,
 );
 
+export class AccountCreatedSessionError extends Error {
+  constructor() {
+    super("Your organization was created, but sign-in could not finish. Sign in with the account you just made.");
+  }
+}
+
 function safeLoginReturnPath(): string | null {
   if (typeof window === "undefined") return null;
   const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-  return returnTo?.startsWith("/") && !returnTo.startsWith("//")
-    ? returnTo
-    : null;
+  if (!returnTo?.startsWith("/") || returnTo.startsWith("//") || returnTo.includes("\\")) return null;
+  try {
+    const destination = new URL(returnTo, window.location.origin);
+    return destination.origin === window.location.origin
+      ? `${destination.pathname}${destination.search}${destination.hash}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function useLoginMutation() {
@@ -38,18 +50,22 @@ export function useLoginMutation() {
     (service, data: LoginPayload) => service.login(data),
     {
       onSuccess: async (response) => {
-        await establishSession(response);
+        try {
+          await establishSession(response);
+        } catch {
+          throw new Error("Your credentials were accepted, but the workspace session could not start. Try signing in again.");
+        }
         setUser(response.user);
         await refresh();
         const userType = response.user.userType;
-        if (!response.user.onboardingCompleted) {
-          router.push("/choose-role");
+        if (!response.user.onboardingCompleted && userType !== "CLIENT" && userType !== "SUPPLIER" && userType !== "VENDOR") {
+          router.replace("/setup");
         } else if (userType === "CLIENT") {
           window.location.href = PORTAL_URL;
-        } else if (userType === "VENDOR") {
+        } else if (userType === "SUPPLIER" || userType === "VENDOR") {
           window.location.href = VENDOR_URL;
         } else {
-          router.push(safeLoginReturnPath() ?? "/events");
+          router.replace(safeLoginReturnPath() ?? "/events");
         }
       },
     },
@@ -65,11 +81,25 @@ export function useRegisterMutation() {
     (service, data: RegisterOrganizationPayload) => service.register(data),
     {
       onSuccess: async (response) => {
-        await establishSession(response);
+        try {
+          await establishSession(response);
+        } catch {
+          throw new AccountCreatedSessionError();
+        }
         setUser(response.user);
         await refresh();
-        router.push("/choose-role");
+        router.replace("/setup");
       },
     },
+  );
+}
+
+export function useRequestPasswordResetMutation() {
+  return useServiceMutation((service, email: string) => service.requestPasswordReset(email));
+}
+
+export function useResetPasswordMutation() {
+  return useServiceMutation(
+    (service, data: { token: string; password: string }) => service.resetPassword(data.token, data.password),
   );
 }

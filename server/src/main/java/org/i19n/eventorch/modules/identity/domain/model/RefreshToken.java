@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.identity.domain.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -17,6 +18,10 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 public class RefreshToken extends BaseEntity {
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
