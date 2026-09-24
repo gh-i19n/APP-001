@@ -54,7 +54,12 @@ const createEventFieldsSchema = z.object({
   startDate: z.string().min(1, "Start date is required."),
   endDate: z.string().optional(),
   description: z.string().optional(),
-  attendeeCount: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  attendeeCount: z.coerce
+    .number()
+    .int("Use a whole number of attendees.")
+    .min(1, "Enter at least 1 attendee.")
+    .max(1_000_000, "Attendee count must be 1,000,000 or less.")
+    .optional(),
   planningBudget: z.coerce.number().min(0).optional(),
   corporateClient: z.string().optional(),
   leadPlannerName: z.string().optional(),

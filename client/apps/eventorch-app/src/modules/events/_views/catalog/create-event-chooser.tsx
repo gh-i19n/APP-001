@@ -86,7 +86,7 @@ export function CreateEventChooserView({
             onPhaseChange={setGenerationPhase}
           />
 
-          <div className="border-t border-border pt-6">
+          <div className="rounded-lg bg-surface-subtle p-4">
             <MainButton
               ariaLabel="Enter event details manually"
               className="h-auto flex-wrap items-center gap-2 p-0 text-left text-sm font-medium text-foreground-muted hover:bg-transparent hover:text-foreground"

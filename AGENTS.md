@@ -10,6 +10,7 @@
 
 - `DESIGN.md` is authoritative on visual decisions — colors, typography, layout, and icons.
 - Icons are law: they live in `client/packages/ui/src/lib/icons/` and render through the `Icon` component (`@eventorch/ui/lib/icons/icon`). Every page and surface must use them; a screen with no icon representation is unfinished. Pair a text label with a registry icon, and never use emoji or an inline SVG in place of one.
+- Do not use horizontal rules or border lines as visual separators anywhere in the application. Separate content with spacing and hierarchy. Add a horizontal divider only when the user explicitly requests one.
 
 ## Working agreement
 
