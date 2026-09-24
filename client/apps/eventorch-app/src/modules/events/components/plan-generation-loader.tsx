@@ -6,7 +6,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 
 import {
   planGenerationPhases,
-  planGenerationProgress,
+  planGenerationCompletedSteps,
   type PlanGenerationPhase,
   type PlanGenerationPhaseMeta,
 } from "../types/plan-generation";
@@ -25,7 +25,10 @@ export function PlanGenerationLoader({
         0,
         planGenerationPhases.findIndex((entry) => entry.key === phase),
       );
-  const progress = planGenerationProgress(phase);
+  const completedSteps = planGenerationCompletedSteps(phase);
+  const progress = Math.round(
+    (completedSteps / planGenerationPhases.length) * 100,
+  );
   const activeMeta = isComplete
     ? null
     : (planGenerationPhases[activeIndex] ?? planGenerationPhases[0]);
@@ -66,7 +69,7 @@ export function PlanGenerationLoader({
                 ? "Your understanding of the brief is ready."
                 : phase === "creating-event"
                   ? "Saving your event draft"
-                  : "Analyzing your brief"}
+                  : "Uploading and analyzing your brief"}
             </h2>
             <p className="max-w-md text-xs leading-relaxed text-foreground-muted">
               {isComplete
@@ -76,20 +79,20 @@ export function PlanGenerationLoader({
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">
-            <Progress className="h-1.5 bg-border" value={progress} />
+            <Progress
+              aria-label="Event creation steps complete"
+              className="h-1.5 bg-border"
+              value={progress}
+            />
             <div className="flex items-center justify-between text-xs text-foreground-muted">
               <span className="font-mono tabular-nums">
-                {progress}% complete
-              </span>
-              <span className="font-mono tabular-nums">
-                Step {Math.min(activeIndex + 1, planGenerationPhases.length)} of{" "}
-                {planGenerationPhases.length}
+                {completedSteps} of {planGenerationPhases.length} steps complete
               </span>
             </div>
           </div>
         </div>
 
-        <ol className="space-y-1.5">
+        <ol aria-label="Event brief creation steps" className="space-y-1.5">
           {planGenerationPhases.map((entry, index) => (
             <PhaseRow
               activeIndex={activeIndex}
@@ -128,6 +131,7 @@ function PhaseRow({
 
   return (
     <li
+      aria-current={state === "active" ? "step" : undefined}
       className={cn(
         "flex items-start gap-3 rounded-md border px-3 py-2.5 transition-colors",
         state === "active"

@@ -25,6 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.EnumSet;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -623,6 +626,28 @@ public class EventPermissions {
         }
         EventRole role = roleOf(eventId, userId);
         return role == null ? Set.of() : permissionsFor(role);
+    }
+
+    /** Resolves list-row permissions in one team lookup instead of one query per event. */
+    @Transactional(readOnly = true)
+    public Map<UUID, Set<EventPermission>> permissionsForEvents(
+            Collection<UUID> eventIds, UUID userId) {
+        if (userId == null || eventIds.isEmpty()) return Map.of();
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.isMember(userId, organizationId)) return Map.of();
+
+        Map<UUID, Set<EventPermission>> result = new HashMap<>();
+        if (membershipService.hasClaim(userId, organizationId,
+                OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) {
+            eventIds.forEach(id -> result.put(id, EnumSet.allOf(EventPermission.class)));
+            return result;
+        }
+        teamMemberRepository.findByUserIdAndEventIdIn(userId, eventIds).forEach(member -> {
+            if (member.getEventRole() != null) {
+                result.put(member.getEventId(), permissionsFor(member.getEventRole()));
+            }
+        });
+        return result;
     }
 
     private static boolean roleGrants(EventRole role, EventPermission permission) {

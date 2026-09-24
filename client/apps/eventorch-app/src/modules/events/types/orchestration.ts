@@ -197,6 +197,27 @@ export interface EventApiListItem {
   readonly completedServices: number;
   readonly blockedServices: number;
   readonly createdAt: string;
+  /** Effective capabilities for this row; absent in older list responses. */
+  readonly myPermissions?: readonly EventPermission[];
+}
+
+export interface EventPortfolioUpcomingEvent {
+  readonly id: string;
+  readonly slug: string | null;
+  readonly name: string | null;
+  readonly eventType: EventType | null;
+  readonly status: EventStatus;
+  readonly startDate: string;
+}
+
+export interface EventPortfolioSnapshot {
+  readonly asOf: string;
+  readonly scope: "ORGANIZATION" | "TEAM";
+  readonly totalEvents: number;
+  readonly activeEvents: number;
+  readonly conceptEvents: number;
+  readonly coordinationEvents: number;
+  readonly upcomingEvents: readonly EventPortfolioUpcomingEvent[];
 }
 
 export interface EventApiDetail extends EventApiListItem {

@@ -20,12 +20,16 @@ import {
 import { MainButton } from '@eventorch/ui/lib/button/index';
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { MouseEvent } from 'react';
+import { queryKeyRegistry } from '@/lib/react-query/query-keys';
+import { feedback } from '@/lib/tools/feedback';
 import {
   useChangeEventStatusMutation,
   useDeleteEventMutation,
 } from '../hooks/use-planner-event';
-import type { EventStatus } from '../types/orchestration';
+import type { EventPermission, EventStatus } from '../types/orchestration';
 
 type EventAction = 'close' | 'cancel' | 'delete';
 
@@ -88,6 +92,7 @@ interface DeleteEventDialogProps {
   readonly eventId: string;
   readonly eventName: string;
   readonly status: EventStatus;
+  readonly permissions: readonly EventPermission[];
 }
 
 /** Explains the safe close-then-delete lifecycle before executing the action. */
@@ -95,23 +100,38 @@ export function DeleteEventDialog({
   eventId,
   eventName,
   status,
+  permissions,
 }: DeleteEventDialogProps) {
+  const queryClient = useQueryClient();
   const deleteMutation = useDeleteEventMutation();
   const changeStatusMutation = useChangeEventStatusMutation();
   const config = getActionConfig(status);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const isLoading = deleteMutation.isPending || changeStatusMutation.isPending;
+  const isAllowed = config.action === 'delete'
+    ? permissions.includes('MANAGE_TEAM')
+    : permissions.includes('APPROVE_PLAN');
 
-  const handleConfirm = () => {
-    // Closing and cancelling are lifecycle transitions; only the explicit
-    // Delete event action should call the destructive deletion endpoint.
-    if (config.action === 'close' || config.action === 'cancel') {
-      changeStatusMutation.mutate({ eventId, newStatus: 'CANCELLED' });
-    } else {
-      deleteMutation.mutate(eventId);
+  const handleConfirm = async (event: MouseEvent<HTMLButtonElement>) => {
+    // Keep the confirmation open until the server confirms the transition.
+    event.preventDefault();
+    if (isLoading) return;
+    try {
+      if (config.action === 'delete') {
+        await deleteMutation.mutateAsync(eventId);
+      } else {
+        await changeStatusMutation.mutateAsync({ eventId, newStatus: 'CANCELLED' });
+      }
+      setDialogOpen(false);
+      feedback.success(config.action === 'delete' ? 'Event deleted' : 'Event cancelled');
+    } catch (error) {
+      feedback.error(error, 'The event action could not be completed. Please try again.');
+      await queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all });
     }
   };
+
+  if (!isAllowed) return null;
 
   return (
     <>
@@ -141,7 +161,9 @@ export function DeleteEventDialog({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog onOpenChange={setDialogOpen} open={dialogOpen}>
+      <AlertDialog onOpenChange={(open) => {
+        if (!isLoading) setDialogOpen(open);
+      }} open={dialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{config.title}</AlertDialogTitle>
@@ -150,12 +172,12 @@ export function DeleteEventDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isLoading}>Cancel</AlertDialogCancel>
             <AlertDialogAction asChild>
               <MainButton
                 className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
                 disabled={isLoading}
-                onClick={handleConfirm}
+                onClick={(event) => void handleConfirm(event)}
               >
                 {isLoading ? 'Processing…' : config.confirmText}
               </MainButton>

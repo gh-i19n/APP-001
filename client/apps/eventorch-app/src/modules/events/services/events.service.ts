@@ -6,6 +6,7 @@ import type {
   CreateEventPayload,
   EventApiDetail,
   EventApiListItem,
+  EventPortfolioSnapshot,
   EventBlueprint,
   EventStage,
   EventStatus,
@@ -73,6 +74,14 @@ export class EventsService {
     >("/api/v1/events", toQueryParameters(parameters));
 
     return unwrapApiResponse(response?.data, "Unable to load events.");
+  }
+
+  async getPortfolioSnapshot(asOf: string): Promise<EventPortfolioSnapshot> {
+    const response = await this.http.get<ApiResponse<EventPortfolioSnapshot>>(
+      "/api/v1/events/portfolio-snapshot",
+      { asOf },
+    );
+    return unwrapApiResponse(response?.data, "Unable to load the event snapshot.");
   }
 
   async getEvent(eventId: string): Promise<EventApiDetail> {

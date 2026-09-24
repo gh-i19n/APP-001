@@ -12,63 +12,52 @@ import Link from 'next/link'
 import { getEventLifecyclePath } from '../../lib/event-routing'
 import {
   eventTypeOptions,
-  type EventApiListItem,
+  type EventPortfolioUpcomingEvent,
 } from '../../types/orchestration'
 
 interface UpcomingEventsProps {
-  readonly items: readonly EventApiListItem[]
+  readonly items: readonly EventPortfolioUpcomingEvent[]
+  readonly asOf: string
 }
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24
 
 /** Calculates whole calendar days so the countdown does not drift with the current time of day. */
-function daysUntil(startDate: string): number {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const start = new Date(`${startDate}T00:00:00`)
-  return Math.round((start.getTime() - today.getTime()) / MS_PER_DAY)
+function daysUntil(startDate: string, asOf: string): number {
+  const dayNumber = (date: string) => {
+    const [year, month, day] = date.split('-').map(Number)
+    return Date.UTC(year, month - 1, day)
+  }
+  return Math.round((dayNumber(startDate) - dayNumber(asOf)) / MS_PER_DAY)
 }
 
 /** Shows the nearest dated events as a quiet timeline instead of duplicating full event cards. */
-export function UpcomingEvents({ items }: UpcomingEventsProps) {
-  const upcoming = items
-    .filter(
-      (item) =>
-        item.startDate &&
-        item.status !== 'COMPLETED' &&
-        item.status !== 'CANCELLED' &&
-        daysUntil(item.startDate) >= 0,
-    )
-    .sort(
-      (left, right) => daysUntil(left.startDate!) - daysUntil(right.startDate!),
-    )
-    .slice(0, 3)
-
-  if (upcoming.length === 0) {
+export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
+  if (items.length === 0) {
     return (
       <EmptyState
-        className='bg-surface p-6'
+        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
         icon={<Icon name='Calendar' />}
-        title='No upcoming dates'
-        description='Dated active events will appear here.'
+        title='No upcoming events'
+        description='Add a start date to an event to see it here.'
       />
     )
   }
 
   return (
-    <Card className='overflow-hidden'>
+    <Card className='h-full min-h-48 overflow-hidden'>
       <CardHeader>
         <div className='flex items-center gap-3'>
           <Icon strokeWidth={1.5} name='Calendar' size={16} />
           <CardTitle className='text-base font-semibold'>
-            Upcoming Events
+            Upcoming events
           </CardTitle>
         </div>
       </CardHeader>
-      <CardContent className='px-0'>
+      <CardContent>
         <ul className='m-0 list-none space-y-2'>
-          {upcoming.map((item) => {
-            const days = daysUntil(item.startDate!)
+          {items.map((item) => {
+            const days = daysUntil(item.startDate, asOf)
             const typeLabel =
               eventTypeOptions.find((option) => option.value === item.eventType)
                 ?.label ?? 'Event'

@@ -131,12 +131,9 @@ export function OpenItemsWidget() {
   const myWork = useMyWorkAcrossOrg()
   const myIssues = useMyIssuesAcrossOrg()
 
-  const isLoading = myWork.isLoading || myIssues.isLoading
-  const isError = myWork.isError || myIssues.isError
-
-  if (isLoading) {
+  if (myWork.isLoading && myIssues.isLoading) {
     return (
-      <Card>
+      <Card className='h-full min-h-48'>
         <CardHeader>
           <CardTitle className='text-base'>Your open work</CardTitle>
         </CardHeader>
@@ -149,55 +146,53 @@ export function OpenItemsWidget() {
     )
   }
 
-  if (isError) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className='text-base'>Your open work</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Your open work could not be loaded' tone='risk'>
-            <MainButton
-              className='mt-2'
-              onClick={() => void Promise.all([myWork.refetch(), myIssues.refetch()])}
-              size='sm'
-              variant='outline'
-            >
-              Try again
-            </MainButton>
-          </InlineNotice>
-        </CardContent>
-      </Card>
-    )
-  }
-
   const rows = [
     ...(myWork.data ?? []).map(taskToRow),
     ...(myIssues.data ?? []).map(issueToRow),
   ]
+  const hasMissingSource = myWork.isLoading || myWork.isError ||
+    myIssues.isLoading || myIssues.isError
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && !hasMissingSource) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 border border-border'
+        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
-        title='Your queue is clear'
-        description='No open work is assigned to you across the portfolio.'
+        title="You're all caught up"
+        description='Nothing is assigned to you right now.'
       />
     )
   }
 
   return (
-    <Card>
+    <Card className='h-full min-h-48'>
       <CardHeader className='pb-0'>
-        <CardTitle className='text-base'>Your open work</CardTitle>
+        <CardTitle className='text-base'>Your work</CardTitle>
       </CardHeader>
-      <CardContent className='px-0 pt-4'>
-        <ul className='m-0 max-h-96 list-none space-y-2 overflow-y-auto p-0'>
-          {sortForDisplay(rows).map((row) => (
-            <OpenItemRowView key={row.key} row={row} />
-          ))}
-        </ul>
+      <CardContent className='flex flex-col gap-3 pt-4'>
+        {myWork.isError ? (
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myWork.data ? 'Your tasks could not be refreshed' : 'Your tasks could not be loaded'} tone='risk'>
+            <MainButton className='mt-2' onClick={() => void myWork.refetch()} size='sm' variant='outline'>Try again</MainButton>
+          </InlineNotice>
+        ) : myWork.isLoading ? (
+          <p className='text-sm text-foreground-muted'>Loading your tasks…</p>
+        ) : null}
+        {myIssues.isError ? (
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myIssues.data ? 'Your questions could not be refreshed' : 'Your questions could not be loaded'} tone='risk'>
+            <MainButton className='mt-2' onClick={() => void myIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
+          </InlineNotice>
+        ) : myIssues.isLoading ? (
+          <p className='text-sm text-foreground-muted'>Loading your questions…</p>
+        ) : null}
+        {rows.length > 0 ? (
+          <ul className='m-0 max-h-96 list-none space-y-2 overflow-y-auto p-0'>
+            {sortForDisplay(rows).map((row) => (
+              <OpenItemRowView key={row.key} row={row} />
+            ))}
+          </ul>
+        ) : (
+          <p className='text-sm text-foreground-muted'>Nothing to show yet.</p>
+        )}
       </CardContent>
     </Card>
   )

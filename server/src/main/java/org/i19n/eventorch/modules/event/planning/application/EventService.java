@@ -38,6 +38,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -75,6 +77,10 @@ public class EventService {
     @Transactional
     public Event createEvent(CreateEventCommand command) {
         UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.hasClaim(tenantContext.getUserId(), organizationId,
+                OrgClaims.OrgClaim.EVENTS_CREATE)) {
+            throw new AccessDeniedException("Event creation is not permitted for this organization member.");
+        }
         if (!command.isCreatedFromBrief() && command.getStartDate() == null) {
             throw new IllegalArgumentException("An event start date is required.");
         }
@@ -210,20 +216,56 @@ public class EventService {
         // events they are a team member of (mirrors EventPermissions.can). A
         // member with no events gets an empty page rather than a malformed
         // empty IN clause.
-        Collection<UUID> restrictToEventIds = null;
-        if (!membershipService.hasClaim(
-                tenantContext.getUserId(), organizationId, OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
-            restrictToEventIds = teamMemberRepository
-                .findByUserId(tenantContext.getUserId()).stream()
-                .map(EventTeamMember::getEventId)
-                .collect(Collectors.toSet());
-            if (restrictToEventIds.isEmpty()) {
-                return PaginatedResponse.from(Page.empty(pageable));
-            }
+        Collection<UUID> restrictToEventIds = visibleEventIds(organizationId);
+        if (restrictToEventIds != null && restrictToEventIds.isEmpty()) {
+            return PaginatedResponse.from(Page.empty(pageable));
         }
 
         var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds, currentStage);
         return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
+    }
+
+    /** Returns complete counts and the nearest dates across the caller's visible events. */
+    @Transactional(readOnly = true)
+    public EventPortfolioSnapshot portfolioSnapshot(LocalDate asOf) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        Collection<UUID> restrictToEventIds = visibleEventIds(organizationId);
+        boolean organizationWide = restrictToEventIds == null;
+        if (restrictToEventIds != null && restrictToEventIds.isEmpty()) {
+            return new EventPortfolioSnapshot(asOf, false, 0, 0, 0, 0, java.util.List.of());
+        }
+
+        var visible = EventSpecification.build(organizationId, null, null, restrictToEventIds);
+        org.springframework.data.jpa.domain.Specification<Event> active = visible.and(
+            (root, query, cb) -> root.get("status").in(
+                EventStatus.PLANNING, EventStatus.COORDINATION, EventStatus.EXECUTION));
+        long totalEvents = eventRepository.count(visible);
+        long activeEvents = eventRepository.count(active);
+        long conceptEvents = eventRepository.count(active.and(
+            EventSpecification.build(organizationId, null, null, restrictToEventIds, EventStage.CONCEPT)));
+        long coordinationEvents = eventRepository.count(active.and(
+            EventSpecification.build(organizationId, null, null, restrictToEventIds, EventStage.COORDINATION)));
+        var upcoming = eventRepository.findAll(
+            active.and((root, query, cb) -> cb.greaterThanOrEqualTo(
+                root.<LocalDate>get("startDate"), asOf)),
+            PageRequest.of(0, 3, Sort.by("startDate").ascending().and(Sort.by("id").ascending()))
+        ).getContent();
+        return new EventPortfolioSnapshot(asOf, organizationWide, totalEvents, activeEvents,
+            conceptEvents, coordinationEvents, upcoming);
+    }
+
+    /** Null means the member has organization-wide view access. */
+    private Collection<UUID> visibleEventIds(UUID organizationId) {
+        if (!membershipService.isMember(tenantContext.getUserId(), organizationId)) {
+            return Set.of();
+        }
+        if (membershipService.hasClaim(tenantContext.getUserId(), organizationId,
+                OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
+            return null;
+        }
+        return teamMemberRepository.findByUserId(tenantContext.getUserId()).stream()
+            .map(EventTeamMember::getEventId)
+            .collect(Collectors.toSet());
     }
 
 
@@ -347,7 +389,8 @@ public class EventService {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
-        if (event.isGraphLocked()) {
+        if (event.isGraphLocked() && event.getStatus() != EventStatus.CANCELLED
+                && event.getStatus() != EventStatus.COMPLETED) {
             throw new InvalidTransitionException(
                 "Cannot delete event while status is " + event.getStatus()
                     + ". Cancel the event first.");

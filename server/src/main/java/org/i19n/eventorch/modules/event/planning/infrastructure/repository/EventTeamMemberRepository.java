@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +36,8 @@ public interface EventTeamMemberRepository
     List<EventTeamMember> findByEventIdOrderByCreatedAtAsc(UUID eventId);
 
     List<EventTeamMember> findByUserId(UUID userId);
+
+    List<EventTeamMember> findByUserIdAndEventIdIn(UUID userId, Collection<UUID> eventIds);
 
     Optional<EventTeamMember> findByIdAndEventId(UUID id, UUID eventId);
 

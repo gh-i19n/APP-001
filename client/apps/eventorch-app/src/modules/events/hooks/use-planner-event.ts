@@ -71,6 +71,14 @@ export function useEventList(parameters: EventListParameters = {}) {
   );
 }
 
+export function useEventPortfolioSnapshot(asOf: string) {
+  return useServiceQuery(
+    queryKeyRegistry.events.portfolioSnapshot(asOf),
+    (service) => service.getPortfolioSnapshot(asOf),
+    { staleTime: 30_000 },
+  );
+}
+
 export function useCreateEventMutation() {
   return useServiceMutation(
     (service, payload: CreateEventPayload) => service.createEvent(payload),

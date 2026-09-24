@@ -19,11 +19,15 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { DeleteEventDialog } from '../../components/delete-event-dialog'
 import { EventCatalogShell } from '../../components/event-catalog-shell'
-import { useEventList } from '../../hooks/use-planner-event'
+import {
+  useEventList,
+  useEventPortfolioSnapshot,
+} from '../../hooks/use-planner-event'
 import { getEventLifecyclePath } from '../../lib/event-routing'
 import {
   eventTypeOptions,
   type EventApiListItem,
+  type EventPortfolioSnapshot,
 } from '../../types/orchestration'
 import {
   getEventLifecycleStatus,
@@ -54,6 +58,15 @@ const PORTFOLIO_SIZE = 100
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 250
 
+function localDateToday(): string {
+  const today = new Date()
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
 const stageOptions: { label: string; value: LifecycleStatus }[] = [
   { label: 'Concept', value: 'CONCEPT' },
   { label: 'Coordination', value: 'COORDINATION' },
@@ -68,47 +81,35 @@ function displayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
 }
 
+function canManageEventFromDirectory(item: EventApiListItem): boolean {
+  const terminal = item.status === 'COMPLETED' || item.status === 'CANCELLED'
+  return (item.myPermissions ?? []).includes(terminal ? 'MANAGE_TEAM' : 'APPROVE_PLAN')
+}
+
 /** Summarises the portfolio without introducing a chart whose segments repeat the directory below. */
 function PortfolioSummary({
-  items,
-  totalEvents,
+  snapshot,
 }: {
-  readonly items: readonly EventApiListItem[]
-  readonly totalEvents: number
+  readonly snapshot: EventPortfolioSnapshot
 }) {
-  const active = items.filter(
-    (item) => item.status !== 'COMPLETED' && item.status !== 'CANCELLED',
-  )
-  const coordination = active.filter(
-    (item) => getEventLifecycleStatus(item) === 'COORDINATION',
-  )
-  const concept = active.filter(
-    (item) => getEventLifecycleStatus(item) === 'CONCEPT',
-  )
-  const nextDate = active
-    .filter(
-      (item) =>
-        item.startDate &&
-        new Date(item.startDate) >= new Date(new Date().toDateString()),
-    )
-    .sort((left, right) => left.startDate!.localeCompare(right.startDate!))[0]
+  const nextDate = snapshot.upcomingEvents[0]
 
   const metrics = [
     {
       label: 'Events',
-      value: String(active.length),
+      value: String(snapshot.activeEvents),
       context: 'In progress',
       icon: 'Briefcase',
     },
     {
       label: 'Concept',
-      value: String(concept.length),
+      value: String(snapshot.conceptEvents),
       context: 'In the concept stage',
       icon: 'ClipboardText',
     },
     {
       label: 'Coordination',
-      value: String(coordination.length),
+      value: String(snapshot.coordinationEvents),
       context: 'In the coordination stage',
       icon: 'ArrowRotateRight',
     },
@@ -117,7 +118,7 @@ function PortfolioSummary({
       value: nextDate ? displayName(nextDate.name) : 'None scheduled',
       context: nextDate
         ? formatDateRange(nextDate.startDate, null)
-        : 'Add a date to surface the next event',
+        : 'Add a start date to an event to see it here',
       icon: 'Calendar',
     },
   ] as const
@@ -129,21 +130,18 @@ function PortfolioSummary({
           id="portfolio-summary-title"
           className="text-lg font-semibold tracking-tight"
         >
-          Portfolio snapshot
+          At a glance
         </h2>
-        <p className="m-0 text-xs text-foreground-muted">
-          {totalEvents > items.length
-            ? `Latest ${items.length} of ${totalEvents} events`
-            : `${totalEvents} event${totalEvents === 1 ? '' : 's'}`}
+        <p className="m-0 text-sm text-foreground-muted">
+          {snapshot.totalEvents} {snapshot.totalEvents === 1 ? 'event' : 'events'}
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
           <Card
             key={metric.label}
             className={cn(
               'min-h-36 px-0',
-              metric.label === 'Next event' && 'sm:col-span-2 lg:col-span-2',
             )}
           >
             <CardContent className="flex flex-1 flex-col justify-between gap-6">
@@ -161,12 +159,17 @@ function PortfolioSummary({
               </div>
               <div className="min-w-0">
                 <p
-                  className="truncate text-2xl font-semibold tracking-tight text-foreground tabular-nums"
+                  className={cn(
+                    'font-semibold tracking-tight text-foreground tabular-nums',
+                    metric.label === 'Next event'
+                      ? 'line-clamp-2 break-words text-base leading-snug'
+                      : 'truncate text-2xl',
+                  )}
                   title={metric.value}
                 >
                   {metric.value}
                 </p>
-                <p className="mt-1 text-xs text-foreground-muted">
+                <p className="mt-1 text-sm text-foreground-muted">
                   {metric.context}
                 </p>
               </div>
@@ -183,7 +186,7 @@ function EventDirectorySkeleton() {
   return (
     <div
       aria-label="Loading events"
-      className="divide-y divide-border rounded-xl bg-surface "
+      className="flex flex-col gap-2 rounded-xl bg-surface"
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -203,6 +206,7 @@ function EventDirectorySkeleton() {
 
 /** The organisation-level events workspace: orient, find an event, and act on portfolio signals. */
 export function EventListView() {
+  const asOf = localDateToday()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [stageFilter, setStageFilter] = useState<LifecycleStatus | null>(null)
@@ -231,15 +235,20 @@ export function EventListView() {
     size: PAGE_SIZE,
   })
   const {
-    data: portfolio,
-    isLoading: isPortfolioLoading,
-    isError: isPortfolioError,
-    refetch: refetchPortfolio,
+    data: snapshot,
+    isLoading: isSnapshotLoading,
+    isError: isSnapshotError,
+    refetch: refetchSnapshot,
+  } = useEventPortfolioSnapshot(asOf)
+  const {
+    data: recentEvents,
+    isLoading: areRecentEventsLoading,
+    isError: recentEventsError,
+    refetch: refetchRecentEvents,
   } = useEventList({ size: PORTFOLIO_SIZE })
-  const allItems = paginated?.content ?? []
-  const items = allItems
-  const portfolioItems = portfolio?.content ?? []
-  const portfolioCount = portfolio?.totalElements ?? 0
+  const items = paginated?.content ?? []
+  const hasAvailableActions = items.some(canManageEventFromDirectory)
+  const recentItems = recentEvents?.content ?? []
   useEffect(() => {
     const totalPages = paginated?.totalPages ?? 0
     if (page > 0 && page >= totalPages) {
@@ -252,11 +261,6 @@ export function EventListView() {
     !search.trim() &&
     !stageFilter &&
     paginated?.totalElements === 0
-  const showPortfolioSignals =
-    !isFirstEventState &&
-    !isPortfolioLoading &&
-    !isPortfolioError &&
-    portfolioCount > 0
   return (
     <EventCatalogShell contentClassName="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-8 px-4 py-8 sm:px-6 lg:py-10">
       <PageHeader
@@ -291,7 +295,7 @@ export function EventListView() {
         />
       ) : null}
 
-      {!isFirstEventState && isPortfolioLoading ? (
+      {!isFirstEventState && isSnapshotLoading ? (
         <section
           aria-label="Loading portfolio snapshot"
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -301,19 +305,22 @@ export function EventListView() {
           ))}
         </section>
       ) : null}
-      {!isFirstEventState && isPortfolioError ? (
+      {!isFirstEventState && isSnapshotError ? (
         <InlineNotice
           icon={<Icon name="Warning2" size={16} />}
-          title="Portfolio snapshot could not be loaded"
+          title={snapshot
+            ? 'Event overview could not be refreshed'
+            : 'Event overview could not be loaded'}
           tone="risk"
         >
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
             <span>
-              Event results are still available below. Try again to load
-              portfolio signals.
+              {snapshot
+                ? 'Showing the last counts and dates we loaded. Your events and work are still here.'
+                : 'We could not load the counts or upcoming dates. Your events and work are still available.'}
             </span>
             <MainButton
-              onClick={() => void refetchPortfolio()}
+              onClick={() => void refetchSnapshot()}
               size="sm"
               variant="outline"
             >
@@ -322,34 +329,56 @@ export function EventListView() {
           </div>
         </InlineNotice>
       ) : null}
-      {showPortfolioSignals ? (
-        <>
-          <PortfolioSummary
-            items={portfolioItems}
-            totalEvents={portfolioCount}
-          />
-          <section aria-label="Portfolio signals">
-            <p className="mb-3 text-xs text-foreground-muted">
-              Snapshot metrics and upcoming dates use the latest{' '}
-              {portfolioItems.length} of {portfolioCount} events. Collaboration
-              signals and your work queue are organization-wide.
-            </p>
-            <div className="grid items-start gap-6 lg:grid-cols-3">
-              <NeedsAttentionWidget items={portfolioItems} />
-              <UpcomingEvents items={portfolioItems} />
-              <OpenItemsWidget />
-            </div>
-          </section>
-        </>
+      {!isFirstEventState && snapshot ? (
+        <PortfolioSummary snapshot={snapshot} />
+      ) : null}
+      {!isFirstEventState ? (
+        <section aria-label="Portfolio signals">
+          <div className={cn('grid items-stretch gap-6', snapshot ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
+            <NeedsAttentionWidget
+              items={recentItems}
+              itemsLoading={areRecentEventsLoading}
+              itemsError={recentEventsError}
+              retryItems={() => void refetchRecentEvents()}
+            />
+            {snapshot ? (
+              <UpcomingEvents items={snapshot.upcomingEvents} asOf={snapshot.asOf} />
+            ) : null}
+            <OpenItemsWidget />
+          </div>
+        </section>
       ) : null}
 
       {!isFirstEventState ? (
-        <section>
+        <section className="flex flex-col gap-4">
+          {isError && items.length > 0 ? (
+            <InlineNotice
+              icon={<Icon name="Warning2" size={16} />}
+              title="Events could not be refreshed"
+              tone="risk"
+            >
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+                <span>Showing the results we loaded earlier.</span>
+                <MainButton onClick={() => void refetch()} size="sm" variant="outline">
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
           <Card className="overflow-hidden">
             <CardHeader className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <CardTitle className="text-xl font-semibold tracking-tight text-foreground">
-                My Events
-              </CardTitle>
+              <div>
+                <CardTitle className="text-xl font-semibold tracking-tight text-foreground">
+                  Events
+                </CardTitle>
+                {snapshot ? (
+                  <p className="mt-1 text-xs text-foreground-muted">
+                    {snapshot.scope === 'ORGANIZATION'
+                      ? 'All events in your organization'
+                      : "Events where you're on the team"}
+                  </p>
+                ) : null}
+              </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <Select
                   onValueChange={(value) => {
@@ -401,7 +430,7 @@ export function EventListView() {
             <CardContent className="p-0" data-tour="event-list">
               {isLoading ? (
                 <EventDirectorySkeleton />
-              ) : isError ? (
+              ) : isError && items.length === 0 ? (
                 <InlineNotice
                   icon={<Icon name="Warning2" size={16} />}
                   title="Events could not be loaded"
@@ -444,35 +473,37 @@ export function EventListView() {
               ) : (
                 <Table
                   className="min-w-[720px] table-fixed"
-                  containerClassName="rounded-xl border border-border/60 bg-surface shadow-none"
+                  containerClassName="rounded-none border-0 bg-surface shadow-none"
                 >
                   <TableHeader className="bg-muted">
                     <TableRow>
-                      <TableHead className="w-[30%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <TableHead className="w-[30%] text-xs font-medium text-muted-foreground">
                         Event
                       </TableHead>
-                      <TableHead className="w-[18%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <TableHead className="w-[18%] text-xs font-medium text-muted-foreground">
                         Services
                       </TableHead>
-                      <TableHead className="w-[16%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <TableHead className="w-[16%] text-xs font-medium text-muted-foreground">
                         Stage
                       </TableHead>
-                      <TableHead className="w-[15%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                        Start Date
+                      <TableHead className="w-[15%] text-xs font-medium text-muted-foreground">
+                        Start date
                       </TableHead>
-                      <TableHead className="w-[15%] text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                        End Date
+                      <TableHead className="w-[15%] text-xs font-medium text-muted-foreground">
+                        End date
                       </TableHead>
-                      <TableHead className="w-[6%] text-right text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
+                      {hasAvailableActions ? (
+                        <TableHead className="w-[6%] text-right text-xs font-medium text-muted-foreground">
+                          <span className="sr-only">Actions</span>
+                        </TableHead>
+                      ) : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {items.map((item) => {
                       const status = getEventLifecycleStatus(item)
                       return (
-                        <TableRow key={item.id} className="hover:bg-muted/50">
+                        <TableRow key={item.id} className="border-0 hover:bg-muted/50">
                           <TableCell className="py-4">
                             <Link
                               className="no-underline"
@@ -522,13 +553,16 @@ export function EventListView() {
                           <TableCell className="py-4">
                             {formatDateRange(item.endDate, null)}
                           </TableCell>
-                          <TableCell className="py-4 text-right">
-                            <DeleteEventDialog
-                              eventId={item.id}
-                              eventName={displayName(item.name)}
-                              status={item.status ?? 'PLANNING'}
-                            />
-                          </TableCell>
+                          {hasAvailableActions ? (
+                            <TableCell className="py-4 text-right">
+                              <DeleteEventDialog
+                                eventId={item.id}
+                                eventName={displayName(item.name)}
+                                status={item.status ?? 'PLANNING'}
+                                permissions={item.myPermissions ?? []}
+                              />
+                            </TableCell>
+                          ) : null}
                         </TableRow>
                       )
                     })}

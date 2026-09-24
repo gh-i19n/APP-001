@@ -9,19 +9,22 @@ export interface PlanGenerationPhaseMeta {
 export const planGenerationPhases: readonly PlanGenerationPhaseMeta[] = [
   {
     key: "creating-event",
-    label: "Creating draft event",
+    label: "Create event draft",
     detail: "Reserving a slot in your workspace.",
   },
   {
     key: "analyzing",
-    label: "Preparing your brief understanding",
-    detail: "Analyzing the brief and saving its reviewable understanding.",
+    label: "Upload and analyze brief",
+    detail:
+      "Saving the source and preparing a reviewable understanding. This may take a moment.",
   },
 ];
 
-export function planGenerationProgress(phase: PlanGenerationPhase): number {
-  if (phase === "done") return 100;
+export function planGenerationCompletedSteps(
+  phase: PlanGenerationPhase,
+): number {
+  if (phase === "done") return planGenerationPhases.length;
   const index = planGenerationPhases.findIndex((entry) => entry.key === phase);
   if (index < 0) return 0;
-  return Math.round(((index + 1) / planGenerationPhases.length) * 100);
+  return index;
 }

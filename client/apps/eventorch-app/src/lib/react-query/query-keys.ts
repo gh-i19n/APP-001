@@ -3,6 +3,8 @@ export const queryKeyRegistry = {
     all: ["events"] as const,
     list: (parameters?: Record<string, string>) =>
       ["events", "list", parameters] as const,
+    portfolioSnapshot: (asOf: string) =>
+      ["events", "portfolio-snapshot", asOf] as const,
     detail: (identifier: string) => ["events", identifier] as const,
     dashboard: (identifier: string) =>
       ["events", identifier, "dashboard"] as const,

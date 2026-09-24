@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.application.ConceptAmendmentSer
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventPortfolioSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.StageReadinessService;
@@ -36,8 +37,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @RestController
@@ -65,6 +68,13 @@ public class EventController {
             @RequestParam(required = false) EventStage currentStage) {
         PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search, currentStage);
         return ResponseEntity.ok(ApiResponse.success(toEventListResponse(result)));
+    }
+
+    @GetMapping("/portfolio-snapshot")
+    public ResponseEntity<ApiResponse<EventPortfolioSnapshotResponse>> portfolioSnapshot(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return ResponseEntity.ok(ApiResponse.success(
+            EventPortfolioSnapshotResponse.from(eventService.portfolioSnapshot(asOf))));
     }
 
     @PostMapping
@@ -220,8 +230,12 @@ public class EventController {
     }
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
+        var eventIds = result.content().stream().map(Event::getId).toList();
+        var permissions = eventPermissions.permissionsForEvents(eventIds, tenantContext.getUserId());
         return new PaginatedResponse<>(
-                result.content().stream().map(EventListResponse::from).toList(),
+                result.content().stream().map(event -> EventListResponse.from(event,
+                    permissions.getOrDefault(event.getId(), java.util.Set.of()).stream()
+                        .map(Enum::name).sorted().toList())).toList(),
                 result.page(),
                 result.size(),
                 result.totalElements(),

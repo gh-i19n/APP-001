@@ -225,13 +225,19 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
 /** Surfaces portfolio risks as actionable event-level signals, with a calm no-attention state. */
 export function NeedsAttentionWidget({
   items,
+  itemsLoading,
+  itemsError,
+  retryItems,
 }: {
   readonly items: readonly EventApiListItem[]
+  readonly itemsLoading: boolean
+  readonly itemsError: boolean
+  readonly retryItems: () => void
 }) {
   const unassignedIssues = useUnassignedIssuesAcrossOrg()
-  if (unassignedIssues.isLoading) {
+  if (itemsLoading && unassignedIssues.isLoading) {
     return (
-      <Card>
+        <Card className='h-full min-h-48'>
         <CardHeader><CardTitle className='text-base'>Needs attention</CardTitle></CardHeader>
         <CardContent className='space-y-3'>
           <Skeleton className='h-4 w-2/3' />
@@ -241,55 +247,68 @@ export function NeedsAttentionWidget({
       </Card>
     )
   }
-  if (unassignedIssues.isError) {
-    return (
-      <Card>
-        <CardHeader><CardTitle className='text-base'>Needs attention</CardTitle></CardHeader>
-        <CardContent>
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Portfolio signals could not be loaded' tone='risk'>
-            <MainButton className='mt-2' onClick={() => void unassignedIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
-          </InlineNotice>
-        </CardContent>
-      </Card>
-    )
-  }
-  const events = buildEventAttention(items, unassignedIssues.data ?? [])
+  const events = buildEventAttention(
+    items,
+    unassignedIssues.data ?? [],
+  )
+  const hasMissingSource = itemsLoading || itemsError ||
+    unassignedIssues.isLoading || unassignedIssues.isError
   const criticalCount = events.filter((event) =>
     event.signals.some((signal) => signal.critical),
   ).length
 
-  if (events.length === 0) {
+  if (events.length === 0 && !hasMissingSource) {
     return (
       <EmptyState
-        className='min-h-48 bg-surface p-6 border border-border'
+        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
-        title='No attention needed'
-        description='No stalled gates, blocked services, or unresolved conflicts were found in the events and collaboration data currently loaded.'
+        title='Nothing needs attention'
+        description='No issues showed up in the recent events we checked.'
       />
     )
   }
 
   return (
-    <Card className='border-border shadow-none'>
-      <CardHeader className='px-1 pb-0 pt-0'>
+    <Card className='h-full min-h-48 border-border shadow-none'>
+      <CardHeader className='pb-0 pt-0'>
         <div className='flex items-center justify-between gap-3'>
           <CardTitle className='text-base'>Needs attention</CardTitle>
-          <Badge
-            className='h-5 rounded-md px-1.5 text-[11px]'
-            variant={criticalCount > 0 ? 'danger' : 'secondary'}
-          >
-            {criticalCount > 0
-              ? `${criticalCount} critical`
-              : `${events.length} to review`}
-          </Badge>
+          {events.length > 0 ? (
+            <Badge
+              className='h-5 rounded-md px-1.5 text-[11px]'
+              variant={criticalCount > 0 ? 'danger' : 'secondary'}
+            >
+              {criticalCount > 0
+                ? `${criticalCount} critical`
+                : `${events.length} to review`}
+            </Badge>
+          ) : null}
         </div>
       </CardHeader>
-      <CardContent className='px-0'>
-        <ul className='m-0 list-none space-y-1 p-0'>
-          {events.map((event) => (
-            <EventAttentionRow event={event} key={event.eventId} />
-          ))}
-        </ul>
+      <CardContent className='flex flex-col gap-3'>
+        {itemsError ? (
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={items.length > 0 ? 'Recent events could not be refreshed' : 'Recent events could not be loaded'} tone='risk'>
+            <MainButton className='mt-2' onClick={retryItems} size='sm' variant='outline'>Try again</MainButton>
+          </InlineNotice>
+        ) : itemsLoading ? (
+          <p className='text-sm text-foreground-muted'>Loading recent events…</p>
+        ) : null}
+        {unassignedIssues.isError ? (
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={unassignedIssues.data ? 'Unassigned issues could not be refreshed' : 'Unassigned issues could not be loaded'} tone='risk'>
+            <MainButton className='mt-2' onClick={() => void unassignedIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
+          </InlineNotice>
+        ) : unassignedIssues.isLoading ? (
+          <p className='text-sm text-foreground-muted'>Loading unassigned issues…</p>
+        ) : null}
+        {events.length > 0 ? (
+          <ul className='m-0 list-none space-y-1 p-0'>
+            {events.map((event) => (
+              <EventAttentionRow event={event} key={event.eventId} />
+            ))}
+          </ul>
+        ) : (
+          <p className='text-sm text-foreground-muted'>Nothing to show yet.</p>
+        )}
       </CardContent>
     </Card>
   )
