@@ -7,7 +7,9 @@ import {
   CardTitle,
 } from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
+import { MainButton } from '@eventorch/ui/lib/button'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
@@ -153,8 +155,17 @@ export function OpenItemsWidget() {
         <CardHeader>
           <CardTitle className='text-base'>Your open work</CardTitle>
         </CardHeader>
-        <CardContent className='text-sm text-danger'>
-          Unable to load your open items. Refresh to retry.
+        <CardContent>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Your open work could not be loaded' tone='risk'>
+            <MainButton
+              className='mt-2'
+              onClick={() => void Promise.all([myWork.refetch(), myIssues.refetch()])}
+              size='sm'
+              variant='outline'
+            >
+              Try again
+            </MainButton>
+          </InlineNotice>
         </CardContent>
       </Card>
     )

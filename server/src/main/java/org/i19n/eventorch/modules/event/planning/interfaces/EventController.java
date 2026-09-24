@@ -61,8 +61,9 @@ public class EventController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(required = false) EventStatus status,
-            @RequestParam(required = false) String search) {
-        PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search);
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) EventStage currentStage) {
+        PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search, currentStage);
         return ResponseEntity.ok(ApiResponse.success(toEventListResponse(result)));
     }
 

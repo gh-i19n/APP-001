@@ -18,17 +18,20 @@ interface PlanGenerationLoaderProperties {
 export function PlanGenerationLoader({
   phase,
 }: PlanGenerationLoaderProperties) {
-  const activeIndex = planGenerationPhases.findIndex(
-    (entry) => entry.key === phase,
-  );
   const isComplete = phase === "done";
+  const activeIndex = isComplete
+    ? planGenerationPhases.length
+    : Math.max(
+        0,
+        planGenerationPhases.findIndex((entry) => entry.key === phase),
+      );
   const progress = planGenerationProgress(phase);
   const activeMeta = isComplete
     ? null
     : (planGenerationPhases[activeIndex] ?? planGenerationPhases[0]);
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-surface max-w-4xl w-full">
+    <div className="relative w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-surface">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary/8 blur-3xl" />
         <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-primary/4 blur-3xl" />
@@ -50,21 +53,26 @@ export function PlanGenerationLoader({
             )}
           </span>
           <div className="space-y-2">
-            <p className="text-primary text-xs font-semibold">
-              {isComplete
-                ? "Understanding of the brief ready"
-                : "Eventorch is working"}
+            <p
+              aria-atomic="true"
+              aria-live="polite"
+              className="text-primary text-xs font-semibold"
+              role="status"
+            >
+              {isComplete ? "Brief understanding ready" : activeMeta?.label}
             </p>
             <h2 className="text-2xl font-medium tracking-tight text-foreground">
               {isComplete
                 ? "Your understanding of the brief is ready."
-                : "Building the understanding of the brief"}
+                : phase === "creating-event"
+                  ? "Saving your event draft"
+                  : "Analyzing your brief"}
             </h2>
             <p className="max-w-md text-xs leading-relaxed text-foreground-muted">
               {isComplete
                 ? "Redirecting you to the Event Brief workspace\u2026"
                 : (activeMeta?.detail ??
-                  "Eventorch is reasoning through your brief step by step.")}
+                  "Eventorch is preparing your brief for review.")}
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">

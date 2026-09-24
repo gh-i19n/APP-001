@@ -1,8 +1,4 @@
-export type PlanGenerationPhase =
-  | "creating-event"
-  | "analyzing"
-  | "generating"
-  | "done";
+export type PlanGenerationPhase = "creating-event" | "analyzing" | "done";
 
 export interface PlanGenerationPhaseMeta {
   readonly key: PlanGenerationPhase;
@@ -18,13 +14,8 @@ export const planGenerationPhases: readonly PlanGenerationPhaseMeta[] = [
   },
   {
     key: "analyzing",
-    label: "Analysing your brief",
-    detail: "Classifying, extracting, and normalising the brief in one pass.",
-  },
-  {
-    key: "generating",
-    label: "Drafting the understanding of the brief",
-    detail: "Organising the brief into a reviewable professional document.",
+    label: "Preparing your brief understanding",
+    detail: "Analyzing the brief and saving its reviewable understanding.",
   },
 ];
 

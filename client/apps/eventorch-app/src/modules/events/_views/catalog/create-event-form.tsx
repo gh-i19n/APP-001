@@ -6,6 +6,7 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { FormSection } from "@eventorch/ui/components/form-section";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   useCreateEventMutation,
@@ -21,6 +22,7 @@ import {
   isRequired,
 } from "../../form-schemas";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { cn } from "@eventorch/ui/lib/utils";
 
 /**
@@ -37,7 +39,12 @@ export function CreateEventForm({
 }) {
   const router = useRouter();
   const mutation = useCreateEventMutation();
-  const { data: members } = useOrganizationMembers();
+  const {
+    data: members,
+    isLoading: isMembersLoading,
+    isError: isMembersError,
+    refetch: refetchMembers,
+  } = useOrganizationMembers();
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -50,7 +57,7 @@ export function CreateEventForm({
       eventType: "CORPORATE_EVENT",
       venueName: "",
       venueAddress: "",
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: "",
       startDate: "",
       endDate: "",
       description: "",
@@ -63,7 +70,30 @@ export function CreateEventForm({
     },
   });
 
+  useEffect(() => {
+    if (!form.getValues("timezone")) {
+      form.setValue(
+        "timezone",
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      );
+    }
+  }, [form]);
+
+  useEffect(() => {
+    if (!form.formState.isSubmitted || form.formState.isSubmitting) return;
+    const names = Object.keys(form.formState.errors).filter(
+      (name) => name !== "root",
+    );
+    if (names.length === 0) return;
+    document.getElementById(names[0])?.focus();
+  }, [
+    form.formState.errors,
+    form.formState.isSubmitted,
+    form.formState.isSubmitting,
+  ]);
+
   const submitForm = form.handleSubmit((payload) => {
+    form.clearErrors("root");
     const selectedMember = members?.find((m) => m.id === payload.leadPlannerId);
     const plannerName = selectedMember
       ? `${selectedMember.firstName} ${selectedMember.lastName}`
@@ -102,21 +132,32 @@ export function CreateEventForm({
   });
 
   const rootError = form.formState.errors.root?.message;
-  const groupedFields = getGroupedFields(CreateEventFormSchema, CreateEventFormGroups);
+  const groupedFields = getGroupedFields(
+    CreateEventFormSchema,
+    CreateEventFormGroups,
+  );
 
   return (
     <div className="space-y-5">
       {rootError ? (
-        <div className="flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
-          <Icon name="Danger" size={16} />
+        <InlineNotice
+          icon={<Icon name="Danger" size={16} />}
+          title="The event could not be created"
+          tone="risk"
+        >
           {rootError}
-        </div>
+        </InlineNotice>
       ) : null}
 
       <Card>
         <CardContent className="p-4 sm:p-6">
           <FormProvider {...form}>
-            <form className="space-y-6" onSubmit={submitForm}>
+            <form
+              aria-busy={mutation.isPending}
+              className="space-y-6"
+              noValidate
+              onSubmit={submitForm}
+            >
               {groupedFields.map(({ group, fields }, groupIndex) => (
                 <FormSection
                   key={group.key}
@@ -124,6 +165,37 @@ export function CreateEventForm({
                   description={group.description}
                   divider={groupIndex > 0}
                 >
+                  {group.key === "planning" && isMembersLoading ? (
+                    <p
+                      aria-live="polite"
+                      className="text-sm text-foreground-muted"
+                      role="status"
+                    >
+                      Loading organization planners…
+                    </p>
+                  ) : null}
+                  {group.key === "planning" && isMembersError ? (
+                    <InlineNotice
+                      className="mb-4"
+                      icon={<Icon name="Warning2" size={16} />}
+                      title="Organization planners could not be loaded"
+                      tone="risk"
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span>
+                          You can still create the event and assign its lead
+                          planner later.
+                        </span>
+                        <MainButton
+                          onClick={() => void refetchMembers()}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Try again
+                        </MainButton>
+                      </div>
+                    </InlineNotice>
+                  ) : null}
                   <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {fields.map(([name, fieldSchema]) => (
                       <FormField
@@ -138,7 +210,13 @@ export function CreateEventForm({
                             ? memberOptions
                             : resolveFieldOptions(fieldSchema["x-source"])
                         }
-                        className={cn(name === "description" && "sm:col-span-2")}
+                        disabled={
+                          mutation.isPending ||
+                          (name === "leadPlannerId" && isMembersLoading)
+                        }
+                        className={cn(
+                          name === "description" && "sm:col-span-2",
+                        )}
                       />
                     ))}
                   </section>
@@ -146,8 +224,13 @@ export function CreateEventForm({
               ))}
 
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-                <MainButton onClick={onCancel} type="button" variant="outline">
-                  Back
+                <MainButton
+                  isDisabled={mutation.isPending}
+                  onClick={onCancel}
+                  type="button"
+                  variant="outline"
+                >
+                  Back to brief
                 </MainButton>
                 <MainButton
                   isDisabled={mutation.isPending}

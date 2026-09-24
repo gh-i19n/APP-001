@@ -87,8 +87,11 @@ export function FormField({
   } = useFormContext();
   const error = errors[name];
   const [showPassword, setShowPassword] = useState(false);
+  const errorId = `${name}-error`;
 
-  const errorCls = error ? "ring-2 ring-danger" : "placeholder:text-xs! text-xs!";
+  const errorCls = error
+    ? "ring-2 ring-danger"
+    : "placeholder:text-xs! text-xs!";
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -116,6 +119,10 @@ export function FormField({
             placeholder,
             disabled,
             readOnly,
+            required,
+            "aria-required": required || undefined,
+            "aria-invalid": Boolean(error) || undefined,
+            "aria-describedby": error ? errorId : undefined,
           };
 
           const fieldContent = (() => {
@@ -150,7 +157,14 @@ export function FormField({
                       screen reader what the styling already tells everyone else.
                     */}
                     <SelectTrigger
+                      id={name}
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
                       aria-disabled={readOnly || undefined}
+                      aria-required={required || undefined}
+                      aria-invalid={Boolean(error) || undefined}
+                      aria-describedby={error ? errorId : undefined}
                       data-testid={name}
                       tabIndex={readOnly ? -1 : undefined}
                       variant="inset"
@@ -222,10 +236,7 @@ export function FormField({
                         />
                       </MainButton>
                     </div>
-                    <div
-                      hidden={!showForgotPasswordLink}
-                      className="text-end"
-                    >
+                    <div hidden={!showForgotPasswordLink} className="text-end">
                       <Link
                         href={`/forgot-password`}
                         className="hover:underline text-xs text-danger font-medium"
@@ -239,10 +250,16 @@ export function FormField({
               case "date":
                 return (
                   <DatePicker
+                    id={name}
                     value={field.value as string | undefined}
                     onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    triggerRef={field.ref}
                     placeholder={placeholder}
                     disabled={disabled}
+                    required={required}
+                    ariaInvalid={Boolean(error)}
+                    ariaDescribedBy={error ? errorId : undefined}
                     className={errorCls}
                   />
                 );
@@ -289,7 +306,9 @@ export function FormField({
       />
 
       {error && (
-        <p className="text-danger text-sm">{error.message?.toString()}</p>
+        <p className="text-danger text-sm" id={errorId} role="alert">
+          {error.message?.toString()}
+        </p>
       )}
     </div>
   );

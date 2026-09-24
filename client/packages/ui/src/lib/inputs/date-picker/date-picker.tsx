@@ -10,11 +10,14 @@ import {
 import { Icon } from "../../icons/icon";
 import { cn } from "../../utils";
 import type { AnyIconName } from "../../icons/types";
+import type { FocusEventHandler, Ref } from "react";
 
 export interface DatePickerProps {
   id?: string;
   value?: string;
   onChange: (value: string) => void;
+  onBlur?: FocusEventHandler<HTMLButtonElement>;
+  triggerRef?: Ref<HTMLButtonElement>;
   placeholder?: string;
   /** Prevents selecting dates before this ISO calendar date. */
   minDate?: string;
@@ -22,6 +25,8 @@ export interface DatePickerProps {
   disabledDateRanges?: readonly { from: string; to: string }[];
   disabled?: boolean;
   required?: boolean;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
   className?: string;
 }
 
@@ -45,11 +50,15 @@ export function DatePicker({
   id,
   value,
   onChange,
+  onBlur,
+  triggerRef,
   placeholder = "Pick a date",
   minDate,
   disabledDateRanges = [],
   disabled = false,
   required = false,
+  ariaInvalid = false,
+  ariaDescribedBy,
   className,
 }: DatePickerProps) {
   const selected = toDate(value);
@@ -68,7 +77,11 @@ export function DatePicker({
       <PopoverTrigger asChild>
         <button
           id={id}
+          ref={triggerRef}
+          onBlur={onBlur}
           aria-required={required}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           data-empty={!selected ? "true" : "false"}
           disabled={disabled}
           type="button"

@@ -31,6 +31,8 @@ export interface EventListParameters {
   readonly size?: number;
   readonly sort?: string;
   readonly status?: EventStatus;
+  /** Filters by the first 5C stage that is not COMPLETE. */
+  readonly currentStage?: EventStage;
   readonly search?: string;
 }
 
@@ -54,6 +56,7 @@ const toQueryParameters = (
   if (parameters.size !== undefined) query.size = parameters.size;
   if (parameters.sort !== undefined) query.sort = parameters.sort;
   if (parameters.status !== undefined) query.status = parameters.status;
+  if (parameters.currentStage !== undefined) query.currentStage = parameters.currentStage;
   if (parameters.search !== undefined) query.search = parameters.search;
 
   return query;

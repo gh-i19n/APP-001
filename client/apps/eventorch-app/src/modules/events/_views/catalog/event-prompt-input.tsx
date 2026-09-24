@@ -2,16 +2,16 @@
 
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MainButton } from "@eventorch/ui/lib/button/index";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { Label } from "@eventorch/ui/components/label";
+import { Textarea } from "@eventorch/ui/components/textarea";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   useExtractBriefFileMutation,
   useSubmitBriefMutation,
 } from "../../hooks/use-corporate-plan";
-import {
-  useCreateEventMutation,
-  useDeleteEventMutation,
-} from "../../hooks/use-planner-event";
+import { useCreateEventMutation } from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
@@ -28,7 +28,6 @@ export function EventPromptInput({
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
   const createEvent = useCreateEventMutation();
-  const deleteEvent = useDeleteEventMutation();
   const extractBriefFile = useExtractBriefFileMutation();
   const [brief, setBrief] = useState(initialValue ?? "");
   const [uploadedFile, setUploadedFile] = useState<{
@@ -39,9 +38,7 @@ export function EventPromptInput({
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const uploadButtonRef = useRef<HTMLButtonElement>(null);
-  const generateButtonRef = useRef<HTMLButtonElement>(null);
+  const [createdDraft, setCreatedDraft] = useState<string | null>(null);
 
   const combinedBrief = uploadedFile
     ? brief.trim()
@@ -54,11 +51,12 @@ export function EventPromptInput({
   };
 
   const handleGenerate = async () => {
-    if (!combinedBrief.trim() || isGenerating) return;
+    if (!combinedBrief.trim() || isGenerating || isReadingFile || createdDraft)
+      return;
     setError(null);
     setIsGenerating(true);
 
-    let createdEventId: string | null = null;
+    let eventId: string | null = null;
     try {
       reportPhase("creating-event");
       const event = await createEvent.mutateAsync({
@@ -70,7 +68,8 @@ export function EventPromptInput({
         eventType: "CORPORATE_EVENT",
         createdFromBrief: true,
       });
-      createdEventId = event.id;
+      eventId = event.id;
+      setCreatedDraft(event.slug ?? event.id);
 
       reportPhase("analyzing");
       const ingestion = await submitBrief.mutateAsync({
@@ -80,34 +79,25 @@ export function EventPromptInput({
         file: uploadedFile?.file,
       });
 
-      reportPhase("generating");
       reportPhase("done");
-      if (onCreated) onCreated(ingestion.eventSlug);
-      else router.push(`/events/${ingestion.eventSlug}/overview`);
+      const target = ingestion.eventSlug || event.slug || event.id;
+      if (onCreated) onCreated(target);
+      else router.push(`/events/${target}/overview`);
     } catch (e) {
-      if (createdEventId)
-        await deleteEvent.mutateAsync(createdEventId).catch(() => {});
       setError(
-        e instanceof Error
-          ? e.message
-          : "Failed to create the brief understanding.",
+        eventId
+          ? `The event draft was saved, but its brief could not be processed. ${e instanceof Error ? e.message : "Try opening the draft to continue."}`
+          : e instanceof Error
+            ? e.message
+            : "The event could not be created. Try again.",
       );
       setIsGenerating(false);
       reportPhase(null);
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleGenerate();
-    }
-    if (e.key === "Escape") {
-      uploadButtonRef.current?.focus();
-    }
-  };
-
   const handleBriefChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setError(null);
     setBrief(e.target.value);
   };
 
@@ -155,26 +145,31 @@ export function EventPromptInput({
         data-tour="event-prompt"
         className="overflow-hidden rounded-xl border border-border bg-surface  transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
       >
-        <textarea
-          ref={textareaRef}
-          autoFocus
+        <Label className="sr-only" htmlFor="brief-description">
+          Event brief
+        </Label>
+        <Textarea
           id="brief-description"
-          className="block min-h-40 w-full resize-y bg-transparent px-4 pt-4 text-sm leading-relaxed text-foreground placeholder:text-foreground-muted focus:outline-none"
-          disabled={isGenerating}
+          className="block min-h-40 w-full resize-y rounded-none border-0 bg-transparent px-4 pt-2 text-sm leading-relaxed text-foreground placeholder:text-foreground-muted focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+          disabled={isGenerating || Boolean(createdDraft)}
           onChange={handleBriefChange}
-          onKeyDown={handleKeyDown}
           placeholder="Describe your event — type, date, venue, attendees, budget, agenda, team..."
           rows={6}
-          aria-describedby="brief-input-hint"
+          aria-describedby={
+            error ? "brief-input-hint brief-input-error" : "brief-input-hint"
+          }
+          aria-invalid={Boolean(error) || undefined}
+          required
           value={brief}
         />
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <MainButton
-              ref={uploadButtonRef}
               ariaLabel="Upload a brief file"
               className="gap-1.5 px-2 py-1 text-xs font-medium text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
-              isDisabled={isGenerating || isReadingFile}
+              isDisabled={
+                isGenerating || isReadingFile || Boolean(createdDraft)
+              }
               isLeftIconVisible
               icon={
                 <Icon
@@ -182,12 +177,14 @@ export function EventPromptInput({
                   size={15}
                 />
               }
-              onClick={() => document.getElementById("brief-file-input")?.click()}
+              onClick={() =>
+                document.getElementById("brief-file-input")?.click()
+              }
               size="sm"
               type="button"
               variant="ghost"
             >
-              Upload brief
+              {isReadingFile ? "Reading brief…" : "Upload brief"}
             </MainButton>
             <input
               accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
@@ -203,7 +200,11 @@ export function EventPromptInput({
                 <MainButton
                   ariaLabel="Remove uploaded brief"
                   className="ml-0.5 size-4 p-0 text-primary/60 hover:text-danger"
-                  onClick={() => setUploadedFile(null)}
+                  isDisabled={isGenerating || Boolean(createdDraft)}
+                  onClick={() => {
+                    setUploadedFile(null);
+                    setError(null);
+                  }}
                   size="icon"
                   type="button"
                   variant="ghost"
@@ -214,25 +215,56 @@ export function EventPromptInput({
             ) : null}
           </div>
           <MainButton
-            ref={generateButtonRef}
-            ariaLabel="Generate event plan"
+            ariaLabel={
+              isGenerating
+                ? "Creating event from brief"
+                : "Create event from brief"
+            }
             className="gap-1.5 px-3.5"
-            isDisabled={!combinedBrief.trim() || isGenerating || isReadingFile}
+            isDisabled={
+              !combinedBrief.trim() ||
+              isGenerating ||
+              isReadingFile ||
+              Boolean(createdDraft)
+            }
             isLoading={isGenerating}
             isLeftIconVisible
             icon={<Icon name="ArrowRight2" size={15} />}
-            onClick={handleGenerate}
+            onClick={() => void handleGenerate()}
             size="sm"
             type="button"
             variant="primary"
           >
-            {isGenerating ? "Generating…" : "Generate plan"}
+            {isGenerating ? "Creating…" : "Create event"}
           </MainButton>
         </div>
         {error ? (
-          <p className="border-t border-border bg-danger-subtle/30 px-4 pb-3 pt-2 text-sm text-danger">
-            {error}
-          </p>
+          <InlineNotice
+            className="rounded-none border-x-0 border-b-0"
+            icon={<Icon name="Danger" size={16} />}
+            title={
+              createdDraft
+                ? "Your event draft is saved"
+                : "Could not create the event"
+            }
+            tone="risk"
+          >
+            <p className="m-0" id="brief-input-error">
+              {error}
+            </p>
+            {createdDraft ? (
+              <MainButton
+                className="mt-3"
+                href={`/events/${createdDraft}/overview`}
+                icon={<Icon name="ArrowRight2" size={15} />}
+                isLeftIconVisible
+                size="sm"
+                variant="outline"
+              >
+                Open event draft to continue
+              </MainButton>
+            ) : null}
+          </InlineNotice>
         ) : null}
       </div>
       <p
@@ -240,9 +272,18 @@ export function EventPromptInput({
         className="flex items-center gap-1.5 text-xs text-foreground-muted"
       >
         <Icon name="InfoCircle" size={13} />
-        Eventorch reads the brief into a Brief Understanding your whole team
-        can see. Press Enter to generate, Shift+Enter for a new line.
+        Eventorch analyzes the brief and prepares a Brief Understanding your
+        whole team can review. Press Enter to add a new line.
       </p>
+      {isReadingFile ? (
+        <p
+          aria-live="polite"
+          className="m-0 text-xs text-foreground-muted"
+          role="status"
+        >
+          Reading the selected file…
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { PageHeader } from "@eventorch/ui/components/page-header";
 import Link from "next/link";
 import { useState } from "react";
 import { PlanGenerationLoader } from "../../components/plan-generation-loader";
+import { EventCatalogShell } from "../../components/event-catalog-shell";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 import { CreateEventForm } from "./create-event-form";
 import { EventPromptInput } from "./event-prompt-input";
@@ -19,6 +20,7 @@ interface CreateEventChooserViewProperties {
   readonly onCreated?: (eventSlug: string) => void;
   readonly initialPrompt?: string;
   readonly initialMode?: Mode;
+  readonly centerInViewport?: boolean;
 }
 
 /**
@@ -36,21 +38,17 @@ export function CreateEventChooserView({
   onCreated,
   initialPrompt,
   initialMode = "brief",
+  centerInViewport = true,
 }: CreateEventChooserViewProperties = {}) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [hasOpenedDetails, setHasOpenedDetails] = useState(
+    initialMode === "details",
+  );
   const [generationPhase, setGenerationPhase] =
     useState<PlanGenerationPhase | null>(null);
 
-  if (generationPhase !== null) {
-    return (
-      <div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-4">
-        <PlanGenerationLoader phase={generationPhase} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+  const content = (
+    <>
       {showBreadcrumb ? (
         <nav className="flex items-center gap-2 text-sm text-foreground-muted">
           <Link className="hover:text-foreground" href="/events">
@@ -62,18 +60,26 @@ export function CreateEventChooserView({
       ) : null}
 
       <PageHeader
-        eyebrow={showBreadcrumb ? "CATALOG · NEW EVENT" : undefined}
         title={heading}
         description={
           description ??
           (mode === "brief"
-            ? "Start from a client brief, or enter the event details yourself."
+            ? "Create an event from a client brief, or enter the details yourself."
             : "Enter what you know now. You can upload a brief later to enrich it.")
         }
       />
 
-      {mode === "brief" ? (
-        <div className="space-y-8">
+      {generationPhase !== null ? (
+        <div
+          className="flex items-center justify-center"
+          data-creation-progress="true"
+        >
+          <PlanGenerationLoader phase={generationPhase} />
+        </div>
+      ) : null}
+
+      <div hidden={generationPhase !== null}>
+        <div className="space-y-8" hidden={mode !== "brief"}>
           <EventPromptInput
             initialValue={initialPrompt}
             onCreated={onCreated}
@@ -84,21 +90,48 @@ export function CreateEventChooserView({
             <MainButton
               ariaLabel="Enter event details manually"
               className="h-auto flex-wrap items-center gap-2 p-0 text-left text-sm font-medium text-foreground-muted hover:bg-transparent hover:text-foreground"
-              onClick={() => setMode("details")}
+              onClick={() => {
+                setHasOpenedDetails(true);
+                setMode("details");
+              }}
               type="button"
               variant="ghost"
             >
               <Icon name="Edit" size={15} />
-              Enter details manually
+              Enter event details manually
             </MainButton>
             <p className="m-0 mt-1.5 text-sm leading-relaxed text-foreground-muted/80">
               Add a brief afterwards whenever you have one.
             </p>
           </div>
         </div>
-      ) : (
-        <CreateEventForm onCancel={() => setMode("brief")} onCreated={onCreated} />
-      )}
+        {hasOpenedDetails ? (
+          <div hidden={mode !== "details"}>
+            <CreateEventForm
+              onCancel={() => setMode("brief")}
+              onCreated={onCreated}
+            />
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+
+  if (showBreadcrumb) {
+    return (
+      <EventCatalogShell
+        contentClassName={`mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 ${centerInViewport ? "justify-center" : ""}`}
+      >
+        {content}
+      </EventCatalogShell>
+    );
+  }
+
+  return (
+    <div
+      className={`mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 ${centerInViewport ? "min-h-dvh justify-center" : ""}`}
+    >
+      {content}
     </div>
   );
 }

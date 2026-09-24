@@ -8,6 +8,9 @@ import {
   CardTitle,
 } from '@eventorch/ui/components/card'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { Skeleton } from '@eventorch/ui/components/skeleton'
+import { MainButton } from '@eventorch/ui/lib/button'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import Link from 'next/link'
@@ -219,13 +222,37 @@ function EventAttentionRow({ event }: { readonly event: EventAttention }) {
   )
 }
 
-/** Surfaces portfolio risks as actionable event-level signals, with a calm all-clear state. */
+/** Surfaces portfolio risks as actionable event-level signals, with a calm no-attention state. */
 export function NeedsAttentionWidget({
   items,
 }: {
   readonly items: readonly EventApiListItem[]
 }) {
   const unassignedIssues = useUnassignedIssuesAcrossOrg()
+  if (unassignedIssues.isLoading) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className='text-base'>Needs attention</CardTitle></CardHeader>
+        <CardContent className='space-y-3'>
+          <Skeleton className='h-4 w-2/3' />
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-4/5' />
+        </CardContent>
+      </Card>
+    )
+  }
+  if (unassignedIssues.isError) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className='text-base'>Needs attention</CardTitle></CardHeader>
+        <CardContent>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Portfolio signals could not be loaded' tone='risk'>
+            <MainButton className='mt-2' onClick={() => void unassignedIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
+          </InlineNotice>
+        </CardContent>
+      </Card>
+    )
+  }
   const events = buildEventAttention(items, unassignedIssues.data ?? [])
   const criticalCount = events.filter((event) =>
     event.signals.some((signal) => signal.critical),
@@ -236,8 +263,8 @@ export function NeedsAttentionWidget({
       <EmptyState
         className='min-h-48 bg-surface p-6 border border-border'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
-        title='Event is on track'
-        description='No stalled gates, blocked services, or unresolved conflicts.'
+        title='No attention needed'
+        description='No stalled gates, blocked services, or unresolved conflicts were found in the events and collaboration data currently loaded.'
       />
     )
   }

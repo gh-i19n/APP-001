@@ -74,8 +74,21 @@ public class EventService {
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!command.isCreatedFromBrief() && command.getStartDate() == null) {
+            throw new IllegalArgumentException("An event start date is required.");
+        }
+        if (command.getStartDate() != null && command.getEndDate() != null
+                && command.getEndDate().isBefore(command.getStartDate())) {
+            throw new IllegalArgumentException("Event end date must be on or after the start date.");
+        }
+        if (command.getLeadPlannerId() != null
+                && !membershipService.isMember(command.getLeadPlannerId(), organizationId)) {
+            throw new IllegalArgumentException("Lead planner must be an active organization member.");
+        }
+
         Event event = new Event();
-        event.setOrganizationId(tenantContext.getOrganizationId());
+        event.setOrganizationId(organizationId);
         event.setDescription(command.getDescription());
         event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
@@ -188,7 +201,7 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public PaginatedResponse<Event> findAllEvents(int page, int size, String sort, EventStatus status,
-                                                        String search) {
+                                                        String search, EventStage currentStage) {
         Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
         UUID organizationId = tenantContext.getOrganizationId();
@@ -209,7 +222,7 @@ public class EventService {
             }
         }
 
-        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds);
+        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds, currentStage);
         return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
     }
 
