@@ -26,6 +26,21 @@ export function useProviderSearch(parameters: ProviderSearchParameters) {
   );
 }
 
+export function useRegisteredSupplierSearch(search: string, category?: ProviderSearchParameters["category"]) {
+  return useServiceQuery(
+    ["registered-suppliers", search, category],
+    (service) => service.searchRegistered(search, category),
+    { staleTime: 30_000 },
+  );
+}
+
+export function useSaveRegisteredSupplierMutation() {
+  return useServiceMutation(
+    (service, supplierOrganizationId: string) => service.saveRegistered(supplierOrganizationId),
+    { invalidateQueries: () => [queryKeyRegistry.providers.all] },
+  );
+}
+
 export function useCreateProviderMutation() {
   return useServiceMutation(
     (service, payload: CreateProviderPayload) => service.create(payload),

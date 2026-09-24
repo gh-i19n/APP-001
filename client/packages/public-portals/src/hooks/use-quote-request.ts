@@ -24,8 +24,12 @@ export function useQuoteRequest(token: string | undefined) {
 export function useSubmitQuoteRequest(token: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: SubmitQuoteRequestPayload) => service.submit(token!, payload),
+    mutationFn: (payload: SubmitQuoteRequestPayload) =>
+      service.submit(token!, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: key(token ?? "") });
+    },
+    onError: async () => {
       await queryClient.invalidateQueries({ queryKey: key(token ?? "") });
     },
   });
@@ -36,6 +40,9 @@ export function useDeclineQuoteRequest(token: string | undefined) {
   return useMutation({
     mutationFn: (note?: string) => service.decline(token!, note),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: key(token ?? "") });
+    },
+    onError: async () => {
       await queryClient.invalidateQueries({ queryKey: key(token ?? "") });
     },
   });

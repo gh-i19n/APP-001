@@ -103,6 +103,37 @@ public class ProcurementAdapter implements ProcurementPort {
             .findFirst();
     }
 
+    @Override
+    public Optional<RfpCandidate> findCandidateById(UUID candidateId) {
+        return Optional.ofNullable(entityManager.find(RfpCandidate.class, candidateId));
+    }
+
+    @Override
+    public List<RfpCandidate> findCandidatesBySupplierOrganizationId(UUID supplierOrganizationId) {
+        return entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.supplierOrganizationId = :supplierOrganizationId
+                  and c.invitedAt is not null
+                order by c.invitedAt desc
+                """, RfpCandidate.class)
+            .setParameter("supplierOrganizationId", supplierOrganizationId)
+            .getResultList();
+    }
+
+    @Override
+    public List<RfpCandidate> findUnclaimedInvitationsByContact(String contactEmail, String providerName) {
+        return entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.supplierOrganizationId is null
+                  and c.invitedAt is not null
+                  and lower(trim(c.contactEmail)) = lower(trim(:contactEmail))
+                  and lower(trim(c.providerName)) = lower(trim(:providerName))
+                """, RfpCandidate.class)
+            .setParameter("contactEmail", contactEmail)
+            .setParameter("providerName", providerName)
+            .getResultList();
+    }
+
     /** Persists a shortlisted or invited vendor. */
     @Override
     public RfpCandidate saveCandidate(RfpCandidate candidate) {

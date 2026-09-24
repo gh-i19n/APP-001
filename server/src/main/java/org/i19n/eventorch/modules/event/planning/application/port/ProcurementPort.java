@@ -27,6 +27,12 @@ public interface ProcurementPort {
 
     Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash);
 
+    Optional<RfpCandidate> findCandidateById(UUID candidateId);
+
+    List<RfpCandidate> findCandidatesBySupplierOrganizationId(UUID supplierOrganizationId);
+
+    List<RfpCandidate> findUnclaimedInvitationsByContact(String contactEmail, String providerName);
+
     RfpCandidate saveCandidate(RfpCandidate candidate);
 
     List<RfpProposal> findProposalsByRfpId(UUID rfpId);

@@ -4,3 +4,4 @@
 @source "./**/*.{ts,tsx}";
 @source "../src/**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../packages/public-portals/src/**/*.{ts,tsx}";

@@ -5,6 +5,7 @@
 @source "../src/**/*.{ts,tsx}";
 @source "../../eventorch-app/src/**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../packages/public-portals/src";
 
 html,
 body {

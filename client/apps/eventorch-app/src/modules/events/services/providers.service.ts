@@ -5,6 +5,7 @@ import type {
   PaginatedResponse,
   ProviderApiItem,
   ProviderCategory,
+  RegisteredSupplier,
   UpdateProviderContactPayload,
 } from "../types/orchestration";
 import type {
@@ -52,6 +53,25 @@ export class ProvidersService {
       ApiResponse<PaginatedResponse<ProviderApiItem>>
     >("/api/v1/providers", toQueryParams(parameters));
     return unwrap(response?.data, "Unable to search providers.");
+  }
+
+  async searchRegistered(
+    search: string,
+    category?: ProviderCategory,
+  ): Promise<readonly RegisteredSupplier[]> {
+    const response = await this.http.get<ApiResponse<RegisteredSupplier[]>>(
+      "/api/v1/supplier-network",
+      { search, ...(category ? { category } : {}) },
+    );
+    return unwrap(response?.data, "Unable to search registered suppliers.");
+  }
+
+  async saveRegistered(supplierOrganizationId: string): Promise<ProviderApiItem> {
+    const response = await this.http.post<ApiResponse<ProviderApiItem>>(
+      `/api/v1/supplier-network/${supplierOrganizationId}/save`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to add this supplier.");
   }
 
   /** Searches live external listings. These results are not saved providers. */

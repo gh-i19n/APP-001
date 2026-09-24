@@ -6,6 +6,7 @@ export interface QuoteRequestInvitation {
   readonly title: string;
   readonly scope: string;
   readonly evaluationCriteria: string;
+  readonly preferredCurrency: string | null;
   readonly responseDeadline: string | null;
   readonly responseStatus: "INVITED" | "RESPONDED" | "DECLINED" | string;
   readonly canRespond: boolean;

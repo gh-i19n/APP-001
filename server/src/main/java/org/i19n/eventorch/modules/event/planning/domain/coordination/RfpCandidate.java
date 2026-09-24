@@ -33,6 +33,9 @@ public class RfpCandidate extends BaseEntity {
     @Column(name = "provider_id", nullable = false)
     private UUID providerId;
 
+    @Column(name = "supplier_organization_id")
+    private UUID supplierOrganizationId;
+
     @Column(name = "provider_name", nullable = false, length = 255)
     private String providerName;
 

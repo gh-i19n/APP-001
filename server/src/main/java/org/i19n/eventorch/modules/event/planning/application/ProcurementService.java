@@ -157,6 +157,7 @@ public class ProcurementService {
         RfpCandidate candidate = new RfpCandidate();
         candidate.setRfpId(rfpId);
         candidate.setProviderId(provider.getId());
+        candidate.setSupplierOrganizationId(provider.getSupplierOrganizationId());
         candidate.setProviderName(provider.getName());
         candidate.setContactEmail(provider.getContactEmail());
         candidate.setContactPhone(provider.getContactPhone());
@@ -308,17 +309,23 @@ public class ProcurementService {
     @Transactional
     public PublicQuoteRequest getQuoteRequest(String token) {
         RfpCandidate candidate = loadInvitationCandidate(token);
-        ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
-            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
-        Event event = eventPort.findEventById(rfp.getEventId())
-            .orElseThrow(() -> new NoSuchElementException("Event not found."));
         if (candidate.getInvitationOpenedAt() == null) {
             candidate.setInvitationOpenedAt(Instant.now());
             procurementPort.saveCandidate(candidate);
         }
+        return toPublicQuoteRequest(candidate);
+    }
+
+    private PublicQuoteRequest toPublicQuoteRequest(RfpCandidate candidate) {
+        ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        Event event = eventPort.findEventById(rfp.getEventId())
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
         return new PublicQuoteRequest(
             candidate.getProviderName(), event.getName(), event.getStartDate(), event.getVenueAddress(),
             rfp.getTitle(), rfp.getScope(), rfp.getEvaluationCriteria(),
+            commercialPort.findBudgetByEventId(event.getId())
+                .map(CommercialBudget::getCurrency).orElse(null),
             rfp.getResponseDeadline(), candidate.getStatus().name(),
             candidate.getStatus() == RfpCandidateStatus.INVITED
                 && (rfp.getStatus() == ProcurementRfpStatus.ISSUED
@@ -331,6 +338,10 @@ public class ProcurementService {
     @Transactional
     public RfpProposal submitQuoteRequest(String token, RecordProposalCommand command) {
         RfpCandidate candidate = loadInvitationCandidate(token);
+        return submitCandidateQuote(candidate, command);
+    }
+
+    private RfpProposal submitCandidateQuote(RfpCandidate candidate, RecordProposalCommand command) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
         if (candidate.getStatus() != RfpCandidateStatus.INVITED
@@ -368,6 +379,10 @@ public class ProcurementService {
     @Transactional
     public void declineQuoteRequest(String token, String note) {
         RfpCandidate candidate = loadInvitationCandidate(token);
+        declineCandidateQuote(candidate, note);
+    }
+
+    private void declineCandidateQuote(RfpCandidate candidate, String note) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
         if (candidate.getStatus() != RfpCandidateStatus.INVITED
@@ -383,6 +398,74 @@ public class ProcurementService {
         candidate.setRespondedAt(Instant.now());
         candidate.setResponseNote(trimToNull(note));
         procurementPort.saveCandidate(candidate);
+    }
+
+    /** Connects an existing emailed invitation to one authenticated supplier account. */
+    @Transactional
+    public void claimQuoteRequest(String token, UUID supplierOrganizationId,
+                                  String businessEmail, String businessName) {
+        RfpCandidate candidate = loadInvitationCandidate(token);
+        String recipient = candidate.getContactEmail();
+        if (recipient == null || !(recipient.equalsIgnoreCase(tenantContext.getUserEmail())
+            || recipient.equalsIgnoreCase(businessEmail))) {
+            throw new IllegalStateException(
+                "This invitation was sent to a different email. Use the invited account or business contact.");
+        }
+        if (candidate.getSupplierOrganizationId() != null
+            && !candidate.getSupplierOrganizationId().equals(supplierOrganizationId)) {
+            throw new IllegalStateException("This request is connected to another supplier account.");
+        }
+        candidate.setSupplierOrganizationId(supplierOrganizationId);
+        procurementPort.saveCandidate(candidate);
+
+        // An invitation link proves access to this recipient. The matching business name
+        // keeps a shared contact mailbox from connecting unrelated suppliers.
+        if (!isBlank(businessName)
+            && candidate.getProviderName().trim().equalsIgnoreCase(businessName.trim())) {
+            procurementPort.findUnclaimedInvitationsByContact(recipient, candidate.getProviderName())
+                .forEach(other -> {
+                    other.setSupplierOrganizationId(supplierOrganizationId);
+                    procurementPort.saveCandidate(other);
+                });
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<SupplierQuoteRequestSummary> getSupplierQuoteRequests(UUID supplierOrganizationId) {
+        return procurementPort.findCandidatesBySupplierOrganizationId(supplierOrganizationId).stream()
+            .map(candidate -> {
+                ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
+                    .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+                Event event = eventPort.findEventById(rfp.getEventId())
+                    .orElseThrow(() -> new NoSuchElementException("Event not found."));
+                return new SupplierQuoteRequestSummary(candidate.getId(), event.getId(), event.getName(),
+                    event.getStartDate(),
+                    rfp.getTitle(), rfp.getResponseDeadline(), candidate.getStatus().name(),
+                    candidate.getInvitedAt());
+            }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PublicQuoteRequest getSupplierQuoteRequest(UUID candidateId, UUID supplierOrganizationId) {
+        return toPublicQuoteRequest(requireSupplierCandidate(candidateId, supplierOrganizationId));
+    }
+
+    @Transactional
+    public RfpProposal submitSupplierQuoteRequest(
+        UUID candidateId, UUID supplierOrganizationId, RecordProposalCommand command
+    ) {
+        return submitCandidateQuote(requireSupplierCandidate(candidateId, supplierOrganizationId), command);
+    }
+
+    @Transactional
+    public void declineSupplierQuoteRequest(UUID candidateId, UUID supplierOrganizationId, String note) {
+        declineCandidateQuote(requireSupplierCandidate(candidateId, supplierOrganizationId), note);
+    }
+
+    private RfpCandidate requireSupplierCandidate(UUID candidateId, UUID supplierOrganizationId) {
+        return procurementPort.findCandidateById(candidateId)
+            .filter(candidate -> supplierOrganizationId.equals(candidate.getSupplierOrganizationId()))
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
     }
 
     private RfpCandidate loadInvitationCandidate(String token) {
@@ -663,9 +746,21 @@ public class ProcurementService {
         String title,
         String scope,
         String evaluationCriteria,
+        String preferredCurrency,
         LocalDate responseDeadline,
         String responseStatus,
         boolean canRespond
+    ) {}
+
+    public record SupplierQuoteRequestSummary(
+        UUID id,
+        UUID eventId,
+        String eventName,
+        LocalDate eventDate,
+        String title,
+        LocalDate responseDeadline,
+        String status,
+        Instant invitedAt
     ) {}
 
     /** Read model for one RFP and its vendor responses. */

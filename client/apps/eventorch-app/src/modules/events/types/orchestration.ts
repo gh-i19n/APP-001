@@ -402,6 +402,18 @@ export interface ProviderApiItem {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly organizationId: string;
+  readonly supplierOrganizationId: string | null;
+}
+
+export interface RegisteredSupplier {
+  readonly organizationId: string;
+  readonly businessName: string;
+  readonly category: ProviderCategory;
+  readonly location: string;
+  readonly contactEmail: string;
+  readonly contactPhone: string;
+  readonly website: string | null;
+  readonly description: string | null;
 }
 
 export interface CreateProviderPayload {

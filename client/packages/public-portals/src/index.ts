@@ -1,5 +1,7 @@
 export { ClientPortal } from "./views/client-portal";
+export { ClientWorkspaceShell } from "./components/client-workspace-shell";
 export { VendorPortal } from "./views/vendor-portal";
+export { VendorWorkspaceShell } from "./components/vendor-workspace-shell";
 export { QuoteRequestPortal } from "./views/quote-request-portal";
 export { HttpAdapter } from "./http/http-adapter";
 export { BigIdeaReviewService } from "./services/big-idea-review.service";

@@ -1,39 +1,114 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Badge } from "@eventorch/ui/components/badge";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@eventorch/ui/components/alert";
+import { Card, CardContent, CardHeader } from "@eventorch/ui/components/card";
+import { Button } from "@eventorch/ui/components/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@eventorch/ui/components/collapsible";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useState, type FormEvent } from "react";
+import { useEffect } from "react";
+import Link from "next/link";
 import {
   useDeclineQuoteRequest,
   useQuoteRequest,
   useSubmitQuoteRequest,
 } from "../hooks/use-quote-request";
+import {
+  VendorWorkspaceShell,
+  type VendorNavigationItem,
+} from "../components/vendor-workspace-shell";
 
 function formatDate(value: string | null) {
   if (!value) return null;
-  return new Date(`${value}T12:00:00`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(
+    "en-GB",
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    },
+  );
 }
 
-/** Narrow, token-scoped entry for one supplier's quote request. */
+const COMMON_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
+const QUOTE_NAVIGATION: readonly VendorNavigationItem[] = [
+  { label: "Overview", href: "#overview", icon: "Home" },
+  {
+    label: "Request brief",
+    href: "#request-details-heading",
+    icon: "ClipboardList",
+  },
+  { label: "Your response", href: "#quote-response", icon: "Send2" },
+];
+
+/** One supplier's mobile-ready response page for one event quote request. */
 export function QuoteRequestPortal({ token }: { readonly token: string }) {
   const request = useQuoteRequest(token);
   const submitQuote = useSubmitQuoteRequest(token);
   const declineRequest = useDeclineQuoteRequest(token);
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [selectedCurrency, setSelectedCurrency] = useState("");
+  const [otherCurrency, setOtherCurrency] = useState("");
   const [deliverySummary, setDeliverySummary] = useState("");
   const [terms, setTerms] = useState("");
+  const [showTerms, setShowTerms] = useState(false);
   const [confirmDecline, setConfirmDecline] = useState(false);
+  const [accountAvailable, setAccountAvailable] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const [claimPending, setClaimPending] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/supplier/session", { cache: "no-store" })
+      .then((response) => setAccountAvailable(response.ok))
+      .catch(() => setAccountAvailable(false));
+  }, []);
+
+  async function claimRequest() {
+    setClaimPending(true);
+    setClaimError(null);
+    try {
+      const response = await fetch("/api/supplier/requests/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Unable to add this request.");
+      setClaimed(true);
+    } catch (cause) {
+      setClaimError(cause instanceof Error ? cause.message : "Unable to add this request.");
+    } finally {
+      setClaimPending(false);
+    }
+  }
+  const preferredCurrency =
+    request.data?.preferredCurrency?.toUpperCase() ?? "";
+  const currencyChoice = selectedCurrency || preferredCurrency;
+  const currency = currencyChoice === "OTHER" ? otherCurrency : currencyChoice;
+  const currencyOptions = Array.from(
+    new Set([preferredCurrency, ...COMMON_CURRENCIES].filter(Boolean)),
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,213 +121,413 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-14 max-w-2xl items-center px-4 sm:px-6">
-          <span className="font-semibold tracking-tight">Eventorch</span>
-          <span className="ml-3 border-l border-border pl-3 text-sm text-foreground-muted">
-            Supplier quote request
-          </span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
+    <VendorWorkspaceShell
+      title="Quote request"
+      eventName={request.data?.eventName}
+      supplierName={request.data?.supplierName}
+      navigation={QUOTE_NAVIGATION}
+    >
+      <div className="mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pt-10 lg:px-8">
         {request.isLoading ? (
-          <div className="space-y-4" role="status" aria-label="Loading quote request">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-28 rounded-lg" />
-            <Skeleton className="h-44 rounded-lg" />
+          <div
+            className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]"
+            role="status"
+            aria-label="Loading quote request"
+          >
+            <div className="space-y-5">
+              <Skeleton className="h-10 w-3/4" />
+              <Skeleton className="h-5 w-1/2" />
+              <Skeleton className="h-56 rounded-lg" />
+            </div>
+            <Skeleton className="h-[460px] rounded-lg" />
           </div>
         ) : null}
 
         {request.isError ? (
-          <Alert>
-            <Icon name="Warning2" size={16} />
-            <AlertTitle>Quote request unavailable</AlertTitle>
-            <AlertDescription>
-              This link may have expired or been replaced. Contact the event planning team and ask them to resend the request.
-            </AlertDescription>
-          </Alert>
+          <div className="mx-auto max-w-2xl pt-8">
+            <Alert role="alert">
+              <Icon name="Warning2" size={17} />
+              <AlertTitle>We can’t open this quote request</AlertTitle>
+              <AlertDescription>
+                The link may have expired or been replaced. Reply to the email
+                that brought you here and ask the planning team to send a new
+                link.
+              </AlertDescription>
+            </Alert>
+          </div>
         ) : null}
 
         {request.data ? (
-          <div className="space-y-5">
-            <section className="border-b border-border pb-5">
-              <p className="m-0 text-sm text-foreground-muted">For {request.data.supplierName}</p>
-              <h1 className="m-0 mt-1 text-2xl font-semibold tracking-tight">
-                {request.data.title}
-              </h1>
-              <p className="m-0 mt-2 text-sm text-foreground-muted">
-                {request.data.eventName}
-                {formatDate(request.data.eventDate)
-                  ? ` · ${formatDate(request.data.eventDate)}`
-                  : ""}
+          <>
+            <section className="mb-10 scroll-mt-24" id="overview">
+              <p className="mb-3 flex items-center gap-2 text-sm text-foreground-muted">
+                <Icon name="Briefcase" size={16} />
+                Invitation for {request.data.supplierName}
               </p>
-              {request.data.venueAddress ? (
-                <p className="m-0 mt-1 flex items-start gap-1.5 text-sm text-foreground-muted">
-                  <Icon className="mt-0.5 shrink-0" name="Location" size={15} />
-                  {request.data.venueAddress}
-                </p>
-              ) : null}
-              {request.data.responseDeadline ? (
-                <Badge className="mt-3" variant="outline">
-                  Reply by {formatDate(request.data.responseDeadline)}
-                </Badge>
-              ) : null}
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="m-0 text-base font-semibold">Requested scope</h2>
-              <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground-muted">
-                {request.data.scope}
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="m-0 text-base font-semibold">How proposals will be reviewed</h2>
-              <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground-muted">
-                {request.data.evaluationCriteria}
-              </p>
-            </section>
-
-            {request.data.responseStatus === "RESPONDED" ? (
-              <Alert>
-                <Icon name="TickCircle" size={16} />
-                <AlertTitle>Quote submitted</AlertTitle>
-                <AlertDescription>
-                  Your response is with the planning team. You can close this page.
-                </AlertDescription>
-              </Alert>
-            ) : request.data.responseStatus === "DECLINED" ? (
-              <Alert>
-                <Icon name="InfoCircle" size={16} />
-                <AlertTitle>Request declined</AlertTitle>
-                <AlertDescription>
-                  The planning team has been notified that you will not be quoting for this request.
-                </AlertDescription>
-              </Alert>
-            ) : request.data.canRespond ? (
-              <section className="border-t border-border pt-5">
-                <h2 className="m-0 text-lg font-semibold">Send your quote</h2>
-                <p className="mb-4 mt-1 text-sm text-foreground-muted">
-                  Enter your price and what it covers. Your quote goes only to the planning team for this request.
-                </p>
-                <form className="space-y-4" onSubmit={submit}>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="quote-currency">Currency</Label>
-                      <Input
-                        autoComplete="off"
-                        id="quote-currency"
-                        maxLength={3}
-                        minLength={3}
-                        placeholder="NGN"
-                        required
-                        value={currency}
-                        onChange={(event) => setCurrency(event.target.value.replace(/[^a-z]/gi, "").slice(0, 3))}
-                      />
-                    </div>
-                    <div className="col-span-2 space-y-2">
-                      <Label htmlFor="quote-amount">Total quote</Label>
-                      <Input
-                        id="quote-amount"
-                        min="0.01"
-                        required
-                        step="0.01"
-                        type="number"
-                        value={amount}
-                        onChange={(event) => setAmount(event.target.value)}
-                      />
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <h1 className="m-0 text-3xl font-semibold tracking-tight text-foreground">
+                    {request.data.title.replace(/^RFP:\s*/i, "")} quote request
+                  </h1>
+                  <p className="mb-0 mt-3 text-base text-foreground">
+                    {request.data.eventName}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                    {claimed ? <Link className="font-medium underline underline-offset-4" href="/workspace">
+                      View all your requests
+                    </Link> : accountAvailable ? <Button
+                      disabled={claimPending} size="sm" type="button" variant="outline" onClick={claimRequest}>
+                      <Icon name="Briefcase" size={15} />
+                      {claimPending ? "Adding…" : "Add to my supplier workspace"}
+                    </Button> : <>
+                      <Link className="font-medium underline underline-offset-4"
+                        href={`/register?next=${encodeURIComponent(`/quote/${token}`)}`}>
+                        Register to manage all requests
+                      </Link>
+                      <Link className="text-foreground-muted underline underline-offset-4"
+                        href={`/login?next=${encodeURIComponent(`/quote/${token}`)}`}>
+                        Sign in
+                      </Link>
+                    </>}
+                    {claimError ? <span role="alert" className="text-destructive">{claimError}</span> : null}
+                  </div>
+                  <div className="mt-4 flex flex-col gap-2 text-sm text-foreground-muted sm:flex-row sm:flex-wrap sm:gap-x-6">
+                    {formatDate(request.data.eventDate) ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Icon name="Calendar" size={16} />
+                        {formatDate(request.data.eventDate)}
+                      </span>
+                    ) : null}
+                    {request.data.venueAddress ? (
+                      <span className="inline-flex items-start gap-2">
+                        <Icon
+                          className="mt-0.5 shrink-0"
+                          name="Location"
+                          size={16}
+                        />
+                        {request.data.venueAddress}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                {request.data.responseDeadline ? (
+                  <div className="flex shrink-0 items-start gap-3 border-l-2 border-border-strong pl-4 sm:mt-1">
+                    <Icon
+                      className="mt-0.5 text-foreground-muted"
+                      name="Calendar"
+                      size={18}
+                    />
+                    <div>
+                      <p className="m-0 text-sm text-foreground-muted">
+                        Response due
+                      </p>
+                      <p className="m-0 mt-0.5 text-sm font-semibold text-foreground">
+                        {formatDate(request.data.responseDeadline)}
+                      </p>
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="quote-delivery">What does this quote include?</Label>
-                    <Textarea
-                      id="quote-delivery"
-                      required
-                      rows={4}
-                      value={deliverySummary}
-                      onChange={(event) => setDeliverySummary(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="quote-terms">Terms or exclusions <span className="font-normal text-foreground-muted">(optional)</span></Label>
-                    <Textarea
-                      id="quote-terms"
-                      rows={3}
-                      value={terms}
-                      onChange={(event) => setTerms(event.target.value)}
-                    />
-                  </div>
-                  {submitQuote.isError ? (
-                    <Alert role="alert">
-                      <Icon name="Warning2" size={16} />
-                      <AlertDescription>
-                        {submitQuote.error.message || "Your quote was not submitted. Check your connection and try again."}
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                  <MainButton
-                    className="w-full sm:w-auto"
-                    isDisabled={submitQuote.isPending || declineRequest.isPending}
-                    isLoading={submitQuote.isPending}
-                    type="submit"
+                ) : null}
+              </div>
+            </section>
+
+            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:gap-12">
+              <section
+                aria-labelledby="request-details-heading"
+                className="min-w-0"
+              >
+                <div className="mb-7 flex items-center gap-2">
+                  <Icon
+                    className="text-foreground-muted"
+                    name="ClipboardList"
+                    size={18}
+                  />
+                  <h2
+                    className="m-0 scroll-mt-24 text-lg font-semibold"
+                    id="request-details-heading"
                   >
-                    Submit quote
-                  </MainButton>
-                </form>
-                <div className="mt-5 border-t border-border pt-4">
-                  {confirmDecline ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="m-0 text-sm text-foreground-muted">Declining will notify the planning team.</p>
-                      <div className="flex gap-2">
-                        <MainButton
-                          isDisabled={declineRequest.isPending}
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setConfirmDecline(false)}
-                        >
-                          Keep request
-                        </MainButton>
-                        <MainButton
-                          isDisabled={declineRequest.isPending}
-                          isLoading={declineRequest.isPending}
-                          size="sm"
-                          variant="outline"
-                          onClick={() => declineRequest.mutate(undefined)}
-                        >
-                          Confirm decline
-                        </MainButton>
-                      </div>
-                    </div>
-                  ) : (
-                    <MainButton
-                      isDisabled={submitQuote.isPending}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setConfirmDecline(true)}
-                    >
-                      Decline request
-                    </MainButton>
-                  )}
-                  {declineRequest.isError ? (
-                    <p className="mb-0 mt-2 text-sm text-danger" role="alert">
-                      {declineRequest.error.message || "Unable to decline. Try again."}
-                    </p>
-                  ) : null}
+                    Request brief
+                  </h2>
+                </div>
+
+                <div>
+                  <h3 className="m-0 text-sm font-semibold">
+                    What the planning team needs
+                  </h3>
+                  <p className="mb-0 mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">
+                    {request.data.scope}
+                  </p>
+                </div>
+
+                <div className="mt-8">
+                  <h3 className="m-0 text-sm font-semibold">
+                    How your quote will be considered
+                  </h3>
+                  <p className="mb-0 mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground-muted">
+                    {request.data.evaluationCriteria}
+                  </p>
                 </div>
               </section>
-            ) : (
-              <Alert>
-                <Icon name="InfoCircle" size={16} />
-                <AlertTitle>This request is closed</AlertTitle>
-                <AlertDescription>
-                  The planning team is no longer accepting quotes for this request.
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
+
+              <div className="min-w-0 scroll-mt-24" id="quote-response">
+                {request.data.responseStatus === "RESPONDED" ? (
+                  <Alert role="status">
+                    <Icon name="TickCircle" size={17} />
+                    <AlertTitle>Quote sent</AlertTitle>
+                    <AlertDescription>
+                      The planning team has received your response. You can
+                      close this page.
+                    </AlertDescription>
+                  </Alert>
+                ) : request.data.responseStatus === "DECLINED" ? (
+                  <Alert role="status">
+                    <Icon name="InfoCircle" size={17} />
+                    <AlertTitle>Request declined</AlertTitle>
+                    <AlertDescription>
+                      The planning team has been told that you won’t be quoting
+                      for this request.
+                    </AlertDescription>
+                  </Alert>
+                ) : request.data.canRespond ? (
+                  <section aria-labelledby="send-quote-heading">
+                    <Card className="gap-0 p-5 sm:p-6">
+                      <CardHeader className="mb-6">
+                        <h2
+                          className="m-0 text-lg font-semibold tracking-tight"
+                          id="send-quote-heading"
+                        >
+                          Send your quote
+                        </h2>
+                        <p className="mb-0 mt-2 text-sm leading-relaxed text-foreground-muted">
+                          Share your price and what you can deliver. Your
+                          response goes to this event’s planning team.
+                        </p>
+                      </CardHeader>
+
+                      <CardContent className="px-0">
+                        <form className="space-y-6" onSubmit={submit}>
+                          <div className="space-y-2">
+                            <Label htmlFor="quote-amount">
+                              Total quoted price
+                            </Label>
+                            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                              <Input
+                                autoComplete="off"
+                                className="h-11"
+                                id="quote-amount"
+                                inputMode="decimal"
+                                min="0.01"
+                                placeholder="0.00"
+                                required
+                                step="0.01"
+                                type="number"
+                                variant="surface"
+                                value={amount}
+                                onChange={(event) =>
+                                  setAmount(event.target.value)
+                                }
+                              />
+                              <Select
+                                required
+                                value={currencyChoice || undefined}
+                                onValueChange={setSelectedCurrency}
+                              >
+                                <SelectTrigger
+                                  aria-label="Quote currency"
+                                  className="w-full min-w-0"
+                                  id="quote-currency"
+                                  size="lg"
+                                  variant="surface"
+                                >
+                                  <SelectValue placeholder="Currency" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {currencyOptions.map((option) => (
+                                    <SelectItem key={option} value={option}>
+                                      {option}
+                                    </SelectItem>
+                                  ))}
+                                  <SelectItem value="OTHER">
+                                    Other currency…
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            {currencyChoice === "OTHER" ? (
+                              <div className="space-y-2 pt-1">
+                                <Label htmlFor="quote-other-currency">
+                                  Three-letter currency code
+                                </Label>
+                                <Input
+                                  autoCapitalize="characters"
+                                  autoComplete="off"
+                                  id="quote-other-currency"
+                                  maxLength={3}
+                                  minLength={3}
+                                  placeholder="e.g. CAD"
+                                  required
+                                  value={otherCurrency}
+                                  onChange={(event) =>
+                                    setOtherCurrency(
+                                      event.target.value
+                                        .replace(/[^a-z]/gi, "")
+                                        .slice(0, 3)
+                                        .toUpperCase(),
+                                    )
+                                  }
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="quote-delivery">
+                              What is included?
+                            </Label>
+                            <Textarea
+                              className="min-h-32 resize-y"
+                              id="quote-delivery"
+                              placeholder="Describe the service, quantities, and what your price covers."
+                              required
+                              value={deliverySummary}
+                              onChange={(event) =>
+                                setDeliverySummary(event.target.value)
+                              }
+                            />
+                          </div>
+
+                          <Collapsible
+                            open={showTerms}
+                            onOpenChange={setShowTerms}
+                          >
+                            <CollapsibleTrigger asChild>
+                              <Button
+                                className="h-10 px-2 text-foreground"
+                                type="button"
+                                variant="ghost"
+                              >
+                                <Icon
+                                  className={showTerms ? "rotate-180" : ""}
+                                  name="ArrowDown2"
+                                  size={16}
+                                />
+                                Add terms or exclusions
+                                <span className="font-normal text-foreground-muted">
+                                  (optional)
+                                </span>
+                              </Button>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-3 space-y-2">
+                              <Label htmlFor="quote-terms">
+                                Anything the planner should know?
+                              </Label>
+                              <Textarea
+                                className="min-h-24 resize-y"
+                                id="quote-terms"
+                                placeholder="For example, exclusions, payment terms, or quote validity."
+                                value={terms}
+                                onChange={(event) =>
+                                  setTerms(event.target.value)
+                                }
+                              />
+                            </CollapsibleContent>
+                          </Collapsible>
+
+                          {submitQuote.isError ? (
+                            <Alert role="alert">
+                              <Icon name="Warning2" size={17} />
+                              <AlertTitle>Your quote wasn’t sent</AlertTitle>
+                              <AlertDescription>
+                                {submitQuote.error.message ||
+                                  "Check your connection and try again. Your entries are still here."}
+                              </AlertDescription>
+                            </Alert>
+                          ) : null}
+
+                          {declineRequest.isError ? (
+                            <Alert role="alert">
+                              <Icon name="Warning2" size={17} />
+                              <AlertTitle>
+                                We couldn’t decline the request
+                              </AlertTitle>
+                              <AlertDescription>
+                                {declineRequest.error.message ||
+                                  "Try again. The request is still open."}
+                              </AlertDescription>
+                            </Alert>
+                          ) : null}
+
+                          <MainButton
+                            className="h-11 w-full"
+                            isDisabled={
+                              submitQuote.isPending ||
+                              declineRequest.isPending ||
+                              confirmDecline
+                            }
+                            isLoading={submitQuote.isPending}
+                            type="submit"
+                          >
+                            Send quote
+                          </MainButton>
+                        </form>
+
+                        <div className="mt-5">
+                          {confirmDecline ? (
+                            <div className="space-y-3">
+                              <p className="m-0 text-sm text-foreground">
+                                Declining will tell the planning team you won’t
+                                be quoting for this request.
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <MainButton
+                                  isDisabled={declineRequest.isPending}
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setConfirmDecline(false)}
+                                >
+                                  Keep request
+                                </MainButton>
+                                <MainButton
+                                  isDisabled={declineRequest.isPending}
+                                  isLoading={declineRequest.isPending}
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    declineRequest.mutate(undefined)
+                                  }
+                                >
+                                  Confirm decline
+                                </MainButton>
+                              </div>
+                            </div>
+                          ) : (
+                            <MainButton
+                              isDisabled={submitQuote.isPending}
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setConfirmDecline(true)}
+                            >
+                              I won’t be quoting
+                            </MainButton>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </section>
+                ) : (
+                  <Alert role="status">
+                    <Icon name="InfoCircle" size={17} />
+                    <AlertTitle>This request is closed</AlertTitle>
+                    <AlertDescription>
+                      The planning team is no longer accepting quotes for this
+                      request.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            </div>
+          </>
         ) : null}
-      </main>
-    </div>
+      </div>
+    </VendorWorkspaceShell>
   );
 }

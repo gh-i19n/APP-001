@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@eventorch/ui/components/badge";
 import { MainButton } from "@eventorch/ui/lib/button";
-import { Separator } from "@eventorch/ui/components/separator";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import Link from "next/link";
 import {
   useClientPortal,
   useSubmitClientDecision,
@@ -14,27 +13,18 @@ import {
 import type {
   ClientPortalApprovalStatus,
   ClientPortalDecisionPayload,
-  ClientPortalReviewStatus,
 } from "../types/client-portal";
 import { ConceptApprovalSummary } from "./concept-approval-summary";
 
 type Decision = "APPROVED" | "CHANGES_REQUESTED" | "REJECTED";
 
-const STATUS_BADGE: Partial<
-  Record<
-    ClientPortalApprovalStatus,
-    {
-      readonly label: string;
-      readonly variant: "outline" | "info" | "warning" | "success" | "danger";
-    }
-  >
-> = {
-  SENT: { label: "Awaiting response", variant: "warning" },
-  APPROVED: { label: "Approved", variant: "success" },
-  CHANGES_REQUESTED: { label: "Changes requested", variant: "info" },
-  REJECTED: { label: "Rejected", variant: "danger" },
-  WITHDRAWN: { label: "Withdrawn", variant: "outline" },
-  EXPIRED: { label: "Expired", variant: "outline" },
+const STATUS_LABEL: Partial<Record<ClientPortalApprovalStatus, string>> = {
+  SENT: "Awaiting response",
+  APPROVED: "Approved",
+  CHANGES_REQUESTED: "Changes requested",
+  REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
+  EXPIRED: "Expired",
 };
 
 const DECISION_CONFIG: Record<
@@ -62,25 +52,31 @@ const DECISION_CONFIG: Record<
   },
 };
 
-const REVIEW_STATUS_BADGE: Record<
-  ClientPortalReviewStatus,
-  {
-    readonly label: string;
-    readonly variant: "info" | "success" | "warning";
-  }
-> = {
-  PENDING: { label: "Awaiting response", variant: "info" },
-  APPROVED: { label: "Confirmed", variant: "success" },
-  CHANGES_REQUESTED: { label: "Changes requested", variant: "warning" },
-};
-
 function formatDate(value: string | null): string | null {
   if (!value) return null;
-  return new Date(value).toLocaleDateString("en-GB", {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+}
+
+function getConceptPreview(json: string | null): string | null {
+  if (!json) return null;
+  try {
+    const snapshot: unknown = JSON.parse(json);
+    if (!snapshot || typeof snapshot !== "object") return null;
+    const record = snapshot as Record<string, unknown>;
+    return typeof record.bigIdeaTheme === "string" && record.bigIdeaTheme.trim()
+      ? record.bigIdeaTheme
+      : typeof record.eventName === "string" && record.eventName.trim()
+        ? record.eventName
+        : null;
+  } catch {
+    return null;
+  }
 }
 
 function SnapshotSection({ json }: { readonly json: string }) {
@@ -93,43 +89,41 @@ function SnapshotSection({ json }: { readonly json: string }) {
   if (!parsed || typeof parsed !== "object") {
     return null;
   }
-  const entries = Object.entries(parsed as Record<string, unknown>).slice(
-    0,
-    12,
-  );
+  const entries = Object.entries(parsed as Record<string, unknown>)
+    .filter(
+      ([, value]) => typeof value === "string" || typeof value === "number",
+    )
+    .slice(0, 8);
   if (entries.length === 0) {
     return null;
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold text-foreground-muted">
-        Snapshot
-      </p>
-      <div className="divide-y divide-rule rounded-xl border border-border bg-surface">
-        {entries.map(([key, value]) => (
-          <div key={key} className="flex gap-3 px-4 py-2.5">
-            <span className="w-32 shrink-0 text-xs text-foreground-muted">
-              {key.replace(/_/g, " ")}
-            </span>
-            <span className="min-w-0 flex-1 text-xs text-foreground">
-              {typeof value === "string" || typeof value === "number"
-                ? String(value)
-                : JSON.stringify(value)}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+      {entries.map(([key, value]) => (
+        <div key={key}>
+          <dt className="text-xs text-foreground-muted">
+            {key.replace(/_/g, " ")}
+          </dt>
+          <dd className="m-0 mt-1 text-sm text-foreground">{String(value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-// Root view for the client-facing stakeholder portal (a magic-link page, no
-// app shell) — shows the event's active brief/concept review loops plus any
-// open approval requests, and lets the client approve, request changes, or
-// reject each one directly from this page.
-export function ClientPortal({ token }: { readonly token: string }) {
-  const { data: portal, isLoading, isError } = useClientPortal(token);
+type ClientPortalViewMode = "overview" | "reviews" | "approvals" | "approval";
+
+export function ClientPortal({
+  token,
+  view = "overview",
+  approvalId,
+}: {
+  readonly token: string;
+  readonly view?: ClientPortalViewMode;
+  readonly approvalId?: string;
+}) {
+  const { data: portal, isLoading, isError, refetch } = useClientPortal(token);
   const submitDecision = useSubmitClientDecision(token);
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(
     null,
@@ -138,11 +132,14 @@ export function ClientPortal({ token }: { readonly token: string }) {
     null,
   );
   const [comment, setComment] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
   function beginDecision(approvalId: string, decision: Decision) {
     setSelectedApprovalId(approvalId);
     setSelectedDecision(decision);
     setComment("");
+    setFormError(null);
+    submitDecision.reset();
   }
 
   function submit(approvalId: string) {
@@ -154,8 +151,10 @@ export function ClientPortal({ token }: { readonly token: string }) {
         selectedDecision === "REJECTED") &&
       !comment.trim()
     ) {
+      setFormError("Explain your response before submitting.");
       return;
     }
+    setFormError(null);
     const payload: ClientPortalDecisionPayload = {
       decision: selectedDecision,
       comment: comment.trim() || null,
@@ -172,317 +171,571 @@ export function ClientPortal({ token }: { readonly token: string }) {
     );
   }
 
+  const nextReview = portal?.reviews.find(
+    (review) => review.status === "PENDING" && !review.expired,
+  );
+  const nextApproval = portal?.approvals.find(
+    (approval) => approval.status === "SENT" && !approval.expired,
+  );
+  const approvalToView =
+    portal?.approvals.find((approval) => approval.id === approvalId) ??
+    (view === "approvals" && portal?.approvals.length === 1
+      ? portal.approvals[0]
+      : undefined);
+
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="border-b border-border bg-surface/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center px-4 sm:px-6">
-          <span className="grid size-7 place-items-center rounded-md bg-foreground font-serif text-sm italic text-surface">
-            e
-          </span>
-          <span className="ml-2 font-serif text-base font-medium italic tracking-tight text-foreground">
-            Event
-            <span className="not-italic font-normal text-primary">orch</span>
-          </span>
-          <span className="ml-3 text-xs text-foreground-muted">· Client Portal</span>
+    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+      {isLoading ? (
+        <div
+          aria-label="Loading client workspace"
+          aria-busy="true"
+          className="max-w-4xl space-y-4"
+        >
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="mt-8 h-24 w-full rounded-lg" />
+          <Skeleton className="h-16 w-full rounded-md" />
+          <Skeleton className="h-16 w-full rounded-md" />
         </div>
-      </header>
+      ) : null}
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        {isLoading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-40 rounded-xl" />
-            <Skeleton className="h-40 rounded-xl" />
-          </div>
-        ) : null}
+      {isError && !isLoading ? (
+        <div className="max-w-xl py-4">
+          <Icon
+            className="mb-3 text-foreground-muted"
+            name="AlertCircle"
+            size={20}
+          />
+          <h1 className="font-sans text-lg font-semibold text-foreground">
+            We couldn&apos;t load this workspace
+          </h1>
+          <p className="mt-1 text-sm text-foreground-muted">
+            Check your connection and try again. If this link is no longer
+            valid, ask your planner for a new one.
+          </p>
+          <MainButton
+            className="mt-5"
+            onClick={() => void refetch()}
+            size="sm"
+            type="button"
+          >
+            Try again
+          </MainButton>
+        </div>
+      ) : null}
 
-        {isError && !isLoading ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-center">
-            <Icon
-              className="mx-auto mb-3 text-foreground-muted"
-              name="AlertCircle"
-              size={32}
-            />
-            <h1 className="font-sans text-lg font-semibold text-foreground">
-              Portal not found
-            </h1>
-            <p className="mt-1 text-sm text-foreground-muted">
-              This stakeholder link may be invalid or has been revoked.
-            </p>
-          </div>
-        ) : null}
-
-        {!isLoading && !isError && portal ? (
-          <div className="space-y-6">
-            <section className="rounded-2xl border border-border bg-surface p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-foreground-muted">
-                    Stakeholder workspace
+      {!isLoading && !isError && portal ? (
+        <div className="space-y-10">
+          {view === "overview" ? (
+            <section className="max-w-4xl" id="overview">
+              <h1 className="m-0 max-w-3xl font-sans text-2xl font-semibold tracking-tight text-foreground">
+                {portal.eventName}
+              </h1>
+              <div className="mt-8 flex items-start gap-4 rounded-lg border border-border bg-surface p-5 sm:p-6">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-foreground">
+                  <Icon
+                    name={nextReview || nextApproval ? "Clock" : "CheckCircle2"}
+                    size={20}
+                  />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-lg font-semibold text-foreground">
+                    {nextReview || nextApproval
+                      ? "Your response is needed"
+                      : "Your responses are on record"}
+                  </h2>
+                  <p className="m-0 mt-1 max-w-2xl text-sm text-foreground-muted">
+                    {nextReview
+                      ? `Start with ${nextReview.title}. The planning team is waiting for your review.`
+                      : nextApproval
+                        ? `Review ${nextApproval.title} and record your decision.`
+                        : "You can revisit the documents you reviewed and the decisions you made for this event."}
                   </p>
-                  <h1 className="mt-1 font-sans text-2xl font-semibold text-foreground">
-                    {portal.eventName}
-                  </h1>
-                  <p className="mt-2 text-sm text-foreground-muted">
-                    {portal.stakeholderName
-                      ? `${portal.stakeholderName}, review and respond to the planner's requests here.`
-                      : "Review and respond to the planner's requests here."}
-                  </p>
+                  {nextReview || nextApproval ? (
+                    <MainButton
+                      className="mt-4"
+                      href={
+                        nextReview
+                          ? nextReview.reviewType === "BIG_IDEA"
+                            ? `/client/${token}/reviews/big-idea/${nextReview.reviewToken}`
+                            : `/client/${token}/reviews/brief-understanding/${nextReview.reviewToken}`
+                          : `/client/${token}/approvals/${nextApproval?.id}`
+                      }
+                      size="sm"
+                    >
+                      {nextReview ? "Open review" : "Review request"}
+                    </MainButton>
+                  ) : null}
                 </div>
-                <Badge
-                  className="text-xs"
-                  variant={
-                    portal.accessStatus === "ACTIVE" ? "success" : "warning"
-                  }
-                >
-                  {portal.accessStatus === "ACTIVE"
-                    ? "Portal active"
-                    : "Invitation sent"}
-                </Badge>
+              </div>
+
+              <div className="mt-9">
+                <h2 className="m-0 text-lg font-semibold text-foreground">
+                  Event record
+                </h2>
+                <p className="m-0 mt-1 text-sm text-foreground-muted">
+                  The documents and decisions shared with you.
+                </p>
+                {portal.reviews.length + portal.approvals.length === 0 ? (
+                  <p className="mt-5 text-sm text-foreground-muted">
+                    Nothing has been shared yet. Your planner will send a link
+                    when your input is needed.
+                  </p>
+                ) : (
+                  <ul className="m-0 mt-5 space-y-2 p-0">
+                    {portal.reviews.map((review) => (
+                      <li key={review.reviewToken}>
+                        <Link
+                          className="group flex min-h-20 items-center gap-4 rounded-md bg-surface-subtle px-4 py-3 text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={
+                            review.reviewType === "BIG_IDEA"
+                              ? `/client/${token}/reviews/big-idea/${review.reviewToken}`
+                              : `/client/${token}/reviews/brief-understanding/${review.reviewToken}`
+                          }
+                        >
+                          <Icon
+                            className="text-foreground-muted"
+                            name="DocumentText"
+                            size={20}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold">
+                              {review.title}
+                            </span>
+                            <span className="block text-xs text-foreground-muted">
+                              {review.status === "PENDING" && !review.expired
+                                ? "Waiting for your review"
+                                : review.status === "APPROVED"
+                                  ? "Confirmed by you"
+                                  : review.expired
+                                    ? "Review link expired"
+                                    : "Changes requested by you"}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-2 text-sm font-medium">
+                            {review.reviewType === "BIG_IDEA"
+                              ? "Read blueprint"
+                              : "Read brief"}
+                            <Icon name="ArrowRight" size={16} />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                    {portal.approvals.map((approval) => (
+                      <li key={approval.id}>
+                        <Link
+                          className="group flex min-h-20 items-center gap-4 rounded-md bg-surface-subtle px-4 py-3 text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={`/client/${token}/approvals/${approval.id}`}
+                        >
+                          <Icon
+                            className="text-foreground-muted"
+                            name="ClipboardText"
+                            size={20}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold">
+                              {approval.subjectType === "EVENT_PLAN"
+                                ? (getConceptPreview(approval.snapshotJson) ??
+                                  "Event concept")
+                                : approval.title}
+                            </span>
+                            <span className="block text-xs text-foreground-muted">
+                              {approval.status === "SENT" && !approval.expired
+                                ? "Decision needed"
+                                : approval.expired
+                                  ? "Request expired"
+                                  : `${STATUS_LABEL[approval.status] ?? "Response recorded"}${approval.decidedAt ? ` · ${formatDate(approval.decidedAt)}` : ""}`}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-2 text-sm font-medium">
+                            {approval.subjectType === "EVENT_PLAN"
+                              ? "Read concept"
+                              : "View decision"}
+                            <Icon name="ArrowRight" size={16} />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </section>
+          ) : null}
 
-            <section className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-foreground-muted">
-                    Review loops
-                  </p>
-                  <h2 className="mt-1 text-xl font-semibold text-foreground">
-                    Brief and concept reviews
-                  </h2>
-                </div>
-              </div>
+          {view === "reviews" ? (
+            <section className="max-w-5xl" id="reviews">
+              <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+                Planning reviews
+              </h1>
 
               {portal.reviews.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-                  <Icon
-                    className="mx-auto mb-3 text-foreground-muted"
-                    name="ClipboardList"
-                    size={28}
-                  />
-                  <h3 className="text-lg font-semibold text-foreground">
-                    No active review loops
-                  </h3>
-                  <p className="mt-1 text-sm text-foreground-muted">
-                    Understanding and big idea reviews will appear here when
-                    sent.
-                  </p>
-                </div>
+                <p className="mt-5 text-sm text-foreground-muted">
+                  No reviews have been sent for this event.
+                </p>
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
+                <ul className="m-0 mt-7 grid gap-4 p-0 md:grid-cols-2">
                   {portal.reviews.map((review) => {
                     const route =
                       review.reviewType === "BIG_IDEA"
                         ? `/client/${token}/reviews/big-idea/${review.reviewToken}`
                         : `/client/${token}/reviews/brief-understanding/${review.reviewToken}`;
-                    const badge = REVIEW_STATUS_BADGE[review.status];
                     return (
-                      <section
-                        key={review.reviewToken}
-                        className="rounded-2xl border border-border bg-surface p-6"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-xl font-semibold text-foreground">
-                              {review.title}
-                            </h3>
-                            <p className="mt-2 text-sm text-foreground-muted">
-                              Complete this review inside the client portal.
-                            </p>
-                          </div>
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
-                        </div>
-                        <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
-                          {review.expiresAt ? (
-                            <span>
-                              Expires {formatDate(review.expiresAt) ?? "soon"}
+                      <li key={review.reviewToken}>
+                        <Link
+                          className="group flex h-full min-h-64 flex-col rounded-lg border border-border bg-surface p-6 text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={route}
+                        >
+                          <div className="flex items-start justify-between">
+                            <span className="flex size-10 items-center justify-center rounded-md bg-surface-subtle text-foreground-muted group-hover:bg-surface-hover">
+                              <Icon
+                                name={
+                                  review.reviewType === "BIG_IDEA"
+                                    ? "MagicStar"
+                                    : "DocumentText"
+                                }
+                                size={20}
+                              />
                             </span>
-                          ) : null}
-                          {review.expired ? <span>Expired</span> : null}
-                        </div>
-                        {review.clientComment ? (
-                          <div className="mt-4 rounded-xl border border-border bg-surface p-4">
-                            <p className="text-xs font-semibold text-foreground-muted">
-                              Latest feedback
-                            </p>
-                            <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
-                              {review.clientComment}
+                            <Icon
+                              className="text-foreground-muted transition-transform group-hover:translate-x-1"
+                              name="ArrowRight"
+                              size={18}
+                            />
+                          </div>
+                          <div className="mt-8 flex-1">
+                            <h2 className="m-0 text-lg font-semibold text-foreground">
+                              {review.title}
+                            </h2>
+                            <p className="m-0 mt-2 max-w-sm text-sm text-foreground-muted">
+                              {review.reviewType === "BIG_IDEA"
+                                ? "The creative direction proposed for your event."
+                                : "The planning team's interpretation of your event brief."}
                             </p>
                           </div>
-                        ) : null}
-                        <div className="mt-5">
-                          <MainButton href={route}>
-                            {review.status === "PENDING"
-                              ? "Open review"
-                              : "View review"}
-                          </MainButton>
-                        </div>
-                      </section>
+                          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 text-sm">
+                            <span className="inline-flex items-center gap-2 text-foreground-muted">
+                              <Icon
+                                className={
+                                  review.status === "APPROVED"
+                                    ? "text-success"
+                                    : "text-foreground-muted"
+                                }
+                                name={
+                                  review.status === "APPROVED"
+                                    ? "CheckCircle2"
+                                    : "Clock"
+                                }
+                                size={16}
+                              />
+                              {review.expired
+                                ? "Link expired"
+                                : review.status === "PENDING"
+                                  ? "Waiting for your response"
+                                  : review.status === "APPROVED"
+                                    ? "Confirmed"
+                                    : "Changes requested"}
+                            </span>
+                            <span className="font-medium text-foreground">
+                              {review.status === "PENDING" && !review.expired
+                                ? "Review document"
+                                : "Open document"}
+                            </span>
+                          </div>
+                        </Link>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
             </section>
+          ) : null}
 
-            {portal.approvals.length === 0 ? (
-              <section className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
-                <Icon
-                  className="mx-auto mb-3 text-foreground-muted"
-                  name="ClipboardList"
-                  size={28}
-                />
-                <h2 className="text-lg font-semibold text-foreground">
-                  No active requests
-                </h2>
-                <p className="mt-1 text-sm text-foreground-muted">
-                  New approvals and stakeholder decisions will appear here.
+          {view === "approvals" && portal.approvals.length !== 1 ? (
+            <section className="max-w-5xl" id="approvals">
+              <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+                Approval requests
+              </h1>
+              {portal.approvals.length === 0 ? (
+                <p className="mt-6 text-sm text-foreground-muted">
+                  No approval requests have been sent.
                 </p>
-              </section>
-            ) : (
-              <div className="space-y-4">
-                {portal.approvals.map((approval) => {
-                  const statusBadge = STATUS_BADGE[approval.status];
-                  const isPending =
-                    approval.status === "SENT" && !approval.expired;
-                  const isEditing = selectedApprovalId === approval.id;
-                  return (
-                    <section
-                      key={approval.id}
-                      className="rounded-2xl border border-border bg-surface p-6"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-2">
-                          <h2 className="text-xl font-semibold text-foreground">
-                            {approval.title}
-                          </h2>
-                          {approval.description ? (
-                            <p className="max-w-3xl text-sm leading-relaxed text-foreground-muted">
-                              {approval.description}
+              ) : (
+                <ul className="m-0 mt-7 space-y-4 p-0">
+                  {portal.approvals.map((approval) => {
+                    const pending =
+                      approval.status === "SENT" && !approval.expired;
+                    const preview = getConceptPreview(approval.snapshotJson);
+                    return (
+                      <li key={approval.id}>
+                        <Link
+                          className="group grid gap-6 rounded-lg border border-border bg-surface p-6 text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+                          href={`/client/${token}/approvals/${approval.id}`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-sm text-foreground-muted">
+                              <Icon name="ClipboardText" size={16} />
+                              Event concept
+                            </div>
+                            <h2 className="m-0 mt-5 text-xl font-semibold tracking-tight text-foreground">
+                              {preview ?? approval.title}
+                            </h2>
+                            {preview && preview !== approval.title ? (
+                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                {approval.title}
+                              </p>
+                            ) : null}
+                            <p className="m-0 mt-5 inline-flex items-center gap-2 text-sm">
+                              <Icon
+                                className={
+                                  approval.status === "APPROVED"
+                                    ? "text-success"
+                                    : "text-foreground-muted"
+                                }
+                                name={
+                                  approval.status === "APPROVED"
+                                    ? "CheckCircle2"
+                                    : "Clock"
+                                }
+                                size={16}
+                              />
+                              {pending
+                                ? approval.dueDate
+                                  ? `Decision needed by ${formatDate(approval.dueDate)}`
+                                  : "Waiting for your decision"
+                                : approval.expired
+                                  ? "Request expired"
+                                  : `${STATUS_LABEL[approval.status] ?? "Response recorded"}${approval.decidedAt ? ` on ${formatDate(approval.decidedAt)}` : ""}`}
                             </p>
-                          ) : null}
-                        </div>
-                        {statusBadge ? (
-                          <Badge
-                            className="text-xs"
-                            variant={statusBadge.variant}
-                          >
-                            {statusBadge.label}
-                          </Badge>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
-                        {approval.dueDate ? (
-                          <span>Due {formatDate(approval.dueDate)}</span>
-                        ) : null}
-                        {approval.decidedAt ? (
-                          <span>
-                            Responded {formatDate(approval.decidedAt)}
-                          </span>
-                        ) : null}
-                        {approval.expiresAt ? (
-                          <span>
-                            Portal link valid until{" "}
-                            {formatDate(approval.expiresAt)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {approval.snapshotJson ? (
-                        <div className="mt-5">
-                          {approval.subjectType === "EVENT_PLAN" ? (
-                            <ConceptApprovalSummary
-                              json={approval.snapshotJson}
+                          </div>
+                          <span className="inline-flex items-center gap-2 text-sm font-medium">
+                            {pending ? "Review and decide" : "Read decision"}
+                            <Icon
+                              className="transition-transform group-hover:translate-x-1"
+                              name="ArrowRight"
+                              size={16}
                             />
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
+          {view === "approval" &&
+          !portal.approvals.some((approval) => approval.id === approvalId) ? (
+            <section className="max-w-xl rounded-lg border border-border bg-surface p-6">
+              <h1 className="m-0 text-xl font-semibold text-foreground">
+                Approval request unavailable
+              </h1>
+              <p className="m-0 mt-2 text-sm text-foreground-muted">
+                This request is no longer available in your workspace.
+              </p>
+              <MainButton
+                className="mt-5"
+                href={`/client/${token}/approvals`}
+                variant="outline"
+              >
+                View approval requests
+              </MainButton>
+            </section>
+          ) : null}
+
+          {(view === "approval" ||
+            (view === "approvals" && portal.approvals.length === 1)) &&
+          approvalToView ? (
+            <section id="approval-detail">
+              <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+                {approvalToView?.subjectType === "EVENT_PLAN"
+                  ? "Event concept"
+                  : approvalToView?.title}
+              </h1>
+              {approvalToView?.description ? (
+                <p className="m-0 mt-2 max-w-2xl text-sm text-foreground-muted">
+                  {approvalToView.description}
+                </p>
+              ) : null}
+              <div className="mt-8">
+                {portal.approvals
+                  .filter((approval) => approval.id === approvalToView.id)
+                  .map((approval) => {
+                    const isPending =
+                      approval.status === "SENT" && !approval.expired;
+                    const isEditing = selectedApprovalId === approval.id;
+                    return (
+                      <article
+                        key={approval.id}
+                        className="grid max-w-6xl gap-8 lg:grid-cols-3 lg:gap-8"
+                      >
+                        <div className="min-w-0 rounded-lg border border-border bg-surface p-5 sm:p-8 lg:col-span-2">
+                          {approval.snapshotJson ? (
+                            <div>
+                              {approval.subjectType === "EVENT_PLAN" ? (
+                                <ConceptApprovalSummary
+                                  json={approval.snapshotJson}
+                                />
+                              ) : (
+                                <SnapshotSection json={approval.snapshotJson} />
+                              )}
+                            </div>
                           ) : (
-                            <SnapshotSection json={approval.snapshotJson} />
+                            <p className="m-0 text-sm text-foreground-muted">
+                              No supporting document was included with this
+                              request.
+                            </p>
                           )}
                         </div>
-                      ) : null}
-
-                      {!isPending && approval.decisionComment ? (
-                        <div className="mt-5 rounded-xl border border-border bg-surface p-4">
-                          <p className="text-xs font-semibold text-foreground-muted">
-                            Response note
-                          </p>
-                          <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
-                            {approval.decisionComment}
-                          </p>
-                        </div>
-                      ) : null}
-
-                      {isPending ? (
-                        <div className="mt-5 space-y-4">
-                          <Separator />
-                          <div className="flex flex-wrap gap-2">
-                            {(Object.keys(DECISION_CONFIG) as Decision[]).map(
-                              (decision) => {
-                                const config = DECISION_CONFIG[decision];
-                                return (
-                                  <MainButton
-                                    key={decision}
-                                    type="button"
-                                    variant={config.variant}
-                                    onClick={() =>
-                                      beginDecision(approval.id, decision)
-                                    }
+                        <aside className="order-first h-fit rounded-lg border border-border bg-surface p-5 lg:order-last lg:sticky lg:top-6">
+                          <Icon
+                            className={
+                              approval.status === "APPROVED"
+                                ? "text-success"
+                                : "text-foreground-muted"
+                            }
+                            name={
+                              approval.status === "APPROVED"
+                                ? "CheckCircle2"
+                                : "ClipboardText"
+                            }
+                            size={22}
+                          />
+                          <h2 className="m-0 mt-3 text-lg font-semibold text-foreground">
+                            {isPending
+                              ? "Your decision"
+                              : approval.expired
+                                ? "Request expired"
+                                : (STATUS_LABEL[approval.status] ??
+                                  "Response recorded")}
+                          </h2>
+                          {approval.decidedAt ? (
+                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              Recorded {formatDate(approval.decidedAt)}
+                            </p>
+                          ) : isPending &&
+                            (approval.dueDate || approval.expiresAt) ? (
+                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              {approval.dueDate
+                                ? `Due ${formatDate(approval.dueDate)}`
+                                : `Link valid until ${formatDate(approval.expiresAt)}`}
+                            </p>
+                          ) : null}
+                          {!isPending && approval.decisionComment ? (
+                            <p className="m-0 mt-5 text-sm leading-relaxed text-foreground">
+                              {approval.decisionComment}
+                            </p>
+                          ) : null}
+                          {isPending ? (
+                            <div className="mt-5 space-y-2">
+                              {(Object.keys(DECISION_CONFIG) as Decision[]).map(
+                                (decision) => {
+                                  const config = DECISION_CONFIG[decision];
+                                  return (
+                                    <MainButton
+                                      key={decision}
+                                      className="w-full justify-center"
+                                      type="button"
+                                      variant={
+                                        isEditing &&
+                                        selectedDecision === decision
+                                          ? config.variant
+                                          : decision === "APPROVED"
+                                            ? "primary"
+                                            : "outline"
+                                      }
+                                      onClick={() =>
+                                        beginDecision(approval.id, decision)
+                                      }
+                                    >
+                                      {config.label}
+                                    </MainButton>
+                                  );
+                                },
+                              )}
+                              {isEditing && selectedDecision ? (
+                                <div className="pt-3">
+                                  <label
+                                    className="mb-2 block text-sm font-medium text-foreground"
+                                    htmlFor={`approval-comment-${approval.id}`}
                                   >
-                                    {config.label}
-                                  </MainButton>
-                                );
-                              },
-                            )}
-                          </div>
-
-                          {isEditing && selectedDecision ? (
-                            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                              <Textarea
-                                className="min-h-28 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
-                                placeholder={
-                                  DECISION_CONFIG[selectedDecision].placeholder
-                                }
-                                value={comment}
-                                onChange={(event) =>
-                                  setComment(event.target.value)
-                                }
-                              />
-                              <div className="flex flex-wrap gap-2">
-                                <MainButton
-                                  type="button"
-                                  isDisabled={submitDecision.isPending}
-                                  isLoading={submitDecision.isPending}
-                                  onClick={() => submit(approval.id)}
-                                >
-                                  {submitDecision.isPending
-                                    ? "Submitting…"
-                                    : "Submit response"}
-                                </MainButton>
-                                <MainButton
-                                  type="button"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setSelectedApprovalId(null);
-                                    setSelectedDecision(null);
-                                    setComment("");
-                                  }}
-                                >
-                                  Cancel
-                                </MainButton>
-                              </div>
+                                    {selectedDecision === "APPROVED"
+                                      ? "Approval note (optional)"
+                                      : "Explain your response"}
+                                  </label>
+                                  <Textarea
+                                    aria-invalid={Boolean(formError)}
+                                    className="min-h-28 resize-y bg-surface"
+                                    id={`approval-comment-${approval.id}`}
+                                    placeholder={
+                                      DECISION_CONFIG[selectedDecision]
+                                        .placeholder
+                                    }
+                                    value={comment}
+                                    onChange={(event) => {
+                                      setComment(event.target.value);
+                                      setFormError(null);
+                                    }}
+                                  />
+                                  {formError ? (
+                                    <p
+                                      className="mt-2 text-sm text-danger"
+                                      role="alert"
+                                    >
+                                      {formError}
+                                    </p>
+                                  ) : null}
+                                  {submitDecision.isError ? (
+                                    <p
+                                      className="mt-2 text-sm text-danger"
+                                      role="alert"
+                                    >
+                                      We couldn&apos;t record your response.
+                                      Please try again.
+                                    </p>
+                                  ) : null}
+                                  <div className="mt-4 flex flex-wrap gap-2">
+                                    <MainButton
+                                      type="button"
+                                      isDisabled={submitDecision.isPending}
+                                      isLoading={submitDecision.isPending}
+                                      onClick={() => submit(approval.id)}
+                                    >
+                                      {submitDecision.isPending
+                                        ? "Submitting…"
+                                        : selectedDecision === "APPROVED"
+                                          ? "Confirm approval"
+                                          : selectedDecision ===
+                                              "CHANGES_REQUESTED"
+                                            ? "Send change request"
+                                            : "Reject request"}
+                                    </MainButton>
+                                    <MainButton
+                                      type="button"
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setSelectedApprovalId(null);
+                                        setSelectedDecision(null);
+                                        setComment("");
+                                        setFormError(null);
+                                      }}
+                                    >
+                                      Cancel
+                                    </MainButton>
+                                  </div>
+                                </div>
+                              ) : null}
                             </div>
                           ) : null}
-                        </div>
-                      ) : null}
-                    </section>
-                  );
-                })}
+                        </aside>
+                      </article>
+                    );
+                  })}
               </div>
-            )}
-          </div>
-        ) : null}
-      </main>
-    </div>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </main>
   );
 }

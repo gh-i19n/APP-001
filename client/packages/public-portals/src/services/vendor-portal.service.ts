@@ -2,6 +2,7 @@ import { HttpAdapter } from "../http/http-adapter";
 import type { ApiResponse } from "../types/api";
 import type {
   VendorDeclinePayload,
+  VendorDeliverableSubmission,
   VendorPortalView,
   VendorQuotePayload,
 } from "../types/vendor-portal";
@@ -46,5 +47,12 @@ export class VendorPortalService {
       `/api/v1/vendor/${token}/requests/${invitationId}/decline`,
       payload,
     );
+  }
+
+  async submitDeliverable(
+    token: string,
+    payload: VendorDeliverableSubmission,
+  ): Promise<void> {
+    await this.http.post<void>(`/api/v1/vendor/${token}/deliverables`, payload);
   }
 }

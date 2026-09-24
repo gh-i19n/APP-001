@@ -5,6 +5,7 @@ import { HttpAdapter } from "../http/http-adapter";
 import { VendorPortalService } from "../services/vendor-portal.service";
 import type {
   VendorDeclinePayload,
+  VendorDeliverableSubmission,
   VendorQuotePayload,
 } from "../types/vendor-portal";
 
@@ -53,6 +54,25 @@ export function useDeclineVendorRequest(token: string | undefined) {
       readonly payload: VendorDeclinePayload;
     }) => service.declineRequest(token!, invitationId, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKey(token ?? ""),
+      });
+    },
+  });
+}
+
+export function useSubmitVendorDeliverable(token: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: VendorDeliverableSubmission) =>
+      service.submitDeliverable(token!, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKey(token ?? ""),
+      });
+    },
+    onError: async () => {
+      // Reconcile after an uncertain response before offering another submission.
       await queryClient.invalidateQueries({
         queryKey: queryKey(token ?? ""),
       });

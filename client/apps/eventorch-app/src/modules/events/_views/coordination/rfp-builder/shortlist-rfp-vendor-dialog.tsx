@@ -25,6 +25,8 @@ import { feedback } from "@/lib/tools/feedback";
 import {
   useCreateProviderMutation,
   useProviderSearch,
+  useRegisteredSupplierSearch,
+  useSaveRegisteredSupplierMutation,
   useUpdateProviderContactMutation,
   useVendorDiscoverySearch,
 } from "../../../hooks/use-providers";
@@ -96,6 +98,11 @@ export function ShortlistRfpVendorDialog({
   );
 
   const [search, setSearch] = useState("");
+  const [registeredSearch, setRegisteredSearch] = useState("");
+  const registeredSuppliers = useRegisteredSupplierSearch(
+    registeredSearch.trim(), serviceCategory?.providerCategory,
+  );
+  const saveRegisteredSupplier = useSaveRegisteredSupplierMutation();
   const [editingContactProviderId, setEditingContactProviderId] = useState<
     string | null
   >(null);
@@ -221,6 +228,15 @@ export function ShortlistRfpVendorDialog({
     }
   }
 
+  async function shortlistRegistered(supplierOrganizationId: string) {
+    try {
+      const provider = await saveRegisteredSupplier.mutateAsync(supplierOrganizationId);
+      onShortlist(provider.id);
+    } catch (error) {
+      feedback.error(error, "Unable to shortlist this registered supplier.");
+    }
+  }
+
   return (
     <AppDialog
       bodyClassName="overflow-y-hidden"
@@ -230,11 +246,87 @@ export function ShortlistRfpVendorDialog({
       title="Find and shortlist suppliers"
       onOpenChange={onOpenChange}
     >
-      <Tabs className="flex h-full min-h-0 flex-col" defaultValue="discover">
+      <Tabs className="flex h-full min-h-0 flex-col" defaultValue="registered">
         <TabsList aria-label="Supplier source" className="shrink-0" variant="pill">
-          <TabsTrigger value="discover">External search</TabsTrigger>
+          <TabsTrigger value="registered">Eventorch suppliers</TabsTrigger>
           <TabsTrigger value="directory">Our suppliers</TabsTrigger>
+          <TabsTrigger value="discover">External search</TabsTrigger>
         </TabsList>
+
+        <TabsContent className="mt-5 flex min-h-0 flex-1 flex-col" value="registered">
+          <div className="mb-4">
+            <h3 className="m-0 text-base font-semibold">Registered suppliers</h3>
+            <p className="m-0 mt-1 text-sm text-foreground-muted">
+              Business details are provided by suppliers on Eventorch. Select one to add it to this request.
+            </p>
+          </div>
+          <SearchInput
+            aria-label="Search registered suppliers"
+            className="shrink-0"
+            delay={250}
+            onSearch={setRegisteredSearch}
+            placeholder="Search registered suppliers"
+          />
+          {registeredSuppliers.isLoading ? (
+            <div className="mt-4 space-y-3" role="status" aria-label="Loading registered suppliers">
+              <Skeleton className="h-20 rounded-lg" />
+              <Skeleton className="h-20 rounded-lg" />
+            </div>
+          ) : registeredSuppliers.isError ? (
+            <Alert className="mt-4" variant="destructive">
+              <Icon name="Warning2" size={16} />
+              <AlertTitle>Registered suppliers are unavailable</AlertTitle>
+              <AlertDescription>Try again shortly or use your saved suppliers.</AlertDescription>
+            </Alert>
+          ) : registeredSuppliers.data?.length === 0 ? (
+            <EmptyState
+              className="mt-4 flex-1 border border-border"
+              description={registeredSearch.trim()
+                ? "Try a different name or search external listings."
+                : "No suppliers have registered in this category yet. You can use your saved suppliers or external search."}
+              icon={<Icon name="People" size={20} />}
+              title="No registered suppliers found"
+            />
+          ) : (
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
+              {registeredSuppliers.data?.map((supplier) => {
+                const linked = providers.find((provider) =>
+                  provider.supplierOrganizationId === supplier.organizationId);
+                const shortlisted = linked ? shortlistedProviderIds.includes(linked.id) : false;
+                return (
+                  <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between"
+                    key={supplier.organizationId}>
+                    <div className="min-w-0">
+                      <p className="m-0 text-sm font-semibold text-foreground">{supplier.businessName}</p>
+                      <p className="m-0 mt-1 text-sm text-foreground-muted">{supplier.location}</p>
+                      {supplier.description ? (
+                        <p className="m-0 mt-2 max-w-xl text-sm text-foreground">{supplier.description}</p>
+                      ) : null}
+                      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                        <a className="inline-flex items-center gap-1.5 underline underline-offset-2"
+                          href={`mailto:${supplier.contactEmail}`}>
+                          <Icon name="Sms" size={15} />{supplier.contactEmail}
+                        </a>
+                        <a className="inline-flex items-center gap-1.5 underline underline-offset-2"
+                          href={`tel:${supplier.contactPhone}`}>
+                          <Icon name="Call" size={15} />{supplier.contactPhone}
+                        </a>
+                      </div>
+                    </div>
+                    <MainButton
+                      isDisabled={isPending || saveRegisteredSupplier.isPending || shortlisted}
+                      isLoading={saveRegisteredSupplier.isPending}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => shortlistRegistered(supplier.organizationId)}>
+                      {shortlisted ? "Shortlisted" : "Add to shortlist"}
+                    </MainButton>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent className="mt-5 flex min-h-0 flex-1 flex-col" value="discover">
           <section className="shrink-0 rounded-lg border border-border bg-surface-subtle p-4 sm:p-5">

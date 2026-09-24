@@ -44,6 +44,7 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/authentication/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/supplier-network/register").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers("/api/v1/client/**").permitAll()
                 .requestMatchers("/api/v1/vendor/**").permitAll()

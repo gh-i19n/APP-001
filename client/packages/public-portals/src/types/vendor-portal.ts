@@ -29,6 +29,43 @@ export interface VendorPortalRequestView {
   readonly quote: VendorPortalQuoteView | null;
 }
 
+export type VendorDeliverableStatus =
+  | "DEFINED"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "CHANGES_REQUIRED"
+  | "ACCEPTED"
+  | "WAIVED";
+
+export interface VendorPortalDeliverableView {
+  readonly deliverableId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly acceptanceCriteria: string | null;
+  readonly status: VendorDeliverableStatus;
+  readonly dueDate: string | null;
+  readonly submittedAt: string | null;
+  readonly submissionEvidenceUrl: string | null;
+  readonly submissionNote: string | null;
+}
+
+export interface VendorPortalAwardedServiceView {
+  readonly engagementId: string;
+  readonly packageName: string;
+  readonly serviceName: string;
+  readonly brief: string | null;
+  readonly status: string;
+  readonly committedAmount: number | null;
+  readonly invoicedAmount: number | null;
+  readonly paidAmount: number | null;
+  readonly currency: string | null;
+  readonly targetDeliveryDate: string | null;
+  readonly latestInvoiceStatus: string | null;
+  readonly latestInvoiceReference: string | null;
+  readonly latestInvoiceMessage: string | null;
+  readonly deliverables: readonly VendorPortalDeliverableView[];
+}
+
 export interface VendorPortalView {
   readonly accessId: string;
   readonly accessStatus: string;
@@ -37,6 +74,7 @@ export interface VendorPortalView {
   readonly eventDate: string | null;
   readonly vendorName: string | null;
   readonly requests: readonly VendorPortalRequestView[];
+  readonly awardedServices: readonly VendorPortalAwardedServiceView[];
 }
 
 export interface VendorQuotePayload {
@@ -49,4 +87,10 @@ export interface VendorQuotePayload {
 
 export interface VendorDeclinePayload {
   readonly comment: string | null;
+}
+
+export interface VendorDeliverableSubmission {
+  readonly deliverableId: string;
+  readonly evidenceUrl: string | null;
+  readonly note: string | null;
 }

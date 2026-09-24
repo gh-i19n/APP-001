@@ -1,5 +1,7 @@
 # Vendor product design: event delivery workspace
 
+For registered supplier discovery, account setup, and the cross-event quote inbox, see [Supplier network and workspace](supplier-network-workspace.md). This document continues to describe the separate event delivery journey; its earlier registration and directory assumptions have been superseded for sourcing.
+
 **Status:** Exploratory product direction; not user-validated.
 
 ## Design brief
@@ -24,7 +26,7 @@ Build the supplier-facing part of Eventorch around the work a selected supplier 
 | The default invitation gateway is a development logging adapter; it logs the invitation instead of delivering it to the supplier. | Observed | `LoggingMessagingGateway.java`; `MessagingGateway.java` | A production design must distinguish “invitation prepared”, “sent”, and “delivered”; do not show “sent” without a real delivery adapter and provider confirmation. |
 | A global supplier directory with KYB/KYC profiles is part of the requested future model. | Reported | User statement; no global registry or KYB/KYC path found in inspected code | Treat it as a distinct opt-in network capability; do not make it a prerequisite for event participation. |
 | The backend vendor projection includes awarded services, commercial position, invoices, target delivery dates, and package deliverables. | Observed | `modules/invitation/application/VendorPortalService.java` | Reuse event-scoped supplier data rather than inventing a parallel supplier record. |
-| The current shared portal view and its `VendorPortalView` type center on quote requests; the frontend does not render the backend's awarded-service projection. | Observed | `views/vendor-portal.tsx`; `types/vendor-portal.ts`; backend service above | First design slice closes the post-award visibility and action gap. Verify the API contract before implementation. |
+| Before the supplier-work slice, the shared portal displayed quote requests but not the awarded-service information already returned by the backend. | Observed | `views/vendor-portal.tsx`; `types/vendor-portal.ts`; backend service above | Keep quote requests and awarded delivery work distinct, but show both within the supplier's event workspace. |
 | Vendors often use phones to respond or coordinate. | Reported | User statement | Make essential reading and actions work at narrow widths and touch input; validate the actual contexts with suppliers. |
 | A standalone native app would impose too much adoption effort for many occasional suppliers. | Assumed | Product hypothesis; supplier adoption is a known challenge in supplier portals, per [Gartner's 2025 supplier portal guidance](https://www.gartner.com/en/documents/6740734) | Start with responsive web and direct links; do not require installation. Revisit if repeat-use evidence justifies it. |
 | Suppliers should only see their organization's event assignment and related deliverables. | Proposed | Least-scope product boundary aligned with the current provider/event access model | Keep internal event planning, competing offers, and unrelated vendor records out of the vendor view. Confirm data visibility with security and domain owners. |
@@ -172,7 +174,7 @@ This sequence avoids forcing every caterer, AV crew, photographer, venue contact
 
 ## Information architecture
 
-Use one simple vendor home per invited supplier/event relationship; do not add a planner-style sidebar or a metric dashboard.
+Use one simple vendor home per invited supplier/event relationship. The supplier app uses the shared Eventorch sidebar and top-bar components, with only the supplier's real event destinations. Keep the navigation smaller than the planner workspace and avoid decorative metrics.
 
 1. **Needs your action** — the one or few deliverables, questions, or confirmations the vendor can act on now, ordered by due date and consequence.
 2. **Service summary** — event, service scope, date/time with timezone, venue/address, planner contact, agreed commercial summary when authorized, and relevant files.
@@ -281,10 +283,16 @@ Set success targets only after establishing a baseline. No supplier validation h
 
 ## Next design slice
 
-Prototype the mobile **service detail → submit deliverable → planner review outcome** loop, including expired access, upload failure, and revision requested. Validate that loop with suppliers before broadening the portal or introducing a native app.
+Connect the quote outcome to an awarded-work invitation, then close the **planner requests a change → supplier sees the reason → supplier resubmits** loop. The present API projection does not provide the planner's change instructions or planner contact details to this screen. Evidence is currently a link or written note; file and photo upload are not supported here. Validate the completed journey with suppliers before broadening the portal or introducing a native app.
 
 ## Planner-side implementation note
 
 The RFP shortlist distinguishes **External search** from **Our suppliers** and filters the saved supplier directory to the provider category mapped from the current service requirement. External results expose their public contact details and provenance; planners can add or correct contact routes while saving. Existing supplier records can have missing email or phone added through the provider update API.
 
 Issuing an RFP now opens it for sourcing without implying that any supplier has been contacted. The planner can invite each shortlisted supplier individually, review the RFP scope, confirm/correct the recipient email, and send a quote request. A successful email send records that candidate as invited; the supplier receives a unique, expiring link to a mobile page where they can submit a quote or decline. The API does not expose the raw link token in planner data; only its hash is stored on the candidate. With local no-op email delivery, the send action fails visibly and the supplier remains not invited. The flow currently supports email only; the cross-organization Eventorch network, phone/SMS/WhatsApp delivery, named-contact records, KYB/KYC, and planner question thread remain outside this slice.
+
+## Supplier work-screen implementation note
+
+The event-scoped supplier workspace now renders the awarded services and their assigned deliverables. It puts the next due handover first, shows the planner's acceptance criteria and the supplier's current status, and lets the supplier send a link, a note, or both for review. Submission uses the existing supplier handover action and refreshes from the server before showing the new status. Recoverable send errors keep the entered note and link on screen.
+
+This is a partial delivery loop. The current supplier view does not receive planner change instructions or planner contact details, and evidence files/photos cannot be uploaded. The quote-response link and awarded-work link are separate; automatically guiding a selected supplier from one to the other remains to be designed and connected. No supplier usability session or authenticated browser walkthrough has been completed.
