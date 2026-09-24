@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from "@eventorch/ui/components/button";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { registerSchema, type RegisterFormData } from "../../schemas";
 import { AuthField } from "../../components/auth-field";
@@ -34,36 +37,51 @@ export function Register() {
   const rootError = form.formState.errors.root?.message;
   const pending = register.isPending || form.formState.isSubmitting;
 
+  /** Keyboard flow: move focus to the first invalid control after a failed submit. */
+  useEffect(() => {
+    if (!form.formState.isSubmitted || form.formState.isSubmitting) return;
+    const names = Object.keys(form.formState.errors).filter((key) => key !== "root");
+    if (names.length === 0) return;
+    document.getElementById(names[0])?.focus();
+  }, [form.formState.errors, form.formState.isSubmitted, form.formState.isSubmitting]);
+
   return (
     <AuthShell
-      eyebrow="Planner registration"
       title="Create your organization"
       description="Set up a planning workspace for your team. You can invite colleagues after you sign in."
       footer={<>Already have an account? <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Sign in</Link></>}
     >
-      <FormProvider {...form}>
-        <form onSubmit={submit} noValidate>
-          <FieldGroup className="gap-5">
-            {rootError ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{createdWithoutSession ? "Organization created" : "Could not create organization"}</AlertTitle>
-                <AlertDescription>{rootError} {createdWithoutSession ? <Link className="underline" href="/login">Go to sign in</Link> : null}</AlertDescription>
-              </Alert>
-            ) : null}
-            <AuthField name="organizationName" label="Organization name" autoComplete="organization" placeholder="Your company or team" />
-            <div className="grid gap-5 sm:grid-cols-2">
-              <AuthField name="firstName" label="First name" autoComplete="given-name" />
-              <AuthField name="lastName" label="Last name" autoComplete="family-name" />
-            </div>
-            <AuthField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" />
-            <AuthField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." />
-            <Button className="mt-1 h-11 w-full" type="submit" disabled={pending || createdWithoutSession}>
-              {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
-              {pending ? "Creating organization…" : "Create organization"}
-            </Button>
-          </FieldGroup>
-        </form>
-      </FormProvider>
+      <Card className="gap-0 p-0">
+        <CardContent className="p-5 sm:p-6">
+          <FormProvider {...form}>
+            <form onSubmit={submit} noValidate>
+              <FieldGroup className="gap-5">
+                {rootError ? (
+                  <Alert variant="destructive" role="alert">
+                    <Icon name="AlertTriangle" size={16} />
+                    <AlertTitle>{createdWithoutSession ? "Organization created" : "Could not create organization"}</AlertTitle>
+                    <AlertDescription>{rootError} {createdWithoutSession ? <Link className="underline" href="/login">Go to sign in</Link> : null}</AlertDescription>
+                  </Alert>
+                ) : null}
+                <AuthField name="organizationName" label="Organization name" autoComplete="organization" placeholder="Your company or team" disabled={pending} autoFocus />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <AuthField name="firstName" label="First name" autoComplete="given-name" disabled={pending} />
+                  <AuthField name="lastName" label="Last name" autoComplete="family-name" disabled={pending} />
+                </div>
+                <AuthField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} />
+                <AuthField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." disabled={pending} />
+                <InlineNotice tone="neutral" icon={<Icon name="Shield" size={16} />} title="One account, one workspace">
+                  Your details create the organization owner account. Use a work email you can access for recovery.
+                </InlineNotice>
+                <MainButton className="mt-1 h-11 w-full" type="submit" isDisabled={pending || createdWithoutSession} ariaLabel={pending ? "Creating organization" : "Create organization"}>
+                  {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+                  {pending ? "Creating organization…" : "Create organization"}
+                </MainButton>
+              </FieldGroup>
+            </form>
+          </FormProvider>
+        </CardContent>
+      </Card>
     </AuthShell>
   );
 }

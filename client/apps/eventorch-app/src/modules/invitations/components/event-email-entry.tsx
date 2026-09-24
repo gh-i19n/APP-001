@@ -90,7 +90,7 @@ export function EventEmailEntry() {
   ]);
 
   return (
-    <AuthShell eyebrow="Event invitation" title="Opening your event" description="Checking your account and organization access.">
+    <AuthShell title="Opening your event" description="Checking your account and organization access.">
       <Card className="border border-border bg-surface">
         <CardContent className="space-y-4 p-6">
           {error ? (

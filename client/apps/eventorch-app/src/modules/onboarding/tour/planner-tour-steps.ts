@@ -2,6 +2,15 @@ import type { TourStep } from "@eventorch/ui/hooks";
 
 export const PLANNER_TOUR_STEPS: TourStep[] = [
   {
+    element: "[data-tour='event-prompt']",
+    popover: {
+      title: "Describe your event",
+      description:
+        "Paste a brief or type a few words. The planner turns it into services, risks, and an estimate.",
+      side: "bottom",
+    },
+  },
+  {
     element: "[data-tour='event-list']",
     popover: {
       title: "Your events",

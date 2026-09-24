@@ -9,12 +9,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
+import { Badge } from "@eventorch/ui/components/badge";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useSession } from "@/lib/session";
 import { bffClient } from "@/lib/http/bff-client";
 import { tokenManager } from "@/lib/http/token-manager";
+import { toast } from "sonner";
 
 interface OrgSwitcherProps {
   /**
@@ -75,10 +77,10 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       );
     }
     return (
-      <span className="inline-flex max-w-40 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground-muted">
+      <Badge variant="outline" className="max-w-40 gap-1.5 px-2.5 py-1.5 font-medium text-foreground-muted" aria-label={`Active organization: ${activeName}`}>
         <Icon name="Building2" size={14} className="shrink-0" />
         <span className="truncate">{activeName}</span>
-      </span>
+      </Badge>
     );
   }
 
@@ -92,6 +94,8 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       await refresh();
       queryClient.clear();
       router.push("/events");
+    } catch {
+      toast.error("Could not switch organization. Check your connection and try again.");
     } finally {
       setSwitching(false);
     }
@@ -103,7 +107,8 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
         {isSidebar ? (
           <MainButton
             type="button"
-            disabled={switching}
+            ariaLabel={`Active organization: ${activeName}. Switch organization`}
+            isDisabled={switching}
             className="h-8 w-full justify-start gap-2.5 px-2 text-left text-sidebar-foreground shadow-none hover:bg-sidebar-accent/60 hover:text-sidebar-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-1"
             size="sm"
             variant="ghost"
@@ -115,15 +120,16 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
               {activeName}
             </span>
             <Icon
-              name="ChevronsUpDown"
+              name={switching ? "Loader2" : "ChevronsUpDown"}
               size={12}
-              className="shrink-0 text-sidebar-foreground/45 group-data-[collapsible=icon]:hidden"
+              className={cn("shrink-0 text-sidebar-foreground/45 group-data-[collapsible=icon]:hidden", switching && "animate-spin")}
             />
           </MainButton>
         ) : (
           <MainButton
             type="button"
-            disabled={switching}
+            ariaLabel={`Active organization: ${activeName}. Switch organization`}
+            isDisabled={switching}
             className="max-w-40 gap-1.5 bg-surface-subtle px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-surface-hover"
             size="sm"
             variant="ghost"
@@ -135,9 +141,9 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             />
             <span className="truncate">{activeName}</span>
             <Icon
-              name="ChevronsUpDown"
+              name={switching ? "Loader2" : "ChevronsUpDown"}
               size={14}
-              className="shrink-0 text-foreground-muted"
+              className={cn("shrink-0 text-foreground-muted", switching && "animate-spin")}
             />
           </MainButton>
         )}

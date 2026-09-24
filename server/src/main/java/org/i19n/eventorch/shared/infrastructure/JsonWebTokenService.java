@@ -3,6 +3,7 @@ package org.i19n.eventorch.shared.infrastructure;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.i19n.eventorch.shared.security.CredentialVersionLookup;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,15 +21,18 @@ public class JsonWebTokenService {
     private final SecretKey secretKey;
     private final Duration accessTokenDuration;
     private final Duration refreshTokenDuration;
+    private final CredentialVersionLookup credentialVersionLookup;
 
     public JsonWebTokenService(
         @Value("${jwt.secret}") String secret,
         @Value("${jwt.access-token-duration:PT1H}") Duration accessTokenDuration,
-        @Value("${jwt.refresh-token-duration:P7D}") Duration refreshTokenDuration
+        @Value("${jwt.refresh-token-duration:P7D}") Duration refreshTokenDuration,
+        CredentialVersionLookup credentialVersionLookup
     ) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenDuration = accessTokenDuration;
         this.refreshTokenDuration = refreshTokenDuration;
+        this.credentialVersionLookup = credentialVersionLookup;
     }
 
     /**
@@ -47,6 +51,7 @@ public class JsonWebTokenService {
             .claim("email", email)
             .claim("org_role", orgRole)
             .claim("claims", claims)
+            .claim("credentials_version", credentialVersionLookup.findCurrentVersion(userId).orElse(0L))
             .issuedAt(Date.from(Instant.now()))
             .expiration(Date.from(Instant.now().plus(accessTokenDuration)))
             .signWith(secretKey, Jwts.SIG.HS256)

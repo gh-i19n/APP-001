@@ -94,6 +94,7 @@ public class PasswordRecoveryService {
         var user = userRepository.findByIdForUpdate(reset.getUserId()).orElse(null);
         if (user == null) return false;
         user.setPasswordHash(passwordEncoder.encode(password));
+        user.setCredentialsVersion(user.getCredentialsVersion() + 1);
         resetTokenRepository.consumeAllForUser(user.getId(), now);
         refreshTokenRepository.revokeAllForUser(user.getId());
         return true;

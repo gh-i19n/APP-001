@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
-import { Button } from "@eventorch/ui/components/button";
+import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { AuthField } from "../components/auth-field";
 import { AuthShell } from "../components/auth-shell";
@@ -46,8 +47,16 @@ export function ForgotPassword() {
   });
   const pending = request.isPending || form.formState.isSubmitting;
 
+  /** Keyboard flow: move focus to the first invalid control after a failed submit. */
+  useEffect(() => {
+    if (!form.formState.isSubmitted || form.formState.isSubmitting) return;
+    const names = Object.keys(form.formState.errors).filter((key) => key !== "root");
+    if (names.length === 0) return;
+    document.getElementById(names[0])?.focus();
+  }, [form.formState.errors, form.formState.isSubmitted, form.formState.isSubmitting]);
+
   return (
-    <AuthShell eyebrow="Account recovery" title="Reset your password" description="Enter your Eventorch account email. We'll send a link if the account exists." footer={<Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Back to sign in</Link>}>
+    <AuthShell title="Reset your password" description="Enter your Eventorch account email. We'll send a link if the account exists." footer={<Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Back to sign in</Link>}>
       {sent ? (
         <Alert role="status">
           <Icon name="MailOpen" size={18} />
@@ -55,18 +64,22 @@ export function ForgotPassword() {
           <AlertDescription>If an account exists for that address, a reset link is on its way. It expires in 30 minutes. Check your spam folder if it does not arrive.</AlertDescription>
         </Alert>
       ) : (
-        <FormProvider {...form}>
-          <form onSubmit={submit} noValidate>
-            <FieldGroup className="gap-5">
-              {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><AlertTitle>Could not send a reset link</AlertTitle><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert> : null}
-              <AuthField name="email" label="Email address" type="email" autoComplete="email" placeholder="name@organization.com" />
-              <Button className="h-11 w-full" type="submit" disabled={pending}>
-                {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
-                {pending ? "Sending link…" : "Send reset link"}
-              </Button>
-            </FieldGroup>
-          </form>
-        </FormProvider>
+        <Card className="gap-0 p-0">
+          <CardContent className="p-5 sm:p-6">
+            <FormProvider {...form}>
+              <form onSubmit={submit} noValidate>
+                <FieldGroup className="gap-5">
+                  {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><Icon name="AlertTriangle" size={16} /><AlertTitle>Could not send a reset link</AlertTitle><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert> : null}
+                  <AuthField name="email" label="Email address" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} autoFocus />
+                  <MainButton className="h-11 w-full" type="submit" isDisabled={pending} ariaLabel={pending ? "Sending reset link" : "Send reset link"}>
+                    {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+                    {pending ? "Sending link…" : "Send reset link"}
+                  </MainButton>
+                </FieldGroup>
+              </form>
+            </FormProvider>
+          </CardContent>
+        </Card>
       )}
     </AuthShell>
   );
@@ -89,23 +102,35 @@ export function ResetPassword({ token }: { token?: string }) {
   });
   const pending = reset.isPending || form.formState.isSubmitting;
 
+  /** Keyboard flow: move focus to the first invalid control after a failed submit. */
+  useEffect(() => {
+    if (!form.formState.isSubmitted || form.formState.isSubmitting) return;
+    const names = Object.keys(form.formState.errors).filter((key) => key !== "root");
+    if (names.length === 0) return;
+    document.getElementById(names[0])?.focus();
+  }, [form.formState.errors, form.formState.isSubmitted, form.formState.isSubmitting]);
+
   return (
-    <AuthShell eyebrow="Account recovery" title={complete ? "Password updated" : "Choose a new password"} description={complete ? "Existing sessions have ended. Sign in with your new password." : "Choose a new password for your Eventorch account."} footer={<Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Back to sign in</Link>}>
-      {!token ? <Alert variant="destructive" role="alert"><AlertTitle>Reset link missing</AlertTitle><AlertDescription>Request a new password reset link from the sign in page. <Link className="underline" href="/forgot-password">Request a link</Link></AlertDescription></Alert>
-        : complete ? <Button asChild className="h-11 w-full"><Link href="/login"><Icon name="ArrowRight" size={17} />Sign in</Link></Button>
-        : <FormProvider {...form}>
-          <form onSubmit={submit} noValidate>
-            <FieldGroup className="gap-5">
-              {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><AlertTitle>Could not reset password</AlertTitle><AlertDescription>{form.formState.errors.root.message} <Link className="underline" href="/forgot-password">Request another link</Link></AlertDescription></Alert> : null}
-              <AuthField name="password" label="New password" type="password" autoComplete="new-password" description="Use 8 to 72 characters and a password you do not use elsewhere." />
-              <AuthField name="confirmPassword" label="Confirm new password" type="password" autoComplete="new-password" />
-              <Button className="h-11 w-full" type="submit" disabled={pending}>
-                {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
-                {pending ? "Updating password…" : "Update password"}
-              </Button>
-            </FieldGroup>
-          </form>
-        </FormProvider>}
+    <AuthShell title={complete ? "Password updated" : "Choose a new password"} description={complete ? "Existing sessions have ended. Sign in with your new password." : "Choose a new password for your Eventorch account."} footer={<Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Back to sign in</Link>}>
+      {!token ? <Alert variant="destructive" role="alert"><Icon name="AlertTriangle" size={16} /><AlertTitle>Reset link missing</AlertTitle><AlertDescription>Request a new password reset link from the sign in page. <Link className="underline" href="/forgot-password">Request a link</Link></AlertDescription></Alert>
+        : complete ? <MainButton className="h-11 w-full" href="/login" ariaLabel="Sign in"><Icon name="ArrowRight" size={17} />Sign in</MainButton>
+        : <Card className="gap-0 p-0">
+          <CardContent className="p-5 sm:p-6">
+            <FormProvider {...form}>
+              <form onSubmit={submit} noValidate>
+                <FieldGroup className="gap-5">
+                  {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><Icon name="AlertTriangle" size={16} /><AlertTitle>Could not reset password</AlertTitle><AlertDescription>{form.formState.errors.root.message} <Link className="underline" href="/forgot-password">Request another link</Link></AlertDescription></Alert> : null}
+                  <AuthField name="password" label="New password" type="password" autoComplete="new-password" description="Use 8 to 72 characters and a password you do not use elsewhere." disabled={pending} autoFocus />
+                  <AuthField name="confirmPassword" label="Confirm new password" type="password" autoComplete="new-password" disabled={pending} />
+                  <MainButton className="h-11 w-full" type="submit" isDisabled={pending} ariaLabel={pending ? "Updating password" : "Update password"}>
+                    {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
+                    {pending ? "Updating password…" : "Update password"}
+                  </MainButton>
+                </FieldGroup>
+              </form>
+            </FormProvider>
+          </CardContent>
+        </Card>}
     </AuthShell>
   );
 }

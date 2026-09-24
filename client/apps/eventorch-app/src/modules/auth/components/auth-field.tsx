@@ -12,16 +12,18 @@ interface AuthFieldProps {
   autoComplete: string;
   placeholder?: string;
   description?: string;
+  disabled?: boolean;
+  autoFocus?: boolean;
 }
 
 /** One accessible form field shared by sign-in, registration, and recovery. */
-export function AuthField({ name, label, type = "text", autoComplete, placeholder, description }: AuthFieldProps) {
+export function AuthField({ name, label, type = "text", autoComplete, placeholder, description, disabled, autoFocus }: AuthFieldProps) {
   const { control, formState: { errors } } = useFormContext();
   const error = errors[name]?.message?.toString();
   const describedBy = [description && `${name}-description`, error && `${name}-error`].filter(Boolean).join(" ") || undefined;
 
   return (
-    <Field data-invalid={Boolean(error)}>
+    <Field data-invalid={Boolean(error)} className="gap-1.5">
       <FieldLabel htmlFor={name}>{label}</FieldLabel>
       <Controller name={name} control={control} render={({ field }) => {
         const props = {
@@ -31,13 +33,16 @@ export function AuthField({ name, label, type = "text", autoComplete, placeholde
           autoCapitalize: "none" as const,
           spellCheck: false,
           placeholder,
+          disabled,
+          autoFocus,
+          inputMode: type === "email" ? ("email" as const) : undefined,
           "aria-invalid": Boolean(error),
           "aria-describedby": describedBy,
           className: "h-11 bg-surface text-sm",
         };
         return type === "password" ? <PasswordInput {...props} /> : <Input {...props} type={type} />;
       }} />
-      {description ? <FieldDescription id={`${name}-description`}>{description}</FieldDescription> : null}
+      {description ? <FieldDescription id={`${name}-description`} className="text-xs">{description}</FieldDescription> : null}
       {error ? <FieldError id={`${name}-error`}>{error}</FieldError> : null}
     </Field>
   );

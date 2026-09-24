@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useSession } from "@/lib/session";
+import { Card, CardContent } from "@eventorch/ui/components/card";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 export default function OnboardingLayout({
@@ -23,10 +25,16 @@ export default function OnboardingLayout({
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center gap-3" role="status">
-        <Icon name="Loader2" size={20} className="animate-spin" />
-        Loading your workspace…
-      </div>
+      <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-8 sm:p-6">
+        <Card className="w-full max-w-4xl gap-0 p-0">
+          <CardContent className="flex flex-col gap-4 p-5 sm:p-6">
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <p className="m-0 flex items-center gap-2 text-sm text-foreground-muted" role="status"><Icon name="Loader2" size={20} className="animate-spin" />Loading your workspace…</p>
+          </CardContent>
+        </Card>
+      </main>
     );
   }
 
