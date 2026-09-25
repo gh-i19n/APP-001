@@ -45,7 +45,7 @@ interface EventSidebarProperties {
 // navigation data model (which the header stepper/breadcrumb also read) so
 // the sidebar can match the wireframe's icon set exactly without side effects.
 const sectionIconById: Record<string, AnyIconName> = {
-  overview: "Element3",
+  overview: "TaskSquare",
   brief: "DocumentText",
   understanding: "TaskSquare",
   "big-idea": "MagicStar",
@@ -216,7 +216,7 @@ function SettingsSidebarNavigation({
 }
 
 /**
- * Event workspace sidebar: Overview/My Work pinned above the 5C lifecycle
+ * Event workspace sidebar: Event home/My Work pinned above the 5C lifecycle
  * groups, with shared sections below. Wires domain navigation data to the
  * @eventorch/ui sidebar primitives.
  */

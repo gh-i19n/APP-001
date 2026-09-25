@@ -17,7 +17,6 @@ import {
   deriveCurrentStage,
   resolveStageStates,
   stageEntryHref,
-  stageStatusFor,
 } from "../../lib/event-navigation";
 import { EventOverviewPageBody } from "./event-overview-page-body";
 import { EventActionGuard } from "../../components/event-permission-guard";
@@ -41,7 +40,6 @@ export function EventOverviewView() {
     eventId,
     currentStage.toUpperCase() as EventStage,
   );
-  const conceptReadiness = useStageReadiness(eventId, "CONCEPT");
   const teamMembers = useEventTeamMembers(eventId);
   const hasUnderstanding = understandingQuery.data != null;
   const [editOpen, setEditOpen] = useState(false);
@@ -80,18 +78,6 @@ export function EventOverviewView() {
         )
           .flatMap((group) => group.checks)
           .find((check) => check.severity === "BLOCKER" && !check.complete);
-        const conceptChecks = (conceptReadiness.data?.groups ?? []).flatMap(
-          (group) => group.checks,
-        );
-        const conceptBlockers = conceptChecks.filter(
-          (check) => check.severity === "BLOCKER" && !check.complete,
-        ).length;
-        const conceptComplete =
-          stageStatusFor(stageStates, "concept") === "COMPLETE";
-        const conceptCompletedCount = conceptChecks.filter(
-          (check) => check.complete,
-        ).length;
-
         return (
           <>
             {overview && eventId ? (
@@ -138,19 +124,11 @@ export function EventOverviewView() {
               eventId={eventId}
               blockingReadinessCheck={blockingReadinessCheck}
               readinessState={currentStageReadiness.isLoading ? "loading" : currentStageReadiness.isError ? "error" : "ready"}
-              conceptReadinessState={conceptReadiness.isLoading ? "loading" : conceptReadiness.isError ? "error" : "ready"}
               teamState={teamMembers.isLoading ? "loading" : teamMembers.isError ? "error" : "ready"}
               onRetryReadiness={() => {
                 void currentStageReadiness.refetch();
-                void conceptReadiness.refetch();
               }}
               onRetryTeam={() => void teamMembers.refetch()}
-              conceptHandover={{
-                blockerCount: conceptBlockers,
-                checkCount: conceptChecks.length,
-                complete: conceptComplete,
-                completedCount: conceptCompletedCount,
-              }}
               teamCount={teamMembers.data?.length ?? null}
               currentStage={currentStage}
               data={data}

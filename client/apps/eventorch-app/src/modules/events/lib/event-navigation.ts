@@ -29,7 +29,7 @@ export interface EventSubNavigationItem {
   /**
    * When true, this section counts as active only on an exact path match, not
    * on child paths. Needed for a stage-root landing page (e.g. Concept
-   * Overview at `/concept`) whose href is a prefix of every sibling section —
+   * steps at `/concept`) whose href is a prefix of every sibling section —
    * without this it would light up on every page in the stage.
    */
   readonly exact?: boolean
@@ -44,11 +44,11 @@ export interface EventStageNavigationItem {
   readonly sections: readonly EventSubNavigationItem[]
 }
 
-/** Pinned above the lifecycle: command centre and assigned work. */
+/** Pinned above the lifecycle: event home and assigned work. */
 export const EVENT_WORKSPACE_NAVIGATION: readonly EventNavigationItem[] = [
   {
     id: 'overview',
-    label: 'Overview',
+    label: 'Event home',
     icon: 'Home',
     href: (id) => `/events/${id}/overview`,
   },
@@ -74,11 +74,10 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
     icon: 'MagicStar',
     sections: [
       {
-        // Concept-stage landing page. Distinct from the workspace-level
-        // Overview: this points at the Concept stage root, giving a summary
-        // of the whole Concept stage rather than the cross-stage workspace.
+        // Concept-stage steps. This route is the process guide for Concept;
+        // Event home holds cross-stage event facts and the next action.
         id: 'overview',
-        label: 'Overview',
+        label: 'Steps',
         href: (id) => `/events/${id}/concept`,
         exact: true,
       },
@@ -371,13 +370,14 @@ export function buildEventBreadcrumbTrail(
     const section = stage.sections.find((item) =>
       isNavigationPathActive(pathname, item.href(eventId), item.exact),
     )
+    const isStageRoot = section?.exact && isNavigationPathActive(pathname, stageHref, true)
     return [
       eventsRoot,
       { label: eventName, href: overviewHref },
-      section
+      section && !isStageRoot
         ? { label: stage.label, href: stageHref }
         : { label: stage.label },
-      ...(section ? [{ label: section.label }] : []),
+      ...(section && !isStageRoot ? [{ label: section.label }] : []),
     ]
   }
 

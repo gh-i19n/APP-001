@@ -119,8 +119,7 @@ function StakeholderCard({
           </p>
         </div>
         {action ? (
-          <span className='ml-auto inline-flex shrink-0 items-center gap-1 text-sm font-medium text-foreground'>
-            {action}
+          <span className='ml-auto inline-flex size-8 shrink-0 items-center justify-center text-foreground' aria-hidden='true'>
             <Icon name={missing ? 'Add' : 'Edit'} size={14} />
           </span>
         ) : null}

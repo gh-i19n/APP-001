@@ -1,10 +1,8 @@
 'use client'
 
 import { MainButton } from '@eventorch/ui/lib/button/index'
-import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { FactPanel } from '@eventorch/ui/components/fact-panel'
-import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
@@ -16,21 +14,13 @@ import type {
 } from '../dashboards/shared/design-types'
 import { StakeholderOverview } from './stakeholder-overview'
 import { overviewNextStepCopy } from './event-overview-copy'
-import Link from 'next/link'
 
 interface EventOverviewPageBodyProps {
   readonly eventId?: string
   readonly data: EventorchData
   readonly currentStage: EventStageSlug
-  readonly conceptHandover: {
-    readonly completedCount: number
-    readonly blockerCount: number
-    readonly checkCount: number
-    readonly complete: boolean
-  }
   readonly blockingReadinessCheck: PlanningReadinessCheck | undefined
   readonly readinessState: 'loading' | 'error' | 'ready'
-  readonly conceptReadinessState: 'loading' | 'error' | 'ready'
   readonly teamState: 'loading' | 'error' | 'ready'
   readonly teamCount: number | null
   readonly onRetryReadiness: () => void
@@ -42,19 +32,15 @@ interface EventOverviewPageBodyProps {
 }
 
 /**
- * Presents the event as a compact operational briefing: identity first, one
- * next decision, handover confidence, essential facts, and accountable people.
- * Each surfaced panel has a distinct event-planning purpose, so the page gains
- * modern depth without becoming a grid of interchangeable dashboard widgets.
+ * Event home shows cross-stage facts, the next action, and the people involved.
+ * Concept progress and its ordered steps belong to the Concept stage page.
  */
 export function EventOverviewPageBody({
   eventId,
   data,
   currentStage,
-  conceptHandover,
   blockingReadinessCheck,
   readinessState,
-  conceptReadinessState,
   teamState,
   teamCount,
   onRetryReadiness,
@@ -73,12 +59,6 @@ export function EventOverviewPageBody({
   const nextStepCopy = blockingReadinessCheck
     ? overviewNextStepCopy(blockingReadinessCheck)
     : null
-  const conceptProgressAvailable =
-    conceptReadinessState === 'ready' && conceptHandover.checkCount > 0
-  const conceptApproved =
-    conceptProgressAvailable &&
-    conceptHandover.complete &&
-    conceptHandover.blockerCount === 0
   const primaryAction =
     readinessState === 'error'
       ? {
@@ -151,11 +131,6 @@ export function EventOverviewPageBody({
         'mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10',
       )}
     >
-      <BreadcrumbTrail
-        ariaLabel='Event overview'
-        className={cn('mb-6 min-w-0 overflow-hidden')}
-        items={[{ label: 'Events', href: '/events' }, { label: event.name }]}
-      />
       <PageHeader
         display
         className='items-start!'
@@ -195,11 +170,11 @@ export function EventOverviewPageBody({
         />
         <section
           aria-labelledby='overview-next-action'
-          className={cn('my-8 grid overflow-hidden lg:grid-cols-5 gap-4')}
+          className={cn('my-8')}
         >
           <div
             className={cn(
-              'p-6 sm:p-8 lg:col-span-3 rounded-xl bg-surface border border-border',
+              'p-6 sm:p-8 rounded-xl bg-primary-subtle border border-border',
             )}
           >
             <p className={cn('text-xs font-medium text-primary')}>
@@ -266,56 +241,6 @@ export function EventOverviewPageBody({
               </div>
             ) : null}
           </div>
-          <aside
-            className={cn(
-              'bg-primary-subtle lg:col-span-2 p-6 sm:p-8 rounded-xl border border-border',
-            )}
-          >
-            <div className={cn('flex items-center gap-2 text-primary')}>
-              <Icon name={conceptApproved ? 'TickCircle' : 'InfoCircle'} size={16} />
-              <p className={cn('text-xs font-semibold')}>Planning progress</p>
-            </div>
-
-            <p
-              className={cn(
-                'mt-5 text-4xl font-semibold tracking-tight text-foreground',
-              )}
-            >
-              <NumericText>{conceptProgressAvailable ? `${conceptHandover.completedCount} of ${conceptHandover.checkCount}` : '—'}</NumericText>
-            </p>
-            <p className={cn('mt-1 text-sm font-semibold text-foreground')}>
-              {conceptReadinessState === 'loading'
-                ? 'Checking progress'
-                : conceptReadinessState === 'error'
-                  ? 'We couldn’t load progress'
-                  : conceptHandover.checkCount === 0
-                    ? 'Planning progress is unavailable'
-                    : conceptApproved
-                      ? 'Plan approved'
-                      : 'Planning items complete'}
-            </p>
-            <p className='mt-2 text-sm leading-relaxed text-foreground-muted'>
-              {conceptReadinessState === 'loading'
-                ? 'We’re checking the latest plan.'
-                : conceptReadinessState === 'error'
-                  ? 'Open the plan review to try again.'
-                  : conceptHandover.checkCount === 0
-                    ? 'Open the plan to check what comes next.'
-                    : conceptApproved
-                      ? 'The team can now organize the work for this event.'
-                      : conceptHandover.blockerCount > 0
-                        ? `${conceptHandover.blockerCount} ${conceptHandover.blockerCount === 1 ? 'item needs' : 'items need'} attention before the plan can be approved.`
-                        : 'The remaining items are ready for review.'}
-            </p>
-            <Link
-              href='concept/approval'
-              className={cn(
-                'mt-4 inline-block text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline',
-              )}
-            >
-              {conceptApproved ? 'View approved plan' : 'Review plan'}
-            </Link>
-          </aside>
         </section>
         <StakeholderOverview
           client={event.corporateClient}
