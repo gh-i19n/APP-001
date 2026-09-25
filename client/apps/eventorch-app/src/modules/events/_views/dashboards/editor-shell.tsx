@@ -38,19 +38,19 @@ export function EditorShell({
           className={
             editing
               ? "mb-3 flex items-center justify-end gap-2"
-              : "absolute right-0 top-0 flex items-center gap-2"
+              : "absolute -top-1 right-0 flex items-center gap-2"
           }
         >
           {!editing ? (
             <MainButton
               ariaLabel={`Edit ${label}`}
-              className="gap-2"
+              className="gap-1.5 text-foreground-muted hover:text-foreground"
               onClick={onEdit}
               size="sm"
               type="button"
               variant="ghost"
             >
-              <Icon name="Edit" size={14} />
+              <Icon name="Edit" size={13} />
               Edit
             </MainButton>
           ) : (

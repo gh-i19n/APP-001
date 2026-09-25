@@ -2,6 +2,8 @@
 
 import { Badge } from '@eventorch/ui/components/badge'
 import { Card, CardContent, CardHeader } from '@eventorch/ui/components/card'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { formatDateRange } from '@eventorch/ui/lib/utils'
 import type { EventIdentity } from '../../types/corporate-planning'
 
@@ -39,6 +41,7 @@ function formatDates(dates: readonly string[] | null): string | null {
 interface IdentityFact {
   readonly label: string
   readonly value: string | null
+  readonly icon?: AnyIconName
 }
 
 /**
@@ -68,43 +71,54 @@ export function EventIdentityUnderstandingView({
    * can't render it (see `facts` assembly below).
    */
   const facts: readonly IdentityFact[] = [
-    { label: 'Dates', value: formatDates(identity.dates) },
-    { label: 'Duration', value: identity.duration },
-    { label: 'Timezone', value: identity.timezone },
+    { label: 'Dates', value: formatDates(identity.dates), icon: 'Calendar' },
+    { label: 'Duration', value: identity.duration, icon: 'Clock' },
+    { label: 'Timezone', value: identity.timezone, icon: 'Globe' },
     ...(identity.eventType ? [] : [{ label: 'Event sub type', value: null }]),
   ]
 
   return (
-    <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-2 pt-4'>
+    <Card className='gap-0 overflow-hidden py-0'>
+      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-5 pt-5'>
         <div className='min-w-0'>
-          <p className='m-0 text-lg font-medium leading-snug text-foreground'>
+          <p className='m-0 text-balance text-base font-semibold leading-snug tracking-tight text-foreground'>
             {identity.eventName ?? 'Event name not captured'}
           </p>
           {identity.hostOrganisation ? (
-            <p className='m-0 mt-0.5 text-xs text-foreground-muted'>
+            <p className='m-0 mt-1 text-[13px] leading-normal text-foreground-muted'>
               Hosted by {identity.hostOrganisation}
             </p>
           ) : null}
         </div>
         {identity.eventType ? (
-          <Badge className='px-3 opacity-70' variant='primary'>
+          <Badge className='shrink-0 font-normal text-foreground-muted' variant='secondary'>
             {identity.eventType}
           </Badge>
         ) : null}
       </CardHeader>
-      <CardContent className='px-5 pb-5 pt-2'>
-        <dl className='grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4'>
+      <CardContent className='px-5 pb-5 pt-0'>
+        <dl className='grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3'>
           {facts.map((fact) => (
-            <div key={fact.label}>
-              <dt className='mb-1 text-xs font-medium text-foreground-muted'>
+            <div
+              className='rounded-md bg-surface-subtle px-3 py-2'
+              key={fact.label}
+            >
+              <dt className='mb-0.5 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
+                {fact.icon ? (
+                  <Icon
+                    aria-hidden
+                    className='shrink-0'
+                    name={fact.icon}
+                    size={13}
+                  />
+                ) : null}
                 {fact.label}
               </dt>
               <dd
                 className={
                   fact.value
-                    ? 'm-0 text-sm font-medium text-foreground'
-                    : 'm-0 text-sm text-warning'
+                    ? 'm-0 text-sm font-normal leading-normal text-foreground'
+                    : 'm-0 text-sm font-normal leading-normal text-warning'
                 }
               >
                 {fact.value ?? 'Not captured'}

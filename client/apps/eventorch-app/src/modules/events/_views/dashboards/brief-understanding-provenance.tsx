@@ -147,29 +147,29 @@ export function ProvenanceChips({
   return (
     <section
       aria-label="Source details"
-      className="mt-4 text-xs leading-relaxed text-foreground-muted"
+      className="mt-3 text-xs leading-relaxed text-foreground-muted"
     >
       <MainButton
         aria-expanded={visible}
-        className="h-auto w-full justify-start px-0 py-0 text-sm font-semibold text-primary hover:text-foreground"
+        className="h-auto justify-start gap-1.5 px-0 py-1 text-xs font-medium text-foreground-muted hover:text-foreground"
         onClick={() => setVisible((current) => !current)}
         size="link"
         type="button"
         variant="ghost"
       >
-        <Icon name="InfoCircle" size={14} />
+        <Icon className="shrink-0" name="InfoCircle" size={13} />
         View sources
         <Icon
           className={cn(
-            "ml-auto transition-transform",
+            "shrink-0 transition-transform",
             visible ? "rotate-90" : "",
           )}
           name="ArrowRight2"
-          size={13}
+          size={12}
         />
       </MainButton>
       {visible ? (
-        <div className="mt-3 space-y-2 pl-6">
+        <div className="mt-2 space-y-2 pl-5">
           {chips.map((chip) => (
             <div key={chip.label}>
               <p className="m-0">

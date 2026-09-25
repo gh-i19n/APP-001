@@ -93,7 +93,7 @@ export const PageHeader: React.FC<PageHeaderProperties> = ({
           </h1>
         ) : null}
         {description ? (
-          <p className="m-0 mt-2 max-w-2xl text-sm font-normal leading-relaxed text-foreground-muted">
+          <p className="m-0 mt-1 max-w-2xl text-sm font-normal leading-relaxed text-foreground-muted">
             {description}
           </p>
         ) : null}

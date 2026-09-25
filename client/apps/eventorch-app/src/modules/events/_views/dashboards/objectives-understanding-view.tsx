@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 
@@ -48,15 +49,20 @@ function list(value: unknown): readonly string[] {
 function ObjectiveBlock({
   children,
   className,
+  icon,
   label,
 }: {
   readonly children: React.ReactNode
   readonly className?: string
+  readonly icon: AnyIconName
   readonly label: string
 }) {
   return (
     <div className={cn(className)}>
-      <p className='mb-2 text-xs font-medium text-foreground-muted'>{label}</p>
+      <p className='mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
+        <Icon aria-hidden className='shrink-0' name={icon} size={13} />
+        {label}
+      </p>
       {children}
     </div>
   )
@@ -95,9 +101,15 @@ export function ObjectivesUnderstandingView({
   const hasExtra = Object.values(extra).some(hasValue)
 
   return (
-    <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-col gap-1 px-5 pb-2 pt-4'>
-        <p className='m-0 text-xs font-medium text-foreground-muted'>
+    <Card className='gap-0 overflow-hidden py-0'>
+      <CardHeader className='flex! flex-col gap-1 px-5 pb-1 pt-5'>
+        <p className='m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
+          <Icon
+            aria-hidden
+            className='shrink-0'
+            name='ClipboardText'
+            size={13}
+          />
           Primary objective
         </p>
         <p className='m-0 text-sm leading-relaxed text-foreground'>
@@ -105,21 +117,20 @@ export function ObjectivesUnderstandingView({
         </p>
       </CardHeader>
 
-      <CardContent className='space-y-6 px-5 py-5'>
+      <CardContent className='space-y-6 px-5 pb-5 pt-5'>
         {secondary.length > 0 ? (
-          <ObjectiveBlock label='Supporting objectives'>
-            <ul className='m-0 space-y-2 p-0'>
+          <ObjectiveBlock icon='Diagram' label='Supporting objectives'>
+            <ul className='m-0 list-none space-y-2 p-0'>
               {secondary.map((objective) => (
                 <li
-                  className='flex gap-2.5 text-sm text-foreground'
+                  className='flex gap-2.5 text-sm leading-relaxed text-foreground'
                   key={objective}
                 >
-                  <Icon
-                    className='mt-1 shrink-0 text-foreground-muted'
-                    name='ArrowRight2'
-                    size={12}
+                  <span
+                    aria-hidden
+                    className='mt-[9px] size-1 shrink-0 rounded-full bg-border-strong'
                   />
-                  <span className='leading-relaxed'>{objective}</span>
+                  <span>{objective}</span>
                 </li>
               ))}
             </ul>
@@ -127,31 +138,23 @@ export function ObjectivesUnderstandingView({
         ) : null}
 
         {kpis.length > 0 ? (
-          <ObjectiveBlock label={`KPIs (${kpis.length})`}>
-            {/*
-              KPIs are numbered rather than bulleted: they are the measurable
-              targets the event is judged against, so a planner needs to see
-              them as a countable set — "KPI 3 of 6" — not as more prose.
-            */}
-            <ol className='m-0 grid gap-x-8 gap-y-3 p-0 sm:grid-cols-2'>
-              {kpis.map((kpi, index) => (
+          <ObjectiveBlock icon='TrendUp' label={`KPIs (${kpis.length})`}>
+            <ul className='m-0 grid list-none gap-x-6 gap-y-2.5 p-0 sm:grid-cols-2'>
+              {kpis.map((kpi) => (
                 <li
-                  className='flex gap-3 text-sm leading-relaxed text-foreground'
+                  className='rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed text-foreground'
                   key={kpi}
                 >
-                  <span className='shrink-0 text-xs font-medium tabular-nums text-primary'>
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span>{kpi}</span>
+                  {kpi}
                 </li>
               ))}
-            </ol>
+            </ul>
           </ObjectiveBlock>
         ) : null}
 
         {success ? (
-          <ObjectiveBlock label='Success criteria'>
-            <p className='m-0 text-sm leading-relaxed text-foreground'>
+          <ObjectiveBlock icon='TickCircle' label='Success criteria'>
+            <p className='m-0 rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed text-foreground'>
               {success}
             </p>
           </ObjectiveBlock>

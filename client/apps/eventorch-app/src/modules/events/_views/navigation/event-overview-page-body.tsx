@@ -190,7 +190,7 @@ export function EventOverviewPageBody({
             </h2>
             <p
               className={cn(
-                'mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light',
+                'mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light',
               )}
             >
               {primaryAction.description}

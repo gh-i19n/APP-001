@@ -437,16 +437,16 @@ export function BriefUnderstandingDocument({
             Boolean(planId) && !readOnly && EDITABLE_SECTIONS.has(section.key)
           return (
             <section
-              className={cn('relative scroll-mt-24 py-8 first:pt-0')}
+              className={cn('relative scroll-mt-24 py-6 first:pt-0')}
               id={sectionAnchorId(chapter.id, section.key)}
               key={section.key}
             >
-              <div className={cn('group/editor relative mb-5')}>
+              <div className={cn('group/editor relative mb-3')}>
                 <div>
                   <h4
                     className={cn(
-                      'm-0 text-xl font-medium text-foreground',
-                      editable && 'pr-20',
+                      'm-0 text-sm font-semibold text-foreground',
+                      editable && 'pr-16',
                     )}
                   >
                     {section.title}
@@ -495,7 +495,7 @@ export function BriefUnderstandingDocument({
           )
         })}
         {canConfirm && planId ? (
-          <div className={cn('flex justify-end pt-6')}>
+          <div className={cn('flex justify-end pt-4')}>
             <MainButton
               isDisabled={chapterMutation.isPending}
               isLoading={chapterMutation.isPending}
@@ -709,7 +709,11 @@ export function BriefUnderstandingDocument({
             aria-label='Brief chapters'
             className={cn('lg:sticky lg:top-24 lg:self-start')}
           >
-            <p className={cn('mb-3 text-xs font-medium text-foreground-muted')}>
+            <p
+              className={cn(
+                'mb-3 text-xs font-medium uppercase tracking-wider text-foreground-muted',
+              )}
+            >
               Chapters
             </p>
             <div className={cn('grid grid-cols-2 gap-2 lg:grid-cols-1')}>
@@ -720,10 +724,10 @@ export function BriefUnderstandingDocument({
                   <MainButton
                     aria-current={selected ? 'step' : undefined}
                     className={cn(
-                      'h-auto min-h-14 w-full justify-start gap-3 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm',
+                      'h-auto min-h-0 w-full justify-start gap-2.5 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm',
                       selected
                         ? 'bg-surface-subtle font-semibold text-foreground'
-                        : 'text-foreground-muted',
+                        : 'font-normal text-foreground-muted',
                     )}
                     key={chapter.id}
                     onClick={() => selectChapter(chapter.id)}
@@ -732,10 +736,10 @@ export function BriefUnderstandingDocument({
                   >
                     <span
                       className={cn(
-                        'shrink-0 text-xs tabular-nums text-foreground-muted',
+                        'shrink-0 font-mono text-xs tabular-nums text-foreground-muted',
                       )}
                     >
-                      {String(index + 1).padStart(2, '0')}
+                      {String(index + 1)}
                     </span>
                     <span className={cn('min-w-0 flex-1')}>
                       {chapter.title}
@@ -745,7 +749,7 @@ export function BriefUnderstandingDocument({
                         aria-label='Confirmed'
                         className={cn('shrink-0 text-success')}
                         name='TickCircle'
-                        size={15}
+                        size={14}
                       />
                     ) : null}
                   </MainButton>
@@ -755,7 +759,11 @@ export function BriefUnderstandingDocument({
           </nav>
           <div className={cn('min-w-0 max-w-4xl')}>
             <div className={cn('mb-8')}>
-              <p className={cn('m-0 text-xs text-foreground-muted')}>
+              <p
+                className={cn(
+                  'm-0 text-xs font-medium tabular-nums text-foreground-muted',
+                )}
+              >
                 Chapter {chapters.indexOf(activeChapter) + 1} of{' '}
                 {chapters.length}
               </p>
@@ -768,7 +776,11 @@ export function BriefUnderstandingDocument({
               >
                 {activeChapter.title}
               </h2>
-              <p className={cn('mt-2 text-sm text-foreground-muted')}>
+              <p
+                className={cn(
+                  'mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted',
+                )}
+              >
                 {chapterPrompts[activeChapter.id]}
               </p>
             </div>

@@ -59,6 +59,7 @@ export {
   Filter,
   Flame,
   MapPin,
+  Globe,
   Send,
   ArrowRight,
   Users,

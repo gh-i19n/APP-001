@@ -129,7 +129,7 @@ export function StageGateView({
             {statusLabels[status]}
           </Badge>
         </div>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-muted">
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
           {coordinationIsComplete
             ? "The approved Coordination baseline is now controlled. Review current changes, risks and exceptions in Control."
             : description}

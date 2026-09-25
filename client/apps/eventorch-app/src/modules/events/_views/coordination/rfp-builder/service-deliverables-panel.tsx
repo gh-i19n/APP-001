@@ -164,7 +164,7 @@ export function ServiceDeliverablesPanel({
       {deliverables.length === 0 ? (
         <p
           className={cn(
-            'mt-2 max-w-2xl text-sm font-light text-foreground-muted',
+            'mt-1 max-w-2xl text-sm font-light text-foreground-muted',
           )}
         >
           No deliverables have been defined for this service yet. Deliverables
