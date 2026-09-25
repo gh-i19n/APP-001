@@ -214,6 +214,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
             @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(dashboardSnapshotService.getByPlanId(planId)));
@@ -221,6 +222,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get Planning Phase dashboard snapshot for an event (UUID or slug)")
     @GetMapping("/events/{eventId}/dashboard-snapshot")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshotByEvent(
             @PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);

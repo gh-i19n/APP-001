@@ -285,11 +285,11 @@ export function useRemoveOrgMemberMutation() {
   );
 }
 
-export function useEventTeamMembers(eventId: string) {
+export function useEventTeamMembers(eventId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.teamMembers(eventId),
-    (service) => service.listTeamMembers(eventId),
-    { staleTime: 60_000 },
+    queryKeyRegistry.corporate.teamMembers(eventId ?? "none"),
+    (service) => service.listTeamMembers(eventId!),
+    { enabled: Boolean(eventId), staleTime: 60_000 },
   );
 }
 

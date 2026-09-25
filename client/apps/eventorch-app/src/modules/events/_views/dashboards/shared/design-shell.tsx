@@ -91,6 +91,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
     eventStageStates,
     isError,
     isFetching,
+    retry,
   } = useEventorchDesignData()
   const planningIssues = usePlanningIssues(eventId)
   const approvals = useApprovals(eventId)
@@ -253,15 +254,22 @@ export function DesignShell({ active, children }: DesignShellProperties) {
                 }
                 description={
                   isFetching
-                    ? 'Fetching the server planning snapshot for this event.'
+                    ? 'Loading the event and its latest planning details.'
                     : isError
-                      ? 'The planning snapshot for this event is unavailable.'
-                      : 'Open an event with a generated planning snapshot to view this workspace.'
+                      ? 'The event workspace could not be loaded. Try again, or return to your events.'
+                      : 'This event does not have a planning workspace yet. Return to your events to choose another.'
                 }
                 actions={
-                  <MainButton href='/events' size='sm'>
-                    Open events
-                  </MainButton>
+                  <div className='flex flex-wrap justify-center gap-2'>
+                    {isError ? (
+                      <MainButton onClick={retry} size='sm' type='button'>
+                        Try again
+                      </MainButton>
+                    ) : null}
+                    <MainButton href='/events' size='sm' variant='outline'>
+                      Open events
+                    </MainButton>
+                  </div>
                 }
               />
             </section>

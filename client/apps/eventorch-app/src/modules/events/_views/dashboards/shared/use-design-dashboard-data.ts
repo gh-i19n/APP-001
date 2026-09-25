@@ -515,6 +515,8 @@ export function useEventorchDesignData() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const snapshot = usePlanningDashboardSnapshotByEvent(eventId);
   const blueprint = usePlannerEventBlueprint(eventId);
+  const refetchSnapshot = snapshot.refetch;
+  const refetchBlueprint = blueprint.refetch;
 
   return useMemo(
     () => ({
@@ -527,7 +529,11 @@ export function useEventorchDesignData() {
       eventStageStates: blueprint.data?.stageStates ?? null,
       eventStartDate: snapshot.data?.overview.startDate ?? null,
       isFetching: snapshot.isFetching || blueprint.isFetching,
-      isError: snapshot.isError,
+      isError: snapshot.isError || blueprint.isError,
+      retry: () => {
+        void refetchSnapshot();
+        void refetchBlueprint();
+      },
       isEmpty:
         !eventId ||
         (!snapshot.data && !snapshot.isFetching && !snapshot.isError),
@@ -537,8 +543,11 @@ export function useEventorchDesignData() {
       snapshot.data,
       snapshot.isError,
       snapshot.isFetching,
+      refetchSnapshot,
       blueprint.data,
       blueprint.isFetching,
+      blueprint.isError,
+      refetchBlueprint,
     ],
   );
 }

@@ -9,6 +9,8 @@ import { MainButton } from "@eventorch/ui/lib/button/index";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormField } from "@eventorch/ui/lib/inputs";
 import { FormSection } from "@eventorch/ui/components/form-section";
+import { FormDisclosure } from "@eventorch/ui/components/form-disclosure";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
@@ -32,6 +34,7 @@ import {
   getGroupedFields,
   resolveFieldType,
   resolveFieldOptions,
+  isRequired,
 } from "../../form-schemas";
 import type { PlanImpactPreviewResponse } from "../../types/corporate-planning";
 import type { EventMutationPayload } from "../../types/orchestration";
@@ -42,6 +45,7 @@ type ImpactState = {
   readonly changedImpactFields: Record<string, unknown>;
   readonly nonImpactPayload: EventMutationPayload;
   readonly changedFieldLabel: string;
+  readonly nonImpactSaved?: boolean;
 };
 
 function mapImpactData(response: PlanImpactPreviewResponse): ImpactPreviewData {
@@ -87,10 +91,15 @@ const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
  * visible because planners need to see what the brief concluded.
  */
 const ALWAYS_READ_ONLY_FIELDS: ReadonlySet<string> = new Set(["eventType"]);
+const groupedFields = getGroupedFields(
+  CreateEventFormSchema,
+  CreateEventFormGroups,
+);
 
 export interface EditEventFormProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly initialFocusField?: "leadPlannerId";
   readonly eventId: string;
   readonly planActive?: boolean;
   /** When true, brief-derived fields render read-only (edited in the UOB). */
@@ -147,6 +156,7 @@ function toFormValues(
 export function EditEventForm({
   open,
   onOpenChange,
+  initialFocusField,
   eventId,
   planActive,
   hasUnderstanding = false,
@@ -155,7 +165,12 @@ export function EditEventForm({
   const mutation = useUpdateEventMutation();
   const previewMutation = usePreviewEventImpactMutation(eventId);
   const applyMutation = useApplyEventChangesMutation(eventId);
-  const { data: members } = useOrganizationMembers();
+  const {
+    data: members,
+    isLoading: isMembersLoading,
+    isError: isMembersError,
+    refetch: refetchMembers,
+  } = useOrganizationMembers();
   // Budget must be read under the same identifier the Budget page and UOB
   // section use (the URL param, which pages canonicalize between UUID and
   // slug) — not the `eventId` prop, which callers sometimes pass as a raw
@@ -172,6 +187,10 @@ export function EditEventForm({
 
   const [impactState, setImpactState] = useState<ImpactState | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [planningOpen, setPlanningOpen] = useState(false);
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const revealInvalidFields = useRef(false);
 
   const form = useForm<UpdateEventFormData>({
     resolver: zodResolver(updateEventSchema),
@@ -182,12 +201,75 @@ export function EditEventForm({
   // values every time it opens — otherwise React Hook Form serves the values
   // frozen at first mount and the budget reads stale.
   const wasOpen = useRef(false);
+  const pendingFocusField = useRef<EditEventFormProps["initialFocusField"]>(
+    undefined,
+  );
   useEffect(() => {
     if (open && !wasOpen.current) {
       form.reset(toFormValues(defaults, budget));
+      setDetailsOpen(false);
+      setPlanningOpen(initialFocusField === "leadPlannerId");
+      pendingFocusField.current = initialFocusField;
     }
     wasOpen.current = open;
-  }, [open, defaults, budget, form]);
+  }, [open, defaults, budget, form, initialFocusField]);
+
+  useEffect(() => {
+    const focusField = pendingFocusField.current;
+    if (!open || !focusField) return;
+    if (
+      focusField === "leadPlannerId" &&
+      (!planningOpen || isMembersLoading)
+    ) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(focusField);
+      target?.focus();
+      if (target) pendingFocusField.current = undefined;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, initialFocusField, planningOpen, isMembersLoading]);
+
+  useEffect(() => {
+    if (!revealInvalidFields.current || form.formState.isSubmitting) return;
+    const names = Object.keys(form.formState.errors).filter(
+      (name) => name !== "root",
+    );
+    if (names.length === 0) {
+      revealInvalidFields.current = false;
+      return;
+    }
+
+    const detailsFields = groupedFields.find(
+      ({ group }) => group.key === "details",
+    )?.fields;
+    const planningFields = groupedFields.find(
+      ({ group }) => group.key === "planning",
+    )?.fields;
+    if (
+      detailsFields?.some(([name]) => names.includes(name)) &&
+      !detailsOpen
+    ) {
+      setDetailsOpen(true);
+      return;
+    }
+    if (
+      planningFields?.some(([name]) => names.includes(name)) &&
+      !planningOpen
+    ) {
+      setPlanningOpen(true);
+      return;
+    }
+
+    revealInvalidFields.current = false;
+    document.getElementById(names[0])?.focus();
+  }, [
+    detailsOpen,
+    form.formState.errors,
+    form.formState.isSubmitting,
+    planningOpen,
+    validationAttempt,
+  ]);
 
   // Budget is a live reflection of the single source of truth. Keep the
   // field tracking the canonical value even after the form is open (e.g. the
@@ -302,27 +384,40 @@ export function EditEventForm({
         message: "Unable to preview the downstream impact. Please try again.",
       });
     }
+  }, () => {
+    revealInvalidFields.current = true;
+    setValidationAttempt((attempt) => attempt + 1);
   });
 
   const handleImpactAccept = useCallback(async () => {
     if (!impactState) return;
     setAcceptError(null);
 
+    let eventDetailsSaved = impactState.nonImpactSaved ?? false;
     try {
-      await Promise.all([
-        mutation.mutateAsync({ eventId, event: impactState.nonImpactPayload }),
-        applyMutation.mutateAsync({
-          changedFields: impactState.changedImpactFields,
-          previewId: impactState.previewId,
-        }),
-      ]);
+      if (!eventDetailsSaved) {
+        await mutation.mutateAsync({
+          eventId,
+          event: impactState.nonImpactPayload,
+        });
+        eventDetailsSaved = true;
+        setImpactState((current) =>
+          current ? { ...current, nonImpactSaved: true } : current,
+        );
+      }
+      await applyMutation.mutateAsync({
+        changedFields: impactState.changedImpactFields,
+        previewId: impactState.previewId,
+      });
       setImpactState(null);
       onOpenChange(false);
     } catch (err) {
       setAcceptError(
-        err instanceof Error
-          ? err.message
-          : "Failed to apply changes. Please try again.",
+        eventDetailsSaved
+          ? `Event details were saved, but ${impactState.changedFieldLabel} could not be updated. Retry to finish saving those changes.${err instanceof Error ? ` ${err.message}` : ""}`
+          : err instanceof Error
+            ? err.message
+            : "Event details could not be saved. Please try again.",
       );
     }
   }, [impactState, mutation, applyMutation, eventId, onOpenChange]);
@@ -345,7 +440,6 @@ export function EditEventForm({
   );
 
   const rootError = form.formState.errors.root?.message;
-  const groupedFields = getGroupedFields(CreateEventFormSchema, CreateEventFormGroups);
   const isPreviewing = previewMutation.isPending;
   const isSaving = mutation.isPending;
 
@@ -383,15 +477,23 @@ export function EditEventForm({
         title="Edit event"
       >
         {rootError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-danger-subtle bg-danger-subtle px-4 py-2 text-sm text-danger">
-            <Icon name="Danger" size={16} />
+          <InlineNotice
+            className="mb-4"
+            icon={<Icon name="Danger" size={16} />}
+            title="Event changes could not be saved"
+            tone="risk"
+          >
             {rootError}
-          </div>
+          </InlineNotice>
         ) : null}
 
         {hasUnderstanding ? (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-sm text-foreground-muted">
-            <Icon className="mt-0.5 shrink-0 text-primary" name="DocumentText" size={15} />
+          <InlineNotice
+            className="mb-4"
+            icon={<Icon name="DocumentText" size={16} />}
+            title="Some event details come from the brief"
+            tone="neutral"
+          >
             <p className="m-0">
               Brief details are managed in the Brief Understanding — the source
               of truth for this event.{" "}
@@ -403,46 +505,119 @@ export function EditEventForm({
                 <Icon name="ArrowRight2" size={12} />
               </Link>
             </p>
-          </div>
+          </InlineNotice>
         ) : null}
 
         <FormProvider {...form}>
           <form
             className="space-y-6"
             id="edit-event-form"
+            noValidate
             onSubmit={submitForm}
           >
-            {groupedFields.map(({ group, fields }, groupIndex) => (
-              <FormSection
-                key={group.key}
-                title={group.label}
-                headingLevel={3}
-                divider={groupIndex > 0}
-              >
-                <div className="grid grid-cols-2 gap-4">
-                  {fields.map(([name, fieldSchema]) => (
-                    <FormField
-                      key={name}
-                      name={name}
-                      label={fieldSchema["x-label"]}
-                      type={resolveFieldType(fieldSchema["x-source"], name)}
-                      placeholder={fieldSchema["x-description"]}
-                      required={false}
-                      readOnly={
+            <p className="text-sm text-foreground-muted">
+              Update event details and planning ownership. Your changes take effect when you save.
+            </p>
+            {groupedFields.map(({ group, fields }) => {
+              const errorCount = fields.filter(([name]) =>
+                Boolean(form.formState.errors[name as keyof typeof form.formState.errors]),
+              ).length;
+              const fieldsContent = (
+                <>
+                  {group.key === "planning" && isMembersLoading ? (
+                    <p
+                      aria-live="polite"
+                      className="mb-4 text-sm text-foreground-muted"
+                      role="status"
+                    >
+                      Loading organization planners…
+                    </p>
+                  ) : null}
+                  {group.key === "planning" && isMembersError ? (
+                    <InlineNotice
+                      className="mb-4"
+                      icon={<Icon name="Warning2" size={16} />}
+                      title="Organization planners could not be loaded"
+                      tone="risk"
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span>
+                          You can save other changes and assign a lead planner later.
+                        </span>
+                        <MainButton
+                          onClick={() => void refetchMembers()}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          Try again
+                        </MainButton>
+                      </div>
+                    </InlineNotice>
+                  ) : null}
+                  <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {fields.map(([name, fieldSchema]) => {
+                      const readOnly =
                         ALWAYS_READ_ONLY_FIELDS.has(name) ||
-                        (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name))
-                      }
-                      options={
-                        name === "leadPlannerId"
-                          ? memberOptions
-                          : resolveFieldOptions(fieldSchema["x-source"])
-                      }
-                      className={cn(name === "description" && "col-span-2")}
-                    />
-                  ))}
-                </div>
-              </FormSection>
-            ))}
+                        (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name));
+                      return (
+                        <FormField
+                          key={name}
+                          name={name}
+                          label={fieldSchema["x-label"]}
+                          type={resolveFieldType(fieldSchema["x-source"], name)}
+                          placeholder={fieldSchema["x-description"]}
+                          required={isRequired(CreateEventFormSchema, name)}
+                          readOnly={readOnly}
+                          disabled={
+                            isSaving ||
+                            isPreviewing ||
+                            (name === "leadPlannerId" && isMembersLoading)
+                          }
+                          options={
+                            name === "leadPlannerId"
+                              ? memberOptions
+                              : resolveFieldOptions(fieldSchema["x-source"])
+                          }
+                          className={cn(
+                            name === "description" && "sm:col-span-2",
+                          )}
+                        />
+                      );
+                    })}
+                  </section>
+                </>
+              );
+
+              if (group.key === "essentials") {
+                return (
+                  <FormSection
+                    key={group.key}
+                    title={group.label}
+                    description={group.description}
+                    headingLevel={3}
+                    divider={false}
+                  >
+                    {fieldsContent}
+                  </FormSection>
+                );
+              }
+
+              return (
+                <FormDisclosure
+                  key={group.key}
+                  description={group.description}
+                  errorCount={errorCount}
+                  onOpenChange={
+                    group.key === "details" ? setDetailsOpen : setPlanningOpen
+                  }
+                  open={group.key === "details" ? detailsOpen : planningOpen}
+                  title={group.label}
+                >
+                  {fieldsContent}
+                </FormDisclosure>
+              );
+            })}
           </form>
         </FormProvider>
       </AppDialog>

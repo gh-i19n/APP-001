@@ -11,14 +11,17 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { Input } from "@eventorch/ui/components/input";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { EventRole } from "@/modules/events/types/corporate-planning";
 import { useSendWorkspaceInviteMutation } from "../services/workspace-invitation.service";
+import type { SendInviteOutcome } from "../services/workspace-invitation.service";
 import { INVITE_ROLE_OPTIONS } from "../lib/invite-role-labels";
 
 interface InviteTeamModalProps {
   readonly eventId: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onInviteSent?: (outcome: SendInviteOutcome) => void;
 }
 
 // Modal that lets a planner send (or directly complete) a workspace invite
@@ -28,6 +31,7 @@ export function InviteTeamModal({
   eventId,
   open,
   onOpenChange,
+  onInviteSent,
 }: InviteTeamModalProps) {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -60,6 +64,7 @@ export function InviteTeamModal({
       });
       setDirectlyAdded(result.outcome === "DIRECTLY_ADDED");
       setSent(true);
+      onInviteSent?.(result.outcome);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to send invitation",
@@ -113,7 +118,9 @@ export function InviteTeamModal({
     >
       {sent ? (
         <div className="py-6 text-center space-y-2">
-          <div className="text-3xl">{directlyAdded ? "✅" : "✉️"}</div>
+          <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-success/10 text-success">
+            <Icon name={directlyAdded ? "TickCircle" : "Sms"} size={20} />
+          </div>
           <p className="text-sm font-medium text-foreground">
             {directlyAdded ? "Added to this event" : "Invitation sent"}
           </p>

@@ -1,106 +1,130 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@eventorch/ui/components/avatar'
 import { Card } from '@eventorch/ui/components/card'
-import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { cn, formatInitials } from '@eventorch/ui/lib/utils'
+import { MainButton } from '@eventorch/ui/lib/button'
+import { cn } from '@eventorch/ui/lib/utils'
+import { EventActionGuard } from '../../components/event-permission-guard'
 
 interface StakeholderOverviewProperties {
+  readonly eventId?: string
   readonly client?: string | null
   readonly leadPlanner?: string | null
   readonly createdBy?: string | null
+  readonly onEditLeadPlanner?: () => void
 }
 
-/**
- * Shows event ownership as quiet supporting metadata. People use avatar
- * fallbacks because the overview contract does not currently expose image URLs;
- * the client keeps an organisation icon so it remains distinct from people.
- */
+/** Shows event ownership and opens planner assignment from its card. */
 export function StakeholderOverview({
+  eventId,
   client,
   leadPlanner,
   createdBy,
+  onEditLeadPlanner,
 }: StakeholderOverviewProperties) {
   const stakeholders = [
     {
-      kind: 'client' as const,
+      key: 'client' as const,
       label: 'Organization',
-      value: client ?? 'Not captured',
+      value: client ?? 'Not added',
       missing: !client,
     },
     {
-      kind: 'person' as const,
+      key: 'leadPlanner' as const,
       label: 'Lead planner',
       value: leadPlanner ?? 'Not assigned',
       missing: !leadPlanner,
     },
     {
-      kind: 'person' as const,
+      key: 'createdBy' as const,
       label: 'Created by',
-      value: createdBy ?? 'Not captured',
+      value: createdBy ?? 'Not available',
       missing: !createdBy,
     },
   ]
-  const missingCount = stakeholders.filter(
-    (stakeholder) => stakeholder.missing,
-  ).length
-
   return (
-    <section aria-label='Stakeholder ownership'>
-      <dl className={cn('grid gap-x-8 gap-y-5 sm:grid-cols-3')}>
+    <section aria-label='Event ownership'>
+      <div className={cn('grid gap-x-8 gap-y-5 sm:grid-cols-3')}>
         {stakeholders.map((stakeholder) => (
-          <Card className={cn(' min-w-0')} key={stakeholder.label}>
-            <div className={cn('min-w-0 flex items-center gap-2')}>
-              <Avatar aria-hidden='true' className={cn('size-9')}>
-                <AvatarImage
-                  src='https://github.com/shadcn.png'
-                  alt='@shadcn'
-                  className='grayscale'
-                />
-                <AvatarFallback
-                  className={cn(
-                    'border border-border bg-surface text-xs font-medium text-foreground-muted',
-                  )}
+          <div className={cn('min-w-0')} key={stakeholder.key}>
+            {stakeholder.key === 'leadPlanner' && onEditLeadPlanner ? (
+              <EventActionGuard
+                action='EDIT_CONCEPT'
+                eventId={eventId}
+                fallback={
+                  <StakeholderCard
+                    label={stakeholder.label}
+                    value={stakeholder.value}
+                    missing={stakeholder.missing}
+                  />
+                }
+                loadingFallback={
+                  <StakeholderCard
+                    label={stakeholder.label}
+                    value={stakeholder.value}
+                    missing={stakeholder.missing}
+                  />
+                }
+              >
+                <MainButton
+                  ariaLabel={`${stakeholder.missing ? 'Assign' : 'Change'} lead planner. ${stakeholder.value}`}
+                  className='group h-auto w-full cursor-pointer justify-start whitespace-normal rounded-lg p-0 text-left hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                  onClick={onEditLeadPlanner}
+                  type='button'
+                  variant='ghost'
                 >
-                  {stakeholder.missing
-                    ? '—'
-                    : formatInitials(stakeholder.value)}
-                </AvatarFallback>
-              </Avatar>
-              <div className={cn('min-w-0')}>
-                <dt className={cn('text-foreground-muted font-light text-xs')}>
-                  {stakeholder.label}
-                </dt>
-                <dd
-                  className={cn(
-                    'mt-1 truncate text-sm text-foreground',
-                    stakeholder.missing && 'text-foreground-muted/50',
-                  )}
-                >
-                  <NumericText>{stakeholder.value}</NumericText>
-                </dd>
-              </div>
-            </div>
-          </Card>
+                  <StakeholderCard
+                    label={stakeholder.label}
+                    value={stakeholder.value}
+                    missing={stakeholder.missing}
+                    action={stakeholder.missing ? 'Assign' : 'Change'}
+                  />
+                </MainButton>
+              </EventActionGuard>
+            ) : (
+              <StakeholderCard
+                label={stakeholder.label}
+                value={stakeholder.value}
+                missing={stakeholder.missing}
+              />
+            )}
+          </div>
         ))}
-      </dl>
-
-      <p
-        className={cn(
-          'm-0 mt-4 flex items-start gap-2 text-xs leading-relaxed',
-          missingCount === 0 ? 'text-success' : 'text-warning',
-        )}
-      >
-        <Icon
-          className={cn('mt-0.5 shrink-0')}
-          name={missingCount === 0 ? 'TickCircle' : 'Warning2'}
-          size={14}
-        />
-        <span>
-          {missingCount === 0
-            ? 'All stakeholder roles are assigned.'
-            : `${missingCount} ${missingCount === 1 ? 'role is' : 'roles are'} unassigned, assign an owner so responsibility is clear.`}
-        </span>
-      </p>
+      </div>
     </section>
+  )
+}
+
+function StakeholderCard({
+  label,
+  value,
+  missing,
+  action,
+}: {
+  readonly label: string
+  readonly value: string
+  readonly missing: boolean
+  readonly action?: 'Assign' | 'Change'
+}) {
+  return (
+    <Card
+      className={cn(
+        'min-w-0 w-full',
+        action && 'transition-colors group-hover:bg-surface-hover',
+      )}
+    >
+      <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2')}>
+        <div className='min-w-0 flex-1'>
+          <p className='text-sm text-foreground-muted'>{label}</p>
+          <p className='mt-1 truncate text-sm font-medium text-foreground' title={value}>
+            {value}
+          </p>
+        </div>
+        {action ? (
+          <span className='ml-auto inline-flex shrink-0 items-center gap-1 text-sm font-medium text-foreground'>
+            {action}
+            <Icon name={missing ? 'Add' : 'Edit'} size={14} />
+          </span>
+        ) : null}
+      </div>
+    </Card>
   )
 }
