@@ -59,8 +59,13 @@ function ObjectiveBlock({
 }) {
   return (
     <div className={cn(className)}>
-      <p className='mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
-        <Icon aria-hidden className='shrink-0' name={icon} size={13} />
+      <p className='mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
+        <Icon
+          aria-hidden
+          className='shrink-0 text-foreground-muted'
+          name={icon}
+          size={13}
+        />
         {label}
       </p>
       {children}
@@ -103,16 +108,16 @@ export function ObjectivesUnderstandingView({
   return (
     <Card className='gap-0 overflow-hidden py-0'>
       <CardHeader className='flex! flex-col gap-1 px-5 pb-1 pt-5'>
-        <p className='m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
+        <p className='m-0 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
           <Icon
             aria-hidden
-            className='shrink-0'
+            className='shrink-0 text-foreground-muted'
             name='ClipboardText'
             size={13}
           />
           Primary objective
         </p>
-        <p className='m-0 text-sm leading-relaxed text-foreground'>
+        <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
           {primary ?? 'Not captured in the brief.'}
         </p>
       </CardHeader>
@@ -123,7 +128,7 @@ export function ObjectivesUnderstandingView({
             <ul className='m-0 list-none space-y-2 p-0'>
               {secondary.map((objective) => (
                 <li
-                  className='flex gap-2.5 text-sm leading-relaxed text-foreground'
+                  className='flex gap-2.5 text-[13px] leading-relaxed text-foreground-muted'
                   key={objective}
                 >
                   <span
@@ -142,7 +147,7 @@ export function ObjectivesUnderstandingView({
             <ul className='m-0 grid list-none gap-x-6 gap-y-2.5 p-0 sm:grid-cols-2'>
               {kpis.map((kpi) => (
                 <li
-                  className='rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed text-foreground'
+                  className='rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'
                   key={kpi}
                 >
                   {kpi}
@@ -154,7 +159,7 @@ export function ObjectivesUnderstandingView({
 
         {success ? (
           <ObjectiveBlock icon='TickCircle' label='Success criteria'>
-            <p className='m-0 rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed text-foreground'>
+            <p className='m-0 rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'>
               {success}
             </p>
           </ObjectiveBlock>

@@ -2,6 +2,7 @@
 
 import { Badge } from '@eventorch/ui/components/badge'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 
 interface StakeholdersUnderstandingViewProperties {
@@ -45,6 +46,29 @@ function headerText(value: unknown): string | null {
 }
 
 /**
+ * Matches a stakeholder's free-text role to a registry icon. Roles arrive
+ * from the extractor as prose ("Executive Sponsor", "Broadcast and
+ * Production"), so keyword rules beat an exact map — first match wins, with
+ * the people-first rules ordered before the domain ones ("Global Events
+ * Lead" is a person, not an event).
+ */
+const ROLE_ICON_RULES: readonly (readonly [RegExp, AnyIconName])[] = [
+  [/legal|security|risk|privacy|compliance/i, 'Shield'],
+  [/engineer|product|technical|developer/i, 'Setting2'],
+  [/broadcast|production|rehearsal|show|stage/i, 'Monitor'],
+  [/market|demand|campaign|brand/i, 'TrendUp'],
+  [/sales|partner|pipeline|account/i, 'Profile2User'],
+  [/sponsor|executive|lead|director|chief|owner/i, 'User'],
+  [/finance|budget|money|procurement/i, 'Wallet'],
+  [/event|operation|logistic|venue/i, 'Briefcase'],
+]
+
+function roleIcon(role: string | null): AnyIconName {
+  if (!role) return 'User'
+  return ROLE_ICON_RULES.find(([pattern]) => pattern.test(role))?.[1] ?? 'User'
+}
+
+/**
  * Interprets the decision-maker flag. The extractor may emit a real boolean or
  * a string ("Yes"/"true"), so both are normalised here rather than rendering a
  * raw "Yes" cell that reads as just another attribute.
@@ -83,42 +107,56 @@ export function StakeholdersUnderstandingView({
         )
 
         const role = roleKey ? headerText(stakeholder[roleKey]) : null
-        const organisation = organisationKey
-          ? headerText(stakeholder[organisationKey])
-          : null
         const decides = decisionMakerKey
           ? isDecisionMaker(stakeholder[decisionMakerKey])
           : false
 
         // Whatever the header didn't promote still belongs in the body, so
         // unexpected extractor fields stay visible instead of disappearing.
+        // The organisation is deliberately never shown: every stakeholder on
+        // this board shares one host, so repeating it under each title is
+        // noise — but its key stays promoted so it doesn't leak into the
+        // detail list either.
         const promotedKeys = new Set(
-          [
-            role ? roleKey : null,
-            organisation ? organisationKey : null,
-            decisionMakerKey,
-          ].filter((key): key is string => key !== null),
+          [role ? roleKey : null, organisationKey, decisionMakerKey].filter(
+            (key): key is string => key !== null,
+          ),
         )
         const detail = Object.fromEntries(
           Object.entries(stakeholder).filter(([key]) => !promotedKeys.has(key)),
         )
-        const hasDetail = Object.values(detail).some(hasValue)
+        // The involvement narrative is the tile's body copy, so it renders
+        // unlabeled beneath the title — stamping "Involvement" above it would
+        // compete with the role for attention. Anything else stays labeled
+        // through the generic list.
+        const involvementKey = Object.keys(detail).find(
+          (key) => key.toLowerCase() === 'involvement',
+        )
+        const involvement =
+          involvementKey != null ? headerText(detail[involvementKey]) : null
+        const restDetail = Object.fromEntries(
+          Object.entries(detail).filter(
+            ([key]) => key !== involvementKey || involvement == null,
+          ),
+        )
+        const hasRestDetail = Object.values(restDetail).some(hasValue)
 
         return (
           <li
-            className='rounded-lg bg-surface-subtle p-4'
+            className='rounded-lg border border-border bg-surface p-4'
             key={`${role ?? 'stakeholder'}-${index}`}
           >
             <div className='flex flex-wrap items-start justify-between gap-2'>
               <div className='min-w-0'>
-                <p className='m-0 text-sm font-semibold text-foreground'>
+                <p className='m-0 flex items-center gap-1.5 text-sm font-semibold text-foreground'>
+                  <Icon
+                    aria-hidden
+                    className='shrink-0 text-foreground-muted'
+                    name={roleIcon(role)}
+                    size={14}
+                  />
                   {role ?? `Stakeholder ${index + 1}`}
                 </p>
-                {organisation ? (
-                  <p className='m-0 text-xs text-foreground-muted'>
-                    {organisation}
-                  </p>
-                ) : null}
               </div>
               {decides ? (
                 <Badge className='gap-1.5 px-3' variant='primary'>
@@ -127,9 +165,14 @@ export function StakeholdersUnderstandingView({
                 </Badge>
               ) : null}
             </div>
-            {hasDetail ? (
-              <div className='mt-3'>
-                <UnderstandingFieldList layout='stacked' value={detail} />
+            {involvement ? (
+              <p className='m-0 mt-3 text-[13px] leading-relaxed text-foreground-muted'>
+                {involvement}
+              </p>
+            ) : null}
+            {hasRestDetail ? (
+              <div className='mt-3 [&_dd]:text-[13px] [&_dd]:text-foreground-muted'>
+                <UnderstandingFieldList layout='stacked' value={restDetail} />
               </div>
             ) : null}
           </li>

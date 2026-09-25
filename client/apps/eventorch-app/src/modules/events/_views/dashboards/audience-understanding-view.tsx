@@ -11,6 +11,8 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { cn } from "@eventorch/ui/lib/utils";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
 import type { AudienceUnderstanding } from "../../types/corporate-planning";
 import { UnderstandingFieldList } from "./understanding-field-list";
 
@@ -44,18 +46,26 @@ function summaryItems(audience: AudienceUnderstanding) {
       label: "On-site attendees",
       value: formatCount(audience.onsitePlanningCount),
       unset: audience.onsitePlanningCount == null,
+      icon: "People",
     },
     {
       label: "Online audience",
       value: formatCount(audience.onlinePlanningCount),
       unset: audience.onlinePlanningCount == null,
+      icon: "Monitor",
     },
     {
       label: "Total reach",
       value: formatCount(audience.totalReach),
       unset: audience.totalReach == null,
+      icon: "Globe",
     },
-  ];
+  ] satisfies readonly {
+    label: string;
+    value: string;
+    unset: boolean;
+    icon: AnyIconName;
+  }[];
 }
 
 export function AudienceUnderstandingView({
@@ -89,10 +99,16 @@ export function AudienceUnderstandingView({
       <CardContent className="space-y-4 px-5 py-5">
         {audience.audienceProfile ? (
           <div>
-            <p className="mb-1 text-xs font-medium text-foreground-muted">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Icon
+                aria-hidden
+                className="shrink-0 text-foreground-muted"
+                name="Profile2User"
+                size={13}
+              />
               Audience profile
             </p>
-            <p className="m-0 text-sm leading-relaxed text-foreground">
+            <p className="m-0 text-[13px] leading-relaxed text-foreground-muted">
               {audience.audienceProfile}
             </p>
           </div>
@@ -108,7 +124,13 @@ export function AudienceUnderstandingView({
         <dl className="grid gap-4 rounded-lg bg-surface-subtle p-4 sm:grid-cols-3">
           {summaryItems(audience).map((item) => (
             <div key={item.label}>
-              <dt className="m-0 text-xs text-foreground-muted">
+              <dt className="m-0 flex items-center gap-1.5 text-xs text-foreground-muted">
+                <Icon
+                  aria-hidden
+                  className="shrink-0"
+                  name={item.icon}
+                  size={13}
+                />
                 {item.label}
               </dt>
               <dd
@@ -138,10 +160,10 @@ export function AudienceUnderstandingView({
           <TableBody>
             {breakdown.map((item, index) => (
               <TableRow key={`${item.label ?? "segment"}-${index}`}>
-                <TableCell className="whitespace-normal font-medium text-foreground">
+                <TableCell className="whitespace-normal text-[13px] font-normal text-foreground-muted">
                   {item.label ?? "Audience segment"}
                 </TableCell>
-                <TableCell>{formatCount(item.count)}</TableCell>
+                <TableCell className="tabular-nums text-[13px] text-foreground-muted">{formatCount(item.count)}</TableCell>
                 {/*
                 Outlined rather than solid: mode is a quiet categorical label,
                 and a filled badge made it the loudest thing in the row —
@@ -153,7 +175,7 @@ export function AudienceUnderstandingView({
                     {modeLabel(item.mode)}
                   </Badge>
                 </TableCell>
-                <TableCell className="whitespace-normal text-foreground-muted">
+                <TableCell className="whitespace-normal text-[13px] text-foreground-muted">
                   {item.planningUses.length > 0
                     ? item.planningUses.join(", ")
                     : "General planning"}

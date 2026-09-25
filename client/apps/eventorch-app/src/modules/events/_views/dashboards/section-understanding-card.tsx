@@ -71,6 +71,19 @@ const SHORT_VALUE_LENGTH = 80
 const ORDERED_LIST_KEYS = new Set(['sessions', 'agenda', 'meals'])
 
 /**
+ * TEMPORARY: list blocks hidden until they earn their place in the document.
+ * "Branding Assets" duplicates what the requirements checklist already says
+ * the event needs, without saying who supplies what — so for now it is
+ * suppressed here rather than shown as a bare inventory. Remove the key to
+ * restore it.
+ */
+const HIDDEN_LIST_KEYS = new Set(['brandingassets'])
+
+function listKey(key: string): string {
+  return key.toLowerCase().replaceAll('_', '')
+}
+
+/**
  * Names the checklist after the verb its keys actually share, so the heading
  * says something. A section whose booleans are all `requiresX` reads
  * "Required", all `hasX` reads "Provided" — and a mixed set falls back to the
@@ -85,7 +98,7 @@ function requirementsLabel(keys: readonly string[]): string {
   )
   if (prefixes.size !== 1) return 'Included'
   const [prefix] = [...prefixes]
-  if (prefix === 'requires') return 'Required'
+  if (prefix === 'requires') return 'Required for the event'
   if (prefix === 'has') return 'Provided'
   // `isX` describes the section's own state (isConfirmed, isInclusiveOfVat)
   // rather than something supplied, so it reads as "Status", not "Provided".
@@ -157,17 +170,12 @@ function RequirementRow({
       <Icon
         className={cn(
           'shrink-0',
-          met ? 'text-primary' : 'text-foreground-muted',
+          met ? 'text-success' : 'text-foreground-muted',
         )}
         name={met ? 'TickCircle' : 'RecordCircle'}
         size={14}
       />
-      <span
-        className={cn(
-          'text-sm',
-          met ? 'text-foreground' : 'text-foreground-muted',
-        )}
-      >
+      <span className={cn('text-[13px] leading-relaxed text-foreground-muted')}>
         {label}
       </span>
     </li>
@@ -192,8 +200,9 @@ function RequirementRow({
 export function SectionUnderstandingCard({
   value,
 }: SectionUnderstandingCardProperties) {
-  const entries = Object.entries(value).filter(([, fieldValue]) =>
-    hasValue(fieldValue),
+  const entries = Object.entries(value).filter(
+    ([key, fieldValue]) =>
+      hasValue(fieldValue) && !HIDDEN_LIST_KEYS.has(listKey(key)),
   )
 
   if (entries.length === 0) {
@@ -262,10 +271,16 @@ export function SectionUnderstandingCard({
   const hasRemaining = Object.values(remaining).some(hasValue)
 
   return (
-    <div className='space-y-7'>
+    <div className='space-y-6'>
       {requirements.length > 0 ? (
-        <div className='rounded-lg bg-surface-subtle p-4'>
-          <p className='mb-3 text-xs font-medium text-foreground-muted'>
+        <div className='rounded-lg border border-border bg-surface-subtle p-4'>
+          <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
+            <Icon
+              aria-hidden
+              className='shrink-0 text-foreground-muted'
+              name='TaskSquare'
+              size={13}
+            />
             {requirementsLabel(requirements.map(([key]) => key))}
           </p>
           <ul className='m-0 grid gap-x-8 gap-y-2.5 p-0 sm:grid-cols-2'>
@@ -286,18 +301,28 @@ export function SectionUnderstandingCard({
         const ListTag = ordered ? 'ol' : 'ul'
         return (
           <div key={key}>
-            <p className='mb-2 text-xs font-medium text-foreground-muted'>
+            <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
+              <Icon
+                aria-hidden
+                className='shrink-0 text-foreground-muted'
+                name='Folder'
+                size={13}
+              />
               {fieldLabel(key)} ({items.length})
             </p>
             <ListTag
               className={cn(
-                'grid gap-x-8 gap-y-2.5 sm:grid-cols-2',
-                ordered ? 'list-decimal pl-6' : 'list-disc pl-5',
+                'grid gap-x-6 gap-y-2.5 sm:grid-cols-2',
+                ordered ? 'list-decimal pl-6' : 'list-none',
               )}
             >
               {items.map((item, index) => (
                 <li
-                  className='pl-1 text-sm leading-relaxed text-foreground'
+                  className={
+                    ordered
+                      ? 'pl-1 text-[13px] leading-relaxed text-foreground-muted'
+                      : 'rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'
+                  }
                   key={`${item}-${index}`}
                 >
                   {item}
@@ -315,7 +340,7 @@ export function SectionUnderstandingCard({
               <dt className='mb-1 text-xs text-foreground-muted'>
                 {fieldLabel(key)}
               </dt>
-              <dd className='m-0 text-sm leading-relaxed text-foreground'>
+              <dd className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
                 {fieldValue}
               </dd>
             </div>
@@ -328,7 +353,7 @@ export function SectionUnderstandingCard({
           <p className='mb-1 text-xs text-foreground-muted'>
             {fieldLabel(key)}
           </p>
-          <p className='m-0 text-sm leading-relaxed text-foreground'>
+          <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
             {fieldValue as string}
           </p>
         </div>
