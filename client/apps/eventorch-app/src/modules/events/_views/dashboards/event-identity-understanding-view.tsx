@@ -54,7 +54,11 @@ export function EventIdentityUnderstandingView({
   identity,
 }: EventIdentityUnderstandingViewProperties) {
   if (!identity) {
-    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
+    return (
+      <p className='text-sm text-foreground-muted'>
+        Not captured in the brief.
+      </p>
+    )
   }
 
   /*
@@ -67,14 +71,12 @@ export function EventIdentityUnderstandingView({
     { label: 'Dates', value: formatDates(identity.dates) },
     { label: 'Duration', value: identity.duration },
     { label: 'Timezone', value: identity.timezone },
-    ...(identity.eventType
-      ? []
-      : [{ label: 'Event sub type', value: null }]),
+    ...(identity.eventType ? [] : [{ label: 'Event sub type', value: null }]),
   ]
 
   return (
     <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-4'>
+      <CardHeader className='flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-2 pt-4'>
         <div className='min-w-0'>
           <p className='m-0 text-lg font-medium leading-snug text-foreground'>
             {identity.eventName ?? 'Event name not captured'}
@@ -91,7 +93,7 @@ export function EventIdentityUnderstandingView({
           </Badge>
         ) : null}
       </CardHeader>
-      <CardContent className='px-5 py-4'>
+      <CardContent className='px-5 pb-5 pt-2'>
         <dl className='grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4'>
           {facts.map((fact) => (
             <div key={fact.label}>

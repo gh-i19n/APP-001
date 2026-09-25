@@ -62,7 +62,11 @@ export function AudienceUnderstandingView({
   audience,
 }: AudienceUnderstandingViewProperties) {
   if (!audience) {
-    return <p className="text-sm text-foreground-muted">Not captured in the brief.</p>;
+    return (
+      <p className="text-sm text-foreground-muted">
+        Not captured in the brief.
+      </p>
+    );
   }
 
   const breakdown = audience.breakdown ?? [];
@@ -83,94 +87,96 @@ export function AudienceUnderstandingView({
     */
     <Card className="gap-0 py-0">
       <CardContent className="space-y-4 px-5 py-5">
-      {audience.audienceProfile ? (
-        <div>
-          <p className="mb-1 text-xs font-medium text-foreground-muted">
-            Audience profile
-          </p>
-          <p className="m-0 text-sm leading-relaxed text-foreground">
-            {audience.audienceProfile}
-          </p>
-        </div>
-      ) : null}
+        {audience.audienceProfile ? (
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground-muted">
+              Audience profile
+            </p>
+            <p className="m-0 text-sm leading-relaxed text-foreground">
+              {audience.audienceProfile}
+            </p>
+          </div>
+        ) : null}
 
-      {/*
+        {/*
         The three headline counts are the section's key figures, so they read
         as stat tiles rather than underlined rows. A three-column grid also
         stops the third count orphaning on its own line the way a two-column
         layout left it. Uncaptured figures stay visible but muted — a planner
         needs to see which number is missing, not just the ones that are known.
       */}
-      <dl className="grid gap-3 sm:grid-cols-3">
-        {summaryItems(audience).map((item) => (
-          <Card className="gap-0 px-4 py-3" key={item.label}>
-            <dt className="m-0 text-xs text-foreground-muted">{item.label}</dt>
-            <dd
-              className={cn(
-                "m-0 mt-0.5 font-medium tabular-nums",
-                item.unset ? "text-foreground-muted" : "text-foreground",
-              )}
-            >
-              {item.value}
-            </dd>
-          </Card>
-        ))}
-      </dl>
+        <dl className="grid gap-4 rounded-lg bg-surface-subtle p-4 sm:grid-cols-3">
+          {summaryItems(audience).map((item) => (
+            <div key={item.label}>
+              <dt className="m-0 text-xs text-foreground-muted">
+                {item.label}
+              </dt>
+              <dd
+                className={cn(
+                  "m-0 mt-0.5 font-medium tabular-nums",
+                  item.unset ? "text-foreground-muted" : "text-foreground",
+                )}
+              >
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
-      <Table
-        className="text-sm"
-        containerClassName="rounded-md border border-border"
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Segment</TableHead>
-            <TableHead>Count</TableHead>
-            <TableHead>Mode</TableHead>
-            <TableHead>Used for</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {breakdown.map((item, index) => (
-            <TableRow key={`${item.label ?? "segment"}-${index}`}>
-              <TableCell className="whitespace-normal font-medium text-foreground">
-                {item.label ?? "Audience segment"}
-              </TableCell>
-              <TableCell>{formatCount(item.count)}</TableCell>
-              {/*
+        <Table
+          className="text-sm"
+          containerClassName="rounded-md border border-border"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Segment</TableHead>
+              <TableHead>Count</TableHead>
+              <TableHead>Mode</TableHead>
+              <TableHead>Used for</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {breakdown.map((item, index) => (
+              <TableRow key={`${item.label ?? "segment"}-${index}`}>
+                <TableCell className="whitespace-normal font-medium text-foreground">
+                  {item.label ?? "Audience segment"}
+                </TableCell>
+                <TableCell>{formatCount(item.count)}</TableCell>
+                {/*
                 Outlined rather than solid: mode is a quiet categorical label,
                 and a filled badge made it the loudest thing in the row —
                 pulling attention away from the counts the table exists to
                 communicate.
               */}
-              <TableCell>
-                <Badge className="px-3" variant="primary">
-                  {modeLabel(item.mode)}
-                </Badge>
-              </TableCell>
-              <TableCell className="whitespace-normal text-foreground-muted">
-                {item.planningUses.length > 0
-                  ? item.planningUses.join(", ")
-                  : "General planning"}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-
-      {audience.audienceSegments.length > 0 ? (
-        <div>
-          <p className="mb-2 text-xs font-medium text-foreground-muted">
-            Audience segments
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {audience.audienceSegments.map((segment) => (
-              <Badge key={segment} variant="outline">
-                {segment}
-              </Badge>
+                <TableCell>
+                  <Badge className="px-3" variant="primary">
+                    {modeLabel(item.mode)}
+                  </Badge>
+                </TableCell>
+                <TableCell className="whitespace-normal text-foreground-muted">
+                  {item.planningUses.length > 0
+                    ? item.planningUses.join(", ")
+                    : "General planning"}
+                </TableCell>
+              </TableRow>
             ))}
+          </TableBody>
+        </Table>
+
+        {audience.audienceSegments.length > 0 ? (
+          <div>
+            <p className="mb-2 text-xs font-medium text-foreground-muted">
+              Audience segments
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {audience.audienceSegments.map((segment) => (
+                <Badge key={segment} variant="outline">
+                  {segment}
+                </Badge>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
       </CardContent>
     </Card>
   );

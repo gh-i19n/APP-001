@@ -8,7 +8,7 @@ import {
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AssumptionEntry } from './assumption-review-list'
 import {
   contradictionSummary,
@@ -36,6 +36,7 @@ interface UnderstandingActionCardProps {
    */
   readonly onAutoConfirmChapter?: () => void
   readonly alreadyConfirmed?: boolean
+  readonly autoConfirmFailed?: boolean
 }
 
 interface ActionRow {
@@ -45,11 +46,7 @@ interface ActionRow {
   readonly action: { label: string; onClick: () => void } | null
 }
 
-/**
- * Pulls the one thing demanding attention to the top of the brief. The queue
- * uses the document's horizontal rules instead of a warning card, keeping the
- * action visible without visually overpowering the baseline it protects.
- */
+/** Displays unresolved brief questions above the chapters. */
 export function UnderstandingActionCard({
   assumptionsNeedingReview,
   contradictions,
@@ -62,44 +59,48 @@ export function UnderstandingActionCard({
   clarificationQuestionsContent,
   onAutoConfirmChapter,
   alreadyConfirmed,
+  autoConfirmFailed,
 }: UnderstandingActionCardProps) {
   const allClear =
     assumptionsNeedingReview.length === 0 && contradictions.length === 0
-  const dismissalKey = eventId
-    ? `eventorch:brief-review-complete-dismissed:${eventId}`
-    : null
-  const [dismissed, setDismissed] = useState<boolean | null>(null)
-
-  // The completion note is a personal UI acknowledgement, so browser storage
-  // keeps it dismissed for this event without changing shared brief data.
-  useEffect(() => {
-    if (!allClear || !dismissalKey) {
-      setDismissed(false)
-      return
-    }
-    try {
-      setDismissed(window.localStorage.getItem(dismissalKey) === 'true')
-    } catch {
-      setDismissed(false)
-    }
-  }, [allClear, dismissalKey])
-
+  const attemptedConfirmation = useRef(false)
   // Silently close the gate the moment it goes all-clear — no manual
   // "Confirm chapter" click, since there's no button left to click for it.
   useEffect(() => {
-    if (allClear && !alreadyConfirmed) onAutoConfirmChapter?.()
+    if (!allClear || alreadyConfirmed) {
+      attemptedConfirmation.current = false
+      return
+    }
+    if (!attemptedConfirmation.current && onAutoConfirmChapter) {
+      attemptedConfirmation.current = true
+      onAutoConfirmChapter()
+    }
   }, [allClear, alreadyConfirmed, onAutoConfirmChapter])
 
   if (allClear) {
-    if (dismissed !== false) return null
     return (
-      <InlineNotice
-        className={cn('mb-10 flex items-start gap-3')}
-        title='Brief review completed'
-        tone='ok'
-      >
-        No outstanding assumptions or contradictions.
-      </InlineNotice>
+      <>
+        {autoConfirmFailed && !alreadyConfirmed ? (
+          <InlineNotice
+            title='Open questions check could not be saved'
+            tone='warn'
+          >
+            <div className={cn('flex flex-wrap items-center gap-3')}>
+              <span>Try again before sharing the brief.</span>
+              <MainButton
+                isDisabled={!onAutoConfirmChapter}
+                onClick={onAutoConfirmChapter}
+                size='sm'
+                type='button'
+                variant='outline'
+              >
+                Retry
+              </MainButton>
+            </div>
+          </InlineNotice>
+        ) : null}
+        {clarificationQuestionsContent}
+      </>
     )
   }
 
@@ -169,11 +170,10 @@ export function UnderstandingActionCard({
             </h3>
           </div>
           <div>
-            {rows.map((row, index) => (
+            {rows.map((row) => (
               <div
                 className={cn(
-                  'flex items-center justify-between gap-4 py-2.5 pl-7',
-                  index > 0 && 'border-t border-warning/25',
+                  'flex items-center justify-between gap-4 rounded-lg bg-surface-subtle p-3',
                 )}
                 key={row.key}
               >

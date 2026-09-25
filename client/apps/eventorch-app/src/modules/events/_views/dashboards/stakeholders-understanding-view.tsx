@@ -1,7 +1,6 @@
 'use client'
 
 import { Badge } from '@eventorch/ui/components/badge'
-import { Card, CardContent, CardHeader } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 
@@ -59,28 +58,22 @@ function isDecisionMaker(value: unknown): boolean {
   return false
 }
 
-/**
- * Presents each stakeholder as its own bordered card so one person's details
- * cannot visually run into the next. This is a deliberate departure from the
- * flat ruled document used elsewhere in the brief: the stakeholder list is a
- * collection of distinct people, and the shared UnderstandingFieldList grid
- * gave no clear boundary between one entry and the following one.
- *
- * The card header carries identity (role, organisation, decision-maker status)
- * and the body carries the remaining detail, so a planner scanning the section
- * can tell at a glance who is involved and who can actually approve.
- */
+/** Groups each stakeholder's identity and involvement in a compact list. */
 export function StakeholdersUnderstandingView({
   stakeholders,
 }: StakeholdersUnderstandingViewProperties) {
   const entries = stakeholders.filter((stakeholder) => hasValue(stakeholder))
 
   if (entries.length === 0) {
-    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
+    return (
+      <p className='text-sm text-foreground-muted'>
+        Not captured in the brief.
+      </p>
+    )
   }
 
   return (
-    <div className='space-y-4'>
+    <ul className='m-0 grid gap-3 p-0 sm:grid-cols-2'>
       {entries.map((stakeholder, index) => {
         const roleKey = firstPresentKey(stakeholder, ROLE_KEYS)
         const organisationKey = firstPresentKey(stakeholder, ORGANISATION_KEYS)
@@ -112,22 +105,19 @@ export function StakeholdersUnderstandingView({
         const hasDetail = Object.values(detail).some(hasValue)
 
         return (
-          <Card
-            className='gap-0 py-0'
+          <li
+            className='rounded-lg bg-surface-subtle p-4'
             key={`${role ?? 'stakeholder'}-${index}`}
           >
-            {/*
-              CardHeader is a grid by default, which would stack the badge
-              under the role — `!flex` overrides that so identity and status
-              sit on one row, with the badge pushed to the trailing edge.
-            */}
-            <CardHeader className='flex! flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-4'>
+            <div className='flex flex-wrap items-start justify-between gap-2'>
               <div className='min-w-0'>
                 <p className='m-0 text-sm font-semibold text-foreground'>
                   {role ?? `Stakeholder ${index + 1}`}
                 </p>
                 {organisation ? (
-                  <p className='m-0 text-xs text-foreground-muted'>{organisation}</p>
+                  <p className='m-0 text-xs text-foreground-muted'>
+                    {organisation}
+                  </p>
                 ) : null}
               </div>
               {decides ? (
@@ -136,21 +126,15 @@ export function StakeholdersUnderstandingView({
                   Decision maker
                 </Badge>
               ) : null}
-            </CardHeader>
-            {/*
-              The stacked layout below is deliberate: the card border already
-              groups these fields, so the two-column variant's per-field bottom
-              rules and half-width columns would add a stray rule and
-              needlessly narrow the involvement prose.
-            */}
+            </div>
             {hasDetail ? (
-              <CardContent className='px-5 py-4'>
+              <div className='mt-3'>
                 <UnderstandingFieldList layout='stacked' value={detail} />
-              </CardContent>
+              </div>
             ) : null}
-          </Card>
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }

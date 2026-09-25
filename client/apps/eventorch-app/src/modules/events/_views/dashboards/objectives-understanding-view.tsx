@@ -56,9 +56,7 @@ function ObjectiveBlock({
 }) {
   return (
     <div className={cn(className)}>
-      <p className='mb-2 text-xs font-medium text-foreground-muted'>
-        {label}
-      </p>
+      <p className='mb-2 text-xs font-medium text-foreground-muted'>{label}</p>
       {children}
     </div>
   )
@@ -78,7 +76,11 @@ export function ObjectivesUnderstandingView({
   objectives,
 }: ObjectivesUnderstandingViewProperties) {
   if (!objectives || !hasValue(objectives)) {
-    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
+    return (
+      <p className='text-sm text-foreground-muted'>
+        Not captured in the brief.
+      </p>
+    )
   }
 
   const primary = narrative(objectives[PRIMARY_KEY])
@@ -94,7 +96,7 @@ export function ObjectivesUnderstandingView({
 
   return (
     <Card className='gap-0 py-0'>
-      <CardHeader className='flex! flex-col gap-1 border-b border-border px-5 py-4'>
+      <CardHeader className='flex! flex-col gap-1 px-5 pb-2 pt-4'>
         <p className='m-0 text-xs font-medium text-foreground-muted'>
           Primary objective
         </p>
@@ -108,7 +110,10 @@ export function ObjectivesUnderstandingView({
           <ObjectiveBlock label='Supporting objectives'>
             <ul className='m-0 space-y-2 p-0'>
               {secondary.map((objective) => (
-                <li className='flex gap-2.5 text-sm text-foreground' key={objective}>
+                <li
+                  className='flex gap-2.5 text-sm text-foreground'
+                  key={objective}
+                >
                   <Icon
                     className='mt-1 shrink-0 text-foreground-muted'
                     name='ArrowRight2'
@@ -128,34 +133,27 @@ export function ObjectivesUnderstandingView({
               targets the event is judged against, so a planner needs to see
               them as a countable set — "KPI 3 of 6" — not as more prose.
             */}
-            {/*
-              Each KPI is a real Card rather than a hand-rolled bordered div, so
-              restyling the document's card surface happens in one place. The
-              list semantics live on the wrapper's role attributes because Card
-              renders a div and does not accept `asChild`.
-            */}
-            <div className='grid gap-2 sm:grid-cols-2' role='list'>
+            <ol className='m-0 grid gap-x-8 gap-y-3 p-0 sm:grid-cols-2'>
               {kpis.map((kpi, index) => (
-                <Card
-                  className='flex-row gap-3 px-3 py-2.5'
+                <li
+                  className='flex gap-3 text-sm leading-relaxed text-foreground'
                   key={kpi}
-                  role='listitem'
                 >
                   <span className='shrink-0 text-xs font-medium tabular-nums text-primary'>
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <span className='text-sm leading-relaxed text-foreground'>
-                    {kpi}
-                  </span>
-                </Card>
+                  <span>{kpi}</span>
+                </li>
               ))}
-            </div>
+            </ol>
           </ObjectiveBlock>
         ) : null}
 
         {success ? (
           <ObjectiveBlock label='Success criteria'>
-            <p className='m-0 text-sm leading-relaxed text-foreground'>{success}</p>
+            <p className='m-0 text-sm leading-relaxed text-foreground'>
+              {success}
+            </p>
           </ObjectiveBlock>
         ) : null}
 

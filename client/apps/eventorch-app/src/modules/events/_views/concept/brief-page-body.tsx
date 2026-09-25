@@ -11,15 +11,8 @@ interface BriefPageBodyProps {
   readonly versions: readonly BriefDocumentVersion[];
 }
 
-/**
- * Presents source uploads as the evidence trail behind the interpreted Brief.
- * The newest source receives visual priority while older versions remain
- * available for audit without competing with the working document.
- */
-export function BriefPageBody({
-  eventId,
-  versions,
-}: BriefPageBodyProps) {
+/** Shows uploaded source briefs, newest first. */
+export function BriefPageBody({ eventId, versions }: BriefPageBodyProps) {
   const orderedVersions = [...versions].sort(
     (left, right) => right.versionNumber - left.versionNumber,
   );
@@ -27,15 +20,11 @@ export function BriefPageBody({
   return (
     <section className={cn("py-8 sm:py-10")}>
       <div className={cn("max-w-2xl")}>
-        <p className={cn("text-xs font-semibold capitalize tracking-widest text-primary")}>
-          Evidence trail
-        </p>
-        <h2 className={cn("mt-2 text-2xl font-semibold text-foreground")}>
-          Client source history
+        <h2 className={cn("m-0 text-lg font-semibold text-foreground")}>
+          Source briefs
         </h2>
-        <p className={cn("mt-2 text-sm leading-relaxed font-light")}>
-          Every uploaded brief remains attached to the interpretation it
-          informed, so revisions can be traced without replacing the record.
+        <p className={cn("mt-1 text-sm text-foreground-muted")}>
+          The original brief and any updates you’ve added.
         </p>
       </div>
 

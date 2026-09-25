@@ -62,11 +62,11 @@ const FIELD_TO_SECTION: Record<string, { section: string; label: string }> = {
 };
 
 const SOURCE_LABELS: Record<FieldValueSource, string> = {
-  BRIEF_EXPLICIT: "Brief",
-  AI_INFERENCE: "AI",
+  BRIEF_EXPLICIT: "Client brief",
+  AI_INFERENCE: "Suggested by analysis",
   PLANNER_INPUT: "Planner",
   CLIENT_INPUT: "Client-decided",
-  SYSTEM_DERIVED: "System",
+  SYSTEM_DERIVED: "Derived from event details",
   IMPORTED: "Imported",
 };
 
@@ -146,8 +146,8 @@ export function ProvenanceChips({
   if (!chips || chips.length === 0) return null;
   return (
     <section
-      aria-label="Source trail"
-      className="mb-5 text-xs leading-relaxed text-foreground-muted"
+      aria-label="Source details"
+      className="mt-4 text-xs leading-relaxed text-foreground-muted"
     >
       <MainButton
         aria-expanded={visible}
@@ -158,35 +158,32 @@ export function ProvenanceChips({
         variant="ghost"
       >
         <Icon name="InfoCircle" size={14} />
-        Source trail
+        View sources
         <Icon
-          className={cn("ml-auto transition-transform", visible ? "rotate-90" : "")}
+          className={cn(
+            "ml-auto transition-transform",
+            visible ? "rotate-90" : "",
+          )}
           name="ArrowRight2"
           size={13}
         />
       </MainButton>
       {visible ? (
-        <div className="mt-3 pl-6">
+        <div className="mt-3 space-y-2 pl-6">
           {chips.map((chip) => (
-            <p
-              className="m-0"
-              key={chip.label}
-              title={
-                chip.evidence
-                  ? `${chip.label}: ${chip.evidence}`
-                  : `${chip.label}: no source excerpt recorded`
-              }
-            >
-              <span className="font-medium text-foreground-muted">{chip.label}</span>
-              <span aria-hidden className="mx-2 text-border">
-                /
-              </span>
-              {SOURCE_LABELS[chip.source]}
-              <span aria-hidden className="mx-2 text-border">
-                /
-              </span>
-              {statusHint(chip.status)}
-            </p>
+            <div key={chip.label}>
+              <p className="m-0">
+                <span className="font-medium text-foreground">
+                  {chip.label}
+                </span>
+                {` · ${SOURCE_LABELS[chip.source]} · ${statusHint(chip.status)}`}
+              </p>
+              {chip.evidence ? (
+                <p className="m-0 mt-1 text-foreground-muted">
+                  {chip.evidence}
+                </p>
+              ) : null}
+            </div>
           ))}
         </div>
       ) : null}

@@ -1,5 +1,9 @@
 "use client";
 
+import { MainButton } from "@eventorch/ui/lib/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+
 export interface EditorShellProps {
   readonly label: string;
   readonly editing: boolean;
@@ -7,6 +11,8 @@ export interface EditorShellProps {
   readonly onEdit: () => void;
   readonly onSave: () => void;
   readonly onCancel: () => void;
+  readonly showControls?: boolean;
+  readonly error?: string | null;
   readonly children: React.ReactNode;
 }
 
@@ -14,57 +20,75 @@ export interface EditorShellProps {
  * Places a section's edit controls beside its heading while keeping the
  * editor form in the document flow directly below the section content.
  */
-export function EditorShell({ children }: EditorShellProps) {
+export function EditorShell({
+  label,
+  editing,
+  isPending,
+  onEdit,
+  onSave,
+  onCancel,
+  showControls = false,
+  error,
+  children,
+}: EditorShellProps) {
   return (
-    <div
-      className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm **:data-[slot=select-trigger]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm"
-      // data-section-editor-state={editing ? "editing" : "idle"}
-    >
-      {/* <div className="absolute right-0 top-0 flex items-center gap-1">
-        {!editing ? (
-          <MainButton
-            ariaLabel={`Edit ${label}`}
-            className="bg-surface-subtle text-foreground-muted hover:text-foreground"
-            onClick={onEdit}
-            size="icon"
-            title={`Edit ${label}`}
-            type="button"
-            variant="ghost"
-          >
-            <Icon name="Edit" size={14} />
-          </MainButton>
-        ) : (
-          <>
+    <div className="[&_input]:text-sm [&_input::placeholder]:text-sm [&_textarea]:text-sm [&_textarea::placeholder]:text-sm **:data-[slot=select-trigger]:text-sm [&_[data-slot=select-trigger][data-placeholder]]:text-sm">
+      {showControls ? (
+        <div
+          className={
+            editing
+              ? "mb-3 flex items-center justify-end gap-2"
+              : "absolute right-0 top-0 flex items-center gap-2"
+          }
+        >
+          {!editing ? (
             <MainButton
-              ariaLabel={`Save ${label}`}
-              className="bg-surface-subtle text-primary hover:text-primary"
-              isDisabled={isPending}
-              onClick={onSave}
-              size="icon"
-              title={`Save ${label}`}
+              ariaLabel={`Edit ${label}`}
+              className="gap-2"
+              onClick={onEdit}
+              size="sm"
               type="button"
               variant="ghost"
             >
-              <Icon
-                className={isPending ? "animate-spin" : undefined}
-                name={isPending ? "Refresh2" : "TickCircle"}
-                size={14}
-              />
+              <Icon name="Edit" size={14} />
+              Edit
             </MainButton>
-            <MainButton
-              ariaLabel={`Cancel editing ${label}`}
-              className="bg-surface-subtle text-foreground-muted hover:text-foreground"
-              onClick={onCancel}
-              size="icon"
-              title={`Cancel editing ${label}`}
-              type="button"
-              variant="ghost"
-            >
-              <Icon name="CloseCircle" size={14} />
-            </MainButton>
-          </>
-        )}
-      </div> */}
+          ) : (
+            <>
+              <MainButton
+                ariaLabel={`Save ${label}`}
+                isDisabled={isPending}
+                isLoading={isPending}
+                onClick={onSave}
+                size="sm"
+                type="button"
+                variant="primary"
+              >
+                Save
+              </MainButton>
+              <MainButton
+                ariaLabel={`Cancel editing ${label}`}
+                isDisabled={isPending}
+                onClick={onCancel}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Cancel
+              </MainButton>
+            </>
+          )}
+        </div>
+      ) : null}
+      {editing && error ? (
+        <InlineNotice
+          className="mb-3"
+          title={`Could not save ${label}`}
+          tone="warn"
+        >
+          {error}
+        </InlineNotice>
+      ) : null}
       {children}
     </div>
   );

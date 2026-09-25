@@ -1,4 +1,3 @@
-import { Separator } from "@eventorch/ui/components/separator";
 import {
   cn,
   formatCurrency,
@@ -19,10 +18,7 @@ interface UnderstandingFieldListProperties {
 const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NUMERIC_PATTERN = /^-?\d+(\.\d+)?$/;
-const FULL_WIDTH_FIELD_KEYS = new Set([
-  "agendaSummary",
-  "sessions",
-]);
+const FULL_WIDTH_FIELD_KEYS = new Set(["agendaSummary", "sessions"]);
 const FULL_WIDTH_FIELD_PATTERN =
   /(Address|Assets|Description|Involvement|Notes|Requirements|Spaces|Summary)$/;
 
@@ -105,12 +101,14 @@ export function UnderstandingFieldList({
   const isOnlyObjectCollection =
     entries.length === 1 &&
     Array.isArray(entries[0]?.[1]) &&
-    entries[0][1].some(
-      (item) => typeof item === "object" && item !== null,
-    );
+    entries[0][1].some((item) => typeof item === "object" && item !== null);
 
   if (entries.length === 0) {
-    return <p className="text-sm text-foreground-muted">Not captured in the brief.</p>;
+    return (
+      <p className="text-sm text-foreground-muted">
+        Not captured in the brief.
+      </p>
+    );
   }
 
   return (
@@ -121,19 +119,15 @@ export function UnderstandingFieldList({
           : "space-y-4"
       }
     >
-      {entries.map(([key, fieldValue], index) => (
+      {entries.map(([key, fieldValue]) => (
         <div
           className={cn(
-            layout === "two-column" && "border-b border-border pb-5",
             layout === "two-column" &&
               spansFullGridWidth(key, fieldValue) &&
               "sm:col-span-2",
           )}
           key={key}
         >
-          {layout === "stacked" && index > 0 ? (
-            <Separator className="mb-4" />
-          ) : null}
           {!isOnlyObjectCollection ? (
             <dt className="mb-1 text-xs font-medium text-foreground-muted">
               {fieldLabel(key)}

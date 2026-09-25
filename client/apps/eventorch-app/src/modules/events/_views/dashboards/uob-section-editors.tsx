@@ -74,6 +74,7 @@ export function EventIdentityEditor({
   });
 
   function startEditing() {
+    mutation.reset();
     setDraft({
       eventName: content?.eventName ?? "",
       hostOrganisation: content?.hostOrganisation ?? "",
@@ -110,6 +111,10 @@ export function EventIdentityEditor({
   return (
     <EditorShell
       editing={editing}
+      error={
+        mutation.isError ? "Your changes were not saved. Try again." : null
+      }
+      showControls
       isPending={mutation.isPending}
       label="Event identity"
       onCancel={cancelEditing}
@@ -120,8 +125,14 @@ export function EventIdentityEditor({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Event name</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-event-name"
+              >
+                Event name
+              </label>
               <Input
+                id="brief-event-name"
                 className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("eventName")(e.target.value)}
                 placeholder="Event name"
@@ -129,8 +140,14 @@ export function EventIdentityEditor({
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Host organisation</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-host-organisation"
+              >
+                Host organisation
+              </label>
               <Input
+                id="brief-host-organisation"
                 className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("hostOrganisation")(e.target.value)}
                 placeholder="Host organisation"
@@ -138,12 +155,20 @@ export function EventIdentityEditor({
               />
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Event sub type</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-event-type"
+              >
+                Event type
+              </label>
               <Select
                 onValueChange={field("eventType")}
                 value={draft.eventType || undefined}
               >
-                <SelectTrigger className="h-9 w-full border-border bg-surface-subtle text-sm shadow-none">
+                <SelectTrigger
+                  id="brief-event-type"
+                  className="h-9 w-full border-border bg-surface-subtle text-sm shadow-none"
+                >
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -156,8 +181,14 @@ export function EventIdentityEditor({
               </Select>
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Duration</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-duration"
+              >
+                Duration
+              </label>
               <Input
+                id="brief-duration"
                 className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("duration")(e.target.value)}
                 placeholder="e.g. 1 day, 2.5 hours"
@@ -165,8 +196,14 @@ export function EventIdentityEditor({
               />
             </div>
             <div className="sm:col-span-2">
-              <p className="mb-1.5 text-xs text-foreground-muted">Timezone</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-timezone"
+              >
+                Timezone
+              </label>
               <Input
+                id="brief-timezone"
                 className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => field("timezone")(e.target.value)}
                 placeholder="e.g. Europe/London"
@@ -204,6 +241,7 @@ export function UobObjectivesEditor({
   });
 
   function startEditing() {
+    mutation.reset();
     setDraft({
       primaryObjective:
         (content?.["primaryObjective"] as string | null | undefined) ?? "",
@@ -233,6 +271,10 @@ export function UobObjectivesEditor({
   return (
     <EditorShell
       editing={editing}
+      error={
+        mutation.isError ? "Your changes were not saved. Try again." : null
+      }
+      showControls
       isPending={mutation.isPending}
       label="Objectives"
       onCancel={cancelEditing}
@@ -242,8 +284,14 @@ export function UobObjectivesEditor({
       {editing ? (
         <div className="space-y-3">
           <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Primary objective</p>
+            <label
+              className="mb-1.5 block text-xs text-foreground-muted"
+              htmlFor="brief-primary-objective"
+            >
+              Primary objective
+            </label>
             <Textarea
+              id="brief-primary-objective"
               className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
@@ -256,8 +304,14 @@ export function UobObjectivesEditor({
             />
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Success criteria</p>
+            <label
+              className="mb-1.5 block text-xs text-foreground-muted"
+              htmlFor="brief-success-criteria"
+            >
+              Success criteria
+            </label>
             <Textarea
+              id="brief-success-criteria"
               className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
@@ -322,6 +376,7 @@ function ScopeListEditor({
       <div className="mb-1.5 flex items-center gap-2">
         <p className="m-0 text-xs text-foreground-muted">{label}</p>
         <MainButton
+          ariaLabel={`Add ${label} item`}
           className="ml-auto h-6 text-xs"
           onClick={addItem}
           size="sm"
@@ -339,12 +394,14 @@ function ScopeListEditor({
           items.map((item, index) => (
             <div className="flex items-center gap-2" key={index}>
               <Input
+                aria-label={`${label} item ${index + 1}`}
                 className="h-9 flex-1 border-border bg-surface-subtle text-sm shadow-none"
                 onChange={(e) => updateItem(index, e.target.value)}
                 placeholder={placeholder}
                 value={item}
               />
               <MainButton
+                ariaLabel={`Remove ${label} item ${index + 1}`}
                 className="shrink-0"
                 onClick={() => removeItem(index)}
                 size="icon"
@@ -371,6 +428,7 @@ export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
   });
 
   function startEditing() {
+    mutation.reset();
     setDraft({
       inclusions: toStringArray(content?.["inclusions"]),
       exclusions: toStringArray(content?.["exclusions"]),
@@ -402,6 +460,10 @@ export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
   return (
     <EditorShell
       editing={editing}
+      error={
+        mutation.isError ? "Your changes were not saved. Try again." : null
+      }
+      showControls
       isPending={mutation.isPending}
       label="Scope"
       onCancel={cancelEditing}
@@ -476,6 +538,7 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   const hasBreakdown = breakdown.length > 0;
 
   function startEditing() {
+    mutation.reset();
     setDraft({
       audienceProfile: content?.audienceProfile ?? "",
       onsitePlanningCount:
@@ -553,6 +616,10 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
   return (
     <EditorShell
       editing={editing}
+      error={
+        mutation.isError ? "Your changes were not saved. Try again." : null
+      }
+      showControls
       isPending={mutation.isPending}
       label="Audience"
       onCancel={cancelEditing}
@@ -562,8 +629,14 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
       {editing ? (
         <div className="space-y-3">
           <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Audience profile</p>
+            <label
+              className="mb-1.5 block text-xs text-foreground-muted"
+              htmlFor="brief-audience-profile"
+            >
+              Audience profile
+            </label>
             <Textarea
+              id="brief-audience-profile"
               className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted"
               onChange={(e) =>
                 setDraft((prev) => ({
@@ -613,8 +686,14 @@ export function UobAudienceEditor({ planId, content }: UobAudienceEditorProps) {
             </div>
           ) : (
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">On-site attendees</p>
+              <label
+                className="mb-1.5 block text-xs text-foreground-muted"
+                htmlFor="brief-onsite-attendees"
+              >
+                On-site attendees
+              </label>
               <Input
+                id="brief-onsite-attendees"
                 className="h-9 w-40 border-border bg-surface-subtle text-sm shadow-none"
                 inputMode="numeric"
                 onChange={(e) =>
@@ -674,6 +753,7 @@ export function BudgetEditor() {
   });
 
   function startEditing() {
+    mutation.reset();
     setDraft({
       total: budget?.totalAmount != null ? String(budget.totalAmount) : "",
       currency: budget?.currency ?? "GBP",
@@ -714,7 +794,9 @@ export function BudgetEditor() {
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Total budget</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">
+                Total budget
+              </p>
               <Input
                 className="h-9 border-border bg-surface-subtle text-sm shadow-none"
                 inputMode="decimal"
@@ -762,7 +844,9 @@ export function BudgetEditor() {
         <div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-foreground-muted">Total budget</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">
+                Total budget
+              </p>
               <p className="m-0 text-sm text-foreground">
                 {formatBudgetAmount(
                   budget?.totalAmount ?? null,
@@ -772,12 +856,16 @@ export function BudgetEditor() {
             </div>
             <div>
               <p className="mb-1.5 text-xs text-foreground-muted">Currency</p>
-              <p className="m-0 text-sm text-foreground">{budget?.currency ?? "—"}</p>
+              <p className="m-0 text-sm text-foreground">
+                {budget?.currency ?? "—"}
+              </p>
             </div>
           </div>
           {budget?.notes ? (
             <div className="mt-3">
-              <p className="mb-1.5 text-xs text-foreground-muted">Budget notes</p>
+              <p className="mb-1.5 text-xs text-foreground-muted">
+                Budget notes
+              </p>
               <p className="m-0 text-sm text-foreground">{budget.notes}</p>
             </div>
           ) : null}

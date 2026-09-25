@@ -66,6 +66,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get the current Understanding of the Brief")
     @GetMapping("/{planId}/understanding")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> getBriefUnderstanding(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(briefUnderstandingService.get(planId)));
     }
@@ -163,6 +164,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")
     @GetMapping("/{planId}/understanding/review-status")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<BriefUnderstandingReviewStatusResponse>> getUnderstandingReviewStatus(
             @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(

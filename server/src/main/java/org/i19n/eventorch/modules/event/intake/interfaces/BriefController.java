@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
+import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefIngestionService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -27,9 +28,11 @@ public class BriefController {
     private final BriefIngestionService ingestionService;
     private final BriefFileExtractionService fileExtractionService;
     private final EventService eventService;
+    private final ConceptBaselineService conceptBaselineService;
     private final TenantContext tenantContext;
 
     @PostMapping("/events/{eventId}/briefs")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BriefIngestionResponse>> submitBrief(
             @PathVariable String eventId,
             @RequestParam("rawText") String rawText,
@@ -39,6 +42,7 @@ public class BriefController {
             throw new IllegalArgumentException("Brief text is required");
         }
         Event event = eventService.findEventByIdOrSlug(eventId);
+        conceptBaselineService.requireEditableEvent(event.getId());
         BriefIngestionService.UploadedFile uploadedFile = file == null || file.isEmpty()
                 ? null
                 : toUploadedFile(file);

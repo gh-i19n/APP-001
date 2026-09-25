@@ -1,6 +1,5 @@
 'use client'
 
-import { Card } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn, formatDateRange, formatNumber } from '@eventorch/ui/lib/utils'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
@@ -80,7 +79,9 @@ const ORDERED_LIST_KEYS = new Set(['sessions', 'agenda', 'meals'])
  */
 function requirementsLabel(keys: readonly string[]): string {
   const prefixes = new Set(
-    keys.map((key) => /^(requires|has|is|prefers)/i.exec(key)?.[1]?.toLowerCase()),
+    keys.map((key) =>
+      /^(requires|has|is|prefers)/i.exec(key)?.[1]?.toLowerCase(),
+    ),
   )
   if (prefixes.size !== 1) return 'Included'
   const [prefix] = [...prefixes]
@@ -118,7 +119,7 @@ function formatScalarValue(value: unknown): string {
   return Number.isFinite(numeric) ? formatNumber(numeric) : trimmed
 }
 
-/** Narrative fields read as prose and are given the full card width. */
+/** Narrative fields read as prose across the available width. */
 function isNarrative(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const trimmed = value.trim()
@@ -129,7 +130,7 @@ function isNarrative(value: unknown): value is string {
   )
 }
 
-/** List fields render as chips when their entries are short labels. */
+/** Finds short text lists while preserving their source order. */
 function stringList(value: unknown): readonly string[] | null {
   if (!Array.isArray(value)) return null
   const entries = value
@@ -154,11 +155,19 @@ function RequirementRow({
   return (
     <li className='flex items-center gap-2.5'>
       <Icon
-        className={cn('shrink-0', met ? 'text-primary' : 'text-foreground-muted')}
+        className={cn(
+          'shrink-0',
+          met ? 'text-primary' : 'text-foreground-muted',
+        )}
         name={met ? 'TickCircle' : 'RecordCircle'}
         size={14}
       />
-      <span className={cn('text-sm', met ? 'text-foreground' : 'text-foreground-muted')}>
+      <span
+        className={cn(
+          'text-sm',
+          met ? 'text-foreground' : 'text-foreground-muted',
+        )}
+      >
         {label}
       </span>
     </li>
@@ -166,15 +175,14 @@ function RequirementRow({
 }
 
 /**
- * The default card presentation for an extracted brief section.
+ * The default reading presentation for an extracted brief section.
  *
  * Most sections share one shape — a handful of yes/no requirements plus a
  * notes field and the odd list — and the generic ruled field list rendered all
  * of it identically: every boolean became a label row and the bare word "Yes",
  * which is the weakest possible presentation for what is really a checklist.
- * This card sorts fields by runtime type instead: booleans become a scannable
- * requirements checklist, string arrays become chips, and narrative text keeps
- * the full reading width.
+ * Fields are grouped by meaning: booleans become a requirements checklist,
+ * string arrays become lists, and narrative text keeps the full reading width.
  *
  * It is deliberately generic rather than one component per section — the
  * bespoke views (identity, objectives, stakeholders, audience) exist because
@@ -189,15 +197,15 @@ export function SectionUnderstandingCard({
   )
 
   if (entries.length === 0) {
-    return <p className='text-sm text-foreground-muted'>Not captured in the brief.</p>
+    return (
+      <p className='text-sm text-foreground-muted'>
+        Not captured in the brief.
+      </p>
+    )
   }
 
-  /*
-   * `hasValue` treats `false` as absent (it is falsy), so unmet requirements
-   * are read from the raw object rather than the filtered entries — otherwise
-   * the checklist would only ever show the boxes that are ticked, hiding what
-   * the event does *not* need.
-   */
+  // Keep both true and false requirements visible so the planner can review
+  // what is included as well as what is not.
   const requirements = Object.entries(value).filter(
     ([, fieldValue]) => typeof fieldValue === 'boolean',
   )
@@ -230,7 +238,9 @@ export function SectionUnderstandingCard({
       .filter(
         ([, fieldValue]) => (fieldValue as string).length <= SHORT_VALUE_LENGTH,
       )
-      .map(([key, fieldValue]) => [key, fieldValue as string] as [string, string]),
+      .map(
+        ([key, fieldValue]) => [key, fieldValue as string] as [string, string],
+      ),
     ...scalars,
   ]
   const prose = narratives.filter(
@@ -252,118 +262,81 @@ export function SectionUnderstandingCard({
   const hasRemaining = Object.values(remaining).some(hasValue)
 
   return (
-    /*
-      No outer card wrapper: the sub-sections below stand directly on the page,
-      grouped by the section heading the document already renders.
-
-      The vertical gap here stays larger than the 2-unit gap between cards
-      *within* a sub-section, so the spacing still says which cards belong
-      together — but only by one step. A wider gap left the groups looking
-      unrelated rather than like parts of one section.
-    */
-    <div className='space-y-4'>
-        {requirements.length > 0 ? (
-          <Card className='gap-0 px-4 py-3.5'>
-            <p className='mb-2.5 text-xs font-medium text-foreground-muted'>
-              {requirementsLabel(requirements.map(([key]) => key))}
-            </p>
-            <ul className='m-0 grid gap-2 p-0 sm:grid-cols-2'>
-              {requirements.map(([key, fieldValue]) => (
-                <RequirementRow
-                  key={key}
-                  label={requirementLabel(key)}
-                  met={fieldValue === true}
-                />
-              ))}
-            </ul>
-          </Card>
-        ) : null}
-
-        {chips.map(([key, fieldValue]) => {
-          const items = stringList(fieldValue) ?? []
-          const ordered = ORDERED_LIST_KEYS.has(key)
-          return (
-            <div key={key}>
-              <p className='mb-2.5 text-xs font-medium text-foreground-muted'>
-                {fieldLabel(key)} ({items.length})
-              </p>
-              {/*
-                Numbers appear only where sequence is real (see
-                ORDERED_LIST_KEYS) — a running order a planner can point at.
-                For an unordered set like speakers or spaces an index would
-                imply a ranking that does not exist, so those entries carry no
-                marker; the card border alone already separates them.
-              */}
-              <div className='grid gap-2 sm:grid-cols-2' role='list'>
-                {items.map((item, index) => (
-                  <Card
-                    className='flex-row gap-3 px-3 py-2.5'
-                    key={item}
-                    role='listitem'
-                  >
-                    {ordered ? (
-                      <span className='shrink-0 text-xs font-medium tabular-nums text-primary'>
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                    ) : (
-                      <span
-                        aria-hidden='true'
-                        className='mt-2 size-1.5 shrink-0 rounded-full bg-primary'
-                      />
-                    )}
-                    <span className='text-sm leading-relaxed text-foreground'>
-                      {item}
-                    </span>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )
-        })}
-
-        {/*
-          One card per short fact ("One day", "08:00"). A fact is a
-          self-contained label/value pair rather than a member of a set, so each
-          stands alone. Long prose keeps the full reading width below, since a
-          paragraph squeezed into a half column is harder to read.
-        */}
-        {facts.length > 0 ? (
-          <dl className='m-0 grid gap-3 sm:grid-cols-2'>
-            {facts.map(([key, fieldValue]) => (
-              <Card className='gap-0 px-4 py-3.5' key={key}>
-                <dt className='mb-0.5 text-xs font-medium text-foreground-muted'>
-                  {fieldLabel(key)}
-                </dt>
-                <dd className='m-0 text-sm leading-relaxed text-foreground'>
-                  {fieldValue as string}
-                </dd>
-              </Card>
+    <div className='space-y-7'>
+      {requirements.length > 0 ? (
+        <div className='rounded-lg bg-surface-subtle p-4'>
+          <p className='mb-3 text-xs font-medium text-foreground-muted'>
+            {requirementsLabel(requirements.map(([key]) => key))}
+          </p>
+          <ul className='m-0 grid gap-x-8 gap-y-2.5 p-0 sm:grid-cols-2'>
+            {requirements.map(([key, fieldValue]) => (
+              <RequirementRow
+                key={key}
+                label={requirementLabel(key)}
+                met={fieldValue === true}
+              />
             ))}
-          </dl>
-        ) : null}
+          </ul>
+        </div>
+      ) : null}
 
-        {prose.map(([key, fieldValue]) => (
-          <Card className='gap-0 px-4 py-3.5' key={key}>
-            <p className='mb-1.5 text-xs font-medium text-foreground-muted'>
-              {fieldLabel(key)}
+      {chips.map(([key, fieldValue]) => {
+        const items = stringList(fieldValue) ?? []
+        const ordered = ORDERED_LIST_KEYS.has(key)
+        const ListTag = ordered ? 'ol' : 'ul'
+        return (
+          <div key={key}>
+            <p className='mb-2 text-xs font-medium text-foreground-muted'>
+              {fieldLabel(key)} ({items.length})
             </p>
-            <p className='m-0 text-sm leading-relaxed text-foreground'>
-              {fieldValue as string}
-            </p>
-          </Card>
-        ))}
+            <ListTag
+              className={cn(
+                'grid gap-x-8 gap-y-2.5 sm:grid-cols-2',
+                ordered ? 'list-decimal pl-6' : 'list-disc pl-5',
+              )}
+            >
+              {items.map((item, index) => (
+                <li
+                  className='pl-1 text-sm leading-relaxed text-foreground'
+                  key={`${item}-${index}`}
+                >
+                  {item}
+                </li>
+              ))}
+            </ListTag>
+          </div>
+        )
+      })}
 
-        {/*
-          Anything left over — nested objects, mixed arrays — falls through to
-          the shared list. `stacked`, not `two-column`: the two-column layout
-          draws a bottom rule under every field, which inside a card renders as
-          an orphaned line with nothing beneath it.
-        */}
-        {hasRemaining ? (
-          <Card className='gap-0 px-4 py-3.5'>
-            <UnderstandingFieldList layout='stacked' value={remaining} />
-          </Card>
-        ) : null}
+      {facts.length > 0 ? (
+        <dl className='grid gap-x-10 gap-y-4 sm:grid-cols-2'>
+          {facts.map(([key, fieldValue]) => (
+            <div key={key}>
+              <dt className='mb-1 text-xs text-foreground-muted'>
+                {fieldLabel(key)}
+              </dt>
+              <dd className='m-0 text-sm leading-relaxed text-foreground'>
+                {fieldValue}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      {prose.map(([key, fieldValue]) => (
+        <div key={key}>
+          <p className='mb-1 text-xs text-foreground-muted'>
+            {fieldLabel(key)}
+          </p>
+          <p className='m-0 text-sm leading-relaxed text-foreground'>
+            {fieldValue as string}
+          </p>
+        </div>
+      ))}
+
+      {hasRemaining ? (
+        <UnderstandingFieldList layout='stacked' value={remaining} />
+      ) : null}
     </div>
   )
 }
