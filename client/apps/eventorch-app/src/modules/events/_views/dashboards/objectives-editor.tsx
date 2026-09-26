@@ -199,13 +199,13 @@ export function ObjectivesEditor({
           </div>
           {!readOnly ? (
             <MainButton
+              ariaLabel="Edit objectives"
               onClick={startEditing}
-              size="sm"
+              size="icon"
               type="button"
               variant="outline"
             >
-              <Icon name="Edit" size={13} />
-              Edit objectives
+              <Icon name="Edit" size={15} />
             </MainButton>
           ) : null}
         </div>
@@ -274,7 +274,10 @@ export function ObjectivesEditor({
                 Cancel
               </MainButton>
               <MainButton
-                isDisabled={saveMutation.isPending}
+                isDisabled={
+                  saveMutation.isPending ||
+                  !draft.some((row) => row.text.trim())
+                }
                 onClick={handleSave}
                 size="sm"
                 type="button"

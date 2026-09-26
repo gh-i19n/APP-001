@@ -90,7 +90,14 @@ function ConceptLayout({
   readonly objectiveEditorOpen: boolean
   readonly onObjectiveEditorOpenChange: (open: boolean) => void
 }) {
-  const objectives = planId ? <aside className={cn('min-w-0', fillObjectiveEmptyState && 'h-full')} id='objectives'>
+  const objectives = planId ? <aside
+    className={cn(
+      'min-w-0',
+      fillObjectiveEmptyState && 'h-full',
+      hasDirection && 'h-fit lg:sticky lg:top-24 lg:self-start',
+    )}
+    id='objectives'
+  >
     <section
       className={cn(
         'rounded-lg bg-surface-subtle p-5',
