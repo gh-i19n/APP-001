@@ -41,6 +41,7 @@ import {
   type ProvenanceBySection,
 } from './brief-understanding-provenance'
 import { SectionUnderstandingCard } from './section-understanding-card'
+import { BudgetUnderstandingView } from './budget-understanding-view'
 import {
   EventIdentityEditor,
   UobObjectivesEditor,
@@ -480,13 +481,11 @@ export function BriefUnderstandingDocument({
                   <StakeholdersUnderstandingView
                     stakeholders={understanding.content.stakeholders}
                   />
+                ) : section.key === 'budget' ? (
+                  <BudgetUnderstandingView budget={budgetSectionValue} />
                 ) : (
                   <SectionUnderstandingCard
-                    value={
-                      section.key === 'budget'
-                        ? budgetSectionValue
-                        : sectionValue(understanding.content, section.key)
-                    }
+                    value={sectionValue(understanding.content, section.key)}
                   />
                 )}
               </div>

@@ -4,7 +4,7 @@ import { Badge } from '@eventorch/ui/components/badge'
 import { Card, CardContent, CardHeader } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
-import { formatDateRange } from '@eventorch/ui/lib/utils'
+import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
 import type { EventIdentity } from '../../types/corporate-planning'
 
 interface EventIdentityUnderstandingViewProperties {
@@ -115,11 +115,14 @@ export function EventIdentityUnderstandingView({
                 {fact.label}
               </dt>
               <dd
-                className={
+                className={cn(
+                  // Indented past the label icon (13px + 6px gap) so the
+                  // value shares the label's text edge.
+                  fact.icon && 'pl-[19px]',
                   fact.value
                     ? 'm-0 text-sm font-normal leading-normal text-foreground'
-                    : 'm-0 text-sm font-normal leading-normal text-warning'
-                }
+                    : 'm-0 text-sm font-normal leading-normal text-warning',
+                )}
               >
                 {fact.value ?? 'Not captured'}
               </dd>

@@ -1,6 +1,8 @@
 'use client'
 
+import { Card, CardContent } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn, formatDateRange, formatNumber } from '@eventorch/ui/lib/utils'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 
@@ -21,6 +23,11 @@ interface SectionUnderstandingCardProperties {
  * document (`requiresStage` → "Requires stage").
  */
 function fieldLabel(key: string): string {
+  const labels: Record<string, string> = {
+    inclusions: 'Included in the work',
+    exclusions: 'Outside the work',
+  }
+  if (labels[key]) return labels[key]
   return key
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replaceAll('_', ' ')
@@ -107,6 +114,37 @@ function requirementsLabel(keys: readonly string[]): string {
   return 'Included'
 }
 
+/**
+ * Matches a generic fact key to a registry icon. Keys arrive from the
+ * extractor as camelCase field names, so keyword rules beat an exact map.
+ * Returns null when nothing fits — a missing icon beats a wrong one.
+ */
+const FACT_ICON_RULES: readonly (readonly [RegExp, AnyIconName])[] = [
+  [/timezone|zone/i, 'Globe'],
+  [/duration|time|hour|minute|start|end|deadline/i, 'Clock'],
+  [/date|day/i, 'Calendar'],
+  [/location|venue|address|room|space|city|country/i, 'Location'],
+  [/budget|cost|price|amount|total|fee/i, 'Wallet'],
+  [/attendee|audience|count|capacity|guest|people/i, 'People'],
+]
+
+function factIcon(key: string): AnyIconName | null {
+  return FACT_ICON_RULES.find(([pattern]) => pattern.test(key))?.[1] ?? null
+}
+
+/**
+ * Matches a list block's key to a registry icon. People-groupings (speakers,
+ * partners, panels) read as a group icon; everything else keeps the neutral
+ * container.
+ */
+const LIST_ICON_RULES: readonly (readonly [RegExp, AnyIconName])[] = [
+  [/speaker|people|attendee|partner|guest|panelist|performer/i, 'Profile2User'],
+]
+
+function listIcon(key: string): AnyIconName {
+  return LIST_ICON_RULES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Folder'
+}
+
 /** True for strings that represent a date or number rather than prose. */
 function isFormattableString(value: unknown): value is string {
   if (typeof value !== 'string') return false
@@ -161,9 +199,11 @@ function stringList(value: unknown): readonly string[] | null {
 function RequirementRow({
   label,
   met,
+  negativeLabel,
 }: {
   readonly label: string
   readonly met: boolean
+  readonly negativeLabel: string
 }) {
   return (
     <li className='flex items-center gap-2.5'>
@@ -175,9 +215,18 @@ function RequirementRow({
         name={met ? 'TickCircle' : 'RecordCircle'}
         size={14}
       />
-      <span className={cn('text-[13px] leading-relaxed text-foreground-muted')}>
+      <span
+        className={cn(
+          'min-w-0 flex-1 text-[13px] leading-relaxed text-foreground-muted',
+        )}
+      >
         {label}
       </span>
+      {!met ? (
+        <span className='shrink-0 text-xs text-foreground-muted'>
+          {negativeLabel}
+        </span>
+      ) : null}
     </li>
   )
 }
@@ -271,97 +320,123 @@ export function SectionUnderstandingCard({
   const hasRemaining = Object.values(remaining).some(hasValue)
 
   return (
-    <div className='space-y-6'>
-      {requirements.length > 0 ? (
-        <div className='rounded-lg border border-border bg-surface-subtle p-4'>
-          <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
-            <Icon
-              aria-hidden
-              className='shrink-0 text-foreground-muted'
-              name='TaskSquare'
-              size={13}
-            />
-            {requirementsLabel(requirements.map(([key]) => key))}
-          </p>
-          <ul className='m-0 grid gap-x-8 gap-y-2.5 p-0 sm:grid-cols-2'>
-            {requirements.map(([key, fieldValue]) => (
-              <RequirementRow
-                key={key}
-                label={requirementLabel(key)}
-                met={fieldValue === true}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {chips.map(([key, fieldValue]) => {
-        const items = stringList(fieldValue) ?? []
-        const ordered = ORDERED_LIST_KEYS.has(key)
-        const ListTag = ordered ? 'ol' : 'ul'
-        return (
-          <div key={key}>
+    <Card className='gap-0 py-0'>
+      <CardContent className='space-y-6 px-5 py-5'>
+        {requirements.length > 0 ? (
+          <div className='rounded-md bg-surface-subtle p-4'>
             <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
               <Icon
                 aria-hidden
                 className='shrink-0 text-foreground-muted'
-                name='Folder'
+                name='TaskSquare'
                 size={13}
               />
-              {fieldLabel(key)} ({items.length})
+              {requirementsLabel(requirements.map(([key]) => key))}
             </p>
-            <ListTag
-              className={cn(
-                'grid gap-x-6 gap-y-2.5 sm:grid-cols-2',
-                ordered ? 'list-decimal pl-6' : 'list-none',
-              )}
-            >
-              {items.map((item, index) => (
-                <li
-                  className={
-                    ordered
-                      ? 'pl-1 text-[13px] leading-relaxed text-foreground-muted'
-                      : 'rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'
+            <ul className='m-0 grid gap-x-8 gap-y-2.5 p-0 sm:grid-cols-2'>
+              {requirements.map(([key, fieldValue]) => (
+                <RequirementRow
+                  key={key}
+                  label={requirementLabel(key)}
+                  met={fieldValue === true}
+                  negativeLabel={
+                    key.startsWith('requires')
+                      ? 'Not required'
+                      : key.startsWith('has')
+                        ? 'Not provided'
+                        : 'No'
                   }
-                  key={`${item}-${index}`}
-                >
-                  {item}
-                </li>
+                />
               ))}
-            </ListTag>
+            </ul>
           </div>
-        )
-      })}
+        ) : null}
 
-      {facts.length > 0 ? (
-        <dl className='grid gap-x-10 gap-y-4 sm:grid-cols-2'>
-          {facts.map(([key, fieldValue]) => (
+        {chips.map(([key, fieldValue]) => {
+          const items = stringList(fieldValue) ?? []
+          const ordered = ORDERED_LIST_KEYS.has(key)
+          const ListTag = ordered ? 'ol' : 'ul'
+          return (
             <div key={key}>
-              <dt className='mb-1 text-xs text-foreground-muted'>
-                {fieldLabel(key)}
-              </dt>
-              <dd className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
-                {fieldValue}
-              </dd>
+              <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
+                <Icon
+                  aria-hidden
+                  className='shrink-0 text-foreground-muted'
+                  name={listIcon(key)}
+                  size={13}
+                />
+                {fieldLabel(key)} ({items.length})
+              </p>
+              <ListTag className='m-0 grid list-none gap-2 p-0 sm:grid-cols-2'>
+                {items.map((item, index) => (
+                  <li
+                    className='flex min-w-0 gap-2.5 rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'
+                    key={`${item}-${index}`}
+                  >
+                    {ordered ? (
+                      <span className='shrink-0 font-mono text-xs font-semibold tabular-nums text-foreground-muted'>
+                        {String(index + 1)}
+                      </span>
+                    ) : null}
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ListTag>
             </div>
-          ))}
-        </dl>
-      ) : null}
+          )
+        })}
 
-      {prose.map(([key, fieldValue]) => (
-        <div key={key}>
-          <p className='mb-1 text-xs text-foreground-muted'>
-            {fieldLabel(key)}
-          </p>
-          <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
-            {fieldValue as string}
-          </p>
-        </div>
-      ))}
+        {facts.length > 0 ? (
+          <dl className='grid gap-2 sm:grid-cols-2'>
+            {facts.map(([key, fieldValue]) => {
+              const icon = factIcon(key)
+              return (
+                <div
+                  className='rounded-md bg-surface-subtle px-3 py-2'
+                  key={key}
+                >
+                  <dt className='mb-0.5 flex items-center gap-1.5 text-xs text-foreground-muted'>
+                    {icon ? (
+                      <Icon
+                        aria-hidden
+                        className='shrink-0'
+                        name={icon}
+                        size={13}
+                      />
+                    ) : null}
+                    {fieldLabel(key)}
+                  </dt>
+                  <dd
+                    className={cn(
+                      // Indented past the label icon (13px + 6px gap) so the
+                      // value shares the label's text edge.
+                      icon && 'pl-[19px]',
+                      'm-0 text-[13px] leading-relaxed text-foreground',
+                    )}
+                  >
+                    {fieldValue}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        ) : null}
 
-      {hasRemaining ? (
-        <UnderstandingFieldList layout='stacked' value={remaining} />
-      ) : null}
-    </div>
+        {prose.map(([key, fieldValue]) => (
+          <div key={key}>
+            <p className='mb-1 text-xs text-foreground-muted'>
+              {fieldLabel(key)}
+            </p>
+            <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
+              {fieldValue as string}
+            </p>
+          </div>
+        ))}
+
+        {hasRemaining ? (
+          <UnderstandingFieldList layout='stacked' value={remaining} />
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

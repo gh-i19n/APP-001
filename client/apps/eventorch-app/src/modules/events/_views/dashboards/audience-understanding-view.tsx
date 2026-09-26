@@ -135,7 +135,9 @@ export function AudienceUnderstandingView({
               </dt>
               <dd
                 className={cn(
-                  "m-0 mt-0.5 font-medium tabular-nums",
+                  // Indented past the label icon (13px + 6px gap) so the
+                  // value shares the label's text edge.
+                  "m-0 mt-0.5 pl-[19px] font-medium tabular-nums",
                   item.unset ? "text-foreground-muted" : "text-foreground",
                 )}
               >
