@@ -1,8 +1,6 @@
 'use client'
 
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
-import { Card } from '@eventorch/ui/components/card'
-import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import { Checkbox } from '@eventorch/ui/components/checkbox'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { MainButton } from '@eventorch/ui/lib/button/index'
@@ -12,79 +10,37 @@ import { feedback } from '@/lib/tools/feedback'
 import type { ClientContact } from '../../types/corporate-planning'
 import {
   useAddClientContactMutation,
+  useEventClientContacts,
   type EventClientContact,
 } from '../../services/event-client-contact.service'
+import { useEventAuthorization } from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
 import {
-  ClientContactDialog,
+  ClientContactFields,
   EMPTY_CONTACT_FORM,
+  type ContactFormValues,
 } from './client-contact-dialog'
 
-/**
- * The steps of the share-for-review journey.
- *
- * Modelled explicitly rather than as a set of independent booleans so the flow
- * can only ever be in one valid state, and so returning from a detour (adding
- * a contact) lands the planner back where they were instead of dumping them
- * on the page behind.
- */
-type Step =
-  | 'closed'
-  /** Choosing recipients — or being told there are none yet. */
-  | 'recipients'
-  /** Detour: adding a contact, which returns to `recipients` when done. */
-  | 'addContact'
-  /** Final confirmation before anything is sent. */
-  | 'confirm'
-  /** Terminal success, acknowledged explicitly by the planner. */
-  | 'sent'
+type Step = 'closed' | 'recipients' | 'contact' | 'confirm' | 'sent'
+
+interface ReviewSendResult {
+  readonly failedRecipients?: readonly string[]
+}
 
 interface ShareForReviewFlowProperties {
   readonly eventId?: string
   readonly clientContacts: readonly ClientContact[]
-  /** Sends the subject to the chosen contact emails. Rejects on failure. */
-  readonly onSend: (emails: readonly string[]) => Promise<unknown>
+  readonly onSend: (emails: readonly string[]) => Promise<ReviewSendResult | unknown>
   readonly isSending: boolean
-  /** Label for the trigger — varies for a first send vs. a revised version. */
   readonly triggerLabel: string
-  /** Explains what the client is being asked to confirm. */
   readonly subjectDescription: string
-  /**
-   * What is being shared, in lower case, used mid-sentence throughout the
-   * journey ("…review this brief", "The brief was sent to…"). Keeps the flow
-   * reusable across every artefact that goes out for client approval.
-   */
   readonly subjectNoun?: string
   readonly disabled?: boolean
-  /**
-   * Extra classes for the trigger button, so a caller can control its width or
-   * emphasis in context — e.g. a full-width primary CTA on mobile that becomes
-   * auto-width on desktop. Merged after the button's own classes via cn().
-   */
   readonly triggerClassName?: string
+  readonly onViewReviewStatus?: () => void
 }
 
-/**
- * Guides a planner through sharing the Brief Understanding with client
- * stakeholders for review.
- *
- * This is a *major request lifecycle*: it leaves the application, creates an
- * obligation for someone outside the team, and cannot be silently undone. The
- * flow therefore holds the planner's hand from start to finish rather than
- * exposing a bare multi-select on the page — every step either advances,
- * offers the missing prerequisite, or explains why it stopped:
- *
- *   1. Trigger states the outcome ("Share with client for review").
- *   2. Recipient step. With no contacts saved it explains that and offers the
- *      fix inline instead of dead-ending.
- *   3. Adding a contact is a detour that returns here with the new contact
- *      already selected — the planner never loses their place.
- *   4. An explicit confirmation names exactly who will be emailed.
- *   5. Success is a modal the planner dismisses, not a toast that disappears —
- *      the terminal state of a lifecycle action should be acknowledged.
- *
- * Failures surface as toasts and keep the planner on the step that failed, so
- * the journey can be retried without starting over.
- */
+/** Keeps the client-review task in one dialog from recipient selection to completion. */
 export function ShareForReviewFlow({
   eventId,
   clientContacts,
@@ -95,21 +51,55 @@ export function ShareForReviewFlow({
   subjectNoun = 'brief',
   disabled = false,
   triggerClassName,
+  onViewReviewStatus,
 }: ShareForReviewFlowProperties) {
   const [step, setStep] = useState<Step>('closed')
   const [selectedEmails, setSelectedEmails] = useState<readonly string[]>([])
+  const [addedContacts, setAddedContacts] = useState<readonly ClientContact[]>([])
   const [sentTo, setSentTo] = useState<readonly string[]>([])
+  const [failedTo, setFailedTo] = useState<readonly string[]>([])
   const [sending, setSending] = useState(false)
+  const [contactValues, setContactValues] = useState<ContactFormValues>(
+    EMPTY_CONTACT_FORM,
+  )
+  const [contactError, setContactError] = useState<string | null>(null)
   const addContact = useAddClientContactMutation(eventId ?? '')
-
-  const selectedContacts = clientContacts.filter((contact) =>
-    selectedEmails.includes(contact.email),
+  const contactsQuery = useEventClientContacts(eventId ?? '')
+  const authorization = useEventAuthorization(eventId)
+  const canManageContacts = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    'MANAGE_TEAM',
   )
 
-  /** Resets to a clean journey so a later share does not inherit this one. */
+  const baseContacts =
+    eventId && contactsQuery.isSuccess ? contactsQuery.data ?? [] : clientContacts
+  const contacts = [...baseContacts, ...addedContacts].filter(
+    (contact, index, all) =>
+      all.findIndex(
+        (candidate) =>
+          candidate.email.trim().toLowerCase() ===
+          contact.email.trim().toLowerCase(),
+      ) === index,
+  )
+  const selectedContacts = contacts.filter((contact) =>
+    selectedEmails.includes(contact.email),
+  )
+  const hasContacts = contacts.length > 0
+  const contactsLoading = Boolean(eventId && contactsQuery.isLoading)
+
   function close() {
     setStep('closed')
     setSelectedEmails([])
+    setAddedContacts([])
+    setContactValues(EMPTY_CONTACT_FORM)
+    setContactError(null)
+    setSentTo([])
+    setFailedTo([])
   }
 
   function toggle(email: string) {
@@ -120,48 +110,81 @@ export function ShareForReviewFlow({
     )
   }
 
-  /**
-   * Saves a new contact and returns to the recipient step with it already
-   * ticked — the planner added it in order to send to it, so selecting it
-   * again would be busywork.
-   */
-  function saveContact(values: {
-    readonly name: string
-    readonly email: string
-    readonly role: string
-  }) {
-    addContact.mutate(values, {
-      onSuccess: (contact: EventClientContact) => {
-        setSelectedEmails((previous) => [...previous, contact.email])
-        setStep('recipients')
-        feedback.success(`${contact.name} added as a client contact`)
-      },
-      onError: (error) =>
-        feedback.error(
-          error,
-          'The client contact could not be added. Check the details and try again.',
-        ),
-    })
+  function openContactStep() {
+    setContactValues(EMPTY_CONTACT_FORM)
+    setContactError(null)
+    setStep('contact')
   }
 
-  /**
-   * Sends, then hands the planner a terminal state they must acknowledge.
-   *
-   * `sending` is tracked locally rather than read from the caller's mutation
-   * flag: `onSend` is an arbitrary promise (it may chain several requests), so
-   * only this function knows the true window during which work is in flight.
-   * Without it the confirm button sat disabled with no spinner, which reads as
-   * a frozen dialog rather than a working one.
-   */
+  function saveContact() {
+    const name = contactValues.name.trim()
+    const email = contactValues.email.trim().toLowerCase()
+    if (!name) {
+      setContactError('Enter the client contact’s name.')
+      return
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setContactError('Enter a valid email address.')
+      return
+    }
+    if (
+      contacts.some(
+        (contact) => contact.email.trim().toLowerCase() === email,
+      )
+    ) {
+      setContactError('This email is already saved for the event.')
+      return
+    }
+
+    addContact.mutate(
+      { name, email, role: contactValues.role },
+      {
+        onSuccess: (contact: EventClientContact) => {
+          setAddedContacts((previous) => [...previous, contact])
+          setSelectedEmails((previous) =>
+            previous.includes(contact.email)
+              ? previous
+              : [...previous, contact.email],
+          )
+          setStep('recipients')
+          feedback.success(`${contact.name} added and selected for review`)
+        },
+        onError: (error) =>
+          feedback.error(
+            error,
+            'The client contact could not be added. Check the details and try again.',
+          ),
+      },
+    )
+  }
+
   async function send() {
     setSending(true)
     try {
-      await onSend(selectedEmails)
-      setSentTo(selectedContacts.map((contact) => contact.name))
+      const rawResult = await onSend(
+        selectedContacts.map((contact) => contact.email),
+      )
+      const result: ReviewSendResult =
+        rawResult && typeof rawResult === 'object'
+          ? (rawResult as ReviewSendResult)
+          : {}
+      const failedEmails = result.failedRecipients ?? []
+      const failedSet = new Set(
+        failedEmails.map((email) => email.trim().toLowerCase()),
+      )
+      const failedRecipientEmails = selectedContacts
+        .filter((contact) => failedSet.has(contact.email.trim().toLowerCase()))
+        .map((contact) => contact.email)
+      setFailedTo(failedRecipientEmails)
+      setSentTo(
+        selectedContacts
+          .filter(
+            (contact) => !failedSet.has(contact.email.trim().toLowerCase()),
+          )
+          .map((contact) => contact.name),
+      )
       setStep('sent')
     } catch (error) {
-      // Stay on the confirmation step so the planner can retry without
-      // rebuilding their recipient selection.
       feedback.error(
         error,
         `Unable to send the ${subjectNoun} for client review.`,
@@ -171,7 +194,25 @@ export function ShareForReviewFlow({
     }
   }
 
-  const hasContacts = clientContacts.length > 0
+  const title =
+    step === 'contact'
+      ? 'Add a client contact'
+      : step === 'confirm'
+        ? 'Confirm client review'
+        : step === 'sent'
+          ? 'Brief sent for confirmation'
+          : 'Share brief for client confirmation'
+
+  const description =
+    step === 'recipients'
+      ? subjectDescription
+      : step === 'contact'
+        ? 'Save the person who should review this brief. They will be selected automatically.'
+        : step === 'confirm'
+          ? 'Check the recipients before sending the secure review link.'
+          : step === 'sent'
+            ? 'The client can now review the brief and confirm it or request changes.'
+            : undefined
 
   return (
     <>
@@ -187,162 +228,268 @@ export function ShareForReviewFlow({
         {triggerLabel}
       </MainButton>
 
-      {/* Step 2 — choose recipients, or be shown the way to create one. */}
       <AppDialog
         className="sm:max-w-lg"
-        description={subjectDescription}
+        description={description ?? title}
         footer={
           <div className="flex justify-end gap-2">
-            <MainButton onClick={close} type="button" variant="outline">
-              Cancel
-            </MainButton>
-            {hasContacts ? (
-              <MainButton
-                isDisabled={selectedEmails.length === 0}
-                onClick={() => setStep('confirm')}
-                type="button"
-                variant="primary"
-              >
-                Continue
-              </MainButton>
+            {step === 'recipients' ? (
+              <>
+                <MainButton onClick={close} type="button" variant="outline">
+                  Cancel
+                </MainButton>
+                {contactsLoading ? (
+                  <MainButton isDisabled type="button" variant="primary">
+                    Loading contacts…
+                  </MainButton>
+                ) : hasContacts ? (
+                  <MainButton
+                    isDisabled={selectedContacts.length === 0}
+                    onClick={() => setStep('confirm')}
+                    type="button"
+                    variant="primary"
+                  >
+                    Continue
+                  </MainButton>
+                ) : canManageContacts ? (
+                  <MainButton
+                    isDisabled={!eventId}
+                    onClick={openContactStep}
+                    type="button"
+                    variant="primary"
+                  >
+                    Add client contact
+                  </MainButton>
+                ) : (
+                  <MainButton onClick={close} type="button" variant="outline">
+                    Done
+                  </MainButton>
+                )}
+              </>
+            ) : step === 'contact' ? (
+              <>
+                <MainButton
+                  onClick={() => setStep('recipients')}
+                  type="button"
+                  variant="outline"
+                >
+                  Back
+                </MainButton>
+                <MainButton
+                  isDisabled={addContact.isPending}
+                  onClick={saveContact}
+                  type="button"
+                  variant="primary"
+                >
+                  {addContact.isPending ? 'Saving…' : 'Save contact'}
+                </MainButton>
+              </>
+            ) : step === 'confirm' ? (
+              <>
+                <MainButton
+                  onClick={() => setStep('recipients')}
+                  type="button"
+                  variant="outline"
+                >
+                  Back
+                </MainButton>
+                <MainButton
+                  isDisabled={sending || isSending}
+                  onClick={send}
+                  type="button"
+                  variant="primary"
+                >
+                  {sending || isSending ? 'Sending…' : 'Send brief'}
+                </MainButton>
+              </>
+            ) : step === 'sent' ? (
+              <>
+                {failedTo.length > 0 ? (
+                  <MainButton
+                    onClick={() => {
+                      setSelectedEmails(failedTo)
+                      setStep('confirm')
+                    }}
+                    type="button"
+                    variant="outline"
+                  >
+                    Retry failed
+                  </MainButton>
+                ) : null}
+                <MainButton
+                  onClick={() => {
+                    close()
+                    onViewReviewStatus?.()
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  View review status
+                </MainButton>
+                <MainButton onClick={close} type="button" variant="primary">
+                  Done
+                </MainButton>
+              </>
+            ) : null}
+          </div>
+        }
+        onOpenChange={(open) => !open && !sending && close()}
+        open={step !== 'closed'}
+        title={title}
+      >
+        {step === 'recipients' ? (
+          <div className="space-y-4">
+            <div>
+              <p className="m-0 text-sm font-medium text-foreground">
+                Who should review this brief?
+              </p>
+              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                They will receive a secure link to confirm the brief or request
+                changes.
+              </p>
+            </div>
+            {contactsLoading ? (
+              <div className="rounded-lg bg-surface-subtle p-4 text-sm text-foreground-muted">
+                Loading client contacts…
+              </div>
+            ) : hasContacts ? (
+              <div className="space-y-2">
+                {contacts.map((contact) => {
+                  const checked = selectedEmails.includes(contact.email)
+                  return (
+                    <label
+                      className={cn(
+                        'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 transition-colors',
+                        checked
+                          ? 'border-primary bg-primary-subtle'
+                          : 'border-border hover:bg-surface-subtle',
+                      )}
+                      key={contact.email}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => toggle(contact.email)}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm text-foreground">
+                          {contact.name}
+                        </span>
+                        <span className="block truncate text-xs text-foreground-muted">
+                          {contact.email}
+                          {contact.role ? ` · ${contact.role}` : ''}
+                        </span>
+                      </span>
+                    </label>
+                  )
+                })}
+                {canManageContacts ? (
+                  <MainButton
+                    className="px-0"
+                    isDisabled={!eventId}
+                    onClick={openContactStep}
+                    size="sm"
+                    type="button"
+                    variant="link"
+                  >
+                    Add another client contact
+                  </MainButton>
+                ) : null}
+              </div>
             ) : (
-              <MainButton
-                isDisabled={!eventId}
-                onClick={() => setStep('addContact')}
-                type="button"
-                variant="primary"
-              >
-                Add a client contact
-              </MainButton>
+              <div className="rounded-lg bg-surface-subtle p-4">
+                <Icon
+                  className="mb-3 text-foreground-muted"
+                  name="People"
+                  size={22}
+                />
+                <p className="m-0 text-sm font-medium text-foreground">
+                  Add a client contact before sharing
+                </p>
+                <p className="m-0 mt-1 text-sm text-foreground-muted">
+                  The brief can be sent only to people saved for this event.
+                  Add the client stakeholder who should review it.
+                </p>
+                {!canManageContacts ? (
+                  <div className="mt-3 space-y-2">
+                    <p className="m-0 text-sm text-foreground-muted">
+                      Ask an event manager to add the reviewer, then return
+                      here.
+                    </p>
+                    {eventId ? (
+                      <MainButton
+                        className="px-0"
+                        href={`/events/${eventId}/people?tab=clients`}
+                        size="sm"
+                        type="button"
+                        variant="link"
+                      >
+                        Open client contacts
+                      </MainButton>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             )}
           </div>
-        }
-        onOpenChange={(open) => !open && close()}
-        open={step === 'recipients'}
-        title="Share for client review"
-      >
-        {hasContacts ? (
-          <div className="space-y-2">
-            <p className="m-0 text-xs font-medium text-foreground-muted">
-              Select recipients
-            </p>
-            {clientContacts.map((contact) => {
-              const checked = selectedEmails.includes(contact.email)
-              return (
-                <Card
-                  className={cn(
-                    'cursor-pointer flex-row items-center gap-3 px-3 py-2.5',
-                    checked && 'border-primary',
-                  )}
-                  key={contact.email}
-                  onClick={() => toggle(contact.email)}
-                  role="button"
-                >
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={() => toggle(contact.email)}
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm text-foreground">
-                      {contact.name}
-                    </span>
-                    <span className="block truncate text-xs text-foreground-muted">
-                      {contact.email}
-                      {contact.role ? ` · ${contact.role}` : ''}
-                    </span>
-                  </span>
-                </Card>
-              )
-            })}
-            <MainButton
-              className="px-0"
-              isDisabled={!eventId}
-              onClick={() => setStep('addContact')}
-              size="sm"
-              type="button"
-              variant="link"
-            >
-              + Add another client contact
-            </MainButton>
-          </div>
-        ) : (
-          /*
-            The empty state is the reason this flow exists. Rather than a
-            disabled control with no explanation, it names the blocker and
-            offers the exact action that clears it.
-          */
-          <div className="py-2 text-center">
-            <Icon
-              className="mx-auto mb-3 text-foreground-muted"
-              name="People"
-              size={28}
-            />
-            <p className="m-0 text-sm font-medium text-foreground">
-              No client contacts on this event yet
-            </p>
-            <p className="mx-auto m-0 mt-1 max-w-sm text-sm text-foreground-muted">
-              Add the client stakeholder responsible for confirming this{' '}
-              {subjectNoun}. You can add more before sending.
-            </p>
-          </div>
-        )}
-      </AppDialog>
-
-      {/* Step 3 — the detour, which returns to the recipient step. */}
-      <ClientContactDialog
-        initial={EMPTY_CONTACT_FORM}
-        onOpenChange={(open) => !open && setStep('recipients')}
-        onSave={saveContact}
-        open={step === 'addContact'}
-        saving={addContact.isPending}
-      />
-
-      {/* Step 4 — name exactly who is about to be emailed. */}
-      <ConfirmDialog
-        confirmLabel={`Send to ${selectedContacts.length} ${
-          selectedContacts.length === 1 ? 'client' : 'clients'
-        }`}
-        description={`${selectedContacts
-          .map((contact) => contact.name)
-          .join(', ')} will receive a secure link to review this ${subjectNoun}.`}
-        isPending={sending || isSending}
-        onConfirm={send}
-        // Dismissal is ignored while sending so the planner cannot escape the
-        // dialog into an unknown state mid-request.
-        onOpenChange={(open) => !open && !sending && setStep('recipients')}
-        open={step === 'confirm'}
-        pendingLabel="Sending…"
-        title="Send for client review?"
-      />
-
-      {/* Step 5 — terminal state, acknowledged rather than auto-dismissed. */}
-      <AppDialog
-        className="sm:max-w-md"
-        footer={
-          <div className="flex justify-end">
-            <MainButton onClick={close} type="button" variant="primary">
-              Done
-            </MainButton>
-          </div>
-        }
-        onOpenChange={(open) => !open && close()}
-        open={step === 'sent'}
-        title="Sent for client review"
-      >
-        <div className="py-2 text-center">
-          <Icon
-            className="mx-auto mb-3 text-success"
-            name="TickCircle"
-            size={32}
+        ) : step === 'contact' ? (
+          <ClientContactFields
+            values={contactValues}
+            localError={contactError}
+            onChange={(patch) => {
+              setContactValues((previous) => ({ ...previous, ...patch }))
+              setContactError(null)
+            }}
           />
-          <p className="m-0 text-sm text-foreground">
-            The {subjectNoun} was sent to {sentTo.join(', ')}.
-          </p>
-          <p className="m-0 mt-1 text-sm text-foreground-muted">
-            You will see their response here once they confirm or request
-            changes.
-          </p>
-        </div>
+        ) : step === 'confirm' ? (
+          <div className="space-y-4">
+            <div className="rounded-lg bg-surface-subtle p-4">
+              <p className="m-0 text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                Event brief
+              </p>
+              <p className="m-0 mt-1 text-sm font-medium text-foreground">
+                {selectedContacts.length}{' '}
+                {selectedContacts.length === 1 ? 'recipient' : 'recipients'}
+              </p>
+            </div>
+            <div>
+              <p className="m-0 text-sm font-medium text-foreground">
+                This secure link will be sent to:
+              </p>
+              <ul className="m-0 mt-2 space-y-1 pl-5 text-sm text-foreground-muted">
+                {selectedContacts.map((contact) => (
+                  <li key={contact.email}>
+                    {contact.name} · {contact.email}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : step === 'sent' ? (
+          <div className="rounded-lg bg-success-subtle p-4">
+            <div className="flex items-start gap-3">
+              <Icon
+                className="mt-0.5 text-success"
+                name="TickCircle"
+                size={20}
+              />
+              <div>
+                <p className="m-0 text-sm font-medium text-foreground">
+                  The brief was sent to {sentTo.join(', ')}.
+                </p>
+                <p className="m-0 mt-1 text-sm text-foreground-muted">
+                  Their response will appear on this page when they confirm or
+                  request changes. The secure link also gives them access to
+                  the client portal for this event.
+                </p>
+                {failedTo.length > 0 ? (
+                  <p className="m-0 mt-2 text-sm text-danger">
+                    We could not send the link to {failedTo.join(', ')}.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </AppDialog>
     </>
   )

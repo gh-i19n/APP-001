@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.DietaryAccommodationText;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.domain.planning.BriefUnderstanding;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
@@ -75,6 +76,7 @@ public class ApplyBriefUnderstandingEditService {
         String sectionKey,
         Map<String, JsonNode> fields
     ) {
+        validateDietaryAccommodation(sectionKey, fields);
         // The concept is a controlled baseline once the client approves it —
         // editing it in place would silently change what they signed off on.
         // A planner must explicitly reopen the concept for amendment first.
@@ -98,6 +100,19 @@ public class ApplyBriefUnderstandingEditService {
         }
 
         return briefUnderstandingService.get(planId);
+    }
+
+    private void validateDietaryAccommodation(String sectionKey, Map<String, JsonNode> fields) {
+        if (!"accessibilityAndInclusion".equals(sectionKey)
+                || !fields.containsKey("dietaryAccommodation")) return;
+
+        JsonNode detail = fields.get("dietaryAccommodation");
+        if (detail == null || detail.isNull()) return;
+        if (!detail.isString() || detail.asString().isBlank()
+                || DietaryAccommodationText.needsClarification(detail.asString())) {
+            throw new IllegalArgumentException(
+                "Describe the dietary needs, or leave the field empty if the brief gives no details.");
+        }
     }
 
     private void projectEditedSectionOntoEvent(

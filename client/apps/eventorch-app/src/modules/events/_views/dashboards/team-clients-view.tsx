@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Tabs,
   TabsContent,
@@ -14,8 +14,11 @@ import { ClientContactsTab } from "./client-contacts-tab";
 
 export function EventTeamAndClientsView() {
   const params = useParams<{ readonly eventId?: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
+  const activeTab = searchParams.get("tab") === "clients" ? "clients" : "team";
 
   return (
     <DesignShell active="people">
@@ -24,10 +27,18 @@ export function EventTeamAndClientsView() {
           <div className="mx-auto max-w-7xl border-b border-border/50 px-4 pb-6 pt-6 sm:px-6 lg:pt-8">
             <PageHeader
               title="Team & Clients"
-              description="Manage who can participate in this event and which client stakeholders can access shared progress."
+              description="Manage the people involved in this event and the client contacts who can receive review requests."
             />
           </div>
-          <Tabs defaultValue="team" className="mx-auto max-w-7xl gap-0">
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => {
+              const next = new URLSearchParams(searchParams.toString());
+              next.set("tab", value);
+              router.replace(`?${next.toString()}`, { scroll: false });
+            }}
+            className="mx-auto max-w-7xl gap-0"
+          >
             <TabsList className="mx-4 mt-12 sm:mx-6" variant="pill">
               <TabsTrigger value="team">Planning team</TabsTrigger>
               <TabsTrigger value="clients">Client contacts</TabsTrigger>

@@ -34,6 +34,73 @@ export const EMPTY_CONTACT_FORM: ContactFormValues = {
   role: "Read-only observer",
 };
 
+export function ClientContactFields({
+  values,
+  localError,
+  onChange,
+}: {
+  readonly values: ContactFormValues;
+  readonly localError: string | null;
+  readonly onChange: (patch: Partial<ContactFormValues>) => void;
+}) {
+  return (
+    <div className={cn("grid gap-3.5 py-1")}>
+      <Field>
+        <FieldLabel htmlFor="client-contact-name">Name *</FieldLabel>
+        <Input
+          id="client-contact-name"
+          value={values.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+          placeholder="Full name"
+          className={cn(
+            "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+          )}
+        />
+      </Field>
+      <Field data-invalid={localError ? "true" : undefined}>
+        <FieldLabel htmlFor="client-contact-email">Email *</FieldLabel>
+        <Input
+          id="client-contact-email"
+          type="email"
+          aria-invalid={localError ? true : undefined}
+          aria-describedby={
+            localError ? "client-contact-email-error" : undefined
+          }
+          value={values.email}
+          onChange={(e) => onChange({ email: e.target.value })}
+          placeholder="email@example.com"
+          className={cn(
+            "bg-surface border-border text-foreground placeholder:text-foreground-muted",
+          )}
+        />
+        {localError ? (
+          <FieldError id="client-contact-email-error">
+            {localError}
+          </FieldError>
+        ) : null}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="client-contact-role">Role</FieldLabel>
+        <Select value={values.role} onValueChange={(v) => onChange({ role: v })}>
+          <SelectTrigger
+            id="client-contact-role"
+            className={cn("w-full bg-surface border-border text-foreground")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CLIENT_ROLES.map((r) => (
+              <SelectItem key={r} value={r}>
+                {r}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+    </div>
+  );
+}
+
 export function ClientContactDialog({
   open,
   onOpenChange,
@@ -103,60 +170,11 @@ export function ClientContactDialog({
         </div>
       }
     >
-      <div className={cn("grid gap-3.5 py-1")}>
-        <Field>
-          <FieldLabel htmlFor="client-contact-name">Name *</FieldLabel>
-          <Input
-            id="client-contact-name"
-            value={values.name}
-            onChange={(e) => set({ name: e.target.value })}
-            placeholder="Full name"
-            className={cn(
-              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
-            )}
-          />
-        </Field>
-        <Field data-invalid={localError ? "true" : undefined}>
-          <FieldLabel htmlFor="client-contact-email">Email *</FieldLabel>
-          <Input
-            id="client-contact-email"
-            type="email"
-            aria-invalid={localError ? true : undefined}
-            aria-describedby={
-              localError ? "client-contact-email-error" : undefined
-            }
-            value={values.email}
-            onChange={(e) => set({ email: e.target.value })}
-            placeholder="email@example.com"
-            className={cn(
-              "bg-surface border-border text-foreground placeholder:text-foreground-muted",
-            )}
-          />
-          {localError ? (
-            <FieldError id="client-contact-email-error">
-              {localError}
-            </FieldError>
-          ) : null}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="client-contact-role">Role</FieldLabel>
-          <Select value={values.role} onValueChange={(v) => set({ role: v })}>
-            <SelectTrigger
-              id="client-contact-role"
-              className={cn("w-full bg-surface border-border text-foreground")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CLIENT_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {r}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
+      <ClientContactFields
+        values={values}
+        localError={localError}
+        onChange={set}
+      />
     </AppDialog>
   );
 }

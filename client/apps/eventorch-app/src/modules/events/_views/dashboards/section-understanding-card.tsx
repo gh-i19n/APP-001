@@ -7,6 +7,10 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn, formatDateRange, formatNumber } from '@eventorch/ui/lib/utils'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
+import {
+  dietaryAccommodationDisplay,
+  dietaryDetailsNeedClarification,
+} from './dietary-accommodation'
 
 interface SectionUnderstandingCardProperties {
   /**
@@ -28,6 +32,7 @@ function fieldLabel(key: string): string {
   const labels: Record<string, string> = {
     inclusions: 'Included in the work',
     exclusions: 'Outside the work',
+    dietaryAccommodation: 'Dietary needs',
   }
   if (labels[key]) return labels[key]
   return key
@@ -280,7 +285,15 @@ function RequirementRow({
 export function SectionUnderstandingCard({
   value,
 }: SectionUnderstandingCardProperties) {
-  const entries = Object.entries(value).filter(
+  const displayValue = Object.hasOwn(value, 'dietaryAccommodation')
+    ? {
+        ...value,
+        dietaryAccommodation: dietaryAccommodationDisplay(
+          value.dietaryAccommodation,
+        ),
+      }
+    : value
+  const entries = Object.entries(displayValue).filter(
     ([key, fieldValue]) =>
       hasValue(fieldValue) && !HIDDEN_LIST_KEYS.has(listKey(key)),
   )
@@ -295,7 +308,7 @@ export function SectionUnderstandingCard({
 
   // Keep both true and false requirements visible so the planner can review
   // what is included as well as what is not.
-  const requirements = Object.entries(value).filter(
+  const requirements = Object.entries(displayValue).filter(
     ([, fieldValue]) => typeof fieldValue === 'boolean',
   )
   const chips = entries.filter(([, fieldValue]) => stringList(fieldValue))
@@ -446,13 +459,26 @@ export function SectionUnderstandingCard({
         {facts.length > 0 ? (
           <dl className='grid gap-2 sm:grid-cols-2'>
             {facts.map(([key, fieldValue]) => {
-              const icon = factIcon(key)
+              const needsClarification =
+                key === 'dietaryAccommodation' &&
+                dietaryDetailsNeedClarification(value.dietaryAccommodation)
+              const icon = needsClarification ? 'InfoCircle' : factIcon(key)
               return (
                 <div
-                  className='rounded-md bg-surface-subtle px-3 py-2'
+                  className={cn(
+                    'rounded-md px-3 py-2',
+                    needsClarification ? 'bg-warning-subtle' : 'bg-surface-subtle',
+                  )}
                   key={key}
                 >
-                  <dt className='mb-0.5 flex items-center gap-1.5 text-xs text-foreground-muted'>
+                  <dt
+                    className={cn(
+                      'mb-0.5 flex items-center gap-1.5 text-xs',
+                      needsClarification
+                        ? 'text-warning'
+                        : 'text-foreground-muted',
+                    )}
+                  >
                     {icon ? (
                       <Icon
                         aria-hidden
@@ -468,11 +494,17 @@ export function SectionUnderstandingCard({
                       // Indented past the label icon (13px + 6px gap) so the
                       // value shares the label's text edge.
                       icon && 'pl-[19px]',
-                      'm-0 text-[13px] leading-relaxed text-foreground',
+                      'm-0 text-[13px] leading-relaxed',
+                      needsClarification ? 'text-warning' : 'text-foreground',
                     )}
                   >
                     {fieldValue}
                   </dd>
+                  {needsClarification ? (
+                    <p className='mb-0 mt-1 text-xs text-foreground-muted'>
+                      Check the brief or confirm dietary needs with the client.
+                    </p>
+                  ) : null}
                 </div>
               )
             })}

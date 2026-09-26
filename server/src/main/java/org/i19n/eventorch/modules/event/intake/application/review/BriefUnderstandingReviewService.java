@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
 import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueResolutionService;
+import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -69,8 +71,13 @@ public class BriefUnderstandingReviewService {
         List<PlanningIssueResponse> clarificationQuestions
     ) {}
 
+    public record ReviewSendResult(
+        List<BigIdeaReviewToken> sentTokens,
+        List<String> failedRecipients
+    ) {}
+
     @Transactional
-    public List<BigIdeaReviewToken> createAndSend(
+    public ReviewSendResult createAndSend(
         UUID planId,
         UUID organizationId,
         UUID createdBy,
@@ -116,21 +123,34 @@ public class BriefUnderstandingReviewService {
             token.setCreatedBy(createdBy);
             return token;
         }).toList();
-        tokenRepository.saveAll(tokens);
-        understandingService.markUnderReview(planId);
+        tokenRepository.saveAllAndFlush(tokens);
+        List<BigIdeaReviewToken> sentTokens = new ArrayList<>();
+        List<String> failedRecipients = new ArrayList<>();
         for (int index = 0; index < tokens.size(); index++) {
             BigIdeaReviewToken token = tokens.get(index);
             EventClientContact recipient = recipients.get(index);
             String portalUrl = portalUrlFor(event.getId(), recipient.getId());
-            emailService.sendReviewEmail(
-                token.getClientEmail(),
-                token.getClientName(),
-                plannerName,
-                eventName,
-                portalUrl
+            try {
+                emailService.sendReviewEmail(
+                    token.getClientEmail(),
+                    token.getClientName(),
+                    plannerName,
+                    eventName,
+                    portalUrl
+                );
+                sentTokens.add(token);
+            } catch (ReviewEmailDeliveryException exception) {
+                failedRecipients.add(token.getClientEmail());
+                tokenRepository.delete(token);
+            }
+        }
+        if (sentTokens.isEmpty()) {
+            throw new IllegalStateException(
+                "The review email could not be delivered. Please try again."
             );
         }
-        return tokens;
+        understandingService.markUnderReview(planId);
+        return new ReviewSendResult(sentTokens, failedRecipients);
     }
 
     @Transactional(readOnly = true)

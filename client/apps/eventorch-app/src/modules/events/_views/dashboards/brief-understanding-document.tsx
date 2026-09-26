@@ -47,6 +47,7 @@ import {
   UobObjectivesEditor,
   UobAudienceEditor,
   UobScopeEditor,
+  UobDietaryNeedsEditor,
 } from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
 import { StakeholdersUnderstandingView } from './stakeholders-understanding-view'
@@ -308,6 +309,14 @@ function SectionEditor({
   }
   if (sectionKey === 'scope') {
     return <UobScopeEditor content={content.scope} planId={planId} />
+  }
+  if (sectionKey === 'accessibilityAndInclusion') {
+    return (
+      <UobDietaryNeedsEditor
+        content={content.accessibilityAndInclusion}
+        planId={planId}
+      />
+    )
   }
   return null
 }
@@ -701,29 +710,25 @@ export function BriefUnderstandingDocument({
       ) : (
         <div
           className={cn(
-            'grid gap-7 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10',
+            'grid gap-7 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10',
           )}
         >
           <nav
             aria-label='Brief chapters'
             className={cn('lg:sticky lg:top-24 lg:self-start')}
           >
-            <p
-              className={cn(
-                'mb-3 text-xs font-medium uppercase tracking-wider text-foreground-muted',
-              )}
-            >
+            <p className={cn('mb-3 text-xs font-medium text-foreground-muted')}>
               Chapters
             </p>
             <div className={cn('grid grid-cols-2 gap-2 lg:grid-cols-1')}>
-              {chapters.map((chapter, index) => {
+              {chapters.map((chapter) => {
                 const selected = chapter.id === activeChapter.id
                 const confirmed = confirmedChapters.has(chapter.id)
                 return (
                   <MainButton
                     aria-current={selected ? 'step' : undefined}
                     className={cn(
-                      'h-auto min-h-0 w-full justify-start gap-2.5 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm',
+                      'h-auto min-h-0 w-full justify-start gap-2.5 whitespace-nowrap rounded-lg px-[10px] py-2.5 text-left text-sm',
                       selected
                         ? 'bg-surface-subtle font-semibold text-foreground'
                         : 'font-normal text-foreground-muted',
@@ -733,13 +738,6 @@ export function BriefUnderstandingDocument({
                     type='button'
                     variant='ghost'
                   >
-                    <span
-                      className={cn(
-                        'shrink-0 font-mono text-xs tabular-nums text-foreground-muted',
-                      )}
-                    >
-                      {String(index + 1)}
-                    </span>
                     <span className={cn('min-w-0 flex-1')}>
                       {chapter.title}
                     </span>
@@ -756,25 +754,26 @@ export function BriefUnderstandingDocument({
               })}
             </div>
           </nav>
-          <div className={cn('min-w-0 max-w-4xl')}>
+          <div className={cn('min-w-0')}>
             <div className={cn('mb-8')}>
-              <p
-                className={cn(
-                  'm-0 text-xs font-medium tabular-nums text-foreground-muted',
-                )}
-              >
-                Chapter {chapters.indexOf(activeChapter) + 1} of{' '}
-                {chapters.length}
-              </p>
-              <h2
-                className={cn(
-                  'mt-1 scroll-mt-24 text-2xl font-semibold tracking-tight text-foreground',
-                )}
-                id='brief-chapter-heading'
-                tabIndex={-1}
-              >
-                {activeChapter.title}
-              </h2>
+              <div className={cn('flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1')}>
+                <h2
+                  className={cn(
+                    'm-0 min-w-0 scroll-mt-24 text-2xl font-semibold tracking-tight text-foreground',
+                  )}
+                  id='brief-chapter-heading'
+                  tabIndex={-1}
+                >
+                  {activeChapter.title}
+                </h2>
+                <p
+                  className={cn(
+                    'm-0 ml-auto shrink-0 text-xs font-medium tabular-nums text-foreground-muted',
+                  )}
+                >
+                  {chapters.indexOf(activeChapter) + 1} of {chapters.length}
+                </p>
+              </div>
               <p
                 className={cn(
                   'mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted',
@@ -788,6 +787,22 @@ export function BriefUnderstandingDocument({
         </div>
       )}
     </section>
+  )
+}
+
+export function BriefChapterProgress({
+  understanding,
+}: {
+  readonly understanding: BriefUnderstanding
+}) {
+  const confirmedCount = chapters.filter((chapter) =>
+    understanding.confirmedChapters?.includes(chapter.id),
+  ).length
+
+  return (
+    <p className={cn('m-0 ml-auto text-sm text-foreground-muted')}>
+      {confirmedCount} of {chapters.length} chapters confirmed
+    </p>
   )
 }
 
@@ -811,14 +826,34 @@ export function BriefUnderstandingMeta({
     CHANGES_REQUESTED: 'danger',
     CONFIRMED: 'success',
   }
-  const confirmedChapterCount = chapters.filter((chapter) =>
-    understanding.confirmedChapters?.includes(chapter.id),
-  ).length
+  if (understanding.status === 'CONFIRMED') {
+    return (
+      <div
+        aria-label='Brief Understanding status'
+        className={cn(
+          'inline-flex max-w-full items-center gap-2 rounded-lg bg-success-subtle px-3 py-2',
+        )}
+      >
+        <Icon
+          aria-hidden='true'
+          className={cn('shrink-0 text-success')}
+          name='TickCircle'
+          size={15}
+        />
+        <span className={cn('text-sm font-medium text-foreground')}>
+          Client confirmed
+        </span>
+        <span className={cn('text-xs text-foreground-muted')}>
+          Version {understanding.latestVersionNumber} signed off
+        </span>
+      </div>
+    )
+  }
   return (
     <div
       aria-label='Brief Understanding status'
       className={cn(
-        'flex w-full flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-subtle px-4 py-3',
+        'inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg bg-surface-subtle px-3 py-2',
       )}
     >
       <div className={cn('flex items-center gap-3')}>
@@ -833,14 +868,6 @@ export function BriefUnderstandingMeta({
             Version {understanding.latestVersionNumber}
           </Badge>
         ) : null}
-      </div>
-      <div
-        aria-label='Review progress'
-        className={cn('flex items-center gap-3')}
-      >
-        <p className={cn('m-0 text-xs text-foreground-muted')}>
-          {confirmedChapterCount} of {chapters.length} chapters confirmed
-        </p>
       </div>
     </div>
   )
@@ -863,7 +890,10 @@ export function BriefUnderstandingReviewPanel({
   readonly confirmedUnedited?: boolean
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
-  const sendReview = useCreateBriefUnderstandingReviewLinkMutation(planId)
+  const sendReview = useCreateBriefUnderstandingReviewLinkMutation(
+    planId,
+    eventId,
+  )
   const recipients = reviewQuery.data?.recipients ?? []
   const pending = recipients.filter(
     (recipient) => recipient.status === 'PENDING' && !recipient.expired,
@@ -897,6 +927,7 @@ export function BriefUnderstandingReviewPanel({
   if (pending.length > 0 && changes.length === 0) {
     return (
       <InlineNotice
+        id='client-review-status'
         icon={<Icon name='Clock' size={14} />}
         title='Awaiting client confirmation'
         tone='warn'
@@ -914,6 +945,7 @@ export function BriefUnderstandingReviewPanel({
   const changesNotice =
     changes.length > 0 ? (
       <InlineNotice
+        id='client-review-status'
         icon={<Icon name='Danger' size={14} />}
         title='Client changes requested'
         tone='warn'
@@ -936,25 +968,8 @@ export function BriefUnderstandingReviewPanel({
       </InlineNotice>
     ) : null
 
-  /*
-   * The confirmed-and-unchanged case is the only genuinely successful
-   * terminal state here. It returns early through the shared InlineNotice
-   * treatment because there is nothing left to share until the document is
-   * edited and a new review cycle begins.
-   */
   if (confirmedUnedited) {
-    return (
-      <div className={cn('space-y-3')}>
-        {changesNotice}
-        <InlineNotice
-          icon={<Icon name='TickCircle' size={14} />}
-          title='Client confirmed'
-          tone='ok'
-        >
-          {`Version ${latestVersionNumber} is signed off with no outstanding changes. Edit a section whenever you need to start a new review cycle.`}
-        </InlineNotice>
-      </div>
-    )
+    return changesNotice
   }
 
   // Keep the review action out of the way until each chapter has been checked.
@@ -983,12 +998,17 @@ export function BriefUnderstandingReviewPanel({
           eventId={eventId}
           isSending={sendReview.isPending}
           onSend={(emails) => sendReview.mutateAsync([...emails])}
-          subjectDescription='Send this brief to the client for approval.'
+          onViewReviewStatus={() =>
+            document
+              .getElementById('client-review-status')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+          subjectDescription='Choose who should receive a secure link to confirm this brief or request changes.'
           triggerClassName={cn('mt-4')}
           triggerLabel={
             latestVersionNumber > 0
-              ? 'Share revised brief with client'
-              : 'Share with client for review'
+              ? 'Send revised brief for confirmation'
+              : 'Send brief for confirmation'
           }
         />
       </section>

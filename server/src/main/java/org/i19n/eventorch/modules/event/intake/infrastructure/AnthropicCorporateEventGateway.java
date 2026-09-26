@@ -477,6 +477,9 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort, Bri
             explicitly in scope, explicitly out of scope, and named deliverables. inclusions
             must name the specific services and categories being delivered (e.g. venue,
             catering, production, transport, staffing), not just contractual boundaries.
+            accessibilityAndInclusion.dietaryAccommodation is descriptive text: name only
+            specific dietary needs stated in the brief. If the brief only says yes/no or
+            gives no details, use null. Never return "true" or "false".
 
             CLARIFICATION QUESTIONS — strict rules:
             Only generate clarification questions for fields that directly block the PLANNING phase.

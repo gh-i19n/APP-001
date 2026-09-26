@@ -43,6 +43,7 @@ export interface UpdateClientContactPayload {
 export function useEventClientContacts(eventId: string) {
   return useQuery({
     queryKey: queryKeyRegistry.corporate.clientContacts(eventId),
+    enabled: Boolean(eventId),
     queryFn: async () => {
       const res = await httpClient.get<ApiResponse<EventClientContact[]>>(
         `/api/v1/events/${eventId}/client-contacts`,

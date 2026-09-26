@@ -13,7 +13,6 @@ import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstan
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationProposalStatusResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradictionRequest;
@@ -28,6 +27,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalo
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
+import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewLinkResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import jakarta.validation.Valid;
@@ -89,13 +89,16 @@ public class CorporateEventPlanController {
     @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
     @PostMapping("/{planId}/understanding/review-link")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
-    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createUnderstandingReviewLink(
+    public ResponseEntity<ApiResponse<BriefUnderstandingReviewLinkResponse>> createUnderstandingReviewLink(
             @PathVariable UUID planId,
             @Valid @RequestBody CreateReviewLinkRequest request) {
-        List<BigIdeaReviewToken> tokens = briefUnderstandingReviewService.createAndSend(
-                planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
+        BriefUnderstandingReviewService.ReviewSendResult result = briefUnderstandingReviewService.createAndSend(
+            planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
         return ResponseEntity.ok(ApiResponse.success(
-                new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+                new BriefUnderstandingReviewLinkResponse(
+                    result.sentTokens().getFirst().getBatchId(),
+                    result.sentTokens().size(),
+                    result.failedRecipients())));
     }
 
     @Operation(summary = "Patch a section in the draft Understanding of the Brief")

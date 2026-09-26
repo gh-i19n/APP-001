@@ -26,6 +26,7 @@ import {
   UnderstandingContent,
 } from './understanding-view'
 import {
+  BriefChapterProgress,
   BriefUnderstandingMeta,
   BriefUnderstandingReviewPanel,
   UNDERSTANDING_CHAPTER_COUNT,
@@ -127,7 +128,7 @@ export function BriefView() {
 
         <div
           className={cn(
-            'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
+            'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pl-10 lg:pr-0',
           )}
         >
           {briefFeedback && (
@@ -165,8 +166,9 @@ export function BriefView() {
           />
 
           {understandingQuery.data ? (
-            <div className={cn('mt-8 max-w-6xl')}>
+            <div className={cn('mt-8 flex flex-wrap items-center justify-between gap-4')}>
               <BriefUnderstandingMeta understanding={understandingQuery.data} />
+              <BriefChapterProgress understanding={understandingQuery.data} />
             </div>
           ) : null}
 

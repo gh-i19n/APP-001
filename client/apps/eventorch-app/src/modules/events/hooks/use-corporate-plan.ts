@@ -1371,7 +1371,10 @@ export function useConfirmAllUnderstandingChaptersMutation(
   );
 }
 
-export function useCreateBriefUnderstandingReviewLinkMutation(planId?: string) {
+export function useCreateBriefUnderstandingReviewLinkMutation(
+  planId?: string,
+  eventId?: string,
+) {
   const queryClient = useQueryClient();
   return useServiceMutation(
     (service, clientEmails: readonly string[]) =>
@@ -1386,6 +1389,11 @@ export function useCreateBriefUnderstandingReviewLinkMutation(planId?: string) {
             queryKey:
               queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId),
           });
+          if (eventId) {
+            void queryClient.invalidateQueries({
+              queryKey: ["client-portal-access", eventId],
+            });
+          }
         }
       },
     },

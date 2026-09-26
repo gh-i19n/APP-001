@@ -18,6 +18,7 @@ import { useUpdateUobSection } from "../../hooks/use-corporate-plan";
 import { useBudget, useUpsertBudget } from "../../hooks/use-budget";
 import type { CorporateEventNormalization } from "../../types/corporate-planning";
 import { EditorShell } from "./editor-shell";
+import { dietaryDetailsNeedClarification } from "./dietary-accommodation";
 
 const CURRENCY_OPTIONS = [
   { value: "GBP", label: "GBP — Pound sterling" },
@@ -496,6 +497,112 @@ export function UobScopeEditor({ planId, content }: UobScopeEditorProps) {
             }
             placeholder="Final run-of-show document…"
           />
+        </div>
+      ) : null}
+    </EditorShell>
+  );
+}
+
+interface UobDietaryNeedsEditorProps {
+  readonly planId: string;
+  readonly content: CorporateEventNormalization["accessibilityAndInclusion"];
+}
+
+export function UobDietaryNeedsEditor({
+  planId,
+  content,
+}: UobDietaryNeedsEditorProps) {
+  const mutation = useUpdateUobSection(planId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  function startEditing() {
+    mutation.reset();
+    setValidationError(null);
+    const current = content?.["dietaryAccommodation"];
+    setDraft(
+      typeof current === "string" && !dietaryDetailsNeedClarification(current)
+        ? current
+        : "",
+    );
+    setEditing(true);
+  }
+
+  function handleSave() {
+    const detail = draft.trim();
+    if (dietaryDetailsNeedClarification(detail)) {
+      setValidationError(
+        "Describe the dietary needs, or leave this empty if the brief gives no details.",
+      );
+      return;
+    }
+    setValidationError(null);
+    const current = content?.["dietaryAccommodation"];
+    if (detail === current) {
+      setEditing(false);
+      return;
+    }
+    mutation.mutate(
+      {
+        sectionKey: "accessibilityAndInclusion",
+        fields: { dietaryAccommodation: detail || null },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  return (
+    <EditorShell
+      editing={editing}
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
+      isPending={mutation.isPending}
+      label="dietary needs"
+      onCancel={() => setEditing(false)}
+      onEdit={startEditing}
+      onSave={handleSave}
+      showControls
+    >
+      {editing ? (
+        <div className="mb-4">
+          <label
+            className="mb-1.5 block text-xs font-medium text-foreground"
+            htmlFor="brief-dietary-needs"
+          >
+            Dietary needs
+          </label>
+          <Textarea
+            aria-describedby={
+              validationError
+                ? "brief-dietary-needs-help brief-dietary-needs-error"
+                : "brief-dietary-needs-help"
+            }
+            aria-invalid={Boolean(validationError)}
+            autoFocus
+            className="min-h-20 resize-y border-border bg-surface-subtle text-sm shadow-none"
+            id="brief-dietary-needs"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setValidationError(null);
+            }}
+            placeholder="For example, gluten-free meals or nut allergies"
+            value={draft}
+          />
+          <p
+            className="mb-0 mt-1.5 text-xs text-foreground-muted"
+            id="brief-dietary-needs-help"
+          >
+            Describe what is known. Leave this empty if the brief gives no details.
+          </p>
+          {validationError ? (
+            <p
+              className="mb-0 mt-1.5 text-xs text-danger"
+              id="brief-dietary-needs-error"
+              role="alert"
+            >
+              {validationError}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </EditorShell>

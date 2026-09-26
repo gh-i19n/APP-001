@@ -645,6 +645,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 - communications: { internalStrategy, externalStrategy, channels[], frequency, hasPreEventComms, hasPostEventComms }
                 - registration: { platform, expectedRegistrations, openingDate, closingDate, hasWaitlist, requiresApproval }
                 - accessibilityAndInclusion: { hasWheelchairAccess, hasSignLanguage, hasQuietRoom, hasPrayerRoom, dietaryAccommodation, additionalRequirements }
+                  dietaryAccommodation is descriptive text: name only specific dietary needs stated in the brief.
+                  If the brief only says yes/no or gives no details, use null. Never return "true" or "false".
                 - catering: { style, meals[], hasDietaryOptions, hasAllergenLabelling, beverageService, requiresExternalCaterer }
                 - accommodation: { roomsRequired, preferredHotel, checkInDate, checkOutDate, hasGroupRate, requiresBlockBooking }
                 - transportAndLogistics: { requiresAirportTransfers, requiresShuttleService, requiresParking, logisticsNotes }

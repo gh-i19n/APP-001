@@ -5,6 +5,10 @@ import { useParams } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
+  InlineNotice,
+  InlineNoticeDescription,
+} from "@eventorch/ui/components/inline-notice";
+import {
   BriefUnderstandingReviewService,
   HttpAdapter,
 } from "@eventorch/public-portals";
@@ -142,7 +146,7 @@ export default function BriefUnderstandingReviewPage() {
     : null;
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+    <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10">
       {screen === "loading" ? (
         <div className="flex justify-center py-24">
           <span className="h-6 w-6 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
@@ -161,69 +165,73 @@ export default function BriefUnderstandingReviewPage() {
       ) : null}
       {screen === "review" && understanding && data ? (
         <>
-          <div className="mb-6">
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
-              Understanding of the Brief
-            </h1>
-            <p className="m-0 mt-2 text-sm text-foreground-muted">
+          <div className="mb-8 max-w-3xl">
+            <p className="m-0 text-sm font-medium text-foreground-muted">
+              Event brief
+            </p>
+            <h1 className="m-0 mt-1 text-2xl font-semibold tracking-tight text-foreground">
               {data.eventName}
+            </h1>
+            <p className="m-0 mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted">
+              Review the details below. Confirm them if they match your request,
+              or tell the planning team what to change.
             </p>
           </div>
           <BriefUnderstandingDocument
             clarificationQuestionsContent={
-              <ClientClarificationSurvey
-                answers={answers}
-                onAnswerChange={(issueId, value) =>
-                  setAnswers((current) => ({
-                    ...current,
-                    [issueId]: value,
-                  }))
-                }
-                questions={data.clarificationQuestions}
-              />
+              data.clarificationQuestions.length > 0 ? (
+                <ClientClarificationSurvey
+                  answers={answers}
+                  onAnswerChange={(issueId, value) =>
+                    setAnswers((current) => ({
+                      ...current,
+                      [issueId]: value,
+                    }))
+                  }
+                  questions={data.clarificationQuestions}
+                />
+              ) : undefined
             }
             publicReview
+            showOutline={false}
             understanding={understanding}
           />
-          <section className="mt-6 rounded-lg border border-border bg-surface p-6">
-            {data.tokenStatus !== "PENDING" ? (
-              <div className="flex items-start gap-3">
+          {data.tokenStatus !== "PENDING" ? (
+            <InlineNotice
+              className="mt-8"
+              icon={
                 <Icon
-                  className={
-                    data.tokenStatus === "APPROVED"
-                      ? "text-success"
-                      : "text-warning"
-                  }
                   name={
                     data.tokenStatus === "APPROVED" ? "Check" : "AlertTriangle"
                   }
-                  size={18}
+                  size={16}
                 />
-                <div>
-                  <h2 className="m-0 text-sm font-semibold text-foreground">
-                    {data.tokenStatus === "APPROVED"
-                      ? "Understanding of the brief confirmed"
-                      : "Changes already requested"}
-                  </h2>
-                  <p className="m-0 mt-1 text-sm text-foreground-muted">
-                    Your response has been recorded. You can still review the
-                    full document above.
-                  </p>
-                  {data.clientComment ? (
-                    <p className="m-0 mt-3 rounded-lg bg-surface p-3 text-sm text-foreground-muted">
-                      {data.clientComment}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            ) : (
-              <>
-                <h2 className="m-0 text-sm font-semibold text-foreground">
+              }
+              title={
+                data.tokenStatus === "APPROVED"
+                  ? "Understanding of the brief confirmed"
+                  : "Changes already requested"
+              }
+              tone={data.tokenStatus === "APPROVED" ? "ok" : "warn"}
+            >
+              <InlineNoticeDescription>
+                Your response has been recorded. You can still review the
+                full document above.
+              </InlineNoticeDescription>
+              {data.clientComment ? (
+                <p className="m-0 mt-3 rounded-lg bg-surface p-3 text-sm text-foreground-muted">
+                  {data.clientComment}
+                </p>
+              ) : null}
+            </InlineNotice>
+          ) : (
+            <section className="mt-8 max-w-4xl rounded-xl border border-border bg-surface p-5 sm:p-6">
+                <h2 className="m-0 text-base font-semibold text-foreground">
                   Your response
                 </h2>
                 <p className="mt-1 text-sm text-foreground-muted">
-                  Confirm that this document reflects the brief, or request
-                  corrections before creative development begins.
+                  Confirm that this brief reflects your request, or request
+                  changes before the planning team continues.
                 </p>
                 {decision === "CHANGES_REQUESTED" ? (
                   <textarea
@@ -267,9 +275,8 @@ export default function BriefUnderstandingReviewPage() {
                     </MainButton>
                   ) : null}
                 </div>
-              </>
-            )}
-          </section>
+            </section>
+          )}
         </>
       ) : null}
       {screen === "done" ? (
@@ -312,7 +319,7 @@ function MessageCard({
   readonly title: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface p-10 text-center">
+    <div className="max-w-4xl rounded-xl border border-border bg-surface p-8 text-center sm:p-10">
       <Icon className="mx-auto text-warning" name={icon} size={22} />
       <h1 className="mt-4 text-base font-semibold text-foreground">{title}</h1>
       <p className="mx-auto mt-2 max-w-md text-sm text-foreground-muted">

@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.DietaryAccommodationText;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
@@ -225,7 +226,9 @@ public class ConceptApprovalSnapshotService {
         if (budget != null) addText(items, budget.notes());
         CorporateEventNormalization.AccessibilityAndInclusion accessibility = normalization.accessibilityAndInclusion();
         if (accessibility != null) {
-            addText(items, accessibility.dietaryAccommodation());
+            if (!DietaryAccommodationText.needsClarification(accessibility.dietaryAccommodation())) {
+                addText(items, accessibility.dietaryAccommodation());
+            }
             addText(items, accessibility.additionalRequirements());
         }
         CorporateEventNormalization.ComplianceAndGovernance governance = normalization.complianceAndGovernance();

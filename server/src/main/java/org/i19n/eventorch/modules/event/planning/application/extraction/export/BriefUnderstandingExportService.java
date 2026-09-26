@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction.export;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.DietaryAccommodationText;
 import org.i19n.eventorch.modules.event.intake.domain.enums.BriefUnderstandingStatus;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
@@ -157,6 +158,7 @@ public class BriefUnderstandingExportService {
             String label = prefix.isEmpty()
                     ? humanize(key)
                     : prefix + " — " + humanize(key);
+            if ("dietaryAccommodation".equals(key)) label = "Dietary needs";
 
             if (value.isArray()) {
                 if (value.isEmpty())
@@ -175,7 +177,9 @@ public class BriefUnderstandingExportService {
             } else if (value.isObject()) {
                 walk(value, label, items);
             } else {
-                String text = scalarText(value);
+                String text = "dietaryAccommodation".equals(key)
+                    ? DietaryAccommodationText.display(scalarText(value))
+                    : scalarText(value);
                 if (text != null && !text.isBlank()) {
                     items.add(ExportSectionsModel.Item.field(label, text));
                 }

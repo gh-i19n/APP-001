@@ -186,13 +186,17 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
             <EmptyState
               className="bg-surface border border-border"
               icon={<Icon name="People" size={20} />}
-              title="No client contacts added yet"
-              description="Add client-side stakeholders who should have visibility into this event."
+              title="No client contacts yet"
+              description={
+                canManageTeam
+                  ? "Add the people who should receive client review requests for this event."
+                  : "Ask an event manager to add the people who should receive client review requests for this event."
+              }
               actions={
                 canManageTeam ? (
                   <MainButton type="button" onClick={() => setAddOpen(true)}>
                     <Icon name="Add" size={14} className="mr-1.5" />
-                    Add contact
+                    Add client contact
                   </MainButton>
                 ) : undefined
               }
@@ -204,8 +208,8 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                 <CardTitle>Client contacts</CardTitle>
                 <CardDescription>
                   {contacts.length}{" "}
-                  {contacts.length === 1 ? "stakeholder" : "stakeholders"} with
-                  event visibility.
+                  {contacts.length === 1 ? "person" : "people"} saved for
+                  client requests and event access.
                 </CardDescription>
                 {canManageTeam ? (
                   <CardAction>

@@ -1023,9 +1023,17 @@ export class CorporateEventPlanService {
   async createBriefUnderstandingReviewLink(
     planId: string,
     clientEmails: readonly string[],
-  ): Promise<{ batchId: string; sentCount: number }> {
+  ): Promise<{
+    batchId: string
+    sentCount: number
+    failedRecipients: string[]
+  }> {
     const response = await this.http.post<
-      ApiResponse<{ batchId: string; sentCount: number }>
+      ApiResponse<{
+        batchId: string
+        sentCount: number
+        failedRecipients: string[]
+      }>
     >(`/api/v1/planning/plans/${planId}/understanding/review-link`, {
       clientEmails,
     });
