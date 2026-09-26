@@ -80,6 +80,12 @@ interface BriefUnderstandingDocumentProperties {
   readonly canConfirmChapters?: boolean
   /** The embedded Brief page already has workspace navigation. */
   readonly showOutline?: boolean
+  /**
+   * Optional status content pinned directly beneath the chapters nav (e.g.
+   * the preparation/version strip on the planner Brief page). The portal
+   * omits it.
+   */
+  readonly metaContent?: React.ReactNode
 }
 
 interface UnderstandingSection {
@@ -248,17 +254,19 @@ function InlineContradictionChips({
       {entries.map((entry, index) => (
         <div
           className={cn(
-            'flex items-start gap-2 border-l-2 border-warning/50 py-1 pl-3',
+            'flex items-start gap-2 border-l-2 border-warning/60 py-1 pl-3',
           )}
           key={index}
         >
           <Icon
             className={cn('mt-0.5 shrink-0 text-warning')}
             name='Danger'
-            size={13}
+            size={12}
           />
           <span
-            className={cn('min-w-0 text-xs leading-relaxed text-foreground')}
+            className={cn(
+              'min-w-0 text-[11px] font-light leading-relaxed text-warning',
+            )}
           >
             {contradictionSummary(entry)}
           </span>
@@ -331,6 +339,7 @@ export function BriefUnderstandingDocument({
   readOnly: authorizationReadOnly = false,
   canConfirmChapters = false,
   showOutline = true,
+  metaContent,
 }: BriefUnderstandingDocumentProperties) {
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
@@ -562,6 +571,7 @@ export function BriefUnderstandingDocument({
         alreadyConfirmed={confirmedChapters.has(
           ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
         )}
+        dockedBriefNotice={!publicReview}
         autoConfirmFailed={
           chapterMutation.isError &&
           chapterMutation.variables?.chapterId ===
@@ -713,15 +723,25 @@ export function BriefUnderstandingDocument({
             'grid gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10',
           )}
         >
-          <nav
-            aria-label='Brief chapters'
-            className={cn(
-              'rounded-lg bg-surface-subtle p-3 lg:sticky lg:top-24 lg:self-start',
-            )}
-          >
-            <p className={cn('mb-3 text-xs font-medium text-foreground-muted')}>
-              Chapters
-            </p>
+          <div className={cn('lg:sticky lg:top-24 lg:self-start')}>
+            <nav
+              aria-label='Brief chapters'
+              className={cn('rounded-lg bg-surface-subtle p-3')}
+            >
+            <div className={cn('mb-3 flex items-center justify-between gap-2')}>
+              <p className={cn('m-0 text-xs font-medium text-foreground-muted')}>
+                Chapters
+              </p>
+              {understanding.latestVersionNumber > 0 ? (
+                <Badge
+                  aria-label='Current version'
+                  className={cn('h-5 shrink-0 px-1.5 text-[11px]')}
+                  variant='outline'
+                >
+                  V{understanding.latestVersionNumber}
+                </Badge>
+              ) : null}
+            </div>
             <div className={cn('grid grid-cols-2 gap-1 lg:grid-cols-1')}>
               {chapters.map((chapter) => {
                 const selected = chapter.id === activeChapter.id
@@ -756,6 +776,10 @@ export function BriefUnderstandingDocument({
               })}
             </div>
           </nav>
+          {metaContent ? (
+            <div className={cn('mt-4')}>{metaContent}</div>
+          ) : null}
+          </div>
           <div className={cn('min-w-0')}>
             <div className={cn('mb-8')}>
               <div className={cn('flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1')}>
@@ -810,8 +834,11 @@ export function BriefChapterProgress({
 
 export function BriefUnderstandingMeta({
   understanding,
+  compact = false,
 }: {
   readonly understanding: BriefUnderstanding
+  /** Compact density for narrow slots (e.g. beneath the chapters nav). */
+  readonly compact?: boolean
 }) {
   const statusLabel: Record<string, string> = {
     DRAFT: 'In preparation',
@@ -856,20 +883,17 @@ export function BriefUnderstandingMeta({
       aria-label='Brief Understanding status'
       className={cn(
         'inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg bg-surface-subtle px-3 py-2',
+        compact && 'gap-1.5 px-2 py-1.5',
       )}
     >
-      <div className={cn('flex items-center gap-3')}>
+      <div className={cn('flex items-center gap-3', compact && 'gap-2')}>
         <Badge
           aria-label='Document status'
+          className={cn(compact && 'h-5 px-1.5 text-[11px]')}
           variant={statusVariant[understanding.status] ?? 'warning'}
         >
           {statusLabel[understanding.status] ?? understanding.status}
         </Badge>
-        {understanding.latestVersionNumber > 0 ? (
-          <Badge aria-label='Current version' variant='outline'>
-            Version {understanding.latestVersionNumber}
-          </Badge>
-        ) : null}
       </div>
     </div>
   )

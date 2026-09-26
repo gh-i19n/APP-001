@@ -10,6 +10,7 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import type { AssumptionEntry } from './assumption-review-list'
+import { useNoticeDockStore } from '../../stores/notice-dock-store'
 import {
   contradictionSummary,
   isBriefDriftContradiction,
@@ -37,6 +38,12 @@ interface UnderstandingActionCardProps {
   readonly onAutoConfirmChapter?: () => void
   readonly alreadyConfirmed?: boolean
   readonly autoConfirmFailed?: boolean
+  /**
+   * Planner workspace only: the brief-drift banner announces to the sidebar
+   * dock instead of rendering inline. Defaults off so the portal (which has
+   * no dock) keeps the inline banner.
+   */
+  readonly dockedBriefNotice?: boolean
 }
 
 interface ActionRow {
@@ -60,10 +67,46 @@ export function UnderstandingActionCard({
   onAutoConfirmChapter,
   alreadyConfirmed,
   autoConfirmFailed,
+  dockedBriefNotice = false,
 }: UnderstandingActionCardProps) {
   const allClear =
     assumptionsNeedingReview.length === 0 && contradictions.length === 0
   const attemptedConfirmation = useRef(false)
+  const notifyNotice = useNoticeDockStore((state) => state.notify)
+  const dismissNotice = useNoticeDockStore((state) => state.dismiss)
+  const briefDriftCount = hasRemainingBriefDriftContradiction
+    ? contradictions.filter(isBriefDriftContradiction).length
+    : 0
+  const briefNoticeKey = `brief-questions-${eventId ?? 'workspace'}`
+  // The dock owns this announcement in the planner: notify while the
+  // condition holds, retract when it clears or the card unmounts. The gate
+  // itself keeps enforcing (badge counts, blocked Big Idea) regardless.
+  useEffect(() => {
+    if (!dockedBriefNotice) return
+    if (eventId && briefDriftCount > 0) {
+      notifyNotice({
+        key: briefNoticeKey,
+        tone: 'warn',
+        title: `${briefDriftCount} brief question${briefDriftCount === 1 ? '' : 's'} need attention`,
+        description:
+          'Resolve and assign them in Open Questions before the Brief can move to Big Idea.',
+        href: `/events/${eventId}/concept/open-questions`,
+        hrefLabel: 'Open Questions',
+      })
+    } else {
+      dismissNotice(briefNoticeKey)
+    }
+    return () => {
+      dismissNotice(briefNoticeKey)
+    }
+  }, [
+    dockedBriefNotice,
+    eventId,
+    briefDriftCount,
+    briefNoticeKey,
+    notifyNotice,
+    dismissNotice,
+  ])
   // Silently close the gate the moment it goes all-clear — no manual
   // "Confirm chapter" click, since there's no button left to click for it.
   useEffect(() => {
@@ -135,6 +178,7 @@ export function UnderstandingActionCard({
   return (
     <div className={cn('mb-10 space-y-4')}>
       {eventId &&
+      !dockedBriefNotice &&
       hasRemainingBriefDriftContradiction &&
       briefQuestions.length > 0 ? (
         <InlineNotice

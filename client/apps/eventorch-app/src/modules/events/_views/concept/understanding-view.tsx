@@ -53,6 +53,8 @@ interface UnderstandingContentProps {
   readonly embedded?: boolean
   readonly showReviewPanel?: boolean
   readonly onUploadBrief?: () => void
+  /** Status content pinned beneath the chapters nav (planner Brief page). */
+  readonly metaContent?: React.ReactNode
 }
 
 interface BriefUnderstandingMenuProps {
@@ -149,6 +151,7 @@ export function UnderstandingContent({
   embedded = false,
   showReviewPanel = true,
   onUploadBrief,
+  metaContent,
 }: UnderstandingContentProps) {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
@@ -186,7 +189,7 @@ export function UnderstandingContent({
       className={cn(
         'mx-auto w-full',
         embedded
-          ? 'pb-8 pt-8'
+          ? 'pb-4 pt-0'
           : 'px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12',
       )}
       id='brief-understanding'
@@ -395,6 +398,7 @@ export function UnderstandingContent({
           understanding={understandingQuery.data}
           canConfirmChapters={canApprovePlan}
           readOnly={!canEditConcept}
+          metaContent={metaContent}
         />
       ) : null}
     </article>

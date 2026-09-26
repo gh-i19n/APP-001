@@ -3,6 +3,7 @@
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -20,6 +21,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
+import { NoticeDock } from "../../../components/notice-dock";
 import { SidebarEventSwitcher } from "./sidebar-event-switcher";
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -411,6 +413,9 @@ export function EventSidebar({
           </>
         )}
       </SidebarContent>
+      <SidebarFooter className='p-3 pt-0 group-data-[collapsible=icon]:hidden'>
+        <NoticeDock />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

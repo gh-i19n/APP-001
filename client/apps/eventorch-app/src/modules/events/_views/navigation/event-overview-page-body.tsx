@@ -59,6 +59,30 @@ export function EventOverviewPageBody({
   const nextStepCopy = blockingReadinessCheck
     ? overviewNextStepCopy(blockingReadinessCheck)
     : null
+/**
+ * Readiness-check codes whose backend `route` lands on the wrong surface.
+ * COMMERCIAL_GUARDRAIL_CONFIRMED is a Concept-stage task (agree the client's
+ * target budget / spending limit), which lives in the Budget Estimate
+ * guardrail view — not the Coordination live-budget page the API route
+ * points at.
+ */
+const NEXT_STEP_HREF_OVERRIDES: Readonly<
+  Record<string, (eventId: string) => string>
+> = {
+  COMMERCIAL_GUARDRAIL_CONFIRMED: (id) => `/events/${id}/concept/commercial`,
+}
+
+function nextStepHref(
+  check: PlanningReadinessCheck,
+  eventId: string | undefined,
+  fallback: string,
+): string {
+  if (eventId) {
+    const override = NEXT_STEP_HREF_OVERRIDES[check.code]
+    if (override) return override(eventId)
+  }
+  return check.route ?? fallback
+}
   const primaryAction =
     readinessState === 'error'
       ? {
@@ -79,7 +103,13 @@ export function EventOverviewPageBody({
               title: nextStepCopy.title,
               description: nextStepCopy.description,
               label: nextStepCopy.action,
-              href: blockingReadinessCheck.route ?? currentWorkspaceHref,
+              href: blockingReadinessCheck
+                ? nextStepHref(
+                    blockingReadinessCheck,
+                    eventId,
+                    currentWorkspaceHref,
+                  )
+                : currentWorkspaceHref,
             }
           : {
               title: 'Continue with this event',

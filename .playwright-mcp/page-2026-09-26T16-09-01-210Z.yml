@@ -1,0 +1,35 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - link "Eventorch" [ref=e5] [cursor=pointer]:
+          - /url: /
+        - button "Change theme" [ref=e11] [cursor=pointer]:
+          - generic [ref=e18]: Toggle theme
+      - generic [ref=e21]:
+        - heading "Sign in to your workspace" [level=1] [ref=e22]
+        - paragraph [ref=e23]: Use your planner account to continue with your organization and events.
+        - generic [ref=e28]:
+          - group [ref=e29]:
+            - generic [ref=e30]: Email address
+            - textbox "Email address" [active] [ref=e31]:
+              - /placeholder: name@organization.com
+          - generic [ref=e32]:
+            - group [ref=e33]:
+              - generic [ref=e34]: Password
+              - generic [ref=e35]:
+                - textbox "Password" [ref=e36]
+                - button "Show password" [ref=e37] [cursor=pointer]
+            - link "Forgot password?" [ref=e41] [cursor=pointer]:
+              - /url: /forgot-password
+          - button "Sign in" [ref=e42] [cursor=pointer]
+        - generic [ref=e45]:
+          - text: New to Eventorch?
+          - link "Create a planner organization" [ref=e46] [cursor=pointer]:
+            - /url: /register
+      - generic [ref=e47]:
+        - text: Planner access ·
+        - link "Eventorch home" [ref=e48] [cursor=pointer]:
+          - /url: /
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e54] [cursor=pointer]

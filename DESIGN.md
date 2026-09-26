@@ -95,6 +95,7 @@ The system is intentionally monochrome for navigation and action. Success, warni
 
 - `primary`: the sole high-emphasis action and selected-state color. It is neutral, not decorative.
 - `success`, `warning`, and `danger`: reserved for verified semantic states. Each may use its matching subtle background.
+- `info-blue` is the informational accent (light-blue source and explainer surfaces). Use it sparingly so informational color keeps its meaning.
 - Do not introduce additional product accents at feature level. Charts may use the five shared chart roles only when multiple series genuinely need distinction.
 
 ### Dark mode

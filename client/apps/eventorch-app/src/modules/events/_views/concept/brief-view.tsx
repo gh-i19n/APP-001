@@ -15,6 +15,7 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { feedback } from '@/lib/tools/feedback'
 import {
   useBriefUnderstanding,
   useBriefVersions,
@@ -49,7 +50,6 @@ export function BriefView() {
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
-  const [briefFeedback, setBriefFeedback] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('understanding')
   const wasReadyToShare = useRef<boolean | null>(null)
   const hasUnderstanding = understandingQuery.data != null
@@ -120,7 +120,10 @@ export function BriefView() {
               onCancel={() => setBriefDialogOpen(false)}
               onSuccess={() => {
                 setBriefDialogOpen(false)
-                setBriefFeedback('Review the updated brief before sharing it.')
+                feedback.success(
+                  'Brief saved',
+                  'Review the updated brief before sharing it.',
+                )
               }}
             />
           </AppDialog>
@@ -131,12 +134,6 @@ export function BriefView() {
             'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pl-10 lg:pr-0',
           )}
         >
-          {briefFeedback && (
-            <InlineNotice className={cn('mb-7')} title='Brief saved' tone='ok'>
-              {briefFeedback}
-            </InlineNotice>
-          )}
-
           <PageHeader
             title='Event Brief'
             description='Check each chapter, make corrections, and share the finished brief with the client.'
@@ -165,17 +162,10 @@ export function BriefView() {
             }
           />
 
-          {understandingQuery.data ? (
-            <div className={cn('mt-8 flex flex-wrap items-center justify-between gap-4')}>
-              <BriefUnderstandingMeta understanding={understandingQuery.data} />
-              <BriefChapterProgress understanding={understandingQuery.data} />
-            </div>
-          ) : null}
-
           {reviewAtTop ? reviewPanel : null}
 
           <Tabs
-            className={cn('mt-8 gap-0')}
+            className={cn('mt-16 gap-0')}
             onValueChange={setActiveTab}
             value={activeTab}
           >
@@ -193,6 +183,21 @@ export function BriefView() {
                 embedded
                 onUploadBrief={() => setBriefDialogOpen(true)}
                 showReviewPanel={false}
+                metaContent={
+                  understandingQuery.data ? (
+                    <div className={cn('flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1')}>
+                      <BriefUnderstandingMeta
+                        compact
+                        understanding={understandingQuery.data}
+                      />
+                      <div className={cn('[&>p]:ml-0 [&>p]:text-[11px]')}>
+                        <BriefChapterProgress
+                          understanding={understandingQuery.data}
+                        />
+                      </div>
+                    </div>
+                  ) : null
+                }
               />
             </TabsContent>
             <TabsContent className={cn('mt-0')} value='sources'>
