@@ -27,7 +27,9 @@ export function Icon({
     ? provider
     : name in iconRegistry.iconsax
       ? 'iconsax'
-      : 'lucide';
+      : name in iconRegistry.brand
+        ? 'brand'
+        : 'lucide';
   const icons = iconRegistry[resolvedProvider];
   const Component = icons[name as keyof typeof icons] as
     | ComponentType<Record<string, unknown>>

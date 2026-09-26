@@ -1,6 +1,8 @@
 'use client'
 
 import { Card, CardContent } from '@eventorch/ui/components/card'
+import { Badge } from '@eventorch/ui/components/badge'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn, formatDateRange, formatNumber } from '@eventorch/ui/lib/utils'
@@ -141,6 +143,32 @@ const LIST_ICON_RULES: readonly (readonly [RegExp, AnyIconName])[] = [
   [/speaker|people|attendee|partner|guest|panelist|performer/i, 'Profile2User'],
 ]
 
+/**
+ * Matches a list item's text to a registry icon. Channel-style inventories
+ * (Email, LinkedIn, YouTube…) read as bare nouns, so each well gets the
+ * glyph that names it. Returns null when nothing fits.
+ */
+const LIST_ITEM_ICON_RULES: readonly (readonly [RegExp, AnyIconName])[] = [
+  [/website|landing|portal|platform/i, 'Globe'],
+  [/email|newsletter|mail/i, 'MailOpen'],
+  [/youtube/i, 'Youtube'],
+  [/linkedin/i, 'Linkedin'],
+  [/video|film|webinar|stream/i, 'Play'],
+  [/social|twitter|facebook|instagram|tiktok|communit|forum|advocate/i, 'Profile2User'],
+  [/partner|sponsor|co-marketing|affiliate/i, 'Buildings'],
+  [/marketplace|store/i, 'Wallet'],
+  [/watch party|regional|meetup|roadshow/i, 'Location'],
+  [/media|press|news|publication|analyst|briefing/i, 'DocumentText'],
+  [/invit|rsvp/i, 'Send2'],
+  [/event|campaign|abm/i, 'TrendUp'],
+]
+
+function listItemIcon(item: string): AnyIconName | null {
+  return (
+    LIST_ITEM_ICON_RULES.find(([pattern]) => pattern.test(item))?.[1] ?? null
+  )
+}
+
 function listIcon(key: string): AnyIconName {
   return LIST_ICON_RULES.find(([pattern]) => pattern.test(key))?.[1] ?? 'Folder'
 }
@@ -217,15 +245,18 @@ function RequirementRow({
       />
       <span
         className={cn(
-          'min-w-0 flex-1 text-[13px] leading-relaxed text-foreground-muted',
+          'min-w-0 text-[13px] leading-relaxed',
+          met
+            ? 'font-semibold text-foreground'
+            : 'font-normal text-foreground-muted',
         )}
       >
         {label}
       </span>
       {!met ? (
-        <span className='shrink-0 text-xs text-foreground-muted'>
+        <Badge className='shrink-0' variant='warning'>
           {negativeLabel}
-        </span>
+        </Badge>
       ) : null}
     </li>
   )
@@ -323,7 +354,7 @@ export function SectionUnderstandingCard({
     <Card className='gap-0 py-0'>
       <CardContent className='space-y-6 px-5 py-5'>
         {requirements.length > 0 ? (
-          <div className='rounded-md bg-surface-subtle p-4'>
+          <div>
             <p className='mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground'>
               <Icon
                 aria-hidden
@@ -333,22 +364,37 @@ export function SectionUnderstandingCard({
               />
               {requirementsLabel(requirements.map(([key]) => key))}
             </p>
-            <ul className='m-0 grid gap-x-8 gap-y-2.5 p-0 sm:grid-cols-2'>
-              {requirements.map(([key, fieldValue]) => (
-                <RequirementRow
-                  key={key}
-                  label={requirementLabel(key)}
-                  met={fieldValue === true}
-                  negativeLabel={
-                    key.startsWith('requires')
-                      ? 'Not required'
-                      : key.startsWith('has')
-                        ? 'Not provided'
-                        : 'No'
-                  }
-                />
-              ))}
-            </ul>
+            <div className='rounded-md bg-surface-subtle p-4'>
+              {(
+                [
+                  requirements.filter(([, fieldValue]) => fieldValue === true),
+                  requirements.filter(([, fieldValue]) => fieldValue !== true),
+                ] as const
+              ).map(
+                (group, groupIndex) =>
+                  group.length > 0 && (
+                    <ul
+                      className='m-0 grid gap-x-2 gap-y-2.5 p-0 first:mt-0 mt-4 sm:grid-cols-2 lg:grid-cols-3'
+                      key={groupIndex}
+                    >
+                      {group.map(([key, fieldValue]) => (
+                        <RequirementRow
+                          key={key}
+                          label={requirementLabel(key)}
+                          met={fieldValue === true}
+                          negativeLabel={
+                            key.startsWith('requires')
+                              ? 'Not required'
+                              : key.startsWith('has')
+                                ? 'Not provided'
+                                : 'No'
+                          }
+                        />
+                      ))}
+                    </ul>
+                  ),
+              )}
+            </div>
           </div>
         ) : null}
 
@@ -368,19 +414,30 @@ export function SectionUnderstandingCard({
                 {fieldLabel(key)} ({items.length})
               </p>
               <ListTag className='m-0 grid list-none gap-2 p-0 sm:grid-cols-2'>
-                {items.map((item, index) => (
-                  <li
-                    className='flex min-w-0 gap-2.5 rounded-md bg-surface-subtle px-3 py-2 text-[13px] leading-relaxed text-foreground-muted'
-                    key={`${item}-${index}`}
-                  >
-                    {ordered ? (
-                      <span className='shrink-0 font-mono text-xs font-semibold tabular-nums text-foreground-muted'>
-                        {String(index + 1)}
-                      </span>
-                    ) : null}
-                    <span>{item}</span>
-                  </li>
-                ))}
+                {items.map((item, index) => {
+                  const itemIcon = !ordered ? listItemIcon(item) : null
+                  return (
+                    <li
+                      className='flex min-w-0 gap-2 text-[13px] leading-relaxed text-foreground-muted rounded-md bg-surface-subtle px-3 py-2'
+                      key={`${item}-${index}`}
+                    >
+                      {ordered ? (
+                        <span className='shrink-0 font-mono text-xs font-semibold tabular-nums text-foreground-muted'>
+                          {String(index + 1)}
+                        </span>
+                      ) : null}
+                      {itemIcon ? (
+                        <Icon
+                          aria-hidden
+                          className='mt-[2px] shrink-0'
+                          name={itemIcon}
+                          size={13}
+                        />
+                      ) : null}
+                      <span className='min-w-0'>{item}</span>
+                    </li>
+                  )
+                })}
               </ListTag>
             </div>
           )
@@ -422,16 +479,32 @@ export function SectionUnderstandingCard({
           </dl>
         ) : null}
 
-        {prose.map(([key, fieldValue]) => (
-          <div key={key}>
-            <p className='mb-1 text-xs text-foreground-muted'>
-              {fieldLabel(key)}
-            </p>
-            <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
-              {fieldValue as string}
-            </p>
-          </div>
-        ))}
+        {prose.map(([key, fieldValue]) =>
+          key.toLowerCase() === 'format' ? (
+            // The event format (hybrid, in-person, virtual) drives downstream
+            // planning decisions, so it gets a notice treatment instead of
+            // blending in with the other narrative fields.
+            <InlineNotice
+              icon={<Icon name='Info' size={14} />}
+              key={key}
+              title={fieldLabel(key)}
+              tone='ok'
+            >
+              <p className='m-0 text-[13px] leading-relaxed'>
+                {fieldValue as string}
+              </p>
+            </InlineNotice>
+          ) : (
+            <div key={key}>
+              <p className='mb-1 text-xs text-foreground-muted'>
+                {fieldLabel(key)}
+              </p>
+              <p className='m-0 text-[13px] leading-relaxed text-foreground-muted'>
+                {fieldValue as string}
+              </p>
+            </div>
+          ),
+        )}
 
         {hasRemaining ? (
           <UnderstandingFieldList layout='stacked' value={remaining} />
