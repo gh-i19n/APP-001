@@ -2,32 +2,33 @@
 
 import { cn } from '@eventorch/ui/lib/utils'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import {
-  ResizablePanelGroup,
-  ResizablePanel,
-  ResizableHandle,
-} from '@eventorch/ui/components/resizable'
-import { useIsMobile } from '@eventorch/ui/hooks'
 import { useParams } from 'next/navigation'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BigIdeaSection } from '../planning/big-idea-section'
 import { ObjectivesEditor } from '../dashboards/objectives-editor'
 import { ObjectivesDraftBanner } from '../dashboards/objectives-draft-banner'
-import { usePlanningDashboardSnapshotByEvent } from '../../hooks/use-corporate-plan'
+import {
+  useBigIdea,
+  useObjectives,
+  usePlanningDashboardSnapshotByEvent,
+} from '../../hooks/use-corporate-plan'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
 
-/**
- * Hosts the Concept-stage creative direction as one strategy dossier. The
- * objectives remain the measurable foundation, while BigIdeaSection owns the
- * generated proposition, supporting guidance, review, and export workflow.
- */
+/** Keeps the direction primary and objectives available as a compact reference. */
 export function BigIdeaView() {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
   const planId = snapshotQuery.data?.overview.planId
+  const bigIdeaQuery = useBigIdea(planId)
+  const objectivesQuery = useObjectives(planId)
+  const bigIdea = bigIdeaQuery.data
+  const hasDirection = Boolean(bigIdea?.bigIdea || bigIdea?.theme)
+  const showPrerequisiteGrid = !hasDirection && !bigIdeaQuery.isLoading && !bigIdeaQuery.isError
+  const fillObjectiveEmptyState = showPrerequisiteGrid
+    && (objectivesQuery.data?.length ?? 0) === 0
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
   const authorization = useEventAuthorization(eventId)
   const canEditConcept = canEventAction(
@@ -49,140 +50,88 @@ export function BigIdeaView() {
         )}
       >
         <PageHeader
-          title='Event Big Idea'
-          description='Distil the confirmed brief into one memorable proposition, then translate it into the audience experience, message, and creative guardrails the delivery team can act on.'
-          actions={<BigIdeaSection slot='share' />}
+          title='Big Idea'
+          description='Shape the event direction, then share it with the client for approval.'
         />
 
-        <ConceptLayout eventId={eventId} planId={planId} readOnly={readOnly} />
+        <ConceptLayout
+          eventId={eventId}
+          planId={planId}
+          readOnly={readOnly}
+          hasDirection={hasDirection}
+          showPrerequisiteGrid={showPrerequisiteGrid}
+          fillObjectiveEmptyState={fillObjectiveEmptyState}
+        />
       </section>
     </DesignShell>
   )
 }
 
-/**
- * The Big Idea page reads as two columns — the creative proposition and the
- * objectives that test it — but only on a screen wide enough to hold them side
- * by side. This builds both content blocks once and renders exactly one layout
- * for the viewport:
- *
- * - `md` and up: the drag-resizable split (react-resizable-panels), so a
- *   planner can widen whichever side they're working on. Handles and a fixed
- *   horizontal split are a desktop affordance.
- * - below `md`: a plain stacked flex column, full width, objectives first
- *   (the quick measurable reference) then the longer Big Idea beneath. The
- *   objectives also stop being sticky here — there's nothing to ride alongside
- *   when stacked.
- *
- * Why a JS breakpoint (`useIsMobile`) instead of Tailwind `hidden`/`md:flex`:
- * `ResizablePanelGroup` sets its own `display` as an *inline* style, which no
- * CSS class can override — so a `hidden` class can't actually hide it, and both
- * layouts would render at once on mobile. Mounting one branch at a time is the
- * only reliable switch, and it also means only one `#objectives` anchor ever
- * exists in the DOM.
- *
- * `useIsMobile` is `false` on the server and first paint, so the desktop split
- * renders first and corrects to the stacked layout on mount — the right default
- * for a resizable surface.
- */
 function ConceptLayout({
   eventId,
   planId,
   readOnly,
+  hasDirection,
+  showPrerequisiteGrid,
+  fillObjectiveEmptyState,
 }: {
   readonly eventId?: string
   readonly planId?: string
   readonly readOnly: boolean
+  readonly hasDirection: boolean
+  readonly showPrerequisiteGrid: boolean
+  readonly fillObjectiveEmptyState: boolean
 }) {
-  const isMobile = useIsMobile()
-
-  // Block one: the strategy dossier heading and the generated Big Idea.
-  const dossierColumn = (
-    <section>
-      <div className={cn('mb-5 max-w-2xl')}>
-        <p
-          className={cn(
-            'text-xs capitalize text-foreground-muted',
-          )}
-        >
-          Event Strategy Dossier
-        </p>
-        <h2 className={cn('mt-2 text-xl font-medium text-foreground')}>
-          The direction every event decision should reinforce
-        </h2>
-      </div>
-      <BigIdeaSection />
-    </section>
-  )
-
-  // Block two: the objectives reference card. `sticky` and its offsets only
-  // switch on at `md`, so when stacked on mobile it flows as a normal
-  // full-width card instead of trying to pin to a scroll it no longer sits
-  // beside. Only one layout mounts at a time, so the `id` anchor is always safe.
-  const objectivesPanel = planId ? (
+  const objectives = planId ? <aside className={cn('min-w-0', fillObjectiveEmptyState && 'h-full')} id='objectives'>
     <section
       className={cn(
-        'rounded-2xl bg-surface p-5 border border-border sm:p-6',
-        'md:sticky md:top-18 md:self-start',
+        'rounded-lg bg-surface-subtle p-5',
+        fillObjectiveEmptyState && 'flex h-full flex-col',
       )}
-      id='objectives'
     >
-      <div className={cn('mb-5 max-w-2xl')}>
-        <h2 className={cn('text-xl font-medium text-foreground')}>
-          Strategic objectives
-        </h2>
-        <p className={cn('mt-2 text-sm leading-relaxed text-foreground-muted')}>
-          Objectives are ranked by priority and measured by target.
-        </p>
-      </div>
-      <ObjectivesDraftBanner
-        className={cn('mb-5')}
-        eventId={eventId}
+      <h2 className='m-0 text-base font-semibold text-foreground'>
+        Strategic objectives
+      </h2>
+      <p className='m-0 mt-1 mb-5 text-xs leading-relaxed text-foreground-muted'>
+        The outcomes this direction should support.
+      </p>
+      <ObjectivesEditor
+        className={fillObjectiveEmptyState ? 'min-h-0 flex-1' : undefined}
         planId={planId}
-        canEdit={!readOnly}
+        eventId={eventId}
+        readOnly={readOnly}
       />
-      <ObjectivesEditor planId={planId} eventId={eventId} readOnly={readOnly} />
     </section>
+    {!showPrerequisiteGrid ? (
+      <div className='mt-5'>
+        <ObjectivesDraftBanner eventId={eventId} planId={planId} canEdit={!readOnly} />
+      </div>
+    ) : null}
+  </aside> : null
+
+  const objectiveDraftBanner = planId ? (
+    <ObjectivesDraftBanner eventId={eventId} planId={planId} canEdit={!readOnly} />
   ) : null
 
-  // Mobile: a plain stacked column — objectives first, Big Idea beneath.
-  if (isMobile) {
-    return (
-      <div className={cn('mt-10 flex flex-col gap-8')}>
-        {objectivesPanel}
-        {dossierColumn}
-      </div>
-    )
-  }
-
-  // Desktop: the drag-resizable side-by-side split.
   return (
-    <ResizablePanelGroup
-      autoSaveId='concept-big-idea-split'
-      className={cn('mt-10')}
-      direction='horizontal'
-      style={{ height: 'auto', overflow: 'visible' }}
-    >
-      <ResizablePanel
-        defaultSize={66}
-        minSize={35}
-        style={{ overflow: 'visible' }}
+    <>
+      <div
+        className={cn(
+          'mt-8 grid gap-8',
+          fillObjectiveEmptyState ? 'items-stretch' : 'items-start',
+          showPrerequisiteGrid
+            ? 'lg:grid-cols-[minmax(0,7fr)_minmax(16rem,3fr)]'
+            : hasDirection && 'lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]',
+        )}
       >
-        <div className={cn('pr-6')}>{dossierColumn}</div>
-      </ResizablePanel>
-      {objectivesPanel ? (
-        <>
-          <ResizableHandle withHandle />
-          <ResizablePanel
-            className={cn('flex flex-col')}
-            defaultSize={34}
-            minSize={22}
-            style={{ overflow: 'visible' }}
-          >
-            <div className={cn('ml-6')}>{objectivesPanel}</div>
-          </ResizablePanel>
-        </>
+        <section className='min-w-0' aria-label='Big Idea direction'>
+          <BigIdeaSection />
+        </section>
+        {objectives}
+      </div>
+      {showPrerequisiteGrid && objectiveDraftBanner ? (
+        <div className='mt-5'>{objectiveDraftBanner}</div>
       ) : null}
-    </ResizablePanelGroup>
+    </>
   )
 }

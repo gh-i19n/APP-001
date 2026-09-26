@@ -710,17 +710,19 @@ export function BriefUnderstandingDocument({
       ) : (
         <div
           className={cn(
-            'grid gap-7 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10',
+            'grid gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10',
           )}
         >
           <nav
             aria-label='Brief chapters'
-            className={cn('lg:sticky lg:top-24 lg:self-start')}
+            className={cn(
+              'rounded-lg bg-surface-subtle p-3 lg:sticky lg:top-24 lg:self-start',
+            )}
           >
             <p className={cn('mb-3 text-xs font-medium text-foreground-muted')}>
               Chapters
             </p>
-            <div className={cn('grid grid-cols-2 gap-2 lg:grid-cols-1')}>
+            <div className={cn('grid grid-cols-2 gap-1 lg:grid-cols-1')}>
               {chapters.map((chapter) => {
                 const selected = chapter.id === activeChapter.id
                 const confirmed = confirmedChapters.has(chapter.id)
@@ -730,7 +732,7 @@ export function BriefUnderstandingDocument({
                     className={cn(
                       'h-auto min-h-0 w-full justify-start gap-2.5 whitespace-nowrap rounded-lg px-[10px] py-2.5 text-left text-sm',
                       selected
-                        ? 'bg-surface-subtle font-semibold text-foreground'
+                        ? 'bg-surface-hover font-semibold text-foreground'
                         : 'font-normal text-foreground-muted',
                     )}
                     key={chapter.id}

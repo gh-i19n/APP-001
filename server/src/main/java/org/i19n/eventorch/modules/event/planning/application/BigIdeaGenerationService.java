@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -29,6 +30,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class BigIdeaGenerationService {
+
+    private static final Set<String> EDITABLE_TEXT_FIELDS = Set.of(
+        "businessObjective", "singleMindedProposition", "bigIdea", "theme", "tagline",
+        "keyMessage", "rationale", "businessContext", "strategicPriority",
+        "strategicTension", "audienceInsight", "organizationalRelevance",
+        "distinctiveness", "primaryAudience", "currentAudienceState", "desiredAudienceState"
+    );
+    private static final Map<String, Set<String>> EDITABLE_NESTED_FIELDS = Map.of(
+        "applicationGuide", Set.of("preEventCommunication", "arrivalMoment", "openingKeynote",
+            "leadershipContent", "agenda", "workshops", "networking", "clientCommitment",
+            "awards", "visualDesign", "closingMoment", "postEvent"),
+        "visualDirection", Set.of("toneOfVoice", "stageDirection", "brandGuardrails")
+    );
 
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
@@ -134,7 +148,9 @@ public class BigIdeaGenerationService {
 
         BigIdea merged = mergeSection(existing, partial, sectionKey);
         int newVersion = existing.version() != null ? existing.version() + 1 : 2;
-        String newStatus = "APPROVED".equals(existing.status()) ? "GENERATED" : merged.status();
+        String newStatus = "UNDER_REVIEW".equals(existing.status())
+            || "CHANGES_REQUESTED".equals(existing.status())
+            || "APPROVED".equals(existing.status()) ? "GENERATED" : merged.status();
         BigIdea updated = new BigIdea(
             newStatus,
             newVersion,
@@ -313,6 +329,7 @@ public class BigIdeaGenerationService {
     @Transactional
     public BigIdea patchDraft(UUID planId, Map<String, JsonNode> fields) {
         conceptBaselineService.requireEditablePlan(planId);
+        validateDraftFields(fields);
         CorporateEventPlan plan = planRepository.findById(planId)
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
 
@@ -349,7 +366,16 @@ public class BigIdeaGenerationService {
 
         BigIdea draft = deserializeBigIdea(plan.getBigIdeaJson());
         String status = draft.status();
-        if ("APPROVED".equals(status) || "GENERATED".equals(status)) {
+        if ("UNDER_REVIEW".equals(status) || "CHANGES_REQUESTED".equals(status)) {
+            if (!contentEquals(deserializeBigIdea(existing), draft)) {
+                root.put("status", "GENERATED");
+                try {
+                    plan.setBigIdeaJson(objectMapper.writeValueAsString(root));
+                } catch (Exception e) {
+                    throw new IllegalStateException("Failed to store Big Idea.", e);
+                }
+            }
+        } else if ("APPROVED".equals(status) || "GENERATED".equals(status)) {
             String resolved = resolveStatusAfterEdit(plan, draft);
             if (!resolved.equals(status)) {
                 root.put("status", resolved);
@@ -363,6 +389,31 @@ public class BigIdeaGenerationService {
 
         planRepository.save(plan);
         return deserializeBigIdea(plan.getBigIdeaJson());
+    }
+
+    private void validateDraftFields(Map<String, JsonNode> fields) {
+        if (fields == null || fields.isEmpty()) {
+            throw new IllegalArgumentException("Choose at least one Big Idea field to update.");
+        }
+        fields.forEach((key, value) -> {
+            if (EDITABLE_TEXT_FIELDS.contains(key) && isEditableText(value)) {
+                return;
+            }
+            Set<String> allowedChildren = EDITABLE_NESTED_FIELDS.get(key);
+            if (allowedChildren != null && value != null && value.isObject()) {
+                for (String child : value.propertyNames()) {
+                    if (!allowedChildren.contains(child) || !isEditableText(value.get(child))) {
+                        throw new IllegalArgumentException("Invalid Big Idea field: " + key + "." + child);
+                    }
+                }
+                return;
+            }
+            throw new IllegalArgumentException("Invalid Big Idea field: " + key);
+        });
+    }
+
+    private boolean isEditableText(JsonNode value) {
+        return value == null || value.isNull() || value.isString();
     }
 
     private String resolveStatusAfterEdit(CorporateEventPlan plan, BigIdea draft) {
@@ -411,7 +462,7 @@ public class BigIdeaGenerationService {
     }
 
     private CorporateEventNormalization normalizationForBigIdea(UUID planId) {
-        return briefUnderstandingService.currentDraftNormalization(planId)
+        return briefUnderstandingService.currentDraftNormalizationGated(planId)
             .orElseThrow(() -> new IllegalStateException(
                 "Generate the Understanding of the Brief before generating the Big Idea."
             ));

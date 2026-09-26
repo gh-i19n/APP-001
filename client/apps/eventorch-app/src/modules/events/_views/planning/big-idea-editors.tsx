@@ -86,6 +86,9 @@ export function BigIdeaSummaryEditor({
   return (
     <EditorShell
       label="Summary"
+      showControls
+      inlineControls
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
       editing={editing}
       isPending={mutation.isPending}
       onEdit={startEditing}
@@ -229,6 +232,9 @@ export function BigIdeaStrategicFoundationEditor({
   return (
     <EditorShell
       label="Strategic foundation"
+      showControls
+      inlineControls
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
       editing={editing}
       isPending={mutation.isPending}
       onEdit={startEditing}
@@ -314,6 +320,9 @@ export function BigIdeaAudienceEditor({
   return (
     <EditorShell
       label="Audience"
+      showControls
+      inlineControls
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
       editing={editing}
       isPending={mutation.isPending}
       onEdit={startEditing}
@@ -427,6 +436,9 @@ export function BigIdeaApplicationGuideEditor({
   return (
     <EditorShell
       label="Application guide"
+      showControls
+      inlineControls
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
       editing={editing}
       isPending={mutation.isPending}
       onEdit={startEditing}
@@ -508,6 +520,9 @@ export function BigIdeaVisualDirectionEditor({
   return (
     <EditorShell
       label="Visual & verbal direction"
+      showControls
+      inlineControls
+      error={mutation.isError ? "Your changes were not saved. Try again." : null}
       editing={editing}
       isPending={mutation.isPending}
       onEdit={startEditing}

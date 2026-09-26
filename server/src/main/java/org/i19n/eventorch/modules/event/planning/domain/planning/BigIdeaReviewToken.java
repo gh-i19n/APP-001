@@ -47,6 +47,9 @@ public class BigIdeaReviewToken {
     @Column(name = "status", nullable = false)
     private String status = "PENDING";
 
+    @Column(name = "delivery_status", nullable = false, length = 16)
+    private String deliveryStatus = "PENDING";
+
     @Column(name = "client_comment", columnDefinition = "TEXT")
     private String clientComment;
 

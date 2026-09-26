@@ -34,7 +34,8 @@ public class BigIdeaReviewController {
             "bigIdea",      data.bigIdea() != null ? BigIdeaResponse.from(data.bigIdea()) : Map.of(),
             "tokenStatus",  data.tokenStatus(),
             "clientComment", data.clientComment() != null ? data.clientComment() : "",
-            "expired",      data.expired()
+            "expired",      data.expired(),
+            "superseded",   data.superseded()
         );
         return ResponseEntity.ok(ApiResponse.success(body));
     }

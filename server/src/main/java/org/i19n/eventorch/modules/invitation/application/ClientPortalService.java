@@ -190,7 +190,7 @@ public class ClientPortalService {
     }
 
     private Optional<BigIdeaReviewToken> latestReview(UUID planId, String email, String reviewType) {
-        return reviewTokenPort
+        Optional<BigIdeaReviewToken> recipientReview = reviewTokenPort
             .findByPlanIdAndReviewTypeAndClientEmailIgnoreCaseOrderByCreatedAtDesc(
                 planId,
                 reviewType,
@@ -198,6 +198,11 @@ public class ClientPortalService {
             )
             .stream()
             .findFirst();
+        if (!BIG_IDEA.equals(reviewType)) return recipientReview;
+        return recipientReview.filter(token -> reviewTokenPort
+            .findTopByPlanIdAndReviewTypeOrderByCreatedAtDesc(planId, BIG_IDEA)
+            .map(latest -> latest.getBatchId().equals(token.getBatchId()))
+            .orElse(false));
     }
 
     private ClientPortalReviewTask toReviewTask(BigIdeaReviewToken token, String title) {

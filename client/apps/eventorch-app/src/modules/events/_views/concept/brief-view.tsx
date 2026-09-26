@@ -65,7 +65,7 @@ export function BriefView() {
     planId && understandingQuery.data ? (
       <EventActionGuard action='APPROVE_PLAN' eventId={eventId} fallback={null}>
         <div
-          className={cn('mt-7 max-w-4xl scroll-mt-24')}
+          className={cn('mt-7 w-full scroll-mt-24')}
           id={readyToShare ? 'brief-client-review' : undefined}
         >
           <BriefUnderstandingReviewPanel

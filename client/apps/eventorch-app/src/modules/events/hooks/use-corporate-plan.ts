@@ -2146,6 +2146,23 @@ export function useCreateBigIdeaReviewLinkMutation(planId?: string) {
   );
 }
 
+export function useRetryBigIdeaReviewDeliveryMutation(planId?: string) {
+  const queryClient = useQueryClient();
+  return useServiceMutation(
+    (service, input: { batchId: string; clientEmails: readonly string[] }) =>
+      service.retryBigIdeaReviewDelivery(planId!, input.batchId, input.clientEmails),
+    {
+      onSuccess: () => {
+        if (planId) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeyRegistry.corporate.bigIdeaReviewStatus(planId),
+          });
+        }
+      },
+    },
+  );
+}
+
 export function useBigIdeaReviewStatus(planId?: string) {
   return useServiceQuery(
     queryKeyRegistry.corporate.bigIdeaReviewStatus(planId ?? "none"),

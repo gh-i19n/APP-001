@@ -25,16 +25,19 @@ type Step = 'closed' | 'recipients' | 'contact' | 'confirm' | 'sent'
 
 interface ReviewSendResult {
   readonly failedRecipients?: readonly string[]
+  readonly batchId?: string
 }
 
 interface ShareForReviewFlowProperties {
   readonly eventId?: string
   readonly clientContacts: readonly ClientContact[]
   readonly onSend: (emails: readonly string[]) => Promise<ReviewSendResult | unknown>
+  readonly onRetryFailed?: (batchId: string, emails: readonly string[]) => Promise<ReviewSendResult | unknown>
   readonly isSending: boolean
   readonly triggerLabel: string
   readonly subjectDescription: string
   readonly subjectNoun?: string
+  readonly decisionVerb?: string
   readonly disabled?: boolean
   readonly triggerClassName?: string
   readonly onViewReviewStatus?: () => void
@@ -45,10 +48,12 @@ export function ShareForReviewFlow({
   eventId,
   clientContacts,
   onSend,
+  onRetryFailed,
   isSending,
   triggerLabel,
   subjectDescription,
   subjectNoun = 'brief',
+  decisionVerb = 'confirm',
   disabled = false,
   triggerClassName,
   onViewReviewStatus,
@@ -58,6 +63,8 @@ export function ShareForReviewFlow({
   const [addedContacts, setAddedContacts] = useState<readonly ClientContact[]>([])
   const [sentTo, setSentTo] = useState<readonly string[]>([])
   const [failedTo, setFailedTo] = useState<readonly string[]>([])
+  const [sentBatchId, setSentBatchId] = useState<string | null>(null)
+  const [retryBatchId, setRetryBatchId] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [contactValues, setContactValues] = useState<ContactFormValues>(
     EMPTY_CONTACT_FORM,
@@ -100,6 +107,8 @@ export function ShareForReviewFlow({
     setContactError(null)
     setSentTo([])
     setFailedTo([])
+    setSentBatchId(null)
+    setRetryBatchId(null)
   }
 
   function toggle(email: string) {
@@ -161,9 +170,10 @@ export function ShareForReviewFlow({
   async function send() {
     setSending(true)
     try {
-      const rawResult = await onSend(
-        selectedContacts.map((contact) => contact.email),
-      )
+      const emails = selectedContacts.map((contact) => contact.email)
+      const rawResult = retryBatchId && onRetryFailed
+        ? await onRetryFailed(retryBatchId, emails)
+        : await onSend(emails)
       const result: ReviewSendResult =
         rawResult && typeof rawResult === 'object'
           ? (rawResult as ReviewSendResult)
@@ -176,13 +186,16 @@ export function ShareForReviewFlow({
         .filter((contact) => failedSet.has(contact.email.trim().toLowerCase()))
         .map((contact) => contact.email)
       setFailedTo(failedRecipientEmails)
-      setSentTo(
-        selectedContacts
+      setSentBatchId(result.batchId ?? sentBatchId)
+      const newlySent = selectedContacts
           .filter(
             (contact) => !failedSet.has(contact.email.trim().toLowerCase()),
           )
-          .map((contact) => contact.name),
-      )
+          .map((contact) => contact.name)
+      setSentTo((previous) => retryBatchId
+        ? [...new Set([...previous, ...newlySent])]
+        : newlySent)
+      setRetryBatchId(null)
       setStep('sent')
     } catch (error) {
       feedback.error(
@@ -200,18 +213,18 @@ export function ShareForReviewFlow({
       : step === 'confirm'
         ? 'Confirm client review'
         : step === 'sent'
-          ? 'Brief sent for confirmation'
-          : 'Share brief for client confirmation'
+          ? `${subjectNoun} review request sent`
+          : `Share ${subjectNoun} for client review`
 
   const description =
     step === 'recipients'
       ? subjectDescription
       : step === 'contact'
-        ? 'Save the person who should review this brief. They will be selected automatically.'
+        ? `Save the person who should review the ${subjectNoun}. They will be selected automatically.`
         : step === 'confirm'
           ? 'Check the recipients before sending the secure review link.'
           : step === 'sent'
-            ? 'The client can now review the brief and confirm it or request changes.'
+            ? `The client can now review the ${subjectNoun} and ${decisionVerb} it or request changes.`
             : undefined
 
   return (
@@ -306,8 +319,10 @@ export function ShareForReviewFlow({
               <>
                 {failedTo.length > 0 ? (
                   <MainButton
+                    isDisabled={Boolean(onRetryFailed && !sentBatchId)}
                     onClick={() => {
                       setSelectedEmails(failedTo)
+                      setRetryBatchId(onRetryFailed ? sentBatchId : null)
                       setStep('confirm')
                     }}
                     type="button"
@@ -316,7 +331,7 @@ export function ShareForReviewFlow({
                     Retry failed
                   </MainButton>
                 ) : null}
-                <MainButton
+                {onViewReviewStatus ? <MainButton
                   onClick={() => {
                     close()
                     onViewReviewStatus?.()
@@ -325,7 +340,7 @@ export function ShareForReviewFlow({
                   variant="outline"
                 >
                   View review status
-                </MainButton>
+                </MainButton> : null}
                 <MainButton onClick={close} type="button" variant="primary">
                   Done
                 </MainButton>
@@ -341,10 +356,10 @@ export function ShareForReviewFlow({
           <div className="space-y-4">
             <div>
               <p className="m-0 text-sm font-medium text-foreground">
-                Who should review this brief?
+                Who should review the {subjectNoun}?
               </p>
               <p className="m-0 mt-1 text-sm text-foreground-muted">
-                They will receive a secure link to confirm the brief or request
+                They will receive a secure link to {decisionVerb} the {subjectNoun} or request
                 changes.
               </p>
             </div>
@@ -406,7 +421,7 @@ export function ShareForReviewFlow({
                   Add a client contact before sharing
                 </p>
                 <p className="m-0 mt-1 text-sm text-foreground-muted">
-                  The brief can be sent only to people saved for this event.
+                  The {subjectNoun} can be sent only to people saved for this event.
                   Add the client stakeholder who should review it.
                 </p>
                 {!canManageContacts ? (
@@ -443,8 +458,8 @@ export function ShareForReviewFlow({
         ) : step === 'confirm' ? (
           <div className="space-y-4">
             <div className="rounded-lg bg-surface-subtle p-4">
-              <p className="m-0 text-xs font-medium uppercase tracking-wide text-foreground-muted">
-                Event brief
+              <p className="m-0 text-xs font-medium text-foreground-muted">
+                {subjectNoun}
               </p>
               <p className="m-0 mt-1 text-sm font-medium text-foreground">
                 {selectedContacts.length}{' '}
@@ -465,21 +480,23 @@ export function ShareForReviewFlow({
             </div>
           </div>
         ) : step === 'sent' ? (
-          <div className="rounded-lg bg-success-subtle p-4">
+          <div className={cn('rounded-lg p-4', sentTo.length > 0 ? 'bg-success-subtle' : 'bg-warning-subtle')}>
             <div className="flex items-start gap-3">
               <Icon
-                className="mt-0.5 text-success"
-                name="TickCircle"
+                className={cn('mt-0.5', sentTo.length > 0 ? 'text-success' : 'text-warning')}
+                name={sentTo.length > 0 ? 'TickCircle' : 'Danger'}
                 size={20}
               />
               <div>
                 <p className="m-0 text-sm font-medium text-foreground">
-                  The brief was sent to {sentTo.join(', ')}.
+                  {sentTo.length > 0
+                    ? `The ${subjectNoun} was sent to ${sentTo.join(', ')}.`
+                    : `The ${subjectNoun} could not be delivered yet.`}
                 </p>
                 <p className="m-0 mt-1 text-sm text-foreground-muted">
-                  Their response will appear on this page when they confirm or
-                  request changes. The secure link also gives them access to
-                  the client portal for this event.
+                  {sentTo.length > 0
+                    ? `Their response will appear here when they ${decisionVerb} it or request changes. The secure link also gives them access to the client portal for this event.`
+                    : 'Check the delivery issue and retry the invitation.'}
                 </p>
                 {failedTo.length > 0 ? (
                   <p className="m-0 mt-2 text-sm text-danger">

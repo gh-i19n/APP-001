@@ -25,6 +25,7 @@ interface ObjectivesEditorProps {
   readonly planId: string;
   readonly eventId?: string;
   readonly readOnly?: boolean;
+  readonly className?: string;
 }
 
 const METRIC_OPTIONS = [
@@ -82,6 +83,7 @@ export function ObjectivesEditor({
   planId,
   eventId,
   readOnly = false,
+  className,
 }: ObjectivesEditorProps) {
   const { data: objectives } = useObjectives(planId);
   const saveMutation = useSaveObjectivesMutation(planId, eventId);
@@ -171,7 +173,7 @@ export function ObjectivesEditor({
   const hasPersistedObjectives = (objectives?.length ?? 0) > 0;
 
   return (
-    <div className={cn("space-y-4")}>
+    <div className={cn(hasItems ? "space-y-4" : "flex h-full flex-col", className)}>
       {hasItems ? (
         <div className={cn("flex items-center justify-between gap-3")}>
           <div>
@@ -197,7 +199,7 @@ export function ObjectivesEditor({
       ) : (
         <div
           className={cn(
-            "rounded-lg border border-dashed border-border bg-surface-subtle/50 px-4 py-6 text-center",
+            "flex flex-1 flex-col justify-center rounded-lg border border-dashed border-border bg-surface-subtle/50 px-4 py-6 text-center",
           )}
         >
           <p className={cn("m-0 text-sm text-foreground-muted")}>

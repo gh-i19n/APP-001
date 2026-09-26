@@ -18,6 +18,7 @@ export type BigIdeaReviewData = {
   tokenStatus: "PENDING" | "APPROVED" | "CHANGES_REQUESTED";
   clientComment: string;
   expired: boolean;
+  superseded: boolean;
 };
 
 export type BriefUnderstandingReviewData = {

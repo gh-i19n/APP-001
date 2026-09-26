@@ -1459,10 +1459,11 @@ export class CorporateEventPlanService {
     const response = await this.http.get<ApiResponse<EventBigIdea>>(
       `/api/v1/planning/plans/${planId}/big-idea`,
     );
+    if (response?.status === 404) return null;
     if (response?.data?.status === "success" && response.data.data) {
       return response.data.data;
     }
-    return null;
+    throw new Error(response?.data?.message ?? "Unable to load the Big Idea.");
   }
 
   async patchBigIdeaDraft(
@@ -1503,13 +1504,26 @@ export class CorporateEventPlanService {
   async createBigIdeaReviewLink(
     planId: string,
     clientEmails: readonly string[],
-  ): Promise<{ batchId: string; sentCount: number }> {
+  ): Promise<{ batchId: string; sentCount: number; failedRecipients: string[] }> {
     const response = await this.http.post<
-      ApiResponse<{ batchId: string; sentCount: number }>
+      ApiResponse<{ batchId: string; sentCount: number; failedRecipients: string[] }>
     >(`/api/v1/planning/plans/${planId}/big-idea/review-link`, {
       clientEmails,
     });
     return unwrap(response?.data, "Unable to send Big Idea for review.");
+  }
+
+  async retryBigIdeaReviewDelivery(
+    planId: string,
+    batchId: string,
+    clientEmails: readonly string[],
+  ): Promise<{ batchId: string; sentCount: number; failedRecipients: string[] }> {
+    const response = await this.http.post<
+      ApiResponse<{ batchId: string; sentCount: number; failedRecipients: string[] }>
+    >(`/api/v1/planning/plans/${planId}/big-idea/review-link/${batchId}/retry`, {
+      clientEmails,
+    });
+    return unwrap(response?.data, "Unable to retry Big Idea delivery.");
   }
 
   async getBigIdeaReviewStatus(

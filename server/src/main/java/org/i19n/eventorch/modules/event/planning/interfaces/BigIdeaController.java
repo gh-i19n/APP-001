@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.BigIdeaGenerationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.BigIdeaExportService;
 import org.i19n.eventorch.modules.event.planning.application.review.BigIdeaReviewService;
-import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewStatusResponse;
@@ -19,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -90,10 +88,22 @@ public class BigIdeaController {
     public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createReviewLink(
         @PathVariable UUID planId, @Valid @RequestBody CreateReviewLinkRequest request
     ) {
-        List<BigIdeaReviewToken> tokens = bigIdeaReviewService.createAndSend(
+        var result = bigIdeaReviewService.createAndSend(
             planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
         return ResponseEntity.ok(ApiResponse.success(
-            new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
+            new BigIdeaReviewLinkResponse(result.batchId(), result.sentCount(), result.failedRecipients())));
+    }
+
+    @PostMapping("/review-link/{batchId}/retry")
+    @PreAuthorize("@eventPerms.canByPlanAction(#planId, 'APPROVE_PLAN')")
+    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> retryReviewDelivery(
+        @PathVariable UUID planId, @PathVariable UUID batchId,
+        @Valid @RequestBody CreateReviewLinkRequest request
+    ) {
+        var result = bigIdeaReviewService.retryFailedDelivery(planId, tenantContext.getOrganizationId(),
+            tenantContext.getUserId(), batchId, request.clientEmails());
+        return ResponseEntity.ok(ApiResponse.success(
+            new BigIdeaReviewLinkResponse(result.batchId(), result.sentCount(), result.failedRecipients())));
     }
 
     @GetMapping("/review-status")

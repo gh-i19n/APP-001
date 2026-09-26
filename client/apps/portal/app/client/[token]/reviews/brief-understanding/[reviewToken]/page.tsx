@@ -3,6 +3,25 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
+import { Textarea } from "@eventorch/ui/components/textarea";
+import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@eventorch/ui/components/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@eventorch/ui/components/dialog";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
   InlineNotice,
@@ -37,7 +56,7 @@ type ReviewData = {
   clarificationQuestions: PlanningIssue[];
 };
 
-type Screen = "loading" | "error" | "expired" | "review" | "done";
+type Screen = "loading" | "error" | "expired" | "review";
 
 async function fetchReview(token: string): Promise<ReviewData> {
   const data = await reviewService.getReview(token);
@@ -64,10 +83,20 @@ export default function BriefUnderstandingReviewPage() {
   const [decision, setDecision] = useState<
     "APPROVED" | "CHANGES_REQUESTED" | null
   >(null);
+  const [completedDecision, setCompletedDecision] = useState<
+    "APPROVED" | "CHANGES_REQUESTED" | null
+  >(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  function closeDecisionDialog() {
+    if (submitting) return;
+    setDecision(null);
+    setError(null);
+  }
 
   useEffect(() => {
     if (!reviewToken) return;
@@ -80,7 +109,7 @@ export default function BriefUnderstandingReviewPage() {
   }, [reviewToken]);
 
   async function handleSubmit() {
-    if (!reviewToken || !decision) return;
+    if (!reviewToken || !decision || submitting) return;
     if (decision === "CHANGES_REQUESTED" && !comment.trim()) {
       setError("Please explain what needs to be corrected.");
       return;
@@ -95,7 +124,9 @@ export default function BriefUnderstandingReviewPage() {
       const rawValue = answers[question.id] ?? "";
       const validationError = validateResolutionValue(rawValue, field);
       if (decision === "APPROVED" && validationError) {
-        setError(`${question.question}: ${validationError}`);
+        setError(
+          `${question.question}: ${validationError} Close this dialog to answer it in the brief.`,
+        );
         return;
       }
       if (!rawValue.trim()) continue;
@@ -107,18 +138,57 @@ export default function BriefUnderstandingReviewPage() {
     setSubmitting(true);
     setError(null);
     try {
+      const submittedComment = comment.trim();
       await submitDecision(
         reviewToken,
         decision,
-        comment.trim(),
+        submittedComment,
         answerPayload,
       );
-      setScreen("done");
+      try {
+        setData(await fetchReview(reviewToken));
+      } catch {
+        setData((current) =>
+          current
+            ? { ...current, tokenStatus: decision, clientComment: submittedComment }
+            : current,
+        );
+      }
+      setCompletedDecision(decision);
+      setDecision(null);
+      setFeedbackOpen(true);
     } catch (submissionError) {
+      let latestReview: ReviewData | null = null;
+      try {
+        latestReview = await fetchReview(reviewToken);
+      } catch {
+        // The review status is unavailable, so avoid claiming the submission failed.
+      }
+      if (latestReview) {
+        setData(latestReview);
+        if (latestReview.tokenStatus === decision) {
+          setCompletedDecision(decision);
+          setDecision(null);
+          setFeedbackOpen(true);
+          return;
+        }
+        if (latestReview.expired) {
+          setDecision(null);
+          setScreen("expired");
+          return;
+        }
+        if (latestReview.tokenStatus !== "PENDING") {
+          setDecision(null);
+          setScreen("review");
+          return;
+        }
+      }
       setError(
-        submissionError instanceof Error
-          ? submissionError.message
-          : "Something went wrong.",
+        latestReview
+          ? submissionError instanceof Error
+            ? submissionError.message
+            : "We couldn't send your response. Please try again."
+          : "We couldn't confirm whether your response was received. Reopen this review link to check its status before sending again.",
       );
     } finally {
       setSubmitting(false);
@@ -165,20 +235,45 @@ export default function BriefUnderstandingReviewPage() {
       ) : null}
       {screen === "review" && understanding && data ? (
         <>
-          <div className="mb-8 max-w-3xl">
-            <p className="m-0 text-sm font-medium text-foreground-muted">
-              Event brief
-            </p>
-            <h1 className="m-0 mt-1 text-2xl font-semibold tracking-tight text-foreground">
-              {data.eventName}
-            </h1>
-            <p className="m-0 mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted">
-              Review the details below. Confirm them if they match your request,
-              or tell the planning team what to change.
-            </p>
+          <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+            <div className="min-w-0 max-w-3xl">
+              <p className="m-0 text-sm font-medium text-foreground-muted">
+                Event brief
+              </p>
+              <h1 className="m-0 mt-1 text-2xl font-semibold tracking-tight text-foreground">
+                {data.eventName}
+              </h1>
+              <p className="m-0 mt-3 max-w-2xl text-sm leading-relaxed text-foreground-muted">
+                {data.tokenStatus === "PENDING"
+                  ? "Review the details below. Confirm them if they match your request, or tell the planning team what to change."
+                  : "You can continue reviewing the brief below."}
+              </p>
+            </div>
+            {data.tokenStatus !== "PENDING" ? (
+              <InlineNotice
+                className="lg:w-80 lg:shrink-0"
+                icon={<Icon name="Check" size={16} />}
+                title={
+                  data.tokenStatus === "APPROVED"
+                    ? "Your confirmation is recorded"
+                    : "Your change request is recorded"
+                }
+                tone="ok"
+              >
+                <InlineNoticeDescription>
+                  The planning team has been notified.
+                </InlineNoticeDescription>
+                {data.clientComment ? (
+                  <p className="m-0 mt-3 rounded-lg bg-surface p-3 text-sm text-foreground-muted">
+                    {data.clientComment}
+                  </p>
+                ) : null}
+              </InlineNotice>
+            ) : null}
           </div>
           <BriefUnderstandingDocument
             clarificationQuestionsContent={
+              data.tokenStatus === "PENDING" &&
               data.clarificationQuestions.length > 0 ? (
                 <ClientClarificationSurvey
                   answers={answers}
@@ -196,100 +291,193 @@ export default function BriefUnderstandingReviewPage() {
             showOutline={false}
             understanding={understanding}
           />
-          {data.tokenStatus !== "PENDING" ? (
-            <InlineNotice
-              className="mt-8"
-              icon={
-                <Icon
-                  name={
-                    data.tokenStatus === "APPROVED" ? "Check" : "AlertTriangle"
-                  }
-                  size={16}
-                />
-              }
-              title={
-                data.tokenStatus === "APPROVED"
-                  ? "Understanding of the brief confirmed"
-                  : "Changes already requested"
-              }
-              tone={data.tokenStatus === "APPROVED" ? "ok" : "warn"}
+          {data.tokenStatus === "PENDING" ? (
+            <section
+              aria-labelledby="brief-response-heading"
+              className="mt-10 w-full"
             >
-              <InlineNoticeDescription>
-                Your response has been recorded. You can still review the
-                full document above.
-              </InlineNoticeDescription>
-              {data.clientComment ? (
-                <p className="m-0 mt-3 rounded-lg bg-surface p-3 text-sm text-foreground-muted">
-                  {data.clientComment}
-                </p>
-              ) : null}
-            </InlineNotice>
-          ) : (
-            <section className="mt-8 max-w-4xl rounded-xl border border-border bg-surface p-5 sm:p-6">
-                <h2 className="m-0 text-base font-semibold text-foreground">
-                  Your response
-                </h2>
-                <p className="mt-1 text-sm text-foreground-muted">
-                  Confirm that this brief reflects your request, or request
-                  changes before the planning team continues.
-                </p>
-                {decision === "CHANGES_REQUESTED" ? (
-                  <textarea
-                    className="mt-3 h-28 w-full resize-none rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground focus:border-foreground focus:outline-none"
-                    onChange={(event) => setComment(event.target.value)}
-                    placeholder="Describe what is missing, incorrect, or misunderstood."
-                    value={comment}
+              <h2
+                className="m-0 text-lg font-semibold text-foreground"
+                id="brief-response-heading"
+              >
+                Your response
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-foreground-muted">
+                Choose how to respond after reviewing the brief. The planning
+                team will receive your response.
+              </p>
+
+              <div
+                aria-label="Choose your response"
+                className="mt-5 grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
+                role="group"
+              >
+                <MainButton
+                  aria-haspopup="dialog"
+                  className="h-auto min-h-24 w-full items-start justify-start whitespace-normal rounded-lg border-0 bg-success-subtle p-4 text-left hover:bg-success/15 sm:p-5"
+                  isDisabled={submitting}
+                  onClick={() => {
+                    setDecision("APPROVED");
+                    setError(null);
+                  }}
+                  type="button"
+                  variant="ghost"
+                >
+                  <Icon
+                    className="mt-0.5 shrink-0 text-success"
+                    name="TickCircle"
+                    size={18}
                   />
-                ) : null}
+                  <span className="block min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-success">
+                      Confirm the brief
+                    </span>
+                    <span className="mt-1 block text-sm font-normal leading-relaxed text-foreground-muted">
+                      The details match your request.
+                    </span>
+                  </span>
+                </MainButton>
+                <MainButton
+                  aria-haspopup="dialog"
+                  className="h-auto min-h-24 w-full items-start justify-start whitespace-normal rounded-lg border-0 bg-transparent p-4 text-left hover:bg-warning-subtle sm:p-5"
+                  isDisabled={submitting}
+                  onClick={() => {
+                    setDecision("CHANGES_REQUESTED");
+                    setError(null);
+                  }}
+                  type="button"
+                  variant="ghost"
+                >
+                  <Icon
+                    className="mt-0.5 shrink-0 text-warning"
+                    name="Edit"
+                    size={16}
+                  />
+                  <span className="block min-w-0 flex-1">
+                    <span className="block font-medium text-foreground">
+                      Request changes
+                    </span>
+                    <span className="mt-1 block text-sm font-normal leading-relaxed text-foreground-muted">
+                      Tell the planning team what needs correcting.
+                    </span>
+                  </span>
+                </MainButton>
+              </div>
+
+              <ConfirmDialog
+                confirmLabel="Send confirmation"
+                description="Confirm that the brief reflects your request. Answer any open clarification questions before sending. The planning team will receive your confirmation."
+                isPending={submitting}
+                onConfirm={handleSubmit}
+                onOpenChange={(open) => {
+                  if (!open) closeDecisionDialog();
+                }}
+                open={decision === "APPROVED"}
+                pendingLabel="Sending confirmation…"
+                title="Confirm the brief?"
+              >
                 {error ? (
-                  <p className="mt-3 text-xs text-danger">{error}</p>
+                  <p className="m-0 text-sm text-danger" role="alert">
+                    {error}
+                  </p>
                 ) : null}
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <MainButton
-                    onClick={() => setDecision("APPROVED")}
-                    type="button"
-                    variant="primary"
-                  >
-                    <Icon name="Check" size={13} />
-                    Confirm understanding of the brief
-                  </MainButton>
-                  <MainButton
-                    onClick={() => setDecision("CHANGES_REQUESTED")}
-                    type="button"
-                    variant="outline"
-                  >
-                    <Icon name="AlertTriangle" size={13} />
-                    Request changes
-                  </MainButton>
-                  {decision ? (
-                    <MainButton
-                      isDisabled={
-                        submitting ||
-                        (decision === "CHANGES_REQUESTED" && !comment.trim())
+              </ConfirmDialog>
+
+              <Dialog
+                onOpenChange={(open) => {
+                  if (!open) closeDecisionDialog();
+                }}
+                open={decision === "CHANGES_REQUESTED"}
+              >
+                <DialogContent hideClose>
+                  <DialogHeader>
+                    <DialogTitle>Request changes</DialogTitle>
+                    <DialogDescription>
+                      Tell the planning team what needs correcting before they
+                      continue with the brief.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-2">
+                    <label
+                      className="block text-sm font-medium text-foreground"
+                      htmlFor="brief-change-request"
+                    >
+                      What needs to change? (required)
+                    </label>
+                    <Textarea
+                      aria-describedby={
+                        error && !comment.trim()
+                          ? "brief-response-error"
+                          : undefined
                       }
+                      aria-invalid={Boolean(error) && !comment.trim()}
+                      className="min-h-32 resize-y bg-surface"
+                      disabled={submitting}
+                      id="brief-change-request"
+                      onChange={(event) => {
+                        setComment(event.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Describe the changes you need"
+                      value={comment}
+                    />
+                  </div>
+                  {error ? (
+                    <p
+                      className="m-0 text-sm text-danger"
+                      id="brief-response-error"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  ) : null}
+                  <DialogFooter>
+                    <MainButton
+                      isDisabled={submitting}
+                      onClick={closeDecisionDialog}
+                      type="button"
+                      variant="outline"
+                    >
+                      Cancel
+                    </MainButton>
+                    <MainButton
+                      isDisabled={submitting}
                       isLoading={submitting}
                       onClick={handleSubmit}
                       type="button"
+                      variant="primary"
                     >
-                      {submitting ? "Submitting..." : "Submit response"}
+                      {submitting ? "Sending request…" : "Send change request"}
                     </MainButton>
-                  ) : null}
-                </div>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </section>
-          )}
+          ) : null}
         </>
       ) : null}
-      {screen === "done" ? (
-        <MessageCard
-          icon={decision === "APPROVED" ? "Check" : "AlertTriangle"}
-          message="The planning team has been notified of your response."
-          title={
-            decision === "APPROVED"
-              ? "Understanding of the brief confirmed"
-              : "Feedback submitted"
-          }
-        />
-      ) : null}
+      <AlertDialog onOpenChange={setFeedbackOpen} open={feedbackOpen}>
+        <AlertDialogContent>
+          <span className="flex size-10 items-center justify-center rounded-full bg-success-subtle">
+            <Icon className="text-success" name="TickCircle" size={22} />
+          </span>
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle>
+              {completedDecision === "APPROVED"
+                ? "Your confirmation is recorded"
+                : "Your change request is recorded"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {completedDecision === "APPROVED"
+                ? "Your confirmation has been sent to the planning team."
+                : "Your requested changes have been sent to the planning team."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction>Done</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

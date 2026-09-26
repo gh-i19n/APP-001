@@ -12,6 +12,7 @@ export interface EditorShellProps {
   readonly onSave: () => void;
   readonly onCancel: () => void;
   readonly showControls?: boolean;
+  readonly inlineControls?: boolean;
   readonly error?: string | null;
   readonly children: React.ReactNode;
 }
@@ -28,6 +29,7 @@ export function EditorShell({
   onSave,
   onCancel,
   showControls = false,
+  inlineControls = false,
   error,
   children,
 }: EditorShellProps) {
@@ -36,7 +38,7 @@ export function EditorShell({
       {showControls ? (
         <div
           className={
-            editing
+            editing || inlineControls
               ? "mb-3 flex items-center justify-end gap-2"
               : "absolute -top-1 right-0 flex items-center gap-2"
           }

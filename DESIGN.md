@@ -110,11 +110,12 @@ Dark mode overrides the same semantic roles; components never branch to a second
 
 ### Weight contract
 
-- `400` regular: body copy, descriptions, values, inactive navigation.
+- `300` light: body copy, descriptions, values.
+- `400` regular: the default for anything without an explicit weight, inactive navigation.
 - `500` medium: buttons, labels, table headers, active navigation, metadata.
 - `600` semibold: page, section, card, and dialog headings.
 - `700` bold: exceptional numeric emphasis only. Do not use bold as the default heading weight.
-- Do not use `300`, `800`, or `900` in application UI.
+- Do not use `800` or `900` in application UI.
 
 ### Type scale
 

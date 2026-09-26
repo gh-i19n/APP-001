@@ -1145,6 +1145,7 @@ export interface BigIdeaReviewRecipientStatus {
   readonly clientComment: string | null;
   readonly expiresAt: string;
   readonly expired: boolean;
+  readonly deliveryStatus: "PENDING" | "SENT" | "FAILED";
 }
 
 export interface BigIdeaReviewStatus {

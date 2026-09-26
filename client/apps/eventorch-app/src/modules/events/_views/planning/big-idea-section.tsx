@@ -2,6 +2,7 @@
 
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import {
   Accordion,
   AccordionContent,
@@ -45,6 +46,7 @@ import {
   useExportBigIdeaMutation,
   usePlanningDashboardSnapshotByEvent,
   useCreateBigIdeaReviewLinkMutation,
+  useRetryBigIdeaReviewDeliveryMutation,
   useBigIdeaReviewStatus,
   useObjectives,
 } from '../../hooks/use-corporate-plan'
@@ -95,7 +97,7 @@ function FieldRow({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 gap-1.5 border-t border-border py-3 first:border-t-0 sm:grid-cols-3 sm:gap-4',
+        'grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-3 sm:gap-4',
       )}
     >
       <span
@@ -203,37 +205,48 @@ function BigIdeaReviewPanel({
   bigIdeaStatus,
   clientContacts,
   eventId,
-  readOnly = false,
+  conceptLocked = false,
+  canShare = false,
 }: {
   readonly planId?: string
   readonly bigIdeaStatus: BigIdeaStatus | null
   readonly clientContacts?: ReadonlyArray<ClientContact>
   readonly eventId?: string
-  readonly readOnly?: boolean
+  readonly conceptLocked?: boolean
+  readonly canShare?: boolean
 }) {
   const reviewQuery = useBigIdeaReviewStatus(planId)
   const createReviewMutation = useCreateBigIdeaReviewLinkMutation(planId)
+  const retryDeliveryMutation = useRetryBigIdeaReviewDeliveryMutation(planId)
   const review = reviewQuery.data
   const contacts = clientContacts ?? []
   const pendingRecipients =
     review?.recipients.filter(
-      (recipient) => recipient.status === 'PENDING' && !recipient.expired,
+      (recipient) => recipient.status === 'PENDING' && !recipient.expired
+        && recipient.deliveryStatus === 'SENT',
     ) ?? []
+  const failedRecipients = review?.recipients.filter(
+    (recipient) => recipient.status === 'PENDING' && !recipient.expired
+      && recipient.deliveryStatus !== 'SENT',
+  ) ?? []
+  const approvedCount = review?.recipients.filter(
+    (recipient) => recipient.status === 'APPROVED',
+  ).length ?? 0
   const changeRequests =
     review?.recipients.filter(
       (recipient) => recipient.status === 'CHANGES_REQUESTED',
     ) ?? []
 
-  if (readOnly || bigIdeaStatus === 'APPROVED') {
+  if (conceptLocked || bigIdeaStatus === 'APPROVED') {
     return (
       <ReviewStateSummary
         description={
-          readOnly
+          conceptLocked
             ? 'This direction is part of the signed Concept baseline.'
             : 'Client-approved direction. Regenerating starts a new approval cycle.'
         }
         icon='TickCircle'
-        title={readOnly ? 'Concept approved and locked' : 'Big Idea approved'}
+        title={conceptLocked ? 'Concept approved and locked' : 'Big Idea approved'}
         tone='success'
       />
     )
@@ -251,19 +264,56 @@ function BigIdeaReviewPanel({
     )
   }
 
-  if (pendingRecipients.length > 0 && changeRequests.length === 0) {
-    return (
-      <ReviewStateSummary
-        description={`Sent to ${formatRecipientNames(pendingRecipients)}.`}
-        icon='Clock'
-        title='Awaiting client review'
-        tone='warning'
-      />
-    )
+  if (reviewQuery.isError) {
+    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Review status is unavailable' tone='warn'>
+      <div className='flex flex-wrap items-center gap-3'>
+        <span>We could not verify whether a review is already active.</span>
+        <MainButton onClick={() => void reviewQuery.refetch()} size='sm' type='button' variant='outline'>Retry</MainButton>
+      </div>
+    </InlineNotice>
   }
 
+  const activeReview = bigIdeaStatus === 'UNDER_REVIEW' && review != null
+  const expiredReview = activeReview && review.recipients.some(
+    (recipient) => recipient.status === 'PENDING' && recipient.expired,
+  )
+  const updatedSinceReview = bigIdeaStatus === 'GENERATED' && review != null
+    && review.recipients.some((recipient) => recipient.status === 'PENDING')
+  const failedEmails = failedRecipients.map((recipient) => recipient.clientEmail)
+    .filter((email): email is string => Boolean(email))
+
   return (
-    <div className={cn('space-y-3')}>
+    <div className={cn('flex flex-col gap-4 rounded-lg bg-surface-subtle px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6')}>
+      <div className='min-w-0 flex-1'>
+      {expiredReview ? (
+        <ReviewStateSummary
+          description='A review link expired before every recipient responded. Send a new request to continue.'
+          icon='Clock'
+          title='Review request expired'
+          tone='warning'
+        />
+      ) : failedRecipients.length > 0 && activeReview ? (
+        <ReviewStateSummary
+          description={`Delivery is unconfirmed for ${formatRecipientNames(failedRecipients)}. ${approvedCount} of ${review?.recipients.length ?? 0} approved.`}
+          icon='Danger'
+          title='Check review delivery'
+          tone='warning'
+        />
+      ) : pendingRecipients.length > 0 && activeReview && changeRequests.length === 0 ? (
+        <ReviewStateSummary
+          description={`${approvedCount} of ${review?.recipients.length ?? 0} approved · Waiting for ${formatRecipientNames(pendingRecipients)}.`}
+          icon='Clock'
+          title='Awaiting client review'
+          tone='warning'
+        />
+      ) : updatedSinceReview ? (
+        <ReviewStateSummary
+          description='The Big Idea changed after the last request. Pending responses can no longer be submitted.'
+          icon='Refresh'
+          title='Share the updated direction'
+          tone='warning'
+        />
+      ) : null}
       {changeRequests.length > 0 ? (
         <InlineNotice
           icon={<Icon name='Danger' size={14} />}
@@ -290,36 +340,47 @@ function BigIdeaReviewPanel({
           </div>
         </InlineNotice>
       ) : null}
-
-      {/*
-        Sending the Big Idea for client approval is a major request lifecycle,
-        so it runs through the same guided journey as the Brief Understanding
-        rather than an inline recipient picker. The flow owns recipient
-        selection, the add-a-contact detour, confirmation and the terminal
-        acknowledgement — including the explanatory copy — so the trigger
-        stands alone here rather than repeating it as a panel title.
-        See ShareForReviewFlow for the step contract.
-      */}
-      {/* Full-width primary CTA on mobile (so it doesn't sit as a lone
-          right-aligned button above a mismatched Regenerate row), auto-width
-          and right-aligned from sm up. */}
-      <div className={cn('flex justify-stretch sm:justify-end')}>
+      {!review || (!activeReview && !updatedSinceReview && changeRequests.length === 0) ? (
+        <p className='m-0 text-sm text-foreground-muted'>
+          {canShare ? 'Share this direction when it is ready for the client to approve.' : 'This direction has not been sent for client review.'}
+        </p>
+      ) : null}
+      </div>
+      {canShare ? <div className={cn('flex shrink-0 flex-col gap-2 sm:items-end')}>
+        {failedEmails.length > 0 && activeReview && !expiredReview ? <MainButton
+          isDisabled={retryDeliveryMutation.isPending}
+          onClick={() => retryDeliveryMutation.mutate(
+            { batchId: review?.batchId ?? '', clientEmails: failedEmails },
+            {
+              onSuccess: (result) => {
+                if (result.failedRecipients.length > 0) feedback.error('Some invitations still could not be delivered.')
+                else feedback.success('Invitations sent')
+              },
+              onError: (error) => feedback.error(error, 'Could not retry delivery.'),
+            },
+          )}
+          size='sm' type='button' variant='outline'
+        ><Icon name='Refresh' size={14} /> Retry undelivered invitations</MainButton> : null}
+        {(!activeReview || expiredReview) ? (
         <ShareForReviewFlow
           clientContacts={contacts}
           disabled={!planId}
+          decisionVerb='approve'
           eventId={eventId}
           isSending={createReviewMutation.isPending}
           onSend={(emails) => createReviewMutation.mutateAsync([...emails])}
+          onRetryFailed={(batchId, emails) => retryDeliveryMutation.mutateAsync({ batchId, clientEmails: emails })}
           subjectDescription='Share the Big Idea with the client stakeholders responsible for approving the creative direction.'
           subjectNoun='Big Idea'
           triggerClassName={cn('w-full sm:w-auto')}
           triggerLabel={
-            changeRequests.length > 0
-              ? 'Re-send for client approval'
+            review
+              ? 'Send new review request'
               : 'Share with client for approval'
           }
         />
-      </div>
+        ) : null}
+      </div> : null}
     </div>
   )
 }
@@ -612,7 +673,7 @@ function StrategicFoundationSection({
         )}
       </div>
       {planId && !readOnly ? (
-        <div className={cn('mt-4 border-t border-border pt-4')}>
+        <div className={cn('mt-5')}>
           <BigIdeaStrategicFoundationEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -681,7 +742,7 @@ function AudienceSection({
                 <div
                   key={row.dim}
                   className={cn(
-                    'grid grid-cols-1 gap-2 border-t border-border px-3 py-3 text-xs leading-normal first:border-t-0 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:first:border-t',
+                    'grid grid-cols-1 gap-2 px-3 py-3 text-xs leading-normal sm:grid-cols-3 sm:gap-3 sm:px-4',
                   )}
                 >
                   <span
@@ -717,7 +778,7 @@ function AudienceSection({
         </div>
       )}
       {planId && !readOnly ? (
-        <div className={cn('mt-4 border-t border-border pt-4')}>
+        <div className={cn('mt-5')}>
           <BigIdeaAudienceEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -786,7 +847,7 @@ function ExperiencePrinciplesSection({
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className={cn('divide-y divide-border')}>
+      <div className={cn('space-y-1')}>
         {bigIdea.experiencePrinciples.map((p, index) => (
           <PrincipleCard index={index} key={p.title} principle={p} />
         ))}
@@ -850,7 +911,7 @@ function ApplicationGuideSection({
         ))}
       </div>
       {planId && !readOnly ? (
-        <div className={cn('mt-4 border-t border-border pt-4')}>
+        <div className={cn('mt-5')}>
           <BigIdeaApplicationGuideEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -919,7 +980,7 @@ function VisualDirectionSection({
         <FieldRow label='Stage Direction' text={vd.stageDirection} />
         <FieldRow label='Brand Guardrails' text={vd.brandGuardrails} />
         {vd.keyWords?.length > 0 && (
-          <div className={cn('py-3 border-t border-border first:border-t-0')}>
+          <div className={cn('py-3')}>
             <span
               className={cn(
                 'block text-xs font-medium text-foreground-muted mb-2',
@@ -931,7 +992,7 @@ function VisualDirectionSection({
           </div>
         )}
         {vd.visualMetaphors?.length > 0 && (
-          <div className={cn('py-3 border-t border-border')}>
+          <div className={cn('py-3')}>
             <span
               className={cn(
                 'block text-xs font-medium text-foreground-muted mb-2',
@@ -943,7 +1004,7 @@ function VisualDirectionSection({
           </div>
         )}
         {vd.thingsToAvoid?.length > 0 && (
-          <div className={cn('py-3 border-t border-border')}>
+          <div className={cn('py-3')}>
             <span
               className={cn(
                 'block text-xs font-medium text-foreground-muted mb-2',
@@ -960,7 +1021,7 @@ function VisualDirectionSection({
         )}
       </div>
       {planId && !readOnly ? (
-        <div className={cn('mt-4 border-t border-border pt-4')}>
+        <div className={cn('mt-5')}>
           <BigIdeaVisualDirectionEditor planId={planId} bigIdea={bigIdea} />
         </div>
       ) : null}
@@ -987,7 +1048,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
     <CollapsibleSection title='AI Metadata' value='ai-metadata'>
       <div className={cn('mt-1')}>
         {meta.confidenceScore != null && (
-          <div className={cn('py-3 border-t border-border first:border-t-0')}>
+          <div className={cn('py-3')}>
             <div className={cn('flex items-center justify-between mb-1.5')}>
               <span className={cn('text-xs font-medium text-foreground-muted')}>
                 Confidence
@@ -1005,7 +1066,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.assumptions?.length > 0 && (
-          <div className={cn('py-3 border-t border-border')}>
+          <div className={cn('py-3')}>
             <span
               className={cn(
                 'block text-xs font-medium text-foreground-muted mb-2',
@@ -1029,7 +1090,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.warnings?.length > 0 && (
-          <div className={cn('py-3 border-t border-border')}>
+          <div className={cn('py-3')}>
             <span className={cn('mb-2 block text-xs font-medium text-warning')}>
               Warnings
             </span>
@@ -1053,7 +1114,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.missingInputs?.length > 0 && (
-          <div className={cn('py-3 border-t border-border')}>
+          <div className={cn('py-3')}>
             <span
               className={cn(
                 'block text-xs font-medium text-foreground-muted mb-2',
@@ -1249,29 +1310,8 @@ export function BigIdeaBlueprintCard({
   )
 }
 
-/**
- * Presents the Direction checkpoint and keeps generation behind its real
- * prerequisites: a confirmed Brief Understanding and at least one objective.
- */
-interface BigIdeaSectionProperties {
-  /**
-   * Renders ONLY one slice of the Big Idea's actions so a page can place each
-   * where it belongs instead of bunching them at the foot of the blueprint:
-   *
-   * - `"share"`: just the "Share with client for approval" lifecycle CTA — the
-   *   thing the planner comes here to do — for hosting in the page header.
-   * - `"maintenance"`: just Regenerate + the export overflow, for the
-   *   blueprint's own toolbar.
-   *
-   * When a slot is given the section is mounted an extra time purely for that
-   * action cluster, which is safe because all of its state comes from shared
-   * queries rather than local component state. With no slot it renders the full
-   * document, whose toolbar hosts the maintenance actions.
-   */
-  readonly slot?: 'share' | 'maintenance'
-}
-
-export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
+/** Presents the direction, its review state, and its document actions once. */
+export function BigIdeaSection() {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
@@ -1288,7 +1328,17 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
       : null,
     'EDIT_CONCEPT',
   )
+  const canApprovePlan = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
+    'APPROVE_PLAN',
+  )
   const readOnly = conceptLocked || !canEditConcept
+  const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false)
 
   const bigIdeaQuery = useBigIdea(planId)
   const understandingQuery = useBriefUnderstanding(planId)
@@ -1299,8 +1349,10 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
   const bigIdea = bigIdeaQuery.data
   const isLoading = bigIdeaQuery.isLoading
   const isGenerating = generateMutation.isPending
-  const understandingConfirmed = understandingQuery.data?.status === 'CONFIRMED'
+  const hasConfirmedBrief = Boolean(understandingQuery.data?.latestConfirmedVersionId)
+  const briefHasNewEdits = hasConfirmedBrief && understandingQuery.data?.status !== 'CONFIRMED'
   const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0
+  const prerequisitesReady = hasConfirmedBrief && hasObjectives
 
   /** Starts Big Idea generation only after the visible prerequisite checks pass. */
   function handleGenerate() {
@@ -1332,13 +1384,7 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     }
   }
 
-  // A `slot` render only contributes an action cluster to another surface (the
-  // page header or the blueprint toolbar). Loading, generating and empty states
-  // belong to the document body, so a slot render stays silent through them and
-  // simply shows nothing until there is a Big Idea to act on.
-  if (slot && (isLoading || isGenerating)) return null
-
-  if (isLoading) {
+  if (snapshotQuery.isLoading || authorization.isLoading || isLoading) {
     return (
       <div className={cn('h-10 flex items-center')}>
         <span className={cn('text-xs text-foreground-muted')}>Loading…</span>
@@ -1346,7 +1392,25 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     )
   }
 
-  if (isGenerating) {
+  if (snapshotQuery.isError || authorization.isError || bigIdeaQuery.isError) {
+    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Could not load the Big Idea' tone='warn'>
+      <div className='flex flex-wrap items-center gap-3'>
+        <span>Your work has not changed. Try loading it again.</span>
+        <MainButton onClick={() => {
+          void snapshotQuery.refetch()
+          void authorization.refetch()
+          void bigIdeaQuery.refetch()
+        }} size='sm' type='button' variant='outline'>Retry</MainButton>
+      </div>
+    </InlineNotice>
+  }
+
+  if (!planId) {
+    return <EmptyState icon={<Icon name='Danger' size={20} />} title='Planning workspace unavailable'
+      description='Open the event overview or ask the lead planner to check this event’s planning setup.' />
+  }
+
+  if (isGenerating && !bigIdea) {
     return (
       <div
         className={cn(
@@ -1380,15 +1444,11 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent
 
   if (!bigIdea || !hasBlueprintContent) {
-    // No Big Idea yet: a slot render (header/toolbar) has nothing to act on, so
-    // it shows nothing — the generate prompt lives in the document body only.
-    if (slot) return null
-
-    const blocked = readOnly || !understandingConfirmed || !hasObjectives
+    const blocked = readOnly || !prerequisitesReady || understandingQuery.isError || objectivesQuery.isError
 
     return (
       <EmptyState
-        className='mt-4 rounded-2xl bg-surface border border-border'
+        className='h-full rounded-xl border border-border bg-surface px-6 py-8 md:px-10 md:py-12'
         icon={
           <Icon
             className={cn(
@@ -1434,9 +1494,11 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
                 You have read-only access to the Big Idea. Concept governance
                 must make changes.
               </p>
-            ) : !understandingConfirmed ? (
+            ) : understandingQuery.isError || objectivesQuery.isError ? (
+              <p className='m-0 text-xs text-foreground-muted'>Could not check the brief or objectives. Reload this page and try again.</p>
+            ) : !hasConfirmedBrief ? (
               <p className={cn('m-0 text-xs text-foreground-muted')}>
-                Needs the Brief Understanding confirmed first —{' '}
+                Confirm the Brief Understanding at least once first —{' '}
                 <Link
                   className={cn(
                     'font-medium text-link underline underline-offset-4',
@@ -1467,24 +1529,14 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     )
   }
 
-  /*
-   * The blueprint's actions, sat above the document rather than at its foot.
-   * Regenerate and the approval CTA stay visible because they are the two
-   * things a planner comes here to do; the exports collapse into a quiet
-   * overflow menu, matching BriefUnderstandingMenu on the UOB — four
-   * side-by-side buttons crowded the row and gave file downloads the same
-   * weight as sending for approval.
-   */
-  // The "Share with client for approval" lifecycle CTA. It is hosted in the
-  // page header (via slot="share") so the primary action sits with the page
-  // title, matching the Brief page's "Add new source" placement.
   const shareAction = (
     <BigIdeaReviewPanel
       bigIdeaStatus={bigIdea.status}
       clientContacts={snapshotQuery.data?.overview.clientContacts}
       eventId={eventId}
       planId={planId}
-      readOnly={readOnly}
+      conceptLocked={conceptLocked}
+      canShare={canApprovePlan && !conceptLocked && !isGenerating}
     />
   )
 
@@ -1497,8 +1549,8 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
       {!readOnly && (
         <MainButton
           className={cn('w-full sm:w-auto')}
-          isDisabled={isGenerating}
-          onClick={handleGenerate}
+          isDisabled={isGenerating || !prerequisitesReady}
+          onClick={() => setConfirmRegenerateOpen(true)}
           size='sm'
           type='button'
           variant='primaryOutline'
@@ -1539,23 +1591,33 @@ export function BigIdeaSection({ slot }: BigIdeaSectionProperties = {}) {
     </span>
   )
 
-  // Slot renders contribute just one action cluster to another surface.
-  if (slot === 'share') return shareAction
-  if (slot === 'maintenance') return maintenanceActions
-
   return (
-    <div className={cn('flex flex-col gap-3')}>
-      {/*
-        The blueprint toolbar now hosts only the document's maintenance actions
-        (regenerate/export); the Share-for-approval CTA has moved up to the page
-        header, so it is not repeated here.
-      */}
+    <div className={cn('flex flex-col gap-5')}>
+      {briefHasNewEdits ? <InlineNotice icon={<Icon name='Clock' size={16} />} title='The brief has newer edits' tone='info'>
+        This direction can use the current brief draft. Review those edits before sharing it with the client.
+      </InlineNotice> : null}
+      {bigIdea.status === 'UNDER_REVIEW' && !readOnly ? <p className='m-0 text-xs text-foreground-muted'>
+        Editing or regenerating this direction will close the current review. Share the updated version when it is ready.
+      </p> : null}
+      {isGenerating ? <InlineNotice icon={<Icon name='Refresh' size={16} />} title='Regenerating the Big Idea' tone='info'>
+        The current version remains available while the new direction is prepared.
+      </InlineNotice> : null}
+      {shareAction}
       <BigIdeaBlueprintCard
         actions={maintenanceActions}
         bigIdea={bigIdea}
         planId={planId}
         readOnly={readOnly}
       />
+      <AppDialog open={confirmRegenerateOpen} onOpenChange={setConfirmRegenerateOpen}
+        title='Regenerate the Big Idea?'
+        description='The current working direction will be replaced. Approved versions remain in history.'
+        footer={<div className='flex justify-end gap-2'>
+          <MainButton onClick={() => setConfirmRegenerateOpen(false)} type='button' variant='outline'>Cancel</MainButton>
+          <MainButton onClick={() => { setConfirmRegenerateOpen(false); handleGenerate() }} type='button' variant='primary'>Regenerate</MainButton>
+        </div>}>
+        <p className='m-0 text-sm text-foreground-muted'>If clients are reviewing this direction, their pending requests will no longer accept responses. You will need to share the new version.</p>
+      </AppDialog>
     </div>
   )
 }
@@ -1571,6 +1633,8 @@ function BigIdeaModal({
   clientContacts,
   eventId,
   readOnly,
+  conceptLocked,
+  canShare,
   onGenerate,
   isGenerating,
   onExport,
@@ -1583,6 +1647,8 @@ function BigIdeaModal({
   readonly clientContacts?: ReadonlyArray<ClientContact>
   readonly eventId?: string
   readonly readOnly: boolean
+  readonly conceptLocked: boolean
+  readonly canShare: boolean
   readonly onGenerate: () => void
   readonly isGenerating: boolean
   readonly onExport: (format: 'pdf' | 'docx') => void
@@ -1629,7 +1695,7 @@ function BigIdeaModal({
           {/* sticky header — sticks inside the panel's own scroll container */}
           <div
             className={cn(
-              'sticky top-0 z-10 flex min-h-14 items-center gap-2 border-b border-border bg-surface px-4 py-3 sm:gap-3 sm:rounded-t-2xl sm:px-6 sm:py-4',
+              'sticky top-0 z-10 flex min-h-14 items-center gap-2 bg-surface px-4 py-3 sm:gap-3 sm:rounded-t-2xl sm:px-6 sm:py-4',
             )}
           >
             <Icon
@@ -1681,7 +1747,8 @@ function BigIdeaModal({
               bigIdeaStatus={bigIdea.status}
               clientContacts={clientContacts}
               eventId={eventId}
-              readOnly={readOnly}
+              conceptLocked={conceptLocked}
+              canShare={canShare}
             />
           </div>
         </div>
@@ -1704,6 +1771,12 @@ export function BigIdeaSidebarCard() {
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
   const planId = snapshotQuery.data?.overview.planId
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
+  const authorization = useEventAuthorization(eventId)
+  const access = authorization.data ? {
+    role: authorization.data.myEventRole,
+    permissions: authorization.data.myPermissions,
+  } : null
+  const canEditConcept = canEventAction(access, 'EDIT_CONCEPT')
 
   const bigIdeaQuery = useBigIdea(planId)
   const understandingQuery = useBriefUnderstanding(planId)
@@ -1715,7 +1788,7 @@ export function BigIdeaSidebarCard() {
   const bigIdea = bigIdeaQuery.data
   const isLoading = bigIdeaQuery.isLoading
   const isGenerating = generateMutation.isPending
-  const understandingConfirmed = understandingQuery.data?.status === 'CONFIRMED'
+  const understandingConfirmed = Boolean(understandingQuery.data?.latestConfirmedVersionId)
   const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0
   const hasBlueprintContent = !!(
     bigIdea?.bigIdea ||
@@ -1761,7 +1834,7 @@ export function BigIdeaSidebarCard() {
         {/* header row */}
         <div
           className={cn(
-            'flex items-center justify-between px-4 py-3 border-b border-inverse-muted/20',
+            'flex items-center justify-between px-4 py-3',
           )}
         >
           <div className={cn('flex items-center gap-2')}>
@@ -1835,6 +1908,7 @@ export function BigIdeaSidebarCard() {
               isDisabled={
                 !planId ||
                 conceptLocked ||
+                !canEditConcept ||
                 !understandingConfirmed ||
                 !hasObjectives
               }
@@ -1867,7 +1941,9 @@ export function BigIdeaSidebarCard() {
           planId={planId}
           clientContacts={snapshotQuery.data?.overview.clientContacts}
           eventId={eventId}
-          readOnly={conceptLocked}
+          readOnly={conceptLocked || !canEditConcept}
+          conceptLocked={conceptLocked}
+          canShare={!conceptLocked && canEventAction(access, 'APPROVE_PLAN')}
           onGenerate={handleGenerate}
           isGenerating={isGenerating}
           onExport={handleExport}

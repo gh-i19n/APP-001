@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.review;
 
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
@@ -23,6 +24,8 @@ import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessSer
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,6 +33,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,6 +60,8 @@ public class BigIdeaReviewService {
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
     private final EventCollaborationService collaborationService;
+    private final PlatformTransactionManager transactionManager;
+    private final EntityManager entityManager;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
@@ -66,13 +72,15 @@ public class BigIdeaReviewService {
         BigIdea bigIdea,
         String tokenStatus,
         String clientComment,
-        boolean expired
+        boolean expired,
+        boolean superseded
     ) {}
 
     public record ReviewExport(byte[] content, String filename, String contentType) {}
 
-    @Transactional
-    public List<BigIdeaReviewToken> createAndSend(
+    public record ReviewSendResult(UUID batchId, int sentCount, List<String> failedRecipients) {}
+
+    public ReviewSendResult createAndSend(
         UUID planId,
         UUID organizationId,
         UUID createdBy,
@@ -91,6 +99,7 @@ public class BigIdeaReviewService {
         if (bigIdea == null) {
             throw new IllegalStateException("No Big Idea found for plan: " + planId);
         }
+        ensureReviewCanStart(planId, bigIdea);
 
         User planner = userRepository.findById(createdBy).orElse(null);
         String plannerName = planner != null
@@ -115,24 +124,103 @@ public class BigIdeaReviewService {
             reviewToken.setCreatedBy(createdBy);
             return reviewToken;
         }).toList();
-        tokenRepository.saveAll(reviewTokens);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            CorporateEventPlan lockedPlan = planRepository.lockById(planId)
+                .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+            entityManager.refresh(lockedPlan);
+            BigIdea current = bigIdeaGenerationService.getBigIdea(planId);
+            if (!sameReviewedBigIdea(bigIdea, current)) {
+                throw new IllegalStateException("The Big Idea changed. Review it before sharing again.");
+            }
+            ensureReviewCanStart(planId, current);
+            tokenRepository.saveAll(reviewTokens);
+            bigIdeaGenerationService.updateStatus(planId, "UNDER_REVIEW");
+        });
 
-        bigIdeaGenerationService.updateStatus(planId, "UNDER_REVIEW");
+        return sendBatch(event, eventName, plannerName, bigIdea, reviewTokens, recipients);
+    }
 
-        for (int index = 0; index < reviewTokens.size(); index++) {
-            BigIdeaReviewToken reviewToken = reviewTokens.get(index);
-            EventClientContact recipient = recipients.get(index);
-            emailService.sendReviewEmail(
-                reviewToken.getClientEmail(),
-                reviewToken.getClientName(),
-                plannerName,
-                eventName,
-                portalUrlFor(event.getId(), recipient.getId()),
-                bigIdea
-            );
+    private void ensureReviewCanStart(UUID planId, BigIdea bigIdea) {
+        if (bigIdea == null) {
+            throw new IllegalStateException("No Big Idea found for plan: " + planId);
         }
+        if ("APPROVED".equals(bigIdea.status())) {
+            throw new IllegalStateException("The Big Idea is already approved. Edit it before starting another review.");
+        }
+        if ("UNDER_REVIEW".equals(bigIdea.status()) && getLatestToken(planId)
+            .map(token -> {
+                List<BigIdeaReviewToken> batch = tokenRepository
+                    .findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(
+                        planId, token.getBatchId(), REVIEW_TYPE);
+                return batch.stream().anyMatch(BigIdeaReviewToken::isPending)
+                    && batch.stream().filter(BigIdeaReviewToken::isPending)
+                        .noneMatch(BigIdeaReviewToken::isExpired);
+            }).orElse(false)) {
+            throw new IllegalStateException("A review is already active. Wait for responses or retry failed delivery.");
+        }
+    }
 
-        return reviewTokens;
+    public ReviewSendResult retryFailedDelivery(
+        UUID planId, UUID organizationId, UUID createdBy, UUID batchId, List<String> clientEmails
+    ) {
+        CorporateEventPlan plan = planRepository.findById(planId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        Event event = eventRepository.findByIdAndOrganizationId(plan.getEventId(), organizationId)
+            .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
+        BigIdeaReviewToken latest = getLatestToken(planId)
+            .orElseThrow(() -> new IllegalStateException("No Big Idea review request to retry."));
+        if (!latest.getBatchId().equals(batchId)) {
+            throw new IllegalStateException("This review request has been replaced. Start a new review.");
+        }
+        List<EventClientContact> recipients = resolveRecipients(event.getId(), clientEmails);
+        Map<String, BigIdeaReviewToken> tokensByEmail = new LinkedHashMap<>();
+        tokenRepository.findByPlanIdAndBatchIdAndReviewTypeOrderByCreatedAtAsc(planId, batchId, REVIEW_TYPE)
+            .forEach(token -> tokensByEmail.put(normalizeEmail(token.getClientEmail()), token));
+        List<BigIdeaReviewToken> failedTokens = recipients.stream().map(recipient -> {
+            BigIdeaReviewToken token = tokensByEmail.get(normalizeEmail(recipient.getEmail()));
+            if (token == null || "SENT".equals(token.getDeliveryStatus()) || !token.isPending()
+                    || token.isExpired()) {
+                throw new IllegalArgumentException("Only undelivered recipients in the current review can be retried.");
+            }
+            return token;
+        }).toList();
+        BigIdea bigIdea = bigIdeaGenerationService.getBigIdea(planId);
+        if (bigIdea == null || !"UNDER_REVIEW".equals(bigIdea.status())
+                || !sameReviewedBigIdea(deserializeBigIdea(latest.getSnapshotJson()), bigIdea)) {
+            throw new IllegalStateException("The Big Idea changed. Send a new review request.");
+        }
+        User planner = userRepository.findById(createdBy).orElse(null);
+        String plannerName = planner != null
+            ? planner.getFirstName() + " " + planner.getLastName() : "Your event planner";
+        String eventName = plan.getEventName() != null && !plan.getEventName().isBlank()
+            ? plan.getEventName() : event.getName();
+        emailService.validateConfiguration();
+        return sendBatch(event, eventName, plannerName, bigIdea, failedTokens, recipients);
+    }
+
+    private ReviewSendResult sendBatch(
+        Event event, String eventName, String plannerName, BigIdea bigIdea,
+        List<BigIdeaReviewToken> tokens, List<EventClientContact> recipients
+    ) {
+        List<String> failedRecipients = new ArrayList<>();
+        int sentCount = 0;
+        for (int index = 0; index < tokens.size(); index++) {
+            BigIdeaReviewToken token = tokens.get(index);
+            EventClientContact recipient = recipients.get(index);
+            try {
+                emailService.sendReviewEmail(token.getClientEmail(), token.getClientName(), plannerName,
+                    eventName, portalUrlFor(event.getId(), recipient.getId()), bigIdea);
+                token.setDeliveryStatus("SENT");
+                sentCount++;
+            } catch (RuntimeException exception) {
+                token.setDeliveryStatus("FAILED");
+                failedRecipients.add(token.getClientEmail());
+                log.warn("Big Idea review delivery failed for plan {} and recipient {}",
+                    token.getPlanId(), token.getId(), exception);
+            }
+            tokenRepository.save(token);
+        }
+        return new ReviewSendResult(tokens.getFirst().getBatchId(), sentCount, failedRecipients);
     }
 
     public ReviewData getReviewData(String token) {
@@ -146,10 +234,17 @@ public class BigIdeaReviewService {
             ? deserializeBigIdea(reviewToken.getSnapshotJson())
             : bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
 
+        BigIdea current = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
+        boolean superseded = reviewToken.isPending() && (
+            !getLatestToken(reviewToken.getPlanId()).map(latest ->
+                latest.getBatchId().equals(reviewToken.getBatchId())).orElse(false)
+            || !sameReviewedBigIdea(bigIdea, current)
+            || current == null || !"UNDER_REVIEW".equals(current.status())
+        );
         return new ReviewData(
             eventName, bigIdea,
             reviewToken.getStatus(), reviewToken.getClientComment(),
-            reviewToken.isExpired()
+            reviewToken.isExpired(), superseded
         );
     }
 
@@ -181,6 +276,14 @@ public class BigIdeaReviewService {
     @Transactional
     public void submitDecision(String token, String decision, String comment) {
         BigIdeaReviewToken reviewToken = requireToken(token);
+        planRepository.lockById(reviewToken.getPlanId())
+            .orElseThrow(() -> new NoSuchElementException("Plan not found."));
+        entityManager.refresh(reviewToken);
+        BigIdeaReviewToken latest = getLatestToken(reviewToken.getPlanId())
+            .orElseThrow(() -> new NoSuchElementException("Review request not found."));
+        if (!latest.getBatchId().equals(reviewToken.getBatchId())) {
+            throw new IllegalStateException("This review was replaced. Ask for the current request.");
+        }
 
         if (reviewToken.isExpired()) {
             throw new IllegalStateException("This review link has expired.");
@@ -188,8 +291,11 @@ public class BigIdeaReviewService {
         if (!reviewToken.isPending()) {
             throw new IllegalStateException("A decision has already been submitted for this review.");
         }
+        BigIdea current = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
+        if (current == null || !"UNDER_REVIEW".equals(current.status())) {
+            throw new IllegalStateException("This review is no longer active. Ask for the current request.");
+        }
         if (reviewToken.getSnapshotJson() != null) {
-            BigIdea current = bigIdeaGenerationService.getBigIdea(reviewToken.getPlanId());
             BigIdea frozen = deserializeBigIdea(reviewToken.getSnapshotJson());
             if (!sameReviewedBigIdea(frozen, current)) {
                 throw new IllegalStateException(
@@ -269,7 +375,8 @@ public class BigIdeaReviewService {
         List<BigIdeaReviewStatusResponse.Recipient> recipients = tokens.stream()
             .map(t -> new BigIdeaReviewStatusResponse.Recipient(
                 t.getStatus(), t.getClientName(), t.getClientEmail(),
-                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired()))
+                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired(),
+                t.getDeliveryStatus()))
             .toList();
         return new BigIdeaReviewStatusResponse(tokens.getFirst().getBatchId(), recipients);
     }
