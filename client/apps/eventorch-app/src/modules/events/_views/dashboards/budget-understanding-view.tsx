@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { formatCurrency, formatNumber } from '@eventorch/ui/lib/utils'
+import { cn, formatCurrency, formatNumber } from '@eventorch/ui/lib/utils'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 
 interface BudgetUnderstandingViewProperties {
@@ -66,6 +66,7 @@ export function BudgetUnderstandingView({
   const extra = Object.fromEntries(
     Object.entries(budget).filter(([key]) => !HANDLED_KEYS.has(key)),
   )
+  const vatIncluded = budget.isInclusiveOfVat === true
 
   return (
     <Card className='gap-0 py-0'>
@@ -86,12 +87,31 @@ export function BudgetUnderstandingView({
             ) : null}
           </div>
           {typeof budget.isInclusiveOfVat === 'boolean' ? (
-            <div className='rounded-md bg-surface-subtle px-4 py-3'>
-              <p className='m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted'>
-                <Icon aria-hidden name='InfoCircle' size={13} />
+            <div
+              className={cn(
+                'rounded-md px-4 py-3',
+                vatIncluded ? 'bg-success-subtle' : 'bg-warning-subtle',
+              )}
+            >
+              <p
+                className={cn(
+                  'm-0 flex items-center gap-1.5 text-xs font-medium',
+                  vatIncluded ? 'text-success' : 'text-warning',
+                )}
+              >
+                <Icon
+                  aria-hidden
+                  name={vatIncluded ? 'TickCircle' : 'InfoCircle'}
+                  size={13}
+                />
                 VAT
               </p>
-              <p className='m-0 mt-1 text-sm text-foreground'>
+              <p
+                className={cn(
+                  'm-0 mt-1 text-sm font-medium',
+                  vatIncluded ? 'text-success' : 'text-warning',
+                )}
+              >
                 {budget.isInclusiveOfVat
                   ? 'Included in budget'
                   : 'Not included in budget'}
