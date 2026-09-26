@@ -59,7 +59,11 @@ import { canEventAction } from '../../lib/event-authorization'
 /** Labels one supporting idea field without competing with its content. */
 function SectionLabel({ children }: { readonly children: React.ReactNode }) {
   return (
-    <div className={cn('text-xs font-medium text-foreground-muted mb-1.5')}>
+    <div
+      className={cn(
+        'mb-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
+      )}
+    >
       {children}
     </div>
   )
@@ -97,19 +101,17 @@ function FieldRow({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-3 sm:gap-4',
+        'grid grid-cols-1 gap-1.5 border-t border-border py-3 first:border-t-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4',
       )}
     >
       <span
         className={cn(
-          'pt-0.5 text-xs font-medium text-foreground-muted sm:col-span-1',
+          'pt-0.5 text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
         )}
       >
         {label}
       </span>
-      <span
-        className={cn('text-sm leading-normal text-foreground sm:col-span-2')}
-      >
+      <span className={cn('text-sm leading-relaxed text-foreground-muted')}>
         {text}
       </span>
     </div>
@@ -430,7 +432,7 @@ function CollapsibleSection({
 
   return (
     <AccordionItem
-      className={cn('overflow-hidden rounded-xl border border-border bg-surface ')}
+      className={cn('overflow-hidden rounded-xl border border-border bg-surface')}
       value={value}
     >
       <AccordionTrigger
@@ -722,10 +724,10 @@ function AudienceSection({
       {t && (
         <div className={cn('mt-4')}>
           <SectionLabel>Audience Transformation</SectionLabel>
-          <div className={cn('overflow-hidden rounded-xl bg-surface-subtle')}>
+          <div className={cn('overflow-hidden rounded-lg border border-border')}>
             <div
               className={cn(
-                'hidden grid-cols-3 bg-surface-subtle px-4 py-2.5 text-xs font-medium text-foreground-muted sm:grid',
+                'hidden grid-cols-3 bg-surface-subtle px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted sm:grid',
               )}
             >
               <span>Dimension</span>
@@ -742,12 +744,12 @@ function AudienceSection({
                 <div
                   key={row.dim}
                   className={cn(
-                    'grid grid-cols-1 gap-2 px-3 py-3 text-xs leading-normal sm:grid-cols-3 sm:gap-3 sm:px-4',
+                    'grid grid-cols-1 gap-2 border-t border-border px-3 py-3 text-sm leading-relaxed sm:grid-cols-3 sm:gap-3 sm:px-4',
                   )}
                 >
                   <span
                     className={cn(
-                      'font-medium text-foreground-muted text-xs pt-0.5',
+                      'pt-0.5 text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
                     )}
                   >
                     {row.dim}
@@ -788,38 +790,30 @@ function AudienceSection({
 
 // ---- experience principles ----
 
-/** Renders one numbered experience principle as editorial guidance. */
+/** Renders one experience principle as a compact, reusable planning card. */
 function PrincipleCard({
   principle,
-  index,
 }: {
   readonly principle: EventBigIdeaExperiencePrinciple
-  readonly index: number
 }) {
   return (
-    <div className={cn('grid gap-3 py-4 first:pt-1 sm:grid-cols-12')}>
-      <span className={cn('text-xs font-semibold text-primary sm:col-span-1')}>
-        {String(index + 1).padStart(2, '0')}
-      </span>
-      <div className={cn('sm:col-span-11')}>
-        <div className={cn('text-sm font-semibold text-foreground')}>
-          {principle.title}
-        </div>
-        {principle.description ? (
-          <p
-            className={cn(
-              'm-0 mt-1 text-sm leading-relaxed text-foreground-muted',
-            )}
-          >
-            {principle.description}
-          </p>
-        ) : null}
-        {principle.planningImplication ? (
-          <p className={cn('m-0 mt-2 text-xs font-medium text-primary')}>
-            Planning implication: {principle.planningImplication}
-          </p>
-        ) : null}
+    <div className={cn('flex flex-col gap-1.5 rounded-lg border border-border p-4')}>
+      <div className={cn('text-sm font-semibold text-foreground')}>
+        {principle.title}
       </div>
+      {principle.description ? (
+        <p className={cn('m-0 text-sm leading-relaxed text-foreground-muted')}>
+          {principle.description}
+        </p>
+      ) : null}
+      {principle.planningImplication ? (
+        <div className={cn('mt-1 flex items-start gap-1.5')}>
+          <Icon className={cn('mt-0.5 shrink-0 text-primary')} name='ChevronRight' size={11} />
+          <span className={cn('text-xs text-primary')}>
+            {principle.planningImplication}
+          </span>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -847,9 +841,9 @@ function ExperiencePrinciplesSection({
       regenerationDisabled={regenerationDisabled}
       readOnly={readOnly}
     >
-      <div className={cn('space-y-1')}>
-        {bigIdea.experiencePrinciples.map((p, index) => (
-          <PrincipleCard index={index} key={p.title} principle={p} />
+      <div className={cn('mt-2 grid gap-2.5')}>
+        {bigIdea.experiencePrinciples.map((p) => (
+          <PrincipleCard key={p.title} principle={p} />
         ))}
       </div>
     </CollapsibleSection>
@@ -921,7 +915,7 @@ function ApplicationGuideSection({
 
 // ---- visual direction ----
 
-/** Renders short direction terms as prose rather than decorative pills. */
+/** Renders short direction terms as compact editorial tags. */
 function TagList({
   items,
   className,
@@ -931,9 +925,16 @@ function TagList({
 }) {
   if (!items?.length) return null
   return (
-    <p className={cn('m-0 text-sm leading-relaxed text-foreground', className)}>
-      {items.join(' · ')}
-    </p>
+    <div className={cn('flex flex-wrap gap-1.5', className)}>
+      {items.map((item) => (
+        <span
+          className={cn('inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-xs text-foreground')}
+          key={item}
+        >
+          {item}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -942,7 +943,7 @@ function AvoidTag({ text }: { readonly text: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-xs font-medium text-danger',
+        'inline-flex items-center gap-1 rounded-md bg-danger/8 px-2 py-0.5 text-xs text-danger',
       )}
     >
       <Icon name='CloseCircle' size={10} />
@@ -980,10 +981,10 @@ function VisualDirectionSection({
         <FieldRow label='Stage Direction' text={vd.stageDirection} />
         <FieldRow label='Brand Guardrails' text={vd.brandGuardrails} />
         {vd.keyWords?.length > 0 && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3 first:border-t-0')}>
             <span
               className={cn(
-                'block text-xs font-medium text-foreground-muted mb-2',
+                'mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
               )}
             >
               Key Words
@@ -992,10 +993,10 @@ function VisualDirectionSection({
           </div>
         )}
         {vd.visualMetaphors?.length > 0 && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3')}>
             <span
               className={cn(
-                'block text-xs font-medium text-foreground-muted mb-2',
+                'mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
               )}
             >
               Visual Metaphors
@@ -1004,10 +1005,10 @@ function VisualDirectionSection({
           </div>
         )}
         {vd.thingsToAvoid?.length > 0 && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3')}>
             <span
               className={cn(
-                'block text-xs font-medium text-foreground-muted mb-2',
+                'mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
               )}
             >
               Things to Avoid
@@ -1048,12 +1049,12 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
     <CollapsibleSection title='AI Metadata' value='ai-metadata'>
       <div className={cn('mt-1')}>
         {meta.confidenceScore != null && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3 first:border-t-0')}>
             <div className={cn('flex items-center justify-between mb-1.5')}>
-              <span className={cn('text-xs font-medium text-foreground-muted')}>
-                Confidence
-              </span>
-              <span className={cn('text-xs font-medium text-foreground')}>
+              <span className={cn('text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted')}>
+              Confidence
+            </span>
+            <span className={cn('text-xs font-medium text-foreground')}>
                 {meta.confidenceScore}%
               </span>
             </div>
@@ -1066,10 +1067,10 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.assumptions?.length > 0 && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3')}>
             <span
               className={cn(
-                'block text-xs font-medium text-foreground-muted mb-2',
+                'mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
               )}
             >
               Assumptions
@@ -1090,8 +1091,8 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.warnings?.length > 0 && (
-          <div className={cn('py-3')}>
-            <span className={cn('mb-2 block text-xs font-medium text-warning')}>
+          <div className={cn('border-t border-border py-3')}>
+            <span className={cn('mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-warning')}>
               Warnings
             </span>
             <ul className={cn('space-y-1')}>
@@ -1114,10 +1115,10 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
           </div>
         )}
         {meta.missingInputs?.length > 0 && (
-          <div className={cn('py-3')}>
+          <div className={cn('border-t border-border py-3')}>
             <span
               className={cn(
-                'block text-xs font-medium text-foreground-muted mb-2',
+                'mb-2 block text-[11px] font-medium uppercase tracking-[0.1em] text-foreground-muted',
               )}
             >
               Missing Inputs
