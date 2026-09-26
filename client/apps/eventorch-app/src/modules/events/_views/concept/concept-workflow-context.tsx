@@ -1,6 +1,7 @@
 "use client";
 
 
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useParams } from "next/navigation";
@@ -66,7 +67,7 @@ export function ConceptWorkflowContext({
   const currentIndex = model.steps.findIndex((step) => step.id === currentStep);
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6 lg:px-10">
+    <PageContainer as="section" className="pt-5">
       <div className="rounded-lg bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -97,6 +98,6 @@ export function ConceptWorkflowContext({
           ))}
         </nav>
       </div>
-    </section>
+    </PageContainer>
   );
 }

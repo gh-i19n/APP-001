@@ -15,6 +15,7 @@ import {
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import type {
   EventorchData,
   EventorchRisk,
@@ -150,8 +151,8 @@ export function RisksView() {
     <DesignShell active="control">
       {}
       {(data: EventorchData) => (
-        <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+        <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
+          <div className="border-b border-border pb-6 lg:pb-6">
             <AiGeneratedMarker className="mb-3" label="Risk register" />
             <PageHeader
               eyebrow="Control · Risks"
@@ -170,7 +171,7 @@ export function RisksView() {
               }
             />
           </div>
-          <div className="grid grid-cols-1 gap-6 px-4 pb-10 pt-5 sm:px-6 lg:grid-cols-12 lg:px-10 lg:pb-14 lg:pt-6">
+          <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-12 lg:pt-6">
             <div className="space-y-2 lg:hidden">
               {data.risks.length ? (
                 data.risks.map((risk) => (
@@ -294,7 +295,7 @@ export function RisksView() {
               </div>
             </aside>
           </div>
-        </div>
+        </PageContainer>
       )}
     </DesignShell>
   );

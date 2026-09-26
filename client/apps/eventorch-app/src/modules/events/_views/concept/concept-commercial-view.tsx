@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { cn } from "@eventorch/ui/lib/utils";
 import { DesignShell } from "../dashboards/shared/design-shell";
@@ -22,11 +23,7 @@ export function ConceptCommercialView() {
 
   return (
     <DesignShell active="concept">
-      <div
-        className={cn(
-          "mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10",
-        )}
-      >
+      <PageContainer>
         {/* Same header as /events and the other Concept pages: the serif
             display title via the shared PageHeader (`display`), so the budget
             estimate opens exactly like the Brief and Open Questions rather than
@@ -38,7 +35,7 @@ export function ConceptCommercialView() {
         <div className={cn("mt-8")}>
           <ConceptCommercialGuardrail eventId={eventId} />
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   );
 }

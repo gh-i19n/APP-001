@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@eventorch/ui/lib/utils'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { useParams } from 'next/navigation'
 import { useState } from 'react'
@@ -46,11 +47,7 @@ export function BigIdeaView() {
 
   return (
     <DesignShell active='concept'>
-      <section
-        className={cn(
-          'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
-        )}
-      >
+      <PageContainer as="section">
         <PageHeader
           title='Big Idea'
           description='Shape the event direction, then share it with the client for approval.'
@@ -66,7 +63,7 @@ export function BigIdeaView() {
           objectiveEditorOpen={objectiveEditorOpen}
           onObjectiveEditorOpenChange={setObjectiveEditorOpen}
         />
-      </section>
+      </PageContainer>
     </DesignShell>
   )
 }

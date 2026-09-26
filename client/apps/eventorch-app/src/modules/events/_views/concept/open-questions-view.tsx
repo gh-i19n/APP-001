@@ -1,8 +1,8 @@
 'use client'
 
 import { EmptyState } from '@eventorch/ui/components/empty-state'
-import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Progress } from '@eventorch/ui/components/progress'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
@@ -10,7 +10,9 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
+import { useEffect } from 'react'
 import { usePlanningIssues } from '../../hooks/use-corporate-plan'
+import { useNoticeDockStore } from '../../stores/notice-dock-store'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   ClarificationQuestionsPanel,
@@ -201,14 +203,31 @@ export function OpenQuestionsView() {
   const awaitingClientCount = openQuestions.filter(
     (question) => question.status === 'ESCALATED',
   ).length
+  const notifyNotice = useNoticeDockStore((state) => state.notify)
+  const dismissNotice = useNoticeDockStore((state) => state.dismiss)
+  // The unassigned-count announcement lives in the sidebar dock, not the
+  // workspace: assigning happens in the queue below either way.
+  useEffect(() => {
+    const key = `open-questions-unassigned-${eventId ?? 'workspace'}`
+    if (unassignedCount > 0) {
+      notifyNotice({
+        key,
+        tone: 'warn',
+        title: `${unassignedCount} question${unassignedCount === 1 ? '' : 's'} need an owner`,
+        description:
+          'Assign ownership before the questions become invisible work or delay the Brief handoff.',
+      })
+    } else {
+      dismissNotice(key)
+    }
+    return () => {
+      dismissNotice(key)
+    }
+  }, [eventId, unassignedCount, notifyNotice, dismissNotice])
 
   return (
     <DesignShell active='concept'>
-      <div
-        className={cn(
-          'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
-        )}
-      >
+      <PageContainer>
         {/* Same header as /events and the other Concept pages: the serif
             display title via the shared PageHeader (`display`), so this page
             opens exactly like the Brief and Big Idea rather than a hand-rolled
@@ -288,18 +307,6 @@ export function OpenQuestionsView() {
                   </div>
                 </div>
 
-                {unassignedCount > 0 ? (
-                  <InlineNotice
-                    className={cn('mt-5')}
-                    icon={<Icon name='User' size={14} />}
-                    title={`${unassignedCount} question${unassignedCount === 1 ? '' : 's'} need an owner`}
-                    tone='warn'
-                  >
-                    Assign ownership before the questions become invisible work
-                    or delay the Brief handoff.
-                  </InlineNotice>
-                ) : null}
-
                 <div className={cn('mt-5')}>
                   <ClarificationQuestionsPanel
                     appearance='workspace'
@@ -315,7 +322,7 @@ export function OpenQuestionsView() {
             </div>
           )}
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   )
 }

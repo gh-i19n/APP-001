@@ -48,6 +48,7 @@ import {
   TableRow,
 } from '@eventorch/ui/components/table'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { useSession } from '@/lib/session'
 import type {
   EventRole,
@@ -556,7 +557,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   )
 
   return (
-    <div className='mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6'>
+    <PageContainer className='pb-10 pt-5 lg:pb-14 lg:pt-6'>
       {isLoading ? (
         <Card aria-label='Loading planning team'>
           <CardHeader>
@@ -719,6 +720,6 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           onOpenChange={setInviteOpen}
         />
       ) : null}
-    </div>
+    </PageContainer>
   )
 }

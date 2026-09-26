@@ -1,6 +1,7 @@
 'use client'
 
 import { MainButton } from '@eventorch/ui/lib/button/index'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { FactPanel } from '@eventorch/ui/components/fact-panel'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
@@ -156,11 +157,7 @@ function nextStepHref(
   ]
 
   return (
-    <section
-      className={cn(
-        'mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10',
-      )}
-    >
+    <PageContainer as="section" className={cn('py-8 lg:py-10')}>
       <PageHeader
         display
         className='items-start!'
@@ -280,6 +277,6 @@ function nextStepHref(
           onEditLeadPlanner={onEditLeadPlanner}
         />
       </section>
-    </section>
+    </PageContainer>
   )
 }

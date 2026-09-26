@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -216,7 +217,7 @@ export default function BriefUnderstandingReviewPage() {
     : null;
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10">
+    <PageContainer as="main">
       {screen === "loading" ? (
         <div className="flex justify-center py-24">
           <span className="h-6 w-6 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
@@ -478,7 +479,7 @@ export default function BriefUnderstandingReviewPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </PageContainer>
   );
 }
 

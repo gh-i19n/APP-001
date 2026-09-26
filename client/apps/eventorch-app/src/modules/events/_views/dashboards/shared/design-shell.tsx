@@ -158,11 +158,11 @@ export function DesignShell({ active, children }: DesignShellProperties) {
             <SidebarTrigger
               aria-label='Toggle navigation'
               className={cn(
-                'shrink-0 text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
+                'shrink-0 bg-surface-subtle text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
               )}
             />
 
-            <div className={cn('min-w-0 flex-1 overflow-hidden')}>
+            <div className={cn('ml-6 min-w-0 flex-1 overflow-hidden')}>
               <BreadcrumbTrail
                 ariaLabel={active === 'settings' ? 'Settings' : 'Event workspace'}
                 className={cn(
@@ -226,7 +226,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
 
         <div
           className={cn(
-            'flex min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
+            'hide-scrollbar flex min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
           )}
           id='event-workspace-content'
         >

@@ -6,6 +6,7 @@ import { MemberRow } from "./member-row";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 
@@ -15,7 +16,7 @@ export function CollaboratorsView() {
   const currentUserId = session?.user?.employee?.id as string | undefined;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <PageContainer className="py-8 lg:py-10">
       <PageHeader
         className="border-b border-border pb-6"
         eyebrow="Organization workspace"
@@ -57,6 +58,6 @@ export function CollaboratorsView() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

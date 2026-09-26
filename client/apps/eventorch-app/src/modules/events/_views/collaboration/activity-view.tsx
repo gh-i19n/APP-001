@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useEventActivity } from "../../hooks/use-collaboration";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 /** Shows the durable operational history recorded across the event lifecycle. */
 export function ActivityView() {
@@ -17,7 +18,7 @@ export function ActivityView() {
 
   return (
     <DesignShell active="activity">
-      <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
+      <PageContainer as="section" className="pb-10 pt-6 lg:pb-14">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Shared event history
@@ -80,7 +81,7 @@ export function ActivityView() {
             </ol>
           )}
         </div>
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }

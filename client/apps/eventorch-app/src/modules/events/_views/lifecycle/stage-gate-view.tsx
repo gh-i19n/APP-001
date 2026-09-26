@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { useParams, useRouter } from "next/navigation";
 import { useCoordinationControlHandoverMutation } from "../../hooks/use-corporate-plan";
@@ -117,7 +118,7 @@ export function StageGateView({
 
   return (
     <DesignShell active={stage}>
-      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-10">
+      <PageContainer as="section" className="pb-14 pt-8">
         <p className="text-xs font-semibold uppercase tracking-widest text-primary">
           {stageNavigation.label}
         </p>
@@ -325,7 +326,7 @@ export function StageGateView({
             ) : null}
           </div>
         ) : null}
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }

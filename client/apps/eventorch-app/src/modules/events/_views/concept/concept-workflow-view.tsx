@@ -1,5 +1,6 @@
 "use client";
 
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Progress } from "@eventorch/ui/components/progress";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -63,7 +64,7 @@ export function ConceptWorkflowView() {
   if (progressUnavailable || progressLoading) {
     return (
       <DesignShell active="concept">
-        <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-10">
+        <PageContainer className="py-12">
           <EmptyState
             icon={<Icon name={progressUnavailable ? "Warning2" : "TaskSquare"} size={20} />}
             title={progressUnavailable ? "We couldn’t load Concept steps" : "Loading Concept steps"}
@@ -91,7 +92,7 @@ export function ConceptWorkflowView() {
               </MainButton>
             ) : null}
           />
-        </div>
+        </PageContainer>
       </DesignShell>
     );
   }
@@ -126,7 +127,7 @@ export function ConceptWorkflowView() {
 
   return (
     <DesignShell active="concept">
-      <div className={cn("mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10")}>
+      <PageContainer>
         <PageHeader
           eyebrow=""
           title="Concept steps"
@@ -205,7 +206,7 @@ export function ConceptWorkflowView() {
           </section>
 
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   );
 }

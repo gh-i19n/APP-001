@@ -23,6 +23,7 @@ import {
 import type { TaskDto } from "../../types/collaboration";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { ClarificationQuestionsPanel } from "../planning/clarification-questions-panel";
 import { AddTaskDialog } from "./add-task-dialog";
 import { AdHocTaskDetail } from "./ad-hoc-task-detail";
@@ -108,7 +109,7 @@ export function MyWorkView() {
 
   return (
     <DesignShell active="my-work">
-      <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14">
+      <PageContainer as="section" className="pb-10 pt-6 lg:pb-14">
         <PageHeader
           className="mb-6"
           title="My Work"
@@ -246,7 +247,7 @@ export function MyWorkView() {
             ) : null}
           </div>
         )}
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }

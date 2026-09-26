@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -108,7 +109,7 @@ export default function BigIdeaReviewPage() {
 
   const showBlueprint = data && ["review", "already-decided", "expired", "superseded"].includes(screen);
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10">
+    <PageContainer as="main">
       {screen === "loading" ? <div className="flex items-center gap-2 py-10 text-sm text-foreground-muted" role="status">
         <Icon name="Refresh" size={16} className="animate-spin" /> Loading the Big Idea…
       </div> : null}
@@ -193,6 +194,6 @@ export default function BigIdeaReviewPage() {
         </div> : <p className="m-0 text-sm text-foreground-muted">Confirm that this direction reflects what you want for the event.</p>}
         {decisionError ? <p className="m-0 mt-3 text-sm text-danger" role="alert">{decisionError}</p> : null}
       </AppDialog>
-    </main>
+    </PageContainer>
   );
 }

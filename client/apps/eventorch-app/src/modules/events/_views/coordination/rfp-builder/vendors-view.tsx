@@ -4,6 +4,7 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import {
   ToggleGroup,
@@ -229,7 +230,7 @@ export function VendorsView() {
   return (
     <DesignShell active="coordination">
       {() => (
-        <section className="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16">
+        <PageContainer as="section" className="pb-12 pt-8 lg:pb-16">
           <PageHeader
             description="Track supplier discovery, RFPs, proposals, and awards across every external service. Define service scope in Services; manage the supplier decision here."
             eyebrow="Coordination · Vendors"
@@ -361,7 +362,7 @@ export function VendorsView() {
               }
             />
           ) : null}
-        </section>
+        </PageContainer>
       )}
     </DesignShell>
   );

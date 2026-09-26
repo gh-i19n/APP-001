@@ -41,6 +41,7 @@ import { buildProvenanceBySection } from '../dashboards/brief-understanding-prov
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { UnderstandingFactStrip } from '../dashboards/understanding-fact-strip'
 import { ReopenConceptDialog } from './reopen-concept-dialog'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 
 const understandingStatusLabel: Record<string, string> = {
   DRAFT: 'Draft',
@@ -186,12 +187,10 @@ export function UnderstandingContent({
 
   return (
     <article
-      className={cn(
-        'mx-auto w-full',
+      className={cn('mx-auto w-full',
         embedded
           ? 'pb-4 pt-0'
-          : 'px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-12',
-      )}
+          : '')}
       id='brief-understanding'
     >
       <div
@@ -352,8 +351,7 @@ export function UnderstandingContent({
           title='Unable to load the Brief Understanding'
           description={getApiErrorMessage(
             understandingQuery.error,
-            'An unexpected error occurred while loading the Brief Understanding.',
-          )}
+            'An unexpected error occurred while loading the Brief Understanding.')}
           actions={
             <MainButton
               variant='outline'
@@ -409,7 +407,9 @@ export function UnderstandingContent({
 export function UnderstandingView() {
   return (
     <DesignShell active='concept'>
-      <UnderstandingContent />
+      <PageContainer as='section' className='lg:pb-24 lg:pt-12'>
+        <UnderstandingContent />
+      </PageContainer>
     </DesignShell>
   )
 }

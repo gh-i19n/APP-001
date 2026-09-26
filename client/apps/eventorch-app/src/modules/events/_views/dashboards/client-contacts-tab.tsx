@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@eventorch/ui/components/table";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { feedback } from "@/lib/tools/feedback";
 import { useOrganizationClientContacts } from "../../../organization/services/organization-client-contact.service";
 import {
@@ -67,7 +68,7 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:pb-14 lg:pt-6">
+    <PageContainer className="pb-10 pt-5 lg:pb-14 lg:pt-6">
       {isLoading ? (
         <Card aria-label="Loading client contacts">
           <CardHeader>
@@ -286,6 +287,6 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
           }}
         />
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

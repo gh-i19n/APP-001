@@ -4,6 +4,7 @@ import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { useParams } from "next/navigation";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
@@ -25,7 +26,7 @@ export function RunOfShowView() {
         );
 
         return (
-          <section className="mx-auto w-full max-w-5xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14">
+          <PageContainer as="section" className="pb-10 pt-6 lg:pb-14">
             <div className="mb-6">
               <PageHeader
                 eyebrow="Culmination · Run of Show"
@@ -76,7 +77,7 @@ export function RunOfShowView() {
                 ))}
               </ol>
             )}
-          </section>
+          </PageContainer>
         );
       }}
     </DesignShell>

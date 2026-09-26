@@ -8,6 +8,7 @@ import {
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { DesignShell } from "./shared/design-shell";
 import { TeamRosterTab } from "./team-roster-tab";
 import { ClientContactsTab } from "./client-contacts-tab";
@@ -24,12 +25,12 @@ export function EventTeamAndClientsView() {
     <DesignShell active="people">
       {() => (
         <div className="animate-[eo-fade-in_180ms_ease-out]">
-          <div className="mx-auto max-w-7xl border-b border-border/50 px-4 pb-6 pt-6 sm:px-6 lg:pt-8">
+          <PageContainer className="border-b border-border/50 pb-6 pt-6 lg:pt-8">
             <PageHeader
               title="Team & Clients"
               description="Manage the people involved in this event and the client contacts who can receive review requests."
             />
-          </div>
+          </PageContainer>
           <Tabs
             value={activeTab}
             onValueChange={(value) => {

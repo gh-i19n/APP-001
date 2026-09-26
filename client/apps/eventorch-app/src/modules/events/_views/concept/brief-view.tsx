@@ -3,6 +3,7 @@
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import {
   Tabs,
@@ -129,11 +130,7 @@ export function BriefView() {
           </AppDialog>
         )}
 
-        <div
-          className={cn(
-            'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pl-10 lg:pr-0',
-          )}
-        >
+        <PageContainer>
           <PageHeader
             title='Event Brief'
             description='Check each chapter, make corrections, and share the finished brief with the client.'
@@ -226,7 +223,7 @@ export function BriefView() {
               )}
             </TabsContent>
           </Tabs>
-        </div>
+        </PageContainer>
       </>
     </DesignShell>
   )

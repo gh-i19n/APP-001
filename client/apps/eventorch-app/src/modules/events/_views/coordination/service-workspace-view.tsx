@@ -9,6 +9,7 @@ import {
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Badge } from "@eventorch/ui/components/badge";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -280,7 +281,7 @@ export function ServiceWorkspaceView() {
   return (
     <DesignShell active="coordination">
       {() => (
-        <section className="mx-auto w-full max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-10">
+        <PageContainer as="section" className="pb-16 pt-6">
           {loading ? (
             <div className={cn("space-y-6")}>
               <Skeleton className={cn("h-10 w-2/3 rounded-lg")} />
@@ -870,7 +871,7 @@ export function ServiceWorkspaceView() {
               ) : null}
             </>
           )}
-        </section>
+        </PageContainer>
       )}
     </DesignShell>
   );

@@ -2,6 +2,7 @@
 
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button/index'
@@ -170,11 +171,7 @@ export function MasterPlanView() {
   return (
     <DesignShell active='coordination'>
       {() => (
-        <section
-          className={cn(
-            'mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pb-16',
-          )}
-        >
+        <PageContainer as='section' className={cn('pb-12 pt-8 lg:pb-16')}>
           <PageHeader
             actions={
               <>
@@ -283,9 +280,7 @@ export function MasterPlanView() {
             />
             {activePackages.length && isLeadPlanner ? (
               <section
-                className={cn(
-                  ' rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between',
-                )}
+                className={cn('rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between')}
               >
                 <div>
                   <p className={cn('m-0 text-xs font-semibold text-primary')}>
@@ -463,7 +458,7 @@ export function MasterPlanView() {
               }}
             />
           ) : null}
-        </section>
+        </PageContainer>
       )}
     </DesignShell>
   )

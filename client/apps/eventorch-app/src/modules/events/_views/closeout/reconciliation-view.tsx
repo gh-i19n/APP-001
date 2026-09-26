@@ -17,6 +17,7 @@ import { useParams } from "next/navigation";
 import { useFinancialControl } from "../../hooks/use-financial-control";
 import type { FinancialRecordDto } from "../../types/financial-control";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 const RECONCILIATION_TYPES = ["COMMITMENT", "INVOICE", "PAYMENT"] as const;
 
@@ -66,8 +67,8 @@ export function ReconciliationView() {
 
   return (
     <DesignShell active="closeout">
-      <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-5 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+      <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
+        <div className="border-b border-border pb-5 pt-2 lg:pb-6 lg:pt-0">
           <h1 className="m-0 mb-1.5 font-sans text-3xl font-normal tracking-tight text-foreground">
             Reconciliation
           </h1>
@@ -76,7 +77,7 @@ export function ReconciliationView() {
             committed, invoiced, and paid.
           </p>
         </div>
-        <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <div className="pt-5 lg:pt-6">
           {financial.isLoading ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Loading the financial snapshot…
@@ -176,7 +177,7 @@ export function ReconciliationView() {
             </>
           )}
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   );
 }

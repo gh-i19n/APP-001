@@ -9,6 +9,7 @@ import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-pl
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 /** Loads one package and presents the existing package workspace as a page. */
 export function PackageWorkspacePage() {
@@ -29,9 +30,9 @@ export function PackageWorkspacePage() {
   if (workspace.isLoading || team.isLoading) {
     return (
       <DesignShell active="coordination">
-        <div className="flex min-h-screen items-center justify-center text-sm text-foreground-muted">
+        <PageContainer as="main" className="flex min-h-screen items-center justify-center py-12 text-sm text-foreground-muted">
           Loading package workspace…
-        </div>
+        </PageContainer>
       </DesignShell>
     );
   }
@@ -39,14 +40,14 @@ export function PackageWorkspacePage() {
   if (!eventId || !deliveryPackage) {
     return (
       <DesignShell active="coordination">
-        <div className="mx-auto max-w-2xl px-5 py-12">
+        <PageContainer as="main" className="py-12">
           <h1 className="font-sans text-2xl font-semibold text-foreground">
             Package not found
           </h1>
           <p className="mt-2 text-sm text-foreground-muted">
             This package may have been removed or is not part of this event.
           </p>
-        </div>
+        </PageContainer>
       </DesignShell>
     );
   }
@@ -54,20 +55,22 @@ export function PackageWorkspacePage() {
   if (deliveryPackage.lifecycleStatus === "CANCELLED") {
     return (
       <DesignShell active="coordination">
-        <EmptyState
-          className={cn("mx-auto mt-8 max-w-2xl bg-surface border border-border")}
-          icon={<Icon name="Briefcase" size={20} />}
-          title="This package is archived"
-          description="Its tasks, outputs, team responsibilities, and provider work are no longer active. Open Master Plan to review the event's archived package history."
-          actions={
-            <MainButton
-              href={`/events/${eventId}/coordination/master-plan`}
-              variant="primary"
-            >
-              Back to Master Plan
-            </MainButton>
-          }
-        />
+        <PageContainer as="main">
+          <EmptyState
+            className={cn("bg-surface border border-border")}
+            icon={<Icon name="Briefcase" size={20} />}
+            title="This package is archived"
+            description="Its tasks, outputs, team responsibilities, and provider work are no longer active. Open Master Plan to review the event's archived package history."
+            actions={
+              <MainButton
+                href={`/events/${eventId}/coordination/master-plan`}
+                variant="primary"
+              >
+                Back to Master Plan
+              </MainButton>
+            }
+          />
+        </PageContainer>
       </DesignShell>
     );
   }

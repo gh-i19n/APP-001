@@ -3,6 +3,7 @@
 import { EmptyState } from '@eventorch/ui/components/empty-state'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import {
@@ -316,7 +317,7 @@ function PackageGroup({
         </p>
       </div>
 
-      <div className={cn('mt-2 divide-y divide-border rounded-xl bg-surface px-5 ')}>
+      <div className={cn('mt-2 divide-y divide-border rounded-xl bg-surface px-5')}>
         {needs.map((need) => (
           <ServiceRow
             key={need.engagement.id}
@@ -465,9 +466,7 @@ export function ServicesView() {
   return (
     <DesignShell active='coordination'>
       {() => (
-        <section
-          className={cn('mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-10 lg:pb-16')}
-        >
+        <PageContainer as="section" className={cn('pb-12 pt-8 lg:pb-16')}>
           <PageHeader
             actions={
               canSource && eventId && toSourceCount > 0 ? (
@@ -639,7 +638,7 @@ export function ServicesView() {
               )}
             </>
           ) : null}
-        </section>
+        </PageContainer>
       )}
     </DesignShell>
   )

@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Input } from "@eventorch/ui/components/input";
 import { PageHeader } from "@eventorch/ui/components/page-header";
@@ -118,7 +119,7 @@ export function DocumentsView() {
 
   return (
     <DesignShell active="documents">
-      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-10 lg:pb-16">
+      <PageContainer as="section" className="pb-14 pt-6 lg:pb-16">
         {/* <BreadcrumbTrail
           className="mb-6"
           items={[
@@ -160,7 +161,7 @@ export function DocumentsView() {
           </InlineNotice>
         ) : (
           <Card className="mt-8 overflow-hidden">
-            <CardHeader className=" px-5 py-4 flex items-center justify-between">
+            <CardHeader className="px-5 py-4 flex items-center justify-between">
               <div>
                 <CardTitle className="text-base">Event documents</CardTitle>
                 <p className="m-0 mt-1 text-xs text-foreground-muted">
@@ -245,7 +246,7 @@ export function DocumentsView() {
             )}
           </Card>
         )}
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }

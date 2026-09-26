@@ -1,6 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { cn } from '@eventorch/ui/lib/utils'
 import { DesignShell } from '../dashboards/shared/design-shell'
@@ -22,11 +23,7 @@ export function ConceptApprovalView() {
       {/* The workspace shell already owns the page's <main> landmark, so this
           is a plain <div> like every sibling Concept page rather than a second,
           nested main. */}
-      <div
-        className={cn(
-          'mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-10',
-        )}
-      >
+      <PageContainer>
         {/* Same header as /events and the other Concept pages: the serif
             display title via the shared PageHeader (`display`). The previous
             hand-rolled h1 had drifted to text-4xl/5xl semibold with a text-base
@@ -41,7 +38,7 @@ export function ConceptApprovalView() {
             <ConceptApprovalPipeline eventId={eventId} />
           </div>
         )}
-      </div>
+      </PageContainer>
     </DesignShell>
   )
 }

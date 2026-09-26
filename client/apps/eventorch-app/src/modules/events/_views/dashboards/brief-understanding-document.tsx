@@ -445,6 +445,15 @@ export function BriefUnderstandingDocument({
   )
 
   function renderChapterBody(chapter: UnderstandingChapter) {
+    // A chapter with unresolved contradictions cannot be confirmed — the
+    // planner must resolve the flagged conflicts first. Reopening stays
+    // available so a confirmed chapter is never trapped.
+    const confirmationBlocked =
+      !confirmedChapters.has(chapter.id) &&
+      chapter.sections.some(
+        (section) =>
+          (contradictionsBySection.get(section.key)?.length ?? 0)> 0,
+      )
     return (
       <div>
         {chapter.sections.map((section) => {
@@ -512,9 +521,15 @@ export function BriefUnderstandingDocument({
           )
         })}
         {canConfirm && planId ? (
-          <div className={cn('flex justify-end pt-4')}>
+          <div className={cn('flex flex-col items-end gap-2 pt-4')}>
+            {confirmationBlocked ? (
+              <p className={cn('m-0 text-xs text-foreground-muted')}>
+                Resolve the flagged contradictions above to confirm this
+                chapter.
+              </p>
+            ) : null}
             <MainButton
-              isDisabled={chapterMutation.isPending}
+              isDisabled={chapterMutation.isPending || confirmationBlocked}
               isLoading={chapterMutation.isPending}
               onClick={() => {
                 const confirm = !confirmedChapters.has(chapter.id)
@@ -659,9 +674,7 @@ export function BriefUnderstandingDocument({
               {chapters.map((chapter) => {
                 return (
                   <AccordionItem
-                    className={cn(
-                      'scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface ',
-                    )}
+                    className={cn('scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface')}
                     id={chapter.id}
                     key={chapter.id}
                     value={chapter.id}

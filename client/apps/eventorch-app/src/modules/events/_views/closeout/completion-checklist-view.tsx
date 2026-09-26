@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCloseoutChecklist } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 /**
  * Closeout's Completion Checklist: the derived conditions that must be true
@@ -26,15 +27,15 @@ export function CompletionChecklistView() {
 
   return (
     <DesignShell active="closeout">
-      <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+      <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
+        <div className="border-b border-border pb-6 pt-2 lg:pb-6 lg:pt-0">
           <PageHeader
             eyebrow="Closeout · Checklist"
             title="Completion Checklist"
             description="Everything that must be true before this event can be closed."
           />
         </div>
-        <div className="mx-auto w-full max-w-4xl px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <div className="pt-5 lg:pt-6">
           {checklist.isLoading ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Evaluating completion…
@@ -101,7 +102,7 @@ export function CompletionChecklistView() {
             </>
           )}
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   );
 }

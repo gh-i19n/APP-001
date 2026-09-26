@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
@@ -289,7 +290,7 @@ export function DocumentViewerView() {
 
   return (
     <DesignShell active="documents">
-      <section className="mx-auto w-full max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-10 lg:pb-16">
+      <PageContainer as="section" className="pb-14 pt-6 lg:pb-16">
         {documentQuery.isError ? (
           <InlineNotice
             icon={<Icon name="Warning2" size={16} />}
@@ -414,7 +415,7 @@ export function DocumentViewerView() {
             </div>
           </>
         )}
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }

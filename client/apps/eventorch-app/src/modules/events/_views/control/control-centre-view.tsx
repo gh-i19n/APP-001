@@ -13,6 +13,7 @@ import { useParams } from "next/navigation";
 import { useControlCentre } from "../../hooks/use-planner-event";
 import type { ControlCentreDto, ControlExceptionDto } from "../../types/control";
 import { DesignShell } from "../dashboards/shared/design-shell";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 function exceptionHref(
   eventId: string,
@@ -155,8 +156,8 @@ export function ControlCentreView() {
 
   return (
     <DesignShell active="control">
-      <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+      <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
+        <div className="border-b border-border pb-6 lg:pb-6">
           <PageHeader
             eyebrow="Control · Centre"
             title="Control Centre"
@@ -172,7 +173,7 @@ export function ControlCentreView() {
             </p>
           ) : null}
         </div>
-        <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <div className="pt-5 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">
             <div className="rounded-lg border border-border bg-surface px-4 py-3">
               <p className="m-0 text-xs text-foreground-muted">
@@ -196,12 +197,11 @@ export function ControlCentreView() {
                   Budget variance
                 </p>
                 <p
-                  className={cn("m-0 mt-1 font-mono text-2xl", Number(financials.variance) > 0 ? "text-danger" : "text-foreground")}
+                  className={cn("m-0 mt-1 font-mono text-2xl", Number(financials.variance)> 0 ? "text-danger" : "text-foreground")}
                 >
                   {formatCurrency(
                     Number(financials.variance),
-                    financials.currency ?? "USD",
-                  )}
+                    financials.currency ?? "USD")}
                 </p>
               </div>
             ) : null}
@@ -397,7 +397,7 @@ export function ControlCentreView() {
             </>
           )}
         </div>
-      </div>
+      </PageContainer>
     </DesignShell>
   );
 }

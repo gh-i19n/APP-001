@@ -9,6 +9,7 @@ import {
 } from '@eventorch/ui/components/card'
 import { Badge } from '@eventorch/ui/components/badge'
 import { PageHeader } from '@eventorch/ui/components/page-header'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import {
   Table,
   TableBody,
@@ -166,7 +167,7 @@ export function BudgetView() {
 
   return (
     <DesignShell active='budget'>
-      <section className='mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 lg:px-10 lg:pb-14'>
+      <PageContainer as='section' className='pb-10 pt-6 lg:pb-14'>
         <PageHeader
           actions={
             canManageCommercials ? (
@@ -359,7 +360,7 @@ export function BudgetView() {
             }}
           />
         ) : null}
-      </section>
+      </PageContainer>
     </DesignShell>
   )
 }

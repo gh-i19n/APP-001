@@ -23,6 +23,7 @@ import {
 import type { ApprovalResponse, ApprovalStatus } from "../../types/approval";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { ConceptSummaryPreviewFromJson } from "../lifecycle/concept-summary-preview";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 
 const STATUS_VARIANTS: Record<
   ApprovalStatus,
@@ -119,15 +120,15 @@ export function ApprovalsView() {
 
   return (
     <DesignShell active="control">
-      <div className="animate-[eo-fade-in_180ms_ease-out]">
-        <div className="border-b border-border px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pb-6 lg:pt-8">
+      <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
+        <div className="border-b border-border pb-6 lg:pb-6">
           <PageHeader
             eyebrow="Control · Approvals"
             title="Approvals"
             description="Client-facing decisions across the plan — services, budget, proposals, and programme — with one lifecycle."
           />
         </div>
-        <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
+        <div className="pt-5 lg:pt-6">
           {approvals.isLoading ? (
             <div className="rounded-xl border border-border bg-surface p-6 text-sm text-foreground-muted">
               Loading approvals…
@@ -214,7 +215,7 @@ export function ApprovalsView() {
             </div>
           )}
         </div>
-      </div>
+      </PageContainer>
 
       <AppDialog
         className="sm:max-w-5xl"

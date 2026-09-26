@@ -10,6 +10,7 @@ import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { useQueries } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -750,10 +751,7 @@ export function MessagesView() {
 
   return (
     <DesignShell active="messages">
-      <section
-        aria-label="Package conversations"
-        className="flex h-full min-h-0 w-full flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8"
-      >
+      <PageContainer as="section" aria-label="Package conversations" className="flex h-full min-h-0 flex-col py-4 sm:py-6">
         <div
           className={cn(
             "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface md:flex-row",
@@ -1069,8 +1067,8 @@ export function MessagesView() {
                     >
                       <div
                         className={cn(
-                          "mt-1 flex items-start justify-between gap-3",
-                        )}
+                        "mt-1 flex items-start justify-between gap-3",
+                      )}
                       >
                         <p className={cn("text-xs text-foreground-muted")}>
                           {reviewBanner.detail}
@@ -1168,8 +1166,8 @@ export function MessagesView() {
                         <InlineNotice tone="info" title="Replying to a message">
                           <div
                             className={cn(
-                              "mt-1 flex items-start justify-between gap-3",
-                            )}
+                        "mt-1 flex items-start justify-between gap-3",
+                      )}
                           >
                             <p className={cn("text-xs text-foreground-muted")}>
                               {replyToComment.body ??
@@ -1248,7 +1246,7 @@ export function MessagesView() {
             )}
           </section>
         </div>
-      </section>
+      </PageContainer>
     </DesignShell>
   );
 }
