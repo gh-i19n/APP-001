@@ -26,6 +26,8 @@ interface ObjectivesEditorProps {
   readonly eventId?: string;
   readonly readOnly?: boolean;
   readonly className?: string;
+  readonly openEditor?: boolean;
+  readonly onEditorOpenChange?: (open: boolean) => void;
 }
 
 const METRIC_OPTIONS = [
@@ -84,11 +86,22 @@ export function ObjectivesEditor({
   eventId,
   readOnly = false,
   className,
+  openEditor = false,
+  onEditorOpenChange,
 }: ObjectivesEditorProps) {
   const { data: objectives } = useObjectives(planId);
   const saveMutation = useSaveObjectivesMutation(planId, eventId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DraftRow[]>([]);
+
+  function setEditorOpen(open: boolean) {
+    setEditing(open);
+    onEditorOpenChange?.(open);
+  }
+
+  useEffect(() => {
+    if (openEditor) setEditing(true);
+  }, [openEditor]);
 
   useEffect(() => {
     if (!readOnly) return;
@@ -118,11 +131,11 @@ export function ObjectivesEditor({
         ? rows
         : [{ text: "", metric: "", target: "", measurementMethod: "", priority: 3 }],
     );
-    setEditing(true);
+    setEditorOpen(true);
   }
 
   function cancelEditing() {
-    setEditing(false);
+    setEditorOpen(false);
     setDraft([]);
   }
 
@@ -163,7 +176,7 @@ export function ObjectivesEditor({
     }));
     saveMutation.mutate(payload, {
       onSuccess: () => {
-        setEditing(false);
+        setEditorOpen(false);
         setDraft([]);
       },
     });

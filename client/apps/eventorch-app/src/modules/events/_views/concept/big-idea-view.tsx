@@ -3,6 +3,7 @@
 import { cn } from '@eventorch/ui/lib/utils'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { useParams } from 'next/navigation'
+import { useState } from 'react'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BigIdeaSection } from '../planning/big-idea-section'
 import { ObjectivesEditor } from '../dashboards/objectives-editor'
@@ -29,6 +30,7 @@ export function BigIdeaView() {
   const showPrerequisiteGrid = !hasDirection && !bigIdeaQuery.isLoading && !bigIdeaQuery.isError
   const fillObjectiveEmptyState = showPrerequisiteGrid
     && (objectivesQuery.data?.length ?? 0) === 0
+  const [objectiveEditorOpen, setObjectiveEditorOpen] = useState(false)
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
   const authorization = useEventAuthorization(eventId)
   const canEditConcept = canEventAction(
@@ -61,6 +63,8 @@ export function BigIdeaView() {
           hasDirection={hasDirection}
           showPrerequisiteGrid={showPrerequisiteGrid}
           fillObjectiveEmptyState={fillObjectiveEmptyState}
+          objectiveEditorOpen={objectiveEditorOpen}
+          onObjectiveEditorOpenChange={setObjectiveEditorOpen}
         />
       </section>
     </DesignShell>
@@ -74,6 +78,8 @@ function ConceptLayout({
   hasDirection,
   showPrerequisiteGrid,
   fillObjectiveEmptyState,
+  objectiveEditorOpen,
+  onObjectiveEditorOpenChange,
 }: {
   readonly eventId?: string
   readonly planId?: string
@@ -81,6 +87,8 @@ function ConceptLayout({
   readonly hasDirection: boolean
   readonly showPrerequisiteGrid: boolean
   readonly fillObjectiveEmptyState: boolean
+  readonly objectiveEditorOpen: boolean
+  readonly onObjectiveEditorOpenChange: (open: boolean) => void
 }) {
   const objectives = planId ? <aside className={cn('min-w-0', fillObjectiveEmptyState && 'h-full')} id='objectives'>
     <section
@@ -99,6 +107,8 @@ function ConceptLayout({
         className={fillObjectiveEmptyState ? 'min-h-0 flex-1' : undefined}
         planId={planId}
         eventId={eventId}
+        onEditorOpenChange={onObjectiveEditorOpenChange}
+        openEditor={objectiveEditorOpen}
         readOnly={readOnly}
       />
     </section>
@@ -118,14 +128,19 @@ function ConceptLayout({
       <div
         className={cn(
           'mt-8 grid gap-8',
-          fillObjectiveEmptyState ? 'items-stretch' : 'items-start',
+          showPrerequisiteGrid ? 'items-stretch' : 'items-start',
           showPrerequisiteGrid
             ? 'lg:grid-cols-[minmax(0,7fr)_minmax(16rem,3fr)]'
             : hasDirection && 'lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]',
         )}
       >
-        <section className='min-w-0' aria-label='Big Idea direction'>
-          <BigIdeaSection />
+        <section
+          className={cn('min-w-0', showPrerequisiteGrid && 'h-full')}
+          aria-label='Big Idea direction'
+        >
+          <BigIdeaSection
+            onAddObjective={() => onObjectiveEditorOpenChange(true)}
+          />
         </section>
         {objectives}
       </div>

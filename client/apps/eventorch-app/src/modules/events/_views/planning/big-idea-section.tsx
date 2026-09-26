@@ -1311,7 +1311,11 @@ export function BigIdeaBlueprintCard({
 }
 
 /** Presents the direction, its review state, and its document actions once. */
-export function BigIdeaSection() {
+export function BigIdeaSection({
+  onAddObjective,
+}: {
+  readonly onAddObjective?: () => void
+}) {
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
@@ -1512,14 +1516,15 @@ export function BigIdeaSection() {
             ) : !hasObjectives ? (
               <p className={cn('m-0 text-xs text-foreground-muted')}>
                 Add at least one planning objective first —{' '}
-                <Link
+                <button
                   className={cn(
                     'font-medium text-link underline underline-offset-4',
                   )}
-                  href={`/events/${eventId}/concept/big-idea#objectives`}
+                  onClick={onAddObjective}
+                  type='button'
                 >
                   add one now
-                </Link>
+                </button>
                 .
               </p>
             ) : null}
