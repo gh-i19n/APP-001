@@ -1362,6 +1362,17 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to dismiss planning issue.");
   }
 
+  async reopenPlanningIssue(input: {
+    readonly eventId: string;
+    readonly issueId: string;
+  }): Promise<PlanningIssue> {
+    const response = await this.http.post<ApiResponse<PlanningIssue>>(
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/reopen`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to reopen planning issue.");
+  }
+
   async assignPlanningIssue(input: {
     readonly eventId: string;
     readonly issueId: string;

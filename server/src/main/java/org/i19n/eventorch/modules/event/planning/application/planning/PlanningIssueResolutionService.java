@@ -11,7 +11,6 @@ import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssueP
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +59,9 @@ public class PlanningIssueResolutionService {
     }
 
     public long getOpenIssueCount(UUID eventId) {
-        return issueRepository.countByEventIdAndStatus(eventId, PlanningIssue.PlanningIssueStatus.OPEN);
+        return issueRepository.findByEventIdOrderByCreatedAtDesc(eventId).stream()
+            .filter(PlanningIssue::isUnsettled)
+            .count();
     }
 
     @Transactional
@@ -167,8 +168,10 @@ public class PlanningIssueResolutionService {
             PlanningIssueResponse.from(issue),
             patches,
             getOpenIssueCount(eventId),
-            allApplied
-                ? "Planning issue resolved and plan updated."
+            issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED
+                ? (allApplied
+                    ? "Planning issue resolved and plan updated."
+                    : "Brief question resolved and the Brief Understanding updated.")
                 : "Answer recorded. A planner must review and approve the proposed plan change."
         );
     }
@@ -201,6 +204,9 @@ public class PlanningIssueResolutionService {
         issue.setResolvedBy(approvedBy);
         issue.setResolvedAt(Instant.now());
         PlanningIssue saved = issueRepository.saveIssue(issue);
+        if (saved.isBriefClarification()) {
+            briefUnderstandingService.applyResolvedClarifications(eventId);
+        }
         synchronize(saved, parseActorId(approvedBy), "CLARIFICATION_APPROVED", "Concept change approved");
         return new ResolutionResult(PlanningIssueResponse.from(saved), patches,
             getOpenIssueCount(eventId), "Proposed Concept change approved and applied.");
@@ -238,6 +244,11 @@ public class PlanningIssueResolutionService {
         if (!issue.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Issue does not belong to this event.");
         }
+        if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.OPEN
+            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.REOPENED
+            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.ESCALATED) {
+            throw new IllegalArgumentException("Only an open or client-pending question can be dismissed.");
+        }
         issue.setStatus(PlanningIssue.PlanningIssueStatus.DISMISSED);
         issue.setResolvedAt(Instant.now());
         PlanningIssue saved = issueRepository.saveIssue(issue);
@@ -251,6 +262,10 @@ public class PlanningIssueResolutionService {
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
         if (!issue.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Issue does not belong to this event.");
+        }
+        if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.RESOLVED
+            && issue.getStatus() != PlanningIssue.PlanningIssueStatus.DISMISSED) {
+            throw new IllegalArgumentException("Only a settled question can be reopened.");
         }
         issue.setStatus(PlanningIssue.PlanningIssueStatus.REOPENED);
         issue.setResolvedAt(null);
@@ -294,11 +309,7 @@ public class PlanningIssueResolutionService {
     }
 
     private boolean isBriefClarification(PlanningIssue issue) {
-        if (issue.getSource() == PlanningIssue.PlanningIssueSource.SYSTEM_RULE) {
-            return true;
-        }
-        return issue.getSource() == PlanningIssue.PlanningIssueSource.AI_INFERRED
-            && issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION;
+        return issue.isBriefClarification();
     }
 
     private void synchronize(

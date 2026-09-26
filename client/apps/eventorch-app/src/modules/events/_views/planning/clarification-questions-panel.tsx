@@ -13,6 +13,7 @@ import type { ClientContact } from "../../types/corporate-planning";
 import {
   useAssignPlanningIssueMutation,
   useApprovePlanningIssueMutation,
+  useDismissPlanningIssueMutation,
   useBriefUnderstanding,
   useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
@@ -23,11 +24,13 @@ import {
   usePlanningIssues,
   useResolvePlanningIssueMutation,
   useRejectPlanningIssueMutation,
+  useReopenPlanningIssueMutation,
   useSetPlanningIssueDueDateMutation,
 } from "../../hooks/use-corporate-plan";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction } from "../../lib/event-authorization";
+import { isBriefQuestion } from "../../lib/brief-questions";
 import { buildPlanningIssueAnswer } from "../dashboards/plan-dashboard-helpers";
 import { ConvertOpenItemToConstraintModal } from "./convert-open-item-to-constraint-modal";
 import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
@@ -75,16 +78,7 @@ function clarificationSeverity(severity: string): OpenItem["severity"] {
  * only when they represent conflicting information rather than another kind
  * of planning follow-up.
  */
-export function isClarificationQuestion(issue: {
-  readonly source: string;
-  readonly resolutionItemType: string | null;
-}) {
-  if (issue.source === "SYSTEM_RULE") return true;
-  return (
-    issue.source === "AI_INFERRED" &&
-    issue.resolutionItemType === "CONFLICTING_INFORMATION"
-  );
-}
+export const isClarificationQuestion = isBriefQuestion;
 
 /**
  * Adapts planning issues, permissions, Brief context, and mutations into the
@@ -150,6 +144,8 @@ export function ClarificationQuestionsPanel({
     effectivePlanId,
   );
   const rejectIssue = useRejectPlanningIssueMutation(eventId, effectivePlanId);
+  const dismissIssue = useDismissPlanningIssueMutation(eventId);
+  const reopenIssue = useReopenPlanningIssueMutation(eventId);
   const assignIssue = useAssignPlanningIssueMutation(eventId);
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
   const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
@@ -190,6 +186,23 @@ export function ClarificationQuestionsPanel({
         (!issueIds || issueIds.includes(issue.id)) &&
         (!resolvedOnly || issue.status === "RESOLVED"),
     )
+    .sort((a, b) => {
+      const rank = (status: string) => {
+        if (status === "ANSWERED") return canResolveAllQuestions ? 0 : 3;
+        if (status === "OPEN" || status === "REOPENED") return 1;
+        if (status === "ESCALATED") return 2;
+        if (status === "RESOLVED") return 4;
+        return 5;
+      };
+      const byState = rank(a.status) - rank(b.status);
+      if (byState !== 0) return byState;
+      if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      const severity = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+      const bySeverity =
+        (severity[a.severity as keyof typeof severity] ?? 4) -
+        (severity[b.severity as keyof typeof severity] ?? 4);
+      return bySeverity || a.createdAt.localeCompare(b.createdAt);
+    })
     .map((issue) => {
       const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
       const isConstraint = conversion?.targetType === "CONSTRAINT";
@@ -212,6 +225,7 @@ export function ClarificationQuestionsPanel({
         resolutionMode: issue.resolutionMode,
         resolutionItemType: issue.resolutionItemType,
         fieldDecision: isDecisionCardConflict(issue),
+        comparisonUnavailable: snapshotQuery.isError || snapshotQuery.isLoading,
         proposedValue: issue.proposedValue,
         fieldCurrentValue: conflictCurrentValue(
           snapshotQuery.data?.overview as unknown as
@@ -312,6 +326,14 @@ export function ClarificationQuestionsPanel({
         >
           The queue is still available, but comparison values and client
           contacts may be incomplete. Retry before resolving a conflict.
+          <MainButton
+            className="ml-3"
+            size="sm"
+            variant="outline"
+            onClick={() => void snapshotQuery.refetch()}
+          >
+            Retry Brief context
+          </MainButton>
         </InlineNotice>
       ) : null}
       <ResolutionEngine
@@ -322,6 +344,7 @@ export function ClarificationQuestionsPanel({
         briefEdited={briefEdited}
         currentUserId={currentUserId}
         canManageQuestions={canManageQuestions}
+        canApproveQuestions={canResolveAllQuestions}
         canResolveAssignedQuestions={
           canResolveAssignedQuestions && !canResolveAllQuestions
         }
@@ -336,6 +359,8 @@ export function ClarificationQuestionsPanel({
           resolveIssue.isPending ||
           approveIssue.isPending ||
           rejectIssue.isPending ||
+          dismissIssue.isPending ||
+          reopenIssue.isPending ||
           assignIssue.isPending ||
           escalateIssue.isPending ||
           setDueDate.isPending ||
@@ -379,13 +404,23 @@ export function ClarificationQuestionsPanel({
           })
         }
         onApproveAnswer={
-          canManageQuestions
+          canResolveAllQuestions
             ? (input) => approveIssue.mutateAsync(input)
             : undefined
         }
         onRejectAnswer={
-          canManageQuestions
+          canResolveAllQuestions
             ? (input) => rejectIssue.mutateAsync(input)
+            : undefined
+        }
+        onDismissIssue={
+          canResolveAllQuestions
+            ? (input) => dismissIssue.mutateAsync(input)
+            : undefined
+        }
+        onReopenIssue={
+          canResolveAllQuestions
+            ? (input) => reopenIssue.mutateAsync(input)
             : undefined
         }
         onSetDueDate={(input) => setDueDate.mutateAsync(input)}

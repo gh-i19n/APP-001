@@ -111,4 +111,16 @@ public class PlanningIssue extends BaseEntity {
     }
 
     public enum PlanningIssueSource { AI_INFERRED, SYSTEM_RULE, USER_CREATED, IMPORTED_FROM_TEMPLATE }
+
+    /** The same Brief questions shown in the Concept decision queue. */
+    public boolean isBriefClarification() {
+        return source == PlanningIssueSource.SYSTEM_RULE
+            || (source == PlanningIssueSource.AI_INFERRED
+                && resolutionItemType == ResolutionItemType.CONFLICTING_INFORMATION);
+    }
+
+    public boolean isUnsettled() {
+        return status != PlanningIssueStatus.RESOLVED
+            && status != PlanningIssueStatus.DISMISSED;
+    }
 }

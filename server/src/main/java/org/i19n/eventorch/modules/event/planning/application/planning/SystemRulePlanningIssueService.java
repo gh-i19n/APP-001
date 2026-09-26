@@ -22,12 +22,7 @@ public class SystemRulePlanningIssueService {
     private final PlanningIssueRepository issueRepository;
     private final PlanningIssueAnswerSchemaFactory answerSchemaFactory;
 
-    /**
-     * Syncs SYSTEM_RULE planning issues from the normalization's detected gaps.
-     * - Existing OPEN/DISMISSED SYSTEM_RULE issues are replaced with the latest detection.
-     * - RESOLVED/ESCALATED/REOPENED issues are preserved so planner work is never lost.
-     * - Gaps whose question exactly matches a preserved issue are skipped (already actioned).
-     */
+    /** Syncs detected Brief gaps without replacing an issue that has been worked on. */
     @Transactional
     public void syncFromNormalization(UUID eventId, CorporateEventNormalization normalization) {
         if (normalization == null) return;
@@ -40,13 +35,19 @@ public class SystemRulePlanningIssueService {
         List<PlanningIssue> existing = issueRepository.findByEventIdAndSource(
             eventId, PlanningIssue.PlanningIssueSource.SYSTEM_RULE);
 
-        Set<String> preservedQuestions = existing.stream()
-            .filter(i -> isPreserved(i.getStatus()))
+        Set<String> currentQuestions = gaps.stream()
+            .filter(this::isPlanningBlocker)
+            .map(CorporateEventNormalization.ClarificationQuestionItem::question)
+            .filter(question -> question != null && !question.isBlank())
+            .collect(Collectors.toSet());
+        Set<String> existingQuestions = existing.stream()
             .map(PlanningIssue::getQuestion)
             .collect(Collectors.toSet());
 
         List<PlanningIssue> toDelete = existing.stream()
-            .filter(i -> !isPreserved(i.getStatus()))
+            .filter(i -> i.getStatus() == PlanningIssue.PlanningIssueStatus.OPEN
+                && i.getAssignedTo() == null
+                && !currentQuestions.contains(i.getQuestion()))
             .toList();
 
         if (!toDelete.isEmpty()) {
@@ -58,7 +59,7 @@ public class SystemRulePlanningIssueService {
         for (CorporateEventNormalization.ClarificationQuestionItem gap : gaps) {
             String question = gap.question();
             if (question == null || question.isBlank()) continue;
-            if (preservedQuestions.contains(question)) continue;
+            if (existingQuestions.contains(question)) continue;
             if (!isPlanningBlocker(gap)) continue;
 
             PlanningIssue issue = new PlanningIssue();
@@ -97,12 +98,6 @@ public class SystemRulePlanningIssueService {
         String fieldPath = gap.fieldPath();
         if (fieldPath != null && !PLANNING_BLOCKER_FIELDS.contains(fieldPath)) return false;
         return true;
-    }
-
-    private boolean isPreserved(PlanningIssue.PlanningIssueStatus status) {
-        return status == PlanningIssue.PlanningIssueStatus.RESOLVED
-            || status == PlanningIssue.PlanningIssueStatus.ESCALATED
-            || status == PlanningIssue.PlanningIssueStatus.REOPENED;
     }
 
     private String buildReason(

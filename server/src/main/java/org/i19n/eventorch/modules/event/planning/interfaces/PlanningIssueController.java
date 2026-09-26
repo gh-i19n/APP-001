@@ -118,7 +118,7 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/dismiss")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     @Operation(summary = "Dismiss a planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> dismissIssue(
         @PathVariable String eventId,
@@ -131,7 +131,7 @@ public class PlanningIssueController {
     }
 
     @PostMapping("/{issueId}/reopen")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     @Operation(summary = "Reopen a resolved or dismissed planning issue")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> reopenIssue(
         @PathVariable String eventId,
@@ -165,7 +165,8 @@ public class PlanningIssueController {
         @PathVariable String eventId,
         @PathVariable UUID issueId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(escalationService.getLatestEscalation(issueId)));
+        UUID id = eventService.findEventByIdOrSlug(eventId).getId();
+        return ResponseEntity.ok(ApiResponse.success(escalationService.getLatestEscalation(id, issueId)));
     }
 
     @PutMapping("/{issueId}/assignee")

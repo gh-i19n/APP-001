@@ -4,25 +4,23 @@ import { EmptyState } from '@eventorch/ui/components/empty-state'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import { Progress } from '@eventorch/ui/components/progress'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams } from 'next/navigation'
 import { useEffect } from 'react'
-import { usePlanningIssues } from '../../hooks/use-corporate-plan'
+import {
+  useBriefUnderstanding,
+  usePlanningDashboardSnapshotByEvent,
+  usePlanningIssues,
+} from '../../hooks/use-corporate-plan'
+import { isBriefQuestion, isUnsettledQuestion } from '../../lib/brief-questions'
 import { useNoticeDockStore } from '../../stores/notice-dock-store'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   ClarificationQuestionsPanel,
-  isClarificationQuestion,
 } from '../planning/clarification-questions-panel'
-
-/** Returns whether a clarification has left the active decision queue. */
-function isClosedQuestion(status: string) {
-  return ['RESOLVED', 'DISMISSED', 'CLOSED'].includes(status)
-}
 
 /** Gives the loading journey the same shape as the eventual workspace. */
 function OpenQuestionsLoading() {
@@ -54,131 +52,69 @@ function OpenQuestionsLoading() {
   )
 }
 
-/**
- * Connects the queue back to the Brief and shows progress without turning
- * every metric into a competing dashboard card.
- */
+/** A compact status summary that keeps the decision queue in focus. */
 function DecisionOverview({
   eventId,
   openCount,
   resolvedCount,
-  totalCount,
+  dismissedCount,
+  answeredCount,
   unassignedCount,
   awaitingClientCount,
+  nextHref,
+  nextLabel,
 }: {
   readonly eventId: string
   readonly openCount: number
   readonly resolvedCount: number
-  readonly totalCount: number
+  readonly dismissedCount: number
+  readonly answeredCount: number
   readonly unassignedCount: number
   readonly awaitingClientCount: number
+  readonly nextHref: string
+  readonly nextLabel: string
 }) {
-  const progress = Math.round((resolvedCount / totalCount) * 100)
-
   return (
-    <section className={cn('rounded-xl bg-surface p-6 border border-border sm:p-8')}>
-      {/* The two-column-plus-aside idiom the reference pages use (overview's
-          next-action band, concept's approval path): the working content takes
-          two thirds, a quiet third column carries the supporting link. Using
-          `lg:grid-cols-3` + `col-span-2` keeps this on the shared grid instead
-          of a bespoke rem-width track. */}
-      <div className={cn('grid gap-8 lg:grid-cols-3')}>
-        <div className={cn('min-w-0 lg:col-span-2')}>
-          <div
-            className={cn(
-              'mt-3 flex flex-wrap items-end justify-between gap-3',
-            )}
-          >
-            <div>
-              <h2 className={cn('text-xl font-semibold text-foreground')}>
-                {openCount === 0
-                  ? 'Every brief decision is resolved'
-                  : `${openCount} decision${openCount === 1 ? '' : 's'} still need attention`}
-              </h2>
-              <p
-                className={cn(
-                  'mt-1 max-w-2xl text-sm font-light leading-relaxed text-foreground-muted',
-                )}
-              >
-                Approved answers become part of the planning baseline and remove
-                the contradictions blocking the next Concept decision.
-              </p>
-            </div>
-            {/* The progress percentage is data, so NumericText sets the digits
-                in the mono family with tabular figures; the "%" unit rides the
-                sans stack. */}
-            <span
-              className={cn(
-                'text-2xl font-semibold tracking-tight text-foreground',
-              )}
+    <section className={cn('rounded-lg bg-surface-subtle p-5 sm:p-6')} aria-live='polite'>
+      <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between')}>
+        <div className={cn('min-w-0')}>
+          <h2 className={cn('m-0 text-lg font-semibold text-foreground')}>
+            {openCount === 0
+              ? 'Brief questions settled'
+              : `${openCount} ${openCount === 1 ? 'question remains' : 'questions remain'}`}
+          </h2>
+          <p className={cn('m-0 mt-1 text-sm text-foreground-muted')}>
+            {openCount === 0
+              ? 'Approved and dismissed questions are shown separately below.'
+              : 'Answer what the team knows, assign an owner, or ask the client.'}
+          </p>
+          <div className={cn('mt-5')}>
+            <MainButton
+              href={openCount === 0 ? nextHref : `/events/${eventId}/concept/brief`}
+              size='sm'
+              variant={openCount === 0 ? 'primary' : 'outline'}
+              icon={<Icon name={openCount === 0 ? 'ArrowRight' : 'DocumentText'} size={16} />}
+              isLeftIconVisible
             >
-              <NumericText>{`${progress}%`}</NumericText>
-            </span>
-          </div>
-          <Progress
-            aria-label={`${progress}% of brief decisions resolved`}
-            className={cn('mt-5 h-1.5 bg-surface-subtle')}
-            indicatorClassName={cn('bg-primary')}
-            value={progress}
-          />
-          {/* Each stat emphasises its count (mono, tabular, foreground) while
-              the label stays muted — the same number-as-data treatment used for
-              facts on the overview page. */}
-          <div className={cn('mt-5 flex flex-wrap gap-x-7 gap-y-2 text-sm')}>
-            <span className={cn('text-foreground-muted')}>
-              <NumericText
-                numeralClassName={cn('font-semibold text-foreground')}
-              >
-                {String(resolvedCount)}
-              </NumericText>{' '}
-              resolved
-            </span>
-            <span className={cn('text-foreground-muted')}>
-              <NumericText
-                numeralClassName={cn('font-semibold text-foreground')}
-              >
-                {String(unassignedCount)}
-              </NumericText>{' '}
-              unassigned
-            </span>
-            <span className={cn('text-foreground-muted')}>
-              <NumericText
-                numeralClassName={cn('font-semibold text-foreground')}
-              >
-                {String(awaitingClientCount)}
-              </NumericText>{' '}
-              awaiting client
-            </span>
+              {openCount === 0 ? nextLabel : 'Review the brief'}
+            </MainButton>
           </div>
         </div>
-
-        <aside
-          className={cn(
-            'bg-surface-subtle p-6 rounded-xl',
-          )}
-        >
-          <div
-            className={cn(
-              'flex items-center gap-2 text-sm font-semibold text-foreground',
-            )}
-          >
-            <Icon name='DocumentText' size={16} />
-            Connected to the Brief
-          </div>
-          <p className={cn('mt-2 text-sm leading-relaxed font-light')}>
-            Each question keeps its source context, so the planner can decide
-            without losing the evidence behind it.
-          </p>
-          <MainButton
-            className={cn('mt-4')}
-            href={`/events/${eventId}/concept/brief`}
-            size='sm'
-            variant='outline'
-          >
-            Review the brief
-          </MainButton>
-        </aside>
+        <span className={cn('shrink-0 text-base font-semibold text-foreground sm:pt-0.5')}>
+          <NumericText numeralClassName={cn('font-semibold')}>
+            {String(resolvedCount)}
+          </NumericText>{' '}
+          approved
+        </span>
       </div>
+      {(answeredCount > 0 || awaitingClientCount > 0 || unassignedCount > 0 || dismissedCount > 0) && (
+        <div className={cn('mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-foreground-muted')}>
+          {answeredCount > 0 && <span><NumericText>{String(answeredCount)}</NumericText> awaiting approval</span>}
+          {awaitingClientCount > 0 && <span><NumericText>{String(awaitingClientCount)}</NumericText> awaiting client</span>}
+          {unassignedCount > 0 && <span><NumericText>{String(unassignedCount)}</NumericText> without an owner</span>}
+          {dismissedCount > 0 && <span><NumericText>{String(dismissedCount)}</NumericText> dismissed</span>}
+        </div>
+      )}
     </section>
   )
 }
@@ -192,17 +128,26 @@ export function OpenQuestionsView() {
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const issues = usePlanningIssues(eventId)
-  const questions = (issues.data ?? []).filter(isClarificationQuestion)
+  const snapshot = usePlanningDashboardSnapshotByEvent(eventId)
+  const understanding = useBriefUnderstanding(snapshot.data?.overview.planId)
+  const questions = (issues.data ?? []).filter(isBriefQuestion)
   const openQuestions = questions.filter(
-    (question) => !isClosedQuestion(question.status),
+    (question) => isUnsettledQuestion(question.status),
   )
-  const resolvedCount = questions.length - openQuestions.length
+  const resolvedCount = questions.filter((question) => question.status === 'RESOLVED').length
+  const dismissedCount = questions.filter((question) => question.status === 'DISMISSED').length
+  const answeredCount = questions.filter((question) => question.status === 'ANSWERED').length
   const unassignedCount = openQuestions.filter(
-    (question) => question.assignedTo === null,
+    (question) =>
+      (question.status === 'OPEN' || question.status === 'REOPENED') &&
+      question.assignedTo === null,
   ).length
   const awaitingClientCount = openQuestions.filter(
     (question) => question.status === 'ESCALATED',
   ).length
+  const briefConfirmed = understanding.data?.status === 'CONFIRMED'
+  const nextHref = `/events/${eventId}/concept/${briefConfirmed ? 'big-idea' : 'brief'}`
+  const nextLabel = briefConfirmed ? 'Continue to Big Idea' : 'Review and confirm the brief'
   const notifyNotice = useNoticeDockStore((state) => state.notify)
   const dismissNotice = useNoticeDockStore((state) => state.dismiss)
   // The unassigned-count announcement lives in the sidebar dock, not the
@@ -234,7 +179,7 @@ export function OpenQuestionsView() {
             sans heading. */}
         <PageHeader
           title='Open Questions'
-          description='Turn gaps and contradictions from the Brief into owned decisions, then carry the approved answers into the event plan.'
+          description='Settle the questions raised by the brief so the event plan can move forward.'
         />
 
         <div className={cn('mt-8')}>
@@ -264,11 +209,11 @@ export function OpenQuestionsView() {
               description='When the Brief identifies missing information or a conflicting value, it will arrive here with its source context intact.'
               actions={
                 <MainButton
-                  href={`/events/${eventId}/concept/brief`}
+                  href={nextHref}
                   size='sm'
                   variant='primary'
                 >
-                  Review the brief
+                  {nextLabel}
                 </MainButton>
               }
             />
@@ -279,8 +224,11 @@ export function OpenQuestionsView() {
                 eventId={eventId}
                 openCount={openQuestions.length}
                 resolvedCount={resolvedCount}
-                totalCount={questions.length}
+                dismissedCount={dismissedCount}
+                answeredCount={answeredCount}
                 unassignedCount={unassignedCount}
+                nextHref={nextHref}
+                nextLabel={nextLabel}
               />
 
               <section aria-labelledby='decision-queue-heading'>
@@ -301,8 +249,8 @@ export function OpenQuestionsView() {
                     <p
                       className={cn('mt-1 text-sm leading-relaxed font-light')}
                     >
-                      Work from the highest-impact question, assign an owner, or
-                      ask the client when the team cannot decide internally.
+                      Review answers awaiting approval first, then work through
+                      the remaining questions by urgency.
                     </p>
                   </div>
                 </div>

@@ -1907,7 +1907,30 @@ export function useDismissPlanningIssueMutation(eventId?: string) {
           eventId
             ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
             : null,
+          eventId ? queryKeyRegistry.collaboration.myWork(eventId) : null,
+          eventId ? queryKeyRegistry.collaboration.activity(eventId) : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
+    },
+  );
+}
+
+export function useReopenPlanningIssueMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly issueId: string }) =>
+      service.reopenPlanningIssue({
+        eventId: eventId!,
+        issueId: input.issueId,
+      }),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.corporate.planningIssues(eventId),
+              queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.activity(eventId),
+            ]
+          : [],
     },
   );
 }

@@ -35,6 +35,7 @@ interface OpenItemBase {
   readonly proposedValue?: string | null;
   /** The event form's current value for the conflicted field. */
   readonly fieldCurrentValue?: string | null;
+  readonly comparisonUnavailable?: boolean;
 }
 
 export interface InternalAssignee {
@@ -81,6 +82,7 @@ export interface ResolutionEngineProps {
   readonly currentUserId?: string | null;
   /** Event governance may administer the entire clarification queue. */
   readonly canManageQuestions?: boolean;
+  readonly canApproveQuestions?: boolean;
   /** Assigned collaborators and reviewers may answer their own questions. */
   readonly canResolveAssignedQuestions?: boolean;
   readonly internalAssignees?: readonly InternalAssignee[];
@@ -94,6 +96,8 @@ export interface ResolutionEngineProps {
   readonly onRejectAnswer?: (input: {
     issueId: string;
   }) => void | Promise<unknown>;
+  readonly onDismissIssue?: (input: { issueId: string }) => void | Promise<unknown>;
+  readonly onReopenIssue?: (input: { issueId: string }) => void | Promise<unknown>;
   readonly onAddService: (input: { workstreamId: string }) => void;
   readonly onEscalateIssue?: (input: {
     issueId: string;
@@ -124,7 +128,5 @@ export interface ResolutionEngineProps {
 }
 
 export function isResolvedItem(item: OpenItem): boolean {
-  return !["OPEN", "ANSWERED", "REOPENED", "ESCALATED"].includes(
-    item.status ?? "OPEN",
-  );
+  return item.status === "RESOLVED" || item.status === "DISMISSED";
 }

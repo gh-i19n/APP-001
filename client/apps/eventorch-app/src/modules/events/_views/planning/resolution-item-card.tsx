@@ -4,6 +4,9 @@ import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
+import { feedback } from '@/lib/tools/feedback'
+import { useIssueEscalationStatus } from '../../hooks/use-corporate-plan'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -183,6 +186,11 @@ function OpenItemActions({
   canReviewAnswer,
   onApproveAnswer,
   onRejectAnswer,
+  canDismiss,
+  canReopen,
+  onDismiss,
+  onReopen,
+  workspace,
 }: {
   readonly assigned: boolean
   readonly escalated: boolean
@@ -217,7 +225,14 @@ function OpenItemActions({
   readonly canReviewAnswer: boolean
   readonly onApproveAnswer: () => void
   readonly onRejectAnswer: () => void
+  readonly canDismiss: boolean
+  readonly canReopen: boolean
+  readonly onDismiss: () => Promise<void>
+  readonly onReopen: () => void
+  readonly workspace: boolean
 }) {
+  const [dismissOpen, setDismissOpen] = useState(false)
+  const [dismissPending, setDismissPending] = useState(false)
   const alreadyConverted = Boolean(
     convertedServiceName ??
     convertedConstraintServiceName ??
@@ -232,15 +247,20 @@ function OpenItemActions({
           ? `Added to ${convertedServiceName}`
           : null
 
+  const hasSecondaryActions = canAssign || canSetDueDate || canEscalate ||
+    canDismiss || canReopen || canCheckBlastRadius || alreadyConverted ||
+    (resolved && (canConvert || canConvertToConstraint || canConvertToRisk))
+
   return (
+    <>
     <div
-      className={cn('flex shrink-0 items-center gap-1.5')}
+      className={cn('flex shrink-0 items-center gap-1.5', workspace && 'max-sm:w-full max-sm:justify-end')}
       onClick={(event) => event.stopPropagation()}
     >
       {canReviewAnswer && (
         <>
           <MainButton
-            className={cn('h-7 px-2.5 text-xs')}
+            className={cn('h-7 px-2.5 text-xs', workspace && 'max-sm:min-h-11')}
             isDisabled={disabled}
             onClick={onRejectAnswer}
             size='sm'
@@ -250,7 +270,7 @@ function OpenItemActions({
             Reject change
           </MainButton>
           <MainButton
-            className={cn('h-7 px-2.5 text-xs')}
+            className={cn('h-7 px-2.5 text-xs', workspace && 'max-sm:min-h-11')}
             isDisabled={disabled}
             onClick={onApproveAnswer}
             size='sm'
@@ -263,7 +283,7 @@ function OpenItemActions({
       )}
       {canResolveDecision && (
         <MainButton
-          className={cn('h-7 px-2.5 text-xs')}
+          className={cn('h-7 px-2.5 text-xs', workspace && 'max-sm:min-h-11 max-sm:flex-1')}
           isDisabled={disabled}
           onClick={onResolveDecision}
           size='sm'
@@ -273,12 +293,13 @@ function OpenItemActions({
           {fieldDecision ? 'Resolve decision' : 'Resolve'}
         </MainButton>
       )}
-      <DropdownMenu modal={false}>
+      {hasSecondaryActions && <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <MainButton
             ariaLabel='More actions'
             className={cn(
               'size-7 shrink-0 border-border text-foreground-muted hover:bg-surface-subtle hover:text-foreground',
+              workspace && 'max-sm:size-11',
             )}
             icon={<Icon name='MoreHorizontal' size={15} />}
             isIconOnly
@@ -322,12 +343,24 @@ function OpenItemActions({
               {escalated ? 'Resend to client' : 'Escalate to client'}
             </DropdownMenuItem>
           )}
+          {canDismiss && (
+            <DropdownMenuItem disabled={disabled} onSelect={() => setDismissOpen(true)}>
+              <Icon name='CloseCircle' size={14} />
+              Dismiss question
+            </DropdownMenuItem>
+          )}
+          {canReopen && (
+            <DropdownMenuItem disabled={disabled} onSelect={onReopen}>
+              <Icon name='Refresh' size={14} />
+              Reopen question
+            </DropdownMenuItem>
+          )}
           {alreadyConverted ? (
             <DropdownMenuItem disabled className={cn('text-xs')}>
               <Icon name='TickCircle' size={14} />
               {convertedLabel}
             </DropdownMenuItem>
-          ) : resolved ? (
+          ) : resolved && (canConvert || canConvertToConstraint || canConvertToRisk) ? (
             <>
               <DropdownMenuItem
                 disabled={!canConvert || disabled}
@@ -367,8 +400,25 @@ function OpenItemActions({
             )
           )}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </div>
+    <ConfirmDialog
+      open={dismissOpen}
+      onOpenChange={setDismissOpen}
+      title='Dismiss this question?'
+      description='It will stop blocking the Brief and close any pending client request. The question remains visible and can be reopened later.'
+      confirmLabel='Dismiss question'
+      isPending={dismissPending}
+      pendingLabel='Dismissing…'
+      onConfirm={() => {
+        setDismissPending(true)
+        void onDismiss()
+          .then(() => setDismissOpen(false))
+          .catch(() => undefined)
+          .finally(() => setDismissPending(false))
+      }}
+    />
+    </>
   )
 }
 
@@ -389,6 +439,7 @@ export function ResolutionItemCard({
   clientContacts,
   currentUserId,
   canManageQuestions = true,
+  canApproveQuestions = true,
   canResolveAssignedQuestions = true,
   onResolveIssue,
   onAddService,
@@ -404,7 +455,8 @@ export function ResolutionItemCard({
   onSetDueDate,
   onApproveAnswer,
   onRejectAnswer,
-  onResolved,
+  onDismissIssue,
+  onReopenIssue,
 }: {
   readonly item: OpenItem
   readonly appearance?: 'cards' | 'workspace'
@@ -416,6 +468,7 @@ export function ResolutionItemCard({
   readonly briefEdited?: boolean
   readonly currentUserId?: string | null
   readonly canManageQuestions?: boolean
+  readonly canApproveQuestions?: boolean
   readonly canResolveAssignedQuestions?: boolean
   readonly onResolveIssue: ResolutionEngineProps['onResolveIssue']
   readonly onAddService: ResolutionEngineProps['onAddService']
@@ -431,11 +484,8 @@ export function ResolutionItemCard({
   readonly onSetDueDate?: ResolutionEngineProps['onSetDueDate']
   readonly onApproveAnswer?: ResolutionEngineProps['onApproveAnswer']
   readonly onRejectAnswer?: ResolutionEngineProps['onRejectAnswer']
-  readonly onResolved: (
-    item: ResolvableOpenItem,
-    answer: Readonly<Record<string, unknown>>,
-    resolvedAt: string,
-  ) => void
+  readonly onDismissIssue?: ResolutionEngineProps['onDismissIssue']
+  readonly onReopenIssue?: ResolutionEngineProps['onReopenIssue']
 }) {
   const resolved = isResolvedItem(item)
   const answered = item.status === 'ANSWERED'
@@ -443,7 +493,12 @@ export function ResolutionItemCard({
     'idle' | 'resolve' | 'decision' | 'assign' | 'escalate' | 'due-date'
   >('idle')
   const [localEscalated, setLocalEscalated] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const isEscalated = item.status === 'ESCALATED' || localEscalated
+  const escalationStatus = useIssueEscalationStatus(
+    eventId,
+    isEscalated ? item.id : undefined,
+  )
   const contacts = clientContacts ?? []
   const field =
     item.kind === 'empty-workstream' ? null : resolutionFieldFor(item)
@@ -471,9 +526,9 @@ export function ResolutionItemCard({
         assignees={internalAssignees}
         value={item.assignedTo}
         disabled={saving}
-        onValueChange={(assigneeId) => {
-          void onAssignIssue({ issueId: item.id, kind: item.kind, assigneeId })
-        }}
+        onValueChange={(assigneeId) =>
+          Promise.resolve(onAssignIssue({ issueId: item.id, kind: item.kind, assigneeId }))
+        }
         onClose={() => setMode('idle')}
       />
     ) : null
@@ -500,7 +555,7 @@ export function ResolutionItemCard({
         escalated={isEscalated}
         canAssign={canManageQuestions && Boolean(onAssignIssue) && !resolved}
         canEscalate={
-          canManageQuestions && Boolean(onEscalateIssue) && !resolved
+          canManageQuestions && Boolean(onEscalateIssue) && !resolved && !answered
         }
         resolved={resolved}
         disabled={saving || !actionableAnswer}
@@ -530,17 +585,64 @@ export function ResolutionItemCard({
         canResolveDecision={
           !resolved &&
           !answered &&
-          (canManageQuestions ||
+          !(item.fieldDecision && item.comparisonUnavailable) &&
+          (canApproveQuestions ||
             (canResolveAssignedQuestions && item.assignedTo === currentUserId))
         }
         canReviewAnswer={
           answered &&
-          canManageQuestions &&
+          canApproveQuestions &&
           Boolean(onApproveAnswer) &&
           Boolean(onRejectAnswer)
         }
-        onApproveAnswer={() => void onApproveAnswer?.({ issueId: item.id })}
-        onRejectAnswer={() => void onRejectAnswer?.({ issueId: item.id })}
+        onApproveAnswer={() => {
+          void (async () => {
+            try {
+              await onApproveAnswer?.({ issueId: item.id })
+              feedback.success('Answer approved')
+            } catch (error) {
+              feedback.error(error, 'Could not approve the answer. Try again.')
+            }
+          })()
+        }}
+        onRejectAnswer={() => {
+          void (async () => {
+            try {
+              await onRejectAnswer?.({ issueId: item.id })
+              feedback.success('Answer rejected. The question is open again.')
+            } catch (error) {
+              feedback.error(error, 'Could not reject the answer. Try again.')
+            }
+          })()
+        }}
+        canDismiss={
+          canApproveQuestions &&
+          (item.status === 'OPEN' || item.status === 'REOPENED' || item.status === 'ESCALATED') &&
+          Boolean(onDismissIssue)
+        }
+        canReopen={
+          canApproveQuestions && resolved && Boolean(onReopenIssue)
+        }
+        onDismiss={async () => {
+          try {
+            await onDismissIssue?.({ issueId: item.id })
+            feedback.success('Question dismissed')
+          } catch (error) {
+            feedback.error(error, 'Could not dismiss the question. Try again.')
+            throw error
+          }
+        }}
+        onReopen={() => {
+          void (async () => {
+            try {
+              await onReopenIssue?.({ issueId: item.id })
+              feedback.success('Question reopened')
+            } catch (error) {
+              feedback.error(error, 'Could not reopen the question. Try again.')
+            }
+          })()
+        }}
+        workspace={appearance === 'workspace'}
         fieldDecision={Boolean(item.fieldDecision)}
         convertedServiceName={item.convertedServiceName}
         convertedTargetType={item.convertedTargetType}
@@ -576,11 +678,29 @@ export function ResolutionItemCard({
     }
     const value = coerceResolutionValue(rawValue, field.valueType)
     const answer = { [field.key]: value }
-    await onResolveIssue({ issueId: item.id, answer })
-    const resolvedAt = new Date().toISOString()
-    onResolved(item, answer, resolvedAt)
-    setMode('idle')
+    setActionError(null)
+    try {
+      await onResolveIssue({ issueId: item.id, answer })
+      feedback.success('Answer recorded')
+      setMode('idle')
+    } catch (error) {
+      setActionError('The answer could not be saved. Check it and try again.')
+      feedback.error(error, 'The answer could not be saved. Try again.')
+    }
   })
+
+  if (item.status === 'DISMISSED') {
+    return (
+      <li className={cn('flex items-center gap-3 rounded-md bg-surface-subtle p-3')}>
+        <Icon name='CloseCircle' size={16} />
+        <div className={cn('min-w-0 flex-1')}>
+          <p className={cn('m-0 text-sm font-medium text-foreground')}>{item.label}</p>
+          <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>Dismissed · Does not block the Brief</p>
+        </div>
+        {actions}
+      </li>
+    )
+  }
 
   if (resolved) {
     const resolvedAnswer = formatResolutionAnswerValue(
@@ -592,6 +712,7 @@ export function ResolutionItemCard({
       <li
         className={cn(
           'flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5',
+          appearance === 'workspace' && 'max-sm:flex-col',
         )}
       >
         <span
@@ -658,6 +779,7 @@ export function ResolutionItemCard({
       <li
         className={cn(
           'flex items-start gap-2.5 rounded-md border border-warning/30 bg-warning/5 p-2.5',
+          appearance === 'workspace' && 'max-sm:flex-col',
         )}
       >
         <span
@@ -710,14 +832,16 @@ export function ResolutionItemCard({
       <li
         className={cn('rounded-md border border-warning/20 bg-surface p-2.5')}
       >
-        <div className={cn('flex items-start gap-2.5')}>
+        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
           <span
             className={cn('mt-1 size-1.5 shrink-0 rounded-full bg-warning')}
           />
           <div className={cn('min-w-0 flex-1')}>
             <div className={cn('mb-1 flex flex-wrap items-center gap-2')}>
               {isPriorityItem(item) ? <NeedsThisFirstTag /> : null}
-              <StatusPill>Awaiting client response</StatusPill>
+              <StatusPill>
+                {escalationStatus.data?.expired ? 'Client request expired' : 'Awaiting client response'}
+              </StatusPill>
             </div>
             <div
               className={cn(
@@ -727,6 +851,12 @@ export function ResolutionItemCard({
             >
               {item.label}
             </div>
+            {escalationStatus.data?.clientName && (
+              <p className={cn('m-0 mt-2 text-xs text-foreground-muted')}>
+                Sent to {escalationStatus.data.clientName}
+                {escalationStatus.data.expired ? ' · Resend to request an answer' : ''}
+              </p>
+            )}
           </div>
           {actions}
         </div>
@@ -739,6 +869,7 @@ export function ResolutionItemCard({
       <li
         className={cn(
           'group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors',
+          appearance === 'workspace' && 'max-sm:flex-col',
           SEVERITY_HOVER[item.severity],
         )}
       >
@@ -809,9 +940,15 @@ export function ResolutionItemCard({
   if (mode === 'decision' && item.kind === 'issue') {
     const decide = async (value: string) => {
       const answer = { [field.key]: value }
-      await onResolveIssue({ issueId: item.id, answer })
-      onResolved(item, answer, new Date().toISOString())
-      setMode('idle')
+      setActionError(null)
+      try {
+        await onResolveIssue({ issueId: item.id, answer })
+        feedback.success('Decision recorded')
+        setMode('idle')
+      } catch (error) {
+        setActionError('The decision could not be saved. Try again.')
+        feedback.error(error, 'The decision could not be saved. Try again.')
+      }
     }
     return (
       <li
@@ -820,7 +957,7 @@ export function ResolutionItemCard({
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn('flex items-start gap-2.5')}>
+        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
           <span
             className={cn(
               'mt-1 size-1.5 shrink-0 rounded-full',
@@ -864,7 +1001,7 @@ export function ResolutionItemCard({
             </p>
             <MainButton
               className={cn('mt-2 h-6 px-2.5 text-xs')}
-              isDisabled={saving || !item.proposedValue}
+              isDisabled={saving || item.comparisonUnavailable || !item.proposedValue}
               onClick={() => item.proposedValue && decide(item.proposedValue)}
               size='sm'
               type='button'
@@ -892,7 +1029,7 @@ export function ResolutionItemCard({
             </p>
             <MainButton
               className={cn('mt-2 h-6 px-2.5 text-xs')}
-              isDisabled={saving || item.fieldCurrentValue == null}
+              isDisabled={saving || item.comparisonUnavailable || item.fieldCurrentValue == null}
               onClick={() =>
                 item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
               }
@@ -926,6 +1063,7 @@ export function ResolutionItemCard({
             Cancel
           </MainButton>
         </div>
+        {actionError && <p role='alert' className={cn('m-0 pl-4.5 text-sm text-danger')}>{actionError}</p>}
       </li>
     )
   }
@@ -938,7 +1076,7 @@ export function ResolutionItemCard({
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn('flex items-start gap-2.5')}>
+        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
           <span
             className={cn(
               'mt-1 size-1.5 shrink-0 rounded-full',
@@ -1003,6 +1141,7 @@ export function ResolutionItemCard({
             </div>
           </form>
         </FormProvider>
+        {actionError && <p role='alert' className={cn('m-0 pl-4.5 text-sm text-danger')}>{actionError}</p>}
       </li>
     )
   }
@@ -1015,7 +1154,7 @@ export function ResolutionItemCard({
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn('flex items-start gap-2.5')}>
+        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
           <span
             className={cn(
               'mt-1 size-1.5 shrink-0 rounded-full',
@@ -1061,7 +1200,7 @@ export function ResolutionItemCard({
           SEVERITY_ACTIVE[item.severity],
         )}
       >
-        <div className={cn('flex items-start gap-2.5')}>
+        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
           <span
             className={cn(
               'mt-1 size-1.5 shrink-0 rounded-full',
@@ -1093,8 +1232,15 @@ export function ResolutionItemCard({
             value={item.dueDate ?? undefined}
             placeholder='Select due date'
             onChange={(iso) => {
-              void onSetDueDate?.({ issueId: item.id, dueDate: iso || null })
-              setMode('idle')
+              void (async () => {
+                try {
+                  await onSetDueDate?.({ issueId: item.id, dueDate: iso || null })
+                  feedback.success('Due date updated')
+                  setMode('idle')
+                } catch (error) {
+                  feedback.error(error, 'Could not update the due date. Try again.')
+                }
+              })()
             }}
           />
           <div className={cn('flex gap-1.5')}>
@@ -1105,8 +1251,15 @@ export function ResolutionItemCard({
                 size='sm'
                 className={cn('h-6 px-2 text-xs text-danger')}
                 onClick={() => {
-                  void onSetDueDate?.({ issueId: item.id, dueDate: null })
-                  setMode('idle')
+                  void (async () => {
+                    try {
+                      await onSetDueDate?.({ issueId: item.id, dueDate: null })
+                      feedback.success('Due date cleared')
+                      setMode('idle')
+                    } catch (error) {
+                      feedback.error(error, 'Could not clear the due date. Try again.')
+                    }
+                  })()
                 }}
               >
                 Clear
@@ -1131,6 +1284,7 @@ export function ResolutionItemCard({
     <li
       className={cn(
         'group flex items-start gap-2.5 bg-surface border border-border rounded-md p-2.5 transition-colors',
+        appearance === 'workspace' && 'max-sm:flex-col',
         SEVERITY_HOVER[item.severity],
       )}
     >
@@ -1166,8 +1320,7 @@ export function ResolutionItemCard({
             item.label
           )}
         </div>
-        {gapLabel !== null ||
-          (itemLabel !== null && (
+        {(gapLabel !== null || itemLabel !== null) && (
             <div className={cn('my-2 flex flex-wrap gap-2')}>
               {gapLabel !== null && gapClass !== null && (
                 <span
@@ -1189,7 +1342,7 @@ export function ResolutionItemCard({
                 </span>
               )}
             </div>
-          ))}
+          )}
         {item.overdue ? (
           <span
             className={cn(

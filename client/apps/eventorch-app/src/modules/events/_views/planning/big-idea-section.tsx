@@ -49,10 +49,12 @@ import {
   useRetryBigIdeaReviewDeliveryMutation,
   useBigIdeaReviewStatus,
   useObjectives,
+  usePlanningIssues,
 } from '../../hooks/use-corporate-plan'
 import type { ClientContact } from '../../types/corporate-planning'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
+import { isBriefQuestion, isUnsettledQuestion } from '../../lib/brief-questions'
 
 // ---- shared primitives ----
 
@@ -1348,6 +1350,7 @@ export function BigIdeaSection({
   const bigIdeaQuery = useBigIdea(planId)
   const understandingQuery = useBriefUnderstanding(planId)
   const objectivesQuery = useObjectives(planId)
+  const planningIssuesQuery = usePlanningIssues(eventId)
   const generateMutation = useGenerateBigIdeaMutation(planId)
   const exportMutation = useExportBigIdeaMutation(planId)
 
@@ -1357,7 +1360,12 @@ export function BigIdeaSection({
   const hasConfirmedBrief = Boolean(understandingQuery.data?.latestConfirmedVersionId)
   const briefHasNewEdits = hasConfirmedBrief && understandingQuery.data?.status !== 'CONFIRMED'
   const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0
-  const prerequisitesReady = hasConfirmedBrief && hasObjectives
+  const unresolvedBriefIssues = (planningIssuesQuery.data ?? []).filter(
+    (issue) => isBriefQuestion(issue) && isUnsettledQuestion(issue.status),
+  )
+  const hasUnresolvedBriefIssues = unresolvedBriefIssues.length > 0
+  const briefIssuesChecked = planningIssuesQuery.isSuccess && !hasUnresolvedBriefIssues
+  const prerequisitesReady = hasConfirmedBrief && hasObjectives && briefIssuesChecked
 
   /** Starts Big Idea generation only after the visible prerequisite checks pass. */
   function handleGenerate() {
@@ -1449,7 +1457,12 @@ export function BigIdeaSection({
   const hasStaleBlueprintAttempt = bigIdea != null && !hasBlueprintContent
 
   if (!bigIdea || !hasBlueprintContent) {
-    const blocked = readOnly || !prerequisitesReady || understandingQuery.isError || objectivesQuery.isError
+    const blocked =
+      readOnly ||
+      !prerequisitesReady ||
+      understandingQuery.isError ||
+      objectivesQuery.isError ||
+      planningIssuesQuery.isError
 
     return (
       <EmptyState
@@ -1471,7 +1484,7 @@ export function BigIdeaSection({
         description={
           hasStaleBlueprintAttempt
             ? 'A previous generation attempt completed but returned no content. This usually indicates a transient AI response issue. Regenerate to try again — your event brief data is intact.'
-            : 'The central strategic concept that connects your objectives to every element of the event — from opening keynote to post-event activation.'
+            : 'Create one clear idea that brings the event together, from the opening keynote to what happens afterward.'
         }
         actions={
           <>
@@ -1499,6 +1512,12 @@ export function BigIdeaSection({
                 You have read-only access to the Big Idea. Concept governance
                 must make changes.
               </p>
+            ) : planningIssuesQuery.isError ? (
+              <p className='m-0 text-xs text-foreground-muted'>Could not check the Brief for open questions. Reload this page and try again.</p>
+            ) : planningIssuesQuery.isLoading ? (
+              <p className='m-0 text-xs text-foreground-muted'>Checking the Brief for unresolved questions…</p>
+            ) : hasUnresolvedBriefIssues ? (
+              <p className='m-0 text-xs text-foreground-muted'>Resolve {unresolvedBriefIssues.length} open {unresolvedBriefIssues.length === 1 ? 'question' : 'questions'} in Open Questions before generating the Big Idea.</p>
             ) : understandingQuery.isError || objectivesQuery.isError ? (
               <p className='m-0 text-xs text-foreground-muted'>Could not check the brief or objectives. Reload this page and try again.</p>
             ) : !hasConfirmedBrief ? (

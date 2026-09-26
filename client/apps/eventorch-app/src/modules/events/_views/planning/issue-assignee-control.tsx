@@ -12,6 +12,8 @@ import {
 } from '@eventorch/ui/components/select';
 import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { formatInitials } from '@eventorch/ui/lib/utils';
+import { feedback } from '@/lib/tools/feedback';
+import { useState } from 'react';
 import type { InternalAssignee } from './resolution-engine-types';
 
 const UNASSIGNED = 'unassigned';
@@ -20,7 +22,7 @@ export interface IssueAssigneeControlProps {
   readonly assignees: readonly InternalAssignee[];
   readonly value?: string | null;
   readonly disabled?: boolean;
-  readonly onValueChange: (assigneeId: string | null) => void;
+  readonly onValueChange: (assigneeId: string | null) => Promise<unknown>;
   readonly onClose: () => void;
 }
 
@@ -37,6 +39,7 @@ export function IssueAssigneeControl({
   onValueChange,
   onClose,
 }: IssueAssigneeControlProps) {
+  const [saving, setSaving] = useState(false);
   const selected = assignees.find((assignee) => assignee.id === value);
 
   return (
@@ -59,10 +62,16 @@ export function IssueAssigneeControl({
       <div className="mt-2 flex w-full items-center gap-2">
         <Select
           value={value ?? UNASSIGNED}
-          disabled={disabled}
+          disabled={disabled || saving}
           onValueChange={(nextValue) => {
-            onValueChange(nextValue === UNASSIGNED ? null : nextValue);
-            onClose();
+            setSaving(true);
+            void onValueChange(nextValue === UNASSIGNED ? null : nextValue)
+              .then(() => {
+                feedback.success('Question owner updated');
+                onClose();
+              })
+              .catch((error) => feedback.error(error, 'Could not update the owner. Try again.'))
+              .finally(() => setSaving(false));
           }}
         >
           <SelectTrigger

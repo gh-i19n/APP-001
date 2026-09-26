@@ -4,10 +4,9 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   isResolvedItem,
-  type OpenItem,
   type ResolutionEngineProps,
   type ResolutionQueueStatus,
 } from "./resolution-engine-types";
@@ -16,11 +15,7 @@ import { ResolutionItemCard } from "./resolution-item-card";
 export type { OpenItem } from "./resolution-engine-types";
 
 /**
- * Renders the queue of open planning items (clarification questions,
- * missing-workstream gaps, etc.) that still need a decision before the plan
- * can be considered ready. Tracks a client-only "resolved" override per item
- * so the UI can show an item as answered immediately, without waiting for
- * the list to re-fetch from the server.
+ * Renders planning decisions from the server's authoritative issue states.
  */
 export function ResolutionEngine({
   items,
@@ -37,6 +32,7 @@ export function ResolutionEngine({
   briefEdited = false,
   currentUserId,
   canManageQuestions = true,
+  canApproveQuestions = true,
   canResolveAssignedQuestions = true,
   onResolveIssue,
   onAddService,
@@ -52,29 +48,13 @@ export function ResolutionEngine({
   onSetDueDate,
   onApproveAnswer,
   onRejectAnswer,
+  onDismissIssue,
+  onReopenIssue,
 }: ResolutionEngineProps) {
   const [filter, setFilter] = useState<ResolutionQueueStatus>(
     appearance === "workspace" ? "OPEN" : "ALL",
   );
-  const [resolvedOverrides, setResolvedOverrides] = useState<
-    Readonly<Record<string, { answerJson: string; resolvedAt: string }>>
-  >({});
-
-  const queue = useMemo(
-    () =>
-      items.map((item) => {
-        const override = resolvedOverrides[item.id];
-        return override
-          ? {
-              ...item,
-              status: "RESOLVED",
-              answerJson: override.answerJson,
-              resolvedAt: override.resolvedAt,
-            }
-          : item;
-      }),
-    [items, resolvedOverrides],
-  );
+  const queue = items;
   const visibleItems = queue.filter((item) => {
     if (filter === "ALL") return true;
     return filter === "RESOLVED" ? isResolvedItem(item) : !isResolvedItem(item);
@@ -82,18 +62,6 @@ export function ResolutionEngine({
 
   const openCount = queue.filter((item) => !isResolvedItem(item)).length;
   const resolvedCount = queue.length - openCount;
-
-  /** Shows a submitted answer as resolved immediately while the query refreshes. */
-  const markResolved = (
-    item: OpenItem,
-    answer: Readonly<Record<string, unknown>>,
-    resolvedAt: string,
-  ) => {
-    setResolvedOverrides((current) => ({
-      ...current,
-      [item.id]: { answerJson: JSON.stringify(answer), resolvedAt },
-    }));
-  };
 
   return (
     <section
@@ -118,9 +86,9 @@ export function ResolutionEngine({
           >
             {(
               [
-                ["OPEN", "Needs action", openCount],
+                ["OPEN", "Open", openCount],
                 ["ALL", "All", queue.length],
-                ["RESOLVED", "Resolved", resolvedCount],
+                ["RESOLVED", "Finished", resolvedCount],
               ] as const
             ).map(([status, label, count]) => (
               <MainButton
@@ -128,7 +96,7 @@ export function ResolutionEngine({
                 className={cn(
                   "h-full rounded-lg border border-transparent px-3 py-1 text-xs font-semibold shadow-none",
                   filter === status
-                    ? "border-border bg-surface text-foreground shadow-sm"
+                    ? "border-border bg-surface text-foreground"
                     : "text-foreground-muted hover:bg-transparent hover:text-foreground",
                 )}
                 key={status}
@@ -168,7 +136,7 @@ export function ResolutionEngine({
         <ul
           className={cn(
             layout === "grid"
-              ? "m-0 grid list-none gap-3 p-0 pb-6 md:grid-cols-2"
+              ? "m-0 grid list-none gap-3 p-0 pb-6"
               : "m-0 flex list-none flex-col p-0",
             appearance === "cards" && layout === "list" && "gap-1.5 pb-6",
             appearance === "workspace" &&
@@ -188,6 +156,7 @@ export function ResolutionEngine({
               briefEdited={briefEdited}
               currentUserId={currentUserId}
               canManageQuestions={canManageQuestions}
+              canApproveQuestions={canApproveQuestions}
               canResolveAssignedQuestions={canResolveAssignedQuestions}
               onResolveIssue={onResolveIssue}
               onAddService={onAddService}
@@ -203,7 +172,8 @@ export function ResolutionEngine({
               onSetDueDate={onSetDueDate}
               onApproveAnswer={onApproveAnswer}
               onRejectAnswer={onRejectAnswer}
-              onResolved={markResolved}
+              onDismissIssue={onDismissIssue}
+              onReopenIssue={onReopenIssue}
             />
           ))}
         </ul>

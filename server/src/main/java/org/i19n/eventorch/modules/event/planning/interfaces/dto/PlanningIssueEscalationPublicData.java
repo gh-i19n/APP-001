@@ -6,5 +6,6 @@ public record PlanningIssueEscalationPublicData(
     String reason,
     String answerSchemaJson,
     String tokenStatus,
-    boolean expired
+    boolean expired,
+    boolean closed
 ) {}

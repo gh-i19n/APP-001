@@ -697,6 +697,7 @@ export interface PlanningIssue {
   readonly severity: string;
   readonly status: string;
   readonly source: string;
+  readonly briefClarification?: boolean;
   readonly expectedAnswerType: string;
   readonly answerSchemaJson: string | null;
   readonly affectedObjectsJson: string | null;
@@ -722,7 +723,6 @@ export interface PlanningIssue {
 
 export interface PlanningIssueEscalationStatus {
   readonly escalationId: string;
-  readonly token: string;
   readonly clientEmail: string | null;
   readonly clientName: string | null;
   readonly status: "PENDING" | "ANSWERED";

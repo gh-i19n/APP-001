@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { httpClient } from "@/lib/http/http-adapter";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 
 type FieldSchema = {
   key: string;
@@ -30,12 +31,14 @@ type PublicData = {
   answerSchemaJson: string | null;
   tokenStatus: "PENDING" | "ANSWERED";
   expired: boolean;
+  closed: boolean;
 };
 
 type Screen =
   | "loading"
   | "error"
   | "expired"
+  | "closed"
   | "already-answered"
   | "form"
   | "done";
@@ -69,11 +72,13 @@ function parseSchema(json: string | null): FieldSchema | null {
 }
 
 function AnswerField({
+  id,
   field,
   value,
   onChange,
   disabled,
 }: {
+  id: string;
   field: FieldSchema;
   value: string;
   onChange: (v: string) => void;
@@ -85,6 +90,7 @@ function AnswerField({
   if (field.control === "SELECT" && field.options?.length) {
     return (
       <select
+        id={id}
         className={baseInput}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -102,14 +108,16 @@ function AnswerField({
 
   if (field.control === "RADIO" && field.options?.length) {
     return (
-      <div className="space-y-2">
-        {field.options.map((o) => (
+      <div className="space-y-2" role="radiogroup" aria-labelledby={`${id}-label`}>
+        {field.options.map((o, index) => (
           <label
             key={o.value}
             className="flex items-center gap-3 cursor-pointer"
           >
             <input
-              type="radio"
+              id={index === 0 ? id : undefined}
+                type="radio"
+                name={id}
               value={o.value}
               checked={value === o.value}
               onChange={() => onChange(o.value)}
@@ -126,6 +134,7 @@ function AnswerField({
   if (field.control === "TEXTAREA") {
     return (
       <textarea
+        id={id}
         className={cn(baseInput, "h-28 resize-none")}
         placeholder={field.placeholder ?? ""}
         value={value}
@@ -142,6 +151,7 @@ function AnswerField({
   ) {
     return (
       <input
+        id={id}
         type="number"
         className={baseInput}
         placeholder={field.placeholder ?? ""}
@@ -155,6 +165,7 @@ function AnswerField({
   if (field.valueType === "DATE") {
     return (
       <DatePicker
+        id={id}
         disabled={disabled}
         placeholder={field.placeholder ?? "Select date"}
         value={value}
@@ -165,6 +176,7 @@ function AnswerField({
 
   return (
     <input
+      id={id}
       type="text"
       className={baseInput}
       placeholder={field.placeholder ?? ""}
@@ -196,6 +208,10 @@ export default function PlanningIssueReviewPage() {
         }
         if (d.tokenStatus === "ANSWERED") {
           setScreen("already-answered");
+          return;
+        }
+        if (d.closed) {
+          setScreen("closed");
           return;
         }
         setScreen("form");
@@ -262,18 +278,18 @@ export default function PlanningIssueReviewPage() {
           </div>
         )}
 
+        {screen === "closed" && (
+          <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+            <Icon name="TickCircle" size={24} className="mx-auto text-success" />
+            <h1 className="mt-3 text-base font-semibold text-foreground">Question settled</h1>
+            <p className="text-sm text-foreground-muted">The planning team has already settled this question. No answer is needed.</p>
+          </div>
+        )}
+
         {screen === "already-answered" && data && (
           <div className="bg-surface rounded-2xl border border-border p-10 text-center">
             <div className="w-12 h-12 rounded-full bg-success-subtle grid place-items-center mx-auto mb-4">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path
-                  d="M4 10l5 5 7-8"
-                  stroke="var(--success)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <Icon name="TickCircle" size={20} />
             </div>
             <h1 className="text-base font-semibold text-foreground mb-2">
               Already answered
@@ -318,19 +334,19 @@ export default function PlanningIssueReviewPage() {
                 Your answer
               </h2>
               <p className="text-sm text-foreground-muted leading-relaxed mb-5">
-                Your response will be sent directly to the planning team and
-                used to advance the event plan.
+                Your response will be sent to the planning team for review.
               </p>
               <form onSubmit={handleSubmit}>
                 {field ? (
                   <div className="mb-5">
-                    <label className="block text-xs font-semibold text-foreground-muted mb-2">
+                    <label id="planning-question-answer-label" htmlFor="planning-question-answer" className="block text-xs font-semibold text-foreground-muted mb-2">
                       {field.label}
                       {field.required && (
                         <span className="text-danger ml-1">*</span>
                       )}
                     </label>
                     <AnswerField
+                      id="planning-question-answer"
                       field={field}
                       value={value}
                       onChange={setValue}
@@ -339,6 +355,7 @@ export default function PlanningIssueReviewPage() {
                   </div>
                 ) : (
                   <textarea
+                    aria-label="Your answer"
                     className="w-full h-28 mb-5 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground placeholder:text-foreground-muted resize-none focus:outline-none focus:border-foreground"
                     placeholder="Type your answer here…"
                     value={value}
@@ -347,7 +364,7 @@ export default function PlanningIssueReviewPage() {
                   />
                 )}
 
-                {error && <p className="text-xs text-danger mb-3">{error}</p>}
+                {error && <p role="alert" className="text-xs text-danger mb-3">{error}</p>}
 
                 <MainButton
                   type="submit"
@@ -365,23 +382,15 @@ export default function PlanningIssueReviewPage() {
 
         {screen === "done" && (
           <div className="bg-surface rounded-2xl border border-border p-10 text-center">
-            <div className="w-14 h-14 rounded-full bg-success-subtle grid place-items-center mx-auto mb-5">
-              <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-                <path
-                  d="M4 11l6 6 8-10"
-                  stroke="var(--success)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+            <div className="w-14 h-14 rounded-full bg-success-subtle text-success grid place-items-center mx-auto mb-5">
+              <Icon name="TickCircle" size={22} />
             </div>
             <h1 className="text-xl font-semibold text-foreground mb-2">
               Answer submitted
             </h1>
             <p className="text-sm text-foreground-muted leading-relaxed max-w-md mx-auto">
               The planning team has been notified and will review your response.
-              Planning can now continue.
+              They will decide how it affects the event plan.
             </p>
             {data?.eventName && (
               <p className="text-xs text-foreground-muted mt-4">{data.eventName}</p>

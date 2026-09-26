@@ -9,7 +9,9 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.port.Corpo
 import org.i19n.eventorch.modules.event.planning.application.port.BigIdeaVersionPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -47,6 +49,7 @@ public class BigIdeaGenerationService {
     private final CorporateEventAIPort aiPort;
     private final CorporateEventPlanRepository planRepository;
     private final BigIdeaVersionPort bigIdeaVersionPort;
+    private final PlanningIssueRepository planningIssueRepository;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanObjectiveService planObjectiveService;
     private final ConceptBaselineService conceptBaselineService;
@@ -60,6 +63,7 @@ public class BigIdeaGenerationService {
             .orElseThrow(() -> new NoSuchElementException("Plan not found: " + planId));
         BigIdea existing = getBigIdea(planId);
         ensureRegenerationAllowed(existing);
+        ensureNoOpenBriefIssues(plan.getEventId());
 
         CorporateEventNormalization norm = normalizationForBigIdea(planId);
         List<PlanObjectiveService.ObjectiveDto> objectives = requireObjectives(planId);
@@ -112,6 +116,15 @@ public class BigIdeaGenerationService {
         }
         planRepository.save(plan);
         return bigIdea;
+    }
+
+    private void ensureNoOpenBriefIssues(UUID eventId) {
+        boolean hasOpenIssue = planningIssueRepository.findByEventIdOrderByCreatedAtDesc(eventId).stream()
+            .anyMatch(issue -> issue.isBriefClarification() && issue.isUnsettled());
+        if (hasOpenIssue) {
+            throw new IllegalStateException(
+                "Resolve all open Brief questions before generating the Big Idea.");
+        }
     }
 
     @Transactional
