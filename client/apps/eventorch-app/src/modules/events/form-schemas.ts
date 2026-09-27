@@ -9,6 +9,18 @@ export type { FieldSource, FormSchemaGroup };
 
 type TextareaFieldNames = string;
 
+export const EVENT_CURRENCY_OPTIONS = [
+  { value: "GBP", label: "GBP — Pound sterling" },
+  { value: "USD", label: "USD — US dollar" },
+  { value: "EUR", label: "EUR — Euro" },
+  { value: "AED", label: "AED — UAE dirham" },
+  { value: "NGN", label: "NGN — Nigerian naira" },
+  { value: "KES", label: "KES — Kenyan shilling" },
+  { value: "SGD", label: "SGD — Singapore dollar" },
+  { value: "AUD", label: "AUD — Australian dollar" },
+  { value: "CAD", label: "CAD — Canadian dollar" },
+] as const;
+
 const TEXTAREA_FIELD_NAMES: ReadonlySet<TextareaFieldNames> = new Set([
   "description",
   "deliverables",
@@ -226,8 +238,8 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       "x-label": "Currency",
       "x-order": 13,
       "x-group": "planning",
-      "x-source": { type: "text" },
-      "x-description": "ISO code, e.g. USD, NGN, KES",
+      "x-source": { type: "array", data: [...EVENT_CURRENCY_OPTIONS] },
+      "x-description": "Select the event currency",
     },
   },
 };

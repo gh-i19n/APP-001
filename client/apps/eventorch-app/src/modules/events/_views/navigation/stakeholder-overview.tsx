@@ -1,14 +1,18 @@
 import { Card } from '@eventorch/ui/components/card'
+import { Avatar, AvatarFallback, AvatarImage } from '@eventorch/ui/components/avatar'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { MainButton } from '@eventorch/ui/lib/button'
-import { cn } from '@eventorch/ui/lib/utils'
+import { cn, formatInitials } from '@eventorch/ui/lib/utils'
 import { EventActionGuard } from '../../components/event-permission-guard'
 
 interface StakeholderOverviewProperties {
   readonly eventId?: string
   readonly client?: string | null
+  readonly clientAvatarUrl?: string | null
   readonly leadPlanner?: string | null
+  readonly leadPlannerAvatarUrl?: string | null
   readonly createdBy?: string | null
+  readonly createdByAvatarUrl?: string | null
   readonly onEditLeadPlanner?: () => void
 }
 
@@ -16,8 +20,11 @@ interface StakeholderOverviewProperties {
 export function StakeholderOverview({
   eventId,
   client,
+  clientAvatarUrl,
   leadPlanner,
+  leadPlannerAvatarUrl,
   createdBy,
+  createdByAvatarUrl,
   onEditLeadPlanner,
 }: StakeholderOverviewProperties) {
   const stakeholders = [
@@ -26,18 +33,21 @@ export function StakeholderOverview({
       label: 'Organization',
       value: client ?? 'Not added',
       missing: !client,
+      avatarUrl: clientAvatarUrl,
     },
     {
       key: 'leadPlanner' as const,
       label: 'Lead planner',
       value: leadPlanner ?? 'Not assigned',
       missing: !leadPlanner,
+      avatarUrl: leadPlannerAvatarUrl,
     },
     {
       key: 'createdBy' as const,
       label: 'Created by',
       value: createdBy ?? 'Not available',
       missing: !createdBy,
+      avatarUrl: createdByAvatarUrl,
     },
   ]
   return (
@@ -54,6 +64,7 @@ export function StakeholderOverview({
                     label={stakeholder.label}
                     value={stakeholder.value}
                     missing={stakeholder.missing}
+                    avatarUrl={stakeholder.avatarUrl}
                   />
                 }
                 loadingFallback={
@@ -61,6 +72,7 @@ export function StakeholderOverview({
                     label={stakeholder.label}
                     value={stakeholder.value}
                     missing={stakeholder.missing}
+                    avatarUrl={stakeholder.avatarUrl}
                   />
                 }
               >
@@ -75,6 +87,7 @@ export function StakeholderOverview({
                     label={stakeholder.label}
                     value={stakeholder.value}
                     missing={stakeholder.missing}
+                    avatarUrl={stakeholder.avatarUrl}
                     action={stakeholder.missing ? 'Assign' : 'Change'}
                   />
                 </MainButton>
@@ -84,6 +97,7 @@ export function StakeholderOverview({
                 label={stakeholder.label}
                 value={stakeholder.value}
                 missing={stakeholder.missing}
+                avatarUrl={stakeholder.avatarUrl}
               />
             )}
           </div>
@@ -97,11 +111,13 @@ function StakeholderCard({
   label,
   value,
   missing,
+  avatarUrl,
   action,
 }: {
   readonly label: string
   readonly value: string
   readonly missing: boolean
+  readonly avatarUrl?: string | null
   readonly action?: 'Assign' | 'Change'
 }) {
   return (
@@ -112,6 +128,17 @@ function StakeholderCard({
       )}
     >
       <div className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2')}>
+        <Avatar aria-hidden='true' className='size-9 shrink-0'>
+          <AvatarImage alt='' src={avatarUrl ?? undefined} />
+          <AvatarFallback
+            className={cn(
+              'border border-border bg-surface text-xs font-medium text-foreground-muted',
+              missing && 'text-foreground-muted/60',
+            )}
+          >
+            {missing ? '—' : formatInitials(value)}
+          </AvatarFallback>
+        </Avatar>
         <div className='min-w-0 flex-1'>
           <p className='text-sm text-foreground-muted'>{label}</p>
           <p className='mt-1 truncate text-sm font-medium text-foreground' title={value}>
