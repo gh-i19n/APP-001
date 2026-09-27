@@ -81,6 +81,11 @@ function displayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
 }
 
+function isPastEvent(item: EventApiListItem, asOf: string): boolean {
+  const lastEventDate = item.endDate ?? item.startDate
+  return Boolean(lastEventDate && lastEventDate < asOf)
+}
+
 function canManageEventFromDirectory(item: EventApiListItem): boolean {
   const terminal = item.status === 'COMPLETED' || item.status === 'CANCELLED'
   return (item.myPermissions ?? []).includes(terminal ? 'MANAGE_TEAM' : 'APPROVE_PLAN')
@@ -502,6 +507,7 @@ export function EventListView() {
                   <TableBody>
                     {items.map((item) => {
                       const status = getEventLifecycleStatus(item)
+                      const pastEvent = isPastEvent(item, asOf)
                       return (
                         <TableRow key={item.id} className="border-0 hover:bg-muted/50">
                           <TableCell className="py-4">
@@ -513,15 +519,25 @@ export function EventListView() {
                                 item.slug,
                               )}
                             >
-                              <span className="block font-medium text-primary truncate">
+                              <span className="block truncate font-medium text-primary">
                                 {displayName(item.name)}
                               </span>
-                              <span className="mt-0.5 block text-xs text-foreground-muted/50">
-                                {eventTypeOptions.find(
-                                  (option) => option.value === item.eventType,
-                                )?.label ??
-                                  item.eventType ??
-                                  'Event'}
+                              <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-foreground-muted/50">
+                                <span>
+                                  {eventTypeOptions.find(
+                                    (option) => option.value === item.eventType,
+                                  )?.label ??
+                                    item.eventType ??
+                                    'Event'}
+                                </span>
+                                {pastEvent ? (
+                                  <Badge
+                                    className="h-5 px-1.5 text-[11px]"
+                                    variant="danger"
+                                  >
+                                    Past event
+                                  </Badge>
+                                ) : null}
                               </span>
                             </Link>
                           </TableCell>
@@ -547,11 +563,27 @@ export function EventListView() {
                               {getEventStatusLabel(status)}
                             </Badge>
                           </TableCell>
-                          <TableCell className="py-4">
-                            {formatDateRange(item.startDate, null)}
+                          <TableCell
+                            className={cn(
+                              'py-4',
+                              pastEvent && 'text-foreground-muted',
+                            )}
+                          >
+                            <div className="flex flex-col items-start gap-1">
+                              <span>{formatDateRange(item.startDate, null)}</span>
+                            </div>
                           </TableCell>
-                          <TableCell className="py-4">
-                            {formatDateRange(item.endDate, null)}
+                          <TableCell
+                            className={cn(
+                              'py-4',
+                              pastEvent && 'text-danger',
+                            )}
+                          >
+                            <div className="flex flex-col items-start gap-1">
+                              <span className={cn(pastEvent && 'font-medium')}>
+                                {formatDateRange(item.endDate, null)}
+                              </span>
+                            </div>
                           </TableCell>
                           {hasAvailableActions ? (
                             <TableCell className="py-4 text-right">

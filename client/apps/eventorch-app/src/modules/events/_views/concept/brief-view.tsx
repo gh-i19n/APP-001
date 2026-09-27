@@ -36,6 +36,7 @@ import {
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
 import { EventActionGuard } from '../../components/event-permission-guard'
+import { PlanGenerationLoader } from '../../components/plan-generation-loader'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -51,6 +52,7 @@ export function BriefView() {
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
+  const [isBriefProcessing, setIsBriefProcessing] = useState(false)
   const [activeTab, setActiveTab] = useState('understanding')
   const wasReadyToShare = useRef<boolean | null>(null)
   const hasUnderstanding = understandingQuery.data != null
@@ -103,30 +105,44 @@ export function BriefView() {
         {eventId && (
           <AppDialog
             className={cn('sm:max-w-4xl')}
-            description='Add the brief the client sent you.'
-            onOpenChange={setBriefDialogOpen}
+            description={
+              isBriefProcessing
+                ? 'Eventorch is preparing the brief for review.'
+                : 'Add the brief the client sent you.'
+            }
+            onOpenChange={(open) => {
+              if (!isBriefProcessing) setBriefDialogOpen(open)
+            }}
             open={briefDialogOpen}
-            title='Upload event brief'
+            title={isBriefProcessing ? 'Preparing your brief' : 'Upload event brief'}
           >
-            <p
-              className={cn(
-                'mb-4 text-sm leading-relaxed text-foreground-muted',
-              )}
-            >
-              Paste the client brief below. You can review the event details
-              before sharing them with the client.
-            </p>
-            <BriefEngine
-              eventId={eventId}
-              onCancel={() => setBriefDialogOpen(false)}
-              onSuccess={() => {
-                setBriefDialogOpen(false)
-                feedback.success(
-                  'Brief saved',
-                  'Review the updated brief before sharing it.',
-                )
-              }}
-            />
+            <div hidden={isBriefProcessing}>
+              <p
+                className={cn(
+                  'mb-4 text-sm leading-relaxed text-foreground-muted',
+                )}
+              >
+                Paste the client brief below. You can review the event details
+                before sharing them with the client.
+              </p>
+              <BriefEngine
+                eventId={eventId}
+                onCancel={() => setBriefDialogOpen(false)}
+                onProcessingChange={setIsBriefProcessing}
+                onSuccess={() => {
+                  setBriefDialogOpen(false)
+                  feedback.success(
+                    'Brief saved',
+                    'Review the updated brief before sharing it.',
+                  )
+                }}
+              />
+            </div>
+            {isBriefProcessing ? (
+              <div className={cn('flex justify-center')}>
+                <PlanGenerationLoader phase='analyzing' />
+              </div>
+            ) : null}
           </AppDialog>
         )}
 

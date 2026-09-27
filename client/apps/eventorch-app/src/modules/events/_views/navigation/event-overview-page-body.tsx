@@ -4,6 +4,8 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { FactPanel } from '@eventorch/ui/components/fact-panel'
+import { Badge } from '@eventorch/ui/components/badge'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
@@ -60,6 +62,8 @@ export function EventOverviewPageBody({
   const nextStepCopy = blockingReadinessCheck
     ? overviewNextStepCopy(blockingReadinessCheck)
     : null
+  const needsLeadPlannerBeforeBriefConfirmation =
+    !event.leadPlannerName && blockingReadinessCheck?.code === 'BRIEF_CONFIRMED'
 /**
  * Readiness-check codes whose backend `route` lands on the wrong surface.
  * COMMERCIAL_GUARDRAIL_CONFIRMED is a Concept-stage task (agree the client's
@@ -91,6 +95,7 @@ function nextStepHref(
           description: 'Try again to see what needs attention.',
           label: 'Try again',
           href: undefined,
+          onClick: undefined,
         }
       : readinessState === 'loading'
         ? {
@@ -98,25 +103,35 @@ function nextStepHref(
             description: 'We’re checking what’s left for this event.',
             label: 'Checking…',
             href: undefined,
+            onClick: undefined,
           }
+        : needsLeadPlannerBeforeBriefConfirmation
+          ? {
+              title: 'Assign a lead planner',
+              description:
+                'Choose the person responsible for guiding this event before you confirm the brief.',
+              label: 'Assign lead planner',
+              href: undefined,
+              onClick: onEditLeadPlanner,
+            }
         : blockingReadinessCheck && nextStepCopy
           ? {
               title: nextStepCopy.title,
               description: nextStepCopy.description,
               label: nextStepCopy.action,
-              href: blockingReadinessCheck
-                ? nextStepHref(
-                    blockingReadinessCheck,
-                    eventId,
-                    currentWorkspaceHref,
-                  )
-                : currentWorkspaceHref,
+              href: nextStepHref(
+                blockingReadinessCheck,
+                eventId,
+                currentWorkspaceHref,
+              ),
+              onClick: undefined,
             }
           : {
               title: 'Continue with this event',
               description: 'Pick up where you left off in your event plan.',
               label: `Open ${currentStageLabel}`,
               href: currentWorkspaceHref,
+              onClick: undefined,
             }
 
   const eventFacts: {
@@ -161,7 +176,12 @@ function nextStepHref(
       <PageHeader
         display
         className='items-start!'
-        title={event.name}
+        title={
+          <span className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+            <span>{event.name}</span>
+            {event.isDatePast ? <Badge variant='danger'>Past event</Badge> : null}
+          </span>
+        }
         description={
           event.description ??
           'No description added yet.'
@@ -185,6 +205,19 @@ function nextStepHref(
           </EventActionGuard>
         }
       />
+
+      {event.isDatePast ? (
+        <InlineNotice
+          className='mt-5'
+          icon={<Icon name='Calendar' size={16} />}
+          title={<span className='text-danger'>This event date has passed</span>}
+          tone='risk'
+        >
+          <p className='m-0 text-sm text-danger'>
+            The event was scheduled for {event.dates ?? 'an earlier date'}. You can still review its record and manage any follow-up work.
+          </p>
+        </InlineNotice>
+      ) : null}
 
       <section className={cn('mt-6 space-y-4')}>
         <FactPanel
@@ -223,7 +256,14 @@ function nextStepHref(
               {primaryAction.description}
             </p>
             <div className={cn('mt-6')}>
-              {readinessState === 'error' ? (
+              {primaryAction.onClick ? (
+                <EventActionGuard action='EDIT_CONCEPT' eventId={eventId} fallback={null}>
+                  <MainButton onClick={primaryAction.onClick} size='sm' type='button' variant='primary'>
+                    {primaryAction.label}
+                    <Icon name='ArrowRight' size={14} />
+                  </MainButton>
+                </EventActionGuard>
+              ) : readinessState === 'error' ? (
                 <MainButton onClick={onRetryReadiness} size='sm' type='button' variant='primary'>
                   {primaryAction.label}
                 </MainButton>

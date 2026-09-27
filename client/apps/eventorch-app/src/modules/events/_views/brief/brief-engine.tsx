@@ -14,12 +14,14 @@ interface BriefEngineProps {
   readonly eventId: string;
   readonly onSuccess?: () => void;
   readonly onCancel?: () => void;
+  readonly onProcessingChange?: (processing: boolean) => void;
 }
 
 export function BriefEngine({
   eventId,
   onSuccess,
   onCancel,
+  onProcessingChange,
 }: BriefEngineProps) {
   const submitBrief = useSubmitBriefMutation(eventId);
   const extractBriefFile = useExtractBriefFileMutation();
@@ -42,6 +44,7 @@ export function BriefEngine({
 
   const handleSubmit = () => {
     if (!combinedBrief.trim() || isSubmitting || isReadingFile) return;
+    onProcessingChange?.(true);
     submitBrief.mutate(
       {
         eventId,
@@ -51,12 +54,15 @@ export function BriefEngine({
       },
       {
         onSuccess: () => {
+          onProcessingChange?.(false);
           setBrief("");
           setUploadedFile(null);
           onSuccess?.();
         },
-        onError: (err) =>
-          feedback.error(err, "Unable to process the event brief."),
+        onError: (err) => {
+          onProcessingChange?.(false);
+          feedback.error(err, "Unable to process the event brief.");
+        },
       },
     );
   };

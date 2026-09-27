@@ -389,9 +389,16 @@ function buildData(
         snapshot.overview.planId.slice(0, 8).toUpperCase(),
       slug: snapshot.overview.eventSlug ?? null,
       createdByName: snapshot.overview.createdByName ?? null,
-      isDatePast: snapshot.overview.startDate
-        ? new Date(snapshot.overview.startDate + "T00:00:00Z") < new Date()
-        : false,
+      // An event remains current throughout its scheduled dates. Use the end
+      // date when one is available so a multi-day event is only marked past
+      // after it has finished, and compare date-only values so an event today
+      // is not marked past because of the current time of day.
+      isDatePast: (() => {
+        const lastEventDate =
+          snapshot.overview.endDate ?? snapshot.overview.startDate;
+        if (!lastEventDate) return false;
+        return lastEventDate < new Date().toISOString().slice(0, 10);
+      })(),
       venue:
         buildVenueDisplay(
           snapshot.overview.venueName,
