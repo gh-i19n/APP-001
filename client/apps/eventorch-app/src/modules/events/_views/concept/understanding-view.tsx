@@ -1,5 +1,7 @@
 'use client'
 
+import { useBriefChanges } from '../../hooks/use-corporate-plan'
+
 import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
@@ -160,6 +162,7 @@ export function UnderstandingContent({
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
+  const changesQuery = useBriefChanges(eventId)
   const provenance = buildProvenanceBySection(useFieldMetadata(eventId).data)
   const hasUnderstanding = Boolean(understandingQuery.data)
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
@@ -394,7 +397,7 @@ export function UnderstandingContent({
           planId={planId}
           provenance={provenance}
           understanding={understandingQuery.data}
-          canConfirmChapters={canApprovePlan}
+          canConfirmChapters={canApprovePlan && changesQuery.isSuccess && changesQuery.data.length === 0}
           readOnly={!canEditConcept}
           metaContent={metaContent}
         />

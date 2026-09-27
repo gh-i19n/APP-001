@@ -559,7 +559,7 @@ public class PlanningServiceNormalizer {
                 stakeholder.name(),
                 stakeholder.organisation(),
                 stakeholder.involvement(),
-                stakeholder.isDecisionMaker(),
+                Boolean.TRUE.equals(stakeholder.isDecisionMaker()),
                 validRefs(stakeholder.ownsServiceIds(), serviceRefs, "service", label, warnings)
             ));
         }

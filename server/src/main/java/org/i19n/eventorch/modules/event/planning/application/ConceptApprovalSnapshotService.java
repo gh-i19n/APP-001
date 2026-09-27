@@ -233,12 +233,12 @@ public class ConceptApprovalSnapshotService {
         }
         CorporateEventNormalization.ComplianceAndGovernance governance = normalization.complianceAndGovernance();
         if (governance != null) {
-            if (governance.requiresDataProtection()) items.add("Data-protection compliance required");
-            if (governance.requiresInsurance()) items.add("Event insurance required");
-            if (governance.requiresHealthAndSafety()) items.add("Health and safety controls required");
-            if (governance.requiresRiskAssessment()) items.add("Formal risk assessment required");
-            if (governance.requiresLicensing()) items.add("Licensing required");
-            if (governance.requiresAccessibilityCompliance()) items.add("Accessibility compliance required");
+            if (Boolean.TRUE.equals(governance.requiresDataProtection())) items.add("Data-protection compliance required");
+            if (Boolean.TRUE.equals(governance.requiresInsurance())) items.add("Event insurance required");
+            if (Boolean.TRUE.equals(governance.requiresHealthAndSafety())) items.add("Health and safety controls required");
+            if (Boolean.TRUE.equals(governance.requiresRiskAssessment())) items.add("Formal risk assessment required");
+            if (Boolean.TRUE.equals(governance.requiresLicensing())) items.add("Licensing required");
+            if (Boolean.TRUE.equals(governance.requiresAccessibilityCompliance())) items.add("Accessibility compliance required");
             addText(items, governance.governanceNotes());
         }
         return items.stream().filter(item -> item != null && !item.isBlank()).distinct().toList();

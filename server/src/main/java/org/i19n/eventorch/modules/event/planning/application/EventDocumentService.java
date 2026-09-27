@@ -36,6 +36,13 @@ public class EventDocumentService {
     ) {
         Event event = requireEvent(eventId);
         String storageKey = fileStoragePort.store(eventId, filename, contentType, content);
+        // Register cleanup before persistence: save/flush can fail after storage succeeds.
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    if(status != STATUS_COMMITTED) fileStoragePort.delete(storageKey);
+                }
+            });
         EventDocument document = new EventDocument();
         document.setOrganizationId(event.getOrganizationId());
         document.setEventId(eventId);

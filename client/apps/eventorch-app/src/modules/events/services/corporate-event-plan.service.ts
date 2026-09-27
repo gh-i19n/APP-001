@@ -4,6 +4,7 @@ import type {
   AudienceDto,
   BriefUnderstanding,
   BriefIngestionResponse,
+  BriefReplacementChange,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
@@ -883,38 +884,38 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to load brief versions.");
   }
 
-  async submitBrief(
-    eventId: string,
-    rawText: string,
-    source: "PASTED" | "UPLOADED" = "PASTED",
-    file?: File,
-  ): Promise<BriefIngestionResponse> {
+  async submitBrief(eventId: string, rawText: string, key: string, file?: File): Promise<BriefIngestionResponse> {
     const form = new FormData();
     form.append("rawText", rawText);
-    form.append("source", source);
     if (file) form.append("file", file);
     const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
-      `/api/v1/events/${eventId}/briefs`,
-      form,
+      `/api/v1/events/${eventId}/briefs`, form, { "Idempotency-Key": key },
     );
-    return unwrap(response?.data, "Unable to submit brief.");
+    return unwrap(response?.data, "Unable to save brief.");
   }
 
-  async extractBriefFile(file: File): Promise<{
-    readonly filename: string;
-    readonly extension: string;
-    readonly text: string;
-  }> {
-    const form = new FormData();
-    form.append("file", file);
-    const response = await this.http.post<
-      ApiResponse<{
-        readonly filename: string;
-        readonly extension: string;
-        readonly text: string;
-      }>
-    >("/api/v1/planning/briefs/extract-file", form);
-    return unwrap(response?.data, "Unable to extract file contents.");
+  async briefChanges(eventId: string): Promise<BriefReplacementChange[]> {
+    const response = await this.http.get<ApiResponse<BriefReplacementChange[]>>(`/api/v1/events/${eventId}/brief-changes`);
+    return unwrap(response?.data, 'Could not load brief changes.');
+  }
+  async decideBriefChange(eventId: string, changeId: string, useUpdated: boolean): Promise<string> {
+    const response = await this.http.post<ApiResponse<string>>(`/api/v1/events/${eventId}/brief-changes/${changeId}/decision`, { useUpdated });
+    return unwrap(response?.data, 'Could not save the brief decision.');
+  }
+
+  async latestBriefAttempt(eventId: string): Promise<BriefIngestionResponse | null> {
+    const response = await this.http.get<ApiResponse<BriefIngestionResponse | null>>(
+      `/api/v1/events/${eventId}/brief-attempts/latest`,
+    );
+    if (response?.data?.status === "success" && response.data.data == null) return null;
+    return unwrap(response?.data, "Unable to check brief progress.");
+  }
+
+  async retryBrief(eventId: string, documentId: string, key: string): Promise<BriefIngestionResponse> {
+    const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
+      `/api/v1/events/${eventId}/briefs/${documentId}/retry`, {}, { "Idempotency-Key": key },
+    );
+    return unwrap(response?.data, "Unable to retry brief analysis.");
   }
 
   async getPlan(planId: string): Promise<CorporateEventPlanResponse> {

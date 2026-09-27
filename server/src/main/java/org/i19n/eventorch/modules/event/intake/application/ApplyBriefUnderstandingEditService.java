@@ -238,7 +238,7 @@ public class ApplyBriefUnderstandingEditService {
                 if (budget == null) break;
                 addEdited(fields, editedFields, "total",
                     "budget.total",
-                    budget.total() != null ? BigDecimal.valueOf(budget.total()).toPlainString() : null);
+                    budget.total() != null ? budget.total().toPlainString() : null);
                 addEdited(fields, editedFields, "currency",
                     "budget.currency", budget.currency());
             }

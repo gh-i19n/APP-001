@@ -534,7 +534,7 @@ public class BigIdeaGenerationService {
         String venueName = null;
         String venueCity = null;
         String venueCountry = null;
-        Double budgetTotal = null;
+        java.math.BigDecimal budgetTotal = null;
         String budgetCurrency = null;
         String budgetNotes = null;
         String programmeFormat = null;

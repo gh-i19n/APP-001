@@ -1,16 +1,14 @@
 package org.i19n.eventorch.modules.event.intake.interfaces;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.intake.application.BriefAttemptService;
+import org.i19n.eventorch.modules.event.intake.application.BriefReplacementService;
+import java.util.UUID;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
-import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
-import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefIngestionService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefDocumentResponse;
-import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefFileExtractionResponse;
-import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefIngestionResponse;
 import org.i19n.eventorch.shared.ApiResponse;
-import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -26,37 +24,47 @@ import java.util.List;
 public class BriefController {
 
     private final BriefIngestionService ingestionService;
-    private final BriefFileExtractionService fileExtractionService;
     private final EventService eventService;
-    private final ConceptBaselineService conceptBaselineService;
-    private final TenantContext tenantContext;
+    private final BriefReplacementService replacements;
+    private final BriefAttemptService attempts;
 
     @PostMapping("/events/{eventId}/briefs")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
-    public ResponseEntity<ApiResponse<BriefIngestionResponse>> submitBrief(
+    public ResponseEntity<ApiResponse<BriefAttemptService.Status>> submitBrief(
             @PathVariable String eventId,
-            @RequestParam("rawText") String rawText,
-            @RequestParam(value = "source", defaultValue = "PASTED") String source,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @RequestParam(value = "rawText", required = false) String rawText,
             @RequestParam(value = "file", required = false) MultipartFile file) {
-        if (rawText == null || rawText.isBlank()) {
-            throw new IllegalArgumentException("Brief text is required");
-        }
-        Event event = eventService.findEventByIdOrSlug(eventId);
-        conceptBaselineService.requireEditableEvent(event.getId());
-        BriefIngestionService.UploadedFile uploadedFile = file == null || file.isEmpty()
-                ? null
-                : toUploadedFile(file);
-        BriefIngestionService.BriefIngestionResult result = ingestionService.ingest(
-                event.getId(), tenantContext.getOrganizationId(), tenantContext.getUserId(),
-                rawText, source, uploadedFile);
-        return ResponseEntity.ok(ApiResponse.success(
-                new BriefIngestionResponse(
-                        result.planId(),
-                        result.documentId(),
-                        result.fileDocumentId(),
-                        result.versionNumber(),
-                        result.eventName(),
-                        result.eventSlug())));
+        return ResponseEntity.accepted().body(ApiResponse.success(attempts.submit(eventId, key, rawText,
+            file == null ? null : toUploadedFile(file))));
+    }
+
+    @GetMapping("/events/{eventId}/brief-attempts/latest")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<BriefAttemptService.Status>> latest(
+            @PathVariable String eventId) {
+        return ResponseEntity.ok(ApiResponse.success(attempts.latest(eventId)));
+    }
+
+    @PostMapping("/events/{eventId}/briefs/{documentId}/retry")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<BriefAttemptService.Status>> retry(
+            @PathVariable String eventId, @PathVariable UUID documentId,
+            @RequestHeader("Idempotency-Key") UUID key) {
+        return ResponseEntity.accepted().body(ApiResponse.success(attempts.retry(eventId, documentId, key)));
+    }
+
+    @GetMapping("/events/{eventId}/brief-changes")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<List<BriefReplacementService.ChangeView>>> changes(@PathVariable String eventId) {
+        return ResponseEntity.ok(ApiResponse.success(replacements.list(eventId)));
+    }
+    public record ChangeDecision(boolean useUpdated) {}
+    @PostMapping("/events/{eventId}/brief-changes/{changeId}/decision")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<String>> decide(@PathVariable String eventId, @PathVariable UUID changeId, @RequestBody ChangeDecision decision) {
+        replacements.decide(eventId,changeId,decision.useUpdated());
+        return ResponseEntity.ok(ApiResponse.success("Decision saved"));
     }
 
     private BriefIngestionService.UploadedFile toUploadedFile(MultipartFile file) {
@@ -80,11 +88,4 @@ public class BriefController {
         return ResponseEntity.ok(ApiResponse.success(versions));
     }
 
-    @PostMapping("/planning/briefs/extract-file")
-    public ResponseEntity<ApiResponse<BriefFileExtractionResponse>> extractFile(
-            @RequestParam("file") MultipartFile file) {
-        BriefFileExtractionService.ExtractedFile extracted = fileExtractionService.extract(file);
-        return ResponseEntity.ok(ApiResponse.success(
-                new BriefFileExtractionResponse(extracted.filename(), extracted.extension(), extracted.text())));
-    }
 }

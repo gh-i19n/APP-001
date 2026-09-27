@@ -16,6 +16,7 @@ import type {
   PlanningReadinessCheck,
 } from '../dashboards/shared/design-types'
 import { StakeholderOverview } from './stakeholder-overview'
+import { useBriefAttempt } from '../../hooks/use-corporate-plan'
 import { overviewNextStepCopy } from './event-overview-copy'
 
 interface EventOverviewPageBodyProps {
@@ -53,6 +54,7 @@ export function EventOverviewPageBody({
   onEditLeadPlanner,
   onInviteTeam,
 }: EventOverviewPageBodyProps) {
+  const briefAttempt = useBriefAttempt(eventId)
   const event = data.event
   const currentStageLabel =
     currentStage.charAt(0).toUpperCase() + currentStage.slice(1)
@@ -89,7 +91,15 @@ function nextStepHref(
   return check.route ?? fallback
 }
   const primaryAction =
-    readinessState === 'error'
+    briefAttempt.data && briefAttempt.data.status !== 'READY_FOR_REVIEW'
+      ? {
+          title: briefAttempt.data.active ? 'Your brief is being prepared' : 'Finish processing the brief',
+          description: briefAttempt.data.active ? 'Your source is saved. Review the brief once analysis is complete.' : briefAttempt.data.message ?? 'Open the brief to retry analysis or upload a replacement.',
+          label: briefAttempt.data.active ? 'View progress' : 'Open brief',
+          href: `/events/${eventId}/concept/brief`,
+          onClick: undefined,
+        }
+      : readinessState === 'error'
       ? {
           title: 'We couldn’t load your next step',
           description: 'Try again to see what needs attention.',

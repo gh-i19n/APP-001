@@ -6,10 +6,10 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  useExtractBriefFileMutation,
   useSubmitBriefMutation,
+  useBriefAttempt,
 } from "../../hooks/use-corporate-plan";
 import { useCreateEventMutation } from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
@@ -28,30 +28,47 @@ export function EventPromptInput({
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
   const createEvent = useCreateEventMutation();
-  const extractBriefFile = useExtractBriefFileMutation();
   const [brief, setBrief] = useState(initialValue ?? "");
   const [uploadedFile, setUploadedFile] = useState<{
     name: string;
-    content: string;
     file: File;
   } | null>(null);
-  const [isReadingFile, setIsReadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [createdDraft, setCreatedDraft] = useState<string | null>(null);
 
-  const combinedBrief = uploadedFile
-    ? brief.trim()
-      ? uploadedFile.content + "\n\n" + brief
-      : uploadedFile.content
-    : brief;
+  const attemptQuery = useBriefAttempt(createdDraft ?? undefined);
+  const finishedAttempt = useRef<string | null>(null);
+  useEffect(() => {
+    const attempt = attemptQuery.data;
+    if (!attempt || attempt.active || finishedAttempt.current === attempt.id) return;
+    finishedAttempt.current = attempt.id;
+    if (attempt.status === 'READY_FOR_REVIEW') {
+      onPhaseChange?.('done');
+      if (onCreated) onCreated(attempt.eventSlug);
+      else router.push(`/events/${attempt.eventSlug}/overview`);
+    } else {
+      setError(attempt.message ?? 'Your source is saved. Open the draft to continue.');
+      setIsGenerating(false);
+      onPhaseChange?.(null);
+    }
+  }, [attemptQuery.data, onCreated, onPhaseChange, router]);
+  useEffect(() => {
+    if (!attemptQuery.isError) return;
+    setError('Your source may still be processing. Open the draft to check its progress.');
+    setIsGenerating(false);
+    onPhaseChange?.(null);
+  }, [attemptQuery.isError, onPhaseChange]);
+
+  const combinedBrief = brief;
+  const uploadKey = useRef<string | null>(null);
 
   const reportPhase = (phase: PlanGenerationPhase | null) => {
     onPhaseChange?.(phase);
   };
 
   const handleGenerate = async () => {
-    if (!combinedBrief.trim() || isGenerating || isReadingFile || createdDraft)
+    if ((!uploadedFile && !combinedBrief.trim()) || isGenerating || createdDraft)
       return;
     setError(null);
     setIsGenerating(true);
@@ -69,20 +86,17 @@ export function EventPromptInput({
         createdFromBrief: true,
       });
       eventId = event.id;
-      setCreatedDraft(event.slug ?? event.id);
+      setCreatedDraft(event.id);
 
       reportPhase("analyzing");
-      const ingestion = await submitBrief.mutateAsync({
+      await submitBrief.mutateAsync({
         eventId: event.id,
         rawText: combinedBrief.trim(),
-        source: uploadedFile ? "UPLOADED" : "PASTED",
+        key: uploadKey.current ??= crypto.randomUUID(),
         file: uploadedFile?.file,
       });
 
-      reportPhase("done");
-      const target = ingestion.eventSlug || event.slug || event.id;
-      if (onCreated) onCreated(target);
-      else router.push(`/events/${target}/overview`);
+      // Completion is driven by the persisted attempt, not HTTP receipt.
     } catch (e) {
       setError(
         eventId
@@ -98,10 +112,11 @@ export function EventPromptInput({
 
   const handleBriefChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setError(null);
+    uploadKey.current = null;
     setBrief(e.target.value);
   };
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -113,30 +128,14 @@ export function EventPromptInput({
       );
       return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-      setError("File exceeds the 50MB limit.");
+    if (file.size > 45 * 1024 * 1024) {
+      setError("File exceeds the 45MB limit.");
       return;
     }
 
     setError(null);
-    setIsReadingFile(true);
-    try {
-      if (extension === "txt") {
-        const content = await file.text();
-        setUploadedFile({ name: file.name, content, file });
-      } else {
-        const extracted = await extractBriefFile.mutateAsync(file);
-        setUploadedFile({ name: file.name, content: extracted.text, file });
-      }
-    } catch (readError) {
-      setError(
-        readError instanceof Error
-          ? readError.message
-          : "Could not read the uploaded file.",
-      );
-    } finally {
-      setIsReadingFile(false);
-    }
+    uploadKey.current = null;
+    setUploadedFile({ name: file.name, file });
   };
 
   return (
@@ -154,6 +153,7 @@ export function EventPromptInput({
           disabled={isGenerating || Boolean(createdDraft)}
           onChange={handleBriefChange}
           placeholder="Describe your event — type, date, venue, attendees, budget, agenda, team..."
+          maxLength={150000}
           rows={6}
           aria-describedby={
             error ? "brief-input-hint brief-input-error" : "brief-input-hint"
@@ -168,12 +168,12 @@ export function EventPromptInput({
               ariaLabel="Upload a brief file"
               className="gap-1.5 px-2 py-1 text-xs font-medium text-foreground-muted hover:bg-surface-subtle hover:text-foreground"
               isDisabled={
-                isGenerating || isReadingFile || Boolean(createdDraft)
+                isGenerating || Boolean(createdDraft)
               }
               isLeftIconVisible
               icon={
                 <Icon
-                  name={isReadingFile ? "MagicStar" : "DocumentUpload"}
+                  name="DocumentUpload"
                   size={15}
                 />
               }
@@ -184,7 +184,7 @@ export function EventPromptInput({
               type="button"
               variant="ghost"
             >
-              {isReadingFile ? "Reading brief…" : "Upload brief"}
+              Upload brief
             </MainButton>
             <input
               accept=".txt,.doc,.docx,.ppt,.pptx,.pdf"
@@ -222,9 +222,8 @@ export function EventPromptInput({
             }
             className="gap-1.5 px-3.5"
             isDisabled={
-              !combinedBrief.trim() ||
+              (!uploadedFile && !combinedBrief.trim()) ||
               isGenerating ||
-              isReadingFile ||
               Boolean(createdDraft)
             }
             isLoading={isGenerating}
@@ -255,7 +254,7 @@ export function EventPromptInput({
             {createdDraft ? (
               <MainButton
                 className="mt-3"
-                href={`/events/${createdDraft}/overview`}
+                href={`/events/${createdDraft}/concept/brief`}
                 icon={<Icon name="ArrowRight2" size={15} />}
                 isLeftIconVisible
                 size="sm"
@@ -275,15 +274,7 @@ export function EventPromptInput({
         Eventorch analyzes the brief and prepares a Brief Understanding your
         whole team can review. Press Enter to add a new line.
       </p>
-      {isReadingFile ? (
-        <p
-          aria-live="polite"
-          className="m-0 text-xs text-foreground-muted"
-          role="status"
-        >
-          Reading the selected file…
-        </p>
-      ) : null}
+
     </div>
   );
 }

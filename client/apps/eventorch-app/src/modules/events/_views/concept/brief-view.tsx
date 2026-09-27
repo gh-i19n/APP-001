@@ -14,10 +14,14 @@ import {
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeyRegistry } from '@/lib/react-query/query-keys'
 import { feedback } from '@/lib/tools/feedback'
 import {
+  useBriefAttempt,
+  useRetryBrief,
   useBriefUnderstanding,
   useBriefVersions,
   usePlanningDashboardSnapshotByEvent,
@@ -36,7 +40,8 @@ import {
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
 import { EventActionGuard } from '../../components/event-permission-guard'
-import { PlanGenerationLoader } from '../../components/plan-generation-loader'
+import { BriefReplacementReview } from '../../components/brief-replacement-review'
+import { BriefIntakeProgress } from '../../components/brief-intake-progress'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -45,6 +50,7 @@ import { PlanGenerationLoader } from '../../components/plan-generation-loader'
  * without forcing every layer of that workflow into one continuous scroll.
  */
 export function BriefView() {
+  const router = useRouter()
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
@@ -52,10 +58,43 @@ export function BriefView() {
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
-  const [isBriefProcessing, setIsBriefProcessing] = useState(false)
+  const [isSavingBrief, setIsBriefProcessing] = useState(false)
+  const attemptQuery = useBriefAttempt(eventId)
+  const attempt = attemptQuery.data
+  const retryBrief = useRetryBrief(eventId)
+  const queryClient = useQueryClient()
+  const lastFinished = useRef<string | null>(null)
+  const retryKey = useRef<string | null>(null)
+  const [showProgress, setShowProgress] = useState(false)
+  const isBriefProcessing = isSavingBrief || Boolean(attempt?.active)
+  const retrySavedBrief = (documentId: string) => {
+    retryBrief.mutate({ documentId, key: retryKey.current ??= crypto.randomUUID() }, {
+      onSuccess: () => { retryKey.current = null; setShowProgress(true); setBriefDialogOpen(true) },
+      onError: error => feedback.error(error, 'Could not restart brief analysis.'),
+    })
+  }
+  useEffect(() => {
+    if (!attempt || attempt.active || attempt.status !== 'READY_FOR_REVIEW' || lastFinished.current === attempt.id) return
+    lastFinished.current = attempt.id
+    void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.corporate.all })
+    void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all })
+    void queryClient.invalidateQueries({ queryKey: ['brief-changes', eventId] })
+    setShowProgress(false)
+    setBriefDialogOpen(false)
+    setActiveTab('understanding')
+    if (attempt.eventSlug && attempt.eventSlug !== eventId) router.replace(`/events/${attempt.eventSlug}/concept/brief`)
+  }, [attempt, eventId, queryClient, router])
+  useEffect(() => {
+    if (attempt?.active) setShowProgress(true)
+  }, [attempt?.active])
   const [activeTab, setActiveTab] = useState('understanding')
   const wasReadyToShare = useRef<boolean | null>(null)
-  const hasUnderstanding = understandingQuery.data != null
+  const content = understandingQuery.data?.content
+  const hasUnderstanding = Boolean(content && (
+    content.eventIdentity?.eventName || content.objectives?.primaryObjective ||
+    content.budget?.total != null || content.venueAndSpaces?.venueName ||
+    content.eventIdentity?.dates?.length || content.audience?.onsitePlanningCount != null || content.contradictions?.length
+  ))
   const briefVersionsQuery = useBriefVersions(eventId)
   const briefVersions = briefVersionsQuery.data ?? []
   const confirmedChapterCount =
@@ -65,7 +104,7 @@ export function BriefView() {
     readyToShare || understandingQuery.data?.status !== 'DRAFT'
 
   const reviewPanel =
-    planId && understandingQuery.data ? (
+    hasUnderstanding && planId && understandingQuery.data ? (
       <EventActionGuard action='APPROVE_PLAN' eventId={eventId} fallback={null}>
         <div
           className={cn('mt-7 w-full scroll-mt-24')}
@@ -110,13 +149,11 @@ export function BriefView() {
                 ? 'Eventorch is preparing the brief for review.'
                 : 'Add the brief the client sent you.'
             }
-            onOpenChange={(open) => {
-              if (!isBriefProcessing) setBriefDialogOpen(open)
-            }}
+            onOpenChange={setBriefDialogOpen}
             open={briefDialogOpen}
             title={isBriefProcessing ? 'Preparing your brief' : 'Upload event brief'}
           >
-            <div hidden={isBriefProcessing}>
+            <div hidden={isBriefProcessing || showProgress}>
               <p
                 className={cn(
                   'mb-4 text-sm leading-relaxed text-foreground-muted',
@@ -130,18 +167,20 @@ export function BriefView() {
                 onCancel={() => setBriefDialogOpen(false)}
                 onProcessingChange={setIsBriefProcessing}
                 onSuccess={() => {
-                  setBriefDialogOpen(false)
-                  feedback.success(
-                    'Brief saved',
-                    'Review the updated brief before sharing it.',
-                  )
+                  setShowProgress(true)
+                  feedback.success('Brief saved', 'Analysis continues in the background.')
                 }}
               />
             </div>
-            {isBriefProcessing ? (
-              <div className={cn('flex justify-center')}>
-                <PlanGenerationLoader phase='analyzing' />
-              </div>
+            {isSavingBrief || (isBriefProcessing || showProgress) && (!attempt || attempt.active) ? <BriefIntakeProgress attempt={isSavingBrief ? null : attempt} /> : null}
+            {!isSavingBrief && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
+              <InlineNotice title='Your source is saved; analysis needs attention' tone='risk'>
+                <p>{attempt.message}</p>
+                <div className='mt-4 flex flex-wrap gap-3'>
+                  {attempt.retryable && <MainButton size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(attempt.documentId)}>Retry saved source</MainButton>}
+                  <MainButton size='sm' variant='outline' onClick={() => setShowProgress(false)}>Choose a replacement brief</MainButton>
+                </div>
+              </InlineNotice>
             ) : null}
           </AppDialog>
         )}
@@ -152,11 +191,10 @@ export function BriefView() {
             description='Check each chapter, make corrections, and share the finished brief with the client.'
             actions={
               <>
-                {snapshotQuery.data &&
-                !snapshotQuery.data.overview.conceptLocked ? (
+                {!snapshotQuery.data?.overview.conceptLocked ? (
                   <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
                     <MainButton
-                      onClick={() => setBriefDialogOpen(true)}
+                      onClick={() => { setShowProgress(Boolean(attempt?.active)); setBriefDialogOpen(true) }}
                       type='button'
                       variant={hasUnderstanding ? 'primaryOutline' : 'primary'}
                       size='sm'
@@ -166,7 +204,7 @@ export function BriefView() {
                         className={cn('mr-2 size-4')}
                         name='DocumentUpload'
                       />
-                      {hasUnderstanding ? 'Add updated brief' : 'Upload brief'}
+                      {attempt?.active ? 'View brief progress' : hasUnderstanding ? 'Add updated brief' : 'Upload brief'}
                     </MainButton>
                   </EventActionGuard>
                 ) : null}
@@ -174,6 +212,28 @@ export function BriefView() {
               </>
             }
           />
+
+          {attemptQuery.isError ? (
+            <InlineNotice className='mt-6' title='Could not check brief progress' tone='warn'>
+              Processing may still be running. <MainButton size='sm' variant='outline' onClick={() => attemptQuery.refetch()}>Check again</MainButton>
+            </InlineNotice>
+          ) : attempt && attempt.status !== 'READY_FOR_REVIEW' ? (
+            <InlineNotice className='mt-6' title={attempt.active ? 'Your brief is being prepared' : 'Brief analysis needs attention'} tone={attempt.active ? 'info' : 'warn'}>
+              <p>{attempt.active ? 'Your source is saved. You can leave this page and return to check progress.' : attempt.message}</p>
+              <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
+                <MainButton className='mt-3' size='sm' variant='outline' onClick={() => { setShowProgress(true); setBriefDialogOpen(true) }}>View progress and next steps</MainButton>
+              </EventActionGuard>
+            </InlineNotice>
+          ) : !hasUnderstanding && briefVersions.length > 0 && !understandingQuery.isLoading && !understandingQuery.isError ? (
+            <InlineNotice className='mt-6' title='This brief has no usable analysis' tone='warn'>
+              <p>The original source is saved. Reprocess it to prepare the brief for review.</p>
+              <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
+                <MainButton className='mt-3' size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(briefVersions[0]!.id)}>Reprocess saved source</MainButton>
+              </EventActionGuard>
+            </InlineNotice>
+          ) : null}
+
+          <BriefReplacementReview eventId={eventId} />
 
           {reviewAtTop ? reviewPanel : null}
 
@@ -192,7 +252,7 @@ export function BriefView() {
               </TabsTrigger>
             </TabsList>
             <TabsContent className={cn('mt-6')} value='understanding'>
-              <UnderstandingContent
+              {hasUnderstanding || briefVersions.length === 0 ? <UnderstandingContent
                 embedded
                 onUploadBrief={() => setBriefDialogOpen(true)}
                 showReviewPanel={false}
@@ -211,9 +271,16 @@ export function BriefView() {
                     </div>
                   ) : null
                 }
-              />
+              /> : null}
             </TabsContent>
             <TabsContent className={cn('mt-6')} value='sources'>
+              {briefVersions[0] && !attempt?.active ? (
+                <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
+                  <MainButton className='mb-5' size='sm' variant='outline' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(briefVersions[0]!.id)}>
+                    <Icon className='mr-2' name='Refresh' size={14} />Reprocess latest source
+                  </MainButton>
+                </EventActionGuard>
+              ) : null}
               {briefVersionsQuery.isLoading ? (
                 <Skeleton className={cn('mt-8 h-48 w-full rounded-lg')} />
               ) : briefVersionsQuery.isError ? (

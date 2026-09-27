@@ -604,6 +604,7 @@ export interface FieldProvenance {
   readonly confirmationStatus: FieldConfirmationStatus;
   readonly confidence: number | null;
   readonly sourceEvidence: string | null;
+  readonly sourceDocumentId?: string | null;
   readonly updatedAt: string;
 }
 
@@ -1176,12 +1177,15 @@ export interface CapabilityCatalogListResult {
 }
 
 export interface BriefIngestionResponse {
-  readonly planId: string;
+  readonly id: string;
+  readonly eventId: string;
   readonly documentId: string;
-  readonly fileDocumentId: string | null;
-  readonly versionNumber: number;
-  readonly eventName: string;
+  readonly status: 'RECEIVED' | 'READING' | 'ANALYZING' | 'VALIDATING' | 'READY_FOR_REVIEW' | 'NEEDS_INPUT' | 'FAILED_RETRYABLE' | 'FAILED_FINAL' | 'UNSUPPORTED' | 'SUPERSEDED';
+  readonly message: string | null;
+  readonly errorCode: string | null;
   readonly eventSlug: string;
+  readonly active: boolean;
+  readonly retryable: boolean;
 }
 
 export interface PlanImpactPreviewResponse {
@@ -1206,4 +1210,11 @@ export interface PlanImpactPreviewResponse {
     } | null;
     readonly blockingServiceIds: readonly string[];
   };
+}
+
+export interface BriefReplacementChange {
+  readonly id: string;
+  readonly path: string;
+  readonly current: unknown;
+  readonly proposed: unknown;
 }

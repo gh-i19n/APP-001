@@ -218,6 +218,36 @@ public class EventProjectionService {
         return new ProjectionResult(appliedFields, metadataUpdates, newIssues);
     }
 
+    public void recordReplacementDecision(UUID eventId,String path,UUID documentId) {
+        EventFieldMetadata metadata=new EventFieldMetadata();
+        metadata.setEventId(eventId);
+        metadata.setFieldPath(path);
+        metadata.setSource(EventFieldMetadata.ValueSource.PLANNER_INPUT);
+        metadata.setConfirmationStatus(EventFieldMetadata.ConfirmationStatus.CONFIRMED);
+        metadata.setSourceBriefId(documentId);
+        metadata.setSourceEvidence("Planner reviewed this value against the updated brief.");
+        metadata.setUpdatedAtMeta(Instant.now());
+        fieldMetadataRepository.save(metadata);
+    }
+
+    /** Project the accepted Understanding, including explicitly approved removals. */
+    public void synchronize(Event event, org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization n) {
+        var identity=n.eventIdentity(); var budget=n.budget(); var audience=n.audience(); var venue=n.venueAndSpaces();
+        String title=identity==null || identity.eventName()==null || identity.eventName().isBlank()?"New event":identity.eventName();
+        if(!title.equals(event.getName())) event.rename(title);
+        event.setCorporateClient(identity==null?null:identity.hostOrganisation());
+        if(identity!=null && identity.timezone()!=null) event.setTimezone(identity.timezone());
+        var dates=identity==null || identity.dates()==null?List.<LocalDate>of():identity.dates().stream().flatMap(d->dateNormalizer.extractDates(d).stream()).sorted().distinct().toList();
+        event.setStartDate(dates.isEmpty()?null:dates.getFirst());
+        event.setEndDate(dates.size()<2?null:dates.getLast());
+        event.setDescription(n.objectives()==null?null:n.objectives().primaryObjective());
+        event.setVenueName(venue==null?null:venue.venueName());
+        event.setVenueAddress(venue==null?null:venue.venueAddress());
+        event.setAttendeeCount(audience==null?null:audience.onsitePlanningCount());
+        event.setPlanningBudget(budget==null?null:budget.total());
+        event.setPlanningCurrency(budget==null?null:budget.currency());
+    }
+
     private boolean applyField(Event event, String fieldPath, String value) {
         try {
             if (value == null || value.isBlank()) return false;
@@ -372,14 +402,7 @@ public class EventProjectionService {
      * value never matches an equal, unformatted event value.
      */
     private static BigDecimal parseCurrencyAmount(String raw) {
-        if (raw == null) return null;
-        String stripped = raw.trim().replaceAll("[^0-9.\\-]", "");
-        if (stripped.isEmpty() || stripped.equals("-") || stripped.equals(".")) return null;
-        try {
-            return new BigDecimal(stripped);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return org.i19n.eventorch.modules.event.intake.application.extraction.BriefMoney.parse(raw);
     }
 
     private static String formatMoney(BigDecimal amount, String currencyCode) {

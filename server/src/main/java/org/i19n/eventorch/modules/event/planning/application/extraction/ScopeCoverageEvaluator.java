@@ -85,7 +85,7 @@ public class ScopeCoverageEvaluator {
             n -> n.catering() != null
                 && (hasText(n.catering().style())
                     || hasItems(n.catering().meals())
-                    || n.catering().requiresExternalCaterer()),
+                    || Boolean.TRUE.equals(n.catering().requiresExternalCaterer())),
             List.of("catering", "private-dining")),
 
         new Expectation("accommodation",
@@ -93,26 +93,26 @@ public class ScopeCoverageEvaluator {
             n -> n.accommodation() != null
                 && (n.accommodation().roomsRequired() > 0
                     || hasText(n.accommodation().preferredHotel())
-                    || n.accommodation().requiresBlockBooking()),
+                    || Boolean.TRUE.equals(n.accommodation().requiresBlockBooking())),
             List.of("accommodation")),
 
         new Expectation("transportAndLogistics",
             "The brief describes delegate transport, but no transport service is on the estimate.",
             n -> n.transportAndLogistics() != null
-                && (n.transportAndLogistics().requiresAirportTransfers()
-                    || n.transportAndLogistics().requiresShuttleService()
+                && (Boolean.TRUE.equals(n.transportAndLogistics().requiresAirportTransfers())
+                    || Boolean.TRUE.equals(n.transportAndLogistics().requiresShuttleService())
                     || hasText(n.transportAndLogistics().logisticsNotes())),
             List.of("transport-logistics")),
 
         new Expectation("avProductionAndTechnology",
             "The brief describes production or technology needs, but no AV or event-technology service is on the estimate.",
             n -> n.avProductionAndTechnology() != null
-                && (n.avProductionAndTechnology().requiresStage()
-                    || n.avProductionAndTechnology().requiresSoundSystem()
-                    || n.avProductionAndTechnology().requiresLighting()
-                    || n.avProductionAndTechnology().requiresProjection()
-                    || n.avProductionAndTechnology().requiresStreaming()
-                    || n.avProductionAndTechnology().requiresRecording()
+                && (Boolean.TRUE.equals(n.avProductionAndTechnology().requiresStage())
+                    || Boolean.TRUE.equals(n.avProductionAndTechnology().requiresSoundSystem())
+                    || Boolean.TRUE.equals(n.avProductionAndTechnology().requiresLighting())
+                    || Boolean.TRUE.equals(n.avProductionAndTechnology().requiresProjection())
+                    || Boolean.TRUE.equals(n.avProductionAndTechnology().requiresStreaming())
+                    || Boolean.TRUE.equals(n.avProductionAndTechnology().requiresRecording())
                     || hasText(n.avProductionAndTechnology().technicalNotes())),
             List.of("av-production", "event-tech", "internal-streaming", "breakout-rooms")),
 
@@ -127,9 +127,9 @@ public class ScopeCoverageEvaluator {
         new Expectation("brandingAndSignage",
             "The brief describes branding or signage, but no branding service is on the estimate.",
             n -> n.brandingAndSignage() != null
-                && (n.brandingAndSignage().requiresEventBranding()
-                    || n.brandingAndSignage().requiresWayfinding()
-                    || n.brandingAndSignage().requiresPrintMaterials()
+                && (Boolean.TRUE.equals(n.brandingAndSignage().requiresEventBranding())
+                    || Boolean.TRUE.equals(n.brandingAndSignage().requiresWayfinding())
+                    || Boolean.TRUE.equals(n.brandingAndSignage().requiresPrintMaterials())
                     || hasItems(n.brandingAndSignage().brandingAssets())),
             List.of("branding-signage", "delegate-packs")),
 
@@ -143,18 +143,18 @@ public class ScopeCoverageEvaluator {
         new Expectation("sustainability",
             "The brief describes sustainability commitments, but no sustainability service is on the estimate.",
             n -> n.sustainability() != null
-                && (n.sustainability().requiresCarbonReporting()
-                    || n.sustainability().hasSustainabilityPolicy()
+                && (Boolean.TRUE.equals(n.sustainability().requiresCarbonReporting())
+                    || Boolean.TRUE.equals(n.sustainability().hasSustainabilityPolicy())
                     || hasText(n.sustainability().sustainabilityNotes())),
             List.of("sustainability-reporting")),
 
         new Expectation("complianceAndGovernance",
             "The brief describes compliance or safety obligations, but no compliance or security service is on the estimate.",
             n -> n.complianceAndGovernance() != null
-                && (n.complianceAndGovernance().requiresInsurance()
-                    || n.complianceAndGovernance().requiresHealthAndSafety()
-                    || n.complianceAndGovernance().requiresRiskAssessment()
-                    || n.complianceAndGovernance().requiresLicensing()),
+                && (Boolean.TRUE.equals(n.complianceAndGovernance().requiresInsurance())
+                    || Boolean.TRUE.equals(n.complianceAndGovernance().requiresHealthAndSafety())
+                    || Boolean.TRUE.equals(n.complianceAndGovernance().requiresRiskAssessment())
+                    || Boolean.TRUE.equals(n.complianceAndGovernance().requiresLicensing())),
             List.of("insurance-compliance", "security")),
 
         new Expectation("programme",

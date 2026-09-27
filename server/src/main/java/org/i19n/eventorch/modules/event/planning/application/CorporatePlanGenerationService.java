@@ -2323,8 +2323,8 @@ public class CorporatePlanGenerationService {
     }
 
     /** Adds a label-only evidence item for true boolean requirements. */
-    private void addIfTrue(List<String> evidence, String label, boolean value) {
-        if (value) {
+    private void addIfTrue(List<String> evidence, String label, Boolean value) {
+        if (Boolean.TRUE.equals(value)) {
             evidence.add(label);
         }
     }

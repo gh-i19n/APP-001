@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
@@ -1166,50 +1167,46 @@ export function useCoordinationControlHandoverMutation(eventId?: string) {
   );
 }
 
-export function useExtractBriefFileMutation() {
-  return useServiceMutation((service, file: File) =>
-    service.extractBriefFile(file),
-  );
+export function useBriefChanges(eventId?: string) {
+  return useServiceQuery(['brief-changes', eventId], service => service.briefChanges(eventId!), { enabled: Boolean(eventId) });
+}
+export function useDecideBriefChange(eventId?: string) {
+  return useServiceMutation((service, input: { id: string; useUpdated: boolean }) => service.decideBriefChange(eventId!, input.id, input.useUpdated), {
+    invalidateQueries: () => [['brief-changes', eventId], queryKeyRegistry.corporate.all, queryKeyRegistry.events.all],
+  });
+}
+
+export const briefAttemptKey = (eventId?: string) => ['brief-intake', eventId ?? 'none'] as const;
+
+export function useBriefAttempt(eventId?: string) {
+  const resolvedEvent = useRef<{ ref: string; id: string } | null>(null);
+  return useServiceQuery(briefAttemptKey(eventId), async service => {
+    const resolved = resolvedEvent.current;
+    const id = resolved && resolved.ref === eventId ? resolved.id : eventId!;
+    const attempt = await service.latestBriefAttempt(id);
+    if (attempt && eventId) resolvedEvent.current = { ref: eventId, id: attempt.eventId };
+    return attempt;
+  }, {
+    enabled: Boolean(eventId), retry: 2,
+    refetchInterval: query => query.state.data?.active ? 2000 : false,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useRetryBrief(eventId?: string) {
+  return useServiceMutation((service, input: { documentId: string; key: string }) =>
+    service.retryBrief(eventId!, input.documentId, input.key), {
+      invalidateQueries: () => [briefAttemptKey(eventId)],
+    });
 }
 
 export function useSubmitBriefMutation(eventId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      input: {
-        readonly eventId?: string;
-        readonly rawText: string;
-        readonly source?: "PASTED" | "UPLOADED";
-        readonly file?: File;
-      },
-    ) =>
-      service.submitBrief(
-        input.eventId ?? eventId!,
-        input.rawText,
-        input.source ?? "PASTED",
-        input.file,
-      ),
-    {
-      invalidateQueries: (result, input) => {
-        const id = input.eventId ?? eventId;
-        return [
-          id ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(id) : null,
-          id ? queryKeyRegistry.corporate.planningIssues(id) : null,
-          id ? queryKeyRegistry.corporate.briefVersions(id) : null,
-          result.planId
-            ? queryKeyRegistry.corporate.briefUnderstanding(result.planId)
-            : null,
-          result.planId
-            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(
-                result.planId,
-              )
-            : null,
-          queryKeyRegistry.corporate.all,
-          queryKeyRegistry.events.all,
-        ].filter((key): key is NonNullable<typeof key> => key !== null);
-      },
-    },
-  );
+  return useServiceMutation((service, input: {
+    eventId?: string; rawText: string; key: string; file?: File;
+  }) => service.submitBrief(input.eventId ?? eventId!, input.rawText, input.key, input.file), {
+    invalidateQueries: (_result, input) => [briefAttemptKey(input.eventId ?? eventId),
+      queryKeyRegistry.corporate.briefVersions(input.eventId ?? eventId!), queryKeyRegistry.events.all],
+  });
 }
 
 export function usePlanningDashboardSnapshotByPlan(planId?: string) {

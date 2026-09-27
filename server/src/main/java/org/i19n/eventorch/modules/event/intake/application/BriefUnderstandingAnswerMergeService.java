@@ -115,6 +115,9 @@ public class BriefUnderstandingAnswerMergeService {
         }
 
         for (PlanningIssue issue : resolvedIssues) {
+            // Historical answers cannot overwrite facts from a later source or planner edit.
+            if (normalization.contradictions() == null || normalization.contradictions().stream()
+                .noneMatch(c -> java.util.Objects.equals(c.resolution(), issue.getQuestion()))) continue;
             JsonNode answer = parseAnswerJsonSafely(issue.getAnswerJson());
             String fieldPath = normalizationFieldPath(issue.getFieldPath());
             if (answer == null || fieldPath == null || !isValidFieldPath(fieldPath)) {

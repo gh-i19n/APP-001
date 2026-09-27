@@ -13,6 +13,8 @@ public interface CorporateEventAIPort {
 
     String providerName();
 
+    default String modelName() { return "unavailable"; }
+
     boolean available();
 
     BriefExtractionResult extract(ExtractionPrompt prompt);
@@ -55,7 +57,7 @@ public interface CorporateEventAIPort {
         String venueName,
         String venueCity,
         String venueCountry,
-        Double budgetTotal,
+        java.math.BigDecimal budgetTotal,
         String budgetCurrency,
         String budgetNotes,
         String programmeFormat,

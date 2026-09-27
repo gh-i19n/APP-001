@@ -198,6 +198,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, exception.getMessage(), null);
     }
 
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentEdit(org.springframework.orm.ObjectOptimisticLockingFailureException exception) {
+        return error(HttpStatus.CONFLICT, "This record changed while you were working. Reload it before saving again.", null);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
         log.error("Data integrity violation", exception);
