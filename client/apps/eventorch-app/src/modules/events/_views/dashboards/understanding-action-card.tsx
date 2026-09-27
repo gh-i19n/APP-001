@@ -24,7 +24,7 @@ interface UnderstandingActionCardProps {
   readonly acknowledgingAssumption?: boolean
   readonly onDismissContradiction?: (entry: ContradictionEntry) => void
   readonly dismissingContradiction?: boolean
-  /** True when at least one contradiction is tied to a re-uploaded brief and must be resolved via Open Questions rather than dismissed inline. */
+  /** True when at least one contradiction is tied to a re-uploaded brief and must be resolved in the Brief contradictions view rather than dismissed inline. */
   readonly hasRemainingBriefDriftContradiction?: boolean
   readonly eventId?: string
   readonly clarificationQuestionsContent?: React.ReactNode
@@ -53,7 +53,7 @@ interface ActionRow {
   readonly action: { label: string; onClick: () => void } | null
 }
 
-/** Displays unresolved brief questions above the chapters. */
+/** Displays unresolved brief contradictions above the chapters. */
 export function UnderstandingActionCard({
   assumptionsNeedingReview,
   contradictions,
@@ -87,11 +87,11 @@ export function UnderstandingActionCard({
       notifyNotice({
         key: briefNoticeKey,
         tone: 'warn',
-        title: `${briefDriftCount} brief question${briefDriftCount === 1 ? '' : 's'} need attention`,
+        title: `${briefDriftCount} brief contradiction${briefDriftCount === 1 ? '' : 's'} need attention`,
         description:
-          'Resolve and assign them in Open Questions before the Brief can move to Big Idea.',
+          'Resolve them in Brief contradictions before the Brief can move to Big Idea.',
         href: `/events/${eventId}/concept/open-questions`,
-        hrefLabel: 'Open Questions',
+        hrefLabel: 'Brief contradictions',
       })
     } else {
       dismissNotice(briefNoticeKey)
@@ -125,7 +125,7 @@ export function UnderstandingActionCard({
       <>
         {autoConfirmFailed && !alreadyConfirmed ? (
           <InlineNotice
-            title='Open questions check could not be saved'
+            title='Brief contradiction check could not be saved'
             tone='warn'
           >
             <div className={cn('flex flex-wrap items-center gap-3')}>
@@ -183,18 +183,18 @@ export function UnderstandingActionCard({
       briefQuestions.length > 0 ? (
         <InlineNotice
           icon={<Icon name='User' size={14} />}
-          title={`${briefQuestions.length} brief question${briefQuestions.length === 1 ? '' : 's'} need attention`}
+          title={`${briefQuestions.length} brief contradiction${briefQuestions.length === 1 ? '' : 's'} need attention`}
           tone='warn'
         >
           <InlineNoticeDescription className={cn('mt-1')}>
-            Resolve and assign these questions in{' '}
+            Resolve these contradictions in{' '}
             <Link
               className={cn(
                 'font-medium text-warning underline-offset-4 hover:underline',
               )}
               href={`/events/${eventId}/concept/open-questions`}
             >
-              Open Questions
+              Brief contradictions
             </Link>{' '}
             before the Brief can move to Big Idea.
           </InlineNoticeDescription>

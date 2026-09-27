@@ -782,37 +782,6 @@ export interface ResolvePlanningIssueResult {
   readonly message: string;
 }
 
-export type OpenItemServiceConversionMode = "NEW_SERVICE" | "EXISTING_SERVICE";
-
-export type OpenItemConversionTargetType =
-  | "SERVICE_REQUIREMENT"
-  | "CONSTRAINT"
-  | "RISK";
-
-export interface ConvertOpenItemToServiceInput {
-  readonly sourceType: "PLANNING_ISSUE";
-  readonly sourceId: string;
-  readonly mode: OpenItemServiceConversionMode;
-  readonly targetServiceId?: string | null;
-  readonly serviceName?: string | null;
-  readonly capabilityType?: EventCapability | null;
-  readonly priority?: string | null;
-  readonly category?: string | null;
-  readonly timing?: string | null;
-  readonly description?: string | null;
-  readonly ownerRole?: string | null;
-  readonly requirementText: string;
-}
-
-export interface ConvertOpenItemToConstraintInput {
-  readonly sourceType: "PLANNING_ISSUE";
-  readonly sourceId: string;
-  readonly targetServiceId: string;
-  readonly constraintDescription: string;
-  readonly constraintType: string;
-  readonly constraintSeverity: string;
-}
-
 export interface ConvertOpenItemToRiskInput {
   readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
@@ -823,15 +792,11 @@ export interface ConvertOpenItemToRiskInput {
   readonly linkedServiceIds?: string[] | null;
 }
 
-export interface OpenItemServiceConversionResult {
+export interface OpenItemConversionResult {
   readonly conversionId: string;
   readonly sourceType: "PLANNING_ISSUE";
   readonly sourceId: string;
-  readonly mode: OpenItemServiceConversionMode | null;
-  readonly targetType: OpenItemConversionTargetType;
-  readonly serviceRequirementId: string | null;
-  readonly serviceName: string | null;
-  readonly constraintEntryId: string | null;
+  readonly targetType: "RISK";
   readonly riskItemId: string | null;
   readonly riskDescription: string | null;
   readonly convertedAt: string;

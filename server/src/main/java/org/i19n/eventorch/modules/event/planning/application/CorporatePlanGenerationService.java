@@ -1401,7 +1401,7 @@ public class CorporatePlanGenerationService {
      *
      * A planner turns an unanswered brief question into a risk through
      * OpenItemRiskConversionService, which leaves {@code riskCode} null and records
-     * an OpenItemServiceConversion row pointing at the new risk's id. The old
+     * an OpenItemConversion row pointing at the new risk's id. The old
      * rebuild deleted every risk for the plan, so those planner-raised risks
      * vanished and their conversion records were left pointing at nothing.
      *

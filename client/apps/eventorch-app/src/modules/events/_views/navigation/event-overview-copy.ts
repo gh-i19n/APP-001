@@ -29,9 +29,9 @@ const NEXT_STEP_COPY: Readonly<Record<string, NextStepCopy>> = {
     action: 'Review budget',
   },
   OPEN_QUESTIONS_RESOLVED: {
-    title: 'Answer the open questions',
-    description: 'Record an answer for each question that is still open.',
-    action: 'View questions',
+    title: 'Resolve brief contradictions',
+    description: 'Resolve each difference between the uploaded brief and the current event understanding.',
+    action: 'Review contradictions',
   },
   DELIVERY_PACKAGES_DEFINED: {
     title: 'Plan the work to be done',

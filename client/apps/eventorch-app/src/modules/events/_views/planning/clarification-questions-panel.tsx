@@ -15,11 +15,9 @@ import {
   useApprovePlanningIssueMutation,
   useDismissPlanningIssueMutation,
   useBriefUnderstanding,
-  useConvertOpenItemToConstraintMutation,
   useConvertOpenItemToRiskMutation,
-  useConvertOpenItemToServiceMutation,
   useEscalatePlanningIssueMutation,
-  useOpenItemServiceConversions,
+  useOpenItemRiskConversions,
   usePlanningDashboardSnapshotByEvent,
   usePlanningIssues,
   useResolvePlanningIssueMutation,
@@ -32,9 +30,7 @@ import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { canEventAction } from "../../lib/event-authorization";
 import { isBriefQuestion } from "../../lib/brief-questions";
 import { buildPlanningIssueAnswer } from "../dashboards/plan-dashboard-helpers";
-import { ConvertOpenItemToConstraintModal } from "./convert-open-item-to-constraint-modal";
 import { ConvertOpenItemToRiskModal } from "./convert-open-item-to-risk-modal";
-import { ConvertOpenItemToServiceModal } from "./convert-open-item-to-service-modal";
 import { IssueBlastRadiusDialog } from "./issue-blast-radius-dialog";
 import { ResolutionEngine, type OpenItem } from "./open-items-panel";
 import {
@@ -94,7 +90,7 @@ export function ClarificationQuestionsPanel({
   showHeader = true,
   showFilters = false,
   showSectionIntro = false,
-  emptyMessage = "Resolved clarification questions will appear here.",
+  emptyMessage = "Resolved brief contradictions will appear here.",
   issueIds,
 }: ClarificationQuestionsPanelProps) {
   const { data: session } = useSession();
@@ -150,25 +146,12 @@ export function ClarificationQuestionsPanel({
   const escalateIssue = useEscalatePlanningIssueMutation(eventId);
   const setDueDate = useSetPlanningIssueDueDateMutation(eventId);
   const addClientContact = useAddClientContactMutation(eventId);
-  const convertToService = useConvertOpenItemToServiceMutation(
-    effectivePlanId,
-    eventId,
-  );
-  const convertToConstraint = useConvertOpenItemToConstraintMutation(
-    effectivePlanId,
-    eventId,
-  );
   const convertToRisk = useConvertOpenItemToRiskMutation(
     effectivePlanId,
     eventId,
   );
-  const conversionsQuery = useOpenItemServiceConversions(effectivePlanId);
+  const conversionsQuery = useOpenItemRiskConversions(effectivePlanId);
   const membersQuery = useOrganizationMembers();
-  const [serviceItem, setServiceItem] = useState<ResolvableOpenItem | null>(
-    null,
-  );
-  const [constraintItem, setConstraintItem] =
-    useState<ResolvableOpenItem | null>(null);
   const [riskItem, setRiskItem] = useState<ResolvableOpenItem | null>(null);
   const [blastRadiusItem, setBlastRadiusItem] =
     useState<ResolvableOpenItem | null>(null);
@@ -205,7 +188,6 @@ export function ClarificationQuestionsPanel({
     })
     .map((issue) => {
       const conversion = conversionsBySource.get(`PLANNING_ISSUE:${issue.id}`);
-      const isConstraint = conversion?.targetType === "CONSTRAINT";
       const isRisk = conversion?.targetType === "RISK";
       return {
         kind: "issue" as const,
@@ -235,13 +217,6 @@ export function ClarificationQuestionsPanel({
         ),
         gapType: issue.gapType,
         affectedObjectsJson: issue.affectedObjectsJson,
-        convertedServiceRequirementId: conversion?.serviceRequirementId ?? null,
-        convertedServiceName:
-          isConstraint || isRisk ? null : (conversion?.serviceName ?? null),
-        convertedTargetType: conversion?.targetType ?? null,
-        convertedConstraintServiceName: isConstraint
-          ? (conversion?.serviceName ?? null)
-          : null,
         convertedRiskId: isRisk ? (conversion?.riskItemId ?? null) : null,
         convertedRiskDescription: isRisk
           ? (conversion?.riskDescription ?? null)
@@ -263,7 +238,7 @@ export function ClarificationQuestionsPanel({
     return (
       <div
         aria-busy="true"
-        aria-label="Loading clarification questions"
+        aria-label="Loading brief contradictions"
         className={cn("overflow-hidden rounded-xl bg-surface border border-border")}
       >
         {[0, 1, 2].map((row) => (
@@ -286,7 +261,7 @@ export function ClarificationQuestionsPanel({
       <EmptyState
         className="min-h-72 bg-surface border border-border"
         icon={<Icon name="Warning2" size={20} />}
-        title="Clarification questions are unavailable"
+        title="Brief contradictions are unavailable"
         description="The existing decision record is safe. Reconnect and try loading the queue again."
         actions={
           <MainButton
@@ -306,15 +281,15 @@ export function ClarificationQuestionsPanel({
       {showSectionIntro ? (
         <div>
           <h3 className={cn("m-0 text-2xl font-medium text-foreground")}>
-            Clarification questions
+            Brief contradictions
           </h3>
           <p
             className={cn(
               "m-0 mt-1 text-sm leading-relaxed text-foreground-muted",
             )}
           >
-            Resolve these questions internally or escalate them to a client
-            contact before confirming the brief understanding.
+            Resolve these differences against the Brief before confirming the
+            event understanding.
           </p>
         </div>
       ) : null}
@@ -364,8 +339,6 @@ export function ClarificationQuestionsPanel({
           assignIssue.isPending ||
           escalateIssue.isPending ||
           setDueDate.isPending ||
-          convertToService.isPending ||
-          convertToConstraint.isPending ||
           convertToRisk.isPending
         }
         onAddService={() => undefined}
@@ -385,11 +358,7 @@ export function ClarificationQuestionsPanel({
           })
         }
         onCheckBlastRadius={workspaceReady ? setBlastRadiusItem : undefined}
-        onConvertToConstraint={
-          conversionsAvailable ? setConstraintItem : undefined
-        }
         onConvertToRisk={conversionsAvailable ? setRiskItem : undefined}
-        onConvertToService={conversionsAvailable ? setServiceItem : undefined}
         onEscalateIssue={(input) =>
           escalateIssue.mutateAsync({
             issueId: input.issueId,
@@ -424,56 +393,6 @@ export function ClarificationQuestionsPanel({
             : undefined
         }
         onSetDueDate={(input) => setDueDate.mutateAsync(input)}
-      />
-      <ConvertOpenItemToServiceModal
-        item={serviceItem}
-        onOpenChange={(open) => {
-          if (!open) {
-            convertToService.reset();
-            setServiceItem(null);
-          }
-        }}
-        onSubmit={(input) =>
-          convertToService.mutate(input, {
-            onSuccess: () => {
-              setServiceItem(null);
-              feedback.success("Open item converted to a requirement");
-            },
-            onError: (error) =>
-              feedback.error(
-                error,
-                "This requirement could not be added. Check the details and try again.",
-              ),
-          })
-        }
-        open={serviceItem !== null}
-        saving={convertToService.isPending}
-        services={services}
-      />
-      <ConvertOpenItemToConstraintModal
-        item={constraintItem}
-        onOpenChange={(open) => {
-          if (!open) {
-            convertToConstraint.reset();
-            setConstraintItem(null);
-          }
-        }}
-        onSubmit={(input) =>
-          convertToConstraint.mutate(input, {
-            onSuccess: () => {
-              setConstraintItem(null);
-              feedback.success("Open item converted to a constraint");
-            },
-            onError: (error) =>
-              feedback.error(
-                error,
-                "This constraint could not be added. Check the details and try again.",
-              ),
-          })
-        }
-        open={constraintItem !== null}
-        saving={convertToConstraint.isPending}
-        services={services}
       />
       <ConvertOpenItemToRiskModal
         item={riskItem}

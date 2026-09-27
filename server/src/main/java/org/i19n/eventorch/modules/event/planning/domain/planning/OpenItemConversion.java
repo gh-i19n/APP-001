@@ -17,7 +17,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @NoArgsConstructor
-public class OpenItemServiceConversion extends BaseEntity {
+public class OpenItemConversion extends BaseEntity {
 
     @Column(name = "plan_id", nullable = false)
     private UUID planId;
@@ -36,18 +36,8 @@ public class OpenItemServiceConversion extends BaseEntity {
     private String sourceAnswer;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "conversion_mode", length = 16)
-    private ConversionMode conversionMode;
-
-    @Column(name = "service_requirement_id")
-    private UUID serviceRequirementId;
-
-    @Enumerated(EnumType.STRING)
     @Column(name = "target_type", nullable = false, length = 32)
-    private TargetType targetType = TargetType.SERVICE_REQUIREMENT;
-
-    @Column(name = "constraint_entry_id")
-    private UUID constraintEntryId;
+    private TargetType targetType = TargetType.RISK;
 
     @Column(name = "risk_item_id")
     private UUID riskItemId;
@@ -59,12 +49,8 @@ public class OpenItemServiceConversion extends BaseEntity {
         PLANNING_ISSUE
     }
 
-    public enum ConversionMode {
-        NEW_SERVICE,
-        EXISTING_SERVICE
-    }
-
     public enum TargetType {
+        // Legacy values remain readable for rows created before service and constraint conversion were retired.
         SERVICE_REQUIREMENT,
         CONSTRAINT,
         RISK

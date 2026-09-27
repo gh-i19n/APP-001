@@ -152,7 +152,7 @@ export function resolutionFieldFor(
  * The right-hand action cluster on an open item row: review buttons for a
  * submitted answer (approve/reject), a resolve button for decisions the
  * current user can make directly, and an overflow menu (assign, due date,
- * escalate, convert) for everything else. Which buttons show is entirely
+ * escalate, or reopen) for everything else. Which buttons show is entirely
  * driven by the boolean `can*` props passed in — this component makes no
  * permission decisions of its own.
  */
@@ -165,21 +165,15 @@ function OpenItemActions({
   fieldDecision,
   resolved,
   disabled,
-  canConvert,
-  canConvertToConstraint,
   canConvertToRisk,
   canCheckBlastRadius,
-  convertedServiceName,
-  convertedTargetType,
-  convertedConstraintServiceName,
+  convertedRiskId,
   convertedRiskDescription,
   hasDueDate,
   canSetDueDate,
   onAssign,
   onEscalate,
   onSetDueDate,
-  onConvert,
-  onConvertToConstraint,
   onConvertToRisk,
   onCheckBlastRadius,
   onResolveDecision,
@@ -200,25 +194,15 @@ function OpenItemActions({
   readonly fieldDecision: boolean
   readonly resolved: boolean
   readonly disabled: boolean
-  readonly canConvert: boolean
-  readonly canConvertToConstraint: boolean
   readonly canConvertToRisk: boolean
   readonly canCheckBlastRadius: boolean
-  readonly convertedServiceName?: string | null
-  readonly convertedTargetType?:
-    | 'SERVICE_REQUIREMENT'
-    | 'CONSTRAINT'
-    | 'RISK'
-    | null
-  readonly convertedConstraintServiceName?: string | null
+  readonly convertedRiskId?: string | null
   readonly convertedRiskDescription?: string | null
   readonly hasDueDate: boolean
   readonly canSetDueDate: boolean
   readonly onAssign: () => void
   readonly onEscalate: () => void
   readonly onSetDueDate: () => void
-  readonly onConvert: () => void
-  readonly onConvertToConstraint: () => void
   readonly onConvertToRisk: () => void
   readonly onCheckBlastRadius: () => void
   readonly onResolveDecision: () => void
@@ -233,23 +217,12 @@ function OpenItemActions({
 }) {
   const [dismissOpen, setDismissOpen] = useState(false)
   const [dismissPending, setDismissPending] = useState(false)
-  const alreadyConverted = Boolean(
-    convertedServiceName ??
-    convertedConstraintServiceName ??
-    convertedRiskDescription,
-  )
-  const convertedLabel =
-    convertedTargetType === 'CONSTRAINT'
-      ? `Added as constraint to ${convertedConstraintServiceName ?? 'service'}`
-      : convertedTargetType === 'RISK'
-        ? 'Added to risk graph'
-        : convertedServiceName
-          ? `Added to ${convertedServiceName}`
-          : null
+  const alreadyConverted = Boolean(convertedRiskId ?? convertedRiskDescription)
+  const convertedLabel = alreadyConverted ? 'Added to risk register' : null
 
   const hasSecondaryActions = canAssign || canSetDueDate || canEscalate ||
     canDismiss || canReopen || canCheckBlastRadius || alreadyConverted ||
-    (resolved && (canConvert || canConvertToConstraint || canConvertToRisk))
+    (resolved && canConvertToRisk)
 
   return (
     <>
@@ -304,7 +277,7 @@ function OpenItemActions({
             icon={<Icon name='MoreHorizontal' size={15} />}
             isIconOnly
             size='icon'
-            title='Assign internally, set a due date, or escalate to client'
+            title='More contradiction actions'
             type='button'
             variant='ghost'
           />
@@ -346,13 +319,13 @@ function OpenItemActions({
           {canDismiss && (
             <DropdownMenuItem disabled={disabled} onSelect={() => setDismissOpen(true)}>
               <Icon name='CloseCircle' size={14} />
-              Dismiss question
+              Dismiss contradiction
             </DropdownMenuItem>
           )}
           {canReopen && (
             <DropdownMenuItem disabled={disabled} onSelect={onReopen}>
               <Icon name='Refresh' size={14} />
-              Reopen question
+              Reopen contradiction
             </DropdownMenuItem>
           )}
           {alreadyConverted ? (
@@ -360,33 +333,15 @@ function OpenItemActions({
               <Icon name='TickCircle' size={14} />
               {convertedLabel}
             </DropdownMenuItem>
-          ) : resolved && (canConvert || canConvertToConstraint || canConvertToRisk) ? (
-            <>
+          ) : resolved && canConvertToRisk ? (
               <DropdownMenuItem
-                disabled={!canConvert || disabled}
-                className={cn('cursor-pointer text-xs')}
-                onSelect={onConvert}
-              >
-                <Icon name='Add' size={14} />
-                Convert to service requirement
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!canConvertToConstraint || disabled}
-                className={cn('cursor-pointer text-xs')}
-                onSelect={onConvertToConstraint}
-              >
-                <Icon name='Danger' size={14} />
-                Convert to constraint
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!canConvertToRisk || disabled}
+                disabled={disabled}
                 className={cn('cursor-pointer text-xs')}
                 onSelect={onConvertToRisk}
               >
                 <Icon name='Flash' size={14} />
                 Convert to risk
               </DropdownMenuItem>
-            </>
           ) : (
             canCheckBlastRadius && (
               <DropdownMenuItem
@@ -405,9 +360,9 @@ function OpenItemActions({
     <ConfirmDialog
       open={dismissOpen}
       onOpenChange={setDismissOpen}
-      title='Dismiss this question?'
-      description='It will stop blocking the Brief and close any pending client request. The question remains visible and can be reopened later.'
-      confirmLabel='Dismiss question'
+      title='Dismiss this contradiction?'
+      description='It will stop blocking the Brief. The contradiction remains visible and can be reopened later.'
+      confirmLabel='Dismiss contradiction'
       isPending={dismissPending}
       pendingLabel='Dismissing…'
       onConfirm={() => {
@@ -424,7 +379,7 @@ function OpenItemActions({
 
 /**
  * One row in the resolution queue for a single open planning item (a
- * clarification question, decision, or missing-workstream gap). Renders a
+ * brief contradiction, decision, or missing-workstream gap). Renders a
  * different layout depending on the item's current mode — resolved,
  * answered-awaiting-approval, escalated, or one of several in-place editing
  * modes (resolve/decision/assign/escalate/due-date) — so the reader/owner
@@ -448,8 +403,6 @@ export function ResolutionItemCard({
   onAddClientContact,
   internalAssignees = [],
   onAssignIssue,
-  onConvertToService,
-  onConvertToConstraint,
   onConvertToRisk,
   onCheckBlastRadius,
   onSetDueDate,
@@ -477,8 +430,6 @@ export function ResolutionItemCard({
   readonly onAddClientContact?: ResolutionEngineProps['onAddClientContact']
   readonly internalAssignees?: ResolutionEngineProps['internalAssignees']
   readonly onAssignIssue?: ResolutionEngineProps['onAssignIssue']
-  readonly onConvertToService?: ResolutionEngineProps['onConvertToService']
-  readonly onConvertToConstraint?: ResolutionEngineProps['onConvertToConstraint']
   readonly onConvertToRisk?: ResolutionEngineProps['onConvertToRisk']
   readonly onCheckBlastRadius?: ResolutionEngineProps['onCheckBlastRadius']
   readonly onSetDueDate?: ResolutionEngineProps['onSetDueDate']
@@ -533,10 +484,7 @@ export function ResolutionItemCard({
       />
     ) : null
   const alreadyConverted = Boolean(
-    item.kind !== 'empty-workstream' &&
-    (item.convertedServiceName ??
-      item.convertedConstraintServiceName ??
-      item.convertedRiskId),
+    item.kind !== 'empty-workstream' && item.convertedRiskId,
   )
   const resolvedValue =
     (resolved || answered) && field
@@ -559,18 +507,6 @@ export function ResolutionItemCard({
         }
         resolved={resolved}
         disabled={saving || !actionableAnswer}
-        canConvert={
-          item.status === 'RESOLVED' &&
-          actionableAnswer &&
-          !alreadyConverted &&
-          Boolean(onConvertToService)
-        }
-        canConvertToConstraint={
-          item.status === 'RESOLVED' &&
-          actionableAnswer &&
-          !alreadyConverted &&
-          Boolean(onConvertToConstraint)
-        }
         canConvertToRisk={
           item.status === 'RESOLVED' &&
           actionableAnswer &&
@@ -609,7 +545,7 @@ export function ResolutionItemCard({
           void (async () => {
             try {
               await onRejectAnswer?.({ issueId: item.id })
-              feedback.success('Answer rejected. The question is open again.')
+              feedback.success('Answer rejected. The contradiction is open again.')
             } catch (error) {
               feedback.error(error, 'Could not reject the answer. Try again.')
             }
@@ -626,9 +562,9 @@ export function ResolutionItemCard({
         onDismiss={async () => {
           try {
             await onDismissIssue?.({ issueId: item.id })
-            feedback.success('Question dismissed')
+              feedback.success('Contradiction dismissed')
           } catch (error) {
-            feedback.error(error, 'Could not dismiss the question. Try again.')
+            feedback.error(error, 'Could not dismiss the contradiction. Try again.')
             throw error
           }
         }}
@@ -636,17 +572,15 @@ export function ResolutionItemCard({
           void (async () => {
             try {
               await onReopenIssue?.({ issueId: item.id })
-              feedback.success('Question reopened')
+              feedback.success('Contradiction reopened')
             } catch (error) {
-              feedback.error(error, 'Could not reopen the question. Try again.')
+              feedback.error(error, 'Could not reopen the contradiction. Try again.')
             }
           })()
         }}
         workspace={appearance === 'workspace'}
         fieldDecision={Boolean(item.fieldDecision)}
-        convertedServiceName={item.convertedServiceName}
-        convertedTargetType={item.convertedTargetType}
-        convertedConstraintServiceName={item.convertedConstraintServiceName}
+        convertedRiskId={item.convertedRiskId}
         convertedRiskDescription={item.convertedRiskDescription}
         hasDueDate={Boolean(item.dueDate)}
         canSetDueDate={
@@ -658,11 +592,9 @@ export function ResolutionItemCard({
         onAssign={() => setMode('assign')}
         onEscalate={() => setMode('escalate')}
         onSetDueDate={() => setMode('due-date')}
-        onConvert={() => onConvertToService?.(item)}
         onResolveDecision={() =>
           setMode(item.fieldDecision ? 'decision' : 'resolve')
         }
-        onConvertToConstraint={() => onConvertToConstraint?.(item)}
         onConvertToRisk={() => onConvertToRisk?.(item)}
         onCheckBlastRadius={() => onCheckBlastRadius?.(item)}
       />
@@ -737,24 +669,11 @@ export function ResolutionItemCard({
               {resolvedAnswer}
             </p>
           ) : null}
-          {item.convertedTargetType === 'CONSTRAINT' &&
-          item.convertedConstraintServiceName ? (
+          {item.convertedRiskId ? (
             <span
               className={cn('mt-0.5 block text-xs font-medium text-success')}
             >
-              Added as constraint to {item.convertedConstraintServiceName}
-            </span>
-          ) : item.convertedTargetType === 'RISK' ? (
-            <span
-              className={cn('mt-0.5 block text-xs font-medium text-success')}
-            >
-              Added to risk graph
-            </span>
-          ) : item.convertedServiceName ? (
-            <span
-              className={cn('mt-0.5 block text-xs font-medium text-success')}
-            >
-              Added to {item.convertedServiceName}
+              Added to risk register
             </span>
           ) : item.resolvedAt ? (
             <span

@@ -101,15 +101,15 @@ export function ConvertOpenItemToRiskModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden border-border bg-surface p-0">
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg gap-0 overflow-hidden border-border bg-surface p-0 sm:w-11/12">
         <DialogHeader className="border-b border-border bg-surface px-5 py-4">
           <DialogTitle className="text-sm font-semibold text-foreground">
             Convert to risk
           </DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-4 px-5 py-4">
-          <div>
-            <p className="m-0 text-xs font-medium text-foreground">{item?.label}</p>
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5">
+          <div className="min-w-0">
+            <p className="m-0 break-words text-xs font-medium text-foreground">{item?.label}</p>
             <p className="m-0 mt-1 text-xs text-foreground-muted">
               Add the resolved answer as a risk to the plan&apos;s risk graph.
             </p>
@@ -127,7 +127,7 @@ export function ConvertOpenItemToRiskModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-2">
               <Label htmlFor="risk-likelihood">Likelihood</Label>
               <Select
@@ -137,9 +137,9 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-likelihood"
-                  className="w-full border-border bg-surface"
+                  className="min-w-0 w-full border-border bg-surface"
                 >
-                  <SelectValue />
+                  <SelectValue className="min-w-0 truncate" />
                 </SelectTrigger>
                 <SelectContent>
                   {PRIORITIES.map(({ value, label }) => (
@@ -159,9 +159,9 @@ export function ConvertOpenItemToRiskModal({
               >
                 <SelectTrigger
                   id="risk-impact"
-                  className="w-full border-border bg-surface"
+                  className="min-w-0 w-full border-border bg-surface"
                 >
-                  <SelectValue />
+                  <SelectValue className="min-w-0 truncate" />
                 </SelectTrigger>
                 <SelectContent>
                   {PRIORITIES.map(({ value, label }) => (
@@ -218,21 +218,22 @@ export function ConvertOpenItemToRiskModal({
             </div>
           ) : null}
 
-          <Alert className="border-primary-subtle bg-primary-subtle text-primary">
+          <Alert className="min-w-0 border-primary-subtle bg-primary-subtle text-primary">
             <AlertTitle>This closes the open item</AlertTitle>
-            <AlertDescription className="text-primary">
+            <AlertDescription className="min-w-0 break-words text-primary">
               After conversion, this item will appear as a risk in the plan&apos;s
               risk graph. To edit or remove it later, open the Risk Register.
             </AlertDescription>
           </Alert>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <MainButton
               type="button"
               variant="primaryOutline"
               size="sm"
               isDisabled={saving}
               onClick={() => onOpenChange(false)}
+              className="w-full sm:w-auto"
             >
               Cancel
             </MainButton>
@@ -242,6 +243,7 @@ export function ConvertOpenItemToRiskModal({
               size="sm"
               isDisabled={!canSubmit || saving}
               onClick={submit}
+              className="w-full sm:w-auto"
             >
               {saving ? 'Converting...' : 'Convert'}
             </MainButton>

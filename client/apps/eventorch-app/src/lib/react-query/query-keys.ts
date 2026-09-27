@@ -142,8 +142,8 @@ export const queryKeyRegistry = {
       ["corporate-planning", "missing-fields", planId] as const,
     planningIssues: (eventId: string) =>
       ["corporate-planning", "planning-issues", eventId] as const,
-    openItemServiceConversions: (planId: string) =>
-      ["corporate-planning", "open-items-conversions", planId] as const,
+    openItemRiskConversions: (planId: string) =>
+      ["corporate-planning", "open-item-risk-conversions", planId] as const,
     bigIdea: (planId: string) =>
       ["corporate-planning", "big-idea", planId] as const,
     briefVersions: (eventId: string) =>

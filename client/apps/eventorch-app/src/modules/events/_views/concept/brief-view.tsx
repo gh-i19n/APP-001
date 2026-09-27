@@ -175,7 +175,7 @@ export function BriefView() {
                   : ` (${briefVersions.length})`}
               </TabsTrigger>
             </TabsList>
-            <TabsContent className={cn('mt-0')} value='understanding'>
+            <TabsContent className={cn('mt-6')} value='understanding'>
               <UnderstandingContent
                 embedded
                 onUploadBrief={() => setBriefDialogOpen(true)}
@@ -197,7 +197,7 @@ export function BriefView() {
                 }
               />
             </TabsContent>
-            <TabsContent className={cn('mt-0')} value='sources'>
+            <TabsContent className={cn('mt-6')} value='sources'>
               {briefVersionsQuery.isLoading ? (
                 <Skeleton className={cn('mt-8 h-48 w-full rounded-lg')} />
               ) : briefVersionsQuery.isError ? (

@@ -49,10 +49,10 @@ export interface ContradictionEntry {
 const BRIEF_DRIFT_PREFIX = "brief.";
 
 /**
- * True for a contradiction backed by a real Open Questions item (a re-uploaded
+ * True for a contradiction backed by a real Brief contradictions item (a re-uploaded
  * brief disagreeing with the confirmed UOB). False for an intra-document
  * contradiction — the AI's own draft disagreeing with itself — which has no
- * Open Questions entry and is dismissed inline instead.
+ * Brief contradictions entry and is dismissed inline instead.
  */
 export function isBriefDriftContradiction(entry: ContradictionEntry): boolean {
   return entry.field2?.startsWith(BRIEF_DRIFT_PREFIX) ?? false;

@@ -13,14 +13,6 @@ interface OpenItemBase {
   readonly answerJson?: string | null;
   readonly resolvedAt?: string | null;
   readonly assignedTo?: string | null;
-  readonly convertedServiceRequirementId?: string | null;
-  readonly convertedServiceName?: string | null;
-  readonly convertedTargetType?:
-    | "SERVICE_REQUIREMENT"
-    | "CONSTRAINT"
-    | "RISK"
-    | null;
-  readonly convertedConstraintServiceName?: string | null;
   readonly convertedRiskId?: string | null;
   readonly convertedRiskDescription?: string | null;
   readonly dueDate?: string | null;
@@ -117,8 +109,6 @@ export interface ResolutionEngineProps {
     kind: "issue";
     assigneeId: string | null;
   }) => void | Promise<unknown>;
-  readonly onConvertToService?: (item: ResolvableOpenItem) => void;
-  readonly onConvertToConstraint?: (item: ResolvableOpenItem) => void;
   readonly onConvertToRisk?: (item: ResolvableOpenItem) => void;
   readonly onCheckBlastRadius?: (item: ResolvableOpenItem) => void;
   readonly onSetDueDate?: (input: {

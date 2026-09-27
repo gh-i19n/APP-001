@@ -1,4 +1,4 @@
-/** Brief gaps and contradictions that the Open Questions journey can settle. */
+/** Brief contradictions that the Brief contradictions journey can settle. */
 export function isBriefQuestion(issue: {
   readonly source: string;
   readonly resolutionItemType: string | null;

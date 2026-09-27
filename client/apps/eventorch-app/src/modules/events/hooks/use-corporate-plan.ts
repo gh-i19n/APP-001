@@ -1595,62 +1595,6 @@ export function useCreateServiceRequirementMutation(
   );
 }
 
-export function useConvertOpenItemToServiceMutation(
-  planId?: string,
-  eventId?: string,
-) {
-  return useServiceMutation(
-    (service, input: Parameters<typeof service.convertOpenItemToService>[1]) =>
-      service.convertOpenItemToService(planId!, input),
-    {
-      invalidateQueries: () =>
-        [
-          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId
-            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
-            : null,
-          planId
-            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
-            : null,
-          planId ? queryKeyRegistry.corporate.services(planId) : null,
-          planId ? queryKeyRegistry.corporate.readiness(planId) : null,
-          planId
-            ? queryKeyRegistry.corporate.openItemServiceConversions(planId)
-            : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
-export function useConvertOpenItemToConstraintMutation(
-  planId?: string,
-  eventId?: string,
-) {
-  return useServiceMutation(
-    (
-      service,
-      input: Parameters<typeof service.convertOpenItemToConstraint>[1],
-    ) => service.convertOpenItemToConstraint(planId!, input),
-    {
-      invalidateQueries: () =>
-        [
-          eventId ? queryKeyRegistry.corporate.planningIssues(eventId) : null,
-          eventId
-            ? queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)
-            : null,
-          planId
-            ? queryKeyRegistry.corporate.dashboardSnapshotByPlan(planId)
-            : null,
-          planId ? queryKeyRegistry.corporate.services(planId) : null,
-          planId ? queryKeyRegistry.corporate.readiness(planId) : null,
-          planId
-            ? queryKeyRegistry.corporate.openItemServiceConversions(planId)
-            : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
 export function useConvertOpenItemToRiskMutation(
   planId?: string,
   eventId?: string,
@@ -1671,17 +1615,17 @@ export function useConvertOpenItemToRiskMutation(
           planId ? queryKeyRegistry.corporate.services(planId) : null,
           planId ? queryKeyRegistry.corporate.readiness(planId) : null,
           planId
-            ? queryKeyRegistry.corporate.openItemServiceConversions(planId)
+            ? queryKeyRegistry.corporate.openItemRiskConversions(planId)
             : null,
         ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }
 
-export function useOpenItemServiceConversions(planId?: string) {
+export function useOpenItemRiskConversions(planId?: string) {
   return useServiceQuery(
-    queryKeyRegistry.corporate.openItemServiceConversions(planId ?? "none"),
-    (service) => service.getOpenItemServiceConversions(planId!),
+    queryKeyRegistry.corporate.openItemRiskConversions(planId ?? "none"),
+    (service) => service.getOpenItemRiskConversions(planId!),
     { staleTime: 30_000, enabled: !!planId },
   );
 }

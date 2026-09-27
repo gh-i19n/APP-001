@@ -40,7 +40,6 @@
     "@eventorch/eslint-config": "workspace:*",
     "@eventorch/test-utils": "workspace:*",
     "@eventorch/typescript-config": "workspace:*",
-    "@locator/webpack-loader": "^0.5.1",
     "@svgr/webpack": "^8.1.0",
     "@tailwindcss/postcss": "^4.1.0",
     "@testing-library/jest-dom": "^6.6.3",

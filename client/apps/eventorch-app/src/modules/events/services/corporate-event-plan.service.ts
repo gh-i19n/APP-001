@@ -7,14 +7,12 @@ import type {
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
-  ConvertOpenItemToConstraintInput,
   ConvertOpenItemToRiskInput,
-  ConvertOpenItemToServiceInput,
   DependencyEdgeItem,
   EventBigIdea,
   ObjectiveDto,
   ObjectivesDraftDto,
-  OpenItemServiceConversionResult,
+  OpenItemConversionResult,
   PlanImpactPreviewResponse,
   PlanningIssue,
   PlanningIssueEscalationStatus,
@@ -1192,54 +1190,12 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to duplicate service.");
   }
 
-  async convertOpenItemToService(
-    planId: string,
-    input: ConvertOpenItemToServiceInput,
-  ): Promise<OpenItemServiceConversionResult> {
-    const response = await this.http.post<
-      ApiResponse<OpenItemServiceConversionResult>
-    >(
-      `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-service`,
-      {
-        mode: input.mode,
-        targetServiceId: input.targetServiceId,
-        serviceName: input.serviceName,
-        capabilityType: input.capabilityType,
-        priority: input.priority,
-        category: input.category,
-        timing: input.timing,
-        description: input.description,
-        ownerRole: input.ownerRole,
-        requirementText: input.requirementText,
-      },
-    );
-    return unwrap(response?.data, "Unable to convert open item.");
-  }
-
-  async convertOpenItemToConstraint(
-    planId: string,
-    input: ConvertOpenItemToConstraintInput,
-  ): Promise<OpenItemServiceConversionResult> {
-    const response = await this.http.post<
-      ApiResponse<OpenItemServiceConversionResult>
-    >(
-      `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-constraint`,
-      {
-        targetServiceId: input.targetServiceId,
-        constraintDescription: input.constraintDescription,
-        constraintType: input.constraintType,
-        constraintSeverity: input.constraintSeverity,
-      },
-    );
-    return unwrap(response?.data, "Unable to convert open item to constraint.");
-  }
-
   async convertOpenItemToRisk(
     planId: string,
     input: ConvertOpenItemToRiskInput,
-  ): Promise<OpenItemServiceConversionResult> {
+  ): Promise<OpenItemConversionResult> {
     const response = await this.http.post<
-      ApiResponse<OpenItemServiceConversionResult>
+      ApiResponse<OpenItemConversionResult>
     >(
       `/api/v1/planning/plans/${planId}/open-items/${input.sourceType}/${input.sourceId}/convert-to-risk`,
       {
@@ -1253,12 +1209,12 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to convert open item to risk.");
   }
 
-  async getOpenItemServiceConversions(
+  async getOpenItemRiskConversions(
     planId: string,
-  ): Promise<OpenItemServiceConversionResult[]> {
+  ): Promise<OpenItemConversionResult[]> {
     const response = await this.http.get<
-      ApiResponse<OpenItemServiceConversionResult[]>
-    >(`/api/v1/planning/plans/${planId}/open-items/service-conversions`);
+      ApiResponse<OpenItemConversionResult[]>
+    >(`/api/v1/planning/plans/${planId}/open-items/risk-conversions`);
     return unwrap(response?.data, "Unable to load converted open items.");
   }
 

@@ -41,8 +41,6 @@ export function ResolutionEngine({
   onAddClientContact,
   internalAssignees,
   onAssignIssue,
-  onConvertToService,
-  onConvertToConstraint,
   onConvertToRisk,
   onCheckBlastRadius,
   onSetDueDate,
@@ -165,8 +163,6 @@ export function ResolutionEngine({
               onAddClientContact={onAddClientContact}
               internalAssignees={internalAssignees}
               onAssignIssue={onAssignIssue}
-              onConvertToService={onConvertToService}
-              onConvertToConstraint={onConvertToConstraint}
               onConvertToRisk={onConvertToRisk}
               onCheckBlastRadius={onCheckBlastRadius}
               onSetDueDate={onSetDueDate}

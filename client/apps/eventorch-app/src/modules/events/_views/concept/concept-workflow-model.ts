@@ -87,8 +87,8 @@ export function buildConceptWorkflowModel(
     },
     {
       id: "questions",
-      label: "Questions",
-      description: "Resolve uncertainty before committing the concept.",
+      label: "Brief contradictions",
+      description: "Resolve differences between the uploaded brief and the current understanding.",
       href: `${base}/open-questions`,
       status: !input.hasBrief || input.understandingStatus !== "CONFIRMED"
         ? "upcoming"
@@ -197,8 +197,8 @@ function resolveNextAction(
     return {
       stepId: "questions",
       eyebrow: "Needs your attention",
-      title: `Resolve ${input.openQuestionCount} open question${input.openQuestionCount === 1 ? "" : "s"}`,
-      detail: "Close the important gaps before the Concept is reviewed.",
+      title: `Resolve ${input.openQuestionCount} brief contradiction${input.openQuestionCount === 1 ? "" : "s"}`,
+      detail: "Resolve the important differences before the Concept is reviewed.",
       href: `${base}/open-questions`,
       waiting: false,
     };

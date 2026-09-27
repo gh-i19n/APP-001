@@ -174,7 +174,7 @@ function NavItem({
       </SidebarMenuButton>
       {badge !== undefined ? (
         <SidebarMenuBadge
-          aria-label={`${badge} open questions`}
+          aria-label={`${badge} brief contradictions`}
           className={cn('right-2 min-w-5 rounded-full border border-danger bg-danger px-1.5 text-[11px] font-semibold text-danger-foreground',
             // The sidebar primitive forces dark badge text on the active row;
             // this keeps the count white in both states.

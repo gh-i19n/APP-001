@@ -512,7 +512,7 @@ export function ConceptSummaryPreview({
       {questionDecisions.length > 0 ? (
         <PackageSection
           description="Clarifications incorporated into the approved planning baseline."
-          title="Resolved questions"
+          title="Resolved contradictions"
         >
           <div className={cn("divide-y divide-border")}>
             {questionDecisions.map((item) => (

@@ -93,7 +93,7 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
       },
       {
         id: 'open-questions',
-        label: 'Open Questions',
+        label: 'Brief contradictions',
         href: (id) => `/events/${id}/concept/open-questions`,
       },
       {

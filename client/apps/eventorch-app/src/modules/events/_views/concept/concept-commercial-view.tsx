@@ -26,7 +26,7 @@ export function ConceptCommercialView() {
       <PageContainer>
         {/* Same header as /events and the other Concept pages: the serif
             display title via the shared PageHeader (`display`), so the budget
-            estimate opens exactly like the Brief and Open Questions rather than
+            estimate opens exactly like the Brief and Brief contradictions rather than
             a hand-rolled sans heading. */}
         <PageHeader
           title="Budget estimate"

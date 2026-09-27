@@ -18,7 +18,7 @@ export function BriefPageBody({ eventId, versions }: BriefPageBodyProps) {
   );
 
   return (
-    <section className={cn("py-8 sm:py-10")}>
+    <section className={cn("pb-8 sm:pb-10")}>
       <div className={cn("max-w-2xl")}>
         <h2 className={cn("m-0 text-lg font-semibold text-foreground")}>
           Source briefs

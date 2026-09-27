@@ -68,7 +68,7 @@ export function IssueBlastRadiusDialog({
         <div className="space-y-3">
           <ImpactPreviewPanel
             data={mapToImpactPreviewData(blastQuery.data)}
-            changedFieldLabel="this unresolved question"
+            changedFieldLabel="this unresolved contradiction"
           />
           {onLogAsRisk ? (
             <MainButton

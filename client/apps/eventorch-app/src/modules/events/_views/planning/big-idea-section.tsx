@@ -1513,11 +1513,11 @@ export function BigIdeaSection({
                 must make changes.
               </p>
             ) : planningIssuesQuery.isError ? (
-              <p className='m-0 text-xs text-foreground-muted'>Could not check the Brief for open questions. Reload this page and try again.</p>
+              <p className='m-0 text-xs text-foreground-muted'>Could not check the Brief for contradictions. Reload this page and try again.</p>
             ) : planningIssuesQuery.isLoading ? (
-              <p className='m-0 text-xs text-foreground-muted'>Checking the Brief for unresolved questions…</p>
+              <p className='m-0 text-xs text-foreground-muted'>Checking the Brief for unresolved contradictions…</p>
             ) : hasUnresolvedBriefIssues ? (
-              <p className='m-0 text-xs text-foreground-muted'>Resolve {unresolvedBriefIssues.length} open {unresolvedBriefIssues.length === 1 ? 'question' : 'questions'} in Open Questions before generating the Big Idea.</p>
+              <p className='m-0 text-xs text-foreground-muted'>Resolve {unresolvedBriefIssues.length} brief {unresolvedBriefIssues.length === 1 ? 'contradiction' : 'contradictions'} before generating the Big Idea.</p>
             ) : understandingQuery.isError || objectivesQuery.isError ? (
               <p className='m-0 text-xs text-foreground-muted'>Could not check the brief or objectives. Reload this page and try again.</p>
             ) : !hasConfirmedBrief ? (

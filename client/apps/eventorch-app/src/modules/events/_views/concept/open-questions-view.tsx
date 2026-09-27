@@ -28,7 +28,7 @@ function OpenQuestionsLoading() {
     <div
       className={cn('space-y-8')}
       aria-busy='true'
-      aria-label='Loading open questions'
+      aria-label='Loading brief contradictions'
     >
       <div className={cn('rounded-xl bg-surface p-5 border border-border sm:p-6')}>
         <Skeleton className={cn('h-3 w-28')} />
@@ -80,13 +80,19 @@ function DecisionOverview({
         <div className={cn('min-w-0')}>
           <h2 className={cn('m-0 text-lg font-semibold text-foreground')}>
             {openCount === 0
-              ? 'Brief questions settled'
-              : `${openCount} ${openCount === 1 ? 'question remains' : 'questions remain'}`}
+              ? 'Brief contradictions resolved'
+              : `${openCount} ${openCount === 1 ? 'contradiction remains' : 'contradictions remain'}`}
           </h2>
           <p className={cn('m-0 mt-1 text-sm text-foreground-muted')}>
             {openCount === 0
-              ? 'Approved and dismissed questions are shown separately below.'
-              : 'Answer what the team knows, assign an owner, or ask the client.'}
+              ? 'All contradictions have been resolved. Continue to the next step when you’re ready.'
+              : answeredCount > 0
+                ? `${answeredCount} ${answeredCount === 1 ? 'answer is' : 'answers are'} waiting for approval. Review ${answeredCount === 1 ? 'it' : 'them'} before moving on.`
+                : awaitingClientCount > 0
+                  ? `${awaitingClientCount} ${awaitingClientCount === 1 ? 'contradiction needs' : 'contradictions need'} the client’s input before the brief can move forward.`
+                  : unassignedCount > 0
+                    ? `${unassignedCount} ${unassignedCount === 1 ? 'contradiction needs' : 'contradictions need'} an owner before the brief can move forward.`
+                    : 'Review the remaining contradictions before moving on to the next step.'}
           </p>
           <div className={cn('mt-5')}>
             <MainButton
@@ -104,7 +110,7 @@ function DecisionOverview({
           <NumericText numeralClassName={cn('font-semibold')}>
             {String(resolvedCount)}
           </NumericText>{' '}
-          approved
+          resolved
         </span>
       </div>
       {(answeredCount > 0 || awaitingClientCount > 0 || unassignedCount > 0 || dismissedCount > 0) && (
@@ -178,8 +184,8 @@ export function OpenQuestionsView() {
             opens exactly like the Brief and Big Idea rather than a hand-rolled
             sans heading. */}
         <PageHeader
-          title='Open Questions'
-          description='Settle the questions raised by the brief so the event plan can move forward.'
+          title='Brief contradictions'
+          description='Resolve conflicts between the uploaded brief and the current event understanding.'
         />
 
         <div className={cn('mt-8')}>
@@ -189,8 +195,8 @@ export function OpenQuestionsView() {
             <EmptyState
               className={cn('min-h-80 bg-surface border border-border')}
               icon={<Icon name='Warning2' size={20} />}
-              title='Open Questions could not be loaded'
-              description='The decision queue is temporarily unavailable. Your existing questions and answers have not been changed.'
+              title='Brief contradictions could not be loaded'
+              description='The contradiction queue is temporarily unavailable. Your existing answers have not been changed.'
               actions={
                 <MainButton
                   onClick={() => void issues.refetch()}
@@ -205,8 +211,8 @@ export function OpenQuestionsView() {
             <EmptyState
               className={cn('min-h-96 bg-surface border border-border')}
               icon={<Icon name='TickCircle' size={20} />}
-              title='The brief has no open decisions'
-              description='When the Brief identifies missing information or a conflicting value, it will arrive here with its source context intact.'
+              title='No brief contradictions'
+              description='When a newly uploaded brief conflicts with the current event understanding, the difference will appear here with its source context.'
               actions={
                 <MainButton
                   href={nextHref}
@@ -244,13 +250,13 @@ export function OpenQuestionsView() {
                       )}
                       id='decision-queue-heading'
                     >
-                      Decision queue
+                      Contradiction queue
                     </h2>
                     <p
                       className={cn('mt-1 text-sm leading-relaxed font-light')}
                     >
-                      Review answers awaiting approval first, then work through
-                      the remaining questions by urgency.
+                      Review responses awaiting approval first, then resolve the
+                      remaining differences with the Brief.
                     </p>
                   </div>
                 </div>
