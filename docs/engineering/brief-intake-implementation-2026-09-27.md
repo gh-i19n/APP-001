@@ -7,6 +7,8 @@ Approved scope: the nine ordered work areas and all recommendations in section 1
 - Failure containment: complete provider responses, explicit failures, validation before publication, guards against confirming empty legacy drafts.
 - Durable processing: PostgreSQL attempts, idempotent receipt/retry, server-owned extraction, bounded workers, persisted failures, and progress reads after navigation.
 - Canonical facts: shared compiler, strict money/date parsing, nullable unknown booleans, critical fact evidence, one accepted projection for event and Understanding.
+- Partial analysis: one invalid or unverified extracted fact no longer discards other verified facts; omitted details are marked for planner review. If narrative normalization fails after extraction/classification, source-backed facts can still produce a reviewable draft.
+- DOCX extraction: paragraphs and table rows are supplied in reading order with table cell boundaries retained, improving extraction from company briefs whose facts are arranged in tables.
 - Safe updates: revision checks, source-linked evidence, preservation of current values while contradictions or replacement choices remain unresolved, and no replay of historical answers over later edits.
 - Recovery: reprocess the latest stored source, preserve confirmed history, compare proposed changes, and direct failed/processing event-home journeys to brief recovery.
 - Frontend: actual attempt progress in the update modal, closable background work, durable errors/retry, replacement review, confirmation/generation guards, stable event IDs during polling.

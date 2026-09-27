@@ -1322,10 +1322,10 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort {
 
     private java.math.BigDecimal moneyValue(JsonNode node) {
         if (node == null || node.isNull()) return null;
-        java.math.BigDecimal amount = BriefMoney.parse(node.asText());
-        if (amount == null) throw new BriefAnalysisFailure("INVALID_MONEY",
-            "The budget amount could not be read reliably. Please use an unambiguous amount and currency.", false);
-        return amount;
+        // A malformed proposed amount must not discard otherwise usable facts from
+        // the brief. The evidence-backed compiler decides whether a source amount
+        // can be accepted; an unparseable proposal remains absent for planner review.
+        return BriefMoney.parse(node.asText());
     }
 
     private Integer intValue(JsonNode node) {

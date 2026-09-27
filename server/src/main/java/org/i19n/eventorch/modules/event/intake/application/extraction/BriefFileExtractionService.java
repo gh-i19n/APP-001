@@ -9,14 +9,17 @@ import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.apache.poi.sl.extractor.SlideShowExtractor;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
-import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -74,10 +77,33 @@ public class BriefFileExtractionService {
     }
 
     private String extractDocx(InputStream stream) throws IOException {
-        try (XWPFDocument document = new XWPFDocument(stream);
-             XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
-            return extractor.getText();
+        try (XWPFDocument document = new XWPFDocument(stream)) {
+            List<String> blocks = new ArrayList<>();
+            document.getBodyElements().forEach(element -> {
+                if (element instanceof XWPFParagraph paragraph) {
+                    appendBlock(blocks, paragraph.getText());
+                } else if (element instanceof XWPFTable table) {
+                    appendTable(blocks, table);
+                }
+            });
+            document.getHeaderList().forEach(header -> appendBlock(blocks, header.getText()));
+            document.getFooterList().forEach(footer -> appendBlock(blocks, footer.getText()));
+            return String.join("\n", blocks);
         }
+    }
+
+    private void appendTable(List<String> blocks, XWPFTable table) {
+        table.getRows().forEach(row -> {
+            List<String> cells = row.getTableCells().stream()
+                .map(cell -> cell.getText().replaceAll("\\s+", " ").trim())
+                .filter(cell -> !cell.isBlank())
+                .toList();
+            if (!cells.isEmpty()) appendBlock(blocks, String.join(" | ", cells));
+        });
+    }
+
+    private void appendBlock(List<String> blocks, String text) {
+        if (text != null && !text.isBlank()) blocks.add(text.trim());
     }
 
     private String extractDoc(InputStream stream) throws IOException {

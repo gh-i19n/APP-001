@@ -24,11 +24,13 @@ public class BriefFactCompiler {
         Map.entry("venueName", "venueAndSpaces.venueName"), Map.entry("venueAddress", "venueAndSpaces.venueAddress"));
 
     public BriefAnalysisResult compile(BriefAnalysisResult result, String source) {
-        if (result == null || result.classification() == null || result.normalization() == null)
+        if (result == null || result.classification() == null)
             throw failure("Analysis returned no usable brief.");
         if (!result.classification().isCorporateEvent())
             throw new BriefAnalysisFailure("UNSUPPORTED", "This brief does not describe a supported corporate event.", false);
-        ObjectNode root = mapper.valueToTree(result.normalization());
+        CorporateEventNormalization candidate = result.normalization() == null
+            ? CorporateEventNormalization.empty() : result.normalization();
+        ObjectNode root = mapper.valueToTree(candidate);
         // Critical facts are promoted only from explicit, source-backed extraction, never from
         // a second model's independent guess. Other narrative sections remain reviewable proposals.
         PATHS.values().forEach(path -> set(root, path, null));
@@ -39,18 +41,29 @@ public class BriefFactCompiler {
         Set<String> disputed = new HashSet<>();
         Map<String, BriefExtractionResult.ExtractedField> evidence = new HashMap<>();
         String normalizedSource = evidenceText(source);
+        boolean needsFactReview = false;
         for (var field : result.extractedFields() == null ? List.<BriefExtractionResult.ExtractedField>of() : result.extractedFields()) {
-            if (field == null || field.fieldPath() == null || field.value() == null
-                    || field.status() != ExtractionStatus.EXPLICIT || field.isInferred()) continue;
+            if (field == null || field.fieldPath() == null) continue;
             String path = PATHS.getOrDefault(field.fieldPath(), field.fieldPath());
             if (!PATHS.containsValue(path) && !Set.of("eventIdentity.dates", "startDate", "endDate").contains(path)) continue;
+            if (field.status() != ExtractionStatus.EXPLICIT || field.isInferred()) {
+                if (field.status() != ExtractionStatus.MISSING) needsFactReview = true;
+                continue;
+            }
+            if (field.value() == null) {
+                needsFactReview = true;
+                continue;
+            }
             if (field.sourceText() == null || evidenceText(field.sourceText()).isBlank()
-                    || !normalizedSource.contains(evidenceText(field.sourceText())))
-                throw new BriefAnalysisFailure("MISSING_EVIDENCE", "Analysis could not link an event detail to its source. Your source is saved; retry to continue.", true);
+                    || !normalizedSource.contains(evidenceText(field.sourceText()))) {
+                needsFactReview = true;
+                continue;
+            }
             Object value = canonical(path, field.value());
-            if (value == null) throw new BriefAnalysisFailure("INVALID_FACT", "A stated amount, count, date or currency could not be read reliably. Review the source and retry.", true);
-            if (!supportedByQuote(path, value, field.sourceText()))
-                throw new BriefAnalysisFailure("UNSUPPORTED_FACT", "An extracted value does not match its quoted source. Your source is saved; retry the analysis.", true);
+            if (value == null || !supportedByQuote(path, value, field.sourceText(), source)) {
+                needsFactReview = true;
+                continue;
+            }
             if (path.equals("startDate") || path.equals("endDate")) path = "eventIdentity.dates";
             if (path.equals("eventIdentity.dates")) {
                 @SuppressWarnings("unchecked") List<String> more = (List<String>) value;
@@ -68,12 +81,16 @@ public class BriefFactCompiler {
         }
         // Normalization may report a second explicit value omitted by extraction. Keep
         // only contradictions whose two values can both be traced to the saved source.
-        for (var conflict : result.normalization().contradictions()==null?List.<CorporateEventNormalization.ContradictionItem>of():result.normalization().contradictions()) {
+        for (var conflict : candidate.contradictions()==null?List.<CorporateEventNormalization.ContradictionItem>of():candidate.contradictions()) {
             if(conflict.field1()==null || conflict.value1()==null || conflict.value2()==null) continue;
             String path=PATHS.getOrDefault(conflict.field1(),conflict.field1());
             if(!PATHS.containsValue(path)) continue;
             Object first=canonical(path,conflict.value1()),second=canonical(path,conflict.value2());
-            if(first==null || second==null || first.equals(second) || !supportedByQuote(path,first,source) || !supportedByQuote(path,second,source)) continue;
+            if(first==null || second==null || first.equals(second)
+                || !supportedByQuote(path,first,source,source) || !supportedByQuote(path,second,source,source)) {
+                needsFactReview = true;
+                continue;
+            }
             if(disputed.add(path)) conflicts.add(new CorporateEventNormalization.ContradictionItem(path,first.toString(),path,second.toString(),""));
         }
         disputed.forEach(values::remove);
@@ -103,9 +120,18 @@ public class BriefFactCompiler {
         if (!values.containsKey("audience.onsitePlanningCount")) set(root, "audience.breakdown", mapper.createArrayNode());
         root.set("clarificationQuestions", mapper.createArrayNode()); // Missing fields are facts, not team questions.
         root.set("contradictions", mapper.valueToTree(publishedConflicts));
+        List<CorporateEventNormalization.AssumptionItem> assumptions = new ArrayList<>(
+            result.assumptions() == null ? List.of() : result.assumptions());
+        if (needsFactReview) {
+            assumptions.add(new CorporateEventNormalization.AssumptionItem(
+                "Some extracted details need review.",
+                "One or more proposed values could not be matched and validated against their source text, so they were left out of the event details.",
+                true));
+        }
+        root.set("assumptions", mapper.valueToTree(assumptions));
         CorporateEventNormalization normalized = mapper.treeToValue(root, CorporateEventNormalization.class);
         return new BriefAnalysisResult(result.classification(), normalized,
-            result.assumptions(), List.of(), accepted);
+            assumptions, List.of(), accepted);
     }
 
     private Object canonical(String path, String raw) {
@@ -130,7 +156,7 @@ public class BriefFactCompiler {
         }
         return value;
     }
-    private boolean supportedByQuote(String path, Object value, String quote) {
+    private boolean supportedByQuote(String path, Object value, String quote, String source) {
         if (Set.of("eventIdentity.dates","startDate","endDate").contains(path)) {
             var quotedDates=dates.extractDates(quote).stream().map(Object::toString).toList();
             return quotedDates.containsAll((List<?>)value);
@@ -145,14 +171,30 @@ public class BriefFactCompiler {
         if(path.equals("objectives.primaryObjective")) return true;
         if(path.equals("budget.currency")) {
             String code=value.toString();
-            if(quote.toUpperCase(Locale.ROOT).matches("(?s).*\\b"+code+"\\b.*")) return true;
-            return code.equals("NGN") && quote.contains("₦") || code.equals("GBP") && quote.contains("£") || code.equals("EUR") && quote.contains("€");
+            String quoteUpper = quote.toUpperCase(Locale.ROOT);
+            if (quoteUpper.matches("(?s).*\\b" + code + "\\b.*")) return true;
+            String allEvidence = evidenceText(quote + " " + source);
+            return switch (code) {
+                case "NGN" -> quote.contains("₦") || allEvidence.matches("(?s).*\\b(nigerian naira|naira)\\b.*");
+                case "GBP" -> quote.contains("£") || allEvidence.matches("(?s).*\\b(pound sterling|british pound|sterling)\\b.*");
+                case "EUR" -> quote.contains("€") || allEvidence.matches("(?s).*\\beuros?\\b.*");
+                case "CNY" -> allEvidence.matches("(?s).*\\b(rmb|renminbi|yuan)\\b.*");
+                case "JPY" -> allEvidence.matches("(?s).*\\b(japanese yen|yen)\\b.*");
+                case "USD" -> allEvidence.matches("(?s).*\\b(us dollar|u\\.s\\. dollar|united states dollar|american dollar)s?\\b.*");
+                case "CAD" -> allEvidence.matches("(?s).*\\b(canadian dollar)s?\\b.*");
+                case "AUD" -> allEvidence.matches("(?s).*\\b(australian dollar)s?\\b.*");
+                case "NZD" -> allEvidence.matches("(?s).*\\b(new zealand dollar)s?\\b.*");
+                case "SGD" -> allEvidence.matches("(?s).*\\b(singapore dollar)s?\\b.*");
+                case "INR" -> quote.contains("₹") || allEvidence.matches("(?s).*\\b(indian rupee|rupees?)\\b.*");
+                default -> false;
+            };
         }
         return evidenceText(quote).contains(evidenceText(value.toString()));
     }
 
     private static String evidenceText(String text) {
-        return text == null ? "" : text.replace('’', '\'').replace('–', '-').replace('—', '-').replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
+        return text == null ? "" : text.replace('’', '\'').replace('–', '-').replace('—', '-')
+            .replace('|', ' ').replaceAll("\\s+", " ").strip().toLowerCase(Locale.ROOT);
     }
     public static void set(ObjectNode root, String path, tools.jackson.databind.JsonNode value) {
         String[] parts = path.split("\\.");
