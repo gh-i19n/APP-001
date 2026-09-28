@@ -21,6 +21,8 @@ interface AppDialogProps {
   /** Overrides the dialog body layout for bounded composite workspaces. */
   readonly bodyClassName?: string;
   readonly presentation?: "dialog" | "page";
+  /** Keeps the modal behavior while showing only the caller's content surface. */
+  readonly contentOnly?: boolean;
 }
 
 /** Renders shared content either as an overlay dialog or a full workspace page. */
@@ -34,6 +36,7 @@ export function AppDialog({
   className,
   bodyClassName,
   presentation = "dialog",
+  contentOnly = false,
 }: AppDialogProps) {
   if (presentation === "page") {
     return (
@@ -75,13 +78,18 @@ export function AppDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
+        hideClose={contentOnly}
         className={cn(
           "flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0",
+          contentOnly && "rounded-none border-transparent bg-transparent shadow-none",
           className,
         )}
       >
         <DialogHeader
-          className={cn("shrink-0 border-b border-border bg-surface p-5")}
+          className={cn(
+            "shrink-0 border-b border-border bg-surface p-5",
+            contentOnly && "sr-only",
+          )}
         >
           <DialogTitle
             className={cn("text-xl font-semibold leading-none text-foreground")}
@@ -95,6 +103,7 @@ export function AppDialog({
         <div
           className={cn(
             "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+            contentOnly && "px-0 py-0",
             bodyClassName,
           )}
         >

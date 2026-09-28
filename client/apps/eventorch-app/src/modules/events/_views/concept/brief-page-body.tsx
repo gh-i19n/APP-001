@@ -3,26 +3,31 @@
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import type { ReactNode } from "react";
 import type { BriefDocumentVersion } from "../../types/corporate-planning";
 import { BriefSourceVersionRow } from "./brief-source-version-row";
 
 interface BriefPageBodyProps {
   readonly eventId: string | undefined;
   readonly versions: readonly BriefDocumentVersion[];
+  readonly headerAction?: ReactNode;
 }
 
 /** Shows uploaded source briefs, newest first. */
-export function BriefPageBody({ eventId, versions }: BriefPageBodyProps) {
+export function BriefPageBody({ eventId, versions, headerAction }: BriefPageBodyProps) {
   const orderedVersions = [...versions].sort(
     (left, right) => right.versionNumber - left.versionNumber,
   );
 
   return (
     <section className={cn("pb-8 sm:pb-10")}>
-      <div className={cn("max-w-2xl")}>
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2")}>
         <h2 className={cn("m-0 text-lg font-semibold text-foreground")}>
           Source briefs
         </h2>
+        {headerAction}
+      </div>
+      <div className={cn("max-w-2xl")}>
         <p className={cn("mt-1 text-sm text-foreground-muted")}>
           The original brief and any updates you’ve added.
         </p>

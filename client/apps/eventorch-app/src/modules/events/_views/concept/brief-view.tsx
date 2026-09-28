@@ -156,6 +156,7 @@ export function BriefView() {
         {eventId && (
           <AppDialog
             className={cn('sm:max-w-4xl')}
+            contentOnly={isBriefProcessing}
             description={
               isBriefProcessing
                 ? 'The event draft is ready. Eventorch is analyzing this brief.'
@@ -287,13 +288,6 @@ export function BriefView() {
               /> : null}
             </TabsContent>
             <TabsContent className={cn('mt-6')} value='sources'>
-              {briefVersions[0] && !attempt?.active ? (
-                <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
-                  <MainButton className='mb-5' size='sm' variant='outline' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(briefVersions[0]!.id)}>
-                    <Icon className='mr-2' name='Refresh' size={14} />Reprocess latest source
-                  </MainButton>
-                </EventActionGuard>
-              ) : null}
               {briefVersionsQuery.isLoading ? (
                 <Skeleton className={cn('mt-8 h-48 w-full rounded-lg')} />
               ) : briefVersionsQuery.isError ? (
@@ -315,7 +309,17 @@ export function BriefView() {
                   </div>
                 </InlineNotice>
               ) : (
-                <BriefPageBody eventId={eventId} versions={briefVersions} />
+                <BriefPageBody
+                  eventId={eventId}
+                  headerAction={briefVersions[0] && !attempt?.active ? (
+                    <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
+                      <MainButton size='sm' variant='outline' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(briefVersions[0]!.id)}>
+                        <Icon className='mr-2' name='Refresh' size={14} />Reprocess latest source
+                      </MainButton>
+                    </EventActionGuard>
+                  ) : null}
+                  versions={briefVersions}
+                />
               )}
             </TabsContent>
           </Tabs>
