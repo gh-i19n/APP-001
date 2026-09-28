@@ -7,7 +7,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { InlineNotice, InlineNoticeDescription } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { registerSchema, type RegisterFormData } from "../../schemas";
@@ -65,13 +65,15 @@ export function Register() {
                 ) : null}
                 <AuthField name="organizationName" label="Organization name" autoComplete="organization" placeholder="Your company or team" disabled={pending} autoFocus />
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <AuthField name="firstName" label="First name" autoComplete="given-name" disabled={pending} />
-                  <AuthField name="lastName" label="Last name" autoComplete="family-name" disabled={pending} />
+                  <AuthField name="firstName" label="First name" autoComplete="given-name" placeholder="e.g. Jane" disabled={pending} />
+                  <AuthField name="lastName" label="Last name" autoComplete="family-name" placeholder="e.g. Smith" disabled={pending} />
                 </div>
                 <AuthField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} />
                 <AuthField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." disabled={pending} />
                 <InlineNotice tone="neutral" icon={<Icon name="Shield" size={16} />} title="One account, one workspace">
-                  Your details create the organization owner account. Use a work email you can access for recovery.
+                  <InlineNoticeDescription className="text-[11px] leading-4">
+                    Your details create the organization owner account. Use a work email you can access for recovery.
+                  </InlineNoticeDescription>
                 </InlineNotice>
                 <MainButton className="mt-1 h-11 w-full" type="submit" isDisabled={pending || createdWithoutSession} ariaLabel={pending ? "Creating organization" : "Create organization"}>
                   {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}

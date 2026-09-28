@@ -5,6 +5,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldDescription, FieldLabel } from "@eventorch/ui/components/field";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Select,
@@ -50,22 +51,15 @@ const PRIORITY_OPTIONS = [
   { value: 5, label: "P5" },
 ] as const;
 
-// One source of truth for the compact edit-field look, so the four inputs and
-// two selects in a row stay identical instead of each carrying its own copy of
-// the same class string (which is how they silently drift apart). Fields are
-// small (h-8) and quiet to suit the narrow objectives rail; callers add only
-// what differs (width, text size) after this base.
-const EDIT_FIELD_BASE = "h-8 min-w-0 rounded-md bg-surface-subtle shadow-none";
-// `placeholder:text-xs` overrides the Input primitive's built-in
-// `placeholder:text-sm` so the placeholder matches the small field text; the
-// `data-[placeholder]` variant does the same for the metric/priority selects.
+// Let the shared controls supply the standard 40px field height.
+const EDIT_FIELD_BASE = "min-w-0 rounded-md bg-surface-subtle shadow-none";
 const EDIT_INPUT_CLASS = cn(
   EDIT_FIELD_BASE,
-  "px-2.5 text-xs placeholder:text-xs",
+  "px-3 text-sm placeholder:text-sm",
 );
 const EDIT_SELECT_CLASS = cn(
   EDIT_FIELD_BASE,
-  "px-2 text-xs data-[placeholder]:text-xs",
+  "px-3 text-sm data-[placeholder]:text-sm",
 );
 
 interface DraftRow {
@@ -215,7 +209,7 @@ export function ObjectivesEditor({
             "flex flex-1 flex-col justify-center rounded-lg border border-dashed border-border bg-surface-subtle/50 px-4 py-6 text-center",
           )}
         >
-          <p className={cn("m-0 text-sm text-foreground-muted")}>
+          <p className={cn("m-0 text-sm italic text-foreground-muted")}>
             No objectives yet — these come from the confirmed Brief
             Understanding.
           </p>
@@ -294,26 +288,20 @@ export function ObjectivesEditor({
         open={editing}
         title="Edit strategic objectives"
       >
-        <div className={cn("space-y-4")}>
-          <div className={cn("rounded-lg bg-surface-subtle px-4 py-3")}>
-            <p className={cn("m-0 text-sm font-medium text-foreground")}>
-              Define success in measurable terms
-            </p>
-            <p className={cn("m-0 mt-1 text-xs leading-relaxed text-foreground-muted")}>
-              Rank each outcome, choose an optional metric, and add the target
-              or evidence source your team will use to track it.
-            </p>
-          </div>
+        <div className={cn("space-y-5")}>
+          <p className={cn("m-0 text-sm text-foreground-muted")}>
+            Define each outcome, then specify how it will be measured and verified.
+          </p>
 
-          <div className={cn("space-y-3")}>
+          <div className={cn("space-y-4")}>
             {draft.map((obj, index) => (
               <div
                 className={cn(
-                  "rounded-xl border border-border bg-surface p-4 shadow-none",
+                  "rounded-xl border border-border bg-surface p-5 shadow-none",
                 )}
                 key={index}
               >
-                <div className={cn("mb-4 flex items-center justify-between gap-3")}>
+                <div className={cn("mb-5 flex items-center justify-between gap-3")}>
                   <div className={cn("flex items-center gap-2")}>
                     <span
                       className={cn(
@@ -338,31 +326,49 @@ export function ObjectivesEditor({
                   </MainButton>
                 </div>
 
-                <div className={cn("space-y-3")}>
-                  <div className={cn("space-y-1.5")}>
-                    <label className={cn("text-xs font-medium text-foreground-muted")}>
+                <div className={cn("space-y-5")}>
+                  <Field className={cn("gap-1.5")}>
+                    <FieldLabel
+                      className={cn("text-sm font-medium text-foreground")}
+                      htmlFor={`objective-statement-${index}`}
+                    >
                       Objective statement
-                    </label>
+                    </FieldLabel>
                     <Input
                       className={cn(EDIT_INPUT_CLASS, "w-full")}
+                      aria-describedby={`objective-statement-help-${index}`}
+                      id={`objective-statement-${index}`}
                       onChange={(e) => updateRow(index, "text", e.target.value)}
                       placeholder="What outcome must the event achieve?"
                       value={obj.text}
                     />
-                  </div>
+                    <FieldDescription
+                      className={cn("m-0 text-[13px] italic leading-5 text-foreground-muted")}
+                      id={`objective-statement-help-${index}`}
+                    >
+                      Describe the specific result the event should deliver.
+                    </FieldDescription>
+                  </Field>
 
-                  <div className={cn("grid gap-3 sm:grid-cols-[1fr_auto]")}>
-                    <div className={cn("space-y-1.5")}>
-                      <label className={cn("text-xs font-medium text-foreground-muted")}>
+                  <div className={cn("grid gap-5 sm:grid-cols-2")}>
+                    <Field className={cn("gap-1.5")}>
+                      <FieldLabel
+                        className={cn("text-sm font-medium text-foreground")}
+                        htmlFor={`objective-metric-${index}`}
+                      >
                         Metric
-                      </label>
+                      </FieldLabel>
                       <Select
                         onValueChange={(val) =>
                           updateRow(index, "metric", val === "__none__" ? "" : val)
                         }
                         value={obj.metric || undefined}
                       >
-                        <SelectTrigger className={cn(EDIT_SELECT_CLASS, "w-full")} size="sm">
+                        <SelectTrigger
+                          aria-describedby={`objective-metric-help-${index}`}
+                          className={cn(EDIT_SELECT_CLASS, "w-full")}
+                          id={`objective-metric-${index}`}
+                        >
                           <SelectValue placeholder="No metric" />
                         </SelectTrigger>
                         <SelectContent>
@@ -373,17 +379,30 @@ export function ObjectivesEditor({
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                      <FieldDescription
+                        className={cn("m-0 text-[13px] italic leading-5 text-foreground-muted")}
+                        id={`objective-metric-help-${index}`}
+                      >
+                        Choose the measure that best tracks this outcome.
+                      </FieldDescription>
+                    </Field>
 
-                    <div className={cn("space-y-1.5")}>
-                      <label className={cn("text-xs font-medium text-foreground-muted")}>
+                    <Field className={cn("gap-1.5")}>
+                      <FieldLabel
+                        className={cn("text-sm font-medium text-foreground")}
+                        htmlFor={`objective-priority-${index}`}
+                      >
                         Priority
-                      </label>
+                      </FieldLabel>
                       <Select
                         onValueChange={(val) => updateRow(index, "priority", Number(val))}
                         value={String(obj.priority)}
                       >
-                        <SelectTrigger className={cn(EDIT_SELECT_CLASS, "w-20")} size="sm">
+                        <SelectTrigger
+                          aria-describedby={`objective-priority-help-${index}`}
+                          className={cn(EDIT_SELECT_CLASS, "w-full")}
+                          id={`objective-priority-${index}`}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -394,34 +413,62 @@ export function ObjectivesEditor({
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                      <FieldDescription
+                        className={cn("m-0 text-[13px] italic leading-5 text-foreground-muted")}
+                        id={`objective-priority-help-${index}`}
+                      >
+                        P1 is highest priority; P5 is lowest.
+                      </FieldDescription>
+                    </Field>
                   </div>
 
-                  <div className={cn("grid gap-3 sm:grid-cols-2")}>
-                    <div className={cn("space-y-1.5")}>
-                      <label className={cn("text-xs font-medium text-foreground-muted")}>
+                  <div className={cn("grid gap-5 sm:grid-cols-2")}>
+                    <Field className={cn("gap-1.5")}>
+                      <FieldLabel
+                        className={cn("text-sm font-medium text-foreground")}
+                        htmlFor={`objective-target-${index}`}
+                      >
                         Target
-                      </label>
+                      </FieldLabel>
                       <Input
+                        aria-describedby={`objective-target-help-${index}`}
                         className={cn(EDIT_INPUT_CLASS, "w-full")}
+                        id={`objective-target-${index}`}
                         onChange={(e) => updateRow(index, "target", e.target.value)}
                         placeholder="e.g. 500 leads or 80%"
                         value={obj.target}
                       />
-                    </div>
-                    <div className={cn("space-y-1.5")}>
-                      <label className={cn("text-xs font-medium text-foreground-muted")}>
+                      <FieldDescription
+                        className={cn("m-0 text-[13px] italic leading-5 text-foreground-muted")}
+                        id={`objective-target-help-${index}`}
+                      >
+                        Set a number or threshold that signals success.
+                      </FieldDescription>
+                    </Field>
+                    <Field className={cn("gap-1.5")}>
+                      <FieldLabel
+                        className={cn("text-sm font-medium text-foreground")}
+                        htmlFor={`objective-method-${index}`}
+                      >
                         Measurement method
-                      </label>
+                      </FieldLabel>
                       <Input
                         className={cn(EDIT_INPUT_CLASS, "w-full")}
+                        id={`objective-method-${index}`}
+                        aria-describedby={`objective-method-help-${index}`}
                         onChange={(e) =>
                           updateRow(index, "measurementMethod", e.target.value)
                         }
                         placeholder="e.g. CRM export or survey"
                         value={obj.measurementMethod}
                       />
-                    </div>
+                      <FieldDescription
+                        className={cn("m-0 text-[13px] italic leading-5 text-foreground-muted")}
+                        id={`objective-method-help-${index}`}
+                      >
+                        Explain where or how the result will be checked.
+                      </FieldDescription>
+                    </Field>
                   </div>
                 </div>
               </div>

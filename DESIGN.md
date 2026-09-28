@@ -56,7 +56,7 @@ components:
     backgroundColor: "{colors.surface}"
     border: "1px solid {colors.border-strong}"
     radius: "{radius.md}"
-    height: "2.25rem"
+    height: "2.5rem"
     shadow: "none"
 ---
 
@@ -133,7 +133,7 @@ Use size and weight before color. Use uppercase only for short lifecycle eyebrow
 
 The base radius is `0.5rem` (8px), with the shadcn multiplicative radius scale. Buttons and fields use `rounded-md`; cards and dialogs use `rounded-lg`; only large containing surfaces may use `rounded-xl`. Pills are reserved for tags, statuses, avatars, and binary switches.
 
-Spacing follows Tailwind's 4px rhythm. Controls are 32–40px tall, working sections use 16–24px internal padding, and major page regions use 24–32px separation. Mobile controls that are primary to the task should provide at least a 44px touch target even when the visible control remains compact.
+Spacing follows Tailwind's 4px rhythm. Standard input controls are 40px tall; intentionally compact variants are 32px. Working sections use 16–24px internal padding, and major page regions use 24–32px separation. Mobile controls that are primary to the task should provide at least a 44px touch target even when the visible control remains compact.
 
 ## Borders and elevation
 
@@ -171,7 +171,7 @@ Focus rings are not elevation. They are interaction indicators and use the `ring
 
 ### Inputs, textareas, and selects
 
-- Height is 36px, radius 6.4px, 1px `input` border, 14px regular text, and no shadow.
+- Default height is 40px, radius 6.4px, 1px `input` border, 14px regular text, and no shadow. Compact variants may remain 32px tall.
 - `surface` fields are white; `inset` fields use the subtle fill while keeping the border.
 - Focus changes both border and ring. Invalid state changes the border to danger and keeps the error message associated with the control.
 - Placeholders are muted but not italic and are never used as the only label.

@@ -179,7 +179,7 @@ export function DocumentsView() {
                 />
                 <Input
                   aria-label="Search documents"
-                  className="h-9 pl-9"
+                  className="pl-9"
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search documents"
                   value={search}

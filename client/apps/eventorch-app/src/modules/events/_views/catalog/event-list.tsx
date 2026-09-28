@@ -396,7 +396,7 @@ export function EventListView() {
                 >
                   <SelectTrigger
                     aria-label="Filter events by lifecycle stage"
-                    className="min-h-11 w-full sm:min-h-9 sm:w-64"
+                    className="w-full sm:w-64"
                   >
                     <SelectValue placeholder="Filter by stage" />
                   </SelectTrigger>
@@ -417,7 +417,7 @@ export function EventListView() {
                   />
                   <Input
                     aria-label="Search events"
-                    className="h-11 pl-9 placeholder:font-light sm:h-9"
+                    className="pl-9 placeholder:font-light"
                     id="event-search"
                     name="search"
                     onChange={(event) => {

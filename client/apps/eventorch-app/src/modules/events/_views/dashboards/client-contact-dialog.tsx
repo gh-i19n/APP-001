@@ -84,7 +84,9 @@ export function ClientContactFields({
         <Select value={values.role} onValueChange={(v) => onChange({ role: v })}>
           <SelectTrigger
             id="client-contact-role"
-            className={cn("w-full bg-surface border-border text-foreground")}
+            className={cn(
+              "w-full bg-surface border-border text-foreground",
+            )}
           >
             <SelectValue />
           </SelectTrigger>

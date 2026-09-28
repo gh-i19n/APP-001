@@ -38,12 +38,12 @@ export function AuthField({ name, label, type = "text", autoComplete, placeholde
           inputMode: type === "email" ? ("email" as const) : undefined,
           "aria-invalid": Boolean(error),
           "aria-describedby": describedBy,
-          className: "h-11 bg-surface text-sm",
+          className: "bg-surface text-sm",
         };
         return type === "password" ? <PasswordInput {...props} /> : <Input {...props} type={type} />;
       }} />
-      {description ? <FieldDescription id={`${name}-description`} className="text-xs">{description}</FieldDescription> : null}
-      {error ? <FieldError id={`${name}-error`}>{error}</FieldError> : null}
+      {description ? <FieldDescription id={`${name}-description`} className="text-[10px]">{description}</FieldDescription> : null}
+      {error ? <FieldError id={`${name}-error`} className="text-xs">{error}</FieldError> : null}
     </Field>
   );
 }

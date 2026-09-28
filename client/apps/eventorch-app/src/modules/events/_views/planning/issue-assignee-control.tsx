@@ -73,7 +73,7 @@ export function IssueAssigneeControl({
         >
           <SelectTrigger
             aria-label="Assign internally"
-            className="h-8 w-full border-border bg-surface text-xs shadow-none"
+            className="w-full border-border bg-surface text-sm shadow-none"
           >
             <SelectValue placeholder="Assign internally" />
           </SelectTrigger>

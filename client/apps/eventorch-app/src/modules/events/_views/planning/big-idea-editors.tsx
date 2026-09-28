@@ -128,7 +128,7 @@ export function BigIdeaSummaryEditor({
             <div>
               <FieldLabel>Theme</FieldLabel>
               <Input
-                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
+                className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.theme}
                 onChange={set("theme")}
                 placeholder="Event theme"
@@ -137,7 +137,7 @@ export function BigIdeaSummaryEditor({
             <div>
               <FieldLabel>Tagline</FieldLabel>
               <Input
-                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
+                className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.tagline}
                 onChange={set("tagline")}
                 placeholder="Short memorable tagline"
@@ -146,7 +146,7 @@ export function BigIdeaSummaryEditor({
             <div className={cn("sm:col-span-2")}>
               <FieldLabel>Key Message</FieldLabel>
               <Input
-                className={cn("h-9 border-border bg-surface-subtle text-sm shadow-none")}
+                className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.keyMessage}
                 onChange={set("keyMessage")}
                 placeholder="The one key message"

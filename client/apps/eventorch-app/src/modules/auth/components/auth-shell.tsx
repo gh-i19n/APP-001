@@ -43,7 +43,7 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
 
           <div className="flex min-h-0 min-w-0 flex-col overflow-y-auto px-5 sm:px-8 lg:px-12 xl:px-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="m-auto w-full max-w-md py-8 text-center">
-              <h1 className="m-0 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+              <h1 className="m-0 text-2xl font-semibold tracking-tight">{title}</h1>
               <p className="mt-3 text-sm leading-6 text-foreground-muted">{description}</p>
               <div className="mt-8 text-left">{children}</div>
               {footer ? <div className="mt-7 text-sm text-foreground-muted">{footer}</div> : null}

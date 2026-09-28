@@ -67,13 +67,12 @@ export function DateRangePicker({
           disabled={disabled}
           type="button"
           className={cn(
-            'flex h-12 w-full items-center gap-2 rounded-lg border border-border-strong bg-surface-subtle/40',
+            'flex h-10 w-full items-center gap-2 rounded-lg border border-border-strong bg-surface-subtle/40',
             'hover:border-primary/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15',
             'px-3 py-2 text-sm transition-colors',
             'hover:bg-accent/50',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'data-[empty=true]:text-foreground-muted',
-            'min-h-10',
             className,
           )}
         >
