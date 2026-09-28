@@ -46,6 +46,7 @@ export {
   Wallet,
   ArrowRight,
   ArrowRight2,
+  Import,
   Danger,
   Warning2,
   Shield,

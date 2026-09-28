@@ -1,0 +1,4 @@
+Stage 1: 
+- Join a team
+- if you are advance, play around with agent.md (create something unique)
+- Create a todo list using codex, and add at least one unique feature. 

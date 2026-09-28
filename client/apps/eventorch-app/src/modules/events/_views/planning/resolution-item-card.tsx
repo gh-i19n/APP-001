@@ -945,48 +945,61 @@ export function ResolutionItemCard({
             if (!open) cancelDecision()
           }}
         >
-          <DialogContent className={cn('sm:max-w-xl')}>
+          <DialogContent className={cn('sm:max-w-4xl')}>
             <DialogHeader>
               <DialogTitle>Resolve brief contradiction</DialogTitle>
               <DialogDescription>
                 Choose the value to keep in the Brief Understanding. Event details change only if you select that option.
               </DialogDescription>
             </DialogHeader>
-            <div className={cn('text-sm font-medium text-foreground')}>{item.label}</div>
             {mode === 'decision' ? (
               <>
-                <div className={cn('grid gap-3 sm:grid-cols-2')}>
-                  <div className={cn('rounded-md border border-border bg-surface p-3')}>
-                    <p className={cn('m-0 text-xs text-foreground-muted')}>Uploaded brief</p>
-                    <p className={cn('m-0 mt-1 wrap-break-word text-sm font-medium text-foreground')}>
-                      {formatResolutionAnswerValue(item.proposedValue, field, currency) ?? '—'}
+                <div className={cn('mt-6 grid gap-3 sm:grid-cols-2')}>
+                  <div className={cn('flex flex-col gap-2')}>
+                    <p className={cn('m-0 flex items-center gap-1.5 text-xs font-medium text-success')}>
+                      <span aria-hidden='true'><Icon name='Import' size={14} /></span>
+                      Uploaded brief
                     </p>
-                    <MainButton
-                      className={cn('mt-3')}
-                      isDisabled={saving || item.comparisonUnavailable || item.proposedValue == null}
-                      onClick={() => item.proposedValue != null && decide(item.proposedValue)}
-                      size='sm'
-                      type='button'
-                      variant='outline'
-                    >
-                      Use brief value
-                    </MainButton>
+                    <div className={cn('flex flex-1 flex-col rounded-md bg-surface-subtle p-3')}>
+                      <div className={cn('flex-1')}>
+                      <p className={cn('m-0 mt-1 wrap-break-word text-sm font-normal text-foreground')}>
+                        {formatResolutionAnswerValue(item.proposedValue, field, currency) ?? '—'}
+                      </p>
+                      </div>
+                      <MainButton
+                        className={cn('mt-5 self-start')}
+                        isDisabled={saving || item.comparisonUnavailable || item.proposedValue == null}
+                        onClick={() => item.proposedValue != null && decide(item.proposedValue)}
+                        size='sm'
+                        type='button'
+                        variant='outline'
+                      >
+                        Use brief value
+                      </MainButton>
+                    </div>
                   </div>
-                  <div className={cn('rounded-md border border-border bg-surface p-3')}>
-                    <p className={cn('m-0 text-xs text-foreground-muted')}>Current Understanding of the Brief</p>
-                    <p className={cn('m-0 mt-1 wrap-break-word text-sm font-medium text-foreground')}>
-                      {formatResolutionAnswerValue(item.fieldCurrentValue, field, currency) ?? '—'}
+                  <div className={cn('flex flex-col gap-2')}>
+                    <p className={cn('m-0 flex items-center gap-1.5 text-xs font-medium text-warning')}>
+                      <span aria-hidden='true'><Icon name='Export' size={14} /></span>
+                      Current Understanding of the Brief
                     </p>
-                    <MainButton
-                      className={cn('mt-3')}
-                      isDisabled={saving || item.comparisonUnavailable || item.fieldCurrentValue == null}
-                      onClick={() => item.fieldCurrentValue != null && decide(item.fieldCurrentValue)}
-                      size='sm'
-                      type='button'
-                      variant='outline'
-                    >
-                      Keep understanding value
-                    </MainButton>
+                    <div className={cn('flex flex-1 flex-col rounded-md bg-surface-subtle p-3')}>
+                      <div className={cn('flex-1')}>
+                      <p className={cn('m-0 mt-1 wrap-break-word text-sm font-normal text-foreground')}>
+                        {formatResolutionAnswerValue(item.fieldCurrentValue, field, currency) ?? '—'}
+                      </p>
+                      </div>
+                      <MainButton
+                        className={cn('mt-5 self-start')}
+                        isDisabled={saving || item.comparisonUnavailable || item.fieldCurrentValue == null}
+                        onClick={() => item.fieldCurrentValue != null && decide(item.fieldCurrentValue)}
+                        size='sm'
+                        type='button'
+                        variant='outline'
+                      >
+                        Keep understanding value
+                      </MainButton>
+                    </div>
                   </div>
                 </div>
                 {canApproveQuestions ? (
@@ -1152,108 +1165,57 @@ export function ResolutionItemCard({
 
   if (mode === 'assign') {
     return (
-      <li
-        className={cn(
-          'flex flex-col gap-2.5 rounded-md border bg-surface p-2.5',
-          SEVERITY_ACTIVE[item.severity],
-        )}
-      >
-        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
-          <span
-            className={cn(
-              'mt-1 size-1.5 shrink-0 rounded-full',
-              SEVERITY_DOT[item.severity],
-            )}
-          />
-          <div className={cn('min-w-0 flex-1')}>
-            {isPriorityItem(item) ? (
-              <div className={cn('mb-1')}>
-                <NeedsThisFirstTag />
-              </div>
-            ) : null}
-            <div
-              className={cn(
-                'font-medium leading-snug text-foreground',
-                appearance === 'workspace' ? 'text-sm' : 'text-xs',
-              )}
-            >
-              {item.label}
-            </div>
-            {item.reason ? (
-              <p
-                className={cn(
-                  'm-0 mt-0.5 text-xs leading-snug text-foreground-muted',
-                )}
-              >
-                {item.reason}
-              </p>
-            ) : null}
-          </div>
-          {actions}
-        </div>
-        {assigneeControl}
+      <li>
+        <Dialog
+          open={mode === 'assign'}
+          onOpenChange={(open) => !open && setMode('idle')}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{item.assignedTo ? 'Change assignment' : 'Assign internally'}</DialogTitle>
+              <DialogDescription>Select the teammate responsible for this planning item.</DialogDescription>
+            </DialogHeader>
+            {assigneeControl}
+          </DialogContent>
+        </Dialog>
       </li>
     )
   }
 
   if (mode === 'due-date') {
     return (
-      <li
-        className={cn(
-          'flex flex-col gap-2.5 rounded-md border bg-surface p-2.5',
-          SEVERITY_ACTIVE[item.severity],
-        )}
-      >
-        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
-          <span
-            className={cn(
-              'mt-1 size-1.5 shrink-0 rounded-full',
-              SEVERITY_DOT[item.severity],
-            )}
-          />
-          <div className={cn('min-w-0 flex-1')}>
-            {isPriorityItem(item) ? (
-              <div className={cn('mb-1')}>
-                <NeedsThisFirstTag />
-              </div>
-            ) : null}
-            <div
-              className={cn(
-                'font-medium leading-snug text-foreground',
-                appearance === 'workspace' ? 'text-sm' : 'text-xs',
-              )}
-            >
-              {item.label}
-            </div>
-          </div>
-          {actions}
-        </div>
-        <div className={cn('flex flex-col gap-2 pl-4.5')}>
-          <div className={cn('text-xs font-semibold text-foreground-muted')}>
-            Due date
-          </div>
-          <DatePicker
-            value={item.dueDate ?? undefined}
-            placeholder='Select due date'
-            onChange={(iso) => {
-              void (async () => {
-                try {
-                  await onSetDueDate?.({ issueId: item.id, dueDate: iso || null })
-                  feedback.success('Due date updated')
-                  setMode('idle')
-                } catch (error) {
-                  feedback.error(error, 'Could not update the due date. Try again.')
-                }
-              })()
-            }}
-          />
-          <div className={cn('flex gap-1.5')}>
-            {item.dueDate ? (
+      <li>
+        <Dialog
+          open={mode === 'due-date'}
+          onOpenChange={(open) => !open && setMode('idle')}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{item.dueDate ? 'Change due date' : 'Set due date'}</DialogTitle>
+              <DialogDescription>Choose when this planning item is due.</DialogDescription>
+            </DialogHeader>
+            <DatePicker
+              value={item.dueDate ?? undefined}
+              placeholder='Select due date'
+              onChange={(iso) => {
+                void (async () => {
+                  try {
+                    await onSetDueDate?.({ issueId: item.id, dueDate: iso || null })
+                    feedback.success('Due date updated')
+                    setMode('idle')
+                  } catch (error) {
+                    feedback.error(error, 'Could not update the due date. Try again.')
+                  }
+                })()
+              }}
+            />
+            <DialogFooter>
+              {item.dueDate ? (
               <MainButton
                 type='button'
                 variant='ghost'
                 size='sm'
-                className={cn('h-6 px-2 text-xs text-danger')}
+                className={cn('text-danger')}
                 onClick={() => {
                   void (async () => {
                     try {
@@ -1268,18 +1230,19 @@ export function ResolutionItemCard({
               >
                 Clear
               </MainButton>
-            ) : null}
-            <MainButton
-              type='button'
-              variant='ghost'
-              size='sm'
-              className={cn('h-6 px-2 text-xs')}
-              onClick={() => setMode('idle')}
-            >
-              Cancel
-            </MainButton>
-          </div>
-        </div>
+              ) : null}
+              <MainButton
+                type='button'
+                variant='ghost'
+                size='sm'
+                className={cn('h-9 px-3')}
+                onClick={() => setMode('idle')}
+              >
+                Cancel
+              </MainButton>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </li>
     )
   }

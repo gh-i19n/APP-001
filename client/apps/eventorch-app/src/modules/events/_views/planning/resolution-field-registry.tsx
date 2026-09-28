@@ -18,8 +18,8 @@ const optionStrings = (field: ResolutionFieldSchema) =>
     value: String(option.value),
   }));
 
-const COMPACT_INPUT = '[&_input]:!h-7 [&_input]:placeholder:text-xs [&_input]:py-0.5 [&_input]:text-xs';
-const COMPACT_BUTTON = '[&_button]:!h-7 [&_button]:py-0.5 [&_button]:text-xs';
+const STANDARD_INPUT = '[&_input]:!h-9 [&_input]:!text-sm [&_input]:placeholder:!text-sm [&_input]:!py-1.5';
+const STANDARD_BUTTON = '[&_button]:!h-9 [&_button]:py-1.5 [&_button]:text-sm';
 
 const textInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
   <FormField
@@ -29,7 +29,7 @@ const textInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_INPUT}
+    className={STANDARD_INPUT}
   />
 );
 
@@ -53,7 +53,7 @@ const numberInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_INPUT}
+    className={STANDARD_INPUT}
   />
 );
 
@@ -65,7 +65,7 @@ const dateInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_BUTTON}
+    className={STANDARD_BUTTON}
   />
 );
 
@@ -77,7 +77,7 @@ const emailInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_INPUT}
+    className={STANDARD_INPUT}
   />
 );
 
@@ -89,7 +89,7 @@ const phoneInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_INPUT}
+    className={STANDARD_INPUT}
   />
 );
 
@@ -102,7 +102,7 @@ const selectInput = ({ field, disabled }: ResolutionFieldRendererProps) => (
     required={field.required}
     disabled={disabled}
     readOnly={disabled}
-    className={COMPACT_BUTTON}
+    className={STANDARD_BUTTON}
   />
 );
 

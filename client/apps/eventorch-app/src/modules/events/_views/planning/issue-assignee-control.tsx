@@ -2,7 +2,6 @@
 
 import { Avatar, AvatarFallback } from '@eventorch/ui/components/avatar';
 import { Badge } from '@eventorch/ui/components/badge';
-import { MainButton } from '@eventorch/ui/lib/button';
 import {
   Select,
   SelectContent,
@@ -10,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@eventorch/ui/components/select';
-import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { formatInitials } from '@eventorch/ui/lib/utils';
 import { feedback } from '@/lib/tools/feedback';
 import { useState } from 'react';
@@ -29,8 +27,7 @@ export interface IssueAssigneeControlProps {
 /**
  * Small inline control for assigning an open planning item to an internal
  * teammate. Shows the currently-assigned person (if any) as a badge, then a
- * dropdown of assignees plus a close button to dismiss the control without
- * changing the assignment.
+ * full-width dropdown. The parent dialog provides the close control.
  */
 export function IssueAssigneeControl({
   assignees,
@@ -59,7 +56,7 @@ export function IssueAssigneeControl({
           </Badge>
         ) : null}
       </div>
-      <div className="mt-2 flex w-full items-center gap-2">
+      <div className="mt-2 w-full">
         <Select
           value={value ?? UNASSIGNED}
           disabled={disabled || saving}
@@ -76,7 +73,7 @@ export function IssueAssigneeControl({
         >
           <SelectTrigger
             aria-label="Assign internally"
-            className="h-8 min-w-0 flex-1 border-border bg-surface text-xs shadow-none"
+            className="h-8 w-full border-border bg-surface text-xs shadow-none"
           >
             <SelectValue placeholder="Assign internally" />
           </SelectTrigger>
@@ -89,16 +86,6 @@ export function IssueAssigneeControl({
             ))}
           </SelectContent>
         </Select>
-        <MainButton
-          type="button"
-          variant="ghost"
-          size="icon"
-          isIconOnly
-          ariaLabel="Close assignment"
-          icon={<Icon name="CloseCircle" size={14} />}
-          onClick={onClose}
-          className="size-8 shrink-0 rounded-md text-foreground-muted shadow-none hover:bg-surface-subtle hover:text-foreground"
-        />
       </div>
     </div>
   );
