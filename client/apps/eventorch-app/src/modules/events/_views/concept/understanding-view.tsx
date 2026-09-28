@@ -55,7 +55,7 @@ interface UnderstandingContentProps {
   readonly embedded?: boolean
   readonly showReviewPanel?: boolean
   readonly onUploadBrief?: () => void
-  /** Status content pinned beneath the chapters nav (planner Brief page). */
+  /** Status content shown in the chapter navigation column. */
   readonly metaContent?: React.ReactNode
 }
 

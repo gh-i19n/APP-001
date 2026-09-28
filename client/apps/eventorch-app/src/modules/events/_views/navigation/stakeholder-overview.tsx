@@ -13,6 +13,7 @@ interface StakeholderOverviewProperties {
   readonly leadPlannerAvatarUrl?: string | null
   readonly createdBy?: string | null
   readonly createdByAvatarUrl?: string | null
+  readonly planningDeadline?: string | null
   readonly onEditLeadPlanner?: () => void
 }
 
@@ -25,6 +26,7 @@ export function StakeholderOverview({
   leadPlannerAvatarUrl,
   createdBy,
   createdByAvatarUrl,
+  planningDeadline,
   onEditLeadPlanner,
 }: StakeholderOverviewProperties) {
   const stakeholders = [
@@ -102,6 +104,12 @@ export function StakeholderOverview({
             )}
           </div>
         ))}
+        {planningDeadline ? (
+          <p className='-mt-2 mb-0 flex items-center gap-1.5 text-xs text-foreground-muted sm:col-start-3 sm:justify-self-end'>
+            <Icon name='Calendar' size={13} />
+            <span>Planning deadline · {planningDeadline}</span>
+          </p>
+        ) : null}
       </div>
     </section>
   )

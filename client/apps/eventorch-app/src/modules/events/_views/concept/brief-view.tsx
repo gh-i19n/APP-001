@@ -58,6 +58,7 @@ export function BriefView() {
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
+  const [approvalDialogOpen, setApprovalDialogOpen] = useState(false)
   const [generationPhase, setGenerationPhase] = useState<PlanGenerationPhase | null>(null)
   const attemptQuery = useBriefAttempt(eventId)
   const attempt = attemptQuery.data
@@ -114,6 +115,38 @@ export function BriefView() {
   const readyToShare = confirmedChapterCount >= UNDERSTANDING_CHAPTER_COUNT
   const reviewAtTop =
     readyToShare || understandingQuery.data?.status !== 'DRAFT'
+  const approvedVersion =
+    understandingQuery.data?.status === 'CONFIRMED'
+      ? understandingQuery.data.latestVersionNumber
+      : null
+  const approvalStorageKey =
+    eventId && approvedVersion !== null
+      ? `eventorch:brief-approval-seen:${eventId}:${approvedVersion}`
+      : null
+
+  useEffect(() => {
+    if (!approvalStorageKey) {
+      setApprovalDialogOpen(false)
+      return
+    }
+    try {
+      if (window.localStorage.getItem(approvalStorageKey) === 'true') return
+    } catch {
+      // Keep the success feedback available when browser storage is disabled.
+    }
+    setApprovalDialogOpen(true)
+  }, [approvalStorageKey])
+
+  const closeApprovalDialog = () => {
+    if (approvalStorageKey) {
+      try {
+        window.localStorage.setItem(approvalStorageKey, 'true')
+      } catch {
+        // The dialog still closes if browser storage is disabled.
+      }
+    }
+    setApprovalDialogOpen(false)
+  }
 
   const reviewPanel =
     hasUnderstanding && planId && understandingQuery.data ? (
@@ -200,6 +233,46 @@ export function BriefView() {
             ) : null}
           </AppDialog>
         )}
+
+        <AppDialog
+          description={`The client approved brief version ${approvedVersion ?? ''}. Continue to the Big Idea to develop the event concept.`}
+          bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
+          onOpenChange={open => {
+            if (open) setApprovalDialogOpen(true)
+            else closeApprovalDialog()
+          }}
+          open={approvalDialogOpen}
+          title='Brief approved'
+        >
+          <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
+            <Icon aria-hidden='true' name='TickCircle' size={40} />
+          </div>
+          <p className='m-0 max-w-sm text-sm text-foreground-muted'>
+            The client approved brief version {approvedVersion}. Your next step is to develop the Big Idea.
+          </p>
+          <div className='flex w-full flex-wrap justify-center gap-2'>
+            <MainButton
+              onClick={closeApprovalDialog}
+              size='sm'
+              type='button'
+              variant='outline'
+            >
+              Stay on brief
+            </MainButton>
+            <MainButton
+              onClick={() => {
+                closeApprovalDialog()
+                if (eventId) router.push(`/events/${eventId}/concept/big-idea`)
+              }}
+              size='sm'
+              type='button'
+              variant='primary'
+            >
+              Continue to Big Idea
+              <Icon className='ml-2' name='ArrowRight' size={14} />
+            </MainButton>
+          </div>
+        </AppDialog>
 
         <PageContainer>
           <PageHeader

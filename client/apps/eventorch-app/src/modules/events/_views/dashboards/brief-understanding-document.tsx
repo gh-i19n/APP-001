@@ -72,11 +72,7 @@ interface BriefUnderstandingDocumentProperties {
   readonly canConfirmChapters?: boolean
   /** The embedded Brief page already has workspace navigation. */
   readonly showOutline?: boolean
-  /**
-   * Optional status content pinned directly beneath the chapters nav (e.g.
-   * the preparation/version strip on the planner Brief page). The portal
-   * omits it.
-   */
+  /** Optional status content shown in the chapter navigation column. */
   readonly metaContent?: React.ReactNode
 }
 
@@ -868,14 +864,14 @@ export function BriefUnderstandingMeta({
   compact = false,
 }: {
   readonly understanding: BriefUnderstanding
-  /** Compact density for narrow slots (e.g. beneath the chapters nav). */
+  /** Compact density for a small inline status slot. */
   readonly compact?: boolean
 }) {
   const statusLabel: Record<string, string> = {
     DRAFT: 'In preparation',
     UNDER_REVIEW: 'With client',
     CHANGES_REQUESTED: 'Changes requested',
-    CONFIRMED: 'Client confirmed',
+    CONFIRMED: 'Approved by the client',
   }
   const statusVariant: Record<
     string,
@@ -889,7 +885,8 @@ export function BriefUnderstandingMeta({
   if (understanding.status === 'CONFIRMED') {
     return (
       <div
-        aria-label='Brief Understanding status'
+        aria-label='Client approval status'
+        role='status'
         className={cn(
           'inline-flex max-w-full items-center gap-2 rounded-lg bg-success-subtle px-3 py-2',
         )}
@@ -901,10 +898,7 @@ export function BriefUnderstandingMeta({
           size={15}
         />
         <span className={cn('text-sm font-medium text-foreground')}>
-          Client confirmed
-        </span>
-        <span className={cn('text-xs text-foreground-muted')}>
-          Version {understanding.latestVersionNumber} signed off
+          Approved
         </span>
       </div>
     )

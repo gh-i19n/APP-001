@@ -19,6 +19,17 @@ import { StakeholderOverview } from './stakeholder-overview'
 import { useBriefAttempt } from '../../hooks/use-corporate-plan'
 import { overviewNextStepCopy } from './event-overview-copy'
 
+function formatPlanningDeadline(value: string | null): string | null {
+  if (!value) return null
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`)
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
+
 interface EventOverviewPageBodyProps {
   readonly eventId?: string
   readonly data: EventorchData
@@ -56,6 +67,7 @@ export function EventOverviewPageBody({
 }: EventOverviewPageBodyProps) {
   const briefAttempt = useBriefAttempt(eventId)
   const event = data.event
+  const planningDeadline = formatPlanningDeadline(event.planningDeadline)
   const currentStageLabel =
     currentStage.charAt(0).toUpperCase() + currentStage.slice(1)
   const currentWorkspaceHref = eventId
@@ -192,10 +204,7 @@ function nextStepHref(
             {event.isDatePast ? <Badge variant='danger'>Past event</Badge> : null}
           </span>
         }
-        description={
-          event.description ??
-          'No description added yet.'
-        }
+        description={event.description ?? 'No description added yet.'}
         actions={
           <EventActionGuard
             action='EDIT_CONCEPT'
@@ -325,6 +334,7 @@ function nextStepHref(
           eventId={eventId}
           leadPlanner={event.leadPlannerName}
           onEditLeadPlanner={onEditLeadPlanner}
+          planningDeadline={planningDeadline}
         />
       </section>
     </PageContainer>
