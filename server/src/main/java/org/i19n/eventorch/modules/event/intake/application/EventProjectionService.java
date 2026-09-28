@@ -66,8 +66,8 @@ public class EventProjectionService {
      *   <li>{@code RECONCILE} — brief ingestion: a differing, manually-set
      *       event value is preserved and a {@code CONFLICTING_INFORMATION}
      *       question is raised instead of overwriting.</li>
-     *   <li>{@code AUTHORITATIVE} — the accepted brief value is the source of
-     *       truth (first ingest): the downstream event field is overwritten to
+     *   <li>{@code AUTHORITATIVE} — the current brief value is the source of
+     *       truth: the downstream event field is overwritten to
      *       match and no contradiction is raised.</li>
      *   <li>{@code BRIEF_UPDATE} — an updated brief never writes event fields;
      *       differences become planner decisions.</li>
@@ -255,7 +255,7 @@ public class EventProjectionService {
         String title=identity==null || identity.eventName()==null || identity.eventName().isBlank()?"New event":identity.eventName();
         if(!title.equals(event.getName())) event.rename(title);
         event.setCorporateClient(identity==null?null:identity.hostOrganisation());
-        if(identity!=null && identity.timezone()!=null) event.setTimezone(identity.timezone());
+        event.setTimezone(identity==null?null:identity.timezone());
         var dates=identity==null || identity.dates()==null?List.<LocalDate>of():identity.dates().stream().flatMap(d->dateNormalizer.extractDates(d).stream()).sorted().distinct().toList();
         event.setStartDate(dates.isEmpty()?null:dates.getFirst());
         event.setEndDate(dates.size()<2?null:dates.getLast());

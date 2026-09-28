@@ -17,11 +17,12 @@ import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { Textarea } from '@eventorch/ui/components/textarea'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { cn, formatCurrency } from '@eventorch/ui/lib/utils'
+import { cn, formatCurrency, formatNumber } from '@eventorch/ui/lib/utils'
 import { useEffect, useState } from 'react'
 import {
   useConfirmCommercialGuardrailMutation,
   useCoordinationCommercialWorkspace,
+  useBriefUnderstanding,
   usePlanningDashboardSnapshotByEvent,
   useReopenCommercialGuardrailMutation,
   useSaveCommercialGuardrailMutation,
@@ -38,10 +39,67 @@ interface ConceptCommercialGuardrailProps {
   readonly eventId: string
 }
 
-/** Displays an estimate amount while preserving an honest missing state. */
+/** Shows a known amount even when the Brief has not stated its currency. */
 function displayMoney(amount: number | null, currency: string | null): string {
-  if (amount == null || !currency) return 'Not recorded'
-  return formatCurrency(amount, currency)
+  if (amount == null) return 'Not recorded'
+  return currency ? formatCurrency(amount, currency) : formatNumber(amount)
+}
+
+function readBriefBudgetAmount(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null
+  }
+  if (typeof value !== 'string') return null
+
+  const match = value.trim().match(
+    /^(?:(?:[A-Z]{3}|[₦£€$¥])\s*)?([+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)(?:\s*(?:thousand|million|billion|k|m|bn))?(?:\s*[A-Z]{3})?$/i,
+  )
+  if (!match) return null
+
+  const amount = Number(match[1].replaceAll(',', ''))
+  const unit = value.trim().match(/\s*(thousand|million|billion|k|m|bn)(?:\s*[A-Z]{3})?$/i)?.[1]?.toLowerCase()
+  const multiplier =
+    unit === 'thousand' || unit === 'k'
+      ? 1_000
+      : unit === 'million' || unit === 'm'
+        ? 1_000_000
+        : unit === 'billion' || unit === 'bn'
+          ? 1_000_000_000
+          : 1
+  const normalized = amount * multiplier
+  return Number.isFinite(normalized) ? normalized : null
+}
+
+function readBriefBudgetCurrency(budget: Record<string, unknown> | null): string | null {
+  const stated = typeof budget?.currency === 'string' ? budget.currency.trim() : ''
+  if (stated) {
+    try {
+      return new Intl.NumberFormat('en-GB', {
+        style: 'currency',
+        currency: stated.toUpperCase(),
+      }).resolvedOptions().currency ?? null
+    } catch {
+      return null
+    }
+  }
+
+  // Recover only unambiguous currency markers explicitly included with the amount.
+  const total = typeof budget?.total === 'string' ? budget.total.trim() : ''
+  const code = total.match(/(?:^|\s)([A-Z]{3})(?:\s|$)/i)?.[1]
+  if (code) {
+    try {
+      return new Intl.NumberFormat('en-GB', {
+        style: 'currency',
+        currency: code.toUpperCase(),
+      }).resolvedOptions().currency ?? null
+    } catch {
+      return null
+    }
+  }
+  if (total.startsWith('₦')) return 'NGN'
+  if (total.startsWith('£')) return 'GBP'
+  if (total.startsWith('€')) return 'EUR'
+  return null
 }
 
 /**
@@ -54,12 +112,13 @@ export function ConceptCommercialGuardrail({
 }: ConceptCommercialGuardrailProps) {
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const overview = snapshotQuery.data?.overview
+  const understandingQuery = useBriefUnderstanding(overview?.planId)
   const authorization = useEventAuthorization(eventId)
   const save = useSaveCommercialGuardrailMutation(eventId)
   const confirm = useConfirmCommercialGuardrailMutation(eventId)
   const reopen = useReopenCommercialGuardrailMutation(eventId)
   const guardrail = workspaceQuery.data?.guardrail
-  const overview = snapshotQuery.data?.overview
   const conceptLocked = overview?.conceptLocked ?? false
   const [ceiling, setCeiling] = useState('')
   const [assumptions, setAssumptions] = useState('')
@@ -78,15 +137,17 @@ export function ConceptCommercialGuardrail({
     'MANAGE_COMMERCIALS',
   )
 
-  // A confirmed record keeps its frozen values. Before confirmation, current
-  // Brief/event-profile facts remain the source of target and currency.
+  // A confirmed record keeps its frozen values. Draft estimates read their
+  // target and currency from the Brief Understanding, the commercial source.
   const confirmed = guardrail?.status === 'CONFIRMED'
+  const needsBriefBudget = !confirmed
+  const briefBudget = understandingQuery.data?.content.budget ?? null
   const currency = confirmed
     ? guardrail.currency
-    : (overview?.planningCurrency ?? guardrail?.currency ?? null)
+    : readBriefBudgetCurrency(briefBudget)
   const targetAmount = confirmed
     ? guardrail.targetAmount
-    : (overview?.planningBudget ?? guardrail?.targetAmount ?? null)
+    : readBriefBudgetAmount(briefBudget?.total)
 
   /** Hydrates a draft or reopened authority from its latest server record. */
   useEffect(() => {
@@ -170,12 +231,14 @@ export function ConceptCommercialGuardrail({
   function retryWorkspace() {
     void workspaceQuery.refetch()
     void snapshotQuery.refetch()
+    void understandingQuery.refetch()
     void authorization.refetch()
   }
 
   if (
     workspaceQuery.isPending ||
     snapshotQuery.isPending ||
+    (needsBriefBudget && Boolean(overview?.planId) && understandingQuery.isPending) ||
     authorization.isPending
   ) {
     return <ConceptCommercialLoading />
@@ -184,6 +247,7 @@ export function ConceptCommercialGuardrail({
   if (
     workspaceQuery.isError ||
     snapshotQuery.isError ||
+    (needsBriefBudget && understandingQuery.isError) ||
     authorization.isError
   ) {
     return <ConceptCommercialError onRetry={retryWorkspace} />
@@ -402,24 +466,23 @@ export function ConceptCommercialGuardrail({
 
           <footer
             className={cn(
-              'mt-7 gap-3 border-t border-border/50 pt-5 sm:flex-row sm:items-center sm:justify-between',
+              'mt-7 border-t border-border/50 pt-5',
             )}
           >
             {canManageCommercials && !conceptLocked ? (
-              <div
-                className={cn('flex items-center justify-end')}
-              >
-                <MainButton
-                  isDisabled={!canSave}
-                  onClick={() => setConfirmOpen(true)}
-                >
-                  Save budget estimate
-                </MainButton>
+              <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between')}>
                 {!ceilingIsPositive ? (
                   <span className={cn('text-xs text-foreground-muted')}>
                     Enter the approved maximum to continue.
                   </span>
                 ) : null}
+                <MainButton
+                  className={cn('sm:ml-auto')}
+                  isDisabled={!canSave}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  Save budget estimate
+                </MainButton>
               </div>
             ) : null}
           </footer>
@@ -456,7 +519,12 @@ export function ConceptCommercialGuardrail({
                 Approved maximum
               </dt>
               <dd
-                className={cn('mt-1 text-base font-semibold text-foreground')}
+                className={cn(
+                  'mt-1 text-base font-semibold',
+                  ceilingIsPositive && currency
+                    ? 'text-foreground'
+                    : 'text-warning',
+                )}
               >
                 {ceilingIsPositive && currency ? (
                   <NumericText>

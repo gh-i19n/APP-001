@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -21,8 +19,6 @@ import {
   useUpdateEventMutation,
   useOrganizationMembers,
 } from "../../hooks/use-planner-event";
-import { useBudget } from "../../hooks/use-budget";
-import type { BudgetResponse } from "../../types/budget";
 import {
   usePreviewEventImpactMutation,
   useApplyEventChangesMutation,
@@ -61,25 +57,6 @@ function mapImpactData(response: PlanImpactPreviewResponse): ImpactPreviewData {
 }
 
 /**
- * Fields derived from the uploaded source brief. When an Understanding exists,
- * these remain read-only here and are corrected by adding an updated brief.
- * Planner-operational fields (lead planner and planning deadline) stay editable.
- */
-const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
-  "name",
-  "description",
-  "startDate",
-  "endDate",
-  "venueName",
-  "venueAddress",
-  "timezone",
-  "attendeeCount",
-  "planningBudget",
-  "planningCurrency",
-  "corporateClient",
-]);
-
-/**
  * Fields nobody edits here, ever — not merely once a brief exists.
  *
  * Event type is derived from the Understanding of the Brief and is the input
@@ -100,7 +77,7 @@ export interface EditEventFormProps {
   readonly initialFocusField?: "leadPlannerId";
   readonly eventId: string;
   readonly planActive?: boolean;
-  /** When true, brief-derived fields remain source-owned and read-only. */
+  /** When true, edits to shared details update the Brief Understanding. */
   readonly hasUnderstanding?: boolean;
   readonly defaults: {
     readonly name: string;
@@ -121,14 +98,8 @@ export interface EditEventFormProps {
   };
 }
 
-/**
- * Budget is a single source of truth: prefer the canonical EventBudget for
- * the budget/currency fields, falling back to the snapshot-derived defaults
- * only until it loads, so the form never opens on a stale budget.
- */
 function toFormValues(
   defaults: EditEventFormProps["defaults"],
-  budget?: BudgetResponse | null,
 ): UpdateEventFormData {
   return {
     name: defaults.name ?? "",
@@ -142,12 +113,12 @@ function toFormValues(
     endDate: defaults.endDate ?? "",
     description: defaults.description ?? "",
     attendeeCount: defaults.attendeeCount ?? undefined,
-    planningBudget: budget?.totalAmount ?? defaults.planningBudget ?? undefined,
+    planningBudget: defaults.planningBudget ?? undefined,
     corporateClient: defaults.corporateClient ?? "",
     leadPlannerName: defaults.leadPlannerName ?? "",
     leadPlannerId: defaults.leadPlannerId ?? "",
     planningDeadline: defaults.planningDeadline ?? "",
-    planningCurrency: budget?.currency ?? defaults.planningCurrency ?? "",
+    planningCurrency: defaults.planningCurrency ?? "",
   };
 }
 
@@ -169,15 +140,6 @@ export function EditEventForm({
     isError: isMembersError,
     refetch: refetchMembers,
   } = useOrganizationMembers();
-  // Budget must be read under the same identifier the Budget page and UOB
-  // section use (the URL param, which pages canonicalize between UUID and
-  // slug) — not the `eventId` prop, which callers sometimes pass as a raw
-  // UUID even while the URL has already moved to the slug — otherwise this
-  // form ends up on a second, silently-stale cache entry.
-  const params = useParams<{ readonly eventId?: string }>();
-  const budgetIdentifier =
-    typeof params.eventId === "string" ? params.eventId : eventId;
-  const { data: budget } = useBudget(budgetIdentifier);
   const memberOptions = (members ?? []).map((m) => ({
     label: `${m.firstName} ${m.lastName}`,
     value: m.id,
@@ -192,7 +154,7 @@ export function EditEventForm({
 
   const form = useForm<UpdateEventFormData>({
     resolver: zodResolver(updateEventSchema),
-    defaultValues: toFormValues(defaults, budget),
+    defaultValues: toFormValues(defaults),
   });
 
   // The dialog stays mounted, so re-seed the fields from the latest canonical
@@ -204,13 +166,13 @@ export function EditEventForm({
   );
   useEffect(() => {
     if (open && !wasOpen.current) {
-      form.reset(toFormValues(defaults, budget));
+      form.reset(toFormValues(defaults));
       setDetailsOpen(false);
       setPlanningOpen(initialFocusField === "leadPlannerId");
       pendingFocusField.current = initialFocusField;
     }
     wasOpen.current = open;
-  }, [open, defaults, budget, form, initialFocusField]);
+  }, [open, defaults, form, initialFocusField]);
 
   useEffect(() => {
     const focusField = pendingFocusField.current;
@@ -269,23 +231,6 @@ export function EditEventForm({
     validationAttempt,
   ]);
 
-  // Budget is a live reflection of the single source of truth. Keep the
-  // field tracking the canonical value even after the form is open (e.g. the
-  // budget query was mid-revalidation at open, or another surface just edited
-  // it), unless the user is actively editing it here.
-  useEffect(() => {
-    if (!open) return;
-    if (
-      budget?.totalAmount != null &&
-      !form.formState.dirtyFields.planningBudget
-    ) {
-      form.setValue("planningBudget", budget.totalAmount);
-    }
-    if (budget?.currency && !form.formState.dirtyFields.planningCurrency) {
-      form.setValue("planningCurrency", budget.currency);
-    }
-  }, [open, budget, form]);
-
   const buildEventPayload = useCallback(
     (payload: UpdateEventFormData): EventMutationPayload => {
       const selectedMember = members?.find(
@@ -296,27 +241,35 @@ export function EditEventForm({
         : undefined;
       return {
         name: payload.name?.trim() || undefined,
-        description: payload.description?.trim() || undefined,
+        description: payload.description?.trim(),
         eventType: payload.eventType,
         startDate: payload.startDate || undefined,
         endDate: payload.endDate || undefined,
-        venueName: payload.venueName?.trim() || undefined,
-        venueAddress: payload.venueAddress?.trim() || undefined,
-        timezone: payload.timezone || undefined,
+        venueName: payload.venueName?.trim(),
+        venueAddress: payload.venueAddress?.trim(),
+        timezone: payload.timezone,
         attendeeCount: payload.attendeeCount ?? undefined,
         planningBudget: payload.planningBudget ?? undefined,
-        corporateClient: payload.corporateClient?.trim() || undefined,
+        corporateClient: payload.corporateClient?.trim(),
         leadPlannerName: plannerName,
         leadPlannerId: payload.leadPlannerId || undefined,
         planningDeadline: payload.planningDeadline || undefined,
-        planningCurrency: payload.planningCurrency?.trim() || undefined,
+        planningCurrency: payload.planningCurrency?.trim(),
       };
     },
     [members],
   );
 
   const submitForm = form.handleSubmit(async (payload) => {
-    const fullPayload = buildEventPayload(payload);
+    const allValues = buildEventPayload(payload);
+    const dirtyFields = form.formState.dirtyFields;
+    const fullPayload = Object.fromEntries(
+      Object.entries(allValues).filter(([name]) =>
+        name === "leadPlannerName"
+          ? dirtyFields.leadPlannerId
+          : dirtyFields[name as keyof UpdateEventFormData],
+      ),
+    ) as EventMutationPayload;
 
     // Detect which impact-sensitive fields actually changed
     const changedImpactFields: Record<string, unknown> = {};
@@ -489,19 +442,11 @@ export function EditEventForm({
           <InlineNotice
             className="mb-4"
             icon={<Icon name="DocumentText" size={16} />}
-            title="Some event details come from the brief"
+            title="Event details and brief understanding stay in sync"
             tone="neutral"
           >
-            <p className="m-0">
-              Details from the uploaded brief are read-only. Add an updated
-              brief to correct the event understanding.{" "}
-              <Link
-                className="font-medium text-primary hover:underline"
-                href={`/events/${params.eventId ?? eventId}/concept/brief`}
-              >
-                Add updated brief
-              </Link>
-            </p>
+            Changes to shared details update the Brief Understanding. Review any
+            affected chapters before sending it to the client.
           </InlineNotice>
         ) : null}
 
@@ -554,9 +499,7 @@ export function EditEventForm({
                   ) : null}
                   <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {fields.map(([name, fieldSchema]) => {
-                      const readOnly =
-                        ALWAYS_READ_ONLY_FIELDS.has(name) ||
-                        (hasUnderstanding && BRIEF_DERIVED_FIELDS.has(name));
+                      const readOnly = ALWAYS_READ_ONLY_FIELDS.has(name);
                       return (
                         <FormField
                           key={name}

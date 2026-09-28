@@ -1,10 +1,13 @@
 'use client'
 
 import { cn } from '@eventorch/ui/lib/utils'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { Icon } from '@eventorch/ui/lib/icons/icon'
+import { MainButton } from '@eventorch/ui/lib/button/index'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
-import { useParams } from 'next/navigation'
-import { useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BigIdeaSection } from '../planning/big-idea-section'
 import { ObjectivesEditor } from '../dashboards/objectives-editor'
@@ -19,6 +22,7 @@ import { canEventAction } from '../../lib/event-authorization'
 
 /** Keeps the direction primary and objectives available as a compact reference. */
 export function BigIdeaView() {
+  const router = useRouter()
   const params = useParams<{ readonly eventId?: string }>()
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
@@ -27,6 +31,36 @@ export function BigIdeaView() {
   const bigIdeaQuery = useBigIdea(planId)
   const objectivesQuery = useObjectives(planId)
   const bigIdea = bigIdeaQuery.data
+  const [approvalDialogOpen, setApprovalDialogOpen] = useState(false)
+  const approvalStorageKey =
+    eventId && bigIdea?.status === 'APPROVED'
+      ? `eventorch:big-idea-approval-seen:${eventId}:${bigIdea.version ?? 'current'}`
+      : null
+
+  useEffect(() => {
+    if (!approvalStorageKey) {
+      setApprovalDialogOpen(false)
+      return
+    }
+    try {
+      if (window.localStorage.getItem(approvalStorageKey) === 'true') return
+    } catch {
+      // Keep the approval message available when browser storage is disabled.
+    }
+    setApprovalDialogOpen(true)
+  }, [approvalStorageKey])
+
+  const closeApprovalDialog = () => {
+    if (approvalStorageKey) {
+      try {
+        window.localStorage.setItem(approvalStorageKey, 'true')
+      } catch {
+        // The dialog still closes if browser storage is disabled.
+      }
+    }
+    setApprovalDialogOpen(false)
+  }
+
   const hasDirection = Boolean(bigIdea?.bigIdea || bigIdea?.theme)
   const showPrerequisiteGrid = !hasDirection && !bigIdeaQuery.isLoading && !bigIdeaQuery.isError
   const fillObjectiveEmptyState = showPrerequisiteGrid
@@ -63,6 +97,46 @@ export function BigIdeaView() {
           objectiveEditorOpen={objectiveEditorOpen}
           onObjectiveEditorOpenChange={setObjectiveEditorOpen}
         />
+
+        <AppDialog
+          bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
+          description={`The client approved Big Idea version ${bigIdea?.version ?? 'current'}. Continue to the Budget Estimate to confirm the spending ceiling.`}
+          onOpenChange={open => {
+            if (open) setApprovalDialogOpen(true)
+            else closeApprovalDialog()
+          }}
+          open={approvalDialogOpen}
+          title='Big Idea approved'
+        >
+          <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
+            <Icon aria-hidden='true' name='TickCircle' size={40} />
+          </div>
+          <p className='m-0 max-w-sm text-sm text-foreground-muted'>
+            The client approved Big Idea version {bigIdea?.version ?? 'current'}. Your next step is to confirm the event’s spending ceiling.
+          </p>
+          <div className='flex w-full flex-wrap justify-center gap-2'>
+            <MainButton
+              onClick={closeApprovalDialog}
+              size='sm'
+              type='button'
+              variant='outline'
+            >
+              Stay on Big Idea
+            </MainButton>
+            <MainButton
+              onClick={() => {
+                closeApprovalDialog()
+                if (eventId) router.push(`/events/${eventId}/concept/commercial`)
+              }}
+              size='sm'
+              type='button'
+              variant='primary'
+            >
+              Continue to Budget Estimate
+              <Icon className='ml-2' name='ArrowRight' size={14} />
+            </MainButton>
+          </div>
+        </AppDialog>
       </PageContainer>
     </DesignShell>
   )

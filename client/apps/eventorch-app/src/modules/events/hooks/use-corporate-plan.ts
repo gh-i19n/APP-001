@@ -2241,6 +2241,8 @@ export function useApplyEventChangesMutation(eventId?: string) {
       service.applyEventChanges(eventId!, vars.changedFields, vars.previewId),
     {
       onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.corporate.all });
         if (eventId) {
           void queryClient.invalidateQueries({
             queryKey:

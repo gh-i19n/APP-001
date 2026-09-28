@@ -210,7 +210,7 @@ public class BriefUnderstandingAnswerMergeService {
             case "corporateClient" -> "eventIdentity.hostOrganisation";
             case "timezone" -> "eventIdentity.timezone";
             case "planningCurrency" -> "budget.currency";
-            case "planningDeadline" -> "eventIdentity.dates";
+            case "planningDeadline" -> null;
             default -> fieldPath;
         };
     }

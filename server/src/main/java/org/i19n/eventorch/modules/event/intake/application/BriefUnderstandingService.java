@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineServ
 import org.i19n.eventorch.modules.event.planning.application.extraction.EventTypeClassifier;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +50,7 @@ public class BriefUnderstandingService {
     private final ConceptBaselineService conceptBaselineService;
     private final EventTypeClassifier eventTypeClassifier;
     private final EventCollaborationPort eventPort;
+    private final EventProjectionService eventProjectionService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -96,8 +99,8 @@ public class BriefUnderstandingService {
      * afterwards.
      *
      * <p>Runs only when the first brief seeds the event. Later brief versions
-     * update the Understanding and raise decisions for event changes instead
-     * of silently changing this event field during upload.
+     * update shared event details, but do not silently switch the event's
+     * structural catalog type.
      */
     private void stampEventType(UUID eventId, CorporateEventNormalization normalization) {
         if (eventId == null || normalization == null || normalization.eventIdentity() == null) {
@@ -114,14 +117,13 @@ public class BriefUnderstandingService {
 
     /** Marks a contradiction as brief-version drift (new brief vs current UOB). */
     private static final String BRIEF_DRIFT_PREFIX = "brief.";
-    /** Legacy marker for the retired form-vs-UOB reverse sync; filtered on read. */
+    /** Legacy marker from an older form-vs-UOB conflict flow; filtered on read. */
     private static final String LEGACY_FORM_PREFIX = "eventForm.";
 
     /**
-     * Appends brief-version DRIFT contradictions to the UOB: facts a re-uploaded
-     * brief states that disagree with the current understanding. This is the only
-     * remaining producer of event-field contradictions now that the event form is
-     * a one-way projection of the UOB — a form edit can no longer raise one.
+     * Appends unresolved extraction contradictions to the current Understanding.
+     * Direct Event detail edits now update matching structured fields instead of
+     * creating a parallel Event-vs-Understanding conflict.
      */
     @Transactional
     public BriefUnderstandingResponse appendConflictContradictions(
@@ -199,7 +201,9 @@ public class BriefUnderstandingService {
         if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
             understanding.setStatus(resolveStatusAfterEdit(understanding));
         }
-        return response(understandingRepository.saveUnderstanding(understanding));
+        BriefUnderstanding saved = understandingRepository.saveUnderstanding(understanding);
+        synchronizeEventFromUnderstanding(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -240,7 +244,9 @@ public class BriefUnderstandingService {
         understanding.setConfirmedBy(userId);
         understanding.setConfirmedAt(confirmedAt);
 
-        BriefUnderstandingResponse result = response(understandingRepository.saveUnderstanding(understanding));
+        BriefUnderstanding saved = understandingRepository.saveUnderstanding(understanding);
+        synchronizeEventFromUnderstanding(saved);
+        BriefUnderstandingResponse result = response(saved);
         events.publishEvent(new UnderstandingConfirmedEvent(planId));
         return result;
     }
@@ -394,7 +400,9 @@ public class BriefUnderstandingService {
             throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
         }
         understanding.setStatus(resolveStatusAfterEdit(understanding));
-        return response(understandingRepository.saveUnderstanding(understanding));
+        BriefUnderstanding saved = understandingRepository.saveUnderstanding(understanding);
+        synchronizeEventFromUnderstanding(saved);
+        return response(saved);
     }
 
     /** Applies a planner-approved, scalar proposal to an existing canonical field. */
@@ -497,6 +505,120 @@ public class BriefUnderstandingService {
         if (confirmed.remove(chapter)) writeConfirmedChapters(understanding, confirmed);
     }
 
+    /** Keep the current structured Understanding aligned with edits to Event details. */
+    @Transactional
+    public void synchronizeFromEventDetails(Event event, Set<String> changedFields) {
+        if (changedFields == null || changedFields.isEmpty()) return;
+        BriefUnderstanding understanding = understandingRepository.findByEventId(event.getId()).orElse(null);
+        if (understanding == null) return;
+
+        ObjectNode root;
+        try {
+            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+
+        boolean changed = false;
+        for (String field : changedFields) {
+            String path = switch (field) {
+                case "name" -> "eventIdentity.eventName";
+                case "corporateClient" -> "eventIdentity.hostOrganisation";
+                case "timezone" -> "eventIdentity.timezone";
+                case "description" -> "objectives.primaryObjective";
+                case "venueName" -> "venueAndSpaces.venueName";
+                case "venueAddress" -> "venueAndSpaces.venueAddress";
+                case "attendeeCount" -> "audience.onsitePlanningCount";
+                case "planningBudget" -> "budget.total";
+                case "planningCurrency" -> "budget.currency";
+                case "startDate", "endDate" -> "eventIdentity.dates";
+                default -> null;
+            };
+            if (path == null) continue;
+
+            JsonNode value = switch (field) {
+                case "name" -> objectMapper.valueToTree(event.getName());
+                case "corporateClient" -> objectMapper.valueToTree(event.getCorporateClient());
+                case "timezone" -> objectMapper.valueToTree(event.getTimezone());
+                case "description" -> objectMapper.valueToTree(event.getDescription());
+                case "venueName" -> objectMapper.valueToTree(event.getVenueName());
+                case "venueAddress" -> objectMapper.valueToTree(event.getVenueAddress());
+                case "attendeeCount" -> objectMapper.valueToTree(event.getAttendeeCount());
+                case "planningBudget" -> objectMapper.valueToTree(event.getPlanningBudget());
+                case "planningCurrency" -> objectMapper.valueToTree(event.getPlanningCurrency());
+                case "startDate", "endDate" -> eventDates(root, event);
+                default -> null;
+            };
+            String[] parts = path.split("\\.");
+            ObjectNode section = root.get(parts[0]) instanceof ObjectNode existing
+                    ? existing : root.putObject(parts[0]);
+            if (Objects.equals(section.get(parts[1]), value)) continue;
+            JsonNode previous = section.get(parts[1]);
+            section.set(parts[1], value);
+            reopenEditedChapter(understanding, path);
+            if ("venueName".equals(field)) {
+                updateLinkedValue(root, understanding, "accommodation", "preferredHotel", previous, value);
+            } else if ("attendeeCount".equals(field)) {
+                updateLinkedValue(root, understanding, "registration", "expectedRegistrations", previous, value);
+            } else if ("corporateClient".equals(field) && previous != null && !previous.isNull()) {
+                JsonNode stakeholders = root.get("stakeholders");
+                if (stakeholders instanceof ArrayNode groups) {
+                    for (JsonNode group : groups) {
+                        if (group instanceof ObjectNode stakeholder
+                                && Objects.equals(stakeholder.get("organisation"), previous)) {
+                            stakeholder.set("organisation", value);
+                            reopenEditedChapter(understanding, "stakeholders.organisation");
+                        }
+                    }
+                }
+            }
+            changed = true;
+        }
+        if (!changed) return;
+        try {
+            understanding.setDraftJson(objectMapper.writeValueAsString(root));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
+        }
+        understanding.setStatus(resolveStatusAfterEdit(understanding));
+        understandingRepository.saveUnderstanding(understanding);
+    }
+
+    private void updateLinkedValue(ObjectNode root, BriefUnderstanding understanding,
+            String sectionName, String fieldName, JsonNode previous, JsonNode value) {
+        if (previous == null || previous.isNull()) return;
+        if (!(root.get(sectionName) instanceof ObjectNode section)) return;
+        if (!Objects.equals(section.get(fieldName), previous)) return;
+        section.set(fieldName, value);
+        reopenEditedChapter(understanding, sectionName + "." + fieldName);
+    }
+
+    private ArrayNode eventDates(ObjectNode root, Event event) {
+        List<String> dates = new ArrayList<>();
+        JsonNode existing = root.path("eventIdentity").path("dates");
+        if (existing.isArray()) existing.forEach(date -> dates.add(date.asString()));
+        if (event.getStartDate() != null) {
+            if (dates.isEmpty()) dates.add(event.getStartDate().toString());
+            else dates.set(0, event.getStartDate().toString());
+        }
+        if (event.getEndDate() != null) {
+            if (dates.isEmpty()) dates.add(event.getEndDate().toString());
+            else if (dates.size() == 1 && !dates.getFirst().equals(event.getEndDate().toString()))
+                dates.add(event.getEndDate().toString());
+            else dates.set(dates.size() - 1, event.getEndDate().toString());
+        }
+        ArrayNode result = objectMapper.createArrayNode();
+        dates.forEach(result::add);
+        return result;
+    }
+
+    private void synchronizeEventFromUnderstanding(BriefUnderstanding understanding) {
+        eventPort.findEventById(understanding.getEventId()).ifPresent(event -> {
+            eventProjectionService.synchronize(event, deserialize(understanding.getDraftJson()));
+            eventPort.saveEvent(event);
+        });
+    }
+
     private String textOrNull(JsonNode node) {
         return node == null || node.isNull() ? null : node.asString();
     }
@@ -524,6 +646,7 @@ public class BriefUnderstandingService {
         return Objects.equals(draft.eventIdentity(), confirmed.eventIdentity())
                 && Objects.equals(draft.objectives(), confirmed.objectives())
                 && Objects.equals(draft.audience(), confirmed.audience())
+                && Objects.equals(draft.venueAndSpaces(), confirmed.venueAndSpaces())
                 && Objects.equals(draft.scope(), confirmed.scope())
                 && Objects.equals(draft.budget(), confirmed.budget());
     }

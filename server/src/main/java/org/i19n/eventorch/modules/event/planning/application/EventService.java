@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
@@ -67,7 +67,7 @@ public class EventService {
     private final TenantContext tenantContext;
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
-    private final BriefUnderstandingPort briefUnderstandingPort;
+    private final BriefUnderstandingService briefUnderstandingService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
@@ -293,61 +293,53 @@ public class EventService {
 
         Set<String> updatedFields = new HashSet<>();
 
-        // When a Brief Understanding owns this event, brief-derived fields are
-        // read-only here. Correct them by uploading a revised source brief;
-        // only planner-operational fields stay editable. Manual events with no
-        // UOB keep full editability.
-        boolean hasUob = briefUnderstandingPort.findByEventId(eventId).isPresent();
-
-        if (!hasUob) {
-            if (command.getName() != null) {
-                event.rename(command.getName());
-                updatedFields.add("name");
-            }
-            if (command.getDescription() != null) {
-                event.setDescription(command.getDescription());
-                updatedFields.add("description");
-            }
-            if (command.getVenueName() != null) {
-                event.setVenueName(command.getVenueName());
-                updatedFields.add("venueName");
-            }
-            if (command.getVenueAddress() != null) {
-                event.setVenueAddress(command.getVenueAddress());
-                updatedFields.add("venueAddress");
-            }
-            if (command.getTimezone() != null) {
-                event.setTimezone(command.getTimezone());
-                updatedFields.add("timezone");
-            }
-            if (command.getStartDate() != null) {
-                event.setStartDate(command.getStartDate());
-                updatedFields.add("startDate");
-            }
-            if (command.getEndDate() != null) {
-                event.setEndDate(command.getEndDate());
-                updatedFields.add("endDate");
-            }
-            if (event.datesInverted()) {
-                throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
-                    "The event would end before it starts. Check the start and end dates.");
-            }
-            if (command.getAttendeeCount() != null) {
-                event.setAttendeeCount(command.getAttendeeCount());
-                updatedFields.add("attendeeCount");
-            }
-            if (command.getPlanningBudget() != null) {
-                event.setPlanningBudget(command.getPlanningBudget());
-                updatedFields.add("planningBudget");
-            }
-            if (command.getCorporateClient() != null) {
-                event.setCorporateClient(command.getCorporateClient());
-                updatedFields.add("corporateClient");
-            }
-            if (command.getPlanningCurrency() != null) {
-                event.setPlanningCurrency(command.getPlanningCurrency());
-                updatedFields.add("planningCurrency");
-            }
+        if (command.getName() != null) {
+            if (!Objects.equals(event.getName(), command.getName())) updatedFields.add("name");
+            event.rename(command.getName());
+        }
+        if (command.getDescription() != null) {
+            if (!Objects.equals(event.getDescription(), command.getDescription())) updatedFields.add("description");
+            event.setDescription(command.getDescription());
+        }
+        if (command.getVenueName() != null) {
+            if (!Objects.equals(event.getVenueName(), command.getVenueName())) updatedFields.add("venueName");
+            event.setVenueName(command.getVenueName());
+        }
+        if (command.getVenueAddress() != null) {
+            if (!Objects.equals(event.getVenueAddress(), command.getVenueAddress())) updatedFields.add("venueAddress");
+            event.setVenueAddress(command.getVenueAddress());
+        }
+        if (command.getTimezone() != null) {
+            if (!Objects.equals(event.getTimezone(), command.getTimezone())) updatedFields.add("timezone");
+            event.setTimezone(command.getTimezone());
+        }
+        if (command.getStartDate() != null) {
+            if (!Objects.equals(event.getStartDate(), command.getStartDate())) updatedFields.add("startDate");
+            event.setStartDate(command.getStartDate());
+        }
+        if (command.getEndDate() != null) {
+            if (!Objects.equals(event.getEndDate(), command.getEndDate())) updatedFields.add("endDate");
+            event.setEndDate(command.getEndDate());
+        }
+        if (event.datesInverted()) {
+            throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
+                "The event would end before it starts. Check the start and end dates.");
+        }
+        if (command.getAttendeeCount() != null) {
+            if (!Objects.equals(event.getAttendeeCount(), command.getAttendeeCount())) updatedFields.add("attendeeCount");
+            event.setAttendeeCount(command.getAttendeeCount());
+        }
+        if (command.getPlanningBudget() != null) {
+            if (!Objects.equals(event.getPlanningBudget(), command.getPlanningBudget())) updatedFields.add("planningBudget");
+            event.setPlanningBudget(command.getPlanningBudget());
+        }
+        if (command.getCorporateClient() != null) {
+            if (!Objects.equals(event.getCorporateClient(), command.getCorporateClient())) updatedFields.add("corporateClient");
+            event.setCorporateClient(command.getCorporateClient());
+        }
+        if (command.getPlanningCurrency() != null) {
+            if (!Objects.equals(event.getPlanningCurrency(), command.getPlanningCurrency())) updatedFields.add("planningCurrency");
+            event.setPlanningCurrency(command.getPlanningCurrency());
         }
 
         // Planner-operational fields are always editable on the form.
@@ -365,6 +357,7 @@ public class EventService {
         }
 
         Event saved = eventRepository.save(event);
+        briefUnderstandingService.synchronizeFromEventDetails(saved, updatedFields);
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
         return saved;
     }

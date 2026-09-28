@@ -120,9 +120,7 @@ public class BriefIngestionService {
         if(event.isGraphLocked()) throw new IllegalStateException("This event is locked.");
         clearStaleBriefContradictions(eventId);
         var projection=eventProjectionService.apply(event,result.extractedFields(),
-            firstIngest
-                ? EventProjectionService.ProjectionMode.AUTHORITATIVE
-                : EventProjectionService.ProjectionMode.BRIEF_UPDATE,
+            EventProjectionService.ProjectionMode.AUTHORITATIVE,
             firstIngest
                 ? EventProjectionService.ProjectionContext.FIRST_INGEST
                 : EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
@@ -130,10 +128,8 @@ public class BriefIngestionService {
         metadataRepository.saveAll(projection.updatedMetadata());
         briefUnderstandingService.createOrReplaceDraft(
             plan.getId(), eventId, documentId, normalization, userId, firstIngest);
-        if (firstIngest) {
-            eventProjectionService.synchronize(event,normalization);
-            eventRepository.save(event);
-        }
+        eventProjectionService.synchronize(event,normalization);
+        eventRepository.save(event);
         persistAssumptions(plan.getId(),result.assumptions());
         for(var issue:newProjectionIssues(projection.newIssues(),eventId)) {
             planningIssueAnswerSchemaFactory.applyTo(issue);
