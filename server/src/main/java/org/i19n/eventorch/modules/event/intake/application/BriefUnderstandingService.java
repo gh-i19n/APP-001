@@ -203,8 +203,6 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse confirm(UUID planId, UUID userId) {
         conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
-        if (!attempts.openChanges(understanding.getEventId()).isEmpty())
-            throw new IllegalStateException("Review the changes from the updated brief before confirming chapters.");
         if (!org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.reviewable(
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
@@ -604,8 +602,6 @@ public class BriefUnderstandingService {
 
         if (attempts.latest(understanding.getEventId()).filter(org.i19n.eventorch.modules.event.intake.application.port.BriefAttemptStore.Attempt::active).isPresent())
             throw new IllegalStateException("Wait for brief analysis to finish before generating a Big Idea.");
-        if (!attempts.openChanges(understanding.getEventId()).isEmpty())
-            throw new IllegalStateException("Review changes from the updated brief before generating a Big Idea.");
         if (!org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.reviewable(deserialize(understanding.getDraftJson())))
             throw new IllegalStateException("Reprocess the saved source before generating a Big Idea.");
         return Optional.of(deserialize(understanding.getDraftJson()));
@@ -653,8 +649,6 @@ public class BriefUnderstandingService {
         }
         conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
-        if (!attempts.openChanges(understanding.getEventId()).isEmpty())
-            throw new IllegalStateException("Review the changes from the updated brief before confirming chapters.");
         if (!org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.reviewable(
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
@@ -700,8 +694,6 @@ public class BriefUnderstandingService {
     public BriefUnderstandingResponse confirmAllChapters(UUID planId, UUID userId) {
         conceptBaselineService.requireEditablePlan(planId);
         BriefUnderstanding understanding = requireUnderstanding(planId);
-        if (!attempts.openChanges(understanding.getEventId()).isEmpty())
-            throw new IllegalStateException("Review the changes from the updated brief before confirming chapters.");
         if (!org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.reviewable(
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
@@ -719,7 +711,6 @@ public class BriefUnderstandingService {
     public boolean allChaptersConfirmed(UUID planId) {
         return understandingRepository.findByPlanId(planId)
                 .map(understanding -> org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.reviewable(deserialize(understanding.getDraftJson()))
-                    && attempts.openChanges(understanding.getEventId()).isEmpty()
                     && readConfirmedChapters(understanding).containsAll(UNDERSTANDING_CHAPTERS))
                 .orElse(false);
     }

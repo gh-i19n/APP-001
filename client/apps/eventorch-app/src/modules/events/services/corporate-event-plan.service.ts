@@ -4,7 +4,6 @@ import type {
   AudienceDto,
   BriefUnderstanding,
   BriefIngestionResponse,
-  BriefReplacementChange,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
@@ -892,15 +891,6 @@ export class CorporateEventPlanService {
       `/api/v1/events/${eventId}/briefs`, form, { "Idempotency-Key": key },
     );
     return unwrap(response?.data, "Unable to save brief.");
-  }
-
-  async briefChanges(eventId: string): Promise<BriefReplacementChange[]> {
-    const response = await this.http.get<ApiResponse<BriefReplacementChange[]>>(`/api/v1/events/${eventId}/brief-changes`);
-    return unwrap(response?.data, 'Could not load brief changes.');
-  }
-  async decideBriefChange(eventId: string, changeId: string, useUpdated: boolean): Promise<string> {
-    const response = await this.http.post<ApiResponse<string>>(`/api/v1/events/${eventId}/brief-changes/${changeId}/decision`, { useUpdated });
-    return unwrap(response?.data, 'Could not save the brief decision.');
   }
 
   async latestBriefAttempt(eventId: string): Promise<BriefIngestionResponse | null> {

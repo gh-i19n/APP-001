@@ -40,7 +40,6 @@ import {
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
 import { EventActionGuard } from '../../components/event-permission-guard'
-import { BriefReplacementReview } from '../../components/brief-replacement-review'
 import { BriefIntakeProgress } from '../../components/brief-intake-progress'
 
 /**
@@ -67,6 +66,10 @@ export function BriefView() {
   const retryKey = useRef<string | null>(null)
   const [showProgress, setShowProgress] = useState(false)
   const isBriefProcessing = isSavingBrief || Boolean(attempt?.active)
+  const openBriefDialog = () => {
+    setShowProgress(Boolean(attempt?.active))
+    setBriefDialogOpen(true)
+  }
   const retrySavedBrief = (documentId: string) => {
     retryBrief.mutate({ documentId, key: retryKey.current ??= crypto.randomUUID() }, {
       onSuccess: () => { retryKey.current = null; setShowProgress(true); setBriefDialogOpen(true) },
@@ -78,7 +81,6 @@ export function BriefView() {
     lastFinished.current = attempt.id
     void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.corporate.all })
     void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all })
-    void queryClient.invalidateQueries({ queryKey: ['brief-changes', eventId] })
     setShowProgress(false)
     setBriefDialogOpen(false)
     setActiveTab('understanding')
@@ -194,7 +196,7 @@ export function BriefView() {
                 {!snapshotQuery.data?.overview.conceptLocked ? (
                   <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
                     <MainButton
-                      onClick={() => { setShowProgress(Boolean(attempt?.active)); setBriefDialogOpen(true) }}
+                      onClick={openBriefDialog}
                       type='button'
                       variant={hasUnderstanding ? 'primaryOutline' : 'primary'}
                       size='sm'
@@ -233,8 +235,6 @@ export function BriefView() {
             </InlineNotice>
           ) : null}
 
-          <BriefReplacementReview eventId={eventId} />
-
           {reviewAtTop ? reviewPanel : null}
 
           <Tabs
@@ -254,7 +254,7 @@ export function BriefView() {
             <TabsContent className={cn('mt-6')} value='understanding'>
               {hasUnderstanding || briefVersions.length === 0 ? <UnderstandingContent
                 embedded
-                onUploadBrief={() => setBriefDialogOpen(true)}
+                onUploadBrief={openBriefDialog}
                 showReviewPanel={false}
                 metaContent={
                   understandingQuery.data ? (

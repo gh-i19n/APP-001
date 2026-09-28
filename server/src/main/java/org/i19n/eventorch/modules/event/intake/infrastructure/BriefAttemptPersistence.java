@@ -23,12 +23,6 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
         r.getObject("actor_id",UUID.class),r.getObject("document_id",UUID.class),r.getObject("idempotency_key",UUID.class),
         r.getString("source_hash"),r.getString("expected_revision"),r.getString("status"),r.getString("error_code"),
         r.getString("message"),r.getString("candidate_json"),r.getTimestamp("created_at").toInstant());
-    private static final RowMapper<Change> CHANGE_ROW = (r,n) -> new Change(r.getObject("id",UUID.class),r.getObject("event_id",UUID.class),r.getObject("document_id",UUID.class),r.getString("field_path"),r.getString("previous_json"),r.getString("proposed_json"),r.getString("status"));
-    public void supersedeChanges(UUID event) { jdbc.update("UPDATE eventorch.brief_intake_changes SET status='SUPERSEDED' WHERE event_id=? AND status='OPEN'",event); }
-    public void saveChange(Change c) { jdbc.update("INSERT INTO eventorch.brief_intake_changes(id,event_id,document_id,field_path,previous_json,proposed_json) VALUES(?,?,?,?,?,?)",c.id(),c.eventId(),c.documentId(),c.path(),c.previousJson(),c.proposedJson()); }
-    public List<Change> openChanges(UUID event) { return jdbc.query("SELECT * FROM eventorch.brief_intake_changes WHERE event_id=? AND status='OPEN' ORDER BY created_at,field_path",CHANGE_ROW,event); }
-    public Optional<Change> change(UUID event, UUID id) { return jdbc.query("SELECT * FROM eventorch.brief_intake_changes WHERE event_id=? AND id=? FOR UPDATE",CHANGE_ROW,event,id).stream().findFirst(); }
-    public void decideChange(UUID id,String status,UUID actor) { jdbc.update("UPDATE eventorch.brief_intake_changes SET status=?,decided_by=?,decided_at=now() WHERE id=? AND status='OPEN'",status,actor,id); }
     public void lockEvent(UUID id, UUID org) {
         var ids = jdbc.queryForList("SELECT id FROM eventorch.events WHERE id=? AND organization_id=? FOR UPDATE", UUID.class,id,org);
         if (ids.isEmpty()) throw new NoSuchElementException("Event not found.");

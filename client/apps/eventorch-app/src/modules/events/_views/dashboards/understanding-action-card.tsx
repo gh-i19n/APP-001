@@ -104,11 +104,6 @@ export function UnderstandingActionCard({
   if (allClear) {
     return (
       <>
-        {dockedBriefNotice && alreadyConfirmed ? (
-          <InlineNotice title='Brief review confirmed' tone='ok'>
-            The review notes have been handled and this check is confirmed.
-          </InlineNotice>
-        ) : null}
         {dockedBriefNotice && !alreadyConfirmed ? (
           <InlineNotice
             className={cn('items-center')}
@@ -127,7 +122,7 @@ export function UnderstandingActionCard({
                       ? 'Your review is not confirmed yet. Retry to save it.'
                       : onConfirmReview
                         ? 'Confirm this review before sending the brief to the client.'
-                        : 'A plan approver can confirm this check after any pending brief changes have been reviewed.'}
+                        : 'A plan approver can confirm this check.'}
                   </p>
                 </div>
                 {onConfirmReview ? (

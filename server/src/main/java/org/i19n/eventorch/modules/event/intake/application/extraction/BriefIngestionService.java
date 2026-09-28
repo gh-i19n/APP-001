@@ -52,7 +52,6 @@ public class BriefIngestionService {
     private final EventRepository eventRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final org.i19n.eventorch.modules.event.intake.application.BriefReplacementService replacements;
     private final org.i19n.eventorch.modules.event.intake.infrastructure.repository.EventFieldMetadataRepository metadataRepository;
     private final EventProjectionService eventProjectionService;
     private final PlanningIssueRepository planningIssueRepository;
@@ -126,13 +125,10 @@ public class BriefIngestionService {
             EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
         projection.updatedMetadata().forEach(m->m.setSourceBriefId(documentId));
         metadataRepository.saveAll(projection.updatedMetadata());
-        var conflictPaths=projection.newIssues().stream().map(PlanningIssue::getFieldPath)
-            .map(path->BriefFactCompiler.PATHS.getOrDefault(path,path)).collect(Collectors.toSet());
-        var accepted=replacements.stage(eventId,documentId,previous,normalization,conflictPaths);
-        briefUnderstandingService.createOrReplaceDraft(plan.getId(),eventId,documentId,accepted,userId);
-        plan.setEventName(accepted.eventIdentity()==null?null:accepted.eventIdentity().eventName());
+        briefUnderstandingService.createOrReplaceDraft(plan.getId(),eventId,documentId,normalization,userId);
+        plan.setEventName(normalization.eventIdentity()==null?null:normalization.eventIdentity().eventName());
         planRepository.save(plan);
-        eventProjectionService.synchronize(event,accepted);
+        eventProjectionService.synchronize(event,normalization);
         eventRepository.save(event);
         persistAssumptions(plan.getId(),result.assumptions());
         for(var issue:newProjectionIssues(projection.newIssues(),eventId)) {

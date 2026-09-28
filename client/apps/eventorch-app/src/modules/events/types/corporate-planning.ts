@@ -1211,10 +1211,3 @@ export interface PlanImpactPreviewResponse {
     readonly blockingServiceIds: readonly string[];
   };
 }
-
-export interface BriefReplacementChange {
-  readonly id: string;
-  readonly path: string;
-  readonly current: unknown;
-  readonly proposed: unknown;
-}

@@ -1167,15 +1167,6 @@ export function useCoordinationControlHandoverMutation(eventId?: string) {
   );
 }
 
-export function useBriefChanges(eventId?: string) {
-  return useServiceQuery(['brief-changes', eventId], service => service.briefChanges(eventId!), { enabled: Boolean(eventId) });
-}
-export function useDecideBriefChange(eventId?: string) {
-  return useServiceMutation((service, input: { id: string; useUpdated: boolean }) => service.decideBriefChange(eventId!, input.id, input.useUpdated), {
-    invalidateQueries: () => [['brief-changes', eventId], queryKeyRegistry.corporate.all, queryKeyRegistry.events.all],
-  });
-}
-
 export const briefAttemptKey = (eventId?: string) => ['brief-intake', eventId ?? 'none'] as const;
 
 export function useBriefAttempt(eventId?: string) {

@@ -40,7 +40,6 @@ import {
 } from './big-idea-editors'
 import {
   useBriefAttempt,
-  useBriefChanges,
   useBigIdea,
   useBriefUnderstanding,
   useGenerateBigIdeaMutation,
@@ -1353,7 +1352,6 @@ export function BigIdeaSection({
   const understandingQuery = useBriefUnderstanding(planId)
   const objectivesQuery = useObjectives(planId)
   const planningIssuesQuery = usePlanningIssues(eventId)
-  const briefChangesQuery = useBriefChanges(eventId)
   const briefAttemptQuery = useBriefAttempt(eventId)
   const generateMutation = useGenerateBigIdeaMutation(planId)
   const exportMutation = useExportBigIdeaMutation(planId)
@@ -1368,7 +1366,6 @@ export function BigIdeaSection({
   const hasUnresolvedBriefIssues = unresolvedBriefIssueCount > 0
   const briefIssuesChecked = planningIssuesQuery.isSuccess && !hasUnresolvedBriefIssues
   const prerequisitesReady = hasConfirmedBrief && hasObjectives && briefIssuesChecked
-    && briefChangesQuery.isSuccess && briefChangesQuery.data.length === 0
     && briefAttemptQuery.isSuccess && !briefAttemptQuery.data?.active
 
   /** Starts Big Idea generation only after the visible prerequisite checks pass. */
@@ -1518,9 +1515,7 @@ export function BigIdeaSection({
               </p>
             ) : briefAttemptQuery.data?.active ? (
               <p className='m-0 text-xs text-foreground-muted'>Wait for the updated brief to finish processing before generating the Big Idea.</p>
-            ) : (briefChangesQuery.data?.length ?? 0) > 0 ? (
-              <p className='m-0 text-xs text-foreground-muted'>Review the changes in the <Link className='text-link underline' href={`/events/${eventId}/concept/brief`}>updated brief</Link> before generating the Big Idea.</p>
-            ) : briefChangesQuery.isError || briefAttemptQuery.isError ? (
+            ) : briefAttemptQuery.isError ? (
               <p className='m-0 text-xs text-foreground-muted'>Could not check brief processing. Reload this page and try again.</p>
             ) : planningIssuesQuery.isError ? (
               <p className='m-0 text-xs text-foreground-muted'>Could not check the Brief for contradictions. Reload this page and try again.</p>

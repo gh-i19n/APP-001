@@ -2,8 +2,6 @@ package org.i19n.eventorch.modules.event.intake.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefAttemptService;
-import org.i19n.eventorch.modules.event.intake.application.BriefReplacementService;
-import java.util.UUID;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefIngestionService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -17,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.UUID;
 
 @RequestMapping("/api/v1")
 @RestController
@@ -25,7 +24,6 @@ public class BriefController {
 
     private final BriefIngestionService ingestionService;
     private final EventService eventService;
-    private final BriefReplacementService replacements;
     private final BriefAttemptService attempts;
 
     @PostMapping("/events/{eventId}/briefs")
@@ -52,19 +50,6 @@ public class BriefController {
             @PathVariable String eventId, @PathVariable UUID documentId,
             @RequestHeader("Idempotency-Key") UUID key) {
         return ResponseEntity.accepted().body(ApiResponse.success(attempts.retry(eventId, documentId, key)));
-    }
-
-    @GetMapping("/events/{eventId}/brief-changes")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
-    public ResponseEntity<ApiResponse<List<BriefReplacementService.ChangeView>>> changes(@PathVariable String eventId) {
-        return ResponseEntity.ok(ApiResponse.success(replacements.list(eventId)));
-    }
-    public record ChangeDecision(boolean useUpdated) {}
-    @PostMapping("/events/{eventId}/brief-changes/{changeId}/decision")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
-    public ResponseEntity<ApiResponse<String>> decide(@PathVariable String eventId, @PathVariable UUID changeId, @RequestBody ChangeDecision decision) {
-        replacements.decide(eventId,changeId,decision.useUpdated());
-        return ResponseEntity.ok(ApiResponse.success("Decision saved"));
     }
 
     private BriefIngestionService.UploadedFile toUploadedFile(MultipartFile file) {

@@ -10,12 +10,6 @@ public interface BriefAttemptStore {
         String errorCode, String message, String candidateJson, Instant createdAt) {
         public boolean active() { return Set.of("RECEIVED","READING","ANALYZING","VALIDATING").contains(status); }
     }
-    record Change(UUID id, UUID eventId, UUID documentId, String path, String previousJson, String proposedJson, String status) {}
-    void supersedeChanges(UUID eventId);
-    void saveChange(Change change);
-    List<Change> openChanges(UUID eventId);
-    Optional<Change> change(UUID eventId, UUID id);
-    void decideChange(UUID id, String status, UUID actor);
     record Source(UUID id, String rawText, UUID fileId, String filename, String storageKey, String notes) {}
     void lockEvent(UUID eventId, UUID organizationId);
     String revision(UUID eventId);

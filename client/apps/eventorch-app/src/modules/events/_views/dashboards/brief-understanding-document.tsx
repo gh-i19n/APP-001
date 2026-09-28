@@ -608,10 +608,21 @@ export function BriefUnderstandingDocument({
         onConfirmReview={
           canConfirm && planId && !chapterMutation.isPending
             ? () =>
-                chapterMutation.mutate({
-                  chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
-                  confirm: true,
-                })
+                chapterMutation.mutate(
+                  {
+                    chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
+                    confirm: true,
+                  },
+                  {
+                    onSuccess: () =>
+                      feedback.success(
+                        'Brief review confirmed',
+                        'The review notes have been handled and this check is confirmed.',
+                      ),
+                    onError: (error) =>
+                      feedback.error(error, 'Could not confirm the brief review.'),
+                  },
+                )
             : undefined
         }
         onDismissContradiction={
@@ -922,9 +933,6 @@ export function BriefUnderstandingReviewPanel({
     eventId,
   )
   const recipients = reviewQuery.data?.recipients ?? []
-  const pending = recipients.filter(
-    (recipient) => recipient.status === 'PENDING' && !recipient.expired,
-  )
   const changes = recipients.filter(
     (recipient) => recipient.status === 'CHANGES_REQUESTED',
   )
@@ -947,24 +955,6 @@ export function BriefUnderstandingReviewPanel({
             Retry
           </MainButton>
         </div>
-      </InlineNotice>
-    )
-  }
-
-  if (pending.length > 0 && changes.length === 0) {
-    return (
-      <InlineNotice
-        id='client-review-status'
-        icon={<Icon name='Clock' size={14} />}
-        title='Awaiting client confirmation'
-        tone='warn'
-      >
-        {`Sent to ${pending
-          .map(
-            (recipient) =>
-              recipient.clientName || recipient.clientEmail || 'client',
-          )
-          .join(', ')}.`}
       </InlineNotice>
     )
   }
@@ -1024,12 +1014,28 @@ export function BriefUnderstandingReviewPanel({
           clientContacts={clientContacts}
           eventId={eventId}
           isSending={sendReview.isPending}
-          onSend={(emails) => sendReview.mutateAsync([...emails])}
-          onViewReviewStatus={() =>
-            document
-              .getElementById('client-review-status')
-              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }
+          onSend={async (emails) => {
+            const result = await sendReview.mutateAsync([...emails])
+            const failedCount = result.failedRecipients.length
+            const sentCount = result.sentCount
+            if (failedCount === 0) {
+              feedback.success(
+                'Brief sent for client confirmation',
+                `Sent to ${sentCount} ${sentCount === 1 ? 'client' : 'clients'}.`,
+              )
+            } else if (sentCount > 0) {
+              feedback.warning(
+                'Brief sent to some clients',
+                `${sentCount} sent; ${failedCount} could not be sent.`,
+              )
+            } else {
+              feedback.errorMessage(
+                'Brief could not be sent',
+                `${failedCount} ${failedCount === 1 ? 'client could' : 'clients could'} not be sent the review link.`,
+              )
+            }
+            return result
+          }}
           subjectDescription='Choose who should receive a secure link to confirm this brief or request changes.'
           triggerClassName={cn('mt-4')}
           triggerLabel={
