@@ -18,11 +18,17 @@ const FIELD_LABELS: Record<string, string> = {
   leadPlannerName: "Lead planner",
 };
 
-const DECISION_STATUSES = new Set(["OPEN", "REOPENED", "ESCALATED", "ANSWERED"]);
+const DECISION_STATUSES = new Set([
+  "OPEN",
+  "REOPENED",
+  "ESCALATED",
+  "ANSWERED",
+  "RESOLVED",
+]);
 
 /**
- * True for canonical event-field conflicts while open or awaiting planner
- * approval, so the card can preserve its decision context through both steps.
+ * True for canonical event-field conflicts while unresolved, awaiting planner
+ * approval, or resolved, so post-resolution actions can stay domain-specific.
  */
 export function isDecisionCardConflict(issue: PlanningIssue): boolean {
   return (

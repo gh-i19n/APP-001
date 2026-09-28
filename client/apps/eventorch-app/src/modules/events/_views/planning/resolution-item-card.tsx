@@ -6,6 +6,14 @@ import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import { Checkbox } from '@eventorch/ui/components/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@eventorch/ui/components/dialog'
 import { feedback } from '@/lib/tools/feedback'
 import { useIssueEscalationStatus } from '../../hooks/use-corporate-plan'
 import {
@@ -441,10 +449,11 @@ export function ResolutionItemCard({
   const resolved = isResolvedItem(item)
   const answered = item.status === 'ANSWERED'
   const [mode, setMode] = useState<
-    'idle' | 'resolve' | 'decision' | 'assign' | 'escalate' | 'due-date'
+    'idle' | 'resolve' | 'decision' | 'confirm-decision' | 'assign' | 'escalate' | 'due-date'
   >('idle')
   const [localEscalated, setLocalEscalated] = useState(false)
   const [applyToEventDetails, setApplyToEventDetails] = useState(false)
+  const [pendingDecisionAnswer, setPendingDecisionAnswer] = useState<Record<string, unknown> | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const isEscalated = item.status === 'ESCALATED' || localEscalated
   const escalationStatus = useIssueEscalationStatus(
@@ -562,7 +571,10 @@ export function ResolutionItemCard({
           Boolean(onDismissIssue)
         }
         canReopen={
-          canApproveQuestions && resolved && Boolean(onReopenIssue)
+          canApproveQuestions &&
+          resolved &&
+          !(item.kind === 'issue' && item.fieldDecision) &&
+          Boolean(onReopenIssue)
         }
         onDismiss={async () => {
           try {
@@ -616,6 +628,11 @@ export function ResolutionItemCard({
     const value = coerceResolutionValue(rawValue, field.valueType)
     const answer = { [field.key]: value }
     setActionError(null)
+    if (item.kind === 'issue' && item.fieldDecision) {
+      setPendingDecisionAnswer(answer)
+      setMode('confirm-decision')
+      return
+    }
     try {
       await onResolveIssue({
         issueId: item.id,
@@ -630,6 +647,27 @@ export function ResolutionItemCard({
       feedback.error(error, 'The answer could not be saved. Try again.')
     }
   })
+
+  const confirmDecision = async () => {
+    if (!pendingDecisionAnswer || item.kind !== 'issue' || !item.fieldDecision) {
+      return
+    }
+    setActionError(null)
+    try {
+      await onResolveIssue({
+        issueId: item.id,
+        answer: pendingDecisionAnswer,
+        applyToEventDetails: canApproveQuestions && applyToEventDetails,
+      })
+      feedback.success('Decision recorded')
+      setApplyToEventDetails(false)
+      setPendingDecisionAnswer(null)
+      setMode('idle')
+    } catch (error) {
+      setActionError('The decision could not be saved. Try again.')
+      feedback.error(error, 'The decision could not be saved. Try again.')
+    }
+  }
 
   if (item.status === 'DISMISSED') {
     return (
@@ -876,148 +914,150 @@ export function ResolutionItemCard({
     )
   }
 
-  if (mode === 'decision' && item.kind === 'issue') {
-    const decide = async (value: string) => {
-      const answer = { [field.key]: value }
+  if (
+    item.kind === 'issue' &&
+    item.fieldDecision &&
+    field &&
+    (mode === 'decision' || mode === 'resolve' || mode === 'confirm-decision')
+  ) {
+    const decide = (value: unknown) => {
       setActionError(null)
-      try {
-        await onResolveIssue({
-          issueId: item.id,
-          answer,
-          applyToEventDetails: canApproveQuestions && applyToEventDetails,
-        })
-        feedback.success('Decision recorded')
-        setApplyToEventDetails(false)
-        setMode('idle')
-      } catch (error) {
-        setActionError('The decision could not be saved. Try again.')
-        feedback.error(error, 'The decision could not be saved. Try again.')
-      }
+      setPendingDecisionAnswer({ [field.key]: value })
+      setMode('confirm-decision')
     }
+    const cancelDecision = () => {
+      setMode('idle')
+      setPendingDecisionAnswer(null)
+      setApplyToEventDetails(false)
+      setActionError(null)
+    }
+    const selectedAnswer = pendingDecisionAnswer?.[field.key]
     return (
-      <li
-        className={cn(
-          'bg-surface border rounded-md p-2.5 flex flex-col gap-2.5',
-          SEVERITY_ACTIVE[item.severity],
-        )}
-      >
-        <div className={cn('flex items-start gap-2.5', appearance === 'workspace' && 'max-sm:flex-col')}>
-          <span
-            className={cn(
-              'mt-1 size-1.5 shrink-0 rounded-full',
-              SEVERITY_DOT[item.severity],
-            )}
-          />
-          <div className={cn('min-w-0 flex-1')}>
-            {isPriorityItem(item) ? (
-              <div className={cn('mb-1')}>
-                <NeedsThisFirstTag />
-              </div>
-            ) : null}
-            <div
-              className={cn(
-                'font-medium text-foreground leading-snug',
-                appearance === 'workspace' ? 'text-sm' : 'text-xs',
-              )}
-            >
-              {item.label}
-            </div>
-          </div>
+      <li className={cn('bg-surface border rounded-md p-2.5')}>
+        <div className={cn('flex items-center gap-2.5')}>
+          <span className={cn('size-1.5 shrink-0 rounded-full', SEVERITY_DOT[item.severity])} />
+          <div className={cn('min-w-0 flex-1 text-xs font-medium text-foreground')}>{item.label}</div>
           {actions}
         </div>
-        <div className={cn('grid gap-2 pl-4.5 sm:grid-cols-2')}>
-          <div
-            className={cn('rounded-md border border-border bg-surface p-2.5')}
-          >
-            <p className={cn('m-0 text-xs text-foreground-muted')}>
-              Uploaded brief
-            </p>
-            <p
-              className={cn(
-                'm-0 mt-1 wrap-break-word text-xs font-medium text-foreground',
-              )}
-            >
-              {formatResolutionAnswerValue(
-                item.proposedValue,
-                field,
-                currency,
-              ) ?? '—'}
-            </p>
-            <MainButton
-              className={cn('mt-2 h-6 px-2.5 text-xs')}
-              isDisabled={saving || item.comparisonUnavailable || !item.proposedValue}
-              onClick={() => item.proposedValue && decide(item.proposedValue)}
-              size='sm'
-              type='button'
-              variant='outline'
-            >
-              Use brief value
-            </MainButton>
-          </div>
-          <div
-            className={cn('rounded-md border border-border bg-surface p-2.5')}
-          >
-            <p className={cn('m-0 text-xs text-foreground-muted')}>
-              Current Understanding of the Brief
-            </p>
-            <p
-              className={cn(
-                'm-0 mt-1 wrap-break-word text-xs font-medium text-foreground',
-              )}
-            >
-              {formatResolutionAnswerValue(
-                item.fieldCurrentValue,
-                field,
-                currency,
-              ) ?? '—'}
-            </p>
-            <MainButton
-              className={cn('mt-2 h-6 px-2.5 text-xs')}
-              isDisabled={saving || item.comparisonUnavailable || item.fieldCurrentValue == null}
-              onClick={() =>
-                item.fieldCurrentValue != null && decide(item.fieldCurrentValue)
-              }
-              size='sm'
-              type='button'
-              variant='outline'
-            >
-              Keep understanding value
-            </MainButton>
-          </div>
-        </div>
-        {canApproveQuestions ? (
-          <label className={cn('flex items-center gap-2 pl-4.5 text-xs text-foreground')}>
-            <Checkbox
-              checked={applyToEventDetails}
-              disabled={saving}
-              onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
-            />
-            Also update event details with this value
-          </label>
-        ) : null}
-        <div className={cn('flex gap-1.5 pl-4.5')}>
-          <MainButton
-            className={cn('h-6 px-2 text-xs')}
-            isDisabled={saving}
-            onClick={() => setMode('resolve')}
-            size='sm'
-            type='button'
-            variant='ghost'
-          >
-            Enter another value…
-          </MainButton>
-          <MainButton
-            className={cn('h-6 px-2 text-xs')}
-            isDisabled={saving}
-            onClick={() => setMode('idle')}
-            size='sm'
-            type='button'
-            variant='ghost'
-          >
-            Cancel
-          </MainButton>
-        </div>
-        {actionError && <p role='alert' className={cn('m-0 pl-4.5 text-sm text-danger')}>{actionError}</p>}
+        <Dialog
+          open={mode === 'decision' || mode === 'resolve'}
+          onOpenChange={(open) => {
+            if (!open) cancelDecision()
+          }}
+        >
+          <DialogContent className={cn('sm:max-w-xl')}>
+            <DialogHeader>
+              <DialogTitle>Resolve brief contradiction</DialogTitle>
+              <DialogDescription>
+                Choose the value to keep in the Brief Understanding. Event details change only if you select that option.
+              </DialogDescription>
+            </DialogHeader>
+            <div className={cn('text-sm font-medium text-foreground')}>{item.label}</div>
+            {mode === 'decision' ? (
+              <>
+                <div className={cn('grid gap-3 sm:grid-cols-2')}>
+                  <div className={cn('rounded-md border border-border bg-surface p-3')}>
+                    <p className={cn('m-0 text-xs text-foreground-muted')}>Uploaded brief</p>
+                    <p className={cn('m-0 mt-1 wrap-break-word text-sm font-medium text-foreground')}>
+                      {formatResolutionAnswerValue(item.proposedValue, field, currency) ?? '—'}
+                    </p>
+                    <MainButton
+                      className={cn('mt-3')}
+                      isDisabled={saving || item.comparisonUnavailable || item.proposedValue == null}
+                      onClick={() => item.proposedValue != null && decide(item.proposedValue)}
+                      size='sm'
+                      type='button'
+                      variant='outline'
+                    >
+                      Use brief value
+                    </MainButton>
+                  </div>
+                  <div className={cn('rounded-md border border-border bg-surface p-3')}>
+                    <p className={cn('m-0 text-xs text-foreground-muted')}>Current Understanding of the Brief</p>
+                    <p className={cn('m-0 mt-1 wrap-break-word text-sm font-medium text-foreground')}>
+                      {formatResolutionAnswerValue(item.fieldCurrentValue, field, currency) ?? '—'}
+                    </p>
+                    <MainButton
+                      className={cn('mt-3')}
+                      isDisabled={saving || item.comparisonUnavailable || item.fieldCurrentValue == null}
+                      onClick={() => item.fieldCurrentValue != null && decide(item.fieldCurrentValue)}
+                      size='sm'
+                      type='button'
+                      variant='outline'
+                    >
+                      Keep understanding value
+                    </MainButton>
+                  </div>
+                </div>
+                {canApproveQuestions ? (
+                  <label className={cn('flex items-center gap-2 text-sm text-foreground')}>
+                    <Checkbox
+                      checked={applyToEventDetails}
+                      disabled={saving}
+                      onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
+                    />
+                    Also update event details with this value
+                  </label>
+                ) : null}
+                <DialogFooter>
+                  <MainButton isDisabled={saving} onClick={cancelDecision} size='sm' type='button' variant='ghost'>
+                    Cancel
+                  </MainButton>
+                  <MainButton
+                    isDisabled={saving || item.comparisonUnavailable}
+                    onClick={() => setMode('resolve')}
+                    size='sm'
+                    type='button'
+                    variant='outline'
+                  >
+                    Enter another value
+                  </MainButton>
+                </DialogFooter>
+              </>
+            ) : (
+              <FormProvider {...methods}>
+                <form onSubmit={resolve} className={cn('flex flex-col gap-4')}>
+                  <ResolutionField field={field} disabled={saving} />
+                  {canApproveQuestions ? (
+                    <label className={cn('flex items-center gap-2 text-sm text-foreground')}>
+                      <Checkbox
+                        checked={applyToEventDetails}
+                        disabled={saving}
+                        onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
+                      />
+                      Also update event details with this value
+                    </label>
+                  ) : null}
+                  {actionError ? <p role='alert' className={cn('m-0 text-sm text-danger')}>{actionError}</p> : null}
+                  <DialogFooter>
+                    <MainButton isDisabled={saving} onClick={() => setMode('decision')} size='sm' type='button' variant='ghost'>
+                      Back
+                    </MainButton>
+                    <MainButton isDisabled={saving} size='sm' type='submit' variant='primary'>
+                      Continue
+                    </MainButton>
+                  </DialogFooter>
+                </form>
+              </FormProvider>
+            )}
+          </DialogContent>
+        </Dialog>
+        <ConfirmDialog
+          open={mode === 'confirm-decision'}
+          onOpenChange={(open) => {
+            if (!open) setMode('decision')
+          }}
+          title='Confirm contradiction decision?'
+          description={
+            <>Keep <strong>{formatResolutionAnswerValue(selectedAnswer, field, currency) ?? 'the selected value'}</strong> in the Brief Understanding{applyToEventDetails ? ' and update the event details' : ''}.</>
+          }
+          confirmLabel='Resolve contradiction'
+          pendingLabel='Resolving…'
+          isPending={saving}
+          onConfirm={() => void confirmDecision()}
+        >
+          {actionError ? <p role='alert' className={cn('m-0 text-sm text-danger')}>{actionError}</p> : null}
+        </ConfirmDialog>
       </li>
     )
   }
