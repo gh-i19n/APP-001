@@ -15,7 +15,11 @@ import {
   usePlanningDashboardSnapshotByEvent,
   usePlanningIssues,
 } from '../../hooks/use-corporate-plan'
-import { isBriefQuestion, isUnsettledQuestion } from '../../lib/brief-questions'
+import {
+  countUnsettledBriefQuestions,
+  isBriefQuestion,
+  isUnsettledQuestion,
+} from '../../lib/brief-questions'
 import { useNoticeDockStore } from '../../stores/notice-dock-store'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
@@ -140,6 +144,7 @@ export function OpenQuestionsView() {
   const openQuestions = questions.filter(
     (question) => isUnsettledQuestion(question.status),
   )
+  const openQuestionCount = countUnsettledBriefQuestions(issues.data ?? [])
   const resolvedCount = questions.filter((question) => question.status === 'RESOLVED').length
   const dismissedCount = questions.filter((question) => question.status === 'DISMISSED').length
   const answeredCount = questions.filter((question) => question.status === 'ANSWERED').length
@@ -228,7 +233,7 @@ export function OpenQuestionsView() {
               <DecisionOverview
                 awaitingClientCount={awaitingClientCount}
                 eventId={eventId}
-                openCount={openQuestions.length}
+                openCount={openQuestionCount}
                 resolvedCount={resolvedCount}
                 dismissedCount={dismissedCount}
                 answeredCount={answeredCount}

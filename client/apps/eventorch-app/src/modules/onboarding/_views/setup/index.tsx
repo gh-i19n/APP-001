@@ -20,7 +20,6 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useSession } from "@/lib/session";
 import { CreateEventChooserView } from "@/modules/events";
 import { useCompleteOnboardingMutation } from "../../services/onboarding.service";
-import { QuickStartPrompts } from "../../_components/quick-start-prompts";
 import { requiredPublicEnv } from "@/lib/env";
 
 const PORTAL_URL = requiredPublicEnv(
@@ -37,7 +36,6 @@ export function OnboardingSetup() {
   const router = useRouter();
   const { data: session, refresh } = useSession();
   const completeOnboarding = useCompleteOnboardingMutation();
-  const [initialPrompt, setInitialPrompt] = useState<string | undefined>();
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const userType = session?.user?.userType ?? null;
@@ -168,19 +166,16 @@ export function OnboardingSetup() {
         </Card>
       ) : (
         <>
-          <QuickStartPrompts onSelect={setInitialPrompt} />
           <CreateEventChooserView
             description="Paste or upload a brief to prepare a reviewable Brief Understanding, or enter the event details yourself."
             heading="Plan your first event"
             initialMode="brief"
-            initialPrompt={initialPrompt}
-            key={initialPrompt ?? "choose"}
             onCreated={handleCreated}
             showBreadcrumb={false}
             centerInViewport={false}
           />
           <MainButton
-            className="self-start"
+            className="self-center"
             type="button"
             variant="outline"
             isDisabled={busy}

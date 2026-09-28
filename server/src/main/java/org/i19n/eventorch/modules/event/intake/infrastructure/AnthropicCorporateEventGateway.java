@@ -464,6 +464,11 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
             accessibilityAndInclusion, catering, accommodation, transportAndLogistics,
             avProductionAndTechnology, brandingAndSignage, sustainability, complianceAndGovernance,
             assumptions, clarificationQuestions, contradictions, overallConfidence.
+            Each assumption is { assumption, basis, needsReview, fieldPath, proposedValue }.
+            Every needsReview=true item must carry a canonical fieldPath and a JSON scalar
+            proposedValue that directly resolves it from the brief. Do not flag a fact already
+            stated clearly, including a named venue. Use needsReview=false when no supported
+            value can be proposed.
             audience must include attendanceRange, audienceProfile, audienceSegments[],
             breakdown[], onsitePlanningCount, onlinePlanningCount, totalReach, language
             and demographics. onsitePlanningCount is the TOTAL on-site headcount (the
@@ -1092,7 +1097,10 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
             list.add(new CorporateEventNormalization.AssumptionItem(
                 stringValue(item.get("assumption")),
                 stringValue(item.get("basis")),
-                booleanValue(item.get("needsReview"))
+                booleanValue(item.get("needsReview")),
+                stringValue(item.get("fieldPath")),
+                item.get("proposedValue") == null || item.get("proposedValue").isNull()
+                    ? null : item.get("proposedValue").toString()
             ));
         }
         return List.copyOf(list);

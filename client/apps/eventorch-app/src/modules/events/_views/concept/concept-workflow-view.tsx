@@ -25,6 +25,7 @@ import {
   type ConceptWorkflowStep,
   type ConceptWorkflowStepId,
 } from "./concept-workflow-model";
+import { countUnsettledBriefQuestions } from "../../lib/brief-questions";
 
 const stepActionLabels: Record<ConceptWorkflowStepId, string> = {
   brief: "Add brief",
@@ -97,9 +98,7 @@ export function ConceptWorkflowView() {
     );
   }
 
-  const openQuestionCount = (issues.data ?? []).filter(
-    (issue) => !["RESOLVED", "DISMISSED", "CLOSED"].includes(issue.status),
-  ).length;
+  const openQuestionCount = countUnsettledBriefQuestions(issues.data ?? []);
   const latestApproval = (approvals.data ?? []).find(
     (approval) => approval.subjectType === "EVENT_PLAN",
   );

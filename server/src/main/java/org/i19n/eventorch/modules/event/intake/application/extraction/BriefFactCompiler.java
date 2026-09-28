@@ -11,9 +11,14 @@ import java.util.*;
 /** One deterministic boundary between provider proposals and saved planning facts. */
 @Component
 public class BriefFactCompiler {
+    public static final String GENERIC_FACT_REVIEW_ASSUMPTION = "Some extracted details need review.";
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final BriefDateNormalizer dates;
-    public BriefFactCompiler(BriefDateNormalizer dates) { this.dates = dates; }
+    private final BriefTimezoneInference timezoneInference;
+    public BriefFactCompiler(BriefDateNormalizer dates, BriefTimezoneInference timezoneInference) {
+        this.dates = dates;
+        this.timezoneInference = timezoneInference;
+    }
     public static final Map<String, String> PATHS = Map.ofEntries(
         Map.entry("name", "eventIdentity.eventName"),
         Map.entry("corporateClient", "eventIdentity.hostOrganisation"),
@@ -41,27 +46,18 @@ public class BriefFactCompiler {
         Set<String> disputed = new HashSet<>();
         Map<String, BriefExtractionResult.ExtractedField> evidence = new HashMap<>();
         String normalizedSource = evidenceText(source);
-        boolean needsFactReview = false;
         for (var field : result.extractedFields() == null ? List.<BriefExtractionResult.ExtractedField>of() : result.extractedFields()) {
             if (field == null || field.fieldPath() == null) continue;
             String path = PATHS.getOrDefault(field.fieldPath(), field.fieldPath());
             if (!PATHS.containsValue(path) && !Set.of("eventIdentity.dates", "startDate", "endDate").contains(path)) continue;
-            if (field.status() != ExtractionStatus.EXPLICIT || field.isInferred()) {
-                if (field.status() != ExtractionStatus.MISSING) needsFactReview = true;
-                continue;
-            }
-            if (field.value() == null) {
-                needsFactReview = true;
-                continue;
-            }
+            if (field.status() != ExtractionStatus.EXPLICIT || field.isInferred()) continue;
+            if (field.value() == null) continue;
             if (field.sourceText() == null || evidenceText(field.sourceText()).isBlank()
                     || !normalizedSource.contains(evidenceText(field.sourceText()))) {
-                needsFactReview = true;
                 continue;
             }
             Object value = canonical(path, field.value());
             if (value == null || !supportedByQuote(path, value, field.sourceText(), source)) {
-                needsFactReview = true;
                 continue;
             }
             if (path.equals("startDate") || path.equals("endDate")) path = "eventIdentity.dates";
@@ -88,16 +84,28 @@ public class BriefFactCompiler {
             Object first=canonical(path,conflict.value1()),second=canonical(path,conflict.value2());
             if(first==null || second==null || first.equals(second)
                 || !supportedByQuote(path,first,source,source) || !supportedByQuote(path,second,source,source)) {
-                needsFactReview = true;
                 continue;
             }
             if(disputed.add(path)) conflicts.add(new CorporateEventNormalization.ContradictionItem(path,first.toString(),path,second.toString(),""));
         }
         disputed.forEach(values::remove);
+
+        String inferredTimezone = inferTimezoneFromCountry(candidate, source, values);
+        if (inferredTimezone != null) {
+            values.put("eventIdentity.timezone", inferredTimezone);
+            String country = candidate.venueAndSpaces().country().strip();
+            evidence.put("eventIdentity.timezone", BriefExtractionResult.ExtractedField.inferredField(
+                "eventIdentity.timezone", inferredTimezone, null, "Venue location", country,
+                true, null));
+        }
         if (values.isEmpty() && conflicts.isEmpty()) throw failure("No reliable event details were extracted. Your source is saved; retry or provide a clearer document.");
         values.forEach((path, value) -> {
             set(root, path, mapper.valueToTree(value));
             var field = evidence.get(path);
+            if (field != null && field.isInferred()) {
+                accepted.add(field);
+                return;
+            }
             if (path.equals("eventIdentity.dates")) {
                 @SuppressWarnings("unchecked") var list = (List<String>) value;
                 accepted.add(BriefExtractionResult.ExtractedField.explicitField("startDate", list.getFirst(), field.confidence(), field.sourceSection(), field.sourceText()));
@@ -122,16 +130,62 @@ public class BriefFactCompiler {
         root.set("contradictions", mapper.valueToTree(publishedConflicts));
         List<CorporateEventNormalization.AssumptionItem> assumptions = new ArrayList<>(
             result.assumptions() == null ? List.of() : result.assumptions());
-        if (needsFactReview) {
+        assumptions.removeIf(item -> item != null
+            && GENERIC_FACT_REVIEW_ASSUMPTION.equals(item.assumption()));
+        String sourceEvidence = evidenceText(source);
+        String explicitVenue = candidate.venueAndSpaces() == null
+            ? null : candidate.venueAndSpaces().venueName();
+        if (explicitVenue != null && !explicitVenue.isBlank()
+                && sourceEvidence.contains(evidenceText(explicitVenue))) {
+            assumptions.removeIf(item -> item != null
+                && ("venueAndSpaces.venueName".equals(item.fieldPath())
+                    || "venueAndSpaces.confirmed".equals(item.fieldPath())
+                    || (item.assumption() != null
+                        && item.assumption().toLowerCase(Locale.ROOT).contains("venue")
+                        && item.basis() != null
+                        && item.basis().toLowerCase(Locale.ROOT).contains("explicitly named"))));
+        }
+        if (inferredTimezone != null) {
             assumptions.add(new CorporateEventNormalization.AssumptionItem(
-                "Some extracted details need review.",
-                "One or more proposed values could not be matched and validated against their source text, so they were left out of the event details.",
-                true));
+                "Timezone inferred from the venue country.",
+                "The brief names " + candidate.venueAndSpaces().country().strip()
+                    + " as the venue country. Its single timezone is " + inferredTimezone
+                    + ". Confirm this matches the venue.",
+                true, "eventIdentity.timezone",
+                "\"" + inferredTimezone.replace("\\", "\\\\").replace("\"", "\\\"") + "\""));
         }
         root.set("assumptions", mapper.valueToTree(assumptions));
         CorporateEventNormalization normalized = mapper.treeToValue(root, CorporateEventNormalization.class);
         return new BriefAnalysisResult(result.classification(), normalized,
             assumptions, List.of(), accepted);
+    }
+
+    private String inferTimezoneFromCountry(
+            CorporateEventNormalization candidate,
+            String source,
+            Map<String, Object> acceptedValues) {
+        if (acceptedValues.containsKey("eventIdentity.timezone")
+                || acceptedValues.isEmpty()
+                || candidate.venueAndSpaces() == null
+                || candidate.venueAndSpaces().country() == null) return null;
+
+        String country = candidate.venueAndSpaces().country().strip();
+        if (country.isBlank() || !evidenceText(source).contains(evidenceText(country))) return null;
+
+        String venueAddress = candidate.venueAndSpaces().venueAddress();
+        String city = candidate.venueAndSpaces().city();
+        boolean countryBelongsToVenue = venueAddress != null
+                && !venueAddress.isBlank()
+                && evidenceText(source).contains(evidenceText(venueAddress))
+                && evidenceText(source).indexOf(evidenceText(venueAddress))
+                    <= evidenceText(source).lastIndexOf(evidenceText(country));
+        countryBelongsToVenue |= city != null
+                && evidenceText(source).contains(evidenceText(city))
+                && evidenceText(source).indexOf(evidenceText(city))
+                    <= evidenceText(source).lastIndexOf(evidenceText(country));
+        if (!countryBelongsToVenue) return null;
+
+        return timezoneInference.inferUniqueCountryZone(country).orElse(null);
     }
 
     private Object canonical(String path, String raw) {

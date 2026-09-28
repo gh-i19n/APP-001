@@ -61,11 +61,9 @@ function mapImpactData(response: PlanImpactPreviewResponse): ImpactPreviewData {
 }
 
 /**
- * Fields the Brief Understanding owns. When a UOB exists these are read-only on
- * the event form — they are edited in the Brief Understanding and projected onto
- * the event one-directionally (brief → UOB → event), so the form can never push
- * a rival value or raise a contradiction. Planner-operational fields
- * (lead planner, planning deadline, event type) stay editable here.
+ * Fields derived from the uploaded source brief. When an Understanding exists,
+ * these remain read-only here and are corrected by adding an updated brief.
+ * Planner-operational fields (lead planner and planning deadline) stay editable.
  */
 const BRIEF_DERIVED_FIELDS: ReadonlySet<string> = new Set([
   "name",
@@ -102,7 +100,7 @@ export interface EditEventFormProps {
   readonly initialFocusField?: "leadPlannerId";
   readonly eventId: string;
   readonly planActive?: boolean;
-  /** When true, brief-derived fields render read-only (edited in the UOB). */
+  /** When true, brief-derived fields remain source-owned and read-only. */
   readonly hasUnderstanding?: boolean;
   readonly defaults: {
     readonly name: string;
@@ -495,14 +493,13 @@ export function EditEventForm({
             tone="neutral"
           >
             <p className="m-0">
-              Brief details are managed in the Brief Understanding — the source
-              of truth for this event.{" "}
+              Details from the uploaded brief are read-only. Add an updated
+              brief to correct the event understanding.{" "}
               <Link
-                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                href={`/events/${params.eventId ?? eventId}/concept/understanding`}
+                className="font-medium text-primary hover:underline"
+                href={`/events/${params.eventId ?? eventId}/concept/brief`}
               >
-                Edit in Brief Understanding
-                <Icon name="ArrowRight2" size={12} />
+                Add updated brief
               </Link>
             </p>
           </InlineNotice>

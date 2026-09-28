@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.intake.application.extraction.AudienceDerivationCalculator;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefTimezoneInference;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
@@ -43,7 +43,7 @@ public class BriefUnderstandingService {
     private final org.i19n.eventorch.modules.event.intake.application.port.BriefAttemptStore attempts;
     private final BriefUnderstandingVersionPort versionRepository;
     private final BriefUnderstandingAnswerMergeService answerMergeService;
-    private final AudienceDerivationCalculator audienceDerivationCalculator;
+    private final BriefTimezoneInference timezoneInference;
     private final ApplicationEventPublisher events;
     private final ConceptBaselineService conceptBaselineService;
     private final EventTypeClassifier eventTypeClassifier;
@@ -209,6 +209,7 @@ public class BriefUnderstandingService {
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
         }
+        ensureReviewItemsHandled(understanding);
 
         if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED) {
             return response(understanding);
@@ -271,105 +272,6 @@ public class BriefUnderstandingService {
                     "The brief understanding changed after this review was sent. Send the latest version for review.");
         }
         return confirm(planId, userId);
-    }
-
-    @Transactional
-    public BriefUnderstandingResponse patchDraftSection(
-            UUID planId,
-            String sectionKey,
-            Map<String, JsonNode> fields) {
-        conceptBaselineService.requireEditablePlan(planId);
-        BriefUnderstanding understanding = requireUnderstanding(planId);
-
-        ObjectNode root;
-        try {
-            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
-        } catch (Exception exception) {
-            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
-        }
-
-        JsonNode sectionNode = root.get(sectionKey);
-        ObjectNode section;
-        if (sectionNode == null || sectionNode.isNull() || !sectionNode.isObject()) {
-            section = objectMapper.createObjectNode();
-            root.set(sectionKey, section);
-        } else {
-            section = (ObjectNode) sectionNode;
-        }
-
-        fields.forEach(section::set);
-
-        try {
-            understanding.setDraftJson(objectMapper.writeValueAsString(root));
-        } catch (Exception exception) {
-            throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
-        }
-
-        if (understanding.getStatus() == BriefUnderstandingStatus.CONFIRMED
-                || understanding.getStatus() == BriefUnderstandingStatus.DRAFT) {
-            understanding.setStatus(resolveStatusAfterEdit(understanding));
-        }
-
-        // An edited section reopens its chapter — confirmation must reflect
-        // what the planner has actually reviewed.
-        String chapter = SECTION_TO_CHAPTER.get(sectionKey);
-        if (chapter != null) {
-            Set<String> confirmed = readConfirmedChapters(understanding);
-            if (confirmed.remove(chapter)) {
-                writeConfirmedChapters(understanding, confirmed);
-            }
-        }
-
-        return response(understandingRepository.saveUnderstanding(understanding));
-    }
-
-    /**
-     * Recomputes the audience section's derived values (segment counts,
-     * onsite/online planning counts, total reach, expected attendance) after
-     * a planner edit, through the canonical derivation owned by
-     * {@link CorporateEventNormalization.Audience} via
-     * {@link AudienceDerivationCalculator}.
-     */
-    @Transactional
-    public BriefUnderstandingResponse reconcileAudienceDerivedFields(
-            UUID planId,
-            Set<String> editedFields) {
-        conceptBaselineService.requireEditablePlan(planId);
-        BriefUnderstanding understanding = requireUnderstanding(planId);
-
-        ObjectNode root;
-        try {
-            root = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
-        } catch (Exception exception) {
-            throw new IllegalStateException("Failed to read the Brief Understanding.", exception);
-        }
-
-        JsonNode audienceNode = root.get("audience");
-        if (audienceNode == null || !audienceNode.isObject()) {
-            return response(understanding);
-        }
-
-        CorporateEventNormalization.Audience audience;
-        try {
-            audience = objectMapper.treeToValue(
-                    audienceNode,
-                    CorporateEventNormalization.Audience.class);
-        } catch (Exception exception) {
-            throw new IllegalStateException("Failed to read the audience section.", exception);
-        }
-
-        CorporateEventNormalization.Audience reconciled = audienceDerivationCalculator.reconcileAfterEdit(audience,
-                editedFields);
-        ((ObjectNode) audienceNode).setAll(
-                (ObjectNode) objectMapper.valueToTree(reconciled));
-
-        try {
-            understanding.setDraftJson(objectMapper.writeValueAsString(root));
-        } catch (Exception exception) {
-            throw new IllegalStateException("Failed to store the Brief Understanding.", exception);
-        }
-
-        return response(understandingRepository.saveUnderstanding(understanding));
     }
 
     private boolean hasContradictionResolution(
@@ -451,13 +353,7 @@ public class BriefUnderstandingService {
                 && Objects.equals(textOrNull(item.get("resolution")), target.resolution());
     }
 
-    /**
-     * Marks an assumption as reviewed. Unlike contradictions and clarification
-     * questions, an assumption is advisory context the AI noted — there is
-     * nothing to "resolve," only to acknowledge — so this clears the
-     * {@code needsReview} flag in place rather than removing the entry: the
-     * assumption itself remains valid documented context.
-     */
+    /** Applies the review note's proposed canonical value and records the planner's approval. */
     @Transactional
     public BriefUnderstandingResponse acknowledgeAssumption(
             UUID planId,
@@ -473,15 +369,22 @@ public class BriefUnderstandingService {
         }
 
         JsonNode assumptionsNode = root.get("assumptions");
+        boolean found = false;
         if (assumptionsNode instanceof ArrayNode assumptions) {
             for (JsonNode item : assumptions) {
                 if (item instanceof ObjectNode assumptionNode
                         && Objects.equals(textOrNull(assumptionNode.get("assumption")), target.assumption())
                         && Objects.equals(textOrNull(assumptionNode.get("basis")), target.basis())) {
+                    applyAssumptionProposal(root, assumptionNode);
                     assumptionNode.put("needsReview", false);
+                    reopenEditedChapter(understanding, textOrNull(assumptionNode.get("fieldPath")));
+                    found = true;
                     break;
                 }
             }
+        }
+        if (!found) {
+            throw new NoSuchElementException("This review note has changed. Refresh the Brief and try again.");
         }
 
         try {
@@ -489,7 +392,108 @@ public class BriefUnderstandingService {
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to store the Understanding of the Brief.", exception);
         }
+        understanding.setStatus(resolveStatusAfterEdit(understanding));
         return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    /** Applies a planner-approved, scalar proposal to an existing canonical field. */
+    private void applyAssumptionProposal(ObjectNode root, ObjectNode assumption) {
+        if (!materializeLegacyProposal(root, assumption)) {
+            throw new IllegalStateException(
+                    "This review note has no source-backed value to apply. Upload an updated brief with the correction.");
+        }
+        String fieldPath = textOrNull(assumption.get("fieldPath"));
+        String proposedValue = textOrNull(assumption.get("proposedValue"));
+        String[] path = fieldPath.split("\\.");
+        if (path.length < 2 || path.length > 4
+                || !fieldPath.matches("[A-Za-z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9]*){1,3}")) {
+            throw new IllegalStateException("This review note points to an invalid Brief Understanding field.");
+        }
+        JsonNode proposed;
+        try {
+            proposed = objectMapper.readTree(proposedValue);
+        } catch (Exception exception) {
+            throw new IllegalStateException("This review note contains an invalid proposed value.", exception);
+        }
+        if (proposed == null || proposed.isNull() || !proposed.isValueNode()) {
+            throw new IllegalStateException("This review note must propose a single value for the Brief Understanding.");
+        }
+
+        JsonNode current = root;
+        for (int index = 0; index < path.length - 1; index++) {
+            current = current.get(path[index]);
+            if (current == null || !current.isObject()) {
+                throw new IllegalStateException("This review note points to a field that is no longer available.");
+            }
+        }
+        ObjectNode section = (ObjectNode) current;
+        String fieldName = path[path.length - 1];
+        JsonNode existing = section.get(fieldName);
+        if (existing == null || existing.isObject() || existing.isArray()) {
+            throw new IllegalStateException("This review note points to a field that cannot be updated safely.");
+        }
+        if (!existing.isNull() && existing.isBoolean() != proposed.isBoolean()
+                || !existing.isNull() && existing.isNumber() != proposed.isNumber()
+                || !existing.isNull() && existing.isTextual() != proposed.isTextual()) {
+            throw new IllegalStateException("The proposed value does not match the field type.");
+        }
+        section.set(fieldName, proposed);
+    }
+
+    /** Gives legacy notes a deterministic proposal, or removes them from the actionable review queue. */
+    private boolean materializeLegacyProposal(ObjectNode root, ObjectNode assumption) {
+        String fieldPath = textOrNull(assumption.get("fieldPath"));
+        String proposedValue = textOrNull(assumption.get("proposedValue"));
+        if (fieldPath != null && proposedValue != null) return true;
+
+        String note = textOrNull(assumption.get("assumption"));
+        String basis = textOrNull(assumption.get("basis"));
+        String normalizedNote = note == null ? "" : note.toLowerCase(java.util.Locale.ROOT);
+        if (normalizedNote.contains("timezone")) {
+            String country = root.path("venueAndSpaces").path("country").asString(null);
+            if (country == null && basis != null) {
+                java.util.regex.Matcher countryAtEnd = java.util.regex.Pattern
+                        .compile(",\\s*([A-Z][A-Za-z ]+)[.]?$")
+                        .matcher(basis);
+                if (countryAtEnd.find()) country = countryAtEnd.group(1).strip();
+            }
+            String timezone = timezoneInference.inferUniqueCountryZone(country).orElse(null);
+            if (timezone == null && basis != null) {
+                java.util.regex.Matcher namedZone = java.util.regex.Pattern
+                        .compile("single timezone is ([A-Za-z0-9_+./-]+)")
+                        .matcher(basis);
+                if (namedZone.find()) timezone = namedZone.group(1);
+            }
+            if (timezone == null && normalizedNote.contains("china standard time")) {
+                timezone = "Asia/Shanghai";
+            }
+            if (timezone != null) {
+                assumption.put("fieldPath", "eventIdentity.timezone");
+                assumption.put("proposedValue", "\"" + timezone + "\"");
+                return true;
+            }
+        }
+        if (normalizedNote.contains("budget") && normalizedNote.contains("inclusive of vat")) {
+            assumption.put("fieldPath", "budget.isInclusiveOfVat");
+            assumption.put("proposedValue", "true");
+            return true;
+        }
+        if (normalizedNote.contains("no online attendance")) {
+            assumption.put("fieldPath", "audience.onlinePlanningCount");
+            assumption.put("proposedValue", "0");
+            return true;
+        }
+        assumption.put("needsReview", false);
+        return false;
+    }
+
+    private void reopenEditedChapter(BriefUnderstanding understanding, String fieldPath) {
+        if (fieldPath == null) return;
+        String section = fieldPath.substring(0, fieldPath.indexOf('.'));
+        String chapter = SECTION_TO_CHAPTER.get(section);
+        if (chapter == null) return;
+        Set<String> confirmed = readConfirmedChapters(understanding);
+        if (confirmed.remove(chapter)) writeConfirmedChapters(understanding, confirmed);
     }
 
     private String textOrNull(JsonNode node) {
@@ -581,7 +585,8 @@ public class BriefUnderstandingService {
      * least one confirmed
      * version exists. This ensures the planner has reviewed the brief at least once
      * while still
-     * allowing any subsequent UOB edits to be reflected immediately in big idea
+     * allowing accepted source updates and planner-approved flagged values to be
+     * reflected immediately in big idea
      * generation.
      */
     @Transactional(readOnly = true)
@@ -654,11 +659,40 @@ public class BriefUnderstandingService {
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
         }
+        if ("uob-confirmation".equals(chapterId)) {
+            ensureReviewItemsHandled(understanding);
+        }
 
         Set<String> confirmed = readConfirmedChapters(understanding);
         confirmed.add(chapterId);
         writeConfirmedChapters(understanding, confirmed);
         return response(understandingRepository.saveUnderstanding(understanding));
+    }
+
+    private void ensureReviewItemsHandled(BriefUnderstanding understanding) {
+        ObjectNode draft;
+        try {
+            draft = (ObjectNode) objectMapper.readTree(understanding.getDraftJson());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to read the Understanding of the Brief.", exception);
+        }
+        JsonNode itemsNode = draft.get("assumptions");
+        boolean assumptionsRemain = false;
+        if (itemsNode instanceof ArrayNode items) {
+            for (JsonNode item : items) {
+                if (item instanceof ObjectNode assumption
+                        && assumption.path("needsReview").asBoolean(false)
+                        && !org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler
+                                .GENERIC_FACT_REVIEW_ASSUMPTION.equals(assumption.path("assumption").asString())
+                        && materializeLegacyProposal(draft, assumption)) {
+                    assumptionsRemain = true;
+                    break;
+                }
+            }
+        }
+        if (assumptionsRemain) {
+            throw new IllegalStateException("Apply the proposed values to the Brief Understanding before confirming this check.");
+        }
     }
 
     /** Records the planner's review of every canonical chapter in one action. */
@@ -672,6 +706,7 @@ public class BriefUnderstandingService {
                 deserialize(understanding.getDraftJson()))) {
             throw new IllegalStateException("This brief has no reliable analysis. Reprocess its saved source before confirming it.");
         }
+        ensureReviewItemsHandled(understanding);
 
         Set<String> confirmed = readConfirmedChapters(understanding);
         confirmed.addAll(UNDERSTANDING_CHAPTERS);
@@ -761,8 +796,8 @@ public class BriefUnderstandingService {
         try {
             JsonNode rootNode = objectMapper.readTree(json);
             JsonNode contradictionsNode = rootNode.get("contradictions");
-            if (rootNode instanceof ObjectNode root
-                    && contradictionsNode != null && contradictionsNode.isArray()) {
+            if (rootNode instanceof ObjectNode root) {
+                if (contradictionsNode != null && contradictionsNode.isArray()) {
                 ArrayNode kept = objectMapper.createArrayNode();
                 for (JsonNode entry : contradictionsNode) {
                     JsonNode field2 = entry.get("field2");
@@ -773,6 +808,19 @@ public class BriefUnderstandingService {
                     kept.add(entry);
                 }
                 root.set("contradictions", kept);
+                }
+                JsonNode assumptionsNode = root.get("assumptions");
+                if (assumptionsNode instanceof ArrayNode assumptions) {
+                    for (JsonNode entry : assumptions) {
+                        if (entry instanceof ObjectNode assumption
+                                && assumption.path("needsReview").asBoolean(false)
+                                && !org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler
+                                        .GENERIC_FACT_REVIEW_ASSUMPTION.equals(assumption.path("assumption").asString())
+                                && !materializeLegacyProposal(root, assumption)) {
+                            assumption.put("needsReview", false);
+                        }
+                    }
+                }
                 return objectMapper.treeToValue(root, CorporateEventNormalization.class);
             }
         } catch (Exception exception) {

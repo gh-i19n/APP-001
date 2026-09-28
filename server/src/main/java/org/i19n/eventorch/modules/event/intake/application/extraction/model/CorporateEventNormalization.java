@@ -236,7 +236,11 @@ public record CorporateEventNormalization(
     }
 
     public record AssumptionItem(
-            String assumption, String basis, boolean needsReview) {
+            String assumption, String basis, boolean needsReview,
+            String fieldPath, String proposedValue) {
+        public AssumptionItem(String assumption, String basis, boolean needsReview) {
+            this(assumption, basis, needsReview, null, null);
+        }
     }
 
     public record ClarificationQuestionItem(

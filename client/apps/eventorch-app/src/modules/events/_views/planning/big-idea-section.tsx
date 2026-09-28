@@ -56,7 +56,7 @@ import {
 import type { ClientContact } from '../../types/corporate-planning'
 import { useEventAuthorization } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
-import { isBriefQuestion, isUnsettledQuestion } from '../../lib/brief-questions'
+import { countUnsettledBriefQuestions } from '../../lib/brief-questions'
 
 // ---- shared primitives ----
 
@@ -1364,10 +1364,8 @@ export function BigIdeaSection({
   const hasConfirmedBrief = Boolean(understandingQuery.data?.latestConfirmedVersionId)
   const briefHasNewEdits = hasConfirmedBrief && understandingQuery.data?.status !== 'CONFIRMED'
   const hasObjectives = (objectivesQuery.data?.length ?? 0) > 0
-  const unresolvedBriefIssues = (planningIssuesQuery.data ?? []).filter(
-    (issue) => isBriefQuestion(issue) && isUnsettledQuestion(issue.status),
-  )
-  const hasUnresolvedBriefIssues = unresolvedBriefIssues.length > 0
+  const unresolvedBriefIssueCount = countUnsettledBriefQuestions(planningIssuesQuery.data ?? [])
+  const hasUnresolvedBriefIssues = unresolvedBriefIssueCount > 0
   const briefIssuesChecked = planningIssuesQuery.isSuccess && !hasUnresolvedBriefIssues
   const prerequisitesReady = hasConfirmedBrief && hasObjectives && briefIssuesChecked
     && briefChangesQuery.isSuccess && briefChangesQuery.data.length === 0
@@ -1529,7 +1527,7 @@ export function BigIdeaSection({
             ) : planningIssuesQuery.isLoading ? (
               <p className='m-0 text-xs text-foreground-muted'>Checking the Brief for unresolved contradictions…</p>
             ) : hasUnresolvedBriefIssues ? (
-              <p className='m-0 text-xs text-foreground-muted'>Resolve {unresolvedBriefIssues.length} brief {unresolvedBriefIssues.length === 1 ? 'contradiction' : 'contradictions'} before generating the Big Idea.</p>
+              <p className='m-0 text-xs text-foreground-muted'>Resolve {unresolvedBriefIssueCount} brief {unresolvedBriefIssueCount === 1 ? 'contradiction' : 'contradictions'} before generating the Big Idea.</p>
             ) : understandingQuery.isError || objectivesQuery.isError ? (
               <p className='m-0 text-xs text-foreground-muted'>Could not check the brief or objectives. Reload this page and try again.</p>
             ) : !hasConfirmedBrief ? (

@@ -418,7 +418,6 @@ export function ResolutionItemCard({
   readonly currency?: ResolutionEngineProps['currency']
   readonly clientContacts?: ReadonlyArray<ClientContact>
   readonly briefConfirmed?: boolean
-  readonly briefEdited?: boolean
   readonly currentUserId?: string | null
   readonly canManageQuestions?: boolean
   readonly canApproveQuestions?: boolean

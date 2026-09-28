@@ -21,6 +21,7 @@ import { useLogout } from '@/modules/auth'
 import { NotificationBell } from '../../collaboration/notification-bell'
 import { useEventStream } from '../../../hooks/use-event-stream'
 import { usePlanningIssues } from '../../../hooks/use-corporate-plan'
+import { countUnsettledBriefQuestions } from '../../../lib/brief-questions'
 import { useApprovals } from '../../../hooks/use-approvals'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
@@ -109,9 +110,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
   )
 
   const stageStates = resolveStageStates(eventStageStates, eventStatus)
-  const openQuestionCount = (planningIssues.data ?? []).filter(
-    (issue) => !['RESOLVED', 'DISMISSED', 'CLOSED'].includes(issue.status),
-  ).length
+  const openQuestionCount = countUnsettledBriefQuestions(planningIssues.data ?? [])
   const currentStage = deriveCurrentStage(stageStates)
   const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
   const settingsPageLabel = settingsPageLabels[pathname]
@@ -145,7 +144,7 @@ export function DesignShell({ active, children }: DesignShellProperties) {
       <EventSidebar
         active={active}
         eventId={eventId}
-        openQuestionCount={eventId ? openQuestionCount : undefined}
+        openQuestionCount={planningIssues.isSuccess ? openQuestionCount : undefined}
         stageStates={stageStates}
       />
       <SidebarInset className={cn('flex min-h-0 min-w-0 flex-col bg-background overflow-hidden')}>

@@ -1,7 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
+import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
@@ -67,7 +67,7 @@ public class EventService {
     private final TenantContext tenantContext;
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
-    private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
+    private final BriefUnderstandingPort briefUnderstandingPort;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
@@ -103,7 +103,7 @@ public class EventService {
         event.setBlockPropagation(BlockPropagation.SOFT);
         event.setVenueName(command.getVenueName());
         event.setVenueAddress(command.getVenueAddress());
-        event.setTimezone(command.getTimezone() != null ? command.getTimezone() : "UTC");
+        event.setTimezone(command.getTimezone());
         event.setStartDate(command.getStartDate());
         event.setEndDate(command.getEndDate());
         event.setAttendeeCount(command.getAttendeeCount());
@@ -294,12 +294,10 @@ public class EventService {
         Set<String> updatedFields = new HashSet<>();
 
         // When a Brief Understanding owns this event, brief-derived fields are
-        // read-only here: they are edited in the UOB and projected onto the
-        // event one-directionally (brief -> UOB -> event). Only planner-
-        // operational fields stay editable, and no reverse form-to-UOB
-        // reconciliation runs, so a form save can never raise a contradiction.
-        // Manual events with no UOB keep full editability.
-        boolean hasUob = briefUnderstandingEditService.hasUnderstanding(eventId);
+        // read-only here. Correct them by uploading a revised source brief;
+        // only planner-operational fields stay editable. Manual events with no
+        // UOB keep full editability.
+        boolean hasUob = briefUnderstandingPort.findByEventId(eventId).isPresent();
 
         if (!hasUob) {
             if (command.getName() != null) {

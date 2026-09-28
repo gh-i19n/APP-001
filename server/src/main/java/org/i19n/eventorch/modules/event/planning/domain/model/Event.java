@@ -24,6 +24,7 @@ import org.i19n.eventorch.shared.TenantAwareEntity;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Entity
@@ -57,8 +58,21 @@ public class Event extends TenantAwareEntity {
     @Column(name = "venue_address", columnDefinition = "TEXT")
     private String venueAddress;
 
-    @Column(nullable = false, length = 50)
-    private String timezone = "UTC";
+    @Column(nullable = true, length = 50)
+    private String timezone;
+
+    /** Null means the event's local timezone is not known yet. */
+    public void setTimezone(String timezone) {
+        if (timezone == null || timezone.isBlank()) {
+            this.timezone = null;
+            return;
+        }
+        try {
+            this.timezone = ZoneId.of(timezone.strip()).getId();
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("Choose a valid IANA timezone.", exception);
+        }
+    }
 
     @Column(name = "start_date")
     private LocalDate startDate;

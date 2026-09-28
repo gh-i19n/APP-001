@@ -1042,23 +1042,6 @@ export class CorporateEventPlanService {
     );
   }
 
-  async patchUobSection(
-    planId: string,
-    sectionKey: string,
-    fields: Record<string, unknown>,
-  ): Promise<BriefUnderstanding | null> {
-    const response = await this.http.patch<ApiResponse<BriefUnderstanding>>(
-      `/api/v1/planning/plans/${planId}/understanding/draft`,
-      { sectionKey, fields },
-    );
-    if (response?.data?.status === "success") {
-      return response.data.data ?? null;
-    }
-    throw new Error(
-      response?.data?.message ?? "Unable to update the Brief Understanding.",
-    );
-  }
-
   /**
    * Dismisses an intra-document contradiction (the AI's own draft
    * disagreeing with itself). Brief-drift contradictions — field2 starting

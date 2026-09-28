@@ -7,7 +7,6 @@ import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.BriefUnderstandingExportService;
 import org.i19n.eventorch.modules.event.planning.application.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -19,7 +18,6 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradic
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceRequirementRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
@@ -48,7 +46,6 @@ public class CorporateEventPlanController {
 
     private final CorporatePlanGenerationService planGenerationService;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final ApplyBriefUnderstandingEditService applyBriefUnderstandingEditService;
     private final BriefUnderstandingReviewService briefUnderstandingReviewService;
     private final BriefUnderstandingExportService briefUnderstandingExportService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
@@ -101,17 +98,6 @@ public class CorporateEventPlanController {
                     result.failedRecipients())));
     }
 
-    @Operation(summary = "Patch a section in the draft Understanding of the Brief")
-    @PatchMapping("/{planId}/understanding/draft")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> patchUnderstandingDraftSection(
-            @PathVariable UUID planId,
-            @Valid @RequestBody PatchUobSectionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                applyBriefUnderstandingEditService.patchDraftSection(
-                        planId, request.sectionKey(), request.fields())));
-    }
-
     @Operation(summary = "Dismiss an intra-document contradiction in the draft Understanding of the Brief")
     @PostMapping("/{planId}/understanding/draft/contradictions/dismiss")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
@@ -123,7 +109,7 @@ public class CorporateEventPlanController {
                         planId, request.toContradictionItem())));
     }
 
-    @Operation(summary = "Acknowledge an assumption in the draft Understanding of the Brief")
+    @Operation(summary = "Apply a flagged source value to the draft Understanding of the Brief")
     @PostMapping("/{planId}/understanding/draft/assumptions/acknowledge")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> acknowledgeAssumption(

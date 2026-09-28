@@ -42,13 +42,6 @@ import {
 } from './brief-understanding-provenance'
 import { SectionUnderstandingCard } from './section-understanding-card'
 import { BudgetUnderstandingView } from './budget-understanding-view'
-import {
-  EventIdentityEditor,
-  UobObjectivesEditor,
-  UobAudienceEditor,
-  UobScopeEditor,
-  UobDietaryNeedsEditor,
-} from './uob-section-editors'
 import { AudienceUnderstandingView } from './audience-understanding-view'
 import { StakeholdersUnderstandingView } from './stakeholders-understanding-view'
 import { EventIdentityUnderstandingView } from './event-identity-understanding-view'
@@ -68,9 +61,8 @@ interface BriefUnderstandingDocumentProperties {
    */
   readonly provenance?: ProvenanceBySection
   /**
-   * The concept is a client-approved, locked baseline. Renders every editing
-   * affordance (section editors, chapter confirm, contradiction/assumption
-   * actions) read-only — the backend rejects edits too. Reopen-for-amendment
+   * The concept is a client-approved, locked baseline. Chapter confirmation
+   * and contradiction or assumption actions are read-only. Reopen-for-amendment
    * (in the parent view) clears it.
    */
   readonly locked?: boolean
@@ -102,11 +94,9 @@ interface UnderstandingChapter {
 
 /**
  * The assumptions/contradictions chapter id — pre-redesign this was a 5th
- * chapter (exported as "Assumptions and open points") with its own "Confirm
- * chapter" button in `chapters` below. It's now the standalone
- * UnderstandingActionCard strip above the chapter list instead, so nothing
- * calls confirmUnderstandingChapter for it anymore; UnderstandingActionCard
- * fires that call itself the instant it goes all-clear (see there).
+ * chapter (exported as "Assumptions and open points"). It is presented in the
+ * standalone UnderstandingActionCard strip above the chapter list, where an
+ * approver explicitly confirms the review after its items have been handled.
  */
 export const ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID = 'uob-confirmation'
 
@@ -288,47 +278,6 @@ function sectionValue(
   return value === null || value === undefined ? {} : { value }
 }
 
-const EDITABLE_SECTIONS = new Set([
-  'eventIdentity',
-  'objectives',
-  'audience',
-  'scope',
-])
-
-function SectionEditor({
-  sectionKey,
-  planId,
-  content,
-}: {
-  readonly sectionKey: keyof CorporateEventNormalization
-  readonly planId: string
-  readonly content: CorporateEventNormalization
-}) {
-  if (sectionKey === 'eventIdentity') {
-    return (
-      <EventIdentityEditor content={content.eventIdentity} planId={planId} />
-    )
-  }
-  if (sectionKey === 'objectives') {
-    return <UobObjectivesEditor content={content.objectives} planId={planId} />
-  }
-  if (sectionKey === 'audience') {
-    return <UobAudienceEditor content={content.audience} planId={planId} />
-  }
-  if (sectionKey === 'scope') {
-    return <UobScopeEditor content={content.scope} planId={planId} />
-  }
-  if (sectionKey === 'accessibilityAndInclusion') {
-    return (
-      <UobDietaryNeedsEditor
-        content={content.accessibilityAndInclusion}
-        planId={planId}
-      />
-    )
-  }
-  return null
-}
-
 export function BriefUnderstandingDocument({
   understanding,
   planId,
@@ -461,8 +410,6 @@ export function BriefUnderstandingDocument({
             section.key !== 'contradictions'
               ? (contradictionsBySection.get(section.key) ?? [])
               : []
-          const editable =
-            Boolean(planId) && !readOnly && EDITABLE_SECTIONS.has(section.key)
           return (
             <section
               className={cn('relative scroll-mt-24 py-6 first:pt-0')}
@@ -474,19 +421,11 @@ export function BriefUnderstandingDocument({
                   <h4
                     className={cn(
                       'm-0 text-sm font-semibold text-foreground',
-                      editable && 'pr-16',
                     )}
                   >
                     {section.title}
                   </h4>
                 </div>
-                {editable && planId ? (
-                  <SectionEditor
-                    content={understanding.content}
-                    planId={planId}
-                    sectionKey={section.key}
-                  />
-                ) : null}
               </div>
               {inlineContradictions.length > 0 ? (
                 <InlineContradictionChips entries={inlineContradictions} />
@@ -587,7 +526,7 @@ export function BriefUnderstandingDocument({
           ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
         )}
         dockedBriefNotice={!publicReview}
-        autoConfirmFailed={
+        confirmationFailed={
           chapterMutation.isError &&
           chapterMutation.variables?.chapterId ===
             ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID
@@ -595,7 +534,55 @@ export function BriefUnderstandingDocument({
         assumptionsNeedingReview={(
           (understanding.content.assumptions ??
             []) as readonly AssumptionEntry[]
-        ).filter((assumption) => assumption.needsReview)}
+        )
+          .filter(
+            (assumption) =>
+              assumption.needsReview &&
+              assumption.assumption !== 'Some extracted details need review.' &&
+              !(
+                assumption.assumption.toLowerCase().includes('venue') &&
+                assumption.basis?.toLowerCase().includes('explicitly named') &&
+                Boolean(understanding.content.venueAndSpaces?.venueName)
+              ),
+          )
+          .map((assumption) => {
+            if (assumption.fieldPath && assumption.proposedValue) return assumption
+            const timezone = assumption.basis?.match(
+              /single timezone is ([A-Za-z0-9_+./-]+)/i,
+            )?.[1]
+            if (
+              assumption.assumption.startsWith(
+                'Timezone inferred from the venue country.',
+              ) && timezone
+            ) {
+              return {
+                ...assumption,
+                fieldPath: 'eventIdentity.timezone',
+                proposedValue: JSON.stringify(timezone),
+              }
+            }
+            if (
+              assumption.assumption.toLowerCase().includes('budget') &&
+              assumption.assumption.toLowerCase().includes('inclusive of vat')
+            ) {
+              return {
+                ...assumption,
+                fieldPath: 'budget.isInclusiveOfVat',
+                proposedValue: 'true',
+              }
+            }
+            if (
+              assumption.assumption.toLowerCase().includes('no online attendance')
+            ) {
+              return {
+                ...assumption,
+                fieldPath: 'audience.onlinePlanningCount',
+                proposedValue: '0',
+              }
+            }
+            return assumption
+          })
+          .filter((assumption) => assumption.fieldPath && assumption.proposedValue)}
         clarificationQuestionsContent={
           publicReview ? clarificationQuestionsContent : undefined
         }
@@ -617,7 +604,8 @@ export function BriefUnderstandingDocument({
                 )
             : undefined
         }
-        onAutoConfirmChapter={
+        confirmingReview={chapterMutation.isPending}
+        onConfirmReview={
           canConfirm && planId && !chapterMutation.isPending
             ? () =>
                 chapterMutation.mutate({
@@ -918,15 +906,15 @@ export function BriefUnderstandingReviewPanel({
   planId,
   latestVersionNumber,
   allChaptersConfirmed = true,
-  confirmedUnedited = false,
+  alreadyConfirmed = false,
 }: {
   readonly clientContacts: readonly ClientContact[]
   readonly eventId?: string
   readonly planId: string
   readonly latestVersionNumber: number
   readonly allChaptersConfirmed?: boolean
-  /** True when the client has confirmed this brief and no section has been edited since. */
-  readonly confirmedUnedited?: boolean
+  /** True when the current Understanding has already been confirmed. */
+  readonly alreadyConfirmed?: boolean
 }) {
   const reviewQuery = useBriefUnderstandingReviewStatus(planId)
   const sendReview = useCreateBriefUnderstandingReviewLinkMutation(
@@ -1007,7 +995,7 @@ export function BriefUnderstandingReviewPanel({
       </InlineNotice>
     ) : null
 
-  if (confirmedUnedited) {
+  if (alreadyConfirmed) {
     return changesNotice
   }
 

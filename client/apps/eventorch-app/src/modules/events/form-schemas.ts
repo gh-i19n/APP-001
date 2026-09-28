@@ -4,6 +4,7 @@ import type {
   FormSchemaGroup,
 } from "@/modules/auth";
 import type { FieldType, Option } from "@eventorch/ui/lib/inputs";
+import { EVENT_TIMEZONE_OPTIONS } from "./timezone-options";
 
 export type { FieldSource, FormSchemaGroup };
 
@@ -183,7 +184,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       "x-label": "Timezone",
       "x-order": 6,
       "x-group": "details",
-      "x-source": { type: "text" },
+      "x-source": { type: "array", data: EVENT_TIMEZONE_OPTIONS },
     },
     description: {
       type: "string",

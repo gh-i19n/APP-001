@@ -16,6 +16,7 @@ import {
 import { useApprovals } from "../../hooks/use-approvals";
 import { useConceptReview } from "../../hooks/use-concept-review";
 import { buildConceptWorkflowModel, type ConceptWorkflowStepId } from "./concept-workflow-model";
+import { countUnsettledBriefQuestions } from "../../lib/brief-questions";
 
 interface ConceptWorkflowContextProperties {
   readonly currentStep: ConceptWorkflowStepId;
@@ -49,9 +50,7 @@ export function ConceptWorkflowContext({
   const latestApproval = (approvals.data ?? []).find(
     (approval) => approval.subjectType === "EVENT_PLAN",
   );
-  const openQuestionCount = (issues.data ?? []).filter(
-    (issue) => !["RESOLVED", "DISMISSED", "CLOSED"].includes(issue.status),
-  ).length;
+  const openQuestionCount = countUnsettledBriefQuestions(issues.data ?? []);
   const model = buildConceptWorkflowModel({
     eventId,
     hasBrief: (briefVersions.data ?? []).length > 0,

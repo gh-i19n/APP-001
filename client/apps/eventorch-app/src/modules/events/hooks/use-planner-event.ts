@@ -212,8 +212,8 @@ export function useReopenConceptMutation(eventId?: string) {
     (service, input: { readonly eventId: string; readonly reason: string }) =>
       service.reopenConcept(input.eventId, input.reason),
     {
-      // Unlocking the concept changes the snapshot's conceptLocked flag, the
-      // concept readiness check, and re-enables UOB editing — refresh the
+      // Unlocking the concept changes the snapshot's conceptLocked flag and
+      // concept readiness check — refresh the
       // surfaces that read them.
       invalidateQueries: () =>
         [

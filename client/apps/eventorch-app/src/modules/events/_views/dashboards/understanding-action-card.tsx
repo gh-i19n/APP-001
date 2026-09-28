@@ -8,7 +8,7 @@ import {
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { AssumptionEntry } from './assumption-review-list'
 import { useNoticeDockStore } from '../../stores/notice-dock-store'
 import {
@@ -28,16 +28,11 @@ interface UnderstandingActionCardProps {
   readonly hasRemainingBriefDriftContradiction?: boolean
   readonly eventId?: string
   readonly clarificationQuestionsContent?: React.ReactNode
-  /**
-   * Pre-redesign, assumptions/contradictions were their own chapter with a
-   * manual "Confirm chapter" button like every other chapter. Now that it's
-   * this standalone strip, there's no button left to click — so the moment
-   * this card goes all-clear, it confirms that chapter on the planner's
-   * behalf instead of leaving the gate permanently unconfirmable.
-   */
-  readonly onAutoConfirmChapter?: () => void
+  /** Confirms the review chapter when the viewer has approval permission. */
+  readonly onConfirmReview?: () => void
+  readonly confirmingReview?: boolean
   readonly alreadyConfirmed?: boolean
-  readonly autoConfirmFailed?: boolean
+  readonly confirmationFailed?: boolean
   /**
    * Planner workspace only: the brief-drift banner announces to the sidebar
    * dock instead of rendering inline. Defaults off so the portal (which has
@@ -53,7 +48,7 @@ interface ActionRow {
   readonly action: { label: string; onClick: () => void } | null
 }
 
-/** Displays unresolved brief contradictions above the chapters. */
+/** Presents contradiction resolution and flagged-detail review as separate workflows. */
 export function UnderstandingActionCard({
   assumptionsNeedingReview,
   contradictions,
@@ -64,14 +59,13 @@ export function UnderstandingActionCard({
   hasRemainingBriefDriftContradiction,
   eventId,
   clarificationQuestionsContent,
-  onAutoConfirmChapter,
+  onConfirmReview,
+  confirmingReview,
   alreadyConfirmed,
-  autoConfirmFailed,
+  confirmationFailed,
   dockedBriefNotice = false,
 }: UnderstandingActionCardProps) {
-  const allClear =
-    assumptionsNeedingReview.length === 0 && contradictions.length === 0
-  const attemptedConfirmation = useRef(false)
+  const allClear = assumptionsNeedingReview.length === 0
   const notifyNotice = useNoticeDockStore((state) => state.notify)
   const dismissNotice = useNoticeDockStore((state) => state.dismiss)
   const briefDriftCount = hasRemainingBriefDriftContradiction
@@ -107,39 +101,69 @@ export function UnderstandingActionCard({
     notifyNotice,
     dismissNotice,
   ])
-  // Silently close the gate the moment it goes all-clear — no manual
-  // "Confirm chapter" click, since there's no button left to click for it.
-  useEffect(() => {
-    if (!allClear || alreadyConfirmed) {
-      attemptedConfirmation.current = false
-      return
-    }
-    if (!attemptedConfirmation.current && onAutoConfirmChapter) {
-      attemptedConfirmation.current = true
-      onAutoConfirmChapter()
-    }
-  }, [allClear, alreadyConfirmed, onAutoConfirmChapter])
-
   if (allClear) {
     return (
       <>
-        {autoConfirmFailed && !alreadyConfirmed ? (
+        {dockedBriefNotice && alreadyConfirmed ? (
+          <InlineNotice title='Brief review confirmed' tone='ok'>
+            The review notes have been handled and this check is confirmed.
+          </InlineNotice>
+        ) : null}
+        {dockedBriefNotice && !alreadyConfirmed ? (
           <InlineNotice
-            title='Brief contradiction check could not be saved'
+            className={cn('items-center')}
+            title={
+              <div className={cn('flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between')}>
+                <div className={cn('min-w-0')}>
+                  <div>
+                    {confirmationFailed
+                      ? 'Could not confirm the brief review'
+                      : onConfirmReview
+                        ? 'Review items handled'
+                        : 'Review items handled; approval is still needed'}
+                  </div>
+                  <p className={cn('m-0 mt-1 text-sm font-normal tracking-normal text-foreground-muted')}>
+                    {confirmationFailed
+                      ? 'Your review is not confirmed yet. Retry to save it.'
+                      : onConfirmReview
+                        ? 'Confirm this review before sending the brief to the client.'
+                        : 'A plan approver can confirm this check after any pending brief changes have been reviewed.'}
+                  </p>
+                </div>
+                {onConfirmReview ? (
+                  <MainButton
+                    className={cn('sm:ml-auto sm:shrink-0')}
+                    isDisabled={confirmingReview}
+                    onClick={onConfirmReview}
+                    size='sm'
+                    type='button'
+                    variant='primary'
+                  >
+                    {confirmingReview
+                      ? 'Saving confirmation'
+                      : confirmationFailed
+                        ? 'Retry confirmation'
+                        : 'Confirm review'}
+                  </MainButton>
+                ) : null}
+              </div>
+            }
+            tone={confirmationFailed ? 'warn' : 'neutral'}
+          />
+        ) : null}
+        {contradictions.length > 0 && eventId ? (
+          <InlineNotice
+            title={`${contradictions.length} brief contradiction${contradictions.length === 1 ? '' : 's'} remain`}
             tone='warn'
           >
-            <div className={cn('flex flex-wrap items-center gap-3')}>
-              <span>Try again before sharing the brief.</span>
-              <MainButton
-                isDisabled={!onAutoConfirmChapter}
-                onClick={onAutoConfirmChapter}
-                size='sm'
-                type='button'
-                variant='outline'
-              >
-                Retry
-              </MainButton>
-            </div>
+            Resolve these separately in{' '}
+            <Link
+              className={cn('font-medium text-warning underline-offset-4 hover:underline')}
+              href={`/events/${eventId}/concept/open-questions`}
+            >
+              Brief contradictions
+            </Link>
+            .
           </InlineNotice>
         ) : null}
         {clarificationQuestionsContent}
@@ -148,21 +172,22 @@ export function UnderstandingActionCard({
   }
 
   const briefQuestions = contradictions.filter(isBriefDriftContradiction)
-  const rows: ActionRow[] = [
-    ...contradictions
-      .filter((entry) => !isBriefDriftContradiction(entry))
-      .map((entry, index) => ({
+  const contradictionRows: ActionRow[] = contradictions
+    .filter((entry) => !isBriefDriftContradiction(entry))
+    .map((entry, index) => ({
         key: `contradiction-${index}`,
         title: contradictionSummary(entry),
         detail: null,
         action: onDismissContradiction
           ? {
-              label: 'Resolved',
+              label: 'Dismiss conflict',
               onClick: () => onDismissContradiction(entry),
             }
           : null,
-      })),
-    ...assumptionsNeedingReview.map((entry, index) => ({
+      }))
+  const assumptionRows: ActionRow[] = assumptionsNeedingReview
+    .filter((entry) => entry.fieldPath && entry.proposedValue)
+    .map((entry, index) => ({
       key: `assumption-${index}`,
       title: entry.assumption,
       detail: entry.basis,
@@ -172,8 +197,7 @@ export function UnderstandingActionCard({
             onClick: () => onAcknowledgeAssumption(entry),
           }
         : null,
-    })),
-  ]
+    }))
 
   return (
     <div className={cn('mb-10 space-y-4')}>
@@ -201,7 +225,34 @@ export function UnderstandingActionCard({
         </InlineNotice>
       ) : null}
 
-      {rows.length > 0 ? (
+      {contradictionRows.length > 0 ? (
+        <InlineNotice className={cn('py-4')} title='Brief contradictions' tone='warn'>
+          <div className={cn('space-y-2')}>
+            {contradictionRows.map((row) => (
+              <div
+                className={cn('flex flex-col gap-3 rounded-lg bg-surface-subtle p-3 sm:flex-row sm:items-center sm:justify-between')}
+                key={row.key}
+              >
+                <div className={cn('min-w-0 text-sm text-foreground')}>{row.title}</div>
+                {row.action ? (
+                  <MainButton
+                    className={cn('self-start sm:shrink-0')}
+                    isDisabled={dismissingContradiction || acknowledgingAssumption}
+                    onClick={row.action.onClick}
+                    size='default'
+                    type='button'
+                    variant='primary'
+                  >
+                    {row.action.label}
+                  </MainButton>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </InlineNotice>
+      ) : null}
+
+      {assumptionRows.length > 0 ? (
         <InlineNotice className={cn('py-4')} tone='warn'>
           <div className={cn('mb-2 flex items-start gap-3')}>
             <Icon
@@ -210,14 +261,14 @@ export function UnderstandingActionCard({
               size={16}
             />
             <h3 className={cn('m-0 text-sm font-semibold text-foreground')}>
-              Needs your confirmation before this can move to Big Idea
+              Review flagged details
             </h3>
           </div>
           <div>
-            {rows.map((row) => (
+            {assumptionRows.map((row) => (
               <div
                 className={cn(
-                  'flex items-center justify-between gap-4 rounded-lg bg-surface-subtle p-3',
+                  'flex flex-col gap-3 rounded-lg bg-surface-subtle p-3 sm:flex-row sm:items-center sm:justify-between',
                 )}
                 key={row.key}
               >
@@ -231,7 +282,7 @@ export function UnderstandingActionCard({
                 </div>
                 {row.action ? (
                   <MainButton
-                    className={cn('shrink-0')}
+                    className={cn('self-start sm:shrink-0')}
                     isDisabled={
                       dismissingContradiction || acknowledgingAssumption
                     }

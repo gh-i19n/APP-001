@@ -18,7 +18,6 @@ interface CreateEventChooserViewProperties {
   readonly heading?: string;
   readonly description?: string;
   readonly onCreated?: (eventSlug: string) => void;
-  readonly initialPrompt?: string;
   readonly initialMode?: Mode;
   readonly centerInViewport?: boolean;
 }
@@ -36,7 +35,6 @@ export function CreateEventChooserView({
   heading = "New event",
   description,
   onCreated,
-  initialPrompt,
   initialMode = "brief",
   centerInViewport = true,
 }: CreateEventChooserViewProperties = {}) {
@@ -81,7 +79,6 @@ export function CreateEventChooserView({
       <div hidden={generationPhase !== null}>
         <div className="space-y-8" hidden={mode !== "brief"}>
           <EventPromptInput
-            initialValue={initialPrompt}
             onCreated={onCreated}
             onPhaseChange={setGenerationPhase}
           />

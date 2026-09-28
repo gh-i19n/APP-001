@@ -68,8 +68,6 @@ export interface ResolutionEngineProps {
   readonly clientContacts?: ReadonlyArray<ClientContact>;
   /** Whether the Brief Understanding has been confirmed by the client. */
   readonly briefConfirmed?: boolean;
-  /** Whether the confirmed Brief Understanding has been edited since confirmation. */
-  readonly briefEdited?: boolean;
   /** Current user id, used to show resolution controls only for assigned work. */
   readonly currentUserId?: string | null;
   /** Event governance may administer the entire clarification queue. */

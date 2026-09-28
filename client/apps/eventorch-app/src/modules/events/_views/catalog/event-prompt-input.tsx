@@ -17,18 +17,16 @@ import type { PlanGenerationPhase } from "../../types/plan-generation";
 interface EventPromptInputProperties {
   readonly onPhaseChange?: (phase: PlanGenerationPhase | null) => void;
   readonly onCreated?: (eventSlug: string) => void;
-  readonly initialValue?: string;
 }
 
 export function EventPromptInput({
   onPhaseChange,
   onCreated,
-  initialValue,
 }: EventPromptInputProperties = {}) {
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
   const createEvent = useCreateEventMutation();
-  const [brief, setBrief] = useState(initialValue ?? "");
+  const [brief, setBrief] = useState("");
   const [uploadedFile, setUploadedFile] = useState<{
     name: string;
     file: File;

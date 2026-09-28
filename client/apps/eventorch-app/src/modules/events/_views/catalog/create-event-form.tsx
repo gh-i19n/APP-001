@@ -81,15 +81,6 @@ export function CreateEventForm({
   });
 
   useEffect(() => {
-    if (!form.getValues("timezone")) {
-      form.setValue(
-        "timezone",
-        Intl.DateTimeFormat().resolvedOptions().timeZone,
-      );
-    }
-  }, [form]);
-
-  useEffect(() => {
     if (!revealInvalidFields.current || form.formState.isSubmitting) return;
     const names = Object.keys(form.formState.errors).filter(
       (name) => name !== "root",

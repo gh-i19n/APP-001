@@ -128,8 +128,6 @@ export function ClarificationQuestionsPanel({
   const understandingQuery = useBriefUnderstanding(effectivePlanId);
   const briefConfirmed =
     understandingQuery.data?.latestConfirmedVersionId != null;
-  const briefEdited =
-    briefConfirmed && understandingQuery.data?.status !== "CONFIRMED";
   const issuesQuery = usePlanningIssues(eventId);
   const resolveIssue = useResolvePlanningIssueMutation(
     eventId,
@@ -316,7 +314,6 @@ export function ClarificationQuestionsPanel({
         clientContacts={effectiveClientContacts}
         currency={snapshotQuery.data?.overview.planningCurrency}
         briefConfirmed={briefConfirmed}
-        briefEdited={briefEdited}
         currentUserId={currentUserId}
         canManageQuestions={canManageQuestions}
         canApproveQuestions={canResolveAllQuestions}

@@ -323,7 +323,7 @@ export function UnderstandingContent({
                 UNDERSTANDING_CHAPTER_COUNT
               }
               clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
-              confirmedUnedited={understandingQuery.data.status === 'CONFIRMED'}
+              alreadyConfirmed={understandingQuery.data.status === 'CONFIRMED'}
               eventId={eventId}
               latestVersionNumber={understandingQuery.data.latestVersionNumber}
               planId={planId}

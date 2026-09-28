@@ -65,9 +65,9 @@ export function ReopenConceptDialog({
     >
       <div className={cn("space-y-3 py-1")}>
         <p className={cn("m-0 text-sm text-foreground-muted")}>
-          This unlocks the Understanding of the Brief for editing and requires
-          the client to re-approve the concept before Concept can complete
-          again.
+          This lets the planning team add an updated source brief and review
+          the resulting changes. The client must approve the revised concept
+          before Concept can complete again.
         </p>
 
         {impactQuery.isLoading ? (

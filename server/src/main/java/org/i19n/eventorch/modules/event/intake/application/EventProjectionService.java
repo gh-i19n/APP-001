@@ -66,9 +66,9 @@ public class EventProjectionService {
      *   <li>{@code RECONCILE} — brief ingestion: a differing, manually-set
      *       event value is preserved and a {@code CONFLICTING_INFORMATION}
      *       question is raised instead of overwriting.</li>
-     *   <li>{@code AUTHORITATIVE} — the Brief Understanding is the source of
-     *       truth (planner UOB edit): the downstream event field is overwritten
-     *       to match and no contradiction is raised.</li>
+     *   <li>{@code AUTHORITATIVE} — the accepted brief value is the source of
+     *       truth (first ingest): the downstream event field is overwritten to
+     *       match and no contradiction is raised.</li>
      * </ul>
      */
     public enum ProjectionMode {

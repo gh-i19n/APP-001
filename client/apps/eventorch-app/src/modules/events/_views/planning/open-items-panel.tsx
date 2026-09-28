@@ -29,7 +29,6 @@ export function ResolutionEngine({
   emptyMessage,
   clientContacts,
   briefConfirmed = false,
-  briefEdited = false,
   currentUserId,
   canManageQuestions = true,
   canApproveQuestions = true,
@@ -151,7 +150,6 @@ export function ResolutionEngine({
               currency={currency}
               clientContacts={clientContacts}
               briefConfirmed={briefConfirmed}
-              briefEdited={briefEdited}
               currentUserId={currentUserId}
               canManageQuestions={canManageQuestions}
               canApproveQuestions={canApproveQuestions}

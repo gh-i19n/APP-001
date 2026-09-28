@@ -266,9 +266,8 @@ export class EventsService {
   }
 
   /**
-   * Reopens a client-approved concept for amendment — clears the baseline
-   * lock so the Understanding of the Brief can be edited again. Re-approval is
-   * required before the Concept stage can be completed.
+   * Reopens a client-approved concept for amendment so the team can add a
+   * revised source brief. Re-approval is required before Concept completes.
    */
   async reopenConcept(eventId: string, reason: string): Promise<EventApiDetail> {
     const response = await this.http.post<ApiResponse<EventApiDetail>>(

@@ -59,9 +59,9 @@ public class ConceptAmendmentService {
     }
 
     /**
-     * Reopens a client-approved concept for amendment: clears the baseline
-     * lock so the Understanding of the Brief can be edited again. The concept
-     * must be re-approved by the client (which re-locks it) before the Concept
+     * Reopens a client-approved concept for amendment so the team can add a
+     * revised source brief. The concept must be re-approved by the client
+     * (which re-locks it) before the Concept
      * stage can be completed, and re-reviewed internally before it can be
      * re-sent. A reason is required and the current Coordination impact is
      * captured alongside it, both in the activity audit trail — this closes

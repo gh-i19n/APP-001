@@ -113,7 +113,7 @@ export function BriefView() {
           <BriefUnderstandingReviewPanel
             allChaptersConfirmed={readyToShare}
             clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
-            confirmedUnedited={understandingQuery.data.status === 'CONFIRMED'}
+            alreadyConfirmed={understandingQuery.data.status === 'CONFIRMED'}
             eventId={eventId}
             latestVersionNumber={understandingQuery.data.latestVersionNumber}
             planId={planId}
@@ -188,7 +188,7 @@ export function BriefView() {
         <PageContainer>
           <PageHeader
             title='Event Brief'
-            description='Check each chapter, make corrections, and share the finished brief with the client.'
+            description='Review each chapter against the uploaded brief, then confirm it before sharing with the client.'
             actions={
               <>
                 {!snapshotQuery.data?.overview.conceptLocked ? (
