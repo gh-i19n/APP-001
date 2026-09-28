@@ -1,6 +1,7 @@
 'use client'
 
 import { feedback } from '@/lib/tools/feedback'
+import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import {
   Field,
@@ -18,6 +19,7 @@ import { Textarea } from '@eventorch/ui/components/textarea'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn, formatCurrency, formatNumber } from '@eventorch/ui/lib/utils'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
   useConfirmCommercialGuardrailMutation,
@@ -37,6 +39,58 @@ import {
 
 interface ConceptCommercialGuardrailProps {
   readonly eventId: string
+}
+
+interface BudgetEstimateSuccessDialogProps {
+  readonly eventId: string
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+}
+
+function BudgetEstimateSuccessDialog({
+  eventId,
+  open,
+  onOpenChange,
+}: BudgetEstimateSuccessDialogProps) {
+  const router = useRouter()
+
+  return (
+    <AppDialog
+      bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
+      description='Your spending authority is saved. Continue to Concept Approval to review the planning package and prepare it for client approval.'
+      onOpenChange={onOpenChange}
+      open={open}
+      title='Budget estimate saved'
+    >
+      <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
+        <Icon aria-hidden='true' name='TickCircle' size={40} />
+      </div>
+      <p className='m-0 max-w-sm text-sm text-foreground-muted'>
+        Your spending authority is saved. Continue to Concept Approval to review
+        the planning package and prepare it for client approval.
+      </p>
+      <div className='flex w-full flex-wrap justify-center gap-2'>
+        <MainButton
+          onClick={() => onOpenChange(false)}
+          type='button'
+          variant='outline'
+        >
+          Stay on Budget Estimate
+        </MainButton>
+        <MainButton
+          onClick={() => {
+            onOpenChange(false)
+            router.push(`/events/${eventId}/concept/approval`)
+          }}
+          type='button'
+          variant='primary'
+        >
+          Continue to Concept Approval
+          <Icon className='ml-2' name='ArrowRight' size={14} />
+        </MainButton>
+      </div>
+    </AppDialog>
+  )
 }
 
 /** Shows a known amount even when the Brief has not stated its currency. */
@@ -124,6 +178,7 @@ export function ConceptCommercialGuardrail({
   const [assumptions, setAssumptions] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
+  const [successDialogOpen, setSuccessDialogOpen] = useState(false)
 
   // The API protects these mutations with MANAGE_COMMERCIALS, so the view uses
   // the same authority instead of presenting controls that would return 403.
@@ -192,10 +247,7 @@ export function ConceptCommercialGuardrail({
           confirm.mutate(undefined, {
             onSuccess: () => {
               setConfirmOpen(false)
-              feedback.success(
-                'Budget estimate saved',
-                'Coordination can now plan within this authority.',
-              )
+              setSuccessDialogOpen(true)
             },
             onError: (requestError) =>
               feedback.error(
@@ -272,6 +324,11 @@ export function ConceptCommercialGuardrail({
           open={reopenOpen}
           pendingLabel='Reopening…'
           title='Amend this budget estimate?'
+        />
+        <BudgetEstimateSuccessDialog
+          eventId={eventId}
+          onOpenChange={setSuccessDialogOpen}
+          open={successDialogOpen}
         />
       </>
     )
@@ -501,20 +558,20 @@ export function ConceptCommercialGuardrail({
             Planning boundary
           </h2>
 
-          <dl className={cn('mt-5 divide-y divide-border')}>
-            <div className={cn('pb-3')}>
+          <dl className={cn('mt-5 space-y-2')}>
+            <div className={cn('rounded-md bg-surface-subtle p-3')}>
               <dt className={cn('text-xs text-foreground-muted')}>
                 Working target
               </dt>
               <dd
-                className={cn('mt-1 text-base font-semibold text-foreground')}
+                className={cn('mt-1 text-base font-semibold text-success')}
               >
                 <NumericText>
                   {displayMoney(targetAmount, currency)}
                 </NumericText>
               </dd>
             </div>
-            <div className={cn('py-3')}>
+            <div className={cn('rounded-md bg-surface-subtle p-3')}>
               <dt className={cn('text-xs text-foreground-muted')}>
                 Approved maximum
               </dt>
@@ -535,7 +592,7 @@ export function ConceptCommercialGuardrail({
                 )}
               </dd>
             </div>
-            <div className={cn('pt-3')}>
+            <div className={cn('rounded-md bg-surface-subtle p-3')}>
               <dt className={cn('text-xs text-foreground-muted')}>
                 Planning headroom
               </dt>
@@ -547,12 +604,14 @@ export function ConceptCommercialGuardrail({
                     : 'text-foreground',
                 )}
               >
-                {authorityHeadroom != null && currency ? (
+                {currency ? (
                   <NumericText>
-                    {formatCurrency(authorityHeadroom, currency)}
+                    {formatCurrency(authorityHeadroom ?? 0, currency)}
                   </NumericText>
                 ) : (
-                  'Not available'
+                  <NumericText>
+                    {formatNumber(authorityHeadroom ?? 0)}
+                  </NumericText>
                 )}
               </dd>
             </div>
@@ -560,11 +619,18 @@ export function ConceptCommercialGuardrail({
 
           <p
             className={cn(
-              'mt-5 border-t border-border pt-4 text-xs leading-relaxed text-foreground-muted',
+              'mt-5 flex items-start gap-2 text-xs leading-relaxed text-foreground-muted',
             )}
           >
-            This is spending authority, not a line-item budget. Package
-            estimates, supplier quotes and commitments begin in Coordination.
+            <Icon
+              className={cn('mt-0.5 shrink-0 text-foreground-muted')}
+              name='InfoCircle'
+              size={14}
+            />
+            <span>
+              This is spending authority, not a line-item budget. Package
+              estimates, supplier quotes and commitments begin in Coordination.
+            </span>
           </p>
         </aside>
       </div>
@@ -619,12 +685,14 @@ export function ConceptCommercialGuardrail({
               Planning headroom
             </dt>
             <dd className={cn('mt-1 text-sm font-semibold text-foreground')}>
-              {authorityHeadroom != null && currency ? (
+              {currency ? (
                 <NumericText>
-                  {formatCurrency(authorityHeadroom, currency)}
+                  {formatCurrency(authorityHeadroom ?? 0, currency)}
                 </NumericText>
               ) : (
-                'Not available'
+                <NumericText>
+                  {formatNumber(authorityHeadroom ?? 0)}
+                </NumericText>
               )}
             </dd>
           </div>
@@ -641,6 +709,11 @@ export function ConceptCommercialGuardrail({
           </InlineNotice>
         ) : null}
       </ConfirmDialog>
+      <BudgetEstimateSuccessDialog
+        eventId={eventId}
+        onOpenChange={setSuccessDialogOpen}
+        open={successDialogOpen}
+      />
     </>
   )
 }

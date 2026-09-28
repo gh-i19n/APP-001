@@ -126,13 +126,9 @@ export function CommercialAuthoritySummary({
             Planning headroom
           </dt>
           <dd className={cn("mt-1 text-lg font-semibold text-foreground")}>
-            {headroom == null ? (
-              "Not available"
-            ) : (
-              <NumericText>
-                {formatCurrency(headroom, guardrail.currency)}
-              </NumericText>
-            )}
+            <NumericText>
+              {formatCurrency(headroom ?? 0, guardrail.currency)}
+            </NumericText>
           </dd>
         </div>
       </dl>
