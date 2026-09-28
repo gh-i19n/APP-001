@@ -18,15 +18,15 @@ const FIELD_LABELS: Record<string, string> = {
   leadPlannerName: "Lead planner",
 };
 
-const OPEN_STATUSES = new Set(["OPEN", "REOPENED", "ESCALATED"]);
+const DECISION_STATUSES = new Set(["OPEN", "REOPENED", "ESCALATED", "ANSWERED"]);
 
 /**
- * True for conflicts that offer the inline brief-vs-form decision on their
- * question card — an open disagreement on a canonical event field.
+ * True for canonical event-field conflicts while open or awaiting planner
+ * approval, so the card can preserve its decision context through both steps.
  */
 export function isDecisionCardConflict(issue: PlanningIssue): boolean {
   return (
-    OPEN_STATUSES.has(issue.status) &&
+    DECISION_STATUSES.has(issue.status) &&
     issue.resolutionItemType === "CONFLICTING_INFORMATION" &&
     issue.fieldPath != null &&
     issue.fieldPath in FIELD_LABELS
@@ -44,4 +44,3 @@ export function conflictCurrentValue(
   if (value == null || value === "") return null;
   return String(value);
 }
-

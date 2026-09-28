@@ -5,6 +5,7 @@ import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
+import { Checkbox } from '@eventorch/ui/components/checkbox'
 import { feedback } from '@/lib/tools/feedback'
 import { useIssueEscalationStatus } from '../../hooks/use-corporate-plan'
 import {
@@ -443,6 +444,7 @@ export function ResolutionItemCard({
     'idle' | 'resolve' | 'decision' | 'assign' | 'escalate' | 'due-date'
   >('idle')
   const [localEscalated, setLocalEscalated] = useState(false)
+  const [applyToEventDetails, setApplyToEventDetails] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const isEscalated = item.status === 'ESCALATED' || localEscalated
   const escalationStatus = useIssueEscalationStatus(
@@ -533,8 +535,12 @@ export function ResolutionItemCard({
         onApproveAnswer={() => {
           void (async () => {
             try {
-              await onApproveAnswer?.({ issueId: item.id })
+              await onApproveAnswer?.({
+                issueId: item.id,
+                applyToEventDetails: item.fieldDecision && applyToEventDetails,
+              })
               feedback.success('Answer approved')
+              setApplyToEventDetails(false)
             } catch (error) {
               feedback.error(error, 'Could not approve the answer. Try again.')
             }
@@ -611,8 +617,13 @@ export function ResolutionItemCard({
     const answer = { [field.key]: value }
     setActionError(null)
     try {
-      await onResolveIssue({ issueId: item.id, answer })
+      await onResolveIssue({
+        issueId: item.id,
+        answer,
+        applyToEventDetails: item.fieldDecision && canApproveQuestions && applyToEventDetails,
+      })
       feedback.success('Answer recorded')
+      setApplyToEventDetails(false)
       setMode('idle')
     } catch (error) {
       setActionError('The answer could not be saved. Check it and try again.')
@@ -739,6 +750,16 @@ export function ResolutionItemCard({
               <div className={cn('mt-0.5')}>{item.proposedValue}</div>
             </div>
           ) : null}
+          {item.fieldDecision && canApproveQuestions ? (
+            <label className={cn('mt-2 flex items-center gap-2 text-xs text-foreground')}>
+              <Checkbox
+                checked={applyToEventDetails}
+                disabled={saving}
+                onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
+              />
+              Also update event details with this value
+            </label>
+          ) : null}
           {actions}
         </div>
       </li>
@@ -860,8 +881,13 @@ export function ResolutionItemCard({
       const answer = { [field.key]: value }
       setActionError(null)
       try {
-        await onResolveIssue({ issueId: item.id, answer })
+        await onResolveIssue({
+          issueId: item.id,
+          answer,
+          applyToEventDetails: canApproveQuestions && applyToEventDetails,
+        })
         feedback.success('Decision recorded')
+        setApplyToEventDetails(false)
         setMode('idle')
       } catch (error) {
         setActionError('The decision could not be saved. Try again.')
@@ -959,6 +985,16 @@ export function ResolutionItemCard({
             </MainButton>
           </div>
         </div>
+        {canApproveQuestions ? (
+          <label className={cn('flex items-center gap-2 pl-4.5 text-xs text-foreground')}>
+            <Checkbox
+              checked={applyToEventDetails}
+              disabled={saving}
+              onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
+            />
+            Also update event details with this value
+          </label>
+        ) : null}
         <div className={cn('flex gap-1.5 pl-4.5')}>
           <MainButton
             className={cn('h-6 px-2 text-xs')}
@@ -1035,6 +1071,16 @@ export function ResolutionItemCard({
         <FormProvider {...methods}>
           <form onSubmit={resolve} className={cn('flex flex-col gap-2 pl-4.5')}>
             <ResolutionField field={field} disabled={saving} />
+            {item.fieldDecision && canApproveQuestions ? (
+              <label className={cn('flex items-center gap-2 text-xs text-foreground')}>
+                <Checkbox
+                  checked={applyToEventDetails}
+                  disabled={saving}
+                  onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
+                />
+                Also update event details with this value
+              </label>
+            ) : null}
             <div className={cn('flex gap-1.5 flex-wrap')}>
               <MainButton
                 type='submit'

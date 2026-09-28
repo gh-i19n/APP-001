@@ -30,10 +30,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component("eventPerms")
 @RequiredArgsConstructor
 public class EventPermissions {
+
+    private static final Pattern SLUG_ID_SUFFIX_PATTERN = Pattern.compile(".*-([0-9a-fA-F]{6})$");
 
     private static final Logger authorizationAudit =
         LoggerFactory.getLogger("eventorch.authorization.audit");
@@ -396,10 +400,17 @@ public class EventPermissions {
         try {
             return UUID.fromString(idOrSlug);
         } catch (IllegalArgumentException exception) {
-            return eventRepository
+            var exactMatch = eventRepository
                 .findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
                 .map(event -> event.getId())
                 .orElse(null);
+            if (exactMatch != null) return exactMatch;
+            Matcher suffixMatcher = SLUG_ID_SUFFIX_PATTERN.matcher(idOrSlug);
+            if (!suffixMatcher.matches()) return null;
+            return eventRepository.findByIdPrefixAndOrganizationId(
+                suffixMatcher.group(1).toLowerCase(),
+                tenantContext.getOrganizationId()
+            ).map(Event::getId).orElse(null);
         }
     }
 

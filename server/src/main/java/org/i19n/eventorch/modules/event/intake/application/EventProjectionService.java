@@ -69,11 +69,15 @@ public class EventProjectionService {
      *   <li>{@code AUTHORITATIVE} — the accepted brief value is the source of
      *       truth (first ingest): the downstream event field is overwritten to
      *       match and no contradiction is raised.</li>
+     *   <li>{@code BRIEF_UPDATE} — an updated brief never writes event fields;
+     *       differences become planner decisions.</li>
      * </ul>
      */
     public enum ProjectionMode {
         RECONCILE,
-        AUTHORITATIVE
+        AUTHORITATIVE,
+        /** Update only the Brief Understanding and create decisions for changed event facts. */
+        BRIEF_UPDATE
     }
 
     /**
@@ -83,9 +87,8 @@ public class EventProjectionService {
      * <ul>
      *   <li>{@code FIRST_INGEST} — brief v1 seeding the event (no conflicts
      *       expected, but if raised they compare brief vs event form).</li>
-     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against the
-     *       current Understanding (the event just mirrors the UOB, so conflicts
-     *       compare brief v2 vs UOB v1).</li>
+     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against
+     *       current event details so a planner can decide whether to apply changes.</li>
      * </ul>
      */
     public enum ProjectionContext {
@@ -136,7 +139,15 @@ public class EventProjectionService {
             switch (recommendation) {
                 case AUTO_APPLY -> {
                     if (status == ExtractionStatus.EXPLICIT) {
-                        if (isEventFieldEmpty(event, eventField)) {
+                        if (mode == ProjectionMode.BRIEF_UPDATE) {
+                            if (!eventFieldMatches(event, eventField, value)) {
+                                newIssues.add(createIssue(
+                                    event.getId(),
+                                    conflictingEventField(event, eventField, field, context),
+                                    ResolutionItemType.CONFLICTING_INFORMATION
+                                ));
+                            }
+                        } else if (isEventFieldEmpty(event, eventField)) {
                             boolean changed = applyField(event, eventField, value);
                             if (changed) appliedFields.add(eventField);
                         } else if (!eventFieldMatches(event, eventField, value)) {
@@ -156,7 +167,8 @@ public class EventProjectionService {
                         }
                     }
                     recordMetadata(event.getId(), field,
-                        !isEventFieldEmpty(event, eventField) && !eventFieldMatches(event, eventField, value)
+                        (mode == ProjectionMode.BRIEF_UPDATE || !isEventFieldEmpty(event, eventField))
+                            && !eventFieldMatches(event, eventField, value)
                             ? EventFieldMetadata.ConfirmationStatus.DISPUTED
                             : EventFieldMetadata.ConfirmationStatus.CONFIRMED,
                         EventFieldMetadata.ValueSource.BRIEF_EXPLICIT,
@@ -168,7 +180,14 @@ public class EventProjectionService {
                         && field.confidence() != null
                         && field.confidence().compareTo(new BigDecimal("0.75")) >= 0;
 
-                    if (canProvision && isLowRisk(eventField) && isEventFieldEmpty(event, eventField)) {
+                    if (mode == ProjectionMode.BRIEF_UPDATE) {
+                        newIssues.add(createIssue(event.getId(), field,
+                            ResolutionItemType.AMBIGUOUS_INFORMATION));
+                        recordMetadata(event.getId(), field,
+                            EventFieldMetadata.ConfirmationStatus.REQUIRES_CONFIRMATION,
+                            EventFieldMetadata.ValueSource.AI_INFERENCE,
+                            metadataUpdates);
+                    } else if (canProvision && isLowRisk(eventField) && isEventFieldEmpty(event, eventField)) {
                         boolean changed = applyField(event, eventField, value);
                         if (changed) appliedFields.add(eventField);
                         recordMetadata(event.getId(), field,
@@ -378,9 +397,21 @@ public class EventProjectionService {
     ) {
         String existing = eventValue(event, eventField);
         String label = humanLabel(eventField);
+        if (existing == null || existing.isBlank()) {
+            String question = "The uploaded brief says " + label + " is \""
+                + field.value() + "\", but this value is not currently set in the event details. "
+                + "Should the plan use the brief's value?";
+            return BriefExtractionResult.ExtractedField.conflictingField(
+                eventField,
+                field.value(),
+                field.sourceSection(),
+                field.sourceText(),
+                question
+            );
+        }
         String comparingAgainst = switch (context) {
             case FIRST_INGEST -> "the event form";
-            case RE_INGEST_DRIFT -> "the current Understanding of the Brief";
+            case RE_INGEST_DRIFT -> "the current event details";
         };
         String question = "The uploaded brief says " + label + " is \""
             + field.value() + "\", but " + comparingAgainst + " currently says \""

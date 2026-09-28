@@ -79,9 +79,11 @@ export interface ResolutionEngineProps {
   readonly onResolveIssue: (input: {
     issueId: string;
     answer: Record<string, unknown>;
+    applyToEventDetails?: boolean;
   }) => void | Promise<unknown>;
   readonly onApproveAnswer?: (input: {
     issueId: string;
+    applyToEventDetails?: boolean;
   }) => void | Promise<unknown>;
   readonly onRejectAnswer?: (input: {
     issueId: string;

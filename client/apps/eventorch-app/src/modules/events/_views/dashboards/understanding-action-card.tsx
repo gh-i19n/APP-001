@@ -28,11 +28,6 @@ interface UnderstandingActionCardProps {
   readonly hasRemainingBriefDriftContradiction?: boolean
   readonly eventId?: string
   readonly clarificationQuestionsContent?: React.ReactNode
-  /** Confirms the review chapter when the viewer has approval permission. */
-  readonly onConfirmReview?: () => void
-  readonly confirmingReview?: boolean
-  readonly alreadyConfirmed?: boolean
-  readonly confirmationFailed?: boolean
   /**
    * Planner workspace only: the brief-drift banner announces to the sidebar
    * dock instead of rendering inline. Defaults off so the portal (which has
@@ -59,10 +54,6 @@ export function UnderstandingActionCard({
   hasRemainingBriefDriftContradiction,
   eventId,
   clarificationQuestionsContent,
-  onConfirmReview,
-  confirmingReview,
-  alreadyConfirmed,
-  confirmationFailed,
   dockedBriefNotice = false,
 }: UnderstandingActionCardProps) {
   const allClear = assumptionsNeedingReview.length === 0
@@ -104,48 +95,6 @@ export function UnderstandingActionCard({
   if (allClear) {
     return (
       <>
-        {dockedBriefNotice && !alreadyConfirmed ? (
-          <InlineNotice
-            className={cn('items-center')}
-            title={
-              <div className={cn('flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between')}>
-                <div className={cn('min-w-0')}>
-                  <div>
-                    {confirmationFailed
-                      ? 'Could not confirm the brief review'
-                      : onConfirmReview
-                        ? 'Review items handled'
-                        : 'Review items handled; approval is still needed'}
-                  </div>
-                  <p className={cn('m-0 mt-1 text-sm font-normal tracking-normal text-foreground-muted')}>
-                    {confirmationFailed
-                      ? 'Your review is not confirmed yet. Retry to save it.'
-                      : onConfirmReview
-                        ? 'Confirm this review before sending the brief to the client.'
-                        : 'A plan approver can confirm this check.'}
-                  </p>
-                </div>
-                {onConfirmReview ? (
-                  <MainButton
-                    className={cn('sm:ml-auto sm:shrink-0')}
-                    isDisabled={confirmingReview}
-                    onClick={onConfirmReview}
-                    size='sm'
-                    type='button'
-                    variant='primary'
-                  >
-                    {confirmingReview
-                      ? 'Saving confirmation'
-                      : confirmationFailed
-                        ? 'Retry confirmation'
-                        : 'Confirm review'}
-                  </MainButton>
-                ) : null}
-              </div>
-            }
-            tone={confirmationFailed ? 'warn' : 'neutral'}
-          />
-        ) : null}
         {contradictions.length > 0 && eventId ? (
           <InlineNotice
             title={`${contradictions.length} brief contradiction${contradictions.length === 1 ? '' : 's'} remain`}

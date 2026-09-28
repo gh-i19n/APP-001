@@ -1674,12 +1674,14 @@ export function useResolvePlanningIssueMutation(
       input: {
         readonly issueId: string;
         readonly answer: Record<string, unknown>;
+        readonly applyToEventDetails?: boolean;
       },
     ) =>
       service.resolvePlanningIssue({
         eventId: eventId!,
         issueId: input.issueId,
         answer: input.answer,
+        applyToEventDetails: input.applyToEventDetails,
       }),
     {
       invalidateQueries: () =>
@@ -1763,10 +1765,11 @@ export function useApprovePlanningIssueMutation(
   planId?: string,
 ) {
   return useServiceMutation(
-    (service, input: { readonly issueId: string }) =>
+    (service, input: { readonly issueId: string; readonly applyToEventDetails?: boolean }) =>
       service.approvePlanningIssueAnswer({
         eventId: eventId!,
         issueId: input.issueId,
+        applyToEventDetails: input.applyToEventDetails,
       }),
     {
       invalidateQueries: () =>

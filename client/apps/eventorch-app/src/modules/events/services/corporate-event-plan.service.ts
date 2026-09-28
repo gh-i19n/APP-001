@@ -1239,12 +1239,16 @@ export class CorporateEventPlanService {
     readonly eventId: string;
     readonly issueId: string;
     readonly answer: Record<string, unknown>;
+    readonly applyToEventDetails?: boolean;
   }): Promise<ResolvePlanningIssueResult> {
     const response = await this.http.post<
       ApiResponse<ResolvePlanningIssueResult>
     >(
       `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/resolve`,
-      { answer: input.answer },
+      {
+        answer: input.answer,
+        applyToEventDetails: input.applyToEventDetails ?? false,
+      },
     );
     return unwrap(response?.data, "Unable to resolve planning issue.");
   }
@@ -1253,11 +1257,12 @@ export class CorporateEventPlanService {
   async approvePlanningIssueAnswer(input: {
     readonly eventId: string;
     readonly issueId: string;
+    readonly applyToEventDetails?: boolean;
   }): Promise<ResolvePlanningIssueResult> {
     const response = await this.http.post<
       ApiResponse<ResolvePlanningIssueResult>
     >(
-      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer`,
+      `/api/v1/events/${input.eventId}/planning-issues/${input.issueId}/approve-answer?applyToEventDetails=${input.applyToEventDetails ?? false}`,
       {},
     );
     return unwrap(

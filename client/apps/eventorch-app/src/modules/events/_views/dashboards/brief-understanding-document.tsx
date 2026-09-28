@@ -17,7 +17,7 @@ import {
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import { feedback } from '@/lib/tools/feedback'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   BriefUnderstanding,
   ClientContact,
@@ -95,12 +95,66 @@ interface UnderstandingChapter {
 /**
  * The assumptions/contradictions chapter id — pre-redesign this was a 5th
  * chapter (exported as "Assumptions and open points"). It is presented in the
- * standalone UnderstandingActionCard strip above the chapter list, where an
- * approver explicitly confirms the review after its items have been handled.
+ * standalone UnderstandingActionCard strip above the chapter list, where the
+ * review chapter is confirmed automatically after its actionable items clear.
  */
 export const ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID = 'uob-confirmation'
 
 export const UNDERSTANDING_CHAPTER_COUNT = 5
+
+function getActionableReviewAssumptions(
+  content: CorporateEventNormalization,
+): readonly AssumptionEntry[] {
+  return ((content.assumptions ?? []) as readonly AssumptionEntry[])
+    .filter(
+      (assumption) =>
+        assumption.needsReview &&
+        assumption.assumption !== 'Some extracted details need review.' &&
+        !(
+          assumption.assumption.toLowerCase().includes('venue') &&
+          assumption.basis?.toLowerCase().includes('explicitly named') &&
+          Boolean(content.venueAndSpaces?.venueName)
+        ),
+    )
+    .map((assumption) => {
+      if (assumption.fieldPath && assumption.proposedValue) return assumption
+      const timezone = assumption.basis?.match(
+        /single timezone is ([A-Za-z0-9_+./-]+)/i,
+      )?.[1]
+      if (
+        assumption.assumption.startsWith(
+          'Timezone inferred from the venue country.',
+        ) && timezone
+      ) {
+        return {
+          ...assumption,
+          fieldPath: 'eventIdentity.timezone',
+          proposedValue: JSON.stringify(timezone),
+        }
+      }
+      if (
+        assumption.assumption.toLowerCase().includes('budget') &&
+        assumption.assumption.toLowerCase().includes('inclusive of vat')
+      ) {
+        return {
+          ...assumption,
+          fieldPath: 'budget.isInclusiveOfVat',
+          proposedValue: 'true',
+        }
+      }
+      if (
+        assumption.assumption.toLowerCase().includes('no online attendance')
+      ) {
+        return {
+          ...assumption,
+          fieldPath: 'audience.onlinePlanningCount',
+          proposedValue: '0',
+        }
+      }
+      return assumption
+    })
+    .filter((assumption) => assumption.fieldPath && assumption.proposedValue)
+}
 
 /*
  * The document's chapter taxonomy. Titles are noun phrases rather than
@@ -306,12 +360,55 @@ export function BriefUnderstandingDocument({
     planId,
     understanding.eventId,
   )
+  const assumptionsNeedingReview = getActionableReviewAssumptions(
+    understanding.content,
+  )
+  const reviewChapterConfirmed = confirmedChapters.has(
+    ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
+  )
+  const autoConfirmAttemptedForPlan = useRef<string | null>(null)
   const dismissContradictionMutation = useDismissContradiction(planId)
   const acknowledgeAssumptionMutation = useAcknowledgeAssumption(planId)
   const hasRemainingBriefDriftContradiction = contradictions.some(
     isBriefDriftContradiction,
   )
   const contradictionsBySection = groupContradictionsBySection(contradictions)
+
+  // Once the flagged review items have been handled, finish this synthetic
+  // chapter in the background. The successful item action itself supplies the
+  // toast, so there is no second confirmation prompt.
+  useEffect(() => {
+    if (
+      !canConfirm ||
+      !planId ||
+      assumptionsNeedingReview.length > 0 ||
+      reviewChapterConfirmed ||
+      chapterMutation.isPending ||
+      autoConfirmAttemptedForPlan.current === planId
+    ) {
+      return
+    }
+
+    autoConfirmAttemptedForPlan.current = planId
+    chapterMutation.mutate(
+      {
+        chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
+        confirm: true,
+      },
+      {
+        onError: (error) =>
+          feedback.error(error, 'Could not finish the brief review.'),
+      },
+    )
+  }, [
+    assumptionsNeedingReview.length,
+    canConfirm,
+    chapterMutation,
+    chapterMutation.isPending,
+    chapterMutation.mutate,
+    planId,
+    reviewChapterConfirmed,
+  ])
 
   const chapterTone = (chapter: UnderstandingChapter): DocumentOutlineTone => {
     if (confirmedChapters.has(chapter.id)) return 'ok'
@@ -522,67 +619,8 @@ export function BriefUnderstandingDocument({
     <section className={cn('space-y-6')}>
       <UnderstandingActionCard
         acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
-        alreadyConfirmed={confirmedChapters.has(
-          ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
-        )}
         dockedBriefNotice={!publicReview}
-        confirmationFailed={
-          chapterMutation.isError &&
-          chapterMutation.variables?.chapterId ===
-            ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID
-        }
-        assumptionsNeedingReview={(
-          (understanding.content.assumptions ??
-            []) as readonly AssumptionEntry[]
-        )
-          .filter(
-            (assumption) =>
-              assumption.needsReview &&
-              assumption.assumption !== 'Some extracted details need review.' &&
-              !(
-                assumption.assumption.toLowerCase().includes('venue') &&
-                assumption.basis?.toLowerCase().includes('explicitly named') &&
-                Boolean(understanding.content.venueAndSpaces?.venueName)
-              ),
-          )
-          .map((assumption) => {
-            if (assumption.fieldPath && assumption.proposedValue) return assumption
-            const timezone = assumption.basis?.match(
-              /single timezone is ([A-Za-z0-9_+./-]+)/i,
-            )?.[1]
-            if (
-              assumption.assumption.startsWith(
-                'Timezone inferred from the venue country.',
-              ) && timezone
-            ) {
-              return {
-                ...assumption,
-                fieldPath: 'eventIdentity.timezone',
-                proposedValue: JSON.stringify(timezone),
-              }
-            }
-            if (
-              assumption.assumption.toLowerCase().includes('budget') &&
-              assumption.assumption.toLowerCase().includes('inclusive of vat')
-            ) {
-              return {
-                ...assumption,
-                fieldPath: 'budget.isInclusiveOfVat',
-                proposedValue: 'true',
-              }
-            }
-            if (
-              assumption.assumption.toLowerCase().includes('no online attendance')
-            ) {
-              return {
-                ...assumption,
-                fieldPath: 'audience.onlinePlanningCount',
-                proposedValue: '0',
-              }
-            }
-            return assumption
-          })
-          .filter((assumption) => assumption.fieldPath && assumption.proposedValue)}
+        assumptionsNeedingReview={assumptionsNeedingReview}
         clarificationQuestionsContent={
           publicReview ? clarificationQuestionsContent : undefined
         }
@@ -598,29 +636,10 @@ export function BriefUnderstandingDocument({
                 acknowledgeAssumptionMutation.mutate(
                   { assumption: entry.assumption, basis: entry.basis },
                   {
+                    onSuccess: () =>
+                      feedback.success('Review item handled'),
                     onError: (error) =>
                       feedback.error(error, 'Could not save this decision.'),
-                  },
-                )
-            : undefined
-        }
-        confirmingReview={chapterMutation.isPending}
-        onConfirmReview={
-          canConfirm && planId && !chapterMutation.isPending
-            ? () =>
-                chapterMutation.mutate(
-                  {
-                    chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
-                    confirm: true,
-                  },
-                  {
-                    onSuccess: () =>
-                      feedback.success(
-                        'Brief review confirmed',
-                        'The review notes have been handled and this check is confirmed.',
-                      ),
-                    onError: (error) =>
-                      feedback.error(error, 'Could not confirm the brief review.'),
                   },
                 )
             : undefined

@@ -379,7 +379,11 @@ public class Event extends TenantAwareEntity {
             return;
         }
         this.name = eventName.trim();
-        this.slug = generateSlug(this.name, this.getId());
+        // Slugs identify the event in existing URLs, so renaming must not
+        // invalidate links already shared with the team.
+        if (this.slug == null || this.slug.isBlank()) {
+            this.slug = generateSlug(this.name, this.getId());
+        }
         this.eventCode = generateEventCode(this.name, this.getId());
     }
 

@@ -367,6 +367,7 @@ export function ClarificationQuestionsPanel({
           resolveIssue.mutateAsync({
             issueId: input.issueId,
             answer: buildPlanningIssueAnswer(input.answer),
+            applyToEventDetails: input.applyToEventDetails,
           })
         }
         onApproveAnswer={

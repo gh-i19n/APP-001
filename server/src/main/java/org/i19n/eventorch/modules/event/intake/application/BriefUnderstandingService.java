@@ -56,7 +56,8 @@ public class BriefUnderstandingService {
             UUID eventId,
             UUID sourceDocumentId,
             CorporateEventNormalization normalization,
-            UUID userId) {
+            UUID userId,
+            boolean firstIngest) {
         conceptBaselineService.requireEditableEvent(eventId);
         BriefUnderstanding understanding = understandingRepository.findByPlanId(planId)
                 .orElseGet(BriefUnderstanding::new);
@@ -76,7 +77,9 @@ public class BriefUnderstandingService {
         // must start over rather than carry stale confirmations forward.
         understanding.setConfirmedChaptersJson(null);
 
-        stampEventType(eventId, normalization);
+        if (firstIngest) {
+            stampEventType(eventId, normalization);
+        }
 
         return response(understandingRepository.saveUnderstanding(understanding));
     }
@@ -92,9 +95,9 @@ public class BriefUnderstandingService {
      * the wrong vocabulary — so the field is derived here and shown read-only
      * afterwards.
      *
-     * <p>Re-runs on every regeneration, since a re-uploaded brief can change
-     * what the event is. Writes only on an actual change, so an unchanged brief
-     * does not bump the event's version for nothing.
+     * <p>Runs only when the first brief seeds the event. Later brief versions
+     * update the Understanding and raise decisions for event changes instead
+     * of silently changing this event field during upload.
      */
     private void stampEventType(UUID eventId, CorporateEventNormalization normalization) {
         if (eventId == null || normalization == null || normalization.eventIdentity() == null) {

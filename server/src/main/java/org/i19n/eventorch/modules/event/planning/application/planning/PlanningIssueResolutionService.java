@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssueP
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +67,17 @@ public class PlanningIssueResolutionService {
 
     @Transactional
     public ResolutionResult resolveIssue(UUID eventId, UUID issueId, Map<String, Object> answer, String resolvedBy) {
+        return resolveIssue(eventId, issueId, answer, false, resolvedBy);
+    }
+
+    @Transactional
+    public ResolutionResult resolveIssue(
+        UUID eventId,
+        UUID issueId,
+        Map<String, Object> answer,
+        boolean applyToEventDetails,
+        String resolvedBy
+    ) {
         PlanningIssue issue = issueRepository.findIssueById(issueId)
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
 
@@ -89,33 +101,50 @@ public class PlanningIssueResolutionService {
         boolean governanceActor = eventPermissions.canEventAction(
             eventId.toString(), "EDIT_CONCEPT");
 
-        for (ResolutionHandler handler : governanceActor ? resolutionHandlers : List.<ResolutionHandler>of()) {
-            if (handler.supports(issue)) {
-                Event event = eventRepository.findEventById(eventId).orElse(null);
-                if (event != null) {
-                    Object rawValue = answer.containsKey("value")
-                        ? answer.get("value")
-                        : answer.get("details");
-                    handlerResult = handler.resolve(event, issue,
-                        new ResolutionHandler.ResolutionAnswer(rawValue));
-                    if (!handlerResult.updatedFields().isEmpty()) {
-                        eventRepository.saveEvent(event);
-                        log.debug("ResolutionHandler updated event {}: {}", eventId,
-                            handlerResult.updatedFields());
-                    }
-                }
-                break;
-            }
+        boolean briefFieldConflict = isBriefFieldConflict(issue);
+        if (applyToEventDetails && !governanceActor) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Concept governance access is required to update event details.");
+        }
+        if (applyToEventDetails && !briefFieldConflict) {
+            throw new IllegalArgumentException(
+                "Event detail updates are only available for brief conflict decisions.");
         }
 
-        if (handlerResult == null || handlerResult.updatedFields().isEmpty()) {
-            patches = patchGenerator.generatePatches(
-                eventId,
-                issueId,
-                issue.getResolutionStrategy(),
-                toPatchAnswer(answer),
-                issue.getAffectedObjectsJson()
-            );
+        if (briefFieldConflict) {
+            if (applyToEventDetails) {
+                applyBriefFieldDecisionToEvent(eventId, issue, answer);
+            }
+            discardGeneratedPatches(issueId);
+        } else {
+            for (ResolutionHandler handler : governanceActor ? resolutionHandlers : List.<ResolutionHandler>of()) {
+                if (handler.supports(issue)) {
+                    Event event = eventRepository.findEventById(eventId).orElse(null);
+                    if (event != null) {
+                        Object rawValue = answer.containsKey("value")
+                            ? answer.get("value")
+                            : answer.get("details");
+                        handlerResult = handler.resolve(event, issue,
+                            new ResolutionHandler.ResolutionAnswer(rawValue));
+                        if (!handlerResult.updatedFields().isEmpty()) {
+                            eventRepository.saveEvent(event);
+                            log.debug("ResolutionHandler updated event {}: {}", eventId,
+                                handlerResult.updatedFields());
+                        }
+                    }
+                    break;
+                }
+            }
+
+            if (handlerResult == null || handlerResult.updatedFields().isEmpty()) {
+                patches = patchGenerator.generatePatches(
+                    eventId,
+                    issueId,
+                    issue.getResolutionStrategy(),
+                    toPatchAnswer(answer),
+                    issue.getAffectedObjectsJson()
+                );
+            }
         }
 
         boolean allApplied = governanceActor;
@@ -169,7 +198,11 @@ public class PlanningIssueResolutionService {
             patches,
             getOpenIssueCount(eventId),
             issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED
-                ? (allApplied
+                ? (briefFieldConflict
+                    ? applyToEventDetails
+                        ? "Brief conflict resolved and the selected value was applied to event details."
+                        : "Brief conflict resolved and the Brief Understanding updated."
+                    : allApplied
                     ? "Planning issue resolved and plan updated."
                     : "Brief question resolved and the Brief Understanding updated.")
                 : "Answer recorded. A planner must review and approve the proposed plan change."
@@ -179,6 +212,16 @@ public class PlanningIssueResolutionService {
     /** Applies all generated patches after a governance user approves the answer. */
     @Transactional
     public ResolutionResult approveAnswer(UUID eventId, UUID issueId, String approvedBy) {
+        return approveAnswer(eventId, issueId, approvedBy, false);
+    }
+
+    @Transactional
+    public ResolutionResult approveAnswer(
+        UUID eventId,
+        UUID issueId,
+        String approvedBy,
+        boolean applyToEventDetails
+    ) {
         if (!eventPermissions.canEventAction(eventId.toString(), "EDIT_CONCEPT")) {
             throw new org.springframework.security.access.AccessDeniedException(
                 "Concept governance access is required to approve this answer.");
@@ -189,8 +232,19 @@ public class PlanningIssueResolutionService {
             || issue.getStatus() != PlanningIssue.PlanningIssueStatus.ANSWERED) {
             throw new IllegalArgumentException("Issue is not awaiting Concept approval.");
         }
+        boolean briefFieldConflict = isBriefFieldConflict(issue);
+        if (applyToEventDetails && !briefFieldConflict) {
+            throw new IllegalArgumentException(
+                "Event detail updates are only available for brief conflict decisions.");
+        }
+        if (briefFieldConflict) {
+            if (applyToEventDetails) {
+                applyBriefFieldDecisionToEvent(eventId, issue, readAnswer(issue.getAnswerJson()));
+            }
+            discardGeneratedPatches(issueId);
+        }
         List<PlanPatch> patches = patchRepository.findByIssueId(issueId);
-        for (PlanPatch patch : patches) {
+        for (PlanPatch patch : briefFieldConflict ? List.<PlanPatch>of() : patches) {
             if (patch.getStatus() == PlanPatch.PatchStatus.GENERATED) {
                 PlanPatch.PatchStatus status = patchApplier.apply(patch);
                 patch.setStatus(status);
@@ -198,7 +252,8 @@ public class PlanningIssueResolutionService {
                 patchRepository.savePatch(patch);
             }
         }
-        boolean applied = patches.stream().allMatch(p -> p.getStatus() == PlanPatch.PatchStatus.APPLIED);
+        boolean applied = briefFieldConflict
+            || patches.stream().allMatch(p -> p.getStatus() == PlanPatch.PatchStatus.APPLIED);
         if (!applied) throw new IllegalStateException("One or more proposed changes could not be applied.");
         issue.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
         issue.setResolvedBy(approvedBy);
@@ -209,7 +264,58 @@ public class PlanningIssueResolutionService {
         }
         synchronize(saved, parseActorId(approvedBy), "CLARIFICATION_APPROVED", "Concept change approved");
         return new ResolutionResult(PlanningIssueResponse.from(saved), patches,
-            getOpenIssueCount(eventId), "Proposed Concept change approved and applied.");
+            getOpenIssueCount(eventId), briefFieldConflict
+                ? applyToEventDetails
+                    ? "Brief conflict approved and the selected value was applied to event details."
+                    : "Brief conflict approved and the Brief Understanding updated."
+                : "Proposed Concept change approved and applied.");
+    }
+
+    private void applyBriefFieldDecisionToEvent(
+        UUID eventId,
+        PlanningIssue issue,
+        Map<String, Object> answer
+    ) {
+        ResolutionHandler handler = resolutionHandlers.stream()
+            .filter(candidate -> candidate.supports(issue))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "No event detail handler supports this brief conflict field."));
+        Event event = eventRepository.findEventById(eventId)
+            .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
+        Object rawValue = answer.containsKey("value")
+            ? answer.get("value")
+            : answer.containsKey(issue.getFieldPath())
+                ? answer.get(issue.getFieldPath())
+                : answer.get("details");
+        ResolutionHandler.ResolutionExecutionResult result = handler.resolve(
+            event,
+            issue,
+            new ResolutionHandler.ResolutionAnswer(rawValue)
+        );
+        if (!result.updatedFields().isEmpty()) {
+            eventRepository.saveEvent(event);
+            log.debug("Brief conflict resolution updated event {}: {}", eventId,
+                result.updatedFields());
+        }
+    }
+
+    private void discardGeneratedPatches(UUID issueId) {
+        patchRepository.findByIssueId(issueId).stream()
+            .filter(patch -> patch.getStatus() == PlanPatch.PatchStatus.GENERATED)
+            .forEach(patch -> {
+                patch.setStatus(PlanPatch.PatchStatus.REJECTED);
+                patchRepository.savePatch(patch);
+            });
+    }
+
+    private Map<String, Object> readAnswer(String answerJson) {
+        try {
+            return objectMapper.readValue(answerJson, objectMapper.getTypeFactory()
+                .constructMapType(Map.class, String.class, Object.class));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not read the recorded brief conflict answer.", exception);
+        }
     }
 
     /** Rejects a proposed answer without changing the authoritative plan. */
@@ -310,6 +416,12 @@ public class PlanningIssueResolutionService {
 
     private boolean isBriefClarification(PlanningIssue issue) {
         return issue.isBriefClarification();
+    }
+
+    private boolean isBriefFieldConflict(PlanningIssue issue) {
+        return issue.isBriefClarification()
+            && issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION
+            && issue.getFieldPath() != null;
     }
 
     private void synchronize(

@@ -86,7 +86,19 @@ public class BriefIngestionService {
             .findFirstByEventIdOrderByCreatedAtDesc(eventId)
             .orElseGet(() -> createPlan(eventId, userId));
 
-        applyClassification(plan, result.classification());
+        CorporateEventNormalization previous = briefUnderstandingService
+            .currentDraftNormalization(plan.getId())
+            .orElse(null);
+        boolean firstIngest = previous == null || !BriefFactCompiler.reviewable(previous);
+
+        if (firstIngest) {
+            applyClassification(plan, result.classification());
+            if (normalization.eventIdentity() != null
+                && normalization.eventIdentity().eventName() != null
+                && !normalization.eventIdentity().eventName().isBlank()) {
+                plan.setEventName(normalization.eventIdentity().eventName().trim());
+            }
+        }
         plan.setAnalysisId(analysis.getId());
 
         if (result.classification() != null && !result.classification().isCorporateEvent()) {
@@ -102,34 +114,26 @@ public class BriefIngestionService {
 
         plan.setStatus(EventPlanStatus.NEEDS_PLANNER_REVIEW);
         plan.setUpdatedAt(Instant.now());
-
-
-        if (normalization != null && normalization.eventIdentity() != null
-            && normalization.eventIdentity().eventName() != null
-            && !normalization.eventIdentity().eventName().isBlank()) {
-            plan.setEventName(normalization.eventIdentity().eventName().trim());
-        }
-
         planRepository.save(plan);
 
-        CorporateEventNormalization previous=briefUnderstandingService.currentDraftNormalization(plan.getId()).orElse(null);
-        if(previous!=null) plan.setBigIdeaJson(null);
-        boolean firstIngest=previous==null || !BriefFactCompiler.reviewable(previous);
         Event event=eventRepository.findById(eventId).orElseThrow();
         if(event.isGraphLocked()) throw new IllegalStateException("This event is locked.");
         clearStaleBriefContradictions(eventId);
-        // Reconciliation compares against the accepted Understanding, never an independent event guess.
-        if(!firstIngest) eventProjectionService.synchronize(event,previous);
         var projection=eventProjectionService.apply(event,result.extractedFields(),
-            firstIngest?EventProjectionService.ProjectionMode.AUTHORITATIVE:EventProjectionService.ProjectionMode.RECONCILE,
-            EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
+            firstIngest
+                ? EventProjectionService.ProjectionMode.AUTHORITATIVE
+                : EventProjectionService.ProjectionMode.BRIEF_UPDATE,
+            firstIngest
+                ? EventProjectionService.ProjectionContext.FIRST_INGEST
+                : EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
         projection.updatedMetadata().forEach(m->m.setSourceBriefId(documentId));
         metadataRepository.saveAll(projection.updatedMetadata());
-        briefUnderstandingService.createOrReplaceDraft(plan.getId(),eventId,documentId,normalization,userId);
-        plan.setEventName(normalization.eventIdentity()==null?null:normalization.eventIdentity().eventName());
-        planRepository.save(plan);
-        eventProjectionService.synchronize(event,normalization);
-        eventRepository.save(event);
+        briefUnderstandingService.createOrReplaceDraft(
+            plan.getId(), eventId, documentId, normalization, userId, firstIngest);
+        if (firstIngest) {
+            eventProjectionService.synchronize(event,normalization);
+            eventRepository.save(event);
+        }
         persistAssumptions(plan.getId(),result.assumptions());
         for(var issue:newProjectionIssues(projection.newIssues(),eventId)) {
             planningIssueAnswerSchemaFactory.applyTo(issue);
