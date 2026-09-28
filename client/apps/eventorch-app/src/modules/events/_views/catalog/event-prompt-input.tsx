@@ -15,13 +15,17 @@ import { useCreateEventMutation } from "../../hooks/use-planner-event";
 import type { PlanGenerationPhase } from "../../types/plan-generation";
 
 interface EventPromptInputProperties {
+  readonly existingEventId?: string;
   readonly onPhaseChange?: (phase: PlanGenerationPhase | null) => void;
   readonly onCreated?: (eventSlug: string) => void;
+  readonly onCancel?: () => void;
 }
 
 export function EventPromptInput({
+  existingEventId,
   onPhaseChange,
   onCreated,
+  onCancel,
 }: EventPromptInputProperties = {}) {
   const router = useRouter();
   const submitBrief = useSubmitBriefMutation();
@@ -34,29 +38,34 @@ export function EventPromptInput({
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [createdDraft, setCreatedDraft] = useState<string | null>(null);
+  const [submittedAttemptId, setSubmittedAttemptId] = useState<string | null>(null);
 
-  const attemptQuery = useBriefAttempt(createdDraft ?? undefined);
+  const attemptQuery = useBriefAttempt(existingEventId ?? createdDraft ?? undefined);
   const finishedAttempt = useRef<string | null>(null);
   useEffect(() => {
     const attempt = attemptQuery.data;
-    if (!attempt || attempt.active || finishedAttempt.current === attempt.id) return;
+    if (!attempt || !submittedAttemptId || attempt.id !== submittedAttemptId || attempt.active || finishedAttempt.current === attempt.id) return;
     finishedAttempt.current = attempt.id;
     if (attempt.status === 'READY_FOR_REVIEW') {
+      setIsGenerating(false);
+      setBrief("");
+      setUploadedFile(null);
+      uploadKey.current = null;
       onPhaseChange?.('done');
       if (onCreated) onCreated(attempt.eventSlug);
-      else router.push(`/events/${attempt.eventSlug}/overview`);
+      else if (!existingEventId) router.push(`/events/${attempt.eventSlug}/overview`);
     } else {
       setError(attempt.message ?? 'Your source is saved. Open the draft to continue.');
       setIsGenerating(false);
       onPhaseChange?.(null);
     }
-  }, [attemptQuery.data, onCreated, onPhaseChange, router]);
+  }, [attemptQuery.data, existingEventId, onCreated, onPhaseChange, router, submittedAttemptId]);
   useEffect(() => {
-    if (!attemptQuery.isError) return;
+    if (!submittedAttemptId || !attemptQuery.isError) return;
     setError('Your source may still be processing. Open the draft to check its progress.');
     setIsGenerating(false);
     onPhaseChange?.(null);
-  }, [attemptQuery.isError, onPhaseChange]);
+  }, [attemptQuery.isError, onPhaseChange, submittedAttemptId]);
 
   const combinedBrief = brief;
   const uploadKey = useRef<string | null>(null);
@@ -70,38 +79,42 @@ export function EventPromptInput({
       return;
     setError(null);
     setIsGenerating(true);
+    setSubmittedAttemptId(null);
 
     let eventId: string | null = null;
     try {
-      reportPhase("creating-event");
-      const event = await createEvent.mutateAsync({
-        // Neutral placeholder \u2014 the brief renames it. The createdFromBrief
-        // flag (not the name string) tells the backend this event's identity
-        // derives from the brief, so the first ingest fills rather than
-        // conflicts.
-        name: "New event",
-        eventType: "CORPORATE_EVENT",
-        createdFromBrief: true,
-      });
-      eventId = event.id;
-      setCreatedDraft(event.id);
+      if (existingEventId) {
+        eventId = existingEventId;
+      } else {
+        reportPhase("creating-event");
+        const event = await createEvent.mutateAsync({
+          // Neutral placeholder — the brief renames it. The createdFromBrief
+          // flag tells the backend that the first ingest supplies event identity.
+          name: "New event",
+          eventType: "CORPORATE_EVENT",
+          createdFromBrief: true,
+        });
+        eventId = event.id;
+        setCreatedDraft(event.id);
+      }
 
       reportPhase("analyzing");
-      await submitBrief.mutateAsync({
-        eventId: event.id,
+      const attempt = await submitBrief.mutateAsync({
+        eventId,
         rawText: combinedBrief.trim(),
         key: uploadKey.current ??= crypto.randomUUID(),
         file: uploadedFile?.file,
       });
-
-      // Completion is driven by the persisted attempt, not HTTP receipt.
+      setSubmittedAttemptId(attempt.id);
     } catch (e) {
       setError(
-        eventId
+        eventId && !existingEventId
           ? `The event draft was saved, but its brief could not be processed. ${e instanceof Error ? e.message : "Try opening the draft to continue."}`
           : e instanceof Error
             ? e.message
-            : "The event could not be created. Try again.",
+            : existingEventId
+              ? "The brief could not be submitted. Try again."
+              : "The event could not be created. Try again.",
       );
       setIsGenerating(false);
       reportPhase(null);
@@ -215,8 +228,12 @@ export function EventPromptInput({
           <MainButton
             ariaLabel={
               isGenerating
-                ? "Creating event from brief"
-                : "Create event from brief"
+                ? existingEventId
+                  ? "Analyzing updated brief"
+                  : "Creating event from brief"
+                : existingEventId
+                  ? "Analyze updated brief"
+                  : "Create event from brief"
             }
             className="gap-1.5 px-3.5"
             isDisabled={
@@ -232,7 +249,13 @@ export function EventPromptInput({
             type="button"
             variant="primary"
           >
-            {isGenerating ? "Creating…" : "Create event"}
+            {isGenerating
+              ? existingEventId
+                ? "Analyzing…"
+                : "Creating…"
+              : existingEventId
+                ? "Analyze brief"
+                : "Create event"}
           </MainButton>
         </div>
         {error ? (
@@ -242,7 +265,9 @@ export function EventPromptInput({
             title={
               createdDraft
                 ? "Your event draft is saved"
-                : "Could not create the event"
+                : existingEventId
+                  ? "Could not submit the brief"
+                  : "Could not create the event"
             }
             tone="risk"
           >
@@ -272,6 +297,19 @@ export function EventPromptInput({
         Eventorch analyzes the brief and prepares a Brief Understanding your
         whole team can review. Press Enter to add a new line.
       </p>
+      {onCancel ? (
+        <div className="flex justify-end">
+          <MainButton
+            disabled={isGenerating}
+            onClick={onCancel}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </MainButton>
+        </div>
+      ) : null}
 
     </div>
   );

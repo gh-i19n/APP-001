@@ -26,7 +26,7 @@ import {
   useBriefVersions,
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan'
-import { BriefEngine } from '../brief/brief-engine'
+import { EventPromptInput } from '../catalog/event-prompt-input'
 import {
   BriefUnderstandingMenu,
   UnderstandingContent,
@@ -40,7 +40,8 @@ import {
 import { DesignShell } from '../dashboards/shared/design-shell'
 import { BriefPageBody } from './brief-page-body'
 import { EventActionGuard } from '../../components/event-permission-guard'
-import { BriefIntakeProgress } from '../../components/brief-intake-progress'
+import { PlanGenerationLoader } from '../../components/plan-generation-loader'
+import type { PlanGenerationPhase } from '../../types/plan-generation'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -57,7 +58,7 @@ export function BriefView() {
   const planId = snapshotQuery.data?.overview.planId
   const understandingQuery = useBriefUnderstanding(planId)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
-  const [isSavingBrief, setIsBriefProcessing] = useState(false)
+  const [generationPhase, setGenerationPhase] = useState<PlanGenerationPhase | null>(null)
   const attemptQuery = useBriefAttempt(eventId)
   const attempt = attemptQuery.data
   const retryBrief = useRetryBrief(eventId)
@@ -65,20 +66,26 @@ export function BriefView() {
   const lastFinished = useRef<string | null>(null)
   const retryKey = useRef<string | null>(null)
   const [showProgress, setShowProgress] = useState(false)
-  const isBriefProcessing = isSavingBrief || Boolean(attempt?.active)
+  const isBriefProcessing = generationPhase !== null || Boolean(attempt?.active)
   const openBriefDialog = () => {
     setShowProgress(Boolean(attempt?.active))
+    setGenerationPhase(attempt?.active ? 'analyzing' : null)
     setBriefDialogOpen(true)
   }
   const retrySavedBrief = (documentId: string) => {
     retryBrief.mutate({ documentId, key: retryKey.current ??= crypto.randomUUID() }, {
-      onSuccess: () => { retryKey.current = null; setShowProgress(true); setBriefDialogOpen(true) },
+      onSuccess: () => { retryKey.current = null; setGenerationPhase('analyzing'); setShowProgress(true); setBriefDialogOpen(true) },
       onError: error => feedback.error(error, 'Could not restart brief analysis.'),
     })
   }
   useEffect(() => {
-    if (!attempt || attempt.active || attempt.status !== 'READY_FOR_REVIEW' || lastFinished.current === attempt.id) return
+    if (!attempt || attempt.active || lastFinished.current === attempt.id) return
     lastFinished.current = attempt.id
+    setGenerationPhase(null)
+    if (attempt.status !== 'READY_FOR_REVIEW') {
+      setShowProgress(true)
+      return
+    }
     void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.corporate.all })
     void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all })
     setShowProgress(false)
@@ -87,7 +94,10 @@ export function BriefView() {
     if (attempt.eventSlug && attempt.eventSlug !== eventId) router.replace(`/events/${attempt.eventSlug}/concept/brief`)
   }, [attempt, eventId, queryClient, router])
   useEffect(() => {
-    if (attempt?.active) setShowProgress(true)
+    if (attempt?.active) {
+      setGenerationPhase('analyzing')
+      setShowProgress(true)
+    }
   }, [attempt?.active])
   const [activeTab, setActiveTab] = useState('understanding')
   const wasReadyToShare = useRef<boolean | null>(null)
@@ -148,12 +158,12 @@ export function BriefView() {
             className={cn('sm:max-w-4xl')}
             description={
               isBriefProcessing
-                ? 'Eventorch is preparing the brief for review.'
+                ? 'The event draft is ready. Eventorch is analyzing this brief.'
                 : 'Add the brief the client sent you.'
             }
             onOpenChange={setBriefDialogOpen}
             open={briefDialogOpen}
-            title={isBriefProcessing ? 'Preparing your brief' : 'Upload event brief'}
+            title={isBriefProcessing ? 'Brief upload progress' : 'Upload event brief'}
           >
             <div hidden={isBriefProcessing || showProgress}>
               <p
@@ -164,18 +174,21 @@ export function BriefView() {
                 Paste the client brief below. You can review the event details
                 before sharing them with the client.
               </p>
-              <BriefEngine
-                eventId={eventId}
+              <EventPromptInput
+                existingEventId={eventId}
                 onCancel={() => setBriefDialogOpen(false)}
-                onProcessingChange={setIsBriefProcessing}
-                onSuccess={() => {
-                  setShowProgress(true)
-                  feedback.success('Brief saved', 'Analysis continues in the background.')
+                onPhaseChange={phase => {
+                  setGenerationPhase(phase)
+                  if (phase === 'analyzing') setShowProgress(true)
+                }}
+                onCreated={() => {
+                  setBriefDialogOpen(false)
+                  feedback.success('Brief analysis complete', 'The updated understanding is ready to review.')
                 }}
               />
             </div>
-            {isSavingBrief || (isBriefProcessing || showProgress) && (!attempt || attempt.active) ? <BriefIntakeProgress attempt={isSavingBrief ? null : attempt} /> : null}
-            {!isSavingBrief && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
+            {generationPhase !== null || showProgress && (!attempt || attempt.active) ? <PlanGenerationLoader phase={generationPhase ?? 'analyzing'} /> : null}
+            {generationPhase === null && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
               <InlineNotice title='Your source is saved; analysis needs attention' tone='risk'>
                 <p>{attempt.message}</p>
                 <div className='mt-4 flex flex-wrap gap-3'>
