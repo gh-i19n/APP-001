@@ -30,9 +30,13 @@ export class ClientPortalService {
     approvalId: string,
     payload: ClientPortalDecisionPayload,
   ): Promise<void> {
-    await this.http.post<void>(
+    const response = await this.http.post<ApiResponse<void>>(
       `/api/v1/client/${token}/approvals/${approvalId}/decide`,
       payload,
     );
+    if (!response || response.status < 200 || response.status >= 300
+      || response.data?.status !== "success") {
+      throw new Error(response?.data?.message ?? "Your response could not be recorded. Please try again.");
+    }
   }
 }

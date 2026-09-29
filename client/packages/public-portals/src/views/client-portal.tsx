@@ -691,8 +691,9 @@ export function ClientPortal({
                                       className="mt-2 text-sm text-danger"
                                       role="alert"
                                     >
-                                      We couldn&apos;t record your response.
-                                      Please try again.
+                                      {submitDecision.error instanceof Error
+                                        ? submitDecision.error.message
+                                        : "Your response could not be recorded. Please try again."}
                                     </p>
                                   ) : null}
                                   <div className="mt-4 flex flex-wrap gap-2">

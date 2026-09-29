@@ -98,7 +98,7 @@ export function ReopenConceptDialog({
           </div>
         ) : null}
 
-        <Field>
+        <Field className="pt-3">
           <FieldLabel
             className={cn("text-xs font-medium text-foreground-muted")}
             htmlFor="reopen-reason"

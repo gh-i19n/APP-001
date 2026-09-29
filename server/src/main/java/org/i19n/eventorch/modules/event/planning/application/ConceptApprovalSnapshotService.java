@@ -5,6 +5,7 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.DietaryAccommodationText;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -19,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +44,7 @@ public class ConceptApprovalSnapshotService {
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final PlanObjectiveService planObjectiveService;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final CommercialGuardrailService commercialGuardrailService;
+    private final CoordinationCommercialPort commercialPort;
     private final PlanningIssuePort planningIssuePort;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -265,12 +265,8 @@ public class ConceptApprovalSnapshotService {
     private ConceptApprovalSnapshot.CommercialGuardrailSummary toCommercialGuardrailSummary(
         UUID eventId
     ) {
-        CommercialGuardrail guardrail;
-        try {
-            guardrail = commercialGuardrailService.get(eventId.toString());
-        } catch (NoSuchElementException exception) {
-            return null;
-        }
+        CommercialGuardrail guardrail = commercialPort.findGuardrailByEventId(eventId).orElse(null);
+        if (guardrail == null) return null;
         return new ConceptApprovalSnapshot.CommercialGuardrailSummary(
             guardrail.getCurrency(),
             guardrail.getTargetAmount(),
