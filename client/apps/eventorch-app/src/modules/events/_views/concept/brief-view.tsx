@@ -1,6 +1,7 @@
 'use client'
 
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { SuccessModal } from '@eventorch/ui/components/success-modal'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { PageContainer } from '@eventorch/ui/components/page-container'
@@ -245,45 +246,39 @@ export function BriefView() {
           </AppDialog>
         )}
 
-        <AppDialog
+        <SuccessModal
           description={`The client approved brief version ${approvedVersion ?? ''}. Continue to the Big Idea to develop the event concept.`}
-          bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
+          footer={(
+            <div className='flex w-full flex-wrap justify-end gap-2'>
+              <MainButton
+                onClick={closeApprovalDialog}
+                size='sm'
+                type='button'
+                variant='outline'
+              >
+                Stay on brief
+              </MainButton>
+              <MainButton
+                onClick={() => {
+                  closeApprovalDialog()
+                  if (eventId) router.push(`/events/${eventId}/concept/big-idea`)
+                }}
+                size='sm'
+                type='button'
+                variant='primary'
+              >
+                Continue to Big Idea
+                <Icon className='ml-2' name='ArrowRight' size={14} />
+              </MainButton>
+            </div>
+          )}
           onOpenChange={open => {
             if (open) setApprovalDialogOpen(true)
             else closeApprovalDialog()
           }}
           open={approvalDialogOpen}
           title='Brief approved'
-        >
-          <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
-            <Icon aria-hidden='true' name='TickCircle' size={40} />
-          </div>
-          <p className='m-0 max-w-sm text-sm text-foreground-muted'>
-            The client approved brief version {approvedVersion}. Your next step is to develop the Big Idea.
-          </p>
-          <div className='flex w-full flex-wrap justify-center gap-2'>
-            <MainButton
-              onClick={closeApprovalDialog}
-              size='sm'
-              type='button'
-              variant='outline'
-            >
-              Stay on brief
-            </MainButton>
-            <MainButton
-              onClick={() => {
-                closeApprovalDialog()
-                if (eventId) router.push(`/events/${eventId}/concept/big-idea`)
-              }}
-              size='sm'
-              type='button'
-              variant='primary'
-            >
-              Continue to Big Idea
-              <Icon className='ml-2' name='ArrowRight' size={14} />
-            </MainButton>
-          </div>
-        </AppDialog>
+        />
 
         <PageContainer>
           <PageHeader

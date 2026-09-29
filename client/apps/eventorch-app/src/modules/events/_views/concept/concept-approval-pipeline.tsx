@@ -100,7 +100,7 @@ function resolveNextDecision(input: {
       title: input.firstBlocker.label,
       detail:
         input.firstBlocker.detail ||
-        'Resolve this required Concept decision before internal sign-off begins.',
+        'Resolve this required Concept decision before team review can begin.',
       action: 'Resolve this next',
       href: readinessHref(input.eventId, input.firstBlocker),
     }
@@ -108,38 +108,38 @@ function resolveNextDecision(input: {
   if (!input.review || !input.review.current) {
     if (!input.canManageReview) {
       return {
-        eyebrow: 'Internal sign-off',
-        title: 'A planner needs to assign the reviewer',
-        detail: 'Ask an event planner with Concept editing access to assign a second reviewer.',
+        eyebrow: 'Team review',
+        title: 'Ask a planner to assign a reviewer',
+        detail: 'An event planner with Concept editing access must choose a second reviewer.',
         action: 'Reviewer assignment required',
         href: null,
       }
     }
     if (!input.hasEligibleReviewer) {
       return {
-        eyebrow: 'Internal sign-off',
-        title: 'Add another teammate to review the Concept',
+        eyebrow: 'Team review',
+        title: 'Add a teammate to review the Concept',
         detail: 'The reviewer must be a different event teammate.',
         action: 'Manage event team',
         href: `/events/${input.eventId}/people?tab=team`,
       }
     }
     return {
-      eyebrow: 'Internal sign-off',
-      title: 'Assign a second planner to review the Concept',
+      eyebrow: 'Team review',
+      title: 'Choose a teammate to review the Concept',
       detail:
-        'The reviewer receives a frozen package, so later edits cannot silently inherit an earlier decision.',
+        'They review the version you assign. If the Concept changes later, it must be reviewed again.',
       action: 'Assign reviewer',
       href: '#internal-review',
     }
   }
   if (input.review.status === 'PENDING') {
     return {
-      eyebrow: 'Internal sign-off',
-      title: 'The Concept is with the assigned reviewer',
+      eyebrow: 'Team review',
+      title: 'Waiting for team review',
       detail:
-        'The client request remains locked until the reviewer approves this exact package.',
-      action: 'View internal review',
+        'A teammate must approve this Concept before you can send it to the client.',
+      action: 'View team review',
       href: '#internal-review',
     }
   }

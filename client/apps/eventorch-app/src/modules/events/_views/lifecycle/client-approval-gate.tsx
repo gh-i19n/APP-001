@@ -158,6 +158,8 @@ export function ClientApprovalGate({
   return (
     <>
       <ApprovalPipelineStep
+        hideStatus={state === 'todo'}
+        hideStepNumber={state === 'todo'}
         id='client-approval'
         state={state}
         statusLabel={statusLabel}
@@ -342,12 +344,12 @@ export function ClientApprovalGate({
             ) : !packageReady ? (
               <InlineNotice
                 icon={<Icon name='Shield' size={15} />}
-                title='Client approval unlocks after internal sign-off'
+                title='Client approval opens after team review'
                 tone='neutral'
               >
-                Finish the approval package and internal review first. The
-                readiness summary beside this workflow points to each missing
-                decision.
+                Finish the approval package and have a teammate review it
+                first. The readiness summary beside this workflow points to
+                each missing decision.
               </InlineNotice>
             ) : canRequest ? (
               <EmptyState

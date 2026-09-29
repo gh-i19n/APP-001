@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@eventorch/ui/lib/utils'
-import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { SuccessModal } from '@eventorch/ui/components/success-modal'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { PageContainer } from '@eventorch/ui/components/page-container'
@@ -100,45 +100,39 @@ export function BigIdeaView() {
           onObjectiveEditorOpenChange={setObjectiveEditorOpen}
         />
 
-        <AppDialog
-          bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
+        <SuccessModal
           description={`The client approved Big Idea version ${bigIdea?.version ?? 'current'}. Continue to the Budget Estimate to confirm the spending ceiling.`}
+          footer={(
+            <div className='flex w-full flex-wrap justify-end gap-2'>
+              <MainButton
+                onClick={closeApprovalDialog}
+                size='sm'
+                type='button'
+                variant='outline'
+              >
+                Stay on Big Idea
+              </MainButton>
+              <MainButton
+                onClick={() => {
+                  closeApprovalDialog()
+                  if (eventId) router.push(`/events/${eventId}/concept/commercial`)
+                }}
+                size='sm'
+                type='button'
+                variant='primary'
+              >
+                Continue to Budget Estimate
+                <Icon className='ml-2' name='ArrowRight' size={14} />
+              </MainButton>
+            </div>
+          )}
           onOpenChange={open => {
             if (open) setApprovalDialogOpen(true)
             else closeApprovalDialog()
           }}
           open={approvalDialogOpen}
           title='Big Idea approved'
-        >
-          <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
-            <Icon aria-hidden='true' name='TickCircle' size={40} />
-          </div>
-          <p className='m-0 max-w-sm text-sm text-foreground-muted'>
-            The client approved Big Idea version {bigIdea?.version ?? 'current'}. Your next step is to confirm the event’s spending ceiling.
-          </p>
-          <div className='flex w-full flex-wrap justify-center gap-2'>
-            <MainButton
-              onClick={closeApprovalDialog}
-              size='sm'
-              type='button'
-              variant='outline'
-            >
-              Stay on Big Idea
-            </MainButton>
-            <MainButton
-              onClick={() => {
-                closeApprovalDialog()
-                if (eventId) router.push(`/events/${eventId}/concept/commercial`)
-              }}
-              size='sm'
-              type='button'
-              variant='primary'
-            >
-              Continue to Budget Estimate
-              <Icon className='ml-2' name='ArrowRight' size={14} />
-            </MainButton>
-          </div>
-        </AppDialog>
+        />
       </PageContainer>
     </DesignShell>
   )

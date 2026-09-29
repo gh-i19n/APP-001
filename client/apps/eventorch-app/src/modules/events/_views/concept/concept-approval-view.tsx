@@ -30,7 +30,7 @@ export function ConceptApprovalView() {
             description; PageHeader restores the one shared title scale. */}
         <PageHeader
           title='Concept Approval'
-          description='Turn the planning work into one frozen decision package, secure internal sign-off, and record the client baseline that Coordination can trust.'
+          description='Turn the planning work into one decision package, have a teammate review it, and record the client-approved baseline for Coordination.'
         />
 
         {eventId && (

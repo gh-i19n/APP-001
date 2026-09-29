@@ -1,6 +1,7 @@
 'use client'
 
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { SuccessModal } from '@eventorch/ui/components/success-modal'
 import { Checkbox } from '@eventorch/ui/components/checkbox'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { MainButton } from '@eventorch/ui/lib/button/index'
@@ -213,7 +214,9 @@ export function ShareForReviewFlow({
       : step === 'confirm'
         ? 'Confirm client review'
         : step === 'sent'
-          ? `${subjectNoun} review request sent`
+          ? sentTo.length > 0
+            ? `${subjectNoun} review request sent`
+            : `${subjectNoun} review delivery needs attention`
           : `Share ${subjectNoun} for client review`
 
   const description =
@@ -221,11 +224,16 @@ export function ShareForReviewFlow({
       ? subjectDescription
       : step === 'contact'
         ? `Save the person who should review the ${subjectNoun}. They will be selected automatically.`
-        : step === 'confirm'
-          ? 'Check the recipients before sending the secure review link.'
-          : step === 'sent'
-            ? `The client can now review the ${subjectNoun} and ${decisionVerb} it or request changes.`
+      : step === 'confirm'
+        ? 'Check the recipients before sending the secure review link.'
+        : step === 'sent'
+            ? sentTo.length > 0
+              ? `The ${subjectNoun} was sent to ${sentTo.join(', ')}.`
+              : `The ${subjectNoun} could not be delivered yet.`
             : undefined
+
+  const successModalOpen = step === 'sent' && sentTo.length > 0
+  const subjectTitle = `${subjectNoun.charAt(0).toUpperCase()}${subjectNoun.slice(1)}`
 
   return (
     <>
@@ -349,7 +357,7 @@ export function ShareForReviewFlow({
           </div>
         }
         onOpenChange={(open) => !open && !sending && close()}
-        open={step !== 'closed'}
+        open={step !== 'closed' && !successModalOpen}
         title={title}
       >
         {step === 'recipients' ? (
@@ -480,23 +488,19 @@ export function ShareForReviewFlow({
             </div>
           </div>
         ) : step === 'sent' ? (
-          <div className={cn('rounded-lg p-4', sentTo.length > 0 ? 'bg-success-subtle' : 'bg-warning-subtle')}>
+          <div className='rounded-lg bg-warning-subtle p-4'>
             <div className="flex items-start gap-3">
               <Icon
-                className={cn('mt-0.5', sentTo.length > 0 ? 'text-success' : 'text-warning')}
-                name={sentTo.length > 0 ? 'TickCircle' : 'Danger'}
+                className='mt-0.5 text-warning'
+                name='Danger'
                 size={20}
               />
               <div>
                 <p className="m-0 text-sm font-medium text-foreground">
-                  {sentTo.length > 0
-                    ? `The ${subjectNoun} was sent to ${sentTo.join(', ')}.`
-                    : `The ${subjectNoun} could not be delivered yet.`}
+                  The {subjectNoun} could not be delivered yet.
                 </p>
                 <p className="m-0 mt-1 text-sm text-foreground-muted">
-                  {sentTo.length > 0
-                    ? `Their response will appear here when they ${decisionVerb} it or request changes. The secure link also gives them access to the client portal for this event.`
-                    : 'Check the delivery issue and retry the invitation.'}
+                  Check the delivery issue and retry the invitation.
                 </p>
                 {failedTo.length > 0 ? (
                   <p className="m-0 mt-2 text-sm text-danger">
@@ -508,6 +512,57 @@ export function ShareForReviewFlow({
           </div>
         ) : null}
       </AppDialog>
+      <SuccessModal
+        className='sm:max-w-lg'
+        description={`The ${subjectNoun} was sent to ${sentTo.join(', ')}.`}
+        footer={(
+          <div className='flex flex-wrap justify-end gap-2'>
+            {failedTo.length > 0 ? (
+              <MainButton
+                isDisabled={Boolean(onRetryFailed && !sentBatchId)}
+                onClick={() => {
+                  setSelectedEmails(failedTo)
+                  setRetryBatchId(onRetryFailed ? sentBatchId : null)
+                  setStep('confirm')
+                }}
+                type='button'
+                variant='outline'
+              >
+                Retry failed
+              </MainButton>
+            ) : null}
+            {onViewReviewStatus ? (
+              <MainButton
+                onClick={() => {
+                  close()
+                  onViewReviewStatus()
+                }}
+                type='button'
+                variant='outline'
+              >
+                View review status
+              </MainButton>
+            ) : null}
+            <MainButton onClick={close} type='button' variant='primary'>
+              Done
+            </MainButton>
+          </div>
+        )}
+        onOpenChange={(open) => !open && !sending && close()}
+        open={successModalOpen}
+        title={`${subjectTitle} review request sent`}
+      >
+        <div className='max-w-sm space-y-2'>
+          <p className='m-0 text-sm text-foreground-muted'>
+            Their response will appear here when they {decisionVerb} it or request changes. The secure link also gives them access to the client portal for this event.
+          </p>
+          {failedTo.length > 0 ? (
+            <p className='m-0 text-sm text-warning'>
+              We could not send the link to {failedTo.join(', ')}.
+            </p>
+          ) : null}
+        </div>
+      </SuccessModal>
     </>
   )
 }

@@ -227,8 +227,8 @@ function resolveNextAction(
     return {
       stepId: "internal-review",
       eyebrow: "Next step",
-      title: "Request internal review",
-      detail: "Assign a reviewer and confirm the Concept is ready for scrutiny.",
+      title: "Request team review",
+      detail: "Choose a teammate to review the Concept before it goes to the client.",
       href: `${base}/approval`,
       waiting: false,
     };
@@ -237,7 +237,7 @@ function resolveNextAction(
     return {
       stepId: "internal-review",
       eyebrow: "Waiting on someone else",
-      title: "Internal review is in progress",
+      title: "A teammate is reviewing the Concept",
       detail: "The assigned reviewer needs to approve the current Concept.",
       href: `${base}/approval`,
       waiting: true,
@@ -248,7 +248,7 @@ function resolveNextAction(
       stepId: "internal-review",
       eyebrow: "Needs your attention",
       title: "Address the requested changes",
-      detail: "Update the Concept, then request a fresh internal review.",
+      detail: "Update the Concept, then ask a teammate to review it again.",
       href: `${base}/approval`,
       waiting: false,
     };

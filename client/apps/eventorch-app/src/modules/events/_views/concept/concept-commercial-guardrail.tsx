@@ -1,7 +1,7 @@
 'use client'
 
 import { feedback } from '@/lib/tools/feedback'
-import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { SuccessModal } from '@eventorch/ui/components/success-modal'
 import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import {
   Field,
@@ -54,42 +54,37 @@ function BudgetEstimateSuccessDialog({
 }: BudgetEstimateSuccessDialogProps) {
   const router = useRouter()
 
+  const description = 'Your spending authority is saved. Continue to Concept Approval to review the planning package and prepare it for client approval.'
+
   return (
-    <AppDialog
-      bodyClassName='flex flex-col items-center gap-5 px-6 py-7 text-center'
-      description='Your spending authority is saved. Continue to Concept Approval to review the planning package and prepare it for client approval.'
+    <SuccessModal
+      description={description}
+      footer={(
+        <div className='flex w-full flex-wrap justify-end gap-2'>
+          <MainButton
+            onClick={() => onOpenChange(false)}
+            type='button'
+            variant='outline'
+          >
+            Stay on Budget Estimate
+          </MainButton>
+          <MainButton
+            onClick={() => {
+              onOpenChange(false)
+              router.push(`/events/${eventId}/concept/approval`)
+            }}
+            type='button'
+            variant='primary'
+          >
+            Continue to Concept Approval
+            <Icon className='ml-2' name='ArrowRight' size={14} />
+          </MainButton>
+        </div>
+      )}
       onOpenChange={onOpenChange}
       open={open}
       title='Budget estimate saved'
-    >
-      <div className='flex size-16 items-center justify-center rounded-full bg-success/10 text-success'>
-        <Icon aria-hidden='true' name='TickCircle' size={40} />
-      </div>
-      <p className='m-0 max-w-sm text-sm text-foreground-muted'>
-        Your spending authority is saved. Continue to Concept Approval to review
-        the planning package and prepare it for client approval.
-      </p>
-      <div className='flex w-full flex-wrap justify-center gap-2'>
-        <MainButton
-          onClick={() => onOpenChange(false)}
-          type='button'
-          variant='outline'
-        >
-          Stay on Budget Estimate
-        </MainButton>
-        <MainButton
-          onClick={() => {
-            onOpenChange(false)
-            router.push(`/events/${eventId}/concept/approval`)
-          }}
-          type='button'
-          variant='primary'
-        >
-          Continue to Concept Approval
-          <Icon className='ml-2' name='ArrowRight' size={14} />
-        </MainButton>
-      </div>
-    </AppDialog>
+    />
   )
 }
 

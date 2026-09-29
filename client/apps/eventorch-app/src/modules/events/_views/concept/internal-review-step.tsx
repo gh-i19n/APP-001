@@ -94,17 +94,38 @@ export function InternalReviewStep({
     (!review ||
       !review.current ||
       ["WITHDRAWN", "SUPERSEDED", "CHANGES_REQUESTED"].includes(review.status));
+  const isWaitingForTeammate =
+    !review &&
+    packageReady &&
+    canManageReview &&
+    reviewQuery.isSuccess &&
+    teamMembersQuery.isSuccess &&
+    teamMembers.length === 0;
   const statusLabel = !review
-    ? "Not requested"
+    ? !packageReady
+      ? "Complete package first"
+      : !canManageReview
+        ? "Ask a planner to assign"
+        : teamMembers.length === 0
+          ? "Add a teammate"
+          : "Choose a reviewer"
     : !review.current && !conceptLocked
-      ? "Package changed"
+      ? "Review the updated package"
       : review.status === "APPROVED"
         ? "Approved"
         : review.status === "CHANGES_REQUESTED"
-          ? "Changes requested"
-          : review.status === "PENDING"
-            ? "Awaiting reviewer"
-            : "Not active";
+          ? "Changes needed"
+        : review.status === "PENDING"
+          ? isAssignedReviewer
+            ? "Your review"
+              : reviewer?.name
+                ? `Awaiting ${reviewer.name}`
+                : "Awaiting reviewer"
+            : review.status === "WITHDRAWN"
+              ? "Review withdrawn"
+              : review.status === "SUPERSEDED"
+                ? "Package changed"
+                : "Review needs attention";
 
   /** Sends a new frozen package to the teammate chosen by the planner. */
   function requestSelectedReview() {
@@ -115,12 +136,12 @@ export function InternalReviewStep({
         onSuccess: () => {
           setSelectedReviewerId(undefined);
           feedback.success(
-            "Internal review requested",
+            "Team review requested",
             "The assigned reviewer has been notified.",
           );
         },
         onError: (error) =>
-          feedback.error(error, "Unable to request internal review."),
+          feedback.error(error, "Unable to request team review."),
       },
     );
   }
@@ -134,18 +155,18 @@ export function InternalReviewStep({
         onSuccess: (result) => {
           if (result.status === "APPROVED" && result.current) {
             feedback.success(
-              "Internal review approved",
+              "Team review approved",
               "The Concept can now move to client approval.",
             );
             return;
           }
           feedback.error(
             new Error("The Concept changed before the review was recorded."),
-            "This review is no longer current. Request a fresh review of the updated Concept.",
+            "This review no longer applies. Request a new review of the updated Concept.",
           );
         },
         onError: (error) =>
-          feedback.error(error, "Unable to approve the internal review."),
+          feedback.error(error, "Unable to approve the team review."),
       },
     );
   }
@@ -177,12 +198,13 @@ export function InternalReviewStep({
   return (
     <>
       <ApprovalPipelineStep
+        emptyState={isWaitingForTeammate}
         id="internal-review"
-        state={state}
+        state={isWaitingForTeammate ? "todo" : state}
         statusLabel={statusLabel}
         stepNumber={stepNumber}
-        subtitle="A second planner checks the frozen package before it leaves the team."
-        title="Internal sign-off"
+        subtitle="A teammate reviews this package before it goes to the client."
+        title="Team review"
       >
         {reviewQuery.isLoading || teamMembersQuery.isLoading ? (
           <div className={cn("space-y-3")}>
@@ -192,7 +214,7 @@ export function InternalReviewStep({
         ) : reviewQuery.isError || teamMembersQuery.isError ? (
           <InlineNotice
             icon={<Icon name="Warning2" size={15} />}
-            title="Internal review could not be loaded"
+            title="Team review could not be loaded"
             tone="risk"
           >
             Refresh this page before assigning or deciding this checkpoint.
@@ -205,20 +227,20 @@ export function InternalReviewStep({
                 title="The Concept changed after this review was created"
                 tone="warn"
               >
-                The old decision remains in the audit trail, but it cannot
-                approve the current package. Assign a fresh review below.
+                The earlier review no longer applies to this version. Assign a
+                new review below.
               </InlineNotice>
             ) : review?.status === "APPROVED" ? (
               <InlineNotice
                 icon={<Icon name="TickCircle" size={15} />}
-                title="Internal sign-off recorded"
+                title="Team review complete"
                 tone="ok"
               >
                 {conceptLocked
-                  ? "This sign-off is retained as audit evidence for the client-approved baseline."
+                  ? "This approval is kept with the version the client approved."
                   : reviewer?.name
-                    ? `${reviewer.name} approved the current frozen package.`
-                    : "The current frozen package passed internal review."}
+                    ? `${reviewer.name} approved the current version.`
+                  : "The current package passed team review."}
               </InlineNotice>
             ) : review?.status === "CHANGES_REQUESTED" ? (
               <InlineNotice
@@ -234,13 +256,14 @@ export function InternalReviewStep({
                 icon={<Icon name="Clock" size={15} />}
                 title={
                   isAssignedReviewer
-                    ? "This decision is assigned to you"
-                    : `Waiting for ${reviewer?.name ?? "the assigned reviewer"}`
+                    ? "Your decision is needed"
+                    : "What happens next"
                 }
                 tone="info"
               >
-                Review the frozen package. Approval unlocks the client request;
-                requested changes return it to the planner.
+                {isAssignedReviewer
+                  ? "Approve this version so a planner can send it to the client. If it needs changes, explain what the planner should update."
+                  : `${reviewer?.name ?? "The assigned teammate"} can approve this version or request changes. A planner can send it to the client after approval.`}
               </InlineNotice>
             ) : null}
 
@@ -250,9 +273,8 @@ export function InternalReviewStep({
                 title="Finish the approval package first"
                 tone="neutral"
               >
-                Use the readiness summary beside this workflow to complete the
-                remaining Concept decisions. Internal review opens when the
-                package is complete.
+                Complete the remaining Concept decisions using the summary
+                beside this workflow. Team review starts when they are done.
               </InlineNotice>
             ) : null}
 
@@ -263,7 +285,7 @@ export function InternalReviewStep({
                 type="button"
                 variant="outline"
               >
-                View frozen package
+                View version under review
               </MainButton>
             ) : null}
 
@@ -343,26 +365,26 @@ export function InternalReviewStep({
                     onClick={requestSelectedReview}
                     type="button"
                   >
-                    Send for internal review
+                    Request team review
                   </MainButton>
                 </div>
               ) : (
                 <EmptyState
-                  align="start"
-                  className="border-0 p-0 md:p-0"
+                  align="center"
+                  className="border-0 p-0 text-foreground-muted md:p-0"
                   icon={<Icon name="People" size={20} />}
-                  title="Add a second planner first"
-                  description="Internal sign-off must come from another event team member. Add them without losing this checkpoint."
+                  title="Add a teammate to review"
+                  description="A different event team member must review this package before it goes to the client. Add them to this event to continue."
                   actions={
                     <MainButton href={`/events/${eventId}/people`}>
-                      Open event people
+                      Manage event team
                     </MainButton>
                   }
                 />
               )
             ) : !canManageReview ? (
               <p className={cn("m-0 text-sm text-foreground-muted")}>
-                Internal review is managed by Concept governance.
+                Team review is managed by an event planner with Concept editing access.
               </p>
             ) : null}
           </div>
@@ -372,10 +394,10 @@ export function InternalReviewStep({
       {review?.snapshotJson ? (
         <AppDialog
           className={cn("sm:max-w-5xl")}
-          description="Read the exact Concept snapshot assigned to the internal reviewer."
+          description="This is the exact Concept version sent to the teammate for review."
           onOpenChange={setPreviewOpen}
           open={previewOpen}
-          title="Review frozen Concept package"
+          title="Concept version under review"
         >
           <ConceptSummaryPreviewFromJson json={review.snapshotJson} />
         </AppDialog>
