@@ -278,7 +278,7 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : null}
 
-            {review?.snapshotJson ? (
+            {review?.snapshotJson && review.status !== "APPROVED" ? (
               <MainButton
                 onClick={() => setPreviewOpen(true)}
                 size="sm"

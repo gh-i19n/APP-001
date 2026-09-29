@@ -102,9 +102,11 @@ export function ApprovalPipelineStep({
                 >
                   {title}
                 </h2>
-                <p className={cn("m-0 mt-1 text-sm text-foreground-muted")}>
-                  {subtitle}
-                </p>
+                {subtitle ? (
+                  <p className={cn("m-0 mt-1 text-sm text-foreground-muted")}>
+                    {subtitle}
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {!emptyState && !hideStatus ? (

@@ -159,7 +159,7 @@ function resolveNextDecision(input: {
       title: 'Add the client decision-maker',
       detail:
         'The approval journey will let you add a contact and return with them selected.',
-      action: 'Prepare client approval',
+      action: 'Choose client approvers',
       href: '#client-approval',
     }
   }
@@ -197,7 +197,7 @@ function resolveNextDecision(input: {
     title: 'Send the Concept for client approval',
     detail:
       'Choose every required decision-maker, preview exactly what they will see, and confirm the request.',
-    action: 'Prepare client approval',
+    action: 'Choose client approvers',
     href: '#client-approval',
   }
 }
@@ -270,6 +270,16 @@ export function ConceptApprovalPipeline({
     (!review ||
       !review.current ||
       ['CHANGES_REQUESTED', 'WITHDRAWN', 'SUPERSEDED'].includes(review.status))
+  const canPrepareClientApproval =
+    !conceptLocked &&
+    canManageReview &&
+    packageReady &&
+    reviewApproved &&
+    (!latestApproval ||
+      ['WITHDRAWN', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED'].includes(
+        latestApproval.status,
+      ) ||
+      latestApproval.status === 'APPROVED')
   const reviewState: ApprovalStepState = reviewApproved
     ? 'done'
     : packageReady
@@ -362,6 +372,21 @@ export function ConceptApprovalPipeline({
     })
   }
 
+  /** Opens recipient selection directly from the primary next-step action. */
+  function openClientApprovalRequest() {
+    const trigger = document.getElementById('client-approval-request-trigger')
+    if (trigger instanceof HTMLButtonElement) {
+      trigger.click()
+      return
+    }
+    document.getElementById('client-approval')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+      block: 'center',
+    })
+  }
+
   function retryCoordinationHandover() {
     retryHandover.mutate(undefined, {
       onSuccess: () => feedback.success('Coordination setup completed'),
@@ -398,6 +423,7 @@ export function ConceptApprovalPipeline({
               {nextDecision.detail}
             </p>
             <MainButton
+              aria-haspopup={canPrepareClientApproval ? 'dialog' : undefined}
               aria-controls={
                 canOpenReviewerPicker
                   ? 'internal-review-reviewer-trigger'
@@ -405,13 +431,17 @@ export function ConceptApprovalPipeline({
               }
               className={cn('mt-6')}
               href={
-                canOpenReviewerPicker || (conceptLocked && !coordinationReady)
+                canOpenReviewerPicker ||
+                canPrepareClientApproval ||
+                (conceptLocked && !coordinationReady)
                   ? undefined
                   : nextDecision.href ?? undefined
               }
               onClick={
                 canOpenReviewerPicker
                   ? openReviewerPicker
+                  : canPrepareClientApproval
+                    ? openClientApprovalRequest
                   : conceptLocked && !coordinationReady
                     ? retryCoordinationHandover
                     : undefined
@@ -429,7 +459,11 @@ export function ConceptApprovalPipeline({
         </div>
       </section>
 
-      <div className={cn('mt-10 grid items-start gap-8 lg:grid-cols-3')}>
+      <div
+        className={cn(
+          'mt-10 grid items-start gap-8 lg:grid-cols-3',
+        )}
+      >
         <section
           aria-labelledby='approval-flow-heading'
           className={cn('space-y-5 lg:col-span-2')}
@@ -439,7 +473,9 @@ export function ConceptApprovalPipeline({
               className={cn('m-0 mt-2 text-xl font-semibold text-foreground')}
               id='approval-flow-heading'
             >
-              Approve the Concept in two steps
+              {latestApproval?.status === 'SENT'
+                ? 'Approval progress'
+                : 'Approve the Concept in two steps'}
             </h2>
           </div>
           <InternalReviewStep
@@ -496,7 +532,6 @@ export function ConceptApprovalPipeline({
               <div
                 className={cn(
                   'flex items-start gap-3 p-3 bg-surface-subtle/50 rounded-lg',
-                  check.complete && 'bg-success-subtle/50',
                 )}
                 key={check.code}
               >
@@ -512,7 +547,6 @@ export function ConceptApprovalPipeline({
                   <p
                     className={cn(
                       'm-0 text-xs font-medium text-foreground',
-                      check.complete && 'text-success font-normal',
                     )}
                   >
                     {check.label}

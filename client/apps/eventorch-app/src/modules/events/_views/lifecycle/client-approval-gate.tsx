@@ -48,7 +48,7 @@ interface ClientApprovalGateProperties {
 
 const STATUS_LABEL: Record<ApprovalStatus, string> = {
   DRAFT: 'Draft',
-  SENT: 'Awaiting client',
+  SENT: 'Waiting for client approval',
   APPROVED: 'Approved',
   CHANGES_REQUESTED: 'Changes requested',
   REJECTED: 'Not approved',
@@ -158,36 +158,28 @@ export function ClientApprovalGate({
   return (
     <>
       <ApprovalPipelineStep
-        hideStatus={state === 'todo'}
-        hideStepNumber={state === 'todo'}
+        hideStatus={statusLabel === 'Not requested'}
+        hideStepNumber
         id='client-approval'
         state={state}
         statusLabel={statusLabel}
         stepNumber={stepNumber}
-        subtitle='The client accepts the frozen Concept package before Coordination begins.'
+        subtitle={
+          latest?.status === 'SENT'
+            ? ''
+            : 'The client approves the Concept before delivery planning begins.'
+        }
         title='Client approval'
       >
         {latest?.status === 'SENT' ? (
-          <div className={cn('space-y-5')}>
-            <InlineNotice
-              icon={<Icon name='Clock' size={15} />}
-              title='The Concept is with the client'
-              tone='info'
-            >
-              The frozen package cannot settle until every named recipient has
-                approved it.
-              <InlineNoticeDescription className={cn('mt-1')}>
-                {latest.dueDate ? `Decision requested by ${formatDate(latest.dueDate)}. ` : ''}
-                {latest.expiresAt ? `Request expires ${formatDate(latest.expiresAt)}.` : ''}
-              </InlineNoticeDescription>
-            </InlineNotice>
-            <div className={cn('divide-y divide-border')}>
+          <div className={cn('space-y-6')}>
+            <div className={cn('space-y-3 rounded-lg bg-surface-subtle/60 p-4')}>
               {latest.recipients.map((recipient) => {
                 const decision = recipientIcon(recipient)
                 return (
                   <div
                     className={cn(
-                      'flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
+                      'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between',
                     )}
                     key={recipient.id}
                   >
@@ -198,36 +190,48 @@ export function ClientApprovalGate({
                         size={17}
                       />
                       <span className={cn('min-w-0')}>
-                        <span
-                          className={cn(
-                            'block truncate text-sm font-medium text-foreground',
-                          )}
-                        >
+                        <span className={cn('block truncate text-sm font-medium text-foreground')}>
                           {recipient.name}
                         </span>
-                        <span
-                          className={cn(
-                            'block truncate text-xs text-foreground-muted',
-                          )}
-                        >
+                        <span className={cn('block truncate text-xs text-foreground-muted')}>
                           {recipient.email}
                         </span>
                       </span>
                     </div>
-                    <span
-                      className={cn('text-xs font-medium', decision.className)}
-                    >
-                      {decision.label}
-                      {formatDate(recipient.decidedAt)
-                        ? ` · ${formatDate(recipient.decidedAt)}`
-                        : ''}
-                    </span>
+                    {latest.recipients.some(
+                      (item) => item.decision && item.decision !== 'PENDING',
+                    ) ? (
+                      <span className={cn('text-xs font-medium', decision.className)}>
+                        {decision.label}
+                        {formatDate(recipient.decidedAt)
+                          ? ` · ${formatDate(recipient.decidedAt)}`
+                          : ''}
+                      </span>
+                    ) : null}
                   </div>
                 )
               })}
+              {latest.dueDate || latest.expiresAt ? (
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center gap-x-6 gap-y-1 pl-7 text-sm text-foreground-muted',
+                  )}
+                >
+                  {latest.dueDate ? (
+                    <p className={cn('m-0')}>
+                      Response due {formatDate(latest.dueDate)}
+                    </p>
+                  ) : null}
+                  {latest.expiresAt ? (
+                    <p className={cn('m-0 sm:ml-auto')}>
+                      Link expires {formatDate(latest.expiresAt)}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {canManageApproval ? (
-              <div className={cn('flex flex-wrap items-center gap-2')}>
+              <div className={cn('flex flex-wrap items-center justify-end gap-2')}>
                 <MainButton
                   onClick={() => setPreviewOpen(true)}
                   size='sm'
@@ -377,7 +381,7 @@ export function ClientApprovalGate({
               />
             ) : !canManageApproval ? (
               <p className={cn('m-0 text-sm text-foreground-muted')}>
-                Client approval requests are managed by Concept governance.
+                Your role on this event doesn’t allow you to send a client approval request.
               </p>
             ) : null}
           </div>

@@ -135,12 +135,13 @@ export function ClientApprovalRequestFlow({
   return (
     <>
       <MainButton
+        id="client-approval-request-trigger"
         isDisabled={disabled}
         onClick={() => setStep("recipients")}
         type="button"
         size="sm"
       >
-        Send to client for approval
+        Choose client approvers
       </MainButton>
 
       <AppDialog
