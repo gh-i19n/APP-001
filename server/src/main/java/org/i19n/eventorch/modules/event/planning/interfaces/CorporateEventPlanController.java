@@ -11,10 +11,8 @@ import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingSer
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationProposalStatusResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradictionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceRequirementRequest;
@@ -96,28 +94,6 @@ public class CorporateEventPlanController {
                     result.sentTokens().getFirst().getBatchId(),
                     result.sentTokens().size(),
                     result.failedRecipients())));
-    }
-
-    @Operation(summary = "Dismiss an intra-document contradiction in the draft Understanding of the Brief")
-    @PostMapping("/{planId}/understanding/draft/contradictions/dismiss")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> dismissContradiction(
-            @PathVariable UUID planId,
-            @Valid @RequestBody DismissContradictionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                briefUnderstandingService.dismissContradiction(
-                        planId, request.toContradictionItem())));
-    }
-
-    @Operation(summary = "Apply a flagged source value to the draft Understanding of the Brief")
-    @PostMapping("/{planId}/understanding/draft/assumptions/acknowledge")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> acknowledgeAssumption(
-            @PathVariable UUID planId,
-            @Valid @RequestBody AcknowledgeAssumptionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                briefUnderstandingService.acknowledgeAssumption(
-                        planId, request.toAssumptionItem())));
     }
 
     @Operation(summary = "Confirm one chapter of the Brief Understanding")

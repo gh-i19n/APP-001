@@ -4,6 +4,7 @@ import type {
   AudienceDto,
   BriefUnderstanding,
   BriefIngestionResponse,
+  BriefIdentityChoice,
   CorporateEventNormalization,
   CorporateEventPlanResponse,
   CoordinationProposalStatusResponse,
@@ -901,9 +902,10 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to check brief progress.");
   }
 
-  async retryBrief(eventId: string, documentId: string, key: string): Promise<BriefIngestionResponse> {
+  async retryBrief(eventId: string, documentId: string, key: string, identityChoice?: BriefIdentityChoice): Promise<BriefIngestionResponse> {
     const response = await this.http.post<ApiResponse<BriefIngestionResponse>>(
-      `/api/v1/events/${eventId}/briefs/${documentId}/retry`, {}, { "Idempotency-Key": key },
+      `/api/v1/events/${eventId}/briefs/${documentId}/retry`,
+      identityChoice ? { choice: identityChoice } : {}, { "Idempotency-Key": key },
     );
     return unwrap(response?.data, "Unable to retry brief analysis.");
   }
@@ -1038,45 +1040,6 @@ export class CorporateEventPlanService {
    * with "brief." — are rejected by the backend; those resolve through Open
    * Questions instead.
    */
-  async dismissContradiction(
-    planId: string,
-    contradiction: {
-      readonly field1?: string;
-      readonly value1?: unknown;
-      readonly field2?: string;
-      readonly value2?: unknown;
-      readonly resolution?: string;
-    },
-  ): Promise<BriefUnderstanding | null> {
-    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
-      `/api/v1/planning/plans/${planId}/understanding/draft/contradictions/dismiss`,
-      contradiction,
-    );
-    if (response?.data?.status === "success") {
-      return response.data.data ?? null;
-    }
-    throw new Error(
-      response?.data?.message ?? "Unable to dismiss the contradiction.",
-    );
-  }
-
-  /** Marks an assumption reviewed — clears needsReview, keeps the assumption. */
-  async acknowledgeAssumption(
-    planId: string,
-    assumption: { readonly assumption: string; readonly basis: string | null },
-  ): Promise<BriefUnderstanding | null> {
-    const response = await this.http.post<ApiResponse<BriefUnderstanding>>(
-      `/api/v1/planning/plans/${planId}/understanding/draft/assumptions/acknowledge`,
-      assumption,
-    );
-    if (response?.data?.status === "success") {
-      return response.data.data ?? null;
-    }
-    throw new Error(
-      response?.data?.message ?? "Unable to acknowledge the assumption.",
-    );
-  }
-
   async getBriefUnderstandingReviewStatus(
     planId: string,
   ): Promise<

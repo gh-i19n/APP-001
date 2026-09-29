@@ -205,10 +205,10 @@ export function ClarificationQuestionsPanel({
         resolutionMode: issue.resolutionMode,
         resolutionItemType: issue.resolutionItemType,
         fieldDecision: isDecisionCardConflict(issue),
-        comparisonUnavailable: snapshotQuery.isError || snapshotQuery.isLoading,
+        comparisonUnavailable: understandingQuery.isError || understandingQuery.isLoading || !understandingQuery.data?.content,
         proposedValue: issue.proposedValue,
         fieldCurrentValue: conflictCurrentValue(
-          snapshotQuery.data?.overview as unknown as
+          understandingQuery.data?.content as unknown as
             | Record<string, unknown>
             | undefined,
           issue.fieldPath,

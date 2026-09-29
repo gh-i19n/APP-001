@@ -53,7 +53,7 @@ public class BriefAttemptService {
             entityManager.flush(); // Make the file FK visible to the JDBC receipt in this transaction.
         }
         return status(store.receive(event.getId(),tenant.getOrganizationId(),tenant.getUserId(),key,hash,
-            store.revision(event.getId()),notes,fileId,null),event.getSlug());
+            store.revision(event.getId()),notes,fileId,null,null),event.getSlug());
     }
     @Transactional(readOnly = true)
     public Status latest(String eventRef) {
@@ -61,7 +61,7 @@ public class BriefAttemptService {
         return store.latest(event.getId()).map(a->status(a,event.getSlug())).orElse(null);
     }
     @Transactional
-    public Status retry(String eventRef, UUID documentId, UUID key) {
+    public Status retry(String eventRef, UUID documentId, UUID key, BriefIdentityChoice identityChoice) {
         var event = events.findEventByIdOrSlug(eventRef);
         store.lockEvent(event.getId(),tenant.getOrganizationId());
         baseline.requireEditableEvent(event.getId());
@@ -69,6 +69,8 @@ public class BriefAttemptService {
         var repeated = store.byKey(event.getId(),key);
         if (repeated.isPresent()) {
             if (!repeated.get().documentId().equals(documentId)) throw new IllegalStateException("Retry key belongs to another source.");
+            if (!Objects.equals(repeated.get().identityChoice(),identityChoice))
+                throw new IllegalStateException("Retry key belongs to another brief identity decision.");
             return status(repeated.get(),event.getSlug());
         }
         if (store.latest(event.getId()).filter(Attempt::active).isPresent())
@@ -78,7 +80,7 @@ public class BriefAttemptService {
         var source = store.source(documentId,event.getId()).orElseThrow(()->new NoSuchElementException("Source not found."));
         return status(store.receive(event.getId(),tenant.getOrganizationId(),tenant.getUserId(),key,
             hash(source.rawText()==null?"":source.rawText(),new byte[0]),store.revision(event.getId()),
-            source.rawText(),null,documentId),event.getSlug());
+            source.rawText(),null,documentId,identityChoice),event.getSlug());
     }
     private Status status(Attempt a,String slug) { return new Status(a.id(),a.eventId(),a.documentId(),a.status(),a.message(),a.errorCode(),slug,a.active(),Set.of("FAILED_RETRYABLE","SUPERSEDED").contains(a.status())); }
     private static String hash(String notes,byte[] bytes) {

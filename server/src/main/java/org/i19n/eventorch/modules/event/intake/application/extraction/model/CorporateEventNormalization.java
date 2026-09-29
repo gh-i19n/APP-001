@@ -235,13 +235,8 @@ public record CorporateEventNormalization(
             String governanceNotes) {
     }
 
-    public record AssumptionItem(
-            String assumption, String basis, boolean needsReview,
-            String fieldPath, String proposedValue) {
-        public AssumptionItem(String assumption, String basis, boolean needsReview) {
-            this(assumption, basis, needsReview, null, null);
-        }
-    }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AssumptionItem(String assumption, String basis) {}
 
     public record ClarificationQuestionItem(
             String fieldPath, String phase, String severity,

@@ -156,7 +156,7 @@ export function StageGateView({
               Start {stageNavigation.label}
             </MainButton>
             ) : null}
-            {canManageLifecycle && stage !== "coordination" && status === "IN_PROGRESS" ? (
+            {canManageLifecycle && status === "IN_PROGRESS" ? (
             <MainButton
               disabled={!eventId || isMutating || (evaluated && !ready)}
               onClick={() =>
@@ -295,7 +295,7 @@ export function StageGateView({
         stage === "coordination" &&
         status !== "COMPLETE" ? (
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            {!canManageLifecycle && status !== "COMPLETE" ? (
+            {!canManageLifecycle ? (
               <p className="m-0 text-xs text-foreground-muted">
                 Final approval is completed by the Lead Planner.
               </p>

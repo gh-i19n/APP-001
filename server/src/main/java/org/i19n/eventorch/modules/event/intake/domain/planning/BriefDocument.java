@@ -29,6 +29,9 @@ public class BriefDocument extends BaseEntity {
     @Column(name = "raw_text", columnDefinition = "TEXT")
     private String rawText;
 
+    @Column(name = "document_title", columnDefinition = "TEXT")
+    private String documentTitle;
+
     @Column(name = "source", nullable = false, length = 20)
     private String source;
 

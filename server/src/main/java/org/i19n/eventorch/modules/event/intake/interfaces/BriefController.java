@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.interfaces;
 
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefAttemptService;
+import org.i19n.eventorch.modules.event.intake.application.BriefIdentityChoice;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefIngestionService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -48,9 +49,13 @@ public class BriefController {
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BriefAttemptService.Status>> retry(
             @PathVariable String eventId, @PathVariable UUID documentId,
-            @RequestHeader("Idempotency-Key") UUID key) {
-        return ResponseEntity.accepted().body(ApiResponse.success(attempts.retry(eventId, documentId, key)));
+            @RequestHeader("Idempotency-Key") UUID key,
+            @RequestBody(required = false) BriefIdentityDecision decision) {
+        return ResponseEntity.accepted().body(ApiResponse.success(attempts.retry(
+            eventId, documentId, key, decision == null ? null : decision.choice())));
     }
+
+    public record BriefIdentityDecision(BriefIdentityChoice choice) {}
 
     private BriefIngestionService.UploadedFile toUploadedFile(MultipartFile file) {
         try {

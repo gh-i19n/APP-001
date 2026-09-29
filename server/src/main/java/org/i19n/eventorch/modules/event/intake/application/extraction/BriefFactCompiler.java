@@ -11,7 +11,6 @@ import java.util.*;
 /** One deterministic boundary between provider proposals and saved planning facts. */
 @Component
 public class BriefFactCompiler {
-    public static final String GENERIC_FACT_REVIEW_ASSUMPTION = "Some extracted details need review.";
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final BriefDateNormalizer dates;
     private final BriefTimezoneInference timezoneInference;
@@ -130,29 +129,11 @@ public class BriefFactCompiler {
         root.set("contradictions", mapper.valueToTree(publishedConflicts));
         List<CorporateEventNormalization.AssumptionItem> assumptions = new ArrayList<>(
             result.assumptions() == null ? List.of() : result.assumptions());
-        assumptions.removeIf(item -> item != null
-            && GENERIC_FACT_REVIEW_ASSUMPTION.equals(item.assumption()));
-        String sourceEvidence = evidenceText(source);
-        String explicitVenue = candidate.venueAndSpaces() == null
-            ? null : candidate.venueAndSpaces().venueName();
-        if (explicitVenue != null && !explicitVenue.isBlank()
-                && sourceEvidence.contains(evidenceText(explicitVenue))) {
-            assumptions.removeIf(item -> item != null
-                && ("venueAndSpaces.venueName".equals(item.fieldPath())
-                    || "venueAndSpaces.confirmed".equals(item.fieldPath())
-                    || (item.assumption() != null
-                        && item.assumption().toLowerCase(Locale.ROOT).contains("venue")
-                        && item.basis() != null
-                        && item.basis().toLowerCase(Locale.ROOT).contains("explicitly named"))));
-        }
         if (inferredTimezone != null) {
             assumptions.add(new CorporateEventNormalization.AssumptionItem(
                 "Timezone inferred from the venue country.",
                 "The brief names " + candidate.venueAndSpaces().country().strip()
-                    + " as the venue country. Its single timezone is " + inferredTimezone
-                    + ". Confirm this matches the venue.",
-                true, "eventIdentity.timezone",
-                "\"" + inferredTimezone.replace("\\", "\\\\").replace("\"", "\\\"") + "\""));
+                    + " as the venue country. Its single timezone is " + inferredTimezone + "."));
         }
         root.set("assumptions", mapper.valueToTree(assumptions));
         CorporateEventNormalization normalized = mapper.treeToValue(root, CorporateEventNormalization.class);

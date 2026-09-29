@@ -210,7 +210,7 @@ public class ConceptApprovalSnapshotService {
         if (normalization == null || normalization.assumptions() == null) return List.of();
         return normalization.assumptions().stream()
             .map(item -> new ConceptApprovalSnapshot.AssumptionSummary(
-                item.assumption(), item.basis(), item.needsReview()))
+                item.assumption(), item.basis(), false))
             .toList();
     }
 

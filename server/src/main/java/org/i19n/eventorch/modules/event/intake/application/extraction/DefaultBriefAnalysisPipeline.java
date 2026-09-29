@@ -34,7 +34,7 @@ public class DefaultBriefAnalysisPipeline implements BriefAnalysisPipeline {
             normalized = CorporateEventNormalization.empty();
             assumptions.add(new CorporateEventNormalization.AssumptionItem(
                 "The event summary could not be fully prepared. Review the source-backed event details below.",
-                "Some extracted details were available, but the full summary could not be generated.", false));
+                "Some extracted details were available, but the full summary could not be generated."));
         }
         return new BriefAnalysisResult(classification,normalized,assumptions,List.of(),extraction.fields());
     }

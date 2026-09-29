@@ -551,7 +551,6 @@ export interface CorporateEventNormalization {
   readonly assumptions: readonly {
     readonly assumption: string;
     readonly basis: string | null;
-    readonly needsReview: boolean;
   }[];
   readonly clarificationQuestions: readonly {
     readonly fieldPath: string;
@@ -699,6 +698,7 @@ export interface PlanningIssue {
   readonly status: string;
   readonly source: string;
   readonly briefClarification?: boolean;
+  readonly briefVersionContradiction?: boolean;
   readonly expectedAnswerType: string;
   readonly answerSchemaJson: string | null;
   readonly affectedObjectsJson: string | null;
@@ -1180,6 +1180,8 @@ export interface CapabilityCatalogResult {
 export interface CapabilityCatalogListResult {
   readonly capabilities: readonly CapabilityCatalogResult[];
 }
+
+export type BriefIdentityChoice = 'SAME_BRIEF' | 'REPLACEMENT';
 
 export interface BriefIngestionResponse {
   readonly id: string;

@@ -87,7 +87,7 @@ function ExceptionRow({
               </span>
             ) : null}
             {exception.reapprovalRequired ? (
-              <Badge className="px-2 py-0.5" variant="neutralOutline">
+              <Badge className="px-2 py-0.5" variant="outline">
                 Reapproval required
               </Badge>
             ) : null}
@@ -286,7 +286,7 @@ export function ControlCentreView() {
                                 packageSecuredCount ===
                                 supplierPackage.services.length
                                   ? "success"
-                                  : "neutralOutline"
+                                  : "outline"
                               }
                             >
                               {packageSecuredCount} of{" "}

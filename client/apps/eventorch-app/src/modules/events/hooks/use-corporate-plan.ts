@@ -6,6 +6,7 @@ import { dependencies } from "@/lib/tools/dependencies";
 import type { CorporateEventPlanService } from "../services/corporate-event-plan.service";
 import type {
   EventCapability,
+  BriefIdentityChoice,
   AudienceDto,
   ServiceTiming,
   ObjectiveDto,
@@ -1185,8 +1186,8 @@ export function useBriefAttempt(eventId?: string) {
 }
 
 export function useRetryBrief(eventId?: string) {
-  return useServiceMutation((service, input: { documentId: string; key: string }) =>
-    service.retryBrief(eventId!, input.documentId, input.key), {
+  return useServiceMutation((service, input: { documentId: string; key: string; identityChoice?: BriefIdentityChoice }) =>
+    service.retryBrief(eventId!, input.documentId, input.key, input.identityChoice), {
       invalidateQueries: () => [briefAttemptKey(eventId)],
     });
 }
@@ -1384,48 +1385,6 @@ export function useCreateBriefUnderstandingReviewLinkMutation(
           }
         }
       },
-    },
-  );
-}
-
-export function useDismissContradiction(planId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      contradiction: {
-        readonly field1?: string;
-        readonly value1?: unknown;
-        readonly field2?: string;
-        readonly value2?: unknown;
-        readonly resolution?: string;
-      },
-    ) => service.dismissContradiction(planId!, contradiction),
-    {
-      invalidateQueries: () =>
-        [
-          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
-          planId
-            ? queryKeyRegistry.corporate.briefUnderstandingReviewStatus(planId)
-            : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
-    },
-  );
-}
-
-export function useAcknowledgeAssumption(planId?: string) {
-  return useServiceMutation(
-    (
-      service,
-      assumption: {
-        readonly assumption: string;
-        readonly basis: string | null;
-      },
-    ) => service.acknowledgeAssumption(planId!, assumption),
-    {
-      invalidateQueries: () =>
-        [
-          planId ? queryKeyRegistry.corporate.briefUnderstanding(planId) : null,
-        ].filter((key): key is NonNullable<typeof key> => key !== null),
     },
   );
 }

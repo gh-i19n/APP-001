@@ -5,7 +5,6 @@ import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
-import { Checkbox } from '@eventorch/ui/components/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -138,6 +137,30 @@ function hasActionableAnswer(value: unknown): boolean {
   if (Array.isArray(value)) return value.length > 0
   if (typeof value === 'object') return Object.keys(value).length > 0
   return true
+}
+
+function formatBriefValue(
+  value: unknown,
+  field: ResolutionFieldSchema,
+  currency?: string | null,
+): string | null {
+  if (typeof value === 'string' && (value.startsWith('[') || value.startsWith('{'))) {
+    try {
+      const entries: unknown = JSON.parse(value)
+      if (Array.isArray(entries)) {
+        if (entries.some(entry => entry !== null && typeof entry === 'object')) {
+          return JSON.stringify(entries, null, 2)
+        }
+        return formatResolutionAnswerValue(entries, field, currency)
+      }
+      if (entries !== null && typeof entries === 'object') {
+        return JSON.stringify(entries, null, 2)
+      }
+    } catch {
+      // A plain text fact may start with a bracket.
+    }
+  }
+  return formatResolutionAnswerValue(value, field, currency)
 }
 
 export function resolutionFieldFor(
@@ -452,7 +475,6 @@ export function ResolutionItemCard({
     'idle' | 'resolve' | 'decision' | 'confirm-decision' | 'assign' | 'escalate' | 'due-date'
   >('idle')
   const [localEscalated, setLocalEscalated] = useState(false)
-  const [applyToEventDetails, setApplyToEventDetails] = useState(false)
   const [pendingDecisionAnswer, setPendingDecisionAnswer] = useState<Record<string, unknown> | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const isEscalated = item.status === 'ESCALATED' || localEscalated
@@ -546,10 +568,9 @@ export function ResolutionItemCard({
             try {
               await onApproveAnswer?.({
                 issueId: item.id,
-                applyToEventDetails: item.fieldDecision && applyToEventDetails,
+                applyToEventDetails: false,
               })
               feedback.success('Answer approved')
-              setApplyToEventDetails(false)
             } catch (error) {
               feedback.error(error, 'Could not approve the answer. Try again.')
             }
@@ -567,6 +588,7 @@ export function ResolutionItemCard({
         }}
         canDismiss={
           canApproveQuestions &&
+          !item.fieldDecision &&
           (item.status === 'OPEN' || item.status === 'REOPENED' || item.status === 'ESCALATED') &&
           Boolean(onDismissIssue)
         }
@@ -637,10 +659,9 @@ export function ResolutionItemCard({
       await onResolveIssue({
         issueId: item.id,
         answer,
-        applyToEventDetails: item.fieldDecision && canApproveQuestions && applyToEventDetails,
+        applyToEventDetails: false,
       })
       feedback.success('Answer recorded')
-      setApplyToEventDetails(false)
       setMode('idle')
     } catch (error) {
       setActionError('The answer could not be saved. Check it and try again.')
@@ -657,10 +678,9 @@ export function ResolutionItemCard({
       await onResolveIssue({
         issueId: item.id,
         answer: pendingDecisionAnswer,
-        applyToEventDetails: canApproveQuestions && applyToEventDetails,
+        applyToEventDetails: false,
       })
       feedback.success('Decision recorded')
-      setApplyToEventDetails(false)
       setPendingDecisionAnswer(null)
       setMode('idle')
     } catch (error) {
@@ -788,16 +808,6 @@ export function ResolutionItemCard({
               <div className={cn('mt-0.5')}>{item.proposedValue}</div>
             </div>
           ) : null}
-          {item.fieldDecision && canApproveQuestions ? (
-            <label className={cn('mt-2 flex items-center gap-2 text-xs text-foreground')}>
-              <Checkbox
-                checked={applyToEventDetails}
-                disabled={saving}
-                onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
-              />
-              Also update event details with this value
-            </label>
-          ) : null}
           {actions}
         </div>
       </li>
@@ -921,17 +931,21 @@ export function ResolutionItemCard({
     (mode === 'decision' || mode === 'resolve' || mode === 'confirm-decision')
   ) {
     const decide = (value: unknown) => {
-      setActionError(null)
-      setPendingDecisionAnswer({ [field.key]: value })
-      setMode('confirm-decision')
+      try {
+        setPendingDecisionAnswer({ [field.key]: coerceResolutionValue(value, field.valueType) })
+        setActionError(null)
+        setMode('confirm-decision')
+      } catch {
+        setActionError('This value could not be selected. Enter another value.')
+      }
     }
     const cancelDecision = () => {
       setMode('idle')
       setPendingDecisionAnswer(null)
-      setApplyToEventDetails(false)
       setActionError(null)
     }
     const selectedAnswer = pendingDecisionAnswer?.[field.key]
+    const structuredValue = item.proposedValue?.startsWith('[') || item.proposedValue?.startsWith('{')
     return (
       <li className={cn('bg-surface border rounded-md p-2.5')}>
         <div className={cn('flex items-center gap-2.5')}>
@@ -949,7 +963,7 @@ export function ResolutionItemCard({
             <DialogHeader>
               <DialogTitle>Resolve brief contradiction</DialogTitle>
               <DialogDescription>
-                Choose the value to keep in the Brief Understanding. Event details change only if you select that option.
+                Choose the value to keep in the Brief Understanding. Event details synchronize when all contradictions are resolved.
               </DialogDescription>
             </DialogHeader>
             {mode === 'decision' ? (
@@ -962,8 +976,8 @@ export function ResolutionItemCard({
                     </p>
                     <div className={cn('flex flex-1 flex-col rounded-md bg-surface-subtle p-3')}>
                       <div className={cn('flex-1')}>
-                      <p className={cn('m-0 mt-1 wrap-break-word text-sm font-normal text-foreground')}>
-                        {formatResolutionAnswerValue(item.proposedValue, field, currency) ?? '—'}
+                      <p className={cn('m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground')}>
+                        {formatBriefValue(item.proposedValue, field, currency) ?? '—'}
                       </p>
                       </div>
                       <MainButton
@@ -985,8 +999,8 @@ export function ResolutionItemCard({
                     </p>
                     <div className={cn('flex flex-1 flex-col rounded-md bg-surface-subtle p-3')}>
                       <div className={cn('flex-1')}>
-                      <p className={cn('m-0 mt-1 wrap-break-word text-sm font-normal text-foreground')}>
-                        {formatResolutionAnswerValue(item.fieldCurrentValue, field, currency) ?? '—'}
+                      <p className={cn('m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground')}>
+                        {formatBriefValue(item.fieldCurrentValue, field, currency) ?? '—'}
                       </p>
                       </div>
                       <MainButton
@@ -1002,21 +1016,11 @@ export function ResolutionItemCard({
                     </div>
                   </div>
                 </div>
-                {canApproveQuestions ? (
-                  <label className={cn('flex items-center gap-2 text-sm text-foreground')}>
-                    <Checkbox
-                      checked={applyToEventDetails}
-                      disabled={saving}
-                      onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
-                    />
-                    Also update event details with this value
-                  </label>
-                ) : null}
                 <DialogFooter>
                   <MainButton isDisabled={saving} onClick={cancelDecision} size='sm' type='button' variant='ghost'>
                     Cancel
                   </MainButton>
-                  <MainButton
+                  {!structuredValue ? <MainButton
                     isDisabled={saving || item.comparisonUnavailable}
                     onClick={() => setMode('resolve')}
                     size='sm'
@@ -1024,23 +1028,13 @@ export function ResolutionItemCard({
                     variant='outline'
                   >
                     Enter another value
-                  </MainButton>
+                  </MainButton> : null}
                 </DialogFooter>
               </>
             ) : (
               <FormProvider {...methods}>
                 <form onSubmit={resolve} className={cn('flex flex-col gap-4')}>
                   <ResolutionField field={field} disabled={saving} />
-                  {canApproveQuestions ? (
-                    <label className={cn('flex items-center gap-2 text-sm text-foreground')}>
-                      <Checkbox
-                        checked={applyToEventDetails}
-                        disabled={saving}
-                        onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
-                      />
-                      Also update event details with this value
-                    </label>
-                  ) : null}
                   {actionError ? <p role='alert' className={cn('m-0 text-sm text-danger')}>{actionError}</p> : null}
                   <DialogFooter>
                     <MainButton isDisabled={saving} onClick={() => setMode('decision')} size='sm' type='button' variant='ghost'>
@@ -1062,7 +1056,7 @@ export function ResolutionItemCard({
           }}
           title='Confirm contradiction decision?'
           description={
-            <>Keep <strong>{formatResolutionAnswerValue(selectedAnswer, field, currency) ?? 'the selected value'}</strong> in the Brief Understanding{applyToEventDetails ? ' and update the event details' : ''}.</>
+            <>Keep <strong>{formatBriefValue(selectedAnswer, field, currency) ?? 'the selected value'}</strong> in the Brief Understanding.</>
           }
           confirmLabel='Resolve contradiction'
           pendingLabel='Resolving…'
@@ -1124,16 +1118,6 @@ export function ResolutionItemCard({
         <FormProvider {...methods}>
           <form onSubmit={resolve} className={cn('flex flex-col gap-2 pl-4.5')}>
             <ResolutionField field={field} disabled={saving} />
-            {item.fieldDecision && canApproveQuestions ? (
-              <label className={cn('flex items-center gap-2 text-xs text-foreground')}>
-                <Checkbox
-                  checked={applyToEventDetails}
-                  disabled={saving}
-                  onCheckedChange={(checked) => setApplyToEventDetails(checked === true)}
-                />
-                Also update event details with this value
-              </label>
-            ) : null}
             <div className={cn('flex gap-1.5 flex-wrap')}>
               <MainButton
                 type='submit'

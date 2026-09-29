@@ -260,7 +260,7 @@ BEGIN
     ) VALUES (
         v_understanding_id, v_plan_id, v_event_id, v_document_id, 'CONFIRMED', v_uob::TEXT,
         1, NULL,
-        '["uob-identity","uob-audience","uob-requirements","uob-constraints","uob-confirmation"]',
+        '["uob-identity","uob-audience","uob-requirements","uob-constraints"]',
         v_owner_id, v_owner_id, NOW(), NOW(), NOW()
     )
     ON CONFLICT (plan_id) DO UPDATE

@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.infrastructure;
 
 import org.i19n.eventorch.modules.event.intake.application.port.BriefAttemptStore;
+import org.i19n.eventorch.modules.event.intake.application.BriefIdentityChoice;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
@@ -22,7 +23,9 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
         r.getObject("id",UUID.class),r.getObject("event_id",UUID.class),r.getObject("organization_id",UUID.class),
         r.getObject("actor_id",UUID.class),r.getObject("document_id",UUID.class),r.getObject("idempotency_key",UUID.class),
         r.getString("source_hash"),r.getString("expected_revision"),r.getString("status"),r.getString("error_code"),
-        r.getString("message"),r.getString("candidate_json"),r.getTimestamp("created_at").toInstant());
+        r.getString("message"),r.getString("candidate_json"),
+        r.getString("identity_choice") == null ? null : BriefIdentityChoice.valueOf(r.getString("identity_choice")),
+        r.getTimestamp("created_at").toInstant());
     public void lockEvent(UUID id, UUID org) {
         var ids = jdbc.queryForList("SELECT id FROM eventorch.events WHERE id=? AND organization_id=? FOR UPDATE", UUID.class,id,org);
         if (ids.isEmpty()) throw new NoSuchElementException("Event not found.");
@@ -50,7 +53,7 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
     public Optional<UUID> latestSource(UUID event) {
         return jdbc.queryForList("SELECT id FROM eventorch.brief_documents WHERE event_id=? ORDER BY version_number DESC LIMIT 1",UUID.class,event).stream().findFirst();
     }
-    public Attempt receive(UUID event,UUID org,UUID actor,UUID key,String hash,String revision,String notes,UUID file,UUID existing) {
+    public Attempt receive(UUID event,UUID org,UUID actor,UUID key,String hash,String revision,String notes,UUID file,UUID existing,BriefIdentityChoice identityChoice) {
         UUID doc = existing == null ? UUID.randomUUID() : existing;
         if (existing == null) jdbc.update("""
             INSERT INTO eventorch.brief_documents(id,event_id,organization_id,version_number,raw_text,source,created_by,document_id,created_at,updated_at)
@@ -59,9 +62,9 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
         if (existing == null && file != null) jdbc.update("UPDATE eventorch.brief_documents SET text_ready=false,source_notes=? WHERE id=?",notes,doc);
         UUID id = UUID.randomUUID();
         jdbc.update("""
-            INSERT INTO eventorch.brief_intake_attempts(id,event_id,organization_id,actor_id,document_id,idempotency_key,source_hash,expected_revision,status)
-            VALUES(?,?,?,?,?,?,?,?,'RECEIVED')
-            """,id,event,org,actor,doc,key,hash,revision);
+            INSERT INTO eventorch.brief_intake_attempts(id,event_id,organization_id,actor_id,document_id,idempotency_key,source_hash,expected_revision,status,identity_choice)
+            VALUES(?,?,?,?,?,?,?,?,'RECEIVED',?)
+            """,id,event,org,actor,doc,key,hash,revision,identityChoice == null ? null : identityChoice.name());
         return find(id).orElseThrow();
     }
     @Transactional
@@ -82,7 +85,7 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
     public void candidate(UUID id,String json) { jdbc.update("UPDATE eventorch.brief_intake_attempts SET candidate_json=?,updated_at=now() WHERE id=?",json,id); }
     public void finish(UUID id,String status,String code,String message) { jdbc.update("UPDATE eventorch.brief_intake_attempts SET status=?,error_code=?,message=?,lease_until=null,updated_at=now() WHERE id=? AND status IN ('READING','ANALYZING','VALIDATING')",status,code,message,id); }
     public boolean textReady(UUID id) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT text_ready FROM eventorch.brief_documents WHERE id=?",Boolean.class,id)); }
-    public void saveText(UUID doc,String text) { jdbc.update("UPDATE eventorch.brief_documents SET raw_text=?,text_ready=true,updated_at=now() WHERE id=?",text,doc); }
+    public void saveText(UUID doc,String text,String title) { jdbc.update("UPDATE eventorch.brief_documents SET raw_text=?,document_title=?,text_ready=true,updated_at=now() WHERE id=?",text,title,doc); }
     public boolean actorCanPublish(Attempt a) {
         if (!memberships.isMember(a.actorId(),a.organizationId())) return false;
         if (memberships.hasClaim(a.actorId(),a.organizationId(),OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) return true;

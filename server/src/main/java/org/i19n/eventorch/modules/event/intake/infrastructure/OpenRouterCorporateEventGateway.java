@@ -577,8 +577,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
             - brandingAndSignage: { requiresEventBranding, requiresWayfinding, requiresDigitalSignage, requiresPrintMaterials, requiresSponsorBranding, brandingAssets[] }
             - sustainability: { hasSustainabilityPolicy, requiresCarbonReporting, hasWasteReductionPlan, prefersLocalSuppliers, sustainabilityNotes }
             - complianceAndGovernance: { requiresDataProtection, requiresInsurance, requiresHealthAndSafety, requiresRiskAssessment, requiresLicensing, requiresAccessibilityCompliance, governanceNotes }
-            - assumptions: array of { assumption, basis, needsReview, fieldPath, proposedValue }
-              Every assumption with needsReview=true must include a canonical fieldPath and a JSON scalar proposedValue that directly resolves that note from the brief. Do not flag facts already stated clearly, including a named venue. If no source-supported value can be proposed, use needsReview=false.
+            - assumptions: array of { assumption, basis }. Keep assumptions explanatory; do not propose field updates or mark assumptions for a separate review workflow.
             - clarificationQuestions: array of { fieldPath, phase (always "PLANNING"), severity (MEDIUM|HIGH|CRITICAL), question }
             - contradictions: array of { field1, value1, field2, value2, resolution }
             - overallConfidence: number 0.0-1.0
@@ -1243,11 +1242,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
         for (JsonNode item : n) {
             list.add(new CorporateEventNormalization.AssumptionItem(
                 stringValue(item.get("assumption")),
-                stringValue(item.get("basis")),
-                booleanValue(item.get("needsReview")),
-                stringValue(item.get("fieldPath")),
-                item.get("proposedValue") == null || item.get("proposedValue").isNull()
-                    ? null : item.get("proposedValue").toString()
+                stringValue(item.get("basis"))
             ));
         }
         return List.copyOf(list);

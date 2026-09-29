@@ -86,7 +86,7 @@ class ApprovalServiceTest {
                 approvalRequestEmailService,
                 commercialGuardrailService,
                 conceptInternalReviewService,
-                stageReadinessService);
+                stageReadinessService, null, null);
     }
 
     private Approval conceptDraft(UUID eventId) {

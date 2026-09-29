@@ -24,6 +24,7 @@ public class BriefAttemptProcessor {
     private final BriefAnalysisPipeline pipeline;
     private final CorporateEventAIPort provider;
     private final BriefFactCompiler compiler;
+    private final BriefTitleResolver titles;
     private final BriefIngestionService publisher;
     private final EventCollaborationPort events;
     private final PlatformTransactionManager transactions;
@@ -42,7 +43,8 @@ public class BriefAttemptProcessor {
             }
             if (text == null || text.isBlank() || text.length()>150000)
                 throw new BriefAnalysisFailure("UNREADABLE_SOURCE","No readable brief was found. Upload a text-based file or paste the brief (up to 150,000 characters).",false);
-            store.saveText(source.id(),text);
+            store.saveText(source.id(),text,titles.fromText(text).orElse(null));
+            publisher.requireResolvedIdentity(attempt.documentId(),attempt.identityChoice());
             store.stage(attempt.id(),"ANALYZING",provider.providerName(),provider.modelName());
             BriefAnalysisPipeline.BriefAnalysisResult result = pipeline.analyze(new BriefAnalysisPipeline.BriefAnalysisRequest(text,source.fileId()==null?"PASTED":"UPLOADED"));
             store.candidate(attempt.id(),mapper.writeValueAsString(result));
@@ -65,7 +67,7 @@ public class BriefAttemptProcessor {
                     store.finish(attempt.id(),"SUPERSEDED","REVISION_CHANGED","The event or brief changed during analysis. Review the current version, then retry if needed.");
                     return;
                 }
-                publisher.publish(attempt.documentId(),attempt.actorId(),compiled);
+                publisher.publish(attempt.documentId(),attempt.actorId(),compiled,attempt.identityChoice());
                 store.finish(attempt.id(),"READY_FOR_REVIEW",null,"Your brief is ready to review.");
             });
         } catch (BriefAnalysisFailure e) {

@@ -69,15 +69,11 @@ public class EventProjectionService {
      *   <li>{@code AUTHORITATIVE} — the current brief value is the source of
      *       truth: the downstream event field is overwritten to
      *       match and no contradiction is raised.</li>
-     *   <li>{@code BRIEF_UPDATE} — an updated brief never writes event fields;
-     *       differences become planner decisions.</li>
      * </ul>
      */
     public enum ProjectionMode {
         RECONCILE,
-        AUTHORITATIVE,
-        /** Update only the Brief Understanding and create decisions for changed event facts. */
-        BRIEF_UPDATE
+        AUTHORITATIVE
     }
 
     /**
@@ -139,15 +135,7 @@ public class EventProjectionService {
             switch (recommendation) {
                 case AUTO_APPLY -> {
                     if (status == ExtractionStatus.EXPLICIT) {
-                        if (mode == ProjectionMode.BRIEF_UPDATE) {
-                            if (!eventFieldMatches(event, eventField, value)) {
-                                newIssues.add(createIssue(
-                                    event.getId(),
-                                    conflictingEventField(event, eventField, field, context),
-                                    ResolutionItemType.CONFLICTING_INFORMATION
-                                ));
-                            }
-                        } else if (isEventFieldEmpty(event, eventField)) {
+                        if (isEventFieldEmpty(event, eventField)) {
                             boolean changed = applyField(event, eventField, value);
                             if (changed) appliedFields.add(eventField);
                         } else if (!eventFieldMatches(event, eventField, value)) {
@@ -167,7 +155,7 @@ public class EventProjectionService {
                         }
                     }
                     recordMetadata(event.getId(), field,
-                        (mode == ProjectionMode.BRIEF_UPDATE || !isEventFieldEmpty(event, eventField))
+                        !isEventFieldEmpty(event, eventField)
                             && !eventFieldMatches(event, eventField, value)
                             ? EventFieldMetadata.ConfirmationStatus.DISPUTED
                             : EventFieldMetadata.ConfirmationStatus.CONFIRMED,
@@ -180,14 +168,7 @@ public class EventProjectionService {
                         && field.confidence() != null
                         && field.confidence().compareTo(new BigDecimal("0.75")) >= 0;
 
-                    if (mode == ProjectionMode.BRIEF_UPDATE) {
-                        newIssues.add(createIssue(event.getId(), field,
-                            ResolutionItemType.AMBIGUOUS_INFORMATION));
-                        recordMetadata(event.getId(), field,
-                            EventFieldMetadata.ConfirmationStatus.REQUIRES_CONFIRMATION,
-                            EventFieldMetadata.ValueSource.AI_INFERENCE,
-                            metadataUpdates);
-                    } else if (canProvision && isLowRisk(eventField) && isEventFieldEmpty(event, eventField)) {
+                    if (canProvision && isLowRisk(eventField) && isEventFieldEmpty(event, eventField)) {
                         boolean changed = applyField(event, eventField, value);
                         if (changed) appliedFields.add(eventField);
                         recordMetadata(event.getId(), field,

@@ -97,6 +97,9 @@ public class PlanningIssueResolutionService {
         if (!errors.isEmpty()) {
             throw new IllegalArgumentException("Validation failed: " + String.join("; ", errors));
         }
+        if (issue.isBriefVersionContradiction() && issue.getProposedValue() != null) {
+            validateStructuredBriefAnswer(issue, answer);
+        }
 
         List<PlanPatch> patches = new ArrayList<>();
         ResolutionHandler.ResolutionExecutionResult handlerResult = null;
@@ -107,6 +110,10 @@ public class PlanningIssueResolutionService {
         }
 
         boolean briefFieldConflict = isBriefFieldConflict(issue);
+        if (applyToEventDetails && issue.isBriefVersionContradiction()) {
+            throw new IllegalArgumentException(
+                "Event details synchronize after all brief contradictions are resolved.");
+        }
         if (applyToEventDetails && !governanceActor) {
             throw new org.springframework.security.access.AccessDeniedException(
                 "Concept governance access is required to update event details.");
@@ -239,6 +246,10 @@ public class PlanningIssueResolutionService {
             throw new IllegalArgumentException("Issue is not awaiting Concept approval.");
         }
         boolean briefFieldConflict = isBriefFieldConflict(issue);
+        if (applyToEventDetails && issue.isBriefVersionContradiction()) {
+            throw new IllegalArgumentException(
+                "Event details synchronize after all brief contradictions are resolved.");
+        }
         if (applyToEventDetails && !briefFieldConflict) {
             throw new IllegalArgumentException(
                 "Event detail updates are only available for brief conflict decisions.");
@@ -356,6 +367,9 @@ public class PlanningIssueResolutionService {
         if (!issue.getEventId().equals(eventId)) {
             throw new IllegalArgumentException("Issue does not belong to this event.");
         }
+        if (issue.isBriefVersionContradiction()) {
+            throw new IllegalArgumentException("Choose a value to resolve this brief contradiction.");
+        }
         if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.OPEN
             && issue.getStatus() != PlanningIssue.PlanningIssueStatus.REOPENED
             && issue.getStatus() != PlanningIssue.PlanningIssueStatus.ESCALATED) {
@@ -428,6 +442,31 @@ public class PlanningIssueResolutionService {
         return issue.isBriefClarification()
             && issue.getResolutionItemType() == ResolutionItemType.CONFLICTING_INFORMATION
             && issue.getFieldPath() != null;
+    }
+
+    private void validateStructuredBriefAnswer(PlanningIssue issue, Map<String, Object> answer) {
+        tools.jackson.databind.JsonNode proposed;
+        try {
+            proposed = objectMapper.readTree(issue.getProposedValue());
+        } catch (Exception ignored) {
+            return;
+        }
+        if (!proposed.isArray() && !proposed.isObject()) return;
+        Object value = answer.get("value");
+        if (!(value instanceof String text)) {
+            throw new IllegalArgumentException("Select one of the structured brief values.");
+        }
+        try {
+            var selected = objectMapper.readTree(text);
+            if (proposed.isArray() != selected.isArray()
+                || proposed.isObject() != selected.isObject()) {
+                throw new IllegalArgumentException("Select one of the structured brief values.");
+            }
+        } catch (IllegalArgumentException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Select one of the structured brief values.");
+        }
     }
 
     private void synchronize(

@@ -42,6 +42,7 @@ import { BriefPageBody } from './brief-page-body'
 import { EventActionGuard } from '../../components/event-permission-guard'
 import { PlanGenerationLoader } from '../../components/plan-generation-loader'
 import type { PlanGenerationPhase } from '../../types/plan-generation'
+import type { BriefIdentityChoice } from '../../types/corporate-planning'
 
 /**
  * The canonical Brief workspace keeps the interpreted planning document in
@@ -73,8 +74,9 @@ export function BriefView() {
     setGenerationPhase(attempt?.active ? 'analyzing' : null)
     setBriefDialogOpen(true)
   }
-  const retrySavedBrief = (documentId: string) => {
-    retryBrief.mutate({ documentId, key: retryKey.current ??= crypto.randomUUID() }, {
+  const retrySavedBrief = (documentId: string, identityChoice?: BriefIdentityChoice) => {
+    const key = identityChoice ? crypto.randomUUID() : retryKey.current ??= crypto.randomUUID()
+    retryBrief.mutate({ documentId, key, identityChoice }, {
       onSuccess: () => { retryKey.current = null; setGenerationPhase('analyzing'); setShowProgress(true); setBriefDialogOpen(true) },
       onError: error => feedback.error(error, 'Could not restart brief analysis.'),
     })
@@ -223,11 +225,20 @@ export function BriefView() {
             </div>
             {generationPhase !== null || showProgress && (!attempt || attempt.active) ? <PlanGenerationLoader phase={generationPhase ?? 'analyzing'} /> : null}
             {generationPhase === null && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
-              <InlineNotice title='Your source is saved; analysis needs attention' tone='risk'>
+              <InlineNotice title={attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? 'Is this an update or a replacement?' : 'Your source is saved; analysis needs attention'} tone='risk'>
                 <p>{attempt.message}</p>
                 <div className='mt-4 flex flex-wrap gap-3'>
-                  {attempt.retryable && <MainButton size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(attempt.documentId)}>Retry saved source</MainButton>}
-                  <MainButton size='sm' variant='outline' onClick={() => setShowProgress(false)}>Choose a replacement brief</MainButton>
+                  {attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? (
+                    <>
+                      <MainButton size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(attempt.documentId, 'SAME_BRIEF')}>Update current brief</MainButton>
+                      <MainButton size='sm' variant='outline' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(attempt.documentId, 'REPLACEMENT')}>Replace current brief</MainButton>
+                    </>
+                  ) : (
+                    <>
+                      {attempt.retryable && <MainButton size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(attempt.documentId)}>Retry saved source</MainButton>}
+                      <MainButton size='sm' variant='outline' onClick={() => setShowProgress(false)}>Choose a replacement brief</MainButton>
+                    </>
+                  )}
                 </div>
               </InlineNotice>
             ) : null}

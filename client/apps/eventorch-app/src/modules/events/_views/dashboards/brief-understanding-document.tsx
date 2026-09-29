@@ -17,25 +17,21 @@ import {
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import { feedback } from '@/lib/tools/feedback'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type {
   BriefUnderstanding,
   ClientContact,
   CorporateEventNormalization,
 } from '../../types/corporate-planning'
 import {
-  useAcknowledgeAssumption,
   useBriefUnderstandingReviewStatus,
   useCreateBriefUnderstandingReviewLinkMutation,
-  useDismissContradiction,
 } from '../../hooks/use-corporate-plan'
 import { useConfirmUnderstandingChapterMutation } from '../../hooks/use-corporate-plan'
 import {
-  contradictionSummary,
   isBriefDriftContradiction,
   type ContradictionEntry,
 } from './brief-understanding-contradiction'
-import type { AssumptionEntry } from './assumption-review-list'
 import {
   ProvenanceChips,
   type ProvenanceBySection,
@@ -88,69 +84,7 @@ interface UnderstandingChapter {
   readonly sections: readonly UnderstandingSection[]
 }
 
-/**
- * The assumptions/contradictions chapter id — pre-redesign this was a 5th
- * chapter (exported as "Assumptions and open points"). It is presented in the
- * standalone UnderstandingActionCard strip above the chapter list, where the
- * review chapter is confirmed automatically after its actionable items clear.
- */
-export const ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID = 'uob-confirmation'
-
-export const UNDERSTANDING_CHAPTER_COUNT = 5
-
-function getActionableReviewAssumptions(
-  content: CorporateEventNormalization,
-): readonly AssumptionEntry[] {
-  return ((content.assumptions ?? []) as readonly AssumptionEntry[])
-    .filter(
-      (assumption) =>
-        assumption.needsReview &&
-        assumption.assumption !== 'Some extracted details need review.' &&
-        !(
-          assumption.assumption.toLowerCase().includes('venue') &&
-          assumption.basis?.toLowerCase().includes('explicitly named') &&
-          Boolean(content.venueAndSpaces?.venueName)
-        ),
-    )
-    .map((assumption) => {
-      if (assumption.fieldPath && assumption.proposedValue) return assumption
-      const timezone = assumption.basis?.match(
-        /single timezone is ([A-Za-z0-9_+./-]+)/i,
-      )?.[1]
-      if (
-        assumption.assumption.startsWith(
-          'Timezone inferred from the venue country.',
-        ) && timezone
-      ) {
-        return {
-          ...assumption,
-          fieldPath: 'eventIdentity.timezone',
-          proposedValue: JSON.stringify(timezone),
-        }
-      }
-      if (
-        assumption.assumption.toLowerCase().includes('budget') &&
-        assumption.assumption.toLowerCase().includes('inclusive of vat')
-      ) {
-        return {
-          ...assumption,
-          fieldPath: 'budget.isInclusiveOfVat',
-          proposedValue: 'true',
-        }
-      }
-      if (
-        assumption.assumption.toLowerCase().includes('no online attendance')
-      ) {
-        return {
-          ...assumption,
-          fieldPath: 'audience.onlinePlanningCount',
-          proposedValue: '0',
-        }
-      }
-      return assumption
-    })
-    .filter((assumption) => assumption.fieldPath && assumption.proposedValue)
-}
+export const UNDERSTANDING_CHAPTER_COUNT = 4
 
 /*
  * The document's chapter taxonomy. Titles are noun phrases rather than
@@ -284,38 +218,6 @@ function groupContradictionsBySection(
   return grouped
 }
 
-function InlineContradictionChips({
-  entries,
-}: {
-  readonly entries: readonly ContradictionEntry[]
-}) {
-  return (
-    <div className={cn('mb-4 space-y-2')}>
-      {entries.map((entry, index) => (
-        <div
-          className={cn(
-            'flex items-start gap-2 border-l-2 border-warning/60 py-1 pl-3',
-          )}
-          key={index}
-        >
-          <Icon
-            className={cn('mt-0.5 shrink-0 text-warning')}
-            name='Danger'
-            size={12}
-          />
-          <span
-            className={cn(
-              'min-w-0 text-[11px] font-light leading-relaxed text-warning',
-            )}
-          >
-            {contradictionSummary(entry)}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function sectionValue(
   content: CorporateEventNormalization,
   key: keyof CorporateEventNormalization,
@@ -342,69 +244,21 @@ export function BriefUnderstandingDocument({
 }: BriefUnderstandingDocumentProperties) {
   // A locked (client-approved) concept is read-only, exactly like the public
   // client view — no section editors, chapter confirm, or inline actions.
-  const readOnly = publicReview || locked || authorizationReadOnly
-  const canConfirm = !publicReview && !locked && canConfirmChapters
+  const canConfirm =
+    !publicReview && !locked && !authorizationReadOnly && canConfirmChapters
 
   // The brief preserves the budget understood and signed off in Concept.
   // Live allocations and expenditure belong to the Coordination budget.
   const budgetSectionValue = sectionValue(understanding.content, 'budget')
 
-  const contradictions = (understanding.content.contradictions ??
-    []) as readonly ContradictionEntry[]
+  const contradictions = ((understanding.content.contradictions ??
+    []) as readonly ContradictionEntry[]).filter(isBriefDriftContradiction)
   const confirmedChapters = new Set(understanding.confirmedChapters ?? [])
   const chapterMutation = useConfirmUnderstandingChapterMutation(
     planId,
     understanding.eventId,
   )
-  const assumptionsNeedingReview = getActionableReviewAssumptions(
-    understanding.content,
-  )
-  const reviewChapterConfirmed = confirmedChapters.has(
-    ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
-  )
-  const autoConfirmAttemptedForPlan = useRef<string | null>(null)
-  const dismissContradictionMutation = useDismissContradiction(planId)
-  const acknowledgeAssumptionMutation = useAcknowledgeAssumption(planId)
-  const hasRemainingBriefDriftContradiction = contradictions.some(
-    isBriefDriftContradiction,
-  )
   const contradictionsBySection = groupContradictionsBySection(contradictions)
-
-  // Once the flagged review items have been handled, finish this synthetic
-  // chapter in the background. The successful item action itself supplies the
-  // toast, so there is no second confirmation prompt.
-  useEffect(() => {
-    if (
-      !canConfirm ||
-      !planId ||
-      assumptionsNeedingReview.length > 0 ||
-      reviewChapterConfirmed ||
-      chapterMutation.isPending ||
-      autoConfirmAttemptedForPlan.current === planId
-    ) {
-      return
-    }
-
-    autoConfirmAttemptedForPlan.current = planId
-    chapterMutation.mutate(
-      {
-        chapterId: ASSUMPTIONS_CONTRADICTIONS_CHAPTER_ID,
-        confirm: true,
-      },
-      {
-        onError: (error) =>
-          feedback.error(error, 'Could not finish the brief review.'),
-      },
-    )
-  }, [
-    assumptionsNeedingReview.length,
-    canConfirm,
-    chapterMutation,
-    chapterMutation.isPending,
-    chapterMutation.mutate,
-    planId,
-    reviewChapterConfirmed,
-  ])
 
   const chapterTone = (chapter: UnderstandingChapter): DocumentOutlineTone => {
     if (confirmedChapters.has(chapter.id)) return 'ok'
@@ -499,10 +353,6 @@ export function BriefUnderstandingDocument({
     return (
       <div>
         {chapter.sections.map((section) => {
-          const inlineContradictions =
-            section.key !== 'contradictions'
-              ? (contradictionsBySection.get(section.key) ?? [])
-              : []
           return (
             <section
               className={cn('relative scroll-mt-24 py-6 first:pt-0')}
@@ -520,9 +370,6 @@ export function BriefUnderstandingDocument({
                   </h4>
                 </div>
               </div>
-              {inlineContradictions.length > 0 ? (
-                <InlineContradictionChips entries={inlineContradictions} />
-              ) : null}
               <div>
                 {section.key === 'audience' ? (
                   <AudienceUnderstandingView
@@ -556,8 +403,7 @@ export function BriefUnderstandingDocument({
           <div className={cn('flex flex-col items-end gap-2 pt-4')}>
             {confirmationBlocked ? (
               <p className={cn('m-0 text-xs text-foreground-muted')}>
-                Resolve the flagged contradictions above to confirm this
-                chapter.
+                Resolve this brief contradiction on the Brief contradictions page.
               </p>
             ) : null}
             <MainButton
@@ -614,41 +460,12 @@ export function BriefUnderstandingDocument({
   return (
     <section className={cn('space-y-6')}>
       <UnderstandingActionCard
-        acknowledgingAssumption={acknowledgeAssumptionMutation.isPending}
         dockedBriefNotice={!publicReview}
-        assumptionsNeedingReview={assumptionsNeedingReview}
         clarificationQuestionsContent={
           publicReview ? clarificationQuestionsContent : undefined
         }
         contradictions={contradictions}
-        dismissingContradiction={dismissContradictionMutation.isPending}
         eventId={understanding.eventId ?? undefined}
-        hasRemainingBriefDriftContradiction={
-          !readOnly && hasRemainingBriefDriftContradiction
-        }
-        onAcknowledgeAssumption={
-          !readOnly && planId
-            ? (entry) =>
-                acknowledgeAssumptionMutation.mutate(
-                  { assumption: entry.assumption, basis: entry.basis },
-                  {
-                    onSuccess: () =>
-                      feedback.success('Review item handled'),
-                    onError: (error) =>
-                      feedback.error(error, 'Could not save this decision.'),
-                  },
-                )
-            : undefined
-        }
-        onDismissContradiction={
-          !readOnly && planId
-            ? (entry) =>
-                dismissContradictionMutation.mutate(entry, {
-                  onError: (error) =>
-                    feedback.error(error, 'Could not resolve this conflict.'),
-                })
-            : undefined
-        }
       />
 
       {showOutline ? (

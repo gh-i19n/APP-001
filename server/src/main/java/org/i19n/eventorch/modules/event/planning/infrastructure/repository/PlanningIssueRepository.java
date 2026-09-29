@@ -41,6 +41,9 @@ public interface PlanningIssueRepository
         UUID eventId, PlanningIssue.PlanningIssueSource source,
         PlanningIssue.PlanningIssueStatus status, ResolutionItemType resolutionItemType);
 
+    List<PlanningIssue> findByEventIdAndBriefVersionContradictionTrueAndStatusIn(
+        UUID eventId, Collection<PlanningIssue.PlanningIssueStatus> statuses);
+
     List<PlanningIssue> findByAssignedToIsNotNullAndStatusAndDueDateBetween(
         PlanningIssue.PlanningIssueStatus status, LocalDate from, LocalDate to);
 

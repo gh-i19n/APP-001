@@ -14,7 +14,6 @@ import org.i19n.eventorch.modules.event.intake.domain.planning.BriefDocument;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlannerAssumption;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefAnalysisRepository;
 import org.i19n.eventorch.modules.event.intake.infrastructure.repository.BriefDocumentRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
@@ -23,20 +22,14 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Plann
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueAnswerSchemaFactory;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
+import org.i19n.eventorch.modules.event.intake.application.BriefIdentityChoice;
 import org.i19n.eventorch.modules.event.intake.application.EventProjectionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,6 +45,8 @@ public class BriefIngestionService {
     private final EventRepository eventRepository;
     private final PlannerAssumptionRepository assumptionRepository;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final BriefTitleResolver titles;
+    private final BriefVersionReconciler versionReconciler;
     private final org.i19n.eventorch.modules.event.intake.infrastructure.repository.EventFieldMetadataRepository metadataRepository;
     private final EventProjectionService eventProjectionService;
     private final PlanningIssueRepository planningIssueRepository;
@@ -63,7 +58,7 @@ public class BriefIngestionService {
 
     @Transactional
     public void publish(UUID documentId, UUID userId,
-        BriefAnalysisPipeline.BriefAnalysisResult result) {
+        BriefAnalysisPipeline.BriefAnalysisResult result, BriefIdentityChoice identityChoice) {
         BriefDocument document = documentRepository.findById(documentId).orElseThrow();
         UUID eventId = document.getEventId();
         CorporateEventNormalization normalization = result.normalization();
@@ -90,8 +85,14 @@ public class BriefIngestionService {
             .currentDraftNormalization(plan.getId())
             .orElse(null);
         boolean firstIngest = previous == null || !BriefFactCompiler.reviewable(previous);
+        boolean sameBriefIdentity = !firstIngest
+            && sameDocumentIdentity(plan.getId(), document, identityChoice);
+        boolean replaceBrief = !sameBriefIdentity;
+        BriefVersionReconciler.Reconciliation revision = sameBriefIdentity
+            ? versionReconciler.reconcile(eventId, document.getVersionNumber(), previous, normalization)
+            : new BriefVersionReconciler.Reconciliation(normalization, List.of());
 
-        if (firstIngest) {
+        if (replaceBrief) {
             applyClassification(plan, result.classification());
             if (normalization.eventIdentity() != null
                 && normalization.eventIdentity().eventName() != null
@@ -119,69 +120,69 @@ public class BriefIngestionService {
         Event event=eventRepository.findById(eventId).orElseThrow();
         if(event.isGraphLocked()) throw new IllegalStateException("This event is locked.");
         clearStaleBriefContradictions(eventId);
-        var projection=eventProjectionService.apply(event,result.extractedFields(),
-            EventProjectionService.ProjectionMode.AUTHORITATIVE,
-            firstIngest
-                ? EventProjectionService.ProjectionContext.FIRST_INGEST
-                : EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
+        var projection = sameBriefIdentity
+            ? new EventProjectionService.ProjectionResult(List.of(), List.of(), List.of())
+            : eventProjectionService.apply(event,result.extractedFields(),
+                EventProjectionService.ProjectionMode.AUTHORITATIVE,
+                firstIngest
+                    ? EventProjectionService.ProjectionContext.FIRST_INGEST
+                    : EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
         projection.updatedMetadata().forEach(m->m.setSourceBriefId(documentId));
         metadataRepository.saveAll(projection.updatedMetadata());
         briefUnderstandingService.createOrReplaceDraft(
-            plan.getId(), eventId, documentId, normalization, userId, firstIngest);
-        eventProjectionService.synchronize(event,normalization);
+            plan.getId(), eventId, documentId, revision.understanding(), userId, replaceBrief, sameBriefIdentity);
+        if (revision.issues().isEmpty()) {
+            eventProjectionService.synchronize(event,revision.understanding());
+        }
         eventRepository.save(event);
         persistAssumptions(plan.getId(),result.assumptions());
-        for(var issue:newProjectionIssues(projection.newIssues(),eventId)) {
+        for(var issue:revision.issues()) {
             planningIssueAnswerSchemaFactory.applyTo(issue);
             planningIssueRepository.save(issue);
         }
-        briefUnderstandingService.appendConflictContradictions(plan.getId(),projection.newIssues());
+        briefUnderstandingService.appendConflictContradictions(plan.getId(),revision.issues());
 
 
     }
 
-    private List<PlanningIssue> newProjectionIssues(
-        List<PlanningIssue> candidates,
-        UUID eventId
-    ) {
-        if (candidates == null || candidates.isEmpty()) {
-            return List.of();
-        }
-
-        Map<String, PlanningIssue> byFieldPath = candidates.stream()
-            .filter(issue -> issue.getFieldPath() != null && !issue.getFieldPath().isBlank())
-            .collect(Collectors.toMap(
-                PlanningIssue::getFieldPath,
-                Function.identity(),
-                (first, ignored) -> first,
-                LinkedHashMap::new
-            ));
-        if (byFieldPath.isEmpty()) {
-            return candidates;
-        }
-
-        Collection<String> fieldPaths = byFieldPath.keySet();
-        List<PlanningIssue> existing = planningIssueRepository
-            .findByEventIdAndSourceAndStatusAndFieldPathIn(
-                eventId,
-                PlanningIssue.PlanningIssueSource.AI_INFERRED,
-                PlanningIssue.PlanningIssueStatus.OPEN,
-                fieldPaths
-            );
-        existing.stream()
-            .map(PlanningIssue::getFieldPath)
-            .filter(Objects::nonNull)
-            .forEach(byFieldPath::remove);
-
-        List<PlanningIssue> withoutFieldPath = candidates.stream()
-            .filter(issue -> issue.getFieldPath() == null || issue.getFieldPath().isBlank())
-            .toList();
-        List<PlanningIssue> result = new ArrayList<>(withoutFieldPath);
-        result.addAll(byFieldPath.values());
-        return result;
+    @Transactional(readOnly = true)
+    public void requireResolvedIdentity(UUID documentId, BriefIdentityChoice choice) {
+        BriefDocument updated = documentRepository.findById(documentId).orElseThrow();
+        planRepository.findFirstByEventIdOrderByCreatedAtDesc(updated.getEventId())
+            .ifPresent(plan -> {
+                CorporateEventNormalization current = briefUnderstandingService
+                    .currentDraftNormalization(plan.getId()).orElse(null);
+                if (current != null && BriefFactCompiler.reviewable(current)) {
+                    sameDocumentIdentity(plan.getId(), updated, choice);
+                }
+            });
     }
 
+    private boolean sameDocumentIdentity(UUID planId, BriefDocument updated, BriefIdentityChoice choice) {
+        String previousTitle = briefUnderstandingService.currentSourceDocumentId(planId)
+            .flatMap(documentRepository::findById)
+            .flatMap(this::documentTitle)
+            .orElse(null);
+        String updatedTitle = documentTitle(updated).orElse(null);
+        String previousKey = titles.identityKey(previousTitle);
+        String updatedKey = titles.identityKey(updatedTitle);
+        if (!previousKey.isEmpty() && !updatedKey.isEmpty()) {
+            return previousKey.equals(updatedKey);
+        }
+        if (choice == null) {
+            throw new BriefAnalysisFailure("BRIEF_IDENTITY_UNCLEAR",
+                "We could not reliably read the title of one of these briefs. Choose whether the saved upload updates the current brief or replaces it.",
+                false);
+        }
+        return choice == BriefIdentityChoice.SAME_BRIEF;
+    }
 
+    private java.util.Optional<String> documentTitle(BriefDocument document) {
+        if (document.getDocumentTitle() != null && !document.getDocumentTitle().isBlank()) {
+            return java.util.Optional.of(document.getDocumentTitle());
+        }
+        return titles.fromText(document.getRawText());
+    }
 
     private CorporateEventPlan createPlan(UUID eventId, UUID createdBy) {
         CorporateEventPlan plan = new CorporateEventPlan();
@@ -216,7 +217,7 @@ public class BriefIngestionService {
             pa.setPlanId(planId);
             pa.setAssumption(item.assumption());
             pa.setBasis(item.basis());
-            pa.setNeedsReview(item.needsReview());
+            pa.setNeedsReview(false);
             pa.setCreatedAt(Instant.now());
             pa.setUpdatedAt(Instant.now());
             assumptionRepository.save(pa);
@@ -234,12 +235,14 @@ public class BriefIngestionService {
      * the current Understanding, not old unresolved questions.
      */
     private void clearStaleBriefContradictions(UUID eventId) {
-        List<PlanningIssue> staleIssues = new ArrayList<>();
-        for (var status : List.of(PlanningIssue.PlanningIssueStatus.OPEN, PlanningIssue.PlanningIssueStatus.REOPENED,
-                PlanningIssue.PlanningIssueStatus.ESCALATED, PlanningIssue.PlanningIssueStatus.ANSWERED)) {
-            staleIssues.addAll(planningIssueRepository.findByEventIdAndSourceAndStatusAndResolutionItemType(
-                eventId,PlanningIssue.PlanningIssueSource.AI_INFERRED,status,ResolutionItemType.CONFLICTING_INFORMATION));
-        }
+        List<PlanningIssue> staleIssues = planningIssueRepository
+            .findByEventIdAndBriefVersionContradictionTrueAndStatusIn(
+                eventId,
+                List.of(
+                    PlanningIssue.PlanningIssueStatus.OPEN,
+                    PlanningIssue.PlanningIssueStatus.REOPENED,
+                    PlanningIssue.PlanningIssueStatus.ESCALATED,
+                    PlanningIssue.PlanningIssueStatus.ANSWERED));
         for (PlanningIssue issue : staleIssues) {
             issue.setStatus(PlanningIssue.PlanningIssueStatus.DISMISSED);
             issue.setReason("Superseded by a newer brief source; retained for history.");
