@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
@@ -221,13 +222,17 @@ export function AdHocTaskDetail({
             if (blockedReason.trim()) setStatus("BLOCKED", blockedReason.trim());
           }}
         >
-          <Textarea
-            autoFocus
-            className="min-h-24"
-            onChange={(event) => setBlockedReason(event.target.value)}
-            placeholder="What is stopping this work?"
-            value={blockedReason}
-          />
+          <Field>
+            <FieldLabel htmlFor="task-blocked-reason">What is stopping this work?</FieldLabel>
+            <Textarea
+              id="task-blocked-reason"
+              autoFocus
+              className="min-h-24"
+              onChange={(event) => setBlockedReason(event.target.value)}
+              placeholder="Describe the blocker"
+              value={blockedReason}
+            />
+          </Field>
           <div className="flex justify-end gap-2">
             <MainButton
               onClick={() => setBlockDialogOpen(false)}
@@ -252,36 +257,36 @@ export function AdHocTaskDetail({
         title="Edit task"
       >
         <form className="flex flex-col gap-4" onSubmit={saveDetails}>
-          <div className="flex flex-col gap-2">
-            <label className="text-sm text-foreground-muted" htmlFor="task-title">
+          <Field>
+            <FieldLabel htmlFor="task-title">
               Task title
-            </label>
+            </FieldLabel>
             <Input
               id="task-title"
               onChange={(event) => setEditTitle(event.target.value)}
               value={editTitle}
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-sm text-foreground-muted" htmlFor="task-description">
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="task-description">
               What does done look like?
-            </label>
+            </FieldLabel>
             <Textarea
               id="task-description"
               onChange={(event) => setEditDescription(event.target.value)}
               value={editDescription}
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-sm text-foreground-muted" htmlFor="task-due-date">
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="task-due-date">
               Due date
-            </label>
+            </FieldLabel>
             <DatePicker
               onChange={setEditDueDate}
               placeholder="Select due date"
               value={editDueDate}
             />
-          </div>
+          </Field>
           <div className="flex justify-end gap-2">
             <MainButton
               onClick={() => setEditDialogOpen(false)}

@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -168,8 +168,8 @@ export function AddFinancialRecordDialog({
     >
       <div className="space-y-4">
         {kind === "invoice" ? (
-          <div className="space-y-2">
-          <Label>Delivery package</Label>
+          <Field>
+          <FieldLabel>Delivery package</FieldLabel>
           <Select
             value={packageId ?? ""}
             onValueChange={(value) => {
@@ -189,10 +189,10 @@ export function AddFinancialRecordDialog({
               ))}
             </SelectContent>
           </Select>
-          </div>
+          </Field>
         ) : (
-          <div className="space-y-2">
-            <Label>Approved invoice to settle</Label>
+          <Field>
+            <FieldLabel>Approved invoice to settle</FieldLabel>
             <Select
               value={parentEntryId ?? ""}
               onValueChange={(value) => {
@@ -223,11 +223,11 @@ export function AddFinancialRecordDialog({
                 No approved invoice has an outstanding balance.
               </p>
             ) : null}
-          </div>
+          </Field>
         )}
         {kind === "invoice" && selectedPackage ? (
-          <div className="space-y-2">
-            <Label>Approved provider commitment</Label>
+          <Field>
+            <FieldLabel>Approved provider commitment</FieldLabel>
             <Select
               value={engagementId ?? ""}
               onValueChange={(value) => {
@@ -251,11 +251,11 @@ export function AddFinancialRecordDialog({
                 An invoice needs an approved provider commitment in this package.
               </p>
             ) : null}
-          </div>
+          </Field>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="financial-record-amount">Amount</Label>
+          <Field>
+            <FieldLabel htmlFor="financial-record-amount">Amount</FieldLabel>
             <Input
               id="financial-record-amount"
               max={kind === "payment" ? selectedInvoiceBalance : undefined}
@@ -264,11 +264,11 @@ export function AddFinancialRecordDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label>
+          </Field>
+          <Field>
+            <FieldLabel>
               {kind === "invoice" ? "Invoice date" : "Payment date"} *
-            </Label>
+            </FieldLabel>
             <DatePicker
               placeholder={
                 kind === "invoice"
@@ -278,26 +278,26 @@ export function AddFinancialRecordDialog({
               value={date}
               onChange={setDate}
             />
-          </div>
+          </Field>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="financial-record-reference">
+        <Field>
+          <FieldLabel htmlFor="financial-record-reference">
             {kind === "invoice" ? "Invoice number" : "Payment reference"} *
-          </Label>
+          </FieldLabel>
           <Input
             id="financial-record-reference"
             value={reference}
             onChange={(event) => setReference(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="financial-record-description">Notes</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="financial-record-description">Notes</FieldLabel>
           <Textarea
             id="financial-record-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

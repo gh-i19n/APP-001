@@ -203,7 +203,7 @@ export function AddOrganizationMemberDialog({
       ) : (
         <form id="add-organization-member" onSubmit={submit} className="py-1">
           <FieldGroup className="gap-5">
-            <Field className="gap-2">
+            <Field>
               <FieldLabel htmlFor="organization-member-email">
                 Work email
               </FieldLabel>
@@ -216,12 +216,12 @@ export function AddOrganizationMemberDialog({
                 onChange={(event) => setEmail(event.target.value)}
                 required
               />
-              <FieldDescription style={{ marginTop: "-0.5rem" }}>
+              <FieldDescription>
                 Existing accounts are added now. New people receive an
                 organization invitation.
               </FieldDescription>
             </Field>
-            <Field className="gap-2">
+            <Field>
               <FieldLabel htmlFor="organization-member-role">
                 Organization role
               </FieldLabel>
@@ -239,7 +239,7 @@ export function AddOrganizationMemberDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              <FieldDescription style={{ marginTop: "-0.5rem" }}>
+              <FieldDescription>
                 Admins can manage organization access. Members can work in
                 events they are assigned to.
               </FieldDescription>

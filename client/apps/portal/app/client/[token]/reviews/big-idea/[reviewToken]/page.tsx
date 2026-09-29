@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
@@ -186,12 +187,12 @@ export default function BigIdeaReviewPage() {
             {submitting ? "Sending…" : decision === "APPROVED" ? "Send approval" : "Send change request"}
           </MainButton>
         </div>}>
-        {decision === "CHANGES_REQUESTED" ? <div>
-          <label className="mb-2 block text-sm font-medium text-foreground" htmlFor="big-idea-change-comment">What needs to change?</label>
+        {decision === "CHANGES_REQUESTED" ? <Field>
+          <FieldLabel className="mb-2 block text-sm font-medium text-foreground" htmlFor="big-idea-change-comment">What needs to change?</FieldLabel>
           <Textarea id="big-idea-change-comment" className="min-h-28" value={comment}
             onChange={(event) => { setComment(event.target.value); setDecisionError(null); }}
             placeholder="Describe the change the planning team should make." aria-invalid={Boolean(decisionError)} />
-        </div> : <p className="m-0 text-sm text-foreground-muted">Confirm that this direction reflects what you want for the event.</p>}
+        </Field> : <p className="m-0 text-sm text-foreground-muted">Confirm that this direction reflects what you want for the event.</p>}
         {decisionError ? <p className="m-0 mt-3 text-sm text-danger" role="alert">{decisionError}</p> : null}
       </AppDialog>
     </PageContainer>

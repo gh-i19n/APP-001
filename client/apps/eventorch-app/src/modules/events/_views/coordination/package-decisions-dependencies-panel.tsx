@@ -1,9 +1,10 @@
 'use client'
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
+
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Input } from '@eventorch/ui/components/input'
-import { Label } from '@eventorch/ui/components/label'
 import {
   Select,
   SelectContent,
@@ -424,16 +425,16 @@ export function PackageDecisionsDependenciesPanel({
       >
         {dialog?.kind === 'create' ? (
           <div className={cn('space-y-4')}>
-            <div className={cn('space-y-2')}>
-              <Label htmlFor='package-decision-title'>Decision needed</Label>
+            <Field className={cn('')}>
+              <FieldLabel htmlFor='package-decision-title'>Decision needed</FieldLabel>
               <Input id='package-decision-title' value={title} onChange={(event) => setTitle(event.target.value)} />
-            </div>
-            <div className={cn('space-y-2')}>
-              <Label htmlFor='package-decision-context'>Why it matters</Label>
+            </Field>
+            <Field className={cn('')}>
+              <FieldLabel htmlFor='package-decision-context'>Why it matters</FieldLabel>
               <Textarea id='package-decision-context' value={context} onChange={(event) => setContext(event.target.value)} />
-            </div>
-            <div className={cn('space-y-2')}>
-              <Label>Decision owner</Label>
+            </Field>
+            <Field className={cn('')}>
+              <FieldLabel>Decision owner</FieldLabel>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger className={cn('w-full')}>
                   <SelectValue placeholder='Choose accountable coordinator' />
@@ -446,11 +447,11 @@ export function PackageDecisionsDependenciesPanel({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className={cn('space-y-2')}>
-              <Label>Needed by</Label>
+            </Field>
+            <Field className={cn('')}>
+              <FieldLabel>Needed by</FieldLabel>
               <DatePicker onChange={setDueDate} placeholder='Select date' value={dueDate} />
-            </div>
+            </Field>
           </div>
         ) : dialog ? (
           <div className={cn('space-y-3')}>
@@ -459,16 +460,16 @@ export function PackageDecisionsDependenciesPanel({
                 ? 'Record the choice the package team will now follow.'
                 : 'Explain why this choice is no longer required.'}
             </InlineNotice>
-            <div className={cn('space-y-2')}>
-              <Label htmlFor='package-decision-resolution'>
+            <Field className={cn('')}>
+              <FieldLabel htmlFor='package-decision-resolution'>
                 {dialog.kind === 'decide' ? 'Decision outcome' : 'Waiver reason'}
-              </Label>
+              </FieldLabel>
               <Textarea
                 id='package-decision-resolution'
                 value={resolution}
                 onChange={(event) => setResolution(event.target.value)}
               />
-            </div>
+            </Field>
           </div>
         ) : null}
       </AppDialog>

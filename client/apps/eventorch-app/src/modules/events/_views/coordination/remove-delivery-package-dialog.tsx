@@ -1,8 +1,8 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button/index";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useState } from "react";
@@ -137,17 +137,17 @@ export function RemoveDeliveryPackageDialog({
         </div>
 
         {!permanentDelete ? (
-          <div className="space-y-2">
-            <Label htmlFor="cancel-delivery-package-reason">
+          <Field>
+            <FieldLabel htmlFor="cancel-delivery-package-reason">
               Why is this package no longer required?
-            </Label>
+            </FieldLabel>
             <Textarea
               id="cancel-delivery-package-reason"
               placeholder="For example: scope removed by the client or consolidated into another package."
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />
-          </div>
+          </Field>
         ) : null}
       </div>
     </AppDialog>

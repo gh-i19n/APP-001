@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Input } from "@eventorch/ui/components/input";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useUpdateBigIdeaSection } from "../../hooks/use-corporate-plan";
@@ -12,11 +13,6 @@ import type {
 import { EditorShell } from "../dashboards/editor-shell";
 
 // ─── Shared ──────────────────────────────────────────────────────────────────
-
-/** Gives every editing field the same quiet instructional label. */
-function FieldLabel({ children }: { readonly children: React.ReactNode }) {
-  return <p className={cn("mb-1.5 text-xs text-foreground-muted")}>{children}</p>;
-}
 
 // ─── Executive Summary ────────────────────────────────────────────────────────
 
@@ -97,71 +93,78 @@ export function BigIdeaSummaryEditor({
     >
       {editing ? (
         <div className={cn("space-y-3")}>
-          <div>
-            <FieldLabel>Business Objective</FieldLabel>
+          <Field>
+            <FieldLabel htmlFor="big-idea-business-objective">Business Objective</FieldLabel>
             <Textarea
+              id="big-idea-business-objective"
               className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.businessObjective}
               onChange={set("businessObjective")}
               placeholder="The core business objective…"
             />
-          </div>
-          <div>
-            <FieldLabel>Single-Minded Proposition</FieldLabel>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="big-idea-proposition">Single-Minded Proposition</FieldLabel>
             <Textarea
+              id="big-idea-proposition"
               className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.singleMindedProposition}
               onChange={set("singleMindedProposition")}
               placeholder="The strategic proposition…"
             />
-          </div>
-          <div>
-            <FieldLabel>The Big Idea</FieldLabel>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="big-idea-statement">The Big Idea</FieldLabel>
             <Textarea
+              id="big-idea-statement"
               className={cn("min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.bigIdea}
               onChange={set("bigIdea")}
               placeholder="The central big idea…"
             />
-          </div>
+          </Field>
           <div className={cn("grid gap-3 sm:grid-cols-2")}>
-            <div>
-              <FieldLabel>Theme</FieldLabel>
+            <Field>
+              <FieldLabel htmlFor="big-idea-theme">Theme</FieldLabel>
               <Input
+                id="big-idea-theme"
                 className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.theme}
                 onChange={set("theme")}
                 placeholder="Event theme"
               />
-            </div>
-            <div>
-              <FieldLabel>Tagline</FieldLabel>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="big-idea-tagline">Tagline</FieldLabel>
               <Input
+                id="big-idea-tagline"
                 className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.tagline}
                 onChange={set("tagline")}
                 placeholder="Short memorable tagline"
               />
-            </div>
-            <div className={cn("sm:col-span-2")}>
-              <FieldLabel>Key Message</FieldLabel>
+            </Field>
+            <Field className={cn("sm:col-span-2")}>
+              <FieldLabel htmlFor="big-idea-key-message">Key Message</FieldLabel>
               <Input
+                id="big-idea-key-message"
                 className={cn("border-border bg-surface-subtle text-sm shadow-none")}
                 value={draft.keyMessage}
                 onChange={set("keyMessage")}
                 placeholder="The one key message"
               />
-            </div>
+            </Field>
           </div>
-          <div>
-            <FieldLabel>Rationale</FieldLabel>
+          <Field>
+            <FieldLabel htmlFor="big-idea-rationale">Rationale</FieldLabel>
             <Textarea
+              id="big-idea-rationale"
               className={cn("min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
               value={draft.rationale}
               onChange={set("rationale")}
               placeholder="Why this idea works…"
             />
-          </div>
+          </Field>
         </div>
       ) : null}
     </EditorShell>
@@ -253,15 +256,16 @@ export function BigIdeaStrategicFoundationEditor({
               ["distinctiveness", "Distinctiveness"],
             ] as const
           ).map(([key, label]) => (
-            <div key={key}>
-              <FieldLabel>{label}</FieldLabel>
+            <Field key={key}>
+              <FieldLabel htmlFor={`big-idea-${key}`}>{label}</FieldLabel>
               <Textarea
+                id={`big-idea-${key}`}
                 className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}
               />
-            </div>
+            </Field>
           ))}
         </div>
       ) : null}
@@ -338,15 +342,16 @@ export function BigIdeaAudienceEditor({
               ["desiredAudienceState", "Desired State"],
             ] as const
           ).map(([key, label]) => (
-            <div key={key}>
-              <FieldLabel>{label}</FieldLabel>
+            <Field key={key}>
+              <FieldLabel htmlFor={`audience-${key}`}>{label}</FieldLabel>
               <Textarea
+                id={`audience-${key}`}
                 className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}
               />
-            </div>
+            </Field>
           ))}
         </div>
       ) : null}
@@ -448,9 +453,10 @@ export function BigIdeaApplicationGuideEditor({
       {editing ? (
         <div className={cn("space-y-3")}>
           {APP_GUIDE_FIELDS.map(([key, label]) => (
-            <div key={key}>
-              <FieldLabel>{label}</FieldLabel>
+            <Field key={key}>
+              <FieldLabel htmlFor={`success-${key}`}>{label}</FieldLabel>
               <Textarea
+                id={`success-${key}`}
                 className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={(e) =>
@@ -458,7 +464,7 @@ export function BigIdeaApplicationGuideEditor({
                 }
                 placeholder={label}
               />
-            </div>
+            </Field>
           ))}
         </div>
       ) : null}
@@ -538,15 +544,16 @@ export function BigIdeaVisualDirectionEditor({
               ["brandGuardrails", "Brand Guardrails"],
             ] as const
           ).map(([key, label]) => (
-            <div key={key}>
-              <FieldLabel>{label}</FieldLabel>
+            <Field key={key}>
+              <FieldLabel htmlFor={`application-guide-${key}`}>{label}</FieldLabel>
               <Textarea
+                id={`application-guide-${key}`}
                 className={cn("min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted")}
                 value={draft[key]}
                 onChange={set(key)}
                 placeholder={label}
               />
-            </div>
+            </Field>
           ))}
         </div>
       ) : null}

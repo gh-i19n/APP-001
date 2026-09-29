@@ -2,8 +2,14 @@
 
 import { cn } from "../utils";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@eventorch/ui/components/field";
+import { PasswordInput } from "@eventorch/ui/components/password-input";
 import {
   Select,
   SelectContent,
@@ -11,9 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@eventorch/ui/components/select";
-import { Icon } from "../utils/icons/icon";
-import { MainButton } from "../button";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import Link from "next/link";
 import { DatePicker } from "./date-picker";
@@ -38,10 +42,17 @@ interface FormFieldProps {
   label?: string;
   type?: FieldType;
   placeholder?: string;
+  description?: ReactNode;
+  descriptionClassName?: string;
   required?: boolean;
   hideRequiredIndicator?: boolean;
   disabled?: boolean;
   showForgotPasswordLink?: boolean;
+  autoComplete?: string;
+  autoCapitalize?: string;
+  spellCheck?: boolean;
+  autoFocus?: boolean;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   readOnly?: boolean;
   options?: Option[];
   className?: string;
@@ -67,6 +78,8 @@ export function FormField({
   name,
   type = "text",
   placeholder,
+  description,
+  descriptionClassName,
   required = false,
   hideRequiredIndicator = false,
   disabled = false,
@@ -78,6 +91,11 @@ export function FormField({
   rightAddon,
   labelNode,
   showForgotPasswordLink = false,
+  autoComplete,
+  autoCapitalize,
+  spellCheck,
+  autoFocus,
+  inputMode,
   onChange,
   ...rest
 }: FormFieldProps) {
@@ -86,23 +104,27 @@ export function FormField({
     formState: { errors },
   } = useFormContext();
   const error = errors[name];
-  const [showPassword, setShowPassword] = useState(false);
   const errorId = `${name}-error`;
+  const descriptionId = `${name}-description`;
 
   const errorCls = error
     ? "ring-2 ring-danger"
     : "placeholder:text-xs! text-xs!";
 
+  const describedBy = [description ? descriptionId : null, error ? errorId : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
+
   return (
-    <div className={cn("space-y-2", className)}>
+    <Field data-invalid={Boolean(error)} className={className}>
       {label && (
-        <div>
-          <Label htmlFor={name}>
+        <div className="grid gap-1">
+          <FieldLabel htmlFor={name}>
             {label}
             {required && !hideRequiredIndicator && (
               <span className="text-danger ml-0.5">*</span>
             )}
-          </Label>
+          </FieldLabel>
           {labelNode && (
             <div className="text-foreground-muted text-xs">{labelNode}</div>
           )}
@@ -117,12 +139,17 @@ export function FormField({
             id: name,
             "data-testid": name,
             placeholder,
+            autoComplete,
+            autoCapitalize,
+            spellCheck,
+            autoFocus,
+            inputMode,
             disabled,
             readOnly,
             required,
             "aria-required": required || undefined,
             "aria-invalid": Boolean(error) || undefined,
-            "aria-describedby": error ? errorId : undefined,
+            "aria-describedby": describedBy,
           };
 
           const fieldContent = (() => {
@@ -164,7 +191,7 @@ export function FormField({
                       aria-disabled={readOnly || undefined}
                       aria-required={required || undefined}
                       aria-invalid={Boolean(error) || undefined}
-                      aria-describedby={error ? errorId : undefined}
+                      aria-describedby={describedBy}
                       data-testid={name}
                       tabIndex={readOnly ? -1 : undefined}
                       variant="inset"
@@ -208,34 +235,15 @@ export function FormField({
               case "password":
                 return (
                   <section className="relative w-full">
-                    <div className="relative">
-                      <Input
-                        {...field}
-                        {...shared}
-                        type={showPassword ? "text" : "password"}
-                        variant="inset"
-                        className={cn("pr-10", errorCls)}
-                        onChange={(e) => {
-                          field.onChange(e.target.value);
-                          onChange?.(e);
-                        }}
-                      />
-                      <MainButton
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setShowPassword((p) => !p)}
-                        className="absolute top-1/2 right-3 h-auto w-auto -translate-y-1/2 p-0 text-foreground-muted hover:text-foreground hover:bg-transparent"
-                        ariaLabel={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                      >
-                        <Icon
-                          name={showPassword ? "EyeOff" : "Eye"}
-                          size={18}
-                        />
-                      </MainButton>
-                    </div>
+                    <PasswordInput
+                      {...field}
+                      {...shared}
+                      className={cn("pr-11", errorCls)}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        onChange?.(event);
+                      }}
+                    />
                     <div hidden={!showForgotPasswordLink} className="text-end">
                       <Link
                         href={`/forgot-password`}
@@ -305,12 +313,15 @@ export function FormField({
         }}
       />
 
-      {error && (
-        <p className="text-danger text-sm" id={errorId} role="alert">
-          {error.message?.toString()}
-        </p>
-      )}
-    </div>
+      {description ? (
+        <FieldDescription id={descriptionId} className={descriptionClassName}>
+          {description}
+        </FieldDescription>
+      ) : null}
+      {error ? (
+        <FieldError id={errorId}>{error.message?.toString()}</FieldError>
+      ) : null}
+    </Field>
   );
 }
 

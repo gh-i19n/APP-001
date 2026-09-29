@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
@@ -268,13 +269,13 @@ export function InternalReviewStep({
 
             {isAssignedReviewer ? (
               <div className={cn("space-y-3 rounded-xl bg-surface-subtle p-4")}>
-                <div>
-                  <label
+                <Field>
+                  <FieldLabel
                     className={cn("text-xs font-medium text-foreground-muted")}
                     htmlFor="internal-review-comment"
                   >
                     Feedback when requesting changes
-                  </label>
+                  </FieldLabel>
                   <Textarea
                     className={cn("mt-1.5 min-h-24 resize-none bg-surface")}
                     id="internal-review-comment"
@@ -282,7 +283,7 @@ export function InternalReviewStep({
                     placeholder="Explain what needs to change and why."
                     value={changesComment}
                   />
-                </div>
+                </Field>
                 <div className={cn("flex flex-wrap gap-2")}>
                   <MainButton
                     isDisabled={decideReview.isPending}
@@ -310,14 +311,10 @@ export function InternalReviewStep({
                 <div
                   className={cn("flex flex-col gap-3 sm:flex-row sm:items-end")}
                 >
-                  <div className={cn("w-full max-w-sm space-y-1.5")}>
-                    <p
-                      className={cn(
-                        "m-0 text-xs font-medium text-foreground-muted",
-                      )}
-                    >
+                  <Field className={cn("w-full max-w-sm")}>
+                    <FieldLabel htmlFor="internal-review-reviewer-trigger">
                       Assign a reviewer
-                    </p>
+                    </FieldLabel>
                     <Select
                       onValueChange={setSelectedReviewerId}
                       value={selectedReviewerId}
@@ -339,7 +336,7 @@ export function InternalReviewStep({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                   <MainButton
                     isDisabled={!selectedReviewerId || requestReview.isPending}
                     isLoading={requestReview.isPending}

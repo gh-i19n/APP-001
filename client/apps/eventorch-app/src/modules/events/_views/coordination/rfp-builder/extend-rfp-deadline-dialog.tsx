@@ -1,7 +1,8 @@
 'use client'
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
+
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
-import { Label } from '@eventorch/ui/components/label'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { useEffect, useState } from 'react'
@@ -49,18 +50,18 @@ export function ExtendRfpDeadlineDialog({
       title='Extend supplier response deadline'
       onOpenChange={onOpenChange}
     >
-      <div className='space-y-2'>
+      <Field>
         <p className='m-0 text-sm text-foreground-muted'>
           No proposal was received before the previous deadline. Keep the
           existing shortlist and set a new date for responses.
         </p>
-        <Label>New response deadline</Label>
+        <FieldLabel>New response deadline</FieldLabel>
         <DatePicker
           placeholder='Select a new response deadline'
           value={responseDeadline}
           onChange={setResponseDeadline}
         />
-      </div>
+      </Field>
     </AppDialog>
   )
 }

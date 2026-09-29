@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useState } from "react";
@@ -76,16 +76,16 @@ export function RecordRfpProposalDialog({
     >
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="proposal-currency">Currency</Label>
+          <Field>
+            <FieldLabel htmlFor="proposal-currency">Currency</FieldLabel>
             <Input
               id="proposal-currency"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
             />
-          </div>
-          <div className="col-span-2 space-y-2">
-            <Label htmlFor="proposal-amount">Quoted amount</Label>
+          </Field>
+          <Field className="col-span-2 ">
+            <FieldLabel htmlFor="proposal-amount">Quoted amount</FieldLabel>
             <Input
               id="proposal-amount"
               min="0"
@@ -93,34 +93,34 @@ export function RecordRfpProposalDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
-          </div>
+          </Field>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="proposal-summary">
+        <Field>
+          <FieldLabel htmlFor="proposal-summary">
             What will this vendor deliver?
-          </Label>
+          </FieldLabel>
           <Textarea
             id="proposal-summary"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="proposal-terms">Commercial terms</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="proposal-terms">Commercial terms</FieldLabel>
           <Textarea
             id="proposal-terms"
             value={terms}
             onChange={(event) => setTerms(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label>Quote valid until</Label>
+        </Field>
+        <Field>
+          <FieldLabel>Quote valid until</FieldLabel>
           <DatePicker
             placeholder="Select validity date"
             value={validUntil}
             onChange={setValidUntil}
           />
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

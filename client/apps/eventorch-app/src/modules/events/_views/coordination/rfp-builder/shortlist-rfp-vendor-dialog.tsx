@@ -9,7 +9,7 @@ import {
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import {
   Tabs,
@@ -341,8 +341,8 @@ export function ShortlistRfpVendorDialog({
               </div>
             </div>
             <form className="mt-5" onSubmit={submitDiscovery}>
-              <div className="space-y-2">
-                <Label htmlFor="discovery-location">Search location</Label>
+              <Field>
+                <FieldLabel htmlFor="discovery-location">Search location</FieldLabel>
                 <Input
                   id="discovery-location"
                   onChange={(event) => {
@@ -353,14 +353,14 @@ export function ShortlistRfpVendorDialog({
                   required
                   value={location}
                 />
-              </div>
-              <div className="mt-4 space-y-2">
-                <Label htmlFor="discovery-keyword">
+              </Field>
+              <Field className="mt-4">
+                <FieldLabel htmlFor="discovery-keyword">
                   Refine the search{" "}
                   <span className="font-normal text-foreground-muted">
                     (optional)
                   </span>
-                </Label>
+                </FieldLabel>
                 <Input
                   id="discovery-keyword"
                   onChange={(event) => {
@@ -370,7 +370,7 @@ export function ShortlistRfpVendorDialog({
                   placeholder="For example: corporate gala, outdoor stage, halal"
                   value={keyword}
                 />
-              </div>
+              </Field>
               <div className="mt-5 flex justify-end">
                 <MainButton
                   icon={<Icon name="SearchNormal" size={16} />}
@@ -508,10 +508,10 @@ export function ShortlistRfpVendorDialog({
                                     ? "No email came from this listing. Add one if you have it, or keep the public phone."
                                     : "This listing has no public contact route. Add one if you know it, or save the lead and follow up later."}
                                 </p>
-                                <div className="space-y-1.5">
-                                  <Label htmlFor={`external-email-${encodeURIComponent(listingKey)}`}>
+                                <Field>
+                                  <FieldLabel htmlFor={`external-email-${encodeURIComponent(listingKey)}`}>
                                     Business email <span className="font-normal text-foreground-muted">(optional)</span>
-                                  </Label>
+                                  </FieldLabel>
                                   <Input
                                     autoComplete="email"
                                     id={`external-email-${encodeURIComponent(listingKey)}`}
@@ -520,11 +520,11 @@ export function ShortlistRfpVendorDialog({
                                     type="email"
                                     value={externalContactEmail}
                                   />
-                                </div>
-                                <div className="space-y-1.5">
-                                  <Label htmlFor={`external-phone-${encodeURIComponent(listingKey)}`}>
+                                </Field>
+                                <Field>
+                                  <FieldLabel htmlFor={`external-phone-${encodeURIComponent(listingKey)}`}>
                                     Business phone <span className="font-normal text-foreground-muted">(optional)</span>
-                                  </Label>
+                                  </FieldLabel>
                                   <Input
                                     autoComplete="tel"
                                     id={`external-phone-${encodeURIComponent(listingKey)}`}
@@ -533,7 +533,7 @@ export function ShortlistRfpVendorDialog({
                                     type="tel"
                                     value={externalContactPhone}
                                   />
-                                </div>
+                                </Field>
                                 <div className="flex flex-wrap justify-end gap-2">
                                   <MainButton
                                     isDisabled={isSaving}
@@ -700,10 +700,10 @@ export function ShortlistRfpVendorDialog({
                             saveProviderContact(event, provider.id, provider.name)
                           }
                         >
-                          <div className="space-y-1.5">
-                            <Label htmlFor={`supplier-email-${provider.id}`}>
+                          <Field>
+                            <FieldLabel htmlFor={`supplier-email-${provider.id}`}>
                               Business email
-                            </Label>
+                            </FieldLabel>
                             <Input
                               autoComplete="email"
                               id={`supplier-email-${provider.id}`}
@@ -712,11 +712,11 @@ export function ShortlistRfpVendorDialog({
                               type="email"
                               value={contactEmailDraft}
                             />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label htmlFor={`supplier-phone-${provider.id}`}>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor={`supplier-phone-${provider.id}`}>
                               Business phone
-                            </Label>
+                            </FieldLabel>
                             <Input
                               autoComplete="tel"
                               id={`supplier-phone-${provider.id}`}
@@ -725,7 +725,7 @@ export function ShortlistRfpVendorDialog({
                               type="tel"
                               value={contactPhoneDraft}
                             />
-                          </div>
+                          </Field>
                           <p className="m-0 text-xs leading-relaxed text-foreground-muted sm:col-span-2">
                             Use a public business contact or one confirmed by your team. This does not verify the supplier&apos;s identity.
                           </p>

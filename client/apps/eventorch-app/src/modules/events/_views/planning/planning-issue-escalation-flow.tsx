@@ -4,6 +4,7 @@ import { feedback } from "../../../../lib/tools/feedback";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -167,16 +168,12 @@ export function PlanningIssueEscalationFlow({
                 {question}
               </p>
             </div>
-            <div>
-              <p
-                className={cn(
-                  "m-0 mb-2 text-xs font-medium text-foreground-muted",
-                )}
-              >
+            <Field>
+              <FieldLabel htmlFor="escalation-client-stakeholder">
                 Client stakeholder
-              </p>
+              </FieldLabel>
               <Select value={selectedEmail} onValueChange={setSelectedEmail}>
-                <SelectTrigger className={cn("w-full bg-surface")}>
+                <SelectTrigger id="escalation-client-stakeholder" className={cn("w-full bg-surface")}>
                   <SelectValue placeholder="Select a client contact" />
                 </SelectTrigger>
                 <SelectContent>
@@ -187,7 +184,7 @@ export function PlanningIssueEscalationFlow({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             <MainButton
               className={cn("h-auto px-0")}
               isDisabled={!onAddContact}

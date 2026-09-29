@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -97,13 +98,13 @@ export function ReopenConceptDialog({
           </div>
         ) : null}
 
-        <div className={cn("space-y-1.5")}>
-          <label
+        <Field>
+          <FieldLabel
             className={cn("text-xs font-medium text-foreground-muted")}
             htmlFor="reopen-reason"
           >
             Reason for reopening
-          </label>
+          </FieldLabel>
           <Textarea
             className={cn(
               "min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted",
@@ -113,7 +114,7 @@ export function ReopenConceptDialog({
             placeholder="What changed, and why does the concept need to be amended?"
             value={reason}
           />
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

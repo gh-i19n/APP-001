@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import {
   Alert,
@@ -7,7 +8,6 @@ import {
   AlertTitle,
 } from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -287,17 +287,17 @@ export function CreateDeliveryPackageDialog({
         </TabsList>
         <TabsContent className="mt-0" value="overview">
           <div className="grid gap-3 lg:grid-cols-12">
-            <div className="min-w-0 space-y-1.5 lg:col-span-12">
-              <Label htmlFor="package-name">Package name</Label>
+            <Field className="min-w-0 lg:col-span-12">
+              <FieldLabel htmlFor="package-name">Package name</FieldLabel>
               <Input
                 id="package-name"
                 placeholder="Main stage production"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-12">
-              <Label htmlFor="package-outcome">Outcome</Label>
+            </Field>
+            <Field className="min-w-0 lg:col-span-12">
+              <FieldLabel htmlFor="package-outcome">Outcome</FieldLabel>
               <Textarea
                 id="package-outcome"
                 className="min-h-24"
@@ -305,9 +305,9 @@ export function CreateDeliveryPackageDialog({
                 value={outcome}
                 onChange={(event) => setOutcome(event.target.value)}
               />
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-12">
-              <Label htmlFor="package-scope">Scope</Label>
+            </Field>
+            <Field className="min-w-0 lg:col-span-12">
+              <FieldLabel htmlFor="package-scope">Scope</FieldLabel>
               <Textarea
                 id="package-scope"
                 className="min-h-24"
@@ -315,11 +315,11 @@ export function CreateDeliveryPackageDialog({
                 value={scope}
                 onChange={(event) => setScope(event.target.value)}
               />
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-5">
-              <Label htmlFor="package-delivery-strategy">
+            </Field>
+            <Field className="min-w-0 lg:col-span-5">
+              <FieldLabel htmlFor="package-delivery-strategy">
                 Delivery approach
-              </Label>
+              </FieldLabel>
               <Select
                 value={strategy}
                 onValueChange={(value) =>
@@ -342,9 +342,9 @@ export function CreateDeliveryPackageDialog({
                   )}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-4">
-              <Label htmlFor="package-budget-treatment">Funding source</Label>
+            </Field>
+            <Field className="min-w-0 lg:col-span-4">
+              <FieldLabel htmlFor="package-budget-treatment">Funding source</FieldLabel>
               <Select
                 value={budgetTreatment}
                 onValueChange={(value) =>
@@ -367,11 +367,11 @@ export function CreateDeliveryPackageDialog({
                   )}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label htmlFor="package-lead">
+            </Field>
+            <Field className="min-w-0 lg:col-span-3">
+              <FieldLabel htmlFor="package-lead">
                 {requiresOwner ? "Package Lead required" : "Package Lead"}
-              </Label>
+              </FieldLabel>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger id="package-lead" className="w-full min-w-0">
                   <SelectValue
@@ -418,9 +418,9 @@ export function CreateDeliveryPackageDialog({
                   </AlertDescription>
                 </Alert>
               ) : null}
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label htmlFor="package-start-date">Preparation starts</Label>
+            </Field>
+            <Field className="min-w-0 lg:col-span-3">
+              <FieldLabel htmlFor="package-start-date">Preparation starts</FieldLabel>
               <DatePicker
                 id="package-start-date"
                 disabledDateRanges={eventDateRanges}
@@ -429,9 +429,9 @@ export function CreateDeliveryPackageDialog({
                 onChange={setTargetStartDate}
                 placeholder="Choose start date"
               />
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label htmlFor="package-end-date">Ready by</Label>
+            </Field>
+            <Field className="min-w-0 lg:col-span-3">
+              <FieldLabel htmlFor="package-end-date">Ready by</FieldLabel>
               <DatePicker
                 id="package-end-date"
                 disabledDateRanges={eventDateRanges}
@@ -444,11 +444,11 @@ export function CreateDeliveryPackageDialog({
                 Template work inherits this date and can be refined in the
                 package workspace.
               </p>
-            </div>
-            <div className="min-w-0 space-y-1.5 lg:col-span-3">
-              <Label htmlFor="package-schedule-window">
+            </Field>
+            <Field className="min-w-0 lg:col-span-3">
+              <FieldLabel htmlFor="package-schedule-window">
                 Schedule placement
-              </Label>
+              </FieldLabel>
               <Select
                 value={scheduleWindow}
                 onValueChange={(value) =>
@@ -471,7 +471,7 @@ export function CreateDeliveryPackageDialog({
               <p className="text-xs text-foreground-muted">
                 Where this package is planned to operate in the event lifecycle.
               </p>
-            </div>
+            </Field>
             {preparationStartsDuringOrAfterEvent ? (
               <InlineNotice
                 className="lg:col-span-12"

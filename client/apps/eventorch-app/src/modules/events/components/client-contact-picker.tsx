@@ -2,6 +2,7 @@
 
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -77,9 +78,10 @@ export function ClientContactPicker({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-1">
+        <Field className="col-span-1">
+          <FieldLabel className="sr-only" htmlFor="client-contact-name">Contact name</FieldLabel>
           <Input
-            className="h-12!"
+            id="client-contact-name"
             onChange={(e) => {
               setName(e.target.value);
               setError(null);
@@ -87,10 +89,11 @@ export function ClientContactPicker({
             placeholder="Contact name"
             value={name}
           />
-        </div>
-        <div className="col-span-1">
+        </Field>
+        <Field className="col-span-1">
+          <FieldLabel className="sr-only" htmlFor="client-contact-email">Email address</FieldLabel>
           <Input
-            className="h-12!"
+            id="client-contact-email"
             onChange={(e) => {
               setEmail(e.target.value);
               setError(null);
@@ -105,12 +108,13 @@ export function ClientContactPicker({
             type="email"
             value={email}
           />
-        </div>
+        </Field>
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex-1">
+        <Field className="flex-1">
+          <FieldLabel className="sr-only" htmlFor="client-contact-role">Contact role</FieldLabel>
           <Select onValueChange={setRole} value={role}>
-            <SelectTrigger className="w-full h-12! shadow-none">
+            <SelectTrigger id="client-contact-role" className="w-full shadow-none" aria-label="Contact role">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -121,7 +125,7 @@ export function ClientContactPicker({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         <MainButton
           isDisabled={!name.trim() || !email.trim()}
           onClick={addContact}

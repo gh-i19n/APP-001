@@ -13,7 +13,7 @@ import {
   CollapsibleTrigger,
 } from "@eventorch/ui/components/collapsible";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -305,14 +305,13 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
 
                       <CardContent className="px-0">
                         <form className="space-y-6" onSubmit={submit}>
-                          <div className="space-y-2">
-                            <Label htmlFor="quote-amount">
+                          <Field>
+                            <FieldLabel htmlFor="quote-amount">
                               Total quoted price
-                            </Label>
+                            </FieldLabel>
                             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                               <Input
                                 autoComplete="off"
-                                className="h-11"
                                 id="quote-amount"
                                 inputMode="decimal"
                                 min="0.01"
@@ -335,7 +334,6 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                   aria-label="Quote currency"
                                   className="w-full min-w-0"
                                   id="quote-currency"
-                                  size="lg"
                                   variant="surface"
                                 >
                                   <SelectValue placeholder="Currency" />
@@ -353,10 +351,10 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                               </Select>
                             </div>
                             {currencyChoice === "OTHER" ? (
-                              <div className="space-y-2 pt-1">
-                                <Label htmlFor="quote-other-currency">
+                              <Field>
+                                <FieldLabel htmlFor="quote-other-currency">
                                   Three-letter currency code
-                                </Label>
+                                </FieldLabel>
                                 <Input
                                   autoCapitalize="characters"
                                   autoComplete="off"
@@ -375,14 +373,14 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                     )
                                   }
                                 />
-                              </div>
+                              </Field>
                             ) : null}
-                          </div>
+                          </Field>
 
-                          <div className="space-y-2">
-                            <Label htmlFor="quote-delivery">
+                          <Field>
+                            <FieldLabel htmlFor="quote-delivery">
                               What is included?
-                            </Label>
+                            </FieldLabel>
                             <Textarea
                               className="min-h-32 resize-y"
                               id="quote-delivery"
@@ -393,7 +391,7 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                 setDeliverySummary(event.target.value)
                               }
                             />
-                          </div>
+                          </Field>
 
                           <Collapsible
                             open={showTerms}
@@ -416,10 +414,11 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                 </span>
                               </Button>
                             </CollapsibleTrigger>
-                            <CollapsibleContent className="mt-3 space-y-2">
-                              <Label htmlFor="quote-terms">
+                            <CollapsibleContent className="mt-3">
+                              <Field>
+                              <FieldLabel htmlFor="quote-terms">
                                 Anything the planner should know?
-                              </Label>
+                              </FieldLabel>
                               <Textarea
                                 className="min-h-24 resize-y"
                                 id="quote-terms"
@@ -429,6 +428,7 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                   setTerms(event.target.value)
                                 }
                               />
+                              </Field>
                             </CollapsibleContent>
                           </Collapsible>
 

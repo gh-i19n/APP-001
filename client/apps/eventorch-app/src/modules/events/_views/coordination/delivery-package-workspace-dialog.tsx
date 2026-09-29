@@ -40,7 +40,6 @@ import {
   DropdownMenuTrigger,
 } from '@eventorch/ui/components/dropdown-menu'
 import { Field, FieldGroup, FieldLabel } from '@eventorch/ui/components/field'
-import { Label } from '@eventorch/ui/components/label'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { Textarea } from '@eventorch/ui/components/textarea'
 import { MainButton } from '@eventorch/ui/lib/button/index'
@@ -3211,18 +3210,18 @@ export function DeliveryPackageWorkspaceDialog({
           }
         }}
       >
-        <div className="space-y-2">
+        <Field>
           <p className="text-sm text-foreground-muted">
             Explain what is stopping delivery and what decision is needed.
           </p>
-          <Label htmlFor="package-task-blocked-reason">Blocking reason</Label>
+          <FieldLabel htmlFor="package-task-blocked-reason">Blocking reason</FieldLabel>
           <Textarea
             id="package-task-blocked-reason"
             placeholder="Describe the blocker and the next action needed."
             value={blockedReason}
             onChange={(event) => setBlockedReason(event.target.value)}
           />
-        </div>
+        </Field>
       </AppDialog>
       <EditPackageDeliverableDialog
         deliverable={
@@ -3260,8 +3259,8 @@ export function DeliveryPackageWorkspaceDialog({
               the package again.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="package-review-note">Required changes</Label>
+          <Field>
+            <FieldLabel htmlFor="package-review-note">Required changes</FieldLabel>
             <Textarea
               id="package-review-note"
               autoFocus
@@ -3274,7 +3273,7 @@ export function DeliveryPackageWorkspaceDialog({
               The Package Lead will receive this message with a direct link to
               the package.
             </p>
-          </div>
+          </Field>
           <DialogFooter>
             <MainButton
               onClick={() => setReviewChangesOpen(false)}

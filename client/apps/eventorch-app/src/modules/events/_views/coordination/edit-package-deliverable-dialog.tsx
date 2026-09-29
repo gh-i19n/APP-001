@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
@@ -140,32 +141,32 @@ export function EditPackageDeliverableDialog({
       onOpenChange={onOpenChange}
     >
       <div className={cn("space-y-4")}>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-deliverable-name">Name</Label>
+        <Field>
+          <FieldLabel htmlFor="edit-deliverable-name">Name</FieldLabel>
           <Input
             id="edit-deliverable-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-deliverable-description">Description</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-deliverable-description">Description</FieldLabel>
           <Textarea
             id="edit-deliverable-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-deliverable-criteria">Acceptance criteria</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-deliverable-criteria">Acceptance criteria</FieldLabel>
           <Textarea
             id="edit-deliverable-criteria"
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label>Output owner</Label>
+        </Field>
+        <Field>
+          <FieldLabel>Output owner</FieldLabel>
           <Select value={ownerId} onValueChange={setOwnerId}>
             <SelectTrigger>
               <SelectValue placeholder="Choose who prepares this output" />
@@ -181,10 +182,10 @@ export function EditPackageDeliverableDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         {serviceEngagements.length > 0 ? (
-          <div className={cn("space-y-2")}>
-            <Label>For which service?</Label>
+          <Field>
+            <FieldLabel>For which service?</FieldLabel>
             <Select value={serviceId} onValueChange={setServiceId}>
               <SelectTrigger>
                 <SelectValue />
@@ -200,11 +201,11 @@ export function EditPackageDeliverableDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         ) : null}
         <div className={cn("grid gap-4 sm:grid-cols-2")}>
-          <div className={cn("space-y-2")}>
-            <Label>When is this due?</Label>
+          <Field>
+            <FieldLabel>When is this due?</FieldLabel>
             <Select
               value={timingProfile}
               onValueChange={(value) =>
@@ -224,9 +225,9 @@ export function EditPackageDeliverableDialog({
                 )}
               </SelectContent>
             </Select>
-          </div>
-          <div className={cn("space-y-2")}>
-            <Label>Due date</Label>
+          </Field>
+          <Field>
+            <FieldLabel>Due date</FieldLabel>
             <DatePicker
               onChange={setDueDate}
               placeholder="Select date"
@@ -240,7 +241,7 @@ export function EditPackageDeliverableDialog({
                 {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
               </InlineNotice>
             ) : null}
-          </div>
+          </Field>
         </div>
         <div className={cn("flex items-start justify-between gap-3")}>
           <div className={cn("space-y-0.5")}>
@@ -258,10 +259,10 @@ export function EditPackageDeliverableDialog({
           />
         </div>
         {deemedEnabled ? (
-          <div className={cn("space-y-2")}>
-            <Label htmlFor="edit-deliverable-deemed-days">
+          <Field>
+            <FieldLabel htmlFor="edit-deliverable-deemed-days">
               Days before auto-accept
-            </Label>
+            </FieldLabel>
             <Input
               id="edit-deliverable-deemed-days"
               min="1"
@@ -269,7 +270,7 @@ export function EditPackageDeliverableDialog({
               value={deemedDays}
               onChange={(event) => setDeemedDays(event.target.value)}
             />
-          </div>
+          </Field>
         ) : null}
       </div>
     </AppDialog>

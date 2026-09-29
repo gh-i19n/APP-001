@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -135,18 +135,18 @@ export function EditProviderServiceDialog({
       onOpenChange={onOpenChange}
     >
       <div className={cn("space-y-4")}>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-provider-service-name">Name</Label>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-name">Name</FieldLabel>
           <Input
             id="edit-provider-service-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-provider-service-estimate">
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-estimate">
             Service estimate
-          </Label>
+          </FieldLabel>
           <Input
             id="edit-provider-service-estimate"
             min="0"
@@ -154,19 +154,19 @@ export function EditProviderServiceDialog({
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-provider-service-brief">
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-brief">
             What must the provider deliver?
-          </Label>
+          </FieldLabel>
           <Textarea
             id="edit-provider-service-brief"
             value={brief}
             onChange={(event) => setBrief(event.target.value)}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label>Service coordinator</Label>
+        </Field>
+        <Field>
+          <FieldLabel>Service coordinator</FieldLabel>
           <Select value={coordinatorId} onValueChange={setCoordinatorId}>
             <SelectTrigger>
               <SelectValue placeholder="Choose a service coordinator" />
@@ -182,19 +182,19 @@ export function EditProviderServiceDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label htmlFor="edit-provider-service-date">
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-date">
             Target delivery date
-          </Label>
+          </FieldLabel>
           <DatePicker
             onChange={setDate}
             placeholder="Select date"
             value={date}
           />
-        </div>
-        <div className={cn("space-y-2")}>
-          <Label>Schedule placement</Label>
+        </Field>
+        <Field>
+          <FieldLabel>Schedule placement</FieldLabel>
           <Select
             value={scheduleWindow}
             onValueChange={(value) =>
@@ -214,7 +214,7 @@ export function EditProviderServiceDialog({
               )}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

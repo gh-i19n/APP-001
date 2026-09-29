@@ -7,11 +7,11 @@ import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
+import { FormField } from "@eventorch/ui/lib/inputs";
 import { InlineNotice, InlineNoticeDescription } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { registerSchema, type RegisterFormData } from "../../schemas";
-import { AuthField } from "../../components/auth-field";
 import { AuthShell } from "../../components/auth-shell";
 import { AccountCreatedSessionError, useRegisterMutation } from "../../services/use-auth-service";
 import { getAuthErrorMessage } from "../../services/auth-errors";
@@ -63,13 +63,13 @@ export function Register() {
                     <AlertDescription>{rootError} {createdWithoutSession ? <Link className="underline" href="/login">Go to sign in</Link> : null}</AlertDescription>
                   </Alert>
                 ) : null}
-                <AuthField name="organizationName" label="Organization name" autoComplete="organization" placeholder="Your company or team" disabled={pending} autoFocus />
+                <FormField name="organizationName" label="Organization name" autoComplete="organization" placeholder="Your company or team" disabled={pending} autoFocus />
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <AuthField name="firstName" label="First name" autoComplete="given-name" placeholder="e.g. Jane" disabled={pending} />
-                  <AuthField name="lastName" label="Last name" autoComplete="family-name" placeholder="e.g. Smith" disabled={pending} />
+                  <FormField name="firstName" label="First name" autoComplete="given-name" placeholder="e.g. Jane" disabled={pending} />
+                  <FormField name="lastName" label="Last name" autoComplete="family-name" placeholder="e.g. Smith" disabled={pending} />
                 </div>
-                <AuthField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} />
-                <AuthField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." disabled={pending} />
+                <FormField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} />
+                <FormField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." descriptionClassName="text-[10px]" disabled={pending} />
                 <InlineNotice tone="neutral" icon={<Icon name="Shield" size={16} />} title="One account, one workspace">
                   <InlineNoticeDescription className="text-[11px] leading-4">
                     Your details create the organization owner account. Use a work email you can access for recovery.

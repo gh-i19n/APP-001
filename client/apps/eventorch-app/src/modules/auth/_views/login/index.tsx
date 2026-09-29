@@ -7,10 +7,10 @@ import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
+import { FormField } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { loginSchema, type LoginFormData } from "../../schemas";
-import { AuthField } from "../../components/auth-field";
 import { AuthShell } from "../../components/auth-shell";
 import { useLoginMutation } from "../../services/use-auth-service";
 import { getAuthErrorMessage } from "../../services/auth-errors";
@@ -59,9 +59,9 @@ export function Login() {
                     <AlertDescription>{rootError}</AlertDescription>
                   </Alert>
                 ) : null}
-                <AuthField name="email" label="Email address" type="email" autoComplete="username" placeholder="name@organization.com" disabled={pending} autoFocus />
+                <FormField name="email" label="Email address" type="email" autoComplete="username" placeholder="name@organization.com" disabled={pending} autoFocus />
                 <div className="flex flex-col gap-2">
-                  <AuthField name="password" label="Password" type="password" autoComplete="current-password" disabled={pending} />
+                  <FormField name="password" label="Password" type="password" autoComplete="current-password" disabled={pending} />
                   <Link className="self-end rounded-sm text-sm font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="/forgot-password">Forgot password?</Link>
                 </div>
                 <MainButton className="mt-1 h-11 w-full" type="submit" isDisabled={pending} ariaLabel={pending ? "Signing in" : "Sign in"}>

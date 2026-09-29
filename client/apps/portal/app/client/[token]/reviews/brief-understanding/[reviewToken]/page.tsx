@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -398,13 +399,13 @@ export default function BriefUnderstandingReviewPage() {
                       continue with the brief.
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-2">
-                    <label
+                  <Field>
+                    <FieldLabel
                       className="block text-sm font-medium text-foreground"
                       htmlFor="brief-change-request"
                     >
                       What needs to change? (required)
-                    </label>
+                    </FieldLabel>
                     <Textarea
                       aria-describedby={
                         error && !comment.trim()
@@ -422,7 +423,7 @@ export default function BriefUnderstandingReviewPage() {
                       placeholder="Describe the changes you need"
                       value={comment}
                     />
-                  </div>
+                  </Field>
                   {error ? (
                     <p
                       className="m-0 text-sm text-danger"

@@ -1,8 +1,8 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useEffect, useState } from "react";
 
@@ -96,7 +96,7 @@ export function DeliverableReasonDialog({
       title={copy?.title ?? "Deliverable decision"}
       onOpenChange={onOpenChange}
     >
-      <div className="space-y-2">
+      <Field>
         {deliverableName ? (
           <p className="text-sm text-foreground-muted">
             This applies to{" "}
@@ -106,13 +106,13 @@ export function DeliverableReasonDialog({
             .
           </p>
         ) : null}
-        <Label htmlFor="deliverable-reason">{copy?.label ?? "Reason"}</Label>
+        <FieldLabel htmlFor="deliverable-reason">{copy?.label ?? "Reason"}</FieldLabel>
         <Textarea
           id="deliverable-reason"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
-      </div>
+      </Field>
     </AppDialog>
   );
 }

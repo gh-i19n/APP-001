@@ -1,8 +1,8 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useState } from "react";
 import { useCancelPackageEngagementMutation } from "../../hooks/use-corporate-plan";
@@ -64,17 +64,17 @@ export function CancelProviderServiceDialog({
       title={`Cancel ${serviceName}?`}
       onOpenChange={onOpenChange}
     >
-      <div className="space-y-2">
-        <Label htmlFor="cancel-provider-service-reason">
+      <Field>
+        <FieldLabel htmlFor="cancel-provider-service-reason">
           Why is this service no longer required?
-        </Label>
+        </FieldLabel>
         <Textarea
           id="cancel-provider-service-reason"
           placeholder="For example: moved to another package or no longer within the approved scope."
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
-      </div>
+      </Field>
     </AppDialog>
   );
 }

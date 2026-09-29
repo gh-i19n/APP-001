@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import {
@@ -411,7 +412,7 @@ function OrganizationDirectoryDialog({
   isLoading,
   isError,
   onRetry,
-  adding,
+  addingMemberIds,
   onAdd,
 }: {
   readonly open: boolean
@@ -420,8 +421,8 @@ function OrganizationDirectoryDialog({
   readonly isLoading: boolean
   readonly isError: boolean
   readonly onRetry: () => void
-  readonly adding: boolean
-  readonly onAdd: (member: OrganizationMember) => void
+  readonly addingMemberIds: ReadonlySet<string>
+  readonly onAdd: (member: OrganizationMember) => Promise<void>
 }) {
   const [search, setSearch] = useState('')
   const query = search.trim().toLowerCase()
@@ -440,9 +441,10 @@ function OrganizationDirectoryDialog({
       }}
       title='Add from organization'
       description='Choose existing organization members to add to this event planning team.'
-      className='max-w-3xl!'
+      className='h-[min(90dvh,56rem)] max-w-3xl!'
+      bodyClassName='flex flex-col overflow-hidden'
     >
-      <Field>
+      <Field className='shrink-0'>
         <FieldLabel htmlFor='organization-member-search' className='sr-only'>
           Search organization members
         </FieldLabel>
@@ -462,85 +464,90 @@ function OrganizationDirectoryDialog({
         </div>
       </Field>
 
-      {isLoading ? (
-        <div aria-label='Loading organization members' className='mt-5 space-y-3'>
-          {[0, 1, 2].map((row) => <Skeleton key={row} className='h-12 w-full' />)}
-        </div>
-      ) : isError ? (
-        <EmptyState
-          className='mt-5 bg-surface'
-          icon={<Icon name='AlertCircle' size={20} />}
-          title='Could not load organization members'
-          description='Try again. The organization directory is needed before a member can be assigned.'
-          actions={<MainButton type='button' variant='outline' size='sm' onClick={onRetry}>Try again</MainButton>}
-        />
-      ) : filteredMembers.length > 0 ? (
-        <Table containerClassName='mt-5 rounded-md'>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Member</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>
-                <span className='sr-only'>Action</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredMembers.map((member) => {
-              const name = `${member.firstName} ${member.lastName}`
-              const initials =
-                `${member.firstName[0] ?? ''}${member.lastName[0] ?? ''}`.toUpperCase()
+      <div className='mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-md'>
+        {isLoading ? (
+          <div aria-label='Loading organization members' className='space-y-3'>
+            {[0, 1, 2].map((row) => <Skeleton key={row} className='h-12 w-full' />)}
+          </div>
+        ) : isError ? (
+          <EmptyState
+            className='bg-surface'
+            icon={<Icon name='AlertCircle' size={20} />}
+            title='Could not load organization members'
+            description='Try again. The organization directory is needed before a member can be assigned.'
+            actions={<MainButton type='button' variant='outline' size='sm' onClick={onRetry}>Try again</MainButton>}
+          />
+        ) : filteredMembers.length > 0 ? (
+          <Table containerClassName='rounded-md'>
+            <TableHeader className='sticky top-0 z-10 bg-muted'>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>
+                  <span className='sr-only'>Action</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredMembers.map((member) => {
+                const name = `${member.firstName} ${member.lastName}`
+                const initials =
+                  `${member.firstName[0] ?? ''}${member.lastName[0] ?? ''}`.toUpperCase()
+                const isAdding = addingMemberIds.has(member.id)
 
-              return (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <div className='flex min-w-0 items-center gap-3'>
-                      <Avatar className='border border-border'>
-                        <AvatarImage src='https://github.com/shadcn.png' />
-                        <AvatarFallback className='text-xs font-semibold'>
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className='min-w-0'>
-                        <div className='truncate font-medium'>{name}</div>
-                        <div className='truncate text-xs text-foreground-muted'>
-                          {member.email}
+                return (
+                  <TableRow key={member.id}>
+                    <TableCell>
+                      <div className='flex min-w-0 items-center gap-3'>
+                        <Avatar className='border border-border'>
+                          <AvatarImage src='https://github.com/shadcn.png' />
+                          <AvatarFallback className='text-xs font-semibold'>
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className='min-w-0'>
+                          <div className='truncate font-medium'>{name}</div>
+                          <div className='truncate text-xs text-foreground-muted'>
+                            {member.email}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className='text-foreground-muted'>
-                    {member.role || 'Not specified'}
-                  </TableCell>
-                  <TableCell className='text-right'>
-                    <MainButton
-                      size='sm'
-                      type='button'
-                      variant='outline'
-                      onClick={() => onAdd(member)}
-                      isDisabled={adding}
-                    >
-                      <Icon name='Add' size={13} className='mr-1.5' />
-                      Add
-                    </MainButton>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      ) : (
-        <EmptyState
-          className='mt-5 bg-surface'
-          icon={<Icon name='People' size={20} />}
-          title={query ? 'No matching members' : 'No members available'}
-          description={
-            query
-              ? 'Try a different name, email, or role.'
-              : 'Everyone in the organization is already assigned to this event.'
-          }
-        />
-      )}
+                    </TableCell>
+                    <TableCell className='text-foreground-muted'>
+                      {member.role || 'Not specified'}
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      <MainButton
+                        size='sm'
+                        type='button'
+                        variant='outline'
+                        onClick={() => void onAdd(member)}
+                        isLoading={isAdding}
+                        isDisabled={isAdding}
+                        aria-label={isAdding ? `Adding ${name}` : `Add ${name}`}
+                      >
+                        {!isAdding ? <Icon name='Add' size={13} className='mr-1.5' /> : null}
+                        {isAdding ? 'Adding…' : 'Add'}
+                      </MainButton>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState
+            className='bg-surface'
+            icon={<Icon name='People' size={20} />}
+            title={query ? 'No matching members' : 'No members available'}
+            description={
+              query
+                ? 'Try a different name, email, or role.'
+                : 'Everyone in the organization is already assigned to this event.'
+            }
+          />
+        )}
+      </div>
     </AppDialog>
   )
 }
@@ -568,6 +575,10 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const invitationsQuery = useEventWorkspaceInvitations(eventId, canManageTeam)
   const { data: pendingInvitations = [] } = invitationsQuery
   const add = useAddTeamMemberMutation(eventId)
+  const pendingOrganizationAdds = useRef(new Set<string>())
+  const [addingMemberIds, setAddingMemberIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
   const currentUserId = session?.user?.employee?.id as string | undefined
   const orgMembersWithoutSelf = orgMembers.filter(
     (member) => member.id !== currentUserId,
@@ -578,6 +589,31 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const availableOrgMembers = orgMembersWithoutSelf.filter(
     (org) => !linkedUserIds.has(org.id),
   )
+
+  async function addOrganizationMember(member: OrganizationMember) {
+    if (pendingOrganizationAdds.current.has(member.id)) return
+
+    pendingOrganizationAdds.current.add(member.id)
+    setAddingMemberIds(new Set(pendingOrganizationAdds.current))
+    try {
+      await add.mutateAsync({
+        userId: member.id,
+        name: `${member.firstName} ${member.lastName}`,
+        email: member.email,
+        role: member.role || null,
+        orgType: 'INTERNAL',
+        layer: 'PLANNING',
+        eventRole: 'COLLABORATOR',
+      })
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : `Could not add ${member.firstName} to the team.`,
+      )
+    } finally {
+      pendingOrganizationAdds.current.delete(member.id)
+      setAddingMemberIds(new Set(pendingOrganizationAdds.current))
+    }
+  }
 
   return (
     <PageContainer className='pb-10 pt-5 lg:pb-14 lg:pt-6'>
@@ -746,18 +782,8 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
           isLoading={organizationMembersQuery.isLoading}
           isError={organizationMembersQuery.isError}
           onRetry={() => void organizationMembersQuery.refetch()}
-          adding={add.isPending}
-          onAdd={(member) =>
-            add.mutate({
-              userId: member.id,
-              name: `${member.firstName} ${member.lastName}`,
-              email: member.email,
-              role: member.role || null,
-              orgType: 'INTERNAL',
-              layer: 'PLANNING',
-              eventRole: 'COLLABORATOR',
-            })
-          }
+          addingMemberIds={addingMemberIds}
+          onAdd={addOrganizationMember}
         />
       ) : null}
     </PageContainer>

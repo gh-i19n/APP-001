@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Card } from "@eventorch/ui/components/card";
@@ -263,13 +264,13 @@ export function ClientApprovalRequestFlow({
         title="Set the approval request"
       >
         <div className={cn("space-y-4")}>
-          <div className={cn("space-y-1.5")}>
-            <label
+          <Field>
+            <FieldLabel
               className={cn("text-xs font-medium text-foreground-muted")}
               htmlFor="concept-approval-context"
             >
               Context for the client
-            </label>
+            </FieldLabel>
             <Textarea
               className={cn("min-h-24 resize-none")}
               id="concept-approval-context"
@@ -280,12 +281,13 @@ export function ClientApprovalRequestFlow({
               placeholder="Explain what changed, what needs attention, or what the client is approving."
               value={description}
             />
-          </div>
-          <div className={cn("space-y-1.5")}>
-            <p className={cn("m-0 text-xs font-medium text-foreground-muted")}>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="concept-approval-due-date">
               Decision due date
-            </p>
+            </FieldLabel>
             <DatePicker
+              id="concept-approval-due-date"
               onChange={(value) => {
                 if (requestKey !== null) return;
                 setDueDate(value);
@@ -293,7 +295,7 @@ export function ClientApprovalRequestFlow({
               placeholder="Select due date"
               value={dueDate}
             />
-          </div>
+          </Field>
         </div>
       </AppDialog>
 

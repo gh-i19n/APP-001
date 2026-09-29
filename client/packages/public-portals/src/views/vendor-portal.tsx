@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Separator } from "@eventorch/ui/components/separator";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -507,12 +508,15 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                             Add a link to the work, a note, or
                                             both. At least one is required.
                                           </p>
-                                          <label className="block space-y-1.5 text-sm font-medium text-foreground">
-                                            Link to the work{" "}
-                                            <span className="font-normal text-foreground-muted">
-                                              (optional)
-                                            </span>
+                                          <Field>
+                                            <FieldLabel htmlFor={`handover-link-${deliverable.deliverableId}`}>
+                                              Link to the work{" "}
+                                              <span className="font-normal text-foreground-muted">
+                                                (optional)
+                                              </span>
+                                            </FieldLabel>
                                             <Input
+                                              id={`handover-link-${deliverable.deliverableId}`}
                                               type="url"
                                               inputMode="url"
                                               placeholder="https://…"
@@ -531,13 +535,16 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                                   : undefined
                                               }
                                             />
-                                          </label>
-                                          <label className="block space-y-1.5 text-sm font-medium text-foreground">
-                                            Note for the planner{" "}
-                                            <span className="font-normal text-foreground-muted">
-                                              (optional)
-                                            </span>
+                                          </Field>
+                                          <Field>
+                                            <FieldLabel htmlFor={`handover-note-${deliverable.deliverableId}`}>
+                                              Note for the planner{" "}
+                                              <span className="font-normal text-foreground-muted">
+                                                (optional)
+                                              </span>
+                                            </FieldLabel>
                                             <Textarea
+                                              id={`handover-note-${deliverable.deliverableId}`}
                                               className="min-h-24 resize-y"
                                               value={handoverNote}
                                               onChange={(event) =>
@@ -547,7 +554,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                               }
                                               placeholder="What should the planner know about this handover?"
                                             />
-                                          </label>
+                                          </Field>
                                           {submissionError ? (
                                             <p
                                               id={`submission-error-${deliverable.deliverableId}`}
@@ -757,8 +764,11 @@ export function VendorPortal({ token }: { readonly token: string }) {
                             </div>
 
                             {isActive ? (
-                              <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+                            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+                                <Field>
+                                <FieldLabel htmlFor={`vendor-quote-title-${request.invitationId}`}>Quote title</FieldLabel>
                                 <Input
+                                  id={`vendor-quote-title-${request.invitationId}`}
                                   placeholder="Quote title"
                                   value={quoteForm.title}
                                   onChange={(event) =>
@@ -768,8 +778,12 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                     }))
                                   }
                                 />
+                                </Field>
                                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                                  <Field>
+                                  <FieldLabel htmlFor={`vendor-quote-amount-${request.invitationId}`}>Amount</FieldLabel>
                                   <Input
+                                    id={`vendor-quote-amount-${request.invitationId}`}
                                     placeholder="Amount"
                                     type="number"
                                     value={quoteForm.proposedAmount}
@@ -780,8 +794,11 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       }))
                                     }
                                   />
-                                  <div className="w-28">
+                                  </Field>
+                                  <Field className="w-28">
+                                    <FieldLabel htmlFor={`vendor-quote-currency-${request.invitationId}`}>Currency</FieldLabel>
                                     <Input
+                                      id={`vendor-quote-currency-${request.invitationId}`}
                                       placeholder="Currency"
                                       value={quoteForm.currency}
                                       onChange={(event) =>
@@ -791,9 +808,12 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                         }))
                                       }
                                     />
-                                  </div>
+                                  </Field>
                                 </div>
+                                <Field>
+                                <FieldLabel htmlFor={`vendor-quote-scope-${request.invitationId}`}>Scope of work</FieldLabel>
                                 <Textarea
+                                  id={`vendor-quote-scope-${request.invitationId}`}
                                   className="min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                   placeholder="Scope of work included in this quote…"
                                   value={quoteForm.proposedScope}
@@ -804,7 +824,11 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                     }))
                                   }
                                 />
+                                </Field>
+                                <Field>
+                                <FieldLabel htmlFor={`vendor-quote-terms-${request.invitationId}`}>Commercial terms and notes</FieldLabel>
                                 <Textarea
+                                  id={`vendor-quote-terms-${request.invitationId}`}
                                   className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                   placeholder="Commercial terms, assumptions, or delivery notes…"
                                   value={quoteForm.terms}
@@ -815,6 +839,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                     }))
                                   }
                                 />
+                                </Field>
                                 <div className="flex flex-wrap gap-2">
                                   <Button
                                     type="button"
@@ -850,7 +875,10 @@ export function VendorPortal({ token }: { readonly token: string }) {
 
                                 <Separator />
 
+                                <Field>
+                                <FieldLabel htmlFor={`vendor-decline-comment-${request.invitationId}`}>Optional decline note</FieldLabel>
                                 <Textarea
+                                  id={`vendor-decline-comment-${request.invitationId}`}
                                   className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                   placeholder="Optional note if you want to decline this request…"
                                   value={quoteForm.declineComment}
@@ -861,6 +889,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                     }))
                                   }
                                 />
+                                </Field>
                                 <Button
                                   type="button"
                                   variant="destructive"

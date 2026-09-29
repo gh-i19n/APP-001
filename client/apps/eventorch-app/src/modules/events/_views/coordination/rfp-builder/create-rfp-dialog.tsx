@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { useEffect, useState } from "react";
@@ -89,40 +89,40 @@ export function CreateRfpDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="rfp-title">RFP title</Label>
+        <Field>
+          <FieldLabel htmlFor="rfp-title">RFP title</FieldLabel>
           <Input
             id="rfp-title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="rfp-scope">
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="rfp-scope">
             What should vendors include in their response?
-          </Label>
+          </FieldLabel>
           <Textarea
             id="rfp-scope"
             value={scope}
             onChange={(event) => setScope(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="rfp-criteria">How will proposals be evaluated?</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="rfp-criteria">How will proposals be evaluated?</FieldLabel>
           <Textarea
             id="rfp-criteria"
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label>Proposal deadline</Label>
+        </Field>
+        <Field>
+          <FieldLabel>Proposal deadline</FieldLabel>
           <DatePicker
             placeholder="Select proposal deadline"
             value={deadline}
             onChange={setDeadline}
           />
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

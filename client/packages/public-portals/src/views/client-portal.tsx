@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useState } from "react";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
@@ -654,15 +655,15 @@ export function ClientPortal({
                                 },
                               )}
                               {isEditing && selectedDecision ? (
-                                <div className="pt-3">
-                                  <label
+                                <Field className="pt-3">
+                                  <FieldLabel
                                     className="mb-2 block text-sm font-medium text-foreground"
                                     htmlFor={`approval-comment-${approval.id}`}
                                   >
                                     {selectedDecision === "APPROVED"
                                       ? "Approval note (optional)"
                                       : "Explain your response"}
-                                  </label>
+                                  </FieldLabel>
                                   <Textarea
                                     aria-invalid={Boolean(formError)}
                                     className="min-h-28 resize-y bg-surface"
@@ -723,7 +724,7 @@ export function ClientPortal({
                                       Cancel
                                     </MainButton>
                                   </div>
-                                </div>
+                                </Field>
                               ) : null}
                             </div>
                           ) : null}

@@ -4,6 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { Input } from "@eventorch/ui/components/input";
 import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   RadioGroup,
   RadioGroupItem,
@@ -46,10 +47,12 @@ function questionField(question: PlanningIssue): ResolutionFieldSchema {
 
 function ClientQuestionInput({
   field,
+  controlId,
   onChange,
   value,
 }: {
   readonly field: ResolutionFieldSchema;
+  readonly controlId: string;
   readonly onChange: (value: string) => void;
   readonly value: string;
 }) {
@@ -59,7 +62,7 @@ function ClientQuestionInput({
   ) {
     return (
       <Select onValueChange={onChange} value={value}>
-        <SelectTrigger className="w-full border-border bg-surface">
+        <SelectTrigger id={controlId} className="w-full border-border bg-surface">
           <SelectValue placeholder="Select an option" />
         </SelectTrigger>
         <SelectContent>
@@ -74,7 +77,7 @@ function ClientQuestionInput({
   }
   if (field.control === "RADIO_GROUP" && field.options.length > 0) {
     return (
-      <RadioGroup onValueChange={onChange} value={value}>
+      <RadioGroup id={controlId} aria-labelledby={`${controlId}-label`} onValueChange={onChange} value={value}>
         {field.options.map((option) => {
           const optionValue = String(option.value);
           return (
@@ -98,6 +101,7 @@ function ClientQuestionInput({
   if (field.control === "TEXTAREA") {
     return (
       <Textarea
+        id={controlId}
         className="h-28 resize-none border-border bg-surface"
         onChange={(event) => onChange(event.target.value)}
         placeholder={field.placeholder ?? ""}
@@ -107,6 +111,7 @@ function ClientQuestionInput({
   }
   return (
     <Input
+      id={controlId}
       className="border-border bg-surface"
       onChange={(event) => onChange(event.target.value)}
       placeholder={field.placeholder ?? ""}
@@ -184,16 +189,17 @@ export function ClientClarificationSurvey({
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-4">
-                    <Label className="mb-2 block text-xs font-semibold text-foreground-muted">
+                  <Field className="mt-4">
+                    <FieldLabel id={`clarification-${question.id}-label`} htmlFor={`clarification-${question.id}`}>
                       {field.label}
-                    </Label>
+                    </FieldLabel>
                     <ClientQuestionInput
                       field={field}
+                      controlId={`clarification-${question.id}`}
                       onChange={(value) => onAnswerChange(question.id, value)}
                       value={answers[question.id] ?? ""}
                     />
-                  </div>
+                  </Field>
                 )}
               </article>
             );

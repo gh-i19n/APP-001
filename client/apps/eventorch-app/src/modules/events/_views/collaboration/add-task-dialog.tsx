@@ -3,6 +3,7 @@
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -81,29 +82,31 @@ export function AddTaskDialog({
   return (
     <AppDialog onOpenChange={onOpenChange} open={open} title="Add task">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <div>
-          <p className="mb-1.5 text-xs text-foreground-muted">Title</p>
+        <Field>
+          <FieldLabel htmlFor="new-task-title">Title</FieldLabel>
           <Input
+            id="new-task-title"
             className="border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Collect the venue sign-off"
             value={title}
           />
-        </div>
-        <div>
-          <p className="mb-1.5 text-xs text-foreground-muted">Description</p>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="new-task-description">Description</FieldLabel>
           <Textarea
+            id="new-task-description"
             className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What does done look like?"
             value={description}
           />
-        </div>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Lifecycle stage</p>
+          <Field>
+            <FieldLabel htmlFor="new-task-stage">Lifecycle stage</FieldLabel>
             <Select onValueChange={setStage} value={stage}>
-              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
+              <SelectTrigger id="new-task-stage" className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -114,11 +117,11 @@ export function AddTaskDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Priority</p>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="new-task-priority">Priority</FieldLabel>
             <Select onValueChange={setPriority} value={priority}>
-              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
+              <SelectTrigger id="new-task-priority" className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -129,11 +132,11 @@ export function AddTaskDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Assign to</p>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="new-task-assignee">Assign to</FieldLabel>
             <Select onValueChange={setAssignedTo} value={assignedTo}>
-              <SelectTrigger className="w-full border-border bg-surface-subtle text-sm">
+              <SelectTrigger id="new-task-assignee" className="w-full border-border bg-surface-subtle text-sm">
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
@@ -147,15 +150,16 @@ export function AddTaskDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-foreground-muted">Due date</p>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="new-task-due-date">Due date</FieldLabel>
             <DatePicker
+              id="new-task-due-date"
               placeholder="Select due date"
               onChange={setDueDate}
               value={dueDate}
             />
-          </div>
+          </Field>
         </div>
         <div className="flex justify-end gap-2">
           <MainButton

@@ -1,5 +1,6 @@
 'use client';
 
+import { Field, FieldError, FieldLabel } from '@eventorch/ui/components/field';
 import { Label } from '@eventorch/ui/components/label';
 import {
   RadioGroup,
@@ -37,12 +38,12 @@ export function RadioGroupField({
   const error = errors[name];
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <Field className={cn(className)} data-invalid={Boolean(error)}>
       {label ? (
-        <Label className="text-sm font-medium">
+        <FieldLabel id={`${name}-label`}>
           {label}
           {required ? <span className="text-danger ml-0.5">*</span> : null}
-        </Label>
+        </FieldLabel>
       ) : null}
       <Controller
         name={name}
@@ -53,6 +54,9 @@ export function RadioGroupField({
             onValueChange={field.onChange}
             disabled={disabled}
             className="flex flex-wrap gap-3"
+            aria-labelledby={label ? `${name}-label` : undefined}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? `${name}-error` : undefined}
           >
             {options.map((option) => {
               const id = `${name}-${option.value}`;
@@ -68,9 +72,7 @@ export function RadioGroupField({
           </RadioGroup>
         )}
       />
-      {error ? (
-        <p className="text-danger text-sm">{error.message?.toString()}</p>
-      ) : null}
-    </div>
+      {error ? <FieldError id={`${name}-error`}>{error.message?.toString()}</FieldError> : null}
+    </Field>
   );
 }

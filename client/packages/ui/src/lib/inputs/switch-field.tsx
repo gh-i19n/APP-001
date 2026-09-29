@@ -1,7 +1,13 @@
 'use client';
 
 import { cn } from '../utils';
-import { Label } from '@eventorch/ui/components/label';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@eventorch/ui/components/field';
 import { Switch } from '@eventorch/ui/components/switch';
 import { Controller, useFormContext } from 'react-hook-form';
 import type { ReactNode } from 'react';
@@ -36,29 +42,31 @@ export function SwitchField({
     formState: { errors },
   } = useFormContext();
   const error = errors[name];
+  const describedBy = [description ? `${name}-description` : null, error ? `${name}-error` : null]
+    .filter(Boolean)
+    .join(' ') || undefined;
 
   return (
-    <div>
-      <div className={cn('flex items-center justify-between gap-4', className)}>
-        <div className="space-y-1">
+    <Field orientation="horizontal" className={className} data-invalid={Boolean(error)}>
+      <FieldContent>
           {label && (
-            <Label className={cn('font-medium', labelClassName)}>
+            <FieldLabel htmlFor={`${name}-switch`} className={cn('font-medium', labelClassName)}>
               {label}
               {required && !hideRequiredIndicator && (
                 <span className="text-danger ml-0.5">*</span>
               )}
-            </Label>
+            </FieldLabel>
           )}
-          {description && (
-            <p className="text-foreground-muted text-xs">{description}</p>
-          )}
-        </div>
+          {description ? <FieldDescription id={`${name}-description`}>{description}</FieldDescription> : null}
+          {error ? <FieldError id={`${name}-error`}>{error.message?.toString()}</FieldError> : null}
+      </FieldContent>
 
         <Controller
           name={name}
           control={control}
           render={({ field }) => (
             <Switch
+              id={`${name}-switch`}
               checked={!!field.value}
               onCheckedChange={(checked: boolean) => {
                 if (readOnly) return;
@@ -66,16 +74,14 @@ export function SwitchField({
                 onChange?.(checked);
               }}
               disabled={disabled || readOnly}
+              aria-required={required || undefined}
+              aria-invalid={Boolean(error) || undefined}
+              aria-describedby={describedBy}
               className={cn(error && 'border-danger', 'shrink-0')}
             />
           )}
         />
-      </div>
-
-      {error && (
-        <p className="text-danger text-sm">{error.message?.toString()}</p>
-      )}
-    </div>
+    </Field>
   );
 }
 

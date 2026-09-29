@@ -1,15 +1,17 @@
 'use client';
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
+
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from '@eventorch/ui/lib/button/index';
 import { Checkbox } from '@eventorch/ui/components/checkbox';
+import { Label } from '@eventorch/ui/components/label';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@eventorch/ui/components/dialog';
-import { Label } from '@eventorch/ui/components/label';
 import { ScrollArea } from '@eventorch/ui/components/scroll-area';
 import {
   Select,
@@ -115,8 +117,8 @@ export function ConvertOpenItemToRiskModal({
             </p>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="risk-description">Risk description</Label>
+          <Field className=" ">
+            <FieldLabel htmlFor="risk-description">Risk description</FieldLabel>
             <Textarea
               id="risk-description"
               value={riskDescription}
@@ -125,11 +127,11 @@ export function ConvertOpenItemToRiskModal({
               className="min-h-24 border-border bg-surface"
               placeholder="Describe the risk…"
             />
-          </div>
+          </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-2">
-              <Label htmlFor="risk-likelihood">Likelihood</Label>
+            <Field className="flex min-w-0 ">
+              <FieldLabel htmlFor="risk-likelihood">Likelihood</FieldLabel>
               <Select
                 value={likelihood}
                 onValueChange={setLikelihood}
@@ -149,9 +151,9 @@ export function ConvertOpenItemToRiskModal({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">
-              <Label htmlFor="risk-impact">Impact</Label>
+            </Field>
+            <Field className="flex min-w-0 ">
+              <FieldLabel htmlFor="risk-impact">Impact</FieldLabel>
               <Select
                 value={impact}
                 onValueChange={setImpact}
@@ -171,14 +173,14 @@ export function ConvertOpenItemToRiskModal({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="risk-mitigation">
+          <Field className=" ">
+            <FieldLabel htmlFor="risk-mitigation">
               Mitigation{' '}
               <span className="font-normal text-foreground-muted">(optional)</span>
-            </Label>
+            </FieldLabel>
             <Textarea
               id="risk-mitigation"
               value={mitigation}
@@ -187,7 +189,7 @@ export function ConvertOpenItemToRiskModal({
               className="min-h-16 border-border bg-surface"
               placeholder="Describe how this risk can be mitigated…"
             />
-          </div>
+          </Field>
 
           {services.length > 0 ? (
             <div className="flex flex-col gap-2">

@@ -14,7 +14,7 @@ import { PageHeader } from "@eventorch/ui/components/page-header";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
 import { Separator } from "@eventorch/ui/components/separator";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
-import { FieldLabel, PageEyebrow } from "@eventorch/ui/components/typography";
+import { PageEyebrow, PropertyLabel } from "@eventorch/ui/components/typography";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect, useState } from "react";
@@ -226,7 +226,7 @@ function DocumentBlockView({
         className="grid gap-1 border-b border-border/70 py-3.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
         key={`${block.label}-${index}`}
       >
-        <FieldLabel className="pt-0.5">{block.label}</FieldLabel>
+        <PropertyLabel className="pt-0.5">{block.label}</PropertyLabel>
         <p className="m-0 text-sm leading-6 text-foreground">{block.value}</p>
       </div>
     );

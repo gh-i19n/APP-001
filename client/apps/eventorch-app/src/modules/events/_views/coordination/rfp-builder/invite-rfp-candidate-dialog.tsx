@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { Alert, AlertDescription } from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect, useState } from "react";
@@ -75,8 +75,8 @@ export function InviteRfpCandidateDialog({
             </p>
           ) : null}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="rfp-invitation-email">Supplier email</Label>
+        <Field>
+          <FieldLabel htmlFor="rfp-invitation-email">Supplier email</FieldLabel>
           <Input
             autoComplete="email"
             id="rfp-invitation-email"
@@ -89,7 +89,7 @@ export function InviteRfpCandidateDialog({
           <p className="m-0 text-xs text-foreground-muted">
             The request will be sent to this address. You can correct the saved contact here.
           </p>
-        </div>
+        </Field>
         <Alert>
           <Icon name="InfoCircle" size={16} />
           <AlertDescription>

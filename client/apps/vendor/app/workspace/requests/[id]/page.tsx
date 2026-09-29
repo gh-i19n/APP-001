@@ -2,7 +2,7 @@
 
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -83,13 +83,13 @@ export default function SupplierRequestPage() {
             <h2 className="m-0 text-lg font-semibold" id="response-heading">Send your quote</h2>
             <p className="mb-6 mt-2 text-sm text-foreground-muted">Share your price and what you can deliver for this request.</p>
             <form className="space-y-5" onSubmit={submit}>
-              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                <div className="space-y-1.5"><Label htmlFor="amount">Total price</Label><Input id="amount" name="amount" type="number" min="0.01" step="0.01" inputMode="decimal" required /></div>
-                <div className="space-y-1.5"><Label htmlFor="currency">Currency</Label><Input id="currency" name="currency" defaultValue={request.data.preferredCurrency ?? "NGN"} maxLength={3} minLength={3} required /></div>
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+                <Field><FieldLabel htmlFor="amount">Total price</FieldLabel><Input id="amount" name="amount" type="number" min="0.01" step="0.01" inputMode="decimal" required /></Field>
+                <Field><FieldLabel htmlFor="currency">Currency</FieldLabel><Input id="currency" name="currency" defaultValue={request.data.preferredCurrency ?? "NGN"} maxLength={3} minLength={3} required /></Field>
               </div>
-              <div className="space-y-1.5"><Label htmlFor="deliverySummary">What is included?</Label>
-                <Textarea id="deliverySummary" name="deliverySummary" rows={5} required placeholder="Describe the service, quantities and what your price covers" /></div>
-              <div className="space-y-1.5"><Label htmlFor="terms">Terms or exclusions (optional)</Label><Textarea id="terms" name="terms" rows={3} /></div>
+              <Field><FieldLabel htmlFor="deliverySummary">What is included?</FieldLabel>
+                <Textarea id="deliverySummary" name="deliverySummary" rows={5} required placeholder="Describe the service, quantities and what your price covers" /></Field>
+              <Field><FieldLabel htmlFor="terms">Terms or exclusions (optional)</FieldLabel><Textarea id="terms" name="terms" rows={3} /></Field>
               {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
               <Button className="w-full" disabled={pending} type="submit"><Icon name="Send2" size={16} />{pending ? "Sending…" : "Send quote"}</Button>
             </form>

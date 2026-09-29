@@ -327,7 +327,7 @@ export function ObjectivesEditor({
                 </div>
 
                 <div className={cn("space-y-5")}>
-                  <Field className={cn("gap-1.5")}>
+                  <Field>
                     <FieldLabel
                       className={cn("text-sm font-medium text-foreground")}
                       htmlFor={`objective-statement-${index}`}
@@ -351,7 +351,7 @@ export function ObjectivesEditor({
                   </Field>
 
                   <div className={cn("grid gap-5 sm:grid-cols-2")}>
-                    <Field className={cn("gap-1.5")}>
+                    <Field>
                       <FieldLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-metric-${index}`}
@@ -387,7 +387,7 @@ export function ObjectivesEditor({
                       </FieldDescription>
                     </Field>
 
-                    <Field className={cn("gap-1.5")}>
+                    <Field>
                       <FieldLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-priority-${index}`}
@@ -423,7 +423,7 @@ export function ObjectivesEditor({
                   </div>
 
                   <div className={cn("grid gap-5 sm:grid-cols-2")}>
-                    <Field className={cn("gap-1.5")}>
+                    <Field>
                       <FieldLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-target-${index}`}
@@ -445,7 +445,7 @@ export function ObjectivesEditor({
                         Set a number or threshold that signals success.
                       </FieldDescription>
                     </Field>
-                    <Field className={cn("gap-1.5")}>
+                    <Field>
                       <FieldLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-method-${index}`}

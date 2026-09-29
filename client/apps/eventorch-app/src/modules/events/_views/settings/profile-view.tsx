@@ -6,6 +6,7 @@ import {
   useUpdateUserProfileMutation,
 } from '@/modules/events/hooks/use-user-profile'
 import { Input } from '@eventorch/ui/components/input'
+import { Field, FieldLabel } from '@eventorch/ui/components/field'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { Badge } from '@eventorch/ui/components/badge'
 import { UserAvatarProfile } from '@eventorch/ui/lib/utils/user-avatar-profile'
@@ -129,9 +130,10 @@ export function ProfileView() {
           )}
           {editing && (
             <div className='space-y-4'>
-              <div>
-                <p className='mb-1.5 text-xs text-foreground-muted'>First name</p>
+              <Field>
+                <FieldLabel htmlFor='profile-first-name'>First name</FieldLabel>
                 <Input
+                  id='profile-first-name'
                   value={draft.firstName}
                   onChange={(e) =>
                     setDraft({ ...draft, firstName: e.target.value })
@@ -139,10 +141,11 @@ export function ProfileView() {
                   placeholder='First name'
                   disabled={updateMutation.isPending}
                 />
-              </div>
-              <div>
-                <p className='mb-1.5 text-xs text-foreground-muted'>Last name</p>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor='profile-last-name'>Last name</FieldLabel>
                 <Input
+                  id='profile-last-name'
                   value={draft.lastName}
                   onChange={(e) =>
                     setDraft({ ...draft, lastName: e.target.value })
@@ -150,7 +153,7 @@ export function ProfileView() {
                   placeholder='Last name'
                   disabled={updateMutation.isPending}
                 />
-              </div>
+              </Field>
               <div className='flex gap-2 pt-2'>
                 <MainButton
                   size='sm'

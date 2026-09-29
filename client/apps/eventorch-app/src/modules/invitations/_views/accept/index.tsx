@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { establishSession } from "@/modules/auth/hooks/establish-connection";
 import { useSession } from "@/lib/session";
@@ -99,46 +100,50 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-foreground-muted">
+            <Field>
+              <FieldLabel htmlFor="invite-first-name">
                 First name
-              </label>
+              </FieldLabel>
               <Input
+                id="invite-first-name"
                 placeholder="First"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-xs font-medium text-foreground-muted">
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="invite-last-name">
                 Last name
-              </label>
+              </FieldLabel>
               <Input
+                id="invite-last-name"
                 placeholder="Last"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
-            </div>
+            </Field>
           </div>
 
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-foreground-muted">
+          <Field>
+            <FieldLabel htmlFor="invite-email">
               Email
-            </label>
+            </FieldLabel>
             <Input
+              id="invite-email"
               value={invite.email}
               disabled
               className="bg-surface border-border text-foreground-muted"
             />
-          </div>
+          </Field>
 
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium text-foreground-muted">
+          <Field>
+            <FieldLabel htmlFor="invite-password">
               Password
-            </label>
+            </FieldLabel>
             <Input
+              id="invite-password"
               type="password"
               placeholder="Set a password or enter existing"
               value={password}
@@ -149,7 +154,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
             <p className="text-xs text-foreground-muted">
               If you already have an account, enter your existing password.
             </p>
-          </div>
+          </Field>
 
           {error ? <p className="text-sm text-danger">{error}</p> : null}
 

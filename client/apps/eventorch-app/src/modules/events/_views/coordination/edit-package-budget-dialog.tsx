@@ -1,9 +1,9 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
@@ -95,8 +95,8 @@ export function EditPackageBudgetDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="edit-budget-amount">Planned amount</Label>
+        <Field>
+          <FieldLabel htmlFor="edit-budget-amount">Planned amount</FieldLabel>
           <Input
             id="edit-budget-amount"
             min="0"
@@ -104,28 +104,28 @@ export function EditPackageBudgetDialog({
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
-        </div>
+        </Field>
         <p className="text-xs text-foreground-muted">
           Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this in
           package setup.
         </p>
-        <div className="space-y-2">
-          <Label htmlFor="edit-budget-notes">Planning notes</Label>
+        <Field>
+          <FieldLabel htmlFor="edit-budget-notes">Planning notes</FieldLabel>
           <Textarea
             id="edit-budget-notes"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="edit-budget-reason">Why is this changing?</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-budget-reason">Why is this changing?</FieldLabel>
           <Textarea
             id="edit-budget-reason"
             placeholder="For example: supplier research gave us a firmer working allowance."
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-        </div>
+        </Field>
       </div>
     </AppDialog>
   );

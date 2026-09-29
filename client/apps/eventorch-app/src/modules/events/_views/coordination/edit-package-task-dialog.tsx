@@ -2,6 +2,7 @@
 
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { Input } from '@eventorch/ui/components/input'
+import { Field, FieldLabel } from '@eventorch/ui/components/field'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { Textarea } from '@eventorch/ui/components/textarea'
@@ -93,29 +94,29 @@ export function EditPackageTaskDialog({
   return (
     <AppDialog onOpenChange={onOpenChange} open={open} title='Edit task'>
       <form className='space-y-4' onSubmit={save}>
-        <div className='space-y-2'>
-          <label className='text-sm text-foreground-muted' htmlFor='package-task-title'>
+        <Field>
+          <FieldLabel htmlFor='package-task-title'>
             Task title
-          </label>
+          </FieldLabel>
           <Input
             id='package-task-title'
             onChange={(event) => setTitle(event.target.value)}
             value={title}
           />
-        </div>
-        <div className='space-y-2'>
-          <label className='text-sm text-foreground-muted' htmlFor='package-task-description'>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor='package-task-description'>
             What does done look like?
-          </label>
+          </FieldLabel>
           <Textarea
             id='package-task-description'
             onChange={(event) => setDescription(event.target.value)}
             value={description}
           />
-        </div>
+        </Field>
         <div className='grid gap-4 sm:grid-cols-2'>
-          <div className='space-y-2'>
-            <label className='text-sm text-foreground-muted'>Assignee</label>
+          <Field>
+            <FieldLabel>Assignee</FieldLabel>
             <Select
               onValueChange={setAssignedPackageMemberId}
               value={assignedPackageMemberId}
@@ -135,16 +136,16 @@ export function EditPackageTaskDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className='space-y-2'>
-            <label className='text-sm text-foreground-muted'>Due date</label>
+          </Field>
+          <Field>
+            <FieldLabel>Due date</FieldLabel>
             <DatePicker onChange={setDueDate} placeholder='Select due date' value={dueDate} />
             {dueOutsideEventWindow && eventStart && eventEnd ? (
               <InlineNotice title='Outside the event window' tone='warn'>
                 {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
               </InlineNotice>
             ) : null}
-          </div>
+          </Field>
         </div>
         <div className='flex justify-end gap-2'>
           <MainButton onClick={() => onOpenChange(false)} type='button' variant='outline'>

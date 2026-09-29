@@ -2,7 +2,7 @@
 
 import { Button } from "@eventorch/ui/components/button";
 import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eventorch/ui/components/select";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -38,24 +38,24 @@ export default function SupplierProfilePage() {
       <p className="mb-0 mt-2 text-sm text-foreground-muted">These are the business details planners see when they search Eventorch suppliers. Keep your contact routes current.</p>
     </div>
     {profile.data ? <form className="max-w-2xl space-y-5" onSubmit={submit}>
-      <div className="space-y-1.5"><Label htmlFor="businessName">Business name</Label><Input id="businessName" name="businessName" defaultValue={profile.data.businessName} required maxLength={255} /></div>
+      <Field><FieldLabel htmlFor="businessName">Business name</FieldLabel><Input id="businessName" name="businessName" defaultValue={profile.data.businessName} required maxLength={255} /></Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="category">Main service</Label>
+        <Field><FieldLabel htmlFor="category">Main service</FieldLabel>
           <Select defaultValue={profile.data.category} name="category" required>
             <SelectTrigger className="w-full" id="category" variant="surface"><SelectValue /></SelectTrigger>
             <SelectContent>
               {supplierCategories.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-1.5"><Label htmlFor="location">Business location</Label><Input id="location" name="location" defaultValue={profile.data.location} required maxLength={200} /></div>
+        </Field>
+        <Field><FieldLabel htmlFor="location">Business location</FieldLabel><Input id="location" name="location" defaultValue={profile.data.location} required maxLength={200} /></Field>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="contactEmail">Public business email</Label><Input id="contactEmail" name="contactEmail" type="email" defaultValue={profile.data.contactEmail} required /></div>
-        <div className="space-y-1.5"><Label htmlFor="contactPhone">Public business phone</Label><Input id="contactPhone" name="contactPhone" type="tel" defaultValue={profile.data.contactPhone} required /></div>
+        <Field><FieldLabel htmlFor="contactEmail">Public business email</FieldLabel><Input id="contactEmail" name="contactEmail" type="email" defaultValue={profile.data.contactEmail} required /></Field>
+        <Field><FieldLabel htmlFor="contactPhone">Public business phone</FieldLabel><Input id="contactPhone" name="contactPhone" type="tel" defaultValue={profile.data.contactPhone} required /></Field>
       </div>
-      <div className="space-y-1.5"><Label htmlFor="website">Website (optional)</Label><Input id="website" name="website" type="url" defaultValue={profile.data.website ?? ""} /></div>
-      <div className="space-y-1.5"><Label htmlFor="description">Services and coverage (optional)</Label><Textarea id="description" name="description" rows={4} defaultValue={profile.data.description ?? ""} /></div>
+      <Field><FieldLabel htmlFor="website">Website (optional)</FieldLabel><Input id="website" name="website" type="url" defaultValue={profile.data.website ?? ""} /></Field>
+      <Field><FieldLabel htmlFor="description">Services and coverage (optional)</FieldLabel><Textarea id="description" name="description" rows={4} defaultValue={profile.data.description ?? ""} /></Field>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {saved ? <p role="status" className="text-sm text-success">Business details saved.</p> : null}
       <Button disabled={pending} type="submit"><Icon name="TickCircle" size={16} />{pending ? "Saving…" : "Save business profile"}</Button>

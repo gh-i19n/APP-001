@@ -4,7 +4,7 @@ import { cn } from "../utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
 import { MainButton } from "../button";
-import { Label } from "@eventorch/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Popover,
   PopoverContent,
@@ -55,14 +55,14 @@ export function MultiSelect({
   const error = errors[name];
 
   return (
-    <div className="space-y-2">
+    <Field data-invalid={Boolean(error)}>
       {label && (
-        <Label className="text-sm font-medium">
+        <FieldLabel htmlFor={`${name}-trigger`}>
           {label}
           {required && !hideRequiredIndicator && (
             <span className="text-danger ml-0.5">*</span>
           )}
-        </Label>
+        </FieldLabel>
       )}
 
       <Controller
@@ -86,8 +86,10 @@ export function MultiSelect({
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
+                    id={`${name}-trigger`}
                     aria-label={triggerText}
                     aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${name}-error` : undefined}
                     className={cn(
                       "min-w-md justify-between bg-surface text-left font-normal",
                       error && "border-danger",
@@ -181,10 +183,8 @@ export function MultiSelect({
         }}
       />
 
-      {error && (
-        <p className="text-danger text-sm">{error.message?.toString()}</p>
-      )}
-    </div>
+      {error ? <FieldError id={`${name}-error`}>{error.message?.toString()}</FieldError> : null}
+    </Field>
   );
 }
 

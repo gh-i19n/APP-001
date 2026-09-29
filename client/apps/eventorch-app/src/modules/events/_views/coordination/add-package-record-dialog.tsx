@@ -1,5 +1,6 @@
 "use client";
 
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -344,28 +345,28 @@ export function AddPackageRecordDialog({
       ) : (
         <div className={cn("space-y-4")}>
           {kind !== "allocation" ? (
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-name">
+            <Field>
+              <FieldLabel htmlFor="package-record-name">
                 {kind === "task"
                   ? "Task"
                   : kind === "ledger"
                     ? "Estimate name"
                     : "Name"}
-              </Label>
+              </FieldLabel>
               <Input
                 id="package-record-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-            </div>
+            </Field>
           ) : null}
 
           {kind === "allocation" ? (
             <>
-              <div className={cn("space-y-2")}>
-                <Label htmlFor="package-record-amount">
+              <Field>
+                <FieldLabel htmlFor="package-record-amount">
                   Planned package budget
-                </Label>
+                </FieldLabel>
                 <Input
                   id="package-record-amount"
                   min="0"
@@ -373,33 +374,33 @@ export function AddPackageRecordDialog({
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </div>
+              </Field>
               <p className={cn("text-xs text-foreground-muted")}>
                 Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this
                 in package setup.
               </p>
-              <div className={cn("space-y-2")}>
-                <Label htmlFor="package-record-description">
+              <Field>
+                <FieldLabel htmlFor="package-record-description">
                   Planning note{" "}
                   <span className={cn("text-foreground-muted")}>
                     (optional)
                   </span>
-                </Label>
+                </FieldLabel>
                 <Textarea
                   id="package-record-description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                 />
-              </div>
+              </Field>
             </>
           ) : null}
 
           {kind === "ledger" ? (
             <>
-              <div className={cn("space-y-2")}>
-                <Label>
+              <Field>
+                <FieldLabel>
                   Which budget purpose does this estimate belong to?
-                </Label>
+                </FieldLabel>
                 <Select value={allocationId} onValueChange={setAllocationId}>
                   <SelectTrigger>
                     <SelectValue placeholder="Choose a package budget purpose" />
@@ -412,9 +413,9 @@ export function AddPackageRecordDialog({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className={cn("space-y-2")}>
-                <Label htmlFor="package-record-ledger-amount">Amount</Label>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="package-record-ledger-amount">Amount</FieldLabel>
                 <Input
                   id="package-record-ledger-amount"
                   min="0"
@@ -422,15 +423,15 @@ export function AddPackageRecordDialog({
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </div>
+              </Field>
             </>
           ) : null}
 
           {kind === "engagement" ? (
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-service-estimate">
+            <Field>
+              <FieldLabel htmlFor="package-record-service-estimate">
                 Service estimate
-              </Label>
+              </FieldLabel>
               <Input
                 id="package-record-service-estimate"
                 min="0"
@@ -438,12 +439,12 @@ export function AddPackageRecordDialog({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
-            </div>
+            </Field>
           ) : null}
 
           {kind === "engagement" ? (
-            <div className={cn("space-y-2")}>
-              <Label>Schedule placement</Label>
+            <Field>
+              <FieldLabel>Schedule placement</FieldLabel>
               <Select
                 value={serviceScheduleWindow}
                 onValueChange={(value) =>
@@ -463,46 +464,46 @@ export function AddPackageRecordDialog({
                   )}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           ) : null}
 
           {kind !== "allocation" ? (
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-description">
+            <Field>
+              <FieldLabel htmlFor="package-record-description">
                 {kind === "engagement"
                   ? "What must the provider deliver?"
                   : "Description"}
-              </Label>
+              </FieldLabel>
               <Textarea
                 id="package-record-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
-            </div>
+            </Field>
           ) : null}
 
           {kind === "deliverable" ? (
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-criteria">
+            <Field>
+              <FieldLabel htmlFor="package-record-criteria">
                 Acceptance criteria
-              </Label>
+              </FieldLabel>
               <Textarea
                 id="package-record-criteria"
                 value={criteria}
                 onChange={(event) => setCriteria(event.target.value)}
               />
-            </div>
+            </Field>
           ) : null}
 
           {kind === "engagement" ? (
-            <div className={cn("space-y-2")}>
-              <Label>Service coordinator</Label>
+            <Field>
+              <FieldLabel htmlFor="service-coordinator">Service coordinator</FieldLabel>
               {serviceCoordinators.length ? (
                 <Select
                   value={serviceCoordinatorId}
                   onValueChange={setServiceCoordinatorId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="service-coordinator">
                     <SelectValue placeholder="Choose an accountable coordinator" />
                   </SelectTrigger>
                   <SelectContent>
@@ -526,18 +527,18 @@ export function AddPackageRecordDialog({
                   the package Team section, then return here.
                 </InlineNotice>
               )}
-            </div>
+            </Field>
           ) : null}
 
           {kind === "deliverable" ? (
-            <div className={cn("space-y-2")}>
-              <Label>Output owner</Label>
+            <Field>
+              <FieldLabel htmlFor="output-owner">Output owner</FieldLabel>
               {taskAssignees.length ? (
                 <Select
                   value={deliverableOwnerId}
                   onValueChange={setDeliverableOwnerId}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="output-owner">
                     <SelectValue placeholder="Choose who prepares this output" />
                   </SelectTrigger>
                   <SelectContent>
@@ -560,7 +561,7 @@ export function AddPackageRecordDialog({
                   Team section before defining an owned output.
                 </InlineNotice>
               )}
-            </div>
+            </Field>
           ) : null}
 
           {/*
@@ -570,8 +571,8 @@ export function AddPackageRecordDialog({
           package's package-level output stays "Not tied to a service".
         */}
           {kind === "deliverable" && serviceEngagements.length > 0 ? (
-            <div className={cn("space-y-2")}>
-              <Label>For which service?</Label>
+            <Field>
+              <FieldLabel>For which service?</FieldLabel>
               <Select
                 value={engagementId ?? "none"}
                 onValueChange={(value) =>
@@ -592,7 +593,7 @@ export function AddPackageRecordDialog({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           ) : null}
 
           {/*
@@ -604,8 +605,8 @@ export function AddPackageRecordDialog({
         */}
           {kind === "deliverable" ? (
             <>
-              <div className={cn("space-y-2")}>
-                <Label>When is this due on the event timeline?</Label>
+              <Field>
+                <FieldLabel>When is this due on the event timeline?</FieldLabel>
                 <Select
                   value={timingProfile}
                   onValueChange={(value) =>
@@ -625,7 +626,7 @@ export function AddPackageRecordDialog({
                     )}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
 
               <div className={cn("flex items-start justify-between gap-3")}>
                 <div className={cn("space-y-0.5")}>
@@ -644,10 +645,10 @@ export function AddPackageRecordDialog({
               </div>
 
               {deemedEnabled ? (
-                <div className={cn("space-y-2")}>
-                  <Label htmlFor="package-record-deemed-days">
+                <Field>
+                  <FieldLabel htmlFor="package-record-deemed-days">
                     Days before auto-accept
-                  </Label>
+                  </FieldLabel>
                   <Input
                     id="package-record-deemed-days"
                     min="1"
@@ -655,14 +656,14 @@ export function AddPackageRecordDialog({
                     value={deemedDays}
                     onChange={(event) => setDeemedDays(event.target.value)}
                   />
-                </div>
+                </Field>
               ) : null}
             </>
           ) : null}
 
           {kind === "task" ? (
-            <div className={cn("space-y-2")}>
-              <Label>Assignee</Label>
+            <Field>
+              <FieldLabel>Assignee</FieldLabel>
               <Select value={taskOwnerId} onValueChange={setTaskOwnerId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Unassigned" />
@@ -678,18 +679,18 @@ export function AddPackageRecordDialog({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           ) : null}
 
           {kind !== "allocation" ? (
-            <div className={cn("space-y-2")}>
-              <Label htmlFor="package-record-date">
+            <Field>
+              <FieldLabel htmlFor="package-record-date">
                 {kind === "engagement"
                   ? "Target delivery date"
                   : kind === "ledger"
                     ? "Effective date"
                     : "Due date"}
-              </Label>
+              </FieldLabel>
               <DatePicker
                 onChange={setDate}
                 placeholder="Select date"
@@ -700,7 +701,7 @@ export function AddPackageRecordDialog({
                   {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
                 </InlineNotice>
               ) : null}
-            </div>
+            </Field>
           ) : null}
         </div>
       )}

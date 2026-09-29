@@ -9,9 +9,9 @@ import { FormProvider, useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { FieldGroup } from "@eventorch/ui/components/field";
+import { FormField } from "@eventorch/ui/lib/inputs";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { AuthField } from "../components/auth-field";
 import { AuthShell } from "../components/auth-shell";
 import { useRequestPasswordResetMutation, useResetPasswordMutation } from "../services/use-auth-service";
 
@@ -70,7 +70,7 @@ export function ForgotPassword() {
               <form onSubmit={submit} noValidate>
                 <FieldGroup className="gap-5">
                   {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><Icon name="AlertTriangle" size={16} /><AlertTitle>Could not send a reset link</AlertTitle><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert> : null}
-                  <AuthField name="email" label="Email address" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} autoFocus />
+                  <FormField name="email" label="Email address" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} autoFocus />
                   <MainButton className="h-11 w-full" type="submit" isDisabled={pending} ariaLabel={pending ? "Sending reset link" : "Send reset link"}>
                     {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
                     {pending ? "Sending link…" : "Send reset link"}
@@ -120,8 +120,8 @@ export function ResetPassword({ token }: { token?: string }) {
               <form onSubmit={submit} noValidate>
                 <FieldGroup className="gap-5">
                   {form.formState.errors.root?.message ? <Alert variant="destructive" role="alert"><Icon name="AlertTriangle" size={16} /><AlertTitle>Could not reset password</AlertTitle><AlertDescription>{form.formState.errors.root.message} <Link className="underline" href="/forgot-password">Request another link</Link></AlertDescription></Alert> : null}
-                  <AuthField name="password" label="New password" type="password" autoComplete="new-password" description="Use 8 to 72 characters and a password you do not use elsewhere." disabled={pending} autoFocus />
-                  <AuthField name="confirmPassword" label="Confirm new password" type="password" autoComplete="new-password" disabled={pending} />
+                  <FormField name="password" label="New password" type="password" autoComplete="new-password" description="Use 8 to 72 characters and a password you do not use elsewhere." descriptionClassName="text-[10px]" disabled={pending} autoFocus />
+                  <FormField name="confirmPassword" label="Confirm new password" type="password" autoComplete="new-password" disabled={pending} />
                   <MainButton className="h-11 w-full" type="submit" isDisabled={pending} ariaLabel={pending ? "Updating password" : "Update password"}>
                     {pending ? <Icon name="Loader2" size={17} className="animate-spin" /> : <Icon name="ArrowRight" size={17} />}
                     {pending ? "Updating password…" : "Update password"}
