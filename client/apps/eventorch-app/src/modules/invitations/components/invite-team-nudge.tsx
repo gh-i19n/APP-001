@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Alert,
   AlertDismiss,
@@ -8,7 +8,6 @@ import {
   AlertDescription,
 } from "@eventorch/ui/components/alert";
 import { MainButton } from "@eventorch/ui/lib/button";
-import { InviteTeamModal } from "./invite-team-modal";
 
 interface InviteTeamNudgeProps {
   readonly eventId: string;
@@ -21,12 +20,7 @@ interface InviteTeamNudgeProps {
  * rather than an abstract upfront step.
  */
 export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
-  const [modalOpen, setModalOpen] = useState(false);
-
-  function handleModalOpenChange(open: boolean) {
-    setModalOpen(open);
-    if (!open) onDismiss();
-  }
+  const router = useRouter();
 
   return (
     <>
@@ -35,25 +29,20 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
         <AlertTitle>Invite your team</AlertTitle>
         <AlertDescription>
           <p>
-            Bring in the people who&apos;ll help plan this event — assign
-            workstreams and share progress as you go.
+            Add people to your organization, then assign them to this event from
+            the People page.
           </p>
           <MainButton
             className="mt-1"
-            onClick={() => setModalOpen(true)}
+            onClick={() => router.push(`/settings/collaborators?returnTo=${encodeURIComponent(`/events/${eventId}/people?tab=team`)}`)}
             size="sm"
             type="button"
             variant="primary"
           >
-            Invite your team
+            Manage organization members
           </MainButton>
         </AlertDescription>
       </Alert>
-      <InviteTeamModal
-        eventId={eventId}
-        onOpenChange={handleModalOpenChange}
-        open={modalOpen}
-      />
     </>
   );
 }

@@ -139,6 +139,7 @@ export class EventsService {
           lastName: string;
           email: string;
           orgRole: string;
+          membershipStatus?: "ACTIVE" | "SUSPENDED";
         }[]
       >
     >("/api/v1/organization/members");
@@ -152,6 +153,7 @@ export class EventsService {
       lastName: m.lastName,
       email: m.email,
       role: m.orgRole,
+      membershipStatus: m.membershipStatus,
     }));
   }
 

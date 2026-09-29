@@ -477,4 +477,5 @@ export interface OrganizationMember {
   readonly lastName: string;
   readonly email: string;
   readonly role: string;
+  readonly membershipStatus?: "ACTIVE" | "SUSPENDED";
 }

@@ -59,6 +59,8 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/v1/vendor/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/workspace-invitations/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/workspace-invitations/*/accept").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/organization-invitations/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/organization-invitations/*/accept").permitAll()
                 .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
                 .anyRequest().authenticated()
             )
@@ -93,7 +95,10 @@ public class SecurityConfiguration {
         if (path.startsWith("/api-docs/") || path.startsWith("/swagger-ui/")) return true;
         if ("GET".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
             && !path.endsWith("/accept")) return true;
-        return "POST".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
+        if ("POST".equals(method) && path.startsWith("/api/v1/workspace-invitations/")
+            && path.endsWith("/accept")) return true;
+        if ("GET".equals(method) && path.startsWith("/api/v1/organization-invitations/")) return true;
+        return "POST".equals(method) && path.startsWith("/api/v1/organization-invitations/")
             && path.endsWith("/accept");
     }
 

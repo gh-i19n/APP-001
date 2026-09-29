@@ -2,6 +2,8 @@
 
 
 import { PageContainer } from "@eventorch/ui/components/page-container";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { useParams } from "next/navigation";
@@ -97,6 +99,23 @@ export function ConceptWorkflowContext({
           ))}
         </nav>
       </div>
+      {latestApproval?.status === "SENT" ? (
+        <InlineNotice
+          className="mt-3"
+          icon={<Icon name="Clock" size={15} />}
+          title="The Concept is with the client"
+          tone="info"
+        >
+          Withdraw the client request in Concept Approval before changing the
+          package.
+          <a
+            className="ml-1 font-medium text-primary underline underline-offset-2"
+            href={`/events/${eventId}/concept/approval`}
+          >
+            Open Concept Approval
+          </a>
+        </InlineNotice>
+      ) : null}
     </PageContainer>
   );
 }

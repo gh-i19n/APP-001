@@ -1,10 +1,8 @@
 "use client";
 
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
-import { InviteTeamModal } from "@/modules/invitations/components/invite-team-modal";
-import type { SendInviteOutcome } from "@/modules/invitations/services/workspace-invitation.service";
+import { useCan } from "@/lib/session";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { useEventorchDesignData } from "../dashboards/shared/use-design-dashboard-data";
 import { EditEventForm } from "../catalog/edit-event-form";
@@ -16,10 +14,8 @@ import { useEventTeamMembers, useStageReadiness } from "../../hooks/use-planner-
 import {
   deriveCurrentStage,
   resolveStageStates,
-  stageEntryHref,
 } from "../../lib/event-navigation";
 import { EventOverviewPageBody } from "./event-overview-page-body";
-import { EventActionGuard } from "../../components/event-permission-guard";
 import type { EventStage } from "../../types/orchestration";
 
 /** Loads the live lifecycle and planning records used by the event command centre. */
@@ -28,7 +24,7 @@ export function EventOverviewView() {
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { can } = useCan();
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId);
   const understandingQuery = useBriefUnderstanding(
     snapshotQuery.data?.overview.planId,
@@ -46,28 +42,6 @@ export function EventOverviewView() {
   const [editFocusField, setEditFocusField] = useState<
     "leadPlannerId" | undefined
   >();
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const isInviteOnboarding = searchParams.get("onboarding") === "1";
-  const [inviteCompleted, setInviteCompleted] = useState(false);
-
-  /** Closing or cancelling an invite never counts as completing team setup. */
-  const handleInviteOpenChange = (open: boolean) => {
-    setInviteOpen(open);
-  };
-
-  const handleInviteSent = (outcome: SendInviteOutcome) => {
-    setInviteCompleted(true);
-    if (!isInviteOnboarding || !eventId) return;
-    const nextHref = stageEntryHref(currentStage, eventId);
-    if (!nextHref) return;
-    toast.success(
-      outcome === "DIRECTLY_ADDED"
-        ? "Teammate added. Opening the next planning step."
-        : "Team invitation sent. Opening the next planning step.",
-    );
-    setInviteOpen(false);
-    router.replace(nextHref);
-  };
 
   return (
     <DesignShell active="overview">
@@ -110,16 +84,6 @@ export function EventOverviewView() {
                 }}
               />
             ) : null}
-            {eventId ? (
-              <EventActionGuard eventId={eventId} action="MANAGE_TEAM">
-                <InviteTeamModal
-                  eventId={eventId}
-                  onOpenChange={handleInviteOpenChange}
-                  onInviteSent={handleInviteSent}
-                  open={inviteOpen}
-                />
-              </EventActionGuard>
-            ) : null}
             <EventOverviewPageBody
               eventId={eventId}
               blockingReadinessCheck={blockingReadinessCheck}
@@ -140,8 +104,8 @@ export function EventOverviewView() {
                 setEditFocusField("leadPlannerId");
                 setEditOpen(true);
               }}
-              onInviteTeam={() => setInviteOpen(true)}
-              showInviteQueueItem={teamMembers.isSuccess && teamMembers.data.length === 0 && !inviteCompleted}
+              onInviteTeam={() => router.push(`/settings/collaborators?returnTo=${encodeURIComponent(`/events/${eventId}/people?tab=team`)}`)}
+              showInviteQueueItem={can("org.members.manage") && teamMembers.isSuccess && teamMembers.data.length === 0}
             />
           </>
         );

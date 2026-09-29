@@ -31,9 +31,21 @@ public class ConceptInternalReviewService {
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
     private final ConceptApprovalSnapshotService snapshotService;
+    private final ConceptBaselineService conceptBaselineService;
+    private final CommercialGuardrailService commercialGuardrailService;
+    private final StageReadinessService stageReadinessService;
 
     @Transactional
     public ConceptInternalReview request(UUID eventId, UUID requestedBy, UUID reviewerId) {
+        conceptBaselineService.requireEditableEvent(eventId);
+        if (!commercialGuardrailService.isConfirmed(eventId)) {
+            throw new IllegalStateException("Confirm the commercial guardrail before requesting internal review.");
+        }
+        var blockers = stageReadinessService.conceptSubmissionBlockers(eventId);
+        if (!blockers.isEmpty()) {
+            throw new IllegalStateException(
+                "Complete the Concept before requesting internal review: " + String.join(", ", blockers));
+        }
         if (reviewerId.equals(requestedBy)) {
             throw new IllegalArgumentException("You cannot review your own concept — choose another team member.");
         }
@@ -73,6 +85,7 @@ public class ConceptInternalReviewService {
         String decision,
         String comment
     ) {
+        conceptBaselineService.lockConceptEvent(eventId);
         ConceptInternalReview review = reviewRepository.findById(reviewId)
             .orElseThrow(() -> new IllegalArgumentException("Review not found: " + reviewId));
         if (!eventId.equals(review.getEventId())) {

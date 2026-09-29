@@ -6,6 +6,7 @@ import type {
   ConceptApprovalSnapshot,
   CreateApprovalPayload,
   SendApprovalPayload,
+  SendConceptApprovalPayload,
   UpdateApprovalPayload,
 } from "../types/approval";
 
@@ -63,6 +64,27 @@ export class ApprovalService {
       payload,
     );
     return unwrap(response?.data, "Unable to send approval.");
+  }
+
+  async sendConcept(
+    eventId: string,
+    payload: SendConceptApprovalPayload,
+  ): Promise<ApprovalResponse> {
+    const response = await this.http.post<ApiResponse<ApprovalResponse>>(
+      `/api/v1/planning/events/${eventId}/approvals/concept-request`,
+      payload,
+    );
+    return unwrap(response?.data, "Unable to send the Concept for approval.");
+  }
+
+  async retryConceptHandover(eventId: string): Promise<void> {
+    const response = await this.http.post<ApiResponse<void>>(
+      `/api/v1/planning/events/${eventId}/approvals/concept/handover/retry`,
+      {},
+    );
+    if (response?.data?.status !== "success") {
+      throw new Error(response?.data?.message ?? "Unable to finish Coordination setup.");
+    }
   }
 
   async withdraw(

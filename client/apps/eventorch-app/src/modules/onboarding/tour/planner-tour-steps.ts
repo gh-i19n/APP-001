@@ -69,11 +69,11 @@ export const PLANNING_TOUR_STEPS: TourStep[] = [
     },
   },
   {
-    element: "[data-tour='invite-team']",
+    element: "[data-tour='add-organization-member']",
     popover: {
-      title: "Invite by email",
+      title: "Add organization members",
       description:
-        "Send workspace invitations directly to people who don't have an account yet.",
+        "Add an existing account or invite a new person to your organization first. Then assign active members to this event from the People page.",
       side: "bottom",
     },
   },

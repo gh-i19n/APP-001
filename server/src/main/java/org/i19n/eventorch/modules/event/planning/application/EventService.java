@@ -68,6 +68,7 @@ public class EventService {
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final ConceptBaselineService conceptBaselineService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
@@ -271,6 +272,7 @@ public class EventService {
 
     @Transactional
     public Event updateEvent(UUID eventId, UpdateEventCommand command) {
+        conceptBaselineService.requireEditableEvent(eventId);
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 

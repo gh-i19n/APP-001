@@ -8,6 +8,7 @@ import type {
   AddRecipientPayload,
   CreateApprovalPayload,
   SendApprovalPayload,
+  SendConceptApprovalPayload,
 } from "../types/approval";
 
 const { useServiceQuery, useServiceMutation } =
@@ -84,6 +85,34 @@ export function useSendApprovalMutation(eventId?: string) {
     {
       invalidateQueries: () =>
         eventId ? [queryKeyRegistry.planning.approvals(eventId)] : [],
+    },
+  );
+}
+
+export function useSendConceptApprovalMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, payload: SendConceptApprovalPayload) =>
+      service.sendConcept(eventId!, payload),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              queryKeyRegistry.planning.approvals(eventId),
+              queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+            ]
+          : [],
+    },
+  );
+}
+
+export function useRetryConceptHandoverMutation(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.retryConceptHandover(eventId!),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId)]
+          : [],
     },
   );
 }

@@ -50,6 +50,8 @@ import {
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { useSession } from '@/lib/session'
+import { useCan } from '@/lib/session'
+import { useRouter } from 'next/navigation'
 import type {
   EventRole,
   EventTeamMemberResponse,
@@ -64,7 +66,6 @@ import {
   useEventAuthorization,
 } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
-import { InviteTeamModal } from '@/modules/invitations/components/invite-team-modal'
 import {
   INVITE_ROLE_LABELS,
   INVITE_ROLE_OPTIONS,
@@ -407,12 +408,18 @@ function OrganizationDirectoryDialog({
   open,
   onOpenChange,
   members,
+  isLoading,
+  isError,
+  onRetry,
   adding,
   onAdd,
 }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly members: readonly OrganizationMember[]
+  readonly isLoading: boolean
+  readonly isError: boolean
+  readonly onRetry: () => void
   readonly adding: boolean
   readonly onAdd: (member: OrganizationMember) => void
 }) {
@@ -455,7 +462,19 @@ function OrganizationDirectoryDialog({
         </div>
       </Field>
 
-      {filteredMembers.length > 0 ? (
+      {isLoading ? (
+        <div aria-label='Loading organization members' className='mt-5 space-y-3'>
+          {[0, 1, 2].map((row) => <Skeleton key={row} className='h-12 w-full' />)}
+        </div>
+      ) : isError ? (
+        <EmptyState
+          className='mt-5 bg-surface'
+          icon={<Icon name='AlertCircle' size={20} />}
+          title='Could not load organization members'
+          description='Try again. The organization directory is needed before a member can be assigned.'
+          actions={<MainButton type='button' variant='outline' size='sm' onClick={onRetry}>Try again</MainButton>}
+        />
+      ) : filteredMembers.length > 0 ? (
         <Table containerClassName='mt-5 rounded-md'>
           <TableHeader>
             <TableRow>
@@ -528,12 +547,14 @@ function OrganizationDirectoryDialog({
 
 export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
   const { data: session } = useSession()
-  const { data: members = [], isLoading } = useEventTeamMembers(eventId)
-  const { data: pendingInvitations = [] } =
-    useEventWorkspaceInvitations(eventId)
-  const { data: orgMembers = [] } = useOrganizationMembers()
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const membersQuery = useEventTeamMembers(eventId)
+  const { data: members = [], isLoading } = membersQuery
+  const { can } = useCan()
+  const canManageOrganization = can('org.members.manage')
+  const organizationMembersQuery = useOrganizationMembers()
+  const { data: orgMembers = [] } = organizationMembersQuery
   const [directoryOpen, setDirectoryOpen] = useState(false)
+  const router = useRouter()
   const authorization = useEventAuthorization(eventId)
   const canManageTeam = canEventAction(
     authorization.data
@@ -544,11 +565,13 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
       : null,
     'MANAGE_TEAM',
   )
+  const invitationsQuery = useEventWorkspaceInvitations(eventId, canManageTeam)
+  const { data: pendingInvitations = [] } = invitationsQuery
   const add = useAddTeamMemberMutation(eventId)
   const currentUserId = session?.user?.employee?.id as string | undefined
   const orgMembersWithoutSelf = orgMembers.filter(
     (member) => member.id !== currentUserId,
-  )
+  ).filter((member) => member.membershipStatus !== 'SUSPENDED')
   const linkedUserIds = new Set(
     members.map((m) => m.userId).filter((id): id is string => Boolean(id)),
   )
@@ -592,7 +615,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
               {canManageTeam ? (
                 <CardAction className='col-start-1 row-start-3 mt-3 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end'>
                   <div className='flex flex-wrap justify-end gap-2'>
-                    {availableOrgMembers.length > 0 ? (
+                    {availableOrgMembers.length > 0 || organizationMembersQuery.isLoading || organizationMembersQuery.isError ? (
                       <MainButton
                         type='button'
                         variant='outline'
@@ -602,20 +625,32 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                         Add from organization
                       </MainButton>
                     ) : null}
-                    <MainButton
-                      type='button'
-                      variant='primary'
-                      data-tour='invite-team'
-                      onClick={() => setInviteOpen(true)}
-                    >
-                      <Icon name='Send2' size={14} className='mr-1.5' />
-                      Invite member
-                    </MainButton>
+                    {canManageOrganization ? (
+                      <MainButton
+                        type='button'
+                        variant='primary'
+                        data-tour='add-organization-member'
+                        onClick={() => router.push(`/settings/collaborators?returnTo=${encodeURIComponent(`/events/${eventId}/people?tab=team`)}`)}
+                      >
+                        <Icon name='Add' size={14} className='mr-1.5' />
+                        Add organization member
+                      </MainButton>
+                    ) : null}
                   </div>
                 </CardAction>
               ) : null}
             </CardHeader>
-            {members.length > 0 ? (
+            {membersQuery.isError ? (
+              <CardContent className='px-0'>
+                <EmptyState
+                  className='bg-surface'
+                  icon={<Icon name='AlertCircle' size={20} />}
+                  title='Could not load the planning team'
+                  description='Check your connection and try again.'
+                  actions={<MainButton type='button' variant='outline' size='sm' onClick={() => void membersQuery.refetch()}>Try again</MainButton>}
+                />
+              </CardContent>
+            ) : members.length > 0 ? (
               <CardContent className='px-0'>
                 <Table containerClassName='rounded-md'>
                   <TableHeader>
@@ -646,7 +681,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                   className='bg-surface'
                   icon={<Icon name='People' size={20} />}
                   title='No team members added yet'
-                  description='Add someone from your organization or invite a new collaborator.'
+                  description={canManageTeam ? availableOrgMembers.length > 0 ? 'Add an active organization member to this event, then assign their event role.' : canManageOrganization ? 'Add a person to your organization first, then assign them to this event.' : 'Ask an organization admin to add a member before assigning them to this event.' : 'Event team access is managed by a planner with team management permission.'}
                 />
               </CardContent>
             )}
@@ -693,11 +728,24 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
         </Card>
       ) : null}
 
+      {invitationsQuery.isError && canManageOrganization ? (
+        <EmptyState
+          className='mt-4 bg-surface'
+          icon={<Icon name='AlertCircle' size={18} />}
+          title='Could not load pending invitations'
+          description='The event team list is available. Try loading invitation status again.'
+          actions={<MainButton type='button' variant='outline' size='sm' onClick={() => void invitationsQuery.refetch()}>Try again</MainButton>}
+        />
+      ) : null}
+
       {canManageTeam ? (
         <OrganizationDirectoryDialog
           open={directoryOpen}
           onOpenChange={setDirectoryOpen}
           members={availableOrgMembers}
+          isLoading={organizationMembersQuery.isLoading}
+          isError={organizationMembersQuery.isError}
+          onRetry={() => void organizationMembersQuery.refetch()}
           adding={add.isPending}
           onAdd={(member) =>
             add.mutate({
@@ -710,14 +758,6 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
               eventRole: 'COLLABORATOR',
             })
           }
-        />
-      ) : null}
-
-      {canManageTeam ? (
-        <InviteTeamModal
-          eventId={eventId}
-          open={inviteOpen}
-          onOpenChange={setInviteOpen}
         />
       ) : null}
     </PageContainer>

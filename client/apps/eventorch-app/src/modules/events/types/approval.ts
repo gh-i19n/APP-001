@@ -70,6 +70,13 @@ export interface SendApprovalPayload {
   readonly snapshotJson?: string | null;
 }
 
+export interface SendConceptApprovalPayload {
+  readonly clientRequestKey: string;
+  readonly recipientContactIds: readonly string[];
+  readonly description: string | null;
+  readonly dueDate: string | null;
+}
+
 export interface AddRecipientPayload {
   readonly contactId: string;
 }

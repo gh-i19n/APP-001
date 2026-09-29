@@ -130,11 +130,19 @@ export function InternalReviewStep({
     decideReview.mutate(
       { reviewId: review.id, payload: { decision: "APPROVED" } },
       {
-        onSuccess: () =>
-          feedback.success(
-            "Internal review approved",
-            "The Concept can now move to client approval.",
-          ),
+        onSuccess: (result) => {
+          if (result.status === "APPROVED" && result.current) {
+            feedback.success(
+              "Internal review approved",
+              "The Concept can now move to client approval.",
+            );
+            return;
+          }
+          feedback.error(
+            new Error("The Concept changed before the review was recorded."),
+            "This review is no longer current. Request a fresh review of the updated Concept.",
+          );
+        },
         onError: (error) =>
           feedback.error(error, "Unable to approve the internal review."),
       },

@@ -61,7 +61,11 @@ public record ApprovalResponse(
     ) {
         return new ApprovalResponse(
             a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
-            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(),
+            a.getTitle(), a.getDescription(),
+            a.getStatus() == ApprovalStatus.SENT && a.isExpired()
+                ? ApprovalStatus.EXPIRED
+                : a.getStatus(),
+            a.getRequestedBy(),
             a.getRecipientContactId(), a.getRecipientName(), a.getRecipientEmail(),
             a.getDueDate(), a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
             a.getDecision(), a.getDecisionComment(), a.getSnapshotJson(),

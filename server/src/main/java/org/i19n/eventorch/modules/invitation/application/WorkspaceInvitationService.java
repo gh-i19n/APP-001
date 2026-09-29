@@ -43,10 +43,9 @@ public class WorkspaceInvitationService {
     private final EventCollaborationService collaborationService;
 
     /**
-     * How an invite request was fulfilled: an existing account is added to the
-     * event team directly (creating an ORG_MEMBER membership in the event's
-     * org when they come from another organization — cross-org invites never
-     * elevate); an unknown email gets an emailed invitation.
+     * Existing organization members can still be assigned to an event through
+     * this legacy endpoint. Organization membership must be established by an
+     * organization administrator before an event assignment is made.
      */
     public record InvitationOutcome(Outcome outcome, WorkspaceInvitation invitation) {
         public enum Outcome { DIRECTLY_ADDED, INVITE_SENT }
@@ -66,44 +65,22 @@ public class WorkspaceInvitationService {
         String normalizedEmail = email.toLowerCase().trim();
         EventRole role = eventRole != null ? eventRole : EventRole.COLLABORATOR;
 
-        // Existing account — no email round-trip needed. Ensure they hold an
-        // ORG_MEMBER membership in this event's org (created if they belong to
-        // a different org; their standing elsewhere is never touched), then
-        // upsert the event team row. Same-org admins are added too: they
-        // already have access, but a team row makes them assignable.
         Optional<User> existingUser = userRepository.findByEmail(normalizedEmail);
-        if (existingUser.isPresent()) {
-            User user = existingUser.get();
-            membershipService.ensureMember(user.getId(), event.getOrganizationId());
-            upsertTeamMember(eventId, user, role);
-            // Being added to an event is a real event in the system — tell them
-            // in-app AND by email (they already have an account, so there is no
-            // registration step to prompt them otherwise).
-            collaborationService.notifyUser(
-                event, user.getId(), invitedByUserId,
-                "EVENT_TEAM_MEMBER_ADDED",
-                "You were added to an event",
-                event.getName(),
-                "EVENT_TEAM_MEMBER", user.getId());
-            emailService.sendAddedToEventEmail(
-                user.getEmail(), event, role.name(), invitedByUserId);
-            return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);
+        if (existingUser.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Add this person to the organization from Collaborators before assigning them to an event.");
         }
-
-        WorkspaceInvitation invitation = new WorkspaceInvitation();
-        invitation.setId(UUID.randomUUID());
-        invitation.setEventId(eventId);
-        invitation.setInvitedByUserId(invitedByUserId);
-        invitation.setEmail(normalizedEmail);
-        invitation.setDisplayName(displayName);
-        invitation.setEventRole(role.name());
-        invitation.setToken(UUID.randomUUID().toString().replace("-", ""));
-        invitation.setStatus("PENDING");
-        invitation.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
-        invitation = invitationRepository.save(invitation);
-
-        emailService.sendInviteEmail(invitation, eventId, invitedByUserId);
-        return new InvitationOutcome(InvitationOutcome.Outcome.INVITE_SENT, invitation);
+        User user = existingUser.get();
+        membershipService.requireActive(user.getId(), event.getOrganizationId());
+        upsertTeamMember(eventId, user, role);
+        collaborationService.notifyUser(
+            event, user.getId(), invitedByUserId,
+            "EVENT_TEAM_MEMBER_ADDED",
+            "You were added to an event",
+            event.getName(),
+            "EVENT_TEAM_MEMBER", user.getId());
+        emailService.sendAddedToEventEmail(user.getEmail(), event, role.name(), invitedByUserId);
+        return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);
     }
 
     private void upsertTeamMember(UUID eventId, User user, EventRole role) {
@@ -162,24 +139,11 @@ public class WorkspaceInvitationService {
                 }
                 return existing;
             })
-            .orElseGet(() -> {
-                String fn = firstName != null ? firstName.trim() : "Invited";
-                String ln = lastName != null ? lastName.trim() : "User";
-                // Identity is org-free; the org link is the membership below.
-                User newUser = new User();
-                newUser.setId(UUID.randomUUID());
-                newUser.setEmail(invitation.getEmail());
-                newUser.setPasswordHash(passwordEncoder.encode(password));
-                newUser.setFirstName(fn);
-                newUser.setLastName(ln);
-                newUser.setOnboardingCompleted(true);
-                return userRepository.save(newUser);
-            });
+            .orElseThrow(() -> new IllegalStateException(
+                "This event invitation is no longer valid. Ask an organization admin to invite this person first."));
 
-        // ORG_MEMBER membership in the event's org (existing memberships in
-        // other orgs — including admin ones — are never touched).
-        OrganizationMembership membership =
-            membershipService.ensureMember(user.getId(), event.getOrganizationId());
+        OrganizationMembership membership = membershipService.requireActive(
+            user.getId(), event.getOrganizationId());
 
         EventRole role = EventRole.valueOf(invitation.getEventRole());
         upsertTeamMember(invitation.getEventId(), user, role);

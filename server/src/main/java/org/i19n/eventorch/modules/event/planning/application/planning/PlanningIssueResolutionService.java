@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
+import org.i19n.eventorch.modules.event.planning.application.ConceptBaselineService;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanPatchPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
@@ -40,6 +41,7 @@ public class PlanningIssueResolutionService {
     private final BriefUnderstandingService briefUnderstandingService;
     private final EventCollaborationService collaborationService;
     private final EventPermissions eventPermissions;
+    private final ConceptBaselineService conceptBaselineService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
@@ -100,6 +102,9 @@ public class PlanningIssueResolutionService {
         ResolutionHandler.ResolutionExecutionResult handlerResult = null;
         boolean governanceActor = eventPermissions.canEventAction(
             eventId.toString(), "EDIT_CONCEPT");
+        if (governanceActor) {
+            conceptBaselineService.requireEditableEvent(eventId);
+        }
 
         boolean briefFieldConflict = isBriefFieldConflict(issue);
         if (applyToEventDetails && !governanceActor) {
@@ -226,6 +231,7 @@ public class PlanningIssueResolutionService {
             throw new org.springframework.security.access.AccessDeniedException(
                 "Concept governance access is required to approve this answer.");
         }
+        conceptBaselineService.requireEditableEvent(eventId);
         PlanningIssue issue = issueRepository.findIssueById(issueId)
             .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
         if (!issue.getEventId().equals(eventId)

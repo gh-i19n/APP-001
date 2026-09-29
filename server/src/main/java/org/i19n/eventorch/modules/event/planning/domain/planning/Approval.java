@@ -82,6 +82,10 @@ public class Approval extends BaseEntity {
     @Column(name = "decision_comment", columnDefinition = "TEXT")
     private String decisionComment;
 
+    /** Stable caller key prevents retries from sending duplicate Concept requests. */
+    @Column(name = "client_request_key")
+    private UUID clientRequestKey;
+
     public boolean isExpired() {
         return expiresAt != null && expiresAt.isBefore(Instant.now());
     }

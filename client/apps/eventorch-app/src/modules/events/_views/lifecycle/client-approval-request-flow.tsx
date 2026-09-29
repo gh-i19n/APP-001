@@ -19,6 +19,7 @@ import {
   ClientContactDialog,
   EMPTY_CONTACT_FORM,
 } from "../dashboards/client-contact-dialog";
+import type { ApprovalResponse, ApprovalStatus } from "../../types/approval";
 
 type Step =
   | "closed"
@@ -37,7 +38,7 @@ interface ClientApprovalRequestFlowProps {
     readonly contactIds: readonly string[];
     readonly description: string | null;
     readonly dueDate: string | null;
-  }) => Promise<unknown>;
+  }, requestKey: string) => Promise<ApprovalResponse>;
 }
 
 /**
@@ -58,7 +59,9 @@ export function ClientApprovalRequestFlow({
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [sentNames, setSentNames] = useState<readonly string[]>([]);
+  const [resultStatus, setResultStatus] = useState<ApprovalStatus | null>(null);
   const [sending, setSending] = useState(false);
+  const [requestKey, setRequestKey] = useState<string | null>(null);
   const addContact = useAddClientContactMutation(eventId);
   const selectedContacts = contacts.filter((contact) =>
     selectedIds.includes(contact.id),
@@ -66,14 +69,19 @@ export function ClientApprovalRequestFlow({
 
   /** Clears the completed or cancelled journey before its next opening. */
   function close() {
+    if (requestKey !== null && step === "confirm") return;
     setStep("closed");
     setSelectedIds([]);
     setDescription("");
     setDueDate("");
+    setRequestKey(null);
+    setResultStatus(null);
+    setSentNames([]);
   }
 
   /** Adds or removes one client decision-maker from this request. */
   function toggleRecipient(contactId: string) {
+    if (requestKey !== null) return;
     setSelectedIds((current) =>
       current.includes(contactId)
         ? current.filter((id) => id !== contactId)
@@ -89,6 +97,7 @@ export function ClientApprovalRequestFlow({
   }) {
     addContact.mutate(values, {
       onSuccess: (contact) => {
+        if (requestKey !== null) return;
         setSelectedIds((current) => [...current, contact.id]);
         setStep("recipients");
         feedback.success(`${contact.name} added as a client contact`);
@@ -104,12 +113,15 @@ export function ClientApprovalRequestFlow({
   /** Sends the frozen Concept package and preserves this step on failure. */
   async function send() {
     setSending(true);
+    const stableRequestKey = requestKey ?? globalThis.crypto.randomUUID();
+    setRequestKey(stableRequestKey);
     try {
-      await onSend({
+      const result = await onSend({
         contactIds: selectedIds,
         description: description.trim() || null,
         dueDate: dueDate || null,
-      });
+      }, stableRequestKey);
+      setResultStatus(result.status);
       setSentNames(selectedContacts.map((contact) => contact.name));
       setStep("sent");
     } catch (error) {
@@ -261,7 +273,10 @@ export function ClientApprovalRequestFlow({
             <Textarea
               className={cn("min-h-24 resize-none")}
               id="concept-approval-context"
-              onChange={(event) => setDescription(event.target.value)}
+              onChange={(event) => {
+                if (requestKey !== null) return;
+                setDescription(event.target.value);
+              }}
               placeholder="Explain what changed, what needs attention, or what the client is approving."
               value={description}
             />
@@ -271,7 +286,10 @@ export function ClientApprovalRequestFlow({
               Decision due date
             </p>
             <DatePicker
-              onChange={setDueDate}
+              onChange={(value) => {
+                if (requestKey !== null) return;
+                setDueDate(value);
+              }}
               placeholder="Select due date"
               value={dueDate}
             />
@@ -284,7 +302,7 @@ export function ClientApprovalRequestFlow({
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <MainButton
-              isDisabled={sending || isSending}
+              isDisabled={sending || isSending || requestKey !== null}
               onClick={() => setStep("details")}
               type="button"
               variant="outline"
@@ -301,7 +319,9 @@ export function ClientApprovalRequestFlow({
             </MainButton>
           </div>
         }
-        onOpenChange={(open) => !open && !sending && setStep("details")}
+        onOpenChange={(open) =>
+          !open && !sending && requestKey === null && setStep("details")
+        }
         open={step === "confirm"}
         title="Send the Concept for approval?"
       >
@@ -350,15 +370,17 @@ export function ClientApprovalRequestFlow({
         }
         onOpenChange={(open) => !open && close()}
         open={step === "sent"}
-        title="Concept sent for approval"
+        title={resultStatus === "SENT" ? "Concept sent for approval" : "Approval request already processed"}
       >
         <EmptyState
           className="border-0 py-4 md:p-6"
           icon={
             <Icon className={cn("text-success")} name="TickCircle" size={20} />
           }
-          title="Waiting for the client"
-          description={`${sentNames.join(", ")} received the approval request. Their individual decisions will appear on this page.`}
+          title={resultStatus === "SENT" ? "Waiting for the client" : `Current request status: ${resultStatus ?? "Unknown"}`}
+          description={resultStatus === "SENT"
+            ? `${sentNames.join(", ")} received the approval request. Their individual decisions will appear on this page.`
+            : "This retry found an existing request that has already been processed. Close this dialog to view its current workflow status."}
         />
       </AppDialog>
     </>

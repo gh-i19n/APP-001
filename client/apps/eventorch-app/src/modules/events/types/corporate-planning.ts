@@ -837,6 +837,11 @@ export interface PlanningSnapshotOverview {
   readonly planProgressPercent: number | null;
   /** The client has approved the concept and it is a locked baseline. */
   readonly conceptLocked: boolean;
+  readonly coordinationStageStatus:
+    | "NOT_STARTED"
+    | "IN_PROGRESS"
+    | "READY_FOR_GATE"
+    | "COMPLETE";
 }
 
 export interface PlanningSnapshotReadiness {

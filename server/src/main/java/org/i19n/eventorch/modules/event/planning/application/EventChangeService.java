@@ -34,9 +34,11 @@ public class EventChangeService {
     private final EventImpactService eventImpactService;
     private final PlanImpactAnalyzer planImpactAnalyzer;
     private final BriefUnderstandingService briefUnderstandingService;
+    private final ConceptBaselineService conceptBaselineService;
 
     @Transactional
     public PlanningDashboardSnapshotResponse applyChanges(UUID eventId, Map<String, Object> changedFields) {
+        conceptBaselineService.requireEditableEvent(eventId);
         Event event = eventRepository.findById(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
         if (event.isConceptLocked()) {

@@ -78,6 +78,7 @@ export function BigIdeaView() {
     'EDIT_CONCEPT',
   )
   const readOnly = conceptLocked || !canEditConcept
+  const objectivesReadOnly = readOnly || bigIdea?.status === 'APPROVED'
 
   return (
     <DesignShell active='concept'>
@@ -91,6 +92,7 @@ export function BigIdeaView() {
           eventId={eventId}
           planId={planId}
           readOnly={readOnly}
+          objectivesReadOnly={objectivesReadOnly}
           hasDirection={hasDirection}
           showPrerequisiteGrid={showPrerequisiteGrid}
           fillObjectiveEmptyState={fillObjectiveEmptyState}
@@ -146,6 +148,7 @@ function ConceptLayout({
   eventId,
   planId,
   readOnly,
+  objectivesReadOnly,
   hasDirection,
   showPrerequisiteGrid,
   fillObjectiveEmptyState,
@@ -155,6 +158,7 @@ function ConceptLayout({
   readonly eventId?: string
   readonly planId?: string
   readonly readOnly: boolean
+  readonly objectivesReadOnly: boolean
   readonly hasDirection: boolean
   readonly showPrerequisiteGrid: boolean
   readonly fillObjectiveEmptyState: boolean
@@ -187,7 +191,7 @@ function ConceptLayout({
         eventId={eventId}
         onEditorOpenChange={onObjectiveEditorOpenChange}
         openEditor={objectiveEditorOpen}
-        readOnly={readOnly}
+        readOnly={objectivesReadOnly}
       />
     </section>
     {!showPrerequisiteGrid ? (
@@ -217,7 +221,11 @@ function ConceptLayout({
           aria-label='Big Idea direction'
         >
           <BigIdeaSection
-            onAddObjective={() => onObjectiveEditorOpenChange(true)}
+            onAddObjective={
+              objectivesReadOnly
+                ? undefined
+                : () => onObjectiveEditorOpenChange(true)
+            }
           />
         </section>
         {objectives}

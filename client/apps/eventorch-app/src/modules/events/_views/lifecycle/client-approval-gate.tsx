@@ -13,28 +13,16 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
 import {
-  useAddRecipientMutation,
-  useApprovals,
   useConceptApprovalSummary,
-  useCreateApprovalMutation,
-  useSendApprovalMutation,
+  useSendConceptApprovalMutation,
   useWithdrawApprovalMutation,
 } from '../../hooks/use-approvals'
-import {
-  useCoordinationCommercialWorkspace,
-  usePlanningDashboardSnapshotByEvent,
-} from '../../hooks/use-corporate-plan'
-import {
-  useEventAuthorization,
-  useReopenConceptMutation,
-  useStageReadiness,
-} from '../../hooks/use-planner-event'
-import { canEventAction } from '../../lib/event-authorization'
-import { useEventClientContacts } from '../../services/event-client-contact.service'
+import { useReopenConceptMutation } from '../../hooks/use-planner-event'
+import type { EventClientContact } from '../../services/event-client-contact.service'
 import type {
   ApprovalRecipientDto,
+  ApprovalResponse,
   ApprovalStatus,
-  ApprovalSubjectType,
 } from '../../types/approval'
 import {
   ApprovalPipelineStep,
@@ -48,10 +36,14 @@ import { feedback } from '@/lib/tools/feedback'
 
 interface ClientApprovalGateProperties {
   readonly eventId: string
-  readonly subjectType: ApprovalSubjectType
   readonly stepNumber: number
   readonly state: ApprovalStepState
   readonly reviewApproved: boolean
+  readonly latestApproval: ApprovalResponse | null
+  readonly contacts: readonly EventClientContact[]
+  readonly packageReady: boolean
+  readonly conceptLocked: boolean
+  readonly canManageApproval: boolean
 }
 
 const STATUS_LABEL: Record<ApprovalStatus, string> = {
@@ -113,59 +105,28 @@ function recipientIcon(recipient: ApprovalRecipientDto): {
  */
 export function ClientApprovalGate({
   eventId,
-  subjectType,
   stepNumber,
   state,
   reviewApproved,
+  latestApproval: latest,
+  contacts,
+  packageReady,
+  conceptLocked,
+  canManageApproval,
 }: ClientApprovalGateProperties) {
-  const approvalsQuery = useApprovals(eventId)
-  const contactsQuery = useEventClientContacts(eventId)
   const summaryQuery = useConceptApprovalSummary(eventId)
-  const commercialQuery = useCoordinationCommercialWorkspace(eventId)
-  const readinessQuery = useStageReadiness(eventId, 'CONCEPT')
-  const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
-  const authorization = useEventAuthorization(eventId)
-  const createApproval = useCreateApprovalMutation(eventId)
-  const addRecipient = useAddRecipientMutation(eventId)
-  const sendApproval = useSendApprovalMutation(eventId)
+  const sendConceptApproval = useSendConceptApprovalMutation(eventId)
   const withdrawApproval = useWithdrawApprovalMutation(eventId)
   const reopenConcept = useReopenConceptMutation(eventId)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
 
-  const canManageApproval = canEventAction(
-    authorization.data
-      ? {
-          role: authorization.data.myEventRole,
-          permissions: authorization.data.myPermissions,
-        }
-      : null,
-    'EDIT_CONCEPT',
-  )
-  const latest = (approvalsQuery.data ?? []).find(
-    (approval) => approval.subjectType === subjectType,
-  )
-  const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
   const reopenedAfterApproval = latest?.status === 'APPROVED' && !conceptLocked
-  const submissionBlockers = (readinessQuery.data?.groups ?? [])
-    .flatMap((group) => group.checks)
-    .filter(
-      (check) =>
-        check.severity === 'BLOCKER' &&
-        !check.complete &&
-        check.code !== 'EVENT_PLAN_APPROVED',
-    )
-  const commercialConfirmed =
-    commercialQuery.data?.guardrail?.status === 'CONFIRMED'
-  const packageReady =
-    readinessQuery.data != null &&
-    submissionBlockers.length === 0 &&
-    commercialConfirmed &&
-    reviewApproved
   const canRequest =
     canManageApproval &&
     packageReady &&
+    reviewApproved &&
     (!latest ||
       ['WITHDRAWN', 'REJECTED', 'CHANGES_REQUESTED', 'EXPIRED'].includes(
         latest.status,
@@ -176,39 +137,22 @@ export function ClientApprovalGate({
     : latest
       ? STATUS_LABEL[latest.status]
       : 'Not requested'
-  const isLoading =
-    approvalsQuery.isLoading ||
-    contactsQuery.isLoading ||
-    readinessQuery.isLoading ||
-    commercialQuery.isLoading ||
-    snapshotQuery.isLoading
-  const requestSending =
-    createApproval.isPending || addRecipient.isPending || sendApproval.isPending
+  const requestSending = sendConceptApproval.isPending
 
   /** Creates one approval, attaches every additional recipient, then sends it. */
   async function sendRequest(values: {
     readonly contactIds: readonly string[]
     readonly description: string | null
     readonly dueDate: string | null
-  }) {
-    const [primaryContactId, ...extraContactIds] = values.contactIds
-    if (!primaryContactId)
+  }, requestKey: string): Promise<ApprovalResponse> {
+    if (values.contactIds.length === 0)
       throw new Error('Choose at least one client approver.')
-    const approval = await createApproval.mutateAsync({
-      subjectType,
-      subjectId: null,
-      title: 'Approve the event concept',
+    return sendConceptApproval.mutateAsync({
+      clientRequestKey: requestKey,
+      recipientContactIds: values.contactIds,
       description: values.description,
-      recipientContactId: primaryContactId,
       dueDate: values.dueDate,
     })
-    for (const contactId of extraContactIds) {
-      await addRecipient.mutateAsync({
-        approvalId: approval.id,
-        payload: { contactId },
-      })
-    }
-    await sendApproval.mutateAsync({ approvalId: approval.id })
   }
 
   return (
@@ -221,20 +165,7 @@ export function ClientApprovalGate({
         subtitle='The client accepts the frozen Concept package before Coordination begins.'
         title='Client approval'
       >
-        {isLoading ? (
-          <div className={cn('space-y-3')}>
-            <Skeleton className={cn('h-14 w-full rounded-lg')} />
-            <Skeleton className={cn('h-9 w-52 rounded-md')} />
-          </div>
-        ) : approvalsQuery.isError || contactsQuery.isError ? (
-          <InlineNotice
-            icon={<Icon name='Warning2' size={15} />}
-            title='Client approval could not be loaded'
-            tone='risk'
-          >
-            Refresh this page before sending or acting on an approval request.
-          </InlineNotice>
-        ) : latest?.status === 'SENT' ? (
+        {latest?.status === 'SENT' ? (
           <div className={cn('space-y-5')}>
             <InlineNotice
               icon={<Icon name='Clock' size={15} />}
@@ -242,7 +173,11 @@ export function ClientApprovalGate({
               tone='info'
             >
               The frozen package cannot settle until every named recipient has
-              approved it.
+                approved it.
+              <InlineNoticeDescription className={cn('mt-1')}>
+                {latest.dueDate ? `Decision requested by ${formatDate(latest.dueDate)}. ` : ''}
+                {latest.expiresAt ? `Request expires ${formatDate(latest.expiresAt)}.` : ''}
+              </InlineNoticeDescription>
             </InlineNotice>
             <div className={cn('divide-y divide-border')}>
               {latest.recipients.map((recipient) => {
@@ -356,7 +291,23 @@ export function ClientApprovalGate({
           </div>
         ) : (
           <div className={cn('space-y-5')}>
-            {latest &&
+            {latest?.status === 'DRAFT' ? (
+              <InlineNotice
+                icon={<Icon name='Warning2' size={15} />}
+                title='An unfinished approval draft was found'
+                tone='warn'
+              >
+                This draft was never sent. Discard it to prepare a new request; new requests are saved and sent together so a failed send can be retried safely.
+              </InlineNotice>
+            ) : latest?.status === 'EXPIRED' ? (
+              <InlineNotice
+                icon={<Icon name='Clock' size={15} />}
+                title='The client approval request expired'
+                tone='warn'
+              >
+                The decision link is no longer active. Once the current Concept has internal approval, send a fresh request to the client.
+              </InlineNotice>
+            ) : latest &&
             ['CHANGES_REQUESTED', 'REJECTED'].includes(latest.status) ? (
               <InlineNotice
                 icon={<Icon name='Danger' size={15} />}
@@ -379,7 +330,16 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : null}
 
-            {!packageReady ? (
+            {latest?.status === 'DRAFT' && canManageApproval ? (
+              <MainButton
+                onClick={() => setWithdrawOpen(true)}
+                size='sm'
+                type='button'
+                variant='outline'
+              >
+                Discard unfinished draft
+              </MainButton>
+            ) : !packageReady ? (
               <InlineNotice
                 icon={<Icon name='Shield' size={15} />}
                 title='Client approval unlocks after internal sign-off'
@@ -397,7 +357,7 @@ export function ClientApprovalGate({
                 actions={
                   <div className={cn('flex flex-wrap gap-2')}>
                     <ClientApprovalRequestFlow
-                      contacts={contactsQuery.data ?? []}
+                      contacts={contacts}
                       eventId={eventId}
                       isSending={requestSending}
                       onSend={sendRequest}
@@ -423,8 +383,10 @@ export function ClientApprovalGate({
       </ApprovalPipelineStep>
 
       <ConfirmDialog
-        confirmLabel='Withdraw request'
-        description='The client links will stop accepting decisions. You can send a fresh package after making any required changes.'
+        confirmLabel={latest?.status === 'DRAFT' ? 'Discard draft' : 'Withdraw request'}
+        description={latest?.status === 'DRAFT'
+          ? 'Discard this unsent draft. You can then prepare a new client approval request.'
+          : 'The client links will stop accepting decisions. You can send a fresh package after making any required changes.'}
         isPending={withdrawApproval.isPending}
         onConfirm={() => {
           if (!latest) return
@@ -435,7 +397,7 @@ export function ClientApprovalGate({
         onOpenChange={setWithdrawOpen}
         open={withdrawOpen}
         pendingLabel='Withdrawing…'
-        title='Withdraw this client request?'
+        title={latest?.status === 'DRAFT' ? 'Discard this approval draft?' : 'Withdraw this client request?'}
       />
 
       <AppDialog
@@ -444,12 +406,14 @@ export function ClientApprovalGate({
         onOpenChange={setPreviewOpen}
         open={previewOpen}
         title={
-          latest?.snapshotJson
+          latest?.snapshotJson &&
+          (latest.status === 'SENT' || (conceptLocked && latest.status === 'APPROVED'))
             ? 'Frozen Concept package'
-            : 'Concept package preview'
+            : 'Current Concept package preview'
         }
       >
-        {latest?.snapshotJson ? (
+        {latest?.snapshotJson &&
+        (latest.status === 'SENT' || (conceptLocked && latest.status === 'APPROVED')) ? (
           <ConceptSummaryPreviewFromJson json={latest.snapshotJson} />
         ) : summaryQuery.isLoading ? (
           <Skeleton className={cn('h-72 w-full rounded-xl')} />

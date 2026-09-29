@@ -32,7 +32,8 @@ public class OrganizationMemberService {
     private final OrganizationMembershipRepository membershipRepository;
     private final OrgMembershipEventCleanupPort eventCleanupPort;
 
-    public record MemberDto(UUID userId, String firstName, String lastName, String email, String orgRole) {}
+    public record MemberDto(
+        UUID userId, String firstName, String lastName, String email, String orgRole, String membershipStatus) {}
 
     @Transactional(readOnly = true)
     public List<MemberDto> listMembers(UUID organizationId) {
@@ -45,7 +46,7 @@ public class OrganizationMemberService {
                 User user = usersById.get(membership.getUserId());
                 return user == null ? null : new MemberDto(
                     user.getId(), user.getFirstName(), user.getLastName(),
-                    user.getEmail(), membership.getOrgRole().name());
+                    user.getEmail(), membership.getOrgRole().name(), membership.getStatus().name());
             })
             .filter(dto -> dto != null)
             .sorted((a, b) -> {
@@ -75,7 +76,7 @@ public class OrganizationMemberService {
         membershipRepository.save(membership);
 
         return new MemberDto(user.getId(), user.getFirstName(), user.getLastName(),
-            user.getEmail(), membership.getOrgRole().name());
+            user.getEmail(), membership.getOrgRole().name(), membership.getStatus().name());
     }
 
     @Transactional
@@ -88,7 +89,7 @@ public class OrganizationMemberService {
         membershipRepository.save(membership);
         User user = userRepository.findById(userId).orElseThrow();
         return new MemberDto(user.getId(), user.getFirstName(), user.getLastName(),
-            user.getEmail(), membership.getOrgRole().name());
+            user.getEmail(), membership.getOrgRole().name(), membership.getStatus().name());
     }
 
     @Transactional

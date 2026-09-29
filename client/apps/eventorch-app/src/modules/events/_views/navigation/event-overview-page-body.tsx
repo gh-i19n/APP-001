@@ -307,14 +307,14 @@ function nextStepHref(
                 >
                   <div>
                     <h3 className={cn('text-sm font-semibold text-foreground')}>
-                      Invite someone to plan with you
+                      Add your organization team
                     </h3>
                     <p className={cn('mt-1 text-sm text-foreground-muted')}>
-                      No teammates have joined this event yet. You can invite someone now or continue on your own.
+                      Add people to your organization first, then assign event roles from the People page.
                     </p>
                   </div>
                   <MainButton onClick={onInviteTeam} size='sm' type='button' variant='ghost'>
-                    Invite a teammate
+                    Manage members
                   </MainButton>
                 </div>
               </EventActionGuard>

@@ -1,20 +1,29 @@
 'use client'
 
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
-import { NumericText } from '@eventorch/ui/components/numeric-text'
-import { Progress } from '@eventorch/ui/components/progress'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useApprovals } from '../../hooks/use-approvals'
+import { useSession } from '@/lib/session'
+import { feedback } from '@/lib/tools/feedback'
+import {
+  useApprovals,
+  useRetryConceptHandoverMutation,
+} from '../../hooks/use-approvals'
 import { useConceptReview } from '../../hooks/use-concept-review'
 import {
   useCoordinationCommercialWorkspace,
   usePlanningDashboardSnapshotByEvent,
 } from '../../hooks/use-corporate-plan'
-import { useStageReadiness } from '../../hooks/use-planner-event'
+import {
+  useEventAuthorization,
+  useEventTeamMembers,
+  useStageReadiness,
+} from '../../hooks/use-planner-event'
+import { canEventAction } from '../../lib/event-authorization'
 import { useEventClientContacts } from '../../services/event-client-contact.service'
+import type { ApprovalResponse } from '../../types/approval'
 import { ClientApprovalGate } from '../lifecycle/client-approval-gate'
 import type { ApprovalStepState } from './approval-pipeline-step'
 import { InternalReviewStep } from './internal-review-step'
@@ -28,7 +37,7 @@ interface NextDecision {
   readonly title: string
   readonly detail: string
   readonly action: string
-  readonly href: string
+  readonly href: string | null
 }
 
 /** Corrects legacy readiness routes that point back to this gate. */
@@ -62,8 +71,20 @@ function resolveNextDecision(input: {
   } | null
   readonly hasContacts: boolean
   readonly clientStatus: string | null
+  readonly coordinationReady: boolean
+  readonly canManageReview: boolean
+  readonly hasEligibleReviewer: boolean
 }): NextDecision {
   if (input.conceptLocked) {
+    if (!input.coordinationReady) {
+      return {
+        eyebrow: 'Concept approved',
+        title: 'Coordination setup needs another attempt',
+        detail: 'The approved Concept is locked. Retry the handoff to finish setting up Coordination.',
+        action: 'Retry Coordination setup',
+        href: null,
+      }
+    }
     return {
       eyebrow: 'Concept approved',
       title: 'The planning baseline is ready for Coordination',
@@ -85,6 +106,24 @@ function resolveNextDecision(input: {
     }
   }
   if (!input.review || !input.review.current) {
+    if (!input.canManageReview) {
+      return {
+        eyebrow: 'Internal sign-off',
+        title: 'A planner needs to assign the reviewer',
+        detail: 'Ask an event planner with Concept editing access to assign a second reviewer.',
+        action: 'Reviewer assignment required',
+        href: null,
+      }
+    }
+    if (!input.hasEligibleReviewer) {
+      return {
+        eyebrow: 'Internal sign-off',
+        title: 'Add another teammate to review the Concept',
+        detail: 'The reviewer must be a different event teammate.',
+        action: 'Manage event team',
+        href: `/events/${input.eventId}/people?tab=team`,
+      }
+    }
     return {
       eyebrow: 'Internal sign-off',
       title: 'Assign a second planner to review the Concept',
@@ -134,6 +173,15 @@ function resolveNextDecision(input: {
       href: '#client-approval',
     }
   }
+  if (input.clientStatus === 'DRAFT') {
+    return {
+      eyebrow: 'Client sign-off',
+      title: 'An unfinished approval draft needs attention',
+      detail: 'Review the client-approval step and discard the unsent draft before preparing a new request.',
+      action: 'Review unfinished draft',
+      href: '#client-approval',
+    }
+  }
   if (['CHANGES_REQUESTED', 'REJECTED'].includes(input.clientStatus ?? '')) {
     return {
       eyebrow: 'Client response received',
@@ -146,7 +194,7 @@ function resolveNextDecision(input: {
   }
   return {
     eyebrow: 'Client sign-off',
-    title: 'Send the frozen Concept package for approval',
+    title: 'Send the Concept for client approval',
     detail:
       'Choose every required decision-maker, preview exactly what they will see, and confirm the request.',
     action: 'Prepare client approval',
@@ -169,6 +217,10 @@ export function ConceptApprovalPipeline({
   const contactsQuery = useEventClientContacts(eventId)
   const readinessQuery = useStageReadiness(eventId, 'CONCEPT')
   const snapshotQuery = usePlanningDashboardSnapshotByEvent(eventId)
+  const authorization = useEventAuthorization(eventId)
+  const teamMembersQuery = useEventTeamMembers(eventId)
+  const { data: session } = useSession()
+  const retryHandover = useRetryConceptHandoverMutation(eventId)
 
   const allChecks = (readinessQuery.data?.groups ?? [])
     .flatMap((group) => group.checks)
@@ -178,21 +230,28 @@ export function ConceptApprovalPipeline({
   )
   const review = reviewQuery.data ?? null
   const conceptLocked = snapshotQuery.data?.overview.conceptLocked ?? false
+  const coordinationReady =
+    snapshotQuery.data?.overview.coordinationStageStatus !== undefined &&
+    snapshotQuery.data.overview.coordinationStageStatus !== 'NOT_STARTED'
+  const canManageReview = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      : null,
+    'EDIT_CONCEPT',
+  )
+  const hasEligibleReviewer = (teamMembersQuery.data ?? []).some(
+    (member) => member.userId && member.userId !== session?.user?.id,
+  )
   const reviewApproved =
     conceptLocked || (review?.status === 'APPROVED' && review.current)
-  const latestApproval = (approvalsQuery.data ?? []).find(
+  const latestApproval: ApprovalResponse | null = (approvalsQuery.data ?? []).find(
     (approval) => approval.subjectType === 'EVENT_PLAN',
-  )
+  ) ?? null
   const commercialConfirmed = commercial.data?.guardrail?.status === 'CONFIRMED'
   const packageReady =
     readinessQuery.data != null &&
     submissionBlockers.length === 0 &&
     commercialConfirmed
-  const completedChecks = allChecks.filter((check) => check.complete).length
-  const packageProgress =
-    allChecks.length > 0
-      ? Math.round((completedChecks / allChecks.length) * 100)
-      : 0
   const nextDecision = resolveNextDecision({
     eventId,
     conceptLocked,
@@ -200,9 +259,14 @@ export function ConceptApprovalPipeline({
     review: review ? { status: review.status, current: review.current } : null,
     hasContacts: (contactsQuery.data ?? []).length > 0,
     clientStatus: latestApproval?.status ?? null,
+    coordinationReady,
+    canManageReview,
+    hasEligibleReviewer,
   })
   const canOpenReviewerPicker =
     packageReady &&
+    canManageReview &&
+    hasEligibleReviewer &&
     (!review ||
       !review.current ||
       ['CHANGES_REQUESTED', 'WITHDRAWN', 'SUPERSEDED'].includes(review.status))
@@ -222,14 +286,18 @@ export function ConceptApprovalPipeline({
     approvalsQuery.isLoading ||
     contactsQuery.isLoading ||
     readinessQuery.isLoading ||
-    snapshotQuery.isLoading
+    snapshotQuery.isLoading ||
+    authorization.isLoading ||
+    teamMembersQuery.isLoading
   const hasError =
     commercial.isError ||
     reviewQuery.isError ||
     approvalsQuery.isError ||
     contactsQuery.isError ||
     readinessQuery.isError ||
-    snapshotQuery.isError
+    snapshotQuery.isError ||
+    authorization.isError ||
+    teamMembersQuery.isError
 
   if (isLoading) {
     return (
@@ -245,15 +313,35 @@ export function ConceptApprovalPipeline({
 
   if (hasError) {
     return (
-      <InlineNotice
-        className={cn('mt-8')}
-        icon={<Icon name='Warning2' size={15} />}
-        title='Concept approval could not be loaded'
-        tone='risk'
-      >
-        Refresh this page before making a governance decision. No approval
-        action is available while part of the dossier is missing.
-      </InlineNotice>
+      <div>
+        <InlineNotice
+          className={cn('mt-8')}
+          icon={<Icon name='Warning2' size={15} />}
+          title='Concept approval could not be loaded'
+          tone='risk'
+        >
+          No approval action is available while part of the dossier is missing.
+        </InlineNotice>
+        <MainButton
+          className={cn('mt-3')}
+          onClick={() => {
+            void Promise.all([
+              commercial.refetch(),
+              reviewQuery.refetch(),
+              approvalsQuery.refetch(),
+              contactsQuery.refetch(),
+              readinessQuery.refetch(),
+              snapshotQuery.refetch(),
+              authorization.refetch(),
+              teamMembersQuery.refetch(),
+            ])
+          }}
+          type='button'
+          variant='outline'
+        >
+          Try again
+        </MainButton>
+      </div>
     )
   }
 
@@ -271,6 +359,13 @@ export function ConceptApprovalPipeline({
     window.requestAnimationFrame(() => {
       trigger?.focus()
       trigger?.click()
+    })
+  }
+
+  function retryCoordinationHandover() {
+    retryHandover.mutate(undefined, {
+      onSuccess: () => feedback.success('Coordination setup completed'),
+      onError: (error) => feedback.error(error, 'Coordination setup could not be completed.'),
     })
   }
 
@@ -309,42 +404,27 @@ export function ConceptApprovalPipeline({
                   : undefined
               }
               className={cn('mt-6')}
-              href={canOpenReviewerPicker ? undefined : nextDecision.href}
-              onClick={canOpenReviewerPicker ? openReviewerPicker : undefined}
+              href={
+                canOpenReviewerPicker || (conceptLocked && !coordinationReady)
+                  ? undefined
+                  : nextDecision.href ?? undefined
+              }
+              onClick={
+                canOpenReviewerPicker
+                  ? openReviewerPicker
+                  : conceptLocked && !coordinationReady
+                    ? retryCoordinationHandover
+                    : undefined
+              }
+              isDisabled={
+                retryHandover.isPending ||
+                (nextDecision.href === null && !canOpenReviewerPicker && !(conceptLocked && !coordinationReady))
+              }
               size='sm'
               type='button'
             >
-              {nextDecision.action}
+              {retryHandover.isPending ? 'Setting up Coordination…' : nextDecision.action}
             </MainButton>
-          </div>
-          <div
-            className={cn(
-              'm-3 mt-0 rounded-xl bg-surface/80 p-5 lg:ml-0 lg:mt-3',
-            )}
-          >
-            <div className={cn('flex items-baseline justify-between gap-4')}>
-              <p className={cn('m-0 text-sm text-foreground-muted')}>
-                Approval package
-              </p>
-              <p className={cn('m-0 text-xs font-medium text-foreground')}>
-                <NumericText>{`${completedChecks}/${allChecks.length}`}</NumericText>
-              </p>
-            </div>
-            <Progress
-              aria-label={`${packageProgress}% of the approval package complete`}
-              className={cn('mt-3 h-1.5 bg-surface-subtle')}
-              indicatorClassName={cn('bg-primary')}
-              value={packageProgress}
-            />
-            <p
-              className={cn(
-                'm-0 mt-5 text-sm leading-relaxed text-foreground-muted',
-              )}
-            >
-              Preparation is checked once here. Internal and client decisions
-              are tracked separately below, so approval status never appears
-              twice.
-            </p>
           </div>
         </div>
       </section>
@@ -370,11 +450,15 @@ export function ConceptApprovalPipeline({
             stepNumber={1}
           />
           <ClientApprovalGate
+            canManageApproval={canManageReview}
+            conceptLocked={conceptLocked}
+            contacts={contactsQuery.data ?? []}
             eventId={eventId}
+            latestApproval={latestApproval ?? null}
+            packageReady={packageReady}
             reviewApproved={reviewApproved}
             state={clientState}
             stepNumber={2}
-            subjectType='EVENT_PLAN'
           />
         </section>
 
@@ -395,7 +479,7 @@ export function ConceptApprovalPipeline({
                 className={cn('m-0 text-sm font-semibold text-foreground')}
                 id='approval-package-heading'
               >
-                What the client will approve
+                Readiness before client approval
               </h2>
               <p
                 className={cn(
@@ -427,7 +511,7 @@ export function ConceptApprovalPipeline({
                 <div className={cn('min-w-0 flex-1')}>
                   <p
                     className={cn(
-                      'm-0 text-xs text- font-medium text-foreground',
+                      'm-0 text-xs font-medium text-foreground',
                       check.complete && 'text-success font-normal',
                     )}
                   >

@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@eventorch/ui/components/dropdown-menu";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Badge } from "@eventorch/ui/components/badge";
 import { formatInitials } from "@eventorch/ui/lib/utils";
 import { useCan } from "@/lib/session";
 import {
@@ -61,6 +62,11 @@ export function MemberRow({
       >
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>
+      {member.membershipStatus === "SUSPENDED" ? (
+        <Badge variant="warning">
+          Suspended
+        </Badge>
+      ) : null}
       {!isSelf && canManage && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

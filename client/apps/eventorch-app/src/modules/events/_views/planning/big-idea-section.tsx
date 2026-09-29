@@ -244,16 +244,15 @@ function BigIdeaReviewPanel({
 
   if (conceptLocked || bigIdeaStatus === 'APPROVED') {
     return (
-      <ReviewStateSummary
-        description={
-          conceptLocked
-            ? 'This direction is part of the signed Concept baseline.'
-            : 'Client-approved direction. Regenerating starts a new approval cycle.'
-        }
-        icon='TickCircle'
+      <InlineNotice
+        icon={<Icon name='TickCircle' size={16} />}
         title={conceptLocked ? 'Concept approved and locked' : 'Big Idea approved'}
-        tone='success'
-      />
+        tone='ok'
+      >
+        {conceptLocked
+          ? 'This direction is part of the signed Concept baseline.'
+          : 'Client-approved direction. Regenerating starts a new approval cycle.'}
+      </InlineNotice>
     )
   }
 
@@ -1538,7 +1537,7 @@ export function BigIdeaSection({
                 </Link>
                 .
               </p>
-            ) : !hasObjectives ? (
+            ) : !hasObjectives && onAddObjective ? (
               <p className={cn('m-0 text-xs text-foreground-muted')}>
                 Add at least one planning objective first —{' '}
                 <button
