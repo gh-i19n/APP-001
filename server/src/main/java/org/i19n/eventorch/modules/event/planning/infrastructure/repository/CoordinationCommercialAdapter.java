@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
@@ -76,6 +77,19 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
                 """, DeliveryPackage.class)
             .setParameter("packageId", packageId)
             .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    @Override
+    public Optional<DeliveryPackage> lockPackageForTemplateRepair(UUID packageId, UUID eventId) {
+        return entityManager.createQuery("""
+                select p from DeliveryPackage p
+                where p.id = :packageId and p.eventId = :eventId
+                """, DeliveryPackage.class)
+            .setParameter("packageId", packageId)
+            .setParameter("eventId", eventId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .getResultStream()
             .findFirst();
     }

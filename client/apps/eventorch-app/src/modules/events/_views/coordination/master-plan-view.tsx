@@ -11,6 +11,7 @@ import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+import { feedback } from '@/lib/tools/feedback'
 import {
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
@@ -18,9 +19,11 @@ import {
 import {
   useEventAuthorization,
   useEventTeamMembers,
+  usePlannerEventBlueprint,
   useStageReadiness,
 } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
+import { resolveStageStates, stageStatusFor } from '../../lib/event-navigation'
 import type { CommercialPosition } from '../../types/coordination-commercial'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
@@ -32,14 +35,14 @@ import { DeliveryPackageBoard } from './delivery-package-board'
 
 /** Formats a commercial projection with the event's own currency. */
 function formatMoney(
-  amount: number | null | undefined,
+  amount: number,
   currency: string,
 ): string {
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,
     maximumFractionDigits: 0,
-  }).format(amount ?? 0)
+  }).format(amount)
 }
 
 interface CommercialControlProps {
@@ -111,7 +114,11 @@ function CommercialControl({
                 'mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground',
               )}
             >
-              <NumericText>{formatMoney(entry.value, currency)}</NumericText>
+              {entry.value == null ? (
+                <span aria-label='Amount unavailable'>Unavailable</span>
+              ) : (
+                <NumericText>{formatMoney(entry.value, currency)}</NumericText>
+              )}
             </dd>
           )}
         </dl>
@@ -132,6 +139,7 @@ export function MasterPlanView() {
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
   const readiness = useStageReadiness(eventId, 'COORDINATION')
+  const blueprint = usePlannerEventBlueprint(eventId)
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
   const actor = authorization.data
@@ -146,25 +154,47 @@ export function MasterPlanView() {
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [showFinished, setShowFinished] = useState(false)
+  const [completedTemplatePackageId, setCompletedTemplatePackageId] = useState<
+    string | null
+  >(null)
   const [packageDraft, setPackageDraft] = useState<DeliveryPackageDraft | null>(
     null,
   )
-  const workspace = workspaceQuery.data
+  const workspace = workspaceQuery.isError ? undefined : workspaceQuery.data
   const activePackages =
     workspace?.packages.filter(
-      (item) => item.lifecycleStatus !== 'CANCELLED',
+      (item) =>
+        item.lifecycleStatus !== 'CANCELLED' &&
+        item.lifecycleStatus !== 'CLOSED',
     ) ?? []
+  const finishedPackages =
+    workspace?.packages.filter((item) => item.lifecycleStatus === 'CLOSED') ?? []
   const archivedPackages =
     workspace?.packages.filter(
       (item) => item.lifecycleStatus === 'CANCELLED',
     ) ?? []
   const readinessChecks =
     readiness.data?.groups.flatMap((group) => group.checks) ?? []
-  const coordinationComplete = readiness.data?.status === 'COMPLETE'
+  const stageStates = blueprint.data?.stageStates
+    ? resolveStageStates(blueprint.data.stageStates, blueprint.data.status)
+    : null
+  const conceptComplete =
+    stageStates !== null &&
+    stageStatusFor(stageStates, 'concept') === 'COMPLETE'
+  const coordinationStatus =
+    stageStates === null ? null : stageStatusFor(stageStates, 'coordination')
+  const coordinationComplete =
+    coordinationStatus === 'COMPLETE' || readiness.data?.status === 'COMPLETE'
   const canCreatePackage =
-    !coordinationComplete &&
+    conceptComplete &&
+    (coordinationStatus === 'IN_PROGRESS' ||
+      coordinationStatus === 'READY_FOR_GATE') &&
+    !readiness.isError &&
+    Boolean(readiness.data) &&
     canGovernCoordination &&
     Boolean(workspace?.guardrail?.confirmedAt)
+  const showApprovalBanner = activePackages.length > 0 && isLeadPlanner
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
@@ -200,11 +230,15 @@ export function MasterPlanView() {
             description={
               coordinationComplete
                 ? 'This approved package plan is the baseline for Control. Review changes, delivery risks, and supplier progress there.'
+                : stageStates !== null && !conceptComplete
+                  ? 'Approve the Concept and open Coordination before creating delivery packages.'
                 : 'Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence.'
             }
             title={
               coordinationComplete
                 ? 'Approved delivery plan'
+                : stageStates !== null && !conceptComplete
+                  ? 'Delivery planning starts after Concept approval'
                 : 'Turn the approved Concept into owned delivery'
             }
           />
@@ -227,6 +261,36 @@ export function MasterPlanView() {
                 </span>
                 <MainButton
                   onClick={() => void workspaceQuery.refetch()}
+                  size='sm'
+                  variant='outline'
+                >
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
+
+          {readiness.isError || blueprint.isError ? (
+            <InlineNotice
+              className={cn('mt-6')}
+              icon={<Icon name='Warning2' size={16} />}
+              title='Planning status is unavailable'
+              tone='risk'
+            >
+              <div
+                className={cn(
+                  'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
+                )}
+              >
+                <span>
+                  Package changes are paused until the current stage can be
+                  checked.
+                </span>
+                <MainButton
+                  onClick={() => {
+                    void readiness.refetch()
+                    void blueprint.refetch()
+                  }}
                   size='sm'
                   variant='outline'
                 >
@@ -269,16 +333,16 @@ export function MasterPlanView() {
           <section
             className={cn(
               'grid gap-4',
-              isLeadPlanner ? 'lg:grid-cols-2' : 'lg:grid-cols-1',
+              showApprovalBanner && 'lg:grid-cols-2',
             )}
           >
             <CommercialControl
               currency={currency}
               isLoading={workspaceQuery.isLoading}
               position={workspace?.position}
-              columns={isLeadPlanner ? 'two' : 'four'}
+              columns={showApprovalBanner ? 'two' : 'four'}
             />
-            {activePackages.length && isLeadPlanner ? (
+            {showApprovalBanner ? (
               <section
                 className={cn('rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between')}
               >
@@ -329,7 +393,31 @@ export function MasterPlanView() {
             ) : null}
           </section>
 
-          <section className={cn('mt-10')}>
+          {!workspaceQuery.isError ? (
+            <section className={cn('mt-10')}>
+            {completedTemplatePackageId && eventId ? (
+              <InlineNotice
+                className={cn('mb-6')}
+                icon={<Icon name='TickCircle' size={16} />}
+                title='Package setup completed'
+                tone='ok'
+              >
+                <div
+                  className={cn(
+                    'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
+                  )}
+                >
+                  <span>Missing template records have been added.</span>
+                  <MainButton
+                    href={`/events/${eventId}/coordination/packages/${completedTemplatePackageId}`}
+                    size='sm'
+                    variant='outline'
+                  >
+                    Open package
+                  </MainButton>
+                </div>
+              </InlineNotice>
+            ) : null}
             <div
               className={cn('flex flex-wrap items-end justify-between gap-3')}
             >
@@ -364,24 +452,62 @@ export function MasterPlanView() {
                 </MainButton>
               ) : null}
             </div>
-            {!workspaceQuery.isError ? (
-              <DeliveryPackageBoard
-                eventId={eventId}
-                initialPackageId={searchParams.get('packageId')}
-                isLoading={workspaceQuery.isLoading}
-                packages={activePackages}
-                currency={currency}
-                readinessChecks={readinessChecks}
-                coordinationComplete={coordinationComplete}
-                teamMembers={teamQuery.data ?? []}
-                canCreate={canCreatePackage}
-                onCreate={() => setTemplatesOpen(true)}
-              />
-            ) : null}
-          </section>
+            <DeliveryPackageBoard
+              eventId={eventId}
+              initialPackageId={searchParams.get('packageId')}
+              isLoading={workspaceQuery.isLoading}
+              packages={activePackages}
+              currency={currency}
+              readinessChecks={readinessChecks}
+              coordinationComplete={coordinationComplete}
+              teamMembers={teamQuery.data ?? []}
+              canCreate={canCreatePackage}
+              emptyDescription={
+                !conceptComplete && stageStates !== null
+                  ? 'Approve the Concept and open Coordination to start the delivery plan.'
+                  : coordinationComplete
+                    ? 'There are no active packages in this approved plan. Review finished and archived packages below.'
+                    : readiness.isError || blueprint.isError
+                      ? 'The current planning status is unavailable. Try again above before adding a package.'
+                      : undefined
+              }
+              onCreate={() => setTemplatesOpen(true)}
+            />
+            </section>
+          ) : null}
+
+          {finishedPackages.length ? (
+            <section className={cn('mt-8')}>
+              <div className={cn('flex items-center justify-between gap-3')}>
+                <h2 className={cn('m-0 text-sm font-semibold text-foreground')}>
+                  Finished packages
+                </h2>
+                <MainButton
+                  onClick={() => setShowFinished((current) => !current)}
+                  size='sm'
+                  variant='outline'
+                >
+                  <NumericText>
+                    {`${showFinished ? 'Hide' : 'Show'} finished (${finishedPackages.length})`}
+                  </NumericText>
+                </MainButton>
+              </div>
+              {showFinished ? (
+                <DeliveryPackageBoard
+                  finished
+                  canCreate={false}
+                  eventId={eventId}
+                  isLoading={false}
+                  packages={finishedPackages}
+                  teamMembers={teamQuery.data ?? []}
+                  onCreate={() => undefined}
+                />
+              ) : null}
+            </section>
+          ) : null}
 
           {archivedPackages.length ? (
-            <section className={cn('mt-8 border-t border-border pt-6')}>
+            <section className={cn('mt-8')}>
               <div className={cn('flex items-center justify-between gap-3')}>
                 <div>
                   <h2
@@ -420,6 +546,7 @@ export function MasterPlanView() {
 
           <DeliveryPackageBlueprintPanel
             open={templatesOpen}
+            isCompleting={applyTemplate.isPending}
             packages={activePackages}
             onCreateCustom={() => {
               setTemplatesOpen(false)
@@ -427,16 +554,25 @@ export function MasterPlanView() {
               setCreateOpen(true)
             }}
             onCompleteBlueprint={(packageId, draft) => {
-              applyTemplate.mutate({
-                packageId,
-                contents: {
-                  budgetPurposes: draft.budgetPurposes,
-                  providerServices: draft.providerServices,
-                  deliverables: draft.deliverables,
-                  tasks: draft.tasks,
+              applyTemplate.mutate(
+                {
+                  packageId,
+                  contents: {
+                    budgetPurposes: draft.budgetPurposes,
+                    providerServices: draft.providerServices,
+                    deliverables: draft.deliverables,
+                    tasks: draft.tasks,
+                  },
                 },
-              })
-              setTemplatesOpen(false)
+                {
+                  onSuccess: () => {
+                    setTemplatesOpen(false)
+                    setCompletedTemplatePackageId(packageId)
+                  },
+                  onError: (error) =>
+                    feedback.error(error, 'Unable to complete package setup.'),
+                },
+              )
             }}
             onSelectBlueprint={(draft) => {
               setTemplatesOpen(false)
@@ -452,6 +588,9 @@ export function MasterPlanView() {
               initialDraft={packageDraft}
               open={createOpen}
               teamMembers={teamQuery.data ?? []}
+              teamLoading={teamQuery.isLoading}
+              teamError={teamQuery.isError}
+              onRetryTeam={() => void teamQuery.refetch()}
               onOpenChange={(next) => {
                 setCreateOpen(next)
                 if (!next) setPackageDraft(null)

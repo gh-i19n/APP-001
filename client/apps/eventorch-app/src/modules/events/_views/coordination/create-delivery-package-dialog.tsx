@@ -1,7 +1,7 @@
 "use client";
 
-import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Alert,
   AlertDescription,
@@ -78,6 +78,9 @@ interface CreateDeliveryPackageDialogProps {
   readonly eventId: string;
   readonly open: boolean;
   readonly teamMembers: readonly EventTeamMemberResponse[];
+  readonly teamLoading?: boolean;
+  readonly teamError?: boolean;
+  readonly onRetryTeam?: () => void;
   readonly initialDraft?: DeliveryPackageDraft | null;
   readonly onOpenChange: (open: boolean) => void;
 }
@@ -94,6 +97,9 @@ export function CreateDeliveryPackageDialog({
   eventId,
   open,
   teamMembers,
+  teamLoading = false,
+  teamError = false,
+  onRetryTeam,
   initialDraft,
   onOpenChange,
 }: CreateDeliveryPackageDialogProps) {
@@ -231,7 +237,8 @@ export function CreateDeliveryPackageDialog({
 
   return (
     <AppDialog
-      className="max-h-11/12 sm:max-w-3xl"
+      className="max-h-11/12 sm:max-w-2xl!"
+      bodyClassName="flex min-h-0 flex-col overflow-y-hidden"
       footer={
         <div className="flex justify-end gap-2">
           <MainButton variant="ghost" onClick={() => onOpenChange(false)}>
@@ -273,272 +280,421 @@ export function CreateDeliveryPackageDialog({
       title={initialDraft ? "Review package draft" : "Create planning package"}
       onOpenChange={onOpenChange}
     >
-      <Tabs className="w-full" defaultValue="overview">
-        <TabsList className={initialDraft ? "mb-4" : "sr-only"} variant="pill">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
+      <Tabs
+        className="@container flex min-h-0 w-full flex-1 flex-col gap-2"
+        defaultValue="overview"
+      >
+        <TabsList
+          className={
+            initialDraft
+              ? "grid h-auto w-full grid-cols-3 gap-1 p-1"
+              : "sr-only"
+          }
+          variant="pill"
+        >
+          <TabsTrigger
+            className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
+            value="overview"
+          >
+            Overview
+          </TabsTrigger>
           {initialDraft ? (
             <>
-              <TabsTrigger value="budget-delivery">
+              <TabsTrigger
+                className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
+                value="budget-delivery"
+              >
                 Costs & suppliers
               </TabsTrigger>
-              <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
+              <TabsTrigger
+                className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
+                value="outputs"
+              >
+                Work & outputs
+              </TabsTrigger>
             </>
           ) : null}
         </TabsList>
-        <TabsContent className="mt-0" value="overview">
-          <div className="grid gap-3 lg:grid-cols-12">
-            <Field className="min-w-0 lg:col-span-12">
-              <FieldLabel htmlFor="package-name">Package name</FieldLabel>
-              <Input
-                id="package-name"
-                placeholder="Main stage production"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <Field className="min-w-0 lg:col-span-12">
-              <FieldLabel htmlFor="package-outcome">Outcome</FieldLabel>
-              <Textarea
-                id="package-outcome"
-                className="min-h-24"
-                placeholder="A safe, rehearsed, fully operational main stage for every plenary session."
-                value={outcome}
-                onChange={(event) => setOutcome(event.target.value)}
-              />
-            </Field>
-            <Field className="min-w-0 lg:col-span-12">
-              <FieldLabel htmlFor="package-scope">Scope</FieldLabel>
-              <Textarea
-                id="package-scope"
-                className="min-h-24"
-                placeholder="Stage, lighting, sound, screens, operator cover, rehearsals, setup, and dismantle."
-                value={scope}
-                onChange={(event) => setScope(event.target.value)}
-              />
-            </Field>
-            <Field className="min-w-0 lg:col-span-5">
-              <FieldLabel htmlFor="package-delivery-strategy">
-                Delivery approach
-              </FieldLabel>
-              <Select
-                value={strategy}
-                onValueChange={(value) =>
-                  setStrategy(value as DeliveryStrategy)
-                }
-              >
-                <SelectTrigger
-                  id="package-delivery-strategy"
-                  className="w-full min-w-0"
+        <TabsContent
+          className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
+          value="overview"
+        >
+          <div className="flex flex-col gap-7">
+            <section
+              className="flex flex-col gap-4"
+              aria-labelledby="package-essentials-heading"
+            >
+              <div className="flex flex-col gap-1">
+                <h3
+                  id="package-essentials-heading"
+                  className="m-0 text-sm font-semibold text-foreground"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(DELIVERY_STRATEGY_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="min-w-0 lg:col-span-4">
-              <FieldLabel htmlFor="package-budget-treatment">Funding source</FieldLabel>
-              <Select
-                value={budgetTreatment}
-                onValueChange={(value) =>
-                  setBudgetTreatment(value as PackageBudgetTreatment)
-                }
-              >
-                <SelectTrigger
-                  id="package-budget-treatment"
-                  className="w-full min-w-0"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(BUDGET_TREATMENT_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className="min-w-0 lg:col-span-3">
-              <FieldLabel htmlFor="package-lead">
-                {requiresOwner ? "Package Lead required" : "Package Lead"}
-              </FieldLabel>
-              <Select value={ownerId} onValueChange={setOwnerId}>
-                <SelectTrigger id="package-lead" className="w-full min-w-0">
-                  <SelectValue
-                    placeholder={
-                      requiresOwner ? "Choose the Package Lead" : "Assign later"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {eligiblePackageLeads.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.name}
-                      {member.role ? ` · ${member.role}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {requiresOwner && !ownerId ? (
-                <p
-                  aria-live="polite"
-                  className="m-0 text-xs text-foreground-muted"
-                >
-                  The Package Lead receives an immediate assignment and owns
-                  this package through review readiness.
+                  Package essentials
+                </h3>
+                <p className="m-0 text-xs text-foreground-muted">
+                  Define what this package will achieve and the work it covers.
                 </p>
-              ) : null}
-              {eligiblePackageLeads.length === 0 ? (
-                <Alert>
-                  <Icon name="People" size={16} />
-                  <AlertTitle>Add a Package Lead first</AlertTitle>
-                  <AlertDescription>
-                    <p>
-                      Add another planner to the event team before creating this
-                      package.
-                    </p>
-                    <MainButton
-                      className="mt-2"
-                      href={`/events/${eventId}/people`}
-                      size="sm"
-                      variant="outline"
+              </div>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor="package-name">Package name</FieldLabel>
+                <Input
+                  id="package-name"
+                  placeholder="Main stage production"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor="package-outcome">Outcome</FieldLabel>
+                <Textarea
+                  id="package-outcome"
+                  className="min-h-20"
+                  placeholder="A safe, rehearsed, fully operational main stage for every plenary session."
+                  value={outcome}
+                  onChange={(event) => setOutcome(event.target.value)}
+                />
+              </Field>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor="package-scope">Scope</FieldLabel>
+                <Textarea
+                  id="package-scope"
+                  className="min-h-20"
+                  placeholder="Stage, lighting, sound, screens, operator cover, rehearsals, setup, and dismantle."
+                  value={scope}
+                  onChange={(event) => setScope(event.target.value)}
+                />
+              </Field>
+            </section>
+            <section
+              className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4"
+              aria-labelledby="package-delivery-heading"
+            >
+              <div className="flex flex-col gap-1">
+                <h3
+                  id="package-delivery-heading"
+                  className="m-0 text-sm font-semibold text-foreground"
+                >
+                  Delivery setup
+                </h3>
+                <p className="m-0 text-xs text-foreground-muted">
+                  How this package is delivered, funded, and owned.
+                </p>
+              </div>
+              <div className="grid gap-4 @md:grid-cols-2">
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor="package-delivery-strategy">
+                    Delivery approach
+                  </FieldLabel>
+                  <Select
+                    value={strategy}
+                    onValueChange={(value) =>
+                      setStrategy(value as DeliveryStrategy)
+                    }
+                  >
+                    <SelectTrigger
+                      id="package-delivery-strategy"
+                      className="w-full min-w-0"
                     >
-                      Open event team
-                    </MainButton>
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-            </Field>
-            <Field className="min-w-0 lg:col-span-3">
-              <FieldLabel htmlFor="package-start-date">Preparation starts</FieldLabel>
-              <DatePicker
-                id="package-start-date"
-                disabledDateRanges={eventDateRanges}
-                minDate={today}
-                value={targetStartDate}
-                onChange={setTargetStartDate}
-                placeholder="Choose start date"
-              />
-            </Field>
-            <Field className="min-w-0 lg:col-span-3">
-              <FieldLabel htmlFor="package-end-date">Ready by</FieldLabel>
-              <DatePicker
-                id="package-end-date"
-                disabledDateRanges={eventDateRanges}
-                minDate={today}
-                value={targetEndDate}
-                onChange={setTargetEndDate}
-                placeholder="Choose the package deadline"
-              />
-              <p className="text-xs text-foreground-muted">
-                Template work inherits this date and can be refined in the
-                package workspace.
-              </p>
-            </Field>
-            <Field className="min-w-0 lg:col-span-3">
-              <FieldLabel htmlFor="package-schedule-window">
-                Schedule placement
-              </FieldLabel>
-              <Select
-                value={scheduleWindow}
-                onValueChange={(value) =>
-                  setScheduleWindow(value as PackageScheduleWindow)
-                }
-              >
-                <SelectTrigger id="package-schedule-window" className="w-full">
-                  <SelectValue placeholder="Choose schedule placement" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-foreground-muted">
-                Where this package is planned to operate in the event lifecycle.
-              </p>
-            </Field>
-            {preparationStartsDuringOrAfterEvent ? (
-              <InlineNotice
-                className="lg:col-span-12"
-                title="Preparation must start before the event"
-                tone="warn"
-              >
-                This package starts during or after the event. Choose a
-                preparation start date before{" "}
-                {formatEventWindowDate(eventStart!)}.
-              </InlineNotice>
-            ) : readinessFallsDuringEvent ? (
-              <InlineNotice
-                className="lg:col-span-12"
-                title="Readiness cannot fall during the event"
-                tone="warn"
-              >
-                Choose a “Ready by” date before{" "}
-                {formatEventWindowDate(eventStart!)}
-                or after {formatEventWindowDate(eventEnd!)}.
-              </InlineNotice>
-            ) : invalidDateRange ? (
-              <InlineNotice
-                className="lg:col-span-12"
-                title="Invalid date range"
-                tone="warn"
-              >
-                The “Ready by” date must be on or after the “Preparation starts”
-                date.
-              </InlineNotice>
-            ) : null}
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(DELIVERY_STRATEGY_LABELS).map(
+                        ([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor="package-budget-treatment">
+                    Funding source
+                  </FieldLabel>
+                  <Select
+                    value={budgetTreatment}
+                    onValueChange={(value) =>
+                      setBudgetTreatment(value as PackageBudgetTreatment)
+                    }
+                  >
+                    <SelectTrigger
+                      id="package-budget-treatment"
+                      className="w-full min-w-0"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(BUDGET_TREATMENT_LABELS).map(
+                        ([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="min-w-0 @md:col-span-2">
+                  <FieldLabel htmlFor="package-lead">Package Lead</FieldLabel>
+                  <Select
+                    disabled={teamLoading || teamError}
+                    value={ownerId}
+                    onValueChange={setOwnerId}
+                  >
+                    <SelectTrigger id="package-lead" className="w-full min-w-0">
+                      <SelectValue
+                        placeholder={
+                          teamLoading
+                            ? "Loading event team…"
+                            : teamError
+                              ? "Event team unavailable"
+                              : requiresOwner
+                                ? "Choose the Package Lead"
+                                : "Assign later"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {eligiblePackageLeads.map((member) => (
+                        <SelectItem key={member.id} value={member.id}>
+                          {member.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {requiresOwner && !ownerId ? (
+                    <p
+                      aria-live="polite"
+                      className="m-0 text-xs text-foreground-muted"
+                    >
+                      Receives the package assignment and prepares it for
+                      review.
+                    </p>
+                  ) : null}
+                  {teamError ? (
+                    <Alert>
+                      <Icon name="Warning2" size={16} />
+                      <AlertTitle>Event team could not be loaded</AlertTitle>
+                      <AlertDescription>
+                        <p>Try again before assigning the Package Lead.</p>
+                        <MainButton
+                          className="mt-2"
+                          onClick={onRetryTeam}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Try again
+                        </MainButton>
+                      </AlertDescription>
+                    </Alert>
+                  ) : !teamLoading && eligiblePackageLeads.length === 0 ? (
+                    <Alert>
+                      <Icon name="People" size={16} />
+                      <AlertTitle>Add a Package Lead first</AlertTitle>
+                      <AlertDescription>
+                        <p>
+                          Add another planner to the event team before creating
+                          this package.
+                        </p>
+                        <MainButton
+                          className="mt-2"
+                          href={`/events/${eventId}/people`}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Open event team
+                        </MainButton>
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+                </Field>
+              </div>
+            </section>
+            <section
+              className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4"
+              aria-labelledby="package-schedule-heading"
+            >
+              <div className="flex flex-col gap-1">
+                <h3
+                  id="package-schedule-heading"
+                  className="m-0 text-sm font-semibold text-foreground"
+                >
+                  Schedule
+                </h3>
+                <p className="m-0 text-xs text-foreground-muted">
+                  Starting tasks use the “Ready by” date. You can refine their
+                  dates in the package workspace.
+                </p>
+              </div>
+              <div className="grid gap-4 @md:grid-cols-2">
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor="package-start-date">
+                    Preparation starts
+                  </FieldLabel>
+                  <DatePicker
+                    id="package-start-date"
+                    disabledDateRanges={eventDateRanges}
+                    minDate={today}
+                    value={targetStartDate}
+                    onChange={setTargetStartDate}
+                    placeholder="Choose date"
+                  />
+                </Field>
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor="package-end-date">Ready by</FieldLabel>
+                  <DatePicker
+                    id="package-end-date"
+                    disabledDateRanges={eventDateRanges}
+                    minDate={today}
+                    value={targetEndDate}
+                    onChange={setTargetEndDate}
+                    placeholder="Choose date"
+                  />
+                </Field>
+                <Field className="min-w-0 @md:col-span-2">
+                  <FieldLabel htmlFor="package-schedule-window">
+                    Schedule placement
+                  </FieldLabel>
+                  <Select
+                    value={scheduleWindow}
+                    onValueChange={(value) =>
+                      setScheduleWindow(value as PackageScheduleWindow)
+                    }
+                  >
+                    <SelectTrigger
+                      id="package-schedule-window"
+                      className="w-full"
+                    >
+                      <SelectValue placeholder="Choose schedule placement" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                        ([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {preparationStartsDuringOrAfterEvent ? (
+                  <InlineNotice
+                    className="@md:col-span-2"
+                    title="Preparation must start before the event"
+                    tone="warn"
+                  >
+                    This package starts during or after the event. Choose a
+                    preparation start date before{" "}
+                    {formatEventWindowDate(eventStart!)}.
+                  </InlineNotice>
+                ) : readinessFallsDuringEvent ? (
+                  <InlineNotice
+                    className="@md:col-span-2"
+                    title="Readiness cannot fall during the event"
+                    tone="warn"
+                  >
+                    Choose a “Ready by” date before{" "}
+                    {formatEventWindowDate(eventStart!)}
+                    or after {formatEventWindowDate(eventEnd!)}.
+                  </InlineNotice>
+                ) : invalidDateRange ? (
+                  <InlineNotice
+                    className="@md:col-span-2"
+                    title="Invalid date range"
+                    tone="warn"
+                  >
+                    The “Ready by” date must be on or after the “Preparation
+                    starts” date.
+                  </InlineNotice>
+                ) : null}
+              </div>
+            </section>
           </div>
         </TabsContent>
-        <TabsContent className="mt-0" value="budget-delivery">
-          <div className="grid gap-3 lg:grid-cols-2">
-            <BuilderSection
-              actionLabel="Add provider service"
-              title="Provider services"
-              onAdd={() =>
-                setProviderServices((current) => [
-                  ...current,
-                  { name: "", brief: "", estimatedAmount: 0 },
-                ])
-              }
-            >
-              {providerServices.map((service, index) => (
-                <div
-                  className="grid min-w-0 gap-2 rounded-lg bg-surface-subtle p-3 lg:grid-cols-12"
-                  key={index}
-                >
-                  <Input
-                    aria-label={`Provider service ${index + 1}`}
-                    className="lg:col-span-3"
-                    placeholder="Service name"
-                    value={service.name}
-                    onChange={(event) =>
+        <TabsContent
+          className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
+          value="budget-delivery"
+        >
+          <BuilderSection
+            actionLabel="Add provider service"
+            title="Provider services"
+            onAdd={() =>
+              setProviderServices((current) => [
+                ...current,
+                { name: "", brief: "", estimatedAmount: 0 },
+              ])
+            }
+          >
+            {providerServices.map((service, index) => (
+              <div
+                className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface-subtle p-4"
+                key={index}
+              >
+                <div className="flex justify-end">
+                  <RemoveButton
+                    iconName="CloseCircle"
+                    label={`Remove ${service.name || "provider service"}`}
+                    onClick={() =>
                       setProviderServices((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, name: event.target.value }
-                            : item,
-                        ),
+                        current.filter((_, itemIndex) => itemIndex !== index),
                       )
                     }
                   />
-                  <Input
-                    aria-label={`Provider service brief ${index + 1}`}
-                    className="lg:col-span-6"
+                </div>
+                <div className="grid min-w-0 gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(9rem,0.4fr)]">
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`provider-service-name-${index}`}>
+                      Service
+                    </FieldLabel>
+                    <Input
+                      id={`provider-service-name-${index}`}
+                      placeholder="Service name"
+                      value={service.name}
+                      onChange={(event) =>
+                        setProviderServices((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, name: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`provider-service-estimate-${index}`}>
+                      Estimate
+                    </FieldLabel>
+                    <Input
+                      id={`provider-service-estimate-${index}`}
+                      min="0"
+                      placeholder="Amount"
+                      type="number"
+                      value={service.estimatedAmount}
+                      onChange={(event) =>
+                        setProviderServices((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? {
+                                  ...item,
+                                  estimatedAmount: Number(event.target.value),
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </Field>
+                </div>
+                <Field className="min-w-0 mt-2">
+                  <FieldLabel htmlFor={`provider-service-brief-${index}`}>
+                    Service brief
+                  </FieldLabel>
+                  <Textarea
+                    id={`provider-service-brief-${index}`}
+                    className="min-h-24"
                     placeholder="What the provider must deliver"
                     value={service.brief}
                     onChange={(event) =>
@@ -551,43 +707,16 @@ export function CreateDeliveryPackageDialog({
                       )
                     }
                   />
-                  <Input
-                    aria-label={`Provider service estimate ${index + 1}`}
-                    className="lg:col-span-2"
-                    min="0"
-                    placeholder="Estimated amount"
-                    type="number"
-                    value={service.estimatedAmount}
-                    onChange={(event) =>
-                      setProviderServices((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                estimatedAmount: Number(event.target.value),
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <div className="lg:col-span-1 lg:flex lg:justify-end">
-                    <RemoveButton
-                      label={`Remove ${service.name || "provider service"}`}
-                      onClick={() =>
-                        setProviderServices((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index),
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-            </BuilderSection>
-          </div>
+                </Field>
+              </div>
+            ))}
+          </BuilderSection>
         </TabsContent>
-        <TabsContent className="mt-0" value="outputs">
-          <div className="grid gap-3 lg:grid-cols-2">
+        <TabsContent
+          className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
+          value="outputs"
+        >
+          <div className="flex flex-col gap-7">
             <BuilderSection
               actionLabel="Add deliverable"
               title="Expected deliverables"
@@ -600,44 +729,12 @@ export function CreateDeliveryPackageDialog({
             >
               {deliverables.map((deliverable, index) => (
                 <div
-                  className="grid min-w-0 gap-2 rounded-lg bg-surface-subtle p-3 lg:grid-cols-12"
+                  className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface-subtle p-4"
                   key={index}
                 >
-                  <Input
-                    aria-label={`Expected deliverable ${index + 1}`}
-                    className="lg:col-span-4"
-                    placeholder="Deliverable"
-                    value={deliverable.name}
-                    onChange={(event) =>
-                      setDeliverables((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, name: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    aria-label={`Approval requirement ${index + 1}`}
-                    className="lg:col-span-7"
-                    placeholder="What approval requires"
-                    value={deliverable.acceptanceCriteria}
-                    onChange={(event) =>
-                      setDeliverables((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                acceptanceCriteria: event.target.value,
-                              }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <div className="lg:col-span-1 lg:flex lg:justify-end">
+                  <div className="flex justify-end">
                     <RemoveButton
+                      iconName="CloseCircle"
                       label={`Remove ${deliverable.name || "deliverable"}`}
                       onClick={() =>
                         setDeliverables((current) =>
@@ -646,46 +743,92 @@ export function CreateDeliveryPackageDialog({
                       }
                     />
                   </div>
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`deliverable-name-${index}`}>
+                      Deliverable
+                    </FieldLabel>
+                    <Input
+                      id={`deliverable-name-${index}`}
+                      placeholder="Deliverable"
+                      value={deliverable.name}
+                      onChange={(event) =>
+                        setDeliverables((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, name: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`deliverable-criteria-${index}`}>
+                      Approval requirement
+                    </FieldLabel>
+                    <Textarea
+                      id={`deliverable-criteria-${index}`}
+                      className="min-h-24"
+                      placeholder="What approval requires"
+                      value={deliverable.acceptanceCriteria}
+                      onChange={(event) =>
+                        setDeliverables((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? {
+                                  ...item,
+                                  acceptanceCriteria: event.target.value,
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </Field>
                 </div>
               ))}
             </BuilderSection>
             <BuilderSection
               actionLabel="Add task"
-              title="Starting tasks"
+              title="Tasks"
               onAdd={() => setTasks((current) => [...current, { title: "" }])}
             >
-              {tasks.map((task, index) => (
-                <div
-                  className="grid min-w-0 gap-2 rounded-lg bg-surface-subtle p-3 lg:grid-cols-12"
-                  key={index}
-                >
-                  <Input
-                    aria-label={`Starting task ${index + 1}`}
-                    className="lg:col-span-11"
-                    placeholder="Task"
-                    value={task.title}
-                    onChange={(event) =>
-                      setTasks((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, title: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  <div className="lg:col-span-1 lg:flex lg:justify-end">
-                    <RemoveButton
-                      label={`Remove ${task.title || "task"}`}
-                      onClick={() =>
-                        setTasks((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index),
-                        )
-                      }
-                    />
-                  </div>
+              {tasks.length > 0 ? (
+                <div className="flex flex-col gap-3 rounded-lg bg-surface-subtle p-4">
+                  {tasks.map((task, index) => (
+                    <div
+                      className="flex min-w-0 items-end gap-3"
+                      key={index}
+                    >
+                      <Field className="min-w-0 flex-1">
+                        <Input
+                          aria-label={`Task ${index + 1}`}
+                          id={`starting-task-${index}`}
+                          placeholder="Task"
+                          value={task.title}
+                          onChange={(event) =>
+                            setTasks((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? { ...item, title: event.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      </Field>
+                      <RemoveButton
+                        label={`Remove ${task.title || "task"}`}
+                        onClick={() =>
+                          setTasks((current) =>
+                            current.filter((_, itemIndex) => itemIndex !== index),
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : null}
             </BuilderSection>
           </div>
         </TabsContent>
@@ -713,8 +856,8 @@ function BuilderSection({
   onAdd,
 }: BuilderSectionProps) {
   return (
-    <section className="space-y-3 border-t border-border pt-4 sm:col-span-2">
-      <div className="flex items-center justify-between gap-3">
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col items-start gap-3 @sm:flex-row @sm:items-center @sm:justify-between">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {showAction ? (
           <MainButton
@@ -730,7 +873,7 @@ function BuilderSection({
           </MainButton>
         ) : null}
       </div>
-      <div className="space-y-2">{children}</div>
+      <div className="flex flex-col gap-3">{children}</div>
     </section>
   );
 }
@@ -738,9 +881,11 @@ function BuilderSection({
 /** Removes one draft child record without affecting the rest of the package. */
 function RemoveButton({
   label,
+  iconName = "Trash",
   onClick,
 }: {
   readonly label: string;
+  readonly iconName?: "CloseCircle" | "Trash";
   readonly onClick: () => void;
 }) {
   return (
@@ -751,7 +896,7 @@ function RemoveButton({
       title={label}
       type="button"
       variant="ghost"
-      icon={<Icon name="Trash" size={16} />}
+      icon={<Icon name={iconName} size={16} />}
       isIconOnly
       onClick={onClick}
     />

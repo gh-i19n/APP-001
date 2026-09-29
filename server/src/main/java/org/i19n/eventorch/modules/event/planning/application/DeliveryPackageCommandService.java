@@ -111,6 +111,7 @@ public class DeliveryPackageCommandService {
     @Transactional
     public DeliveryPackage create(String eventIdOrSlug, CreatePackageCommand command) {
         Event event = requireEvent(eventIdOrSlug);
+        requireOpenCoordination(event);
         validateCreate(event, command);
         CoordinationPlan plan = initializationService.initialize(event).plan();
 
@@ -247,25 +248,41 @@ public class DeliveryPackageCommandService {
         TemplateContentsCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        // Seeding template contents is operational setup, so it is refused on an
-        // archived package the same as any other change.
+        requireOpenCoordination(event);
+        commercialPort.lockPackageForTemplateRepair(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+        // The package lock stays held until the missing records are committed.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageTeamMember accountable = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .findFirst()
             .orElse(null);
-        boolean hasDeliverables =
-            !commercialPort.findDeliverablesByPackageId(packageId).isEmpty();
+        var allocationLabels = commercialPort.findActiveAllocationsByPackageId(packageId).stream()
+            .map(item -> templateKey(item.getLabel())).collect(java.util.stream.Collectors.toSet());
+        var serviceNames = commercialPort.findActiveEngagementsByPackageId(packageId).stream()
+            .map(item -> templateKey(item.getName())).collect(java.util.stream.Collectors.toSet());
+        var deliverableNames = commercialPort.findDeliverablesByPackageId(packageId).stream()
+            .map(item -> templateKey(item.getName())).collect(java.util.stream.Collectors.toSet());
+        var taskTitles = collaborationService
+            .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION").stream()
+            .filter(item -> packageId.equals(item.getParentContextId())
+                && "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .map(item -> templateKey(item.getTitle()))
+            .collect(java.util.stream.Collectors.toSet());
         TemplateContentsCommand missingOnly = new TemplateContentsCommand(
-            commercialPort.findActiveAllocationsByPackageId(packageId).isEmpty()
-                ? command.budgetPurposes() : List.of(),
-            commercialPort.findActiveEngagementsByPackageId(packageId).isEmpty()
-                ? command.providerServices() : List.of(),
-            !hasDeliverables
-                ? command.deliverables() : List.of(),
-            !hasDeliverables
-                ? command.tasks() : List.of()
+            command.budgetPurposes().stream()
+                .filter(item -> allocationLabels.add(templateKey(item.label()))).toList(),
+            command.providerServices().stream()
+                .filter(item -> serviceNames.add(templateKey(item.name()))).toList(),
+            command.deliverables().stream()
+                .filter(item -> deliverableNames.add(templateKey(item.name()))).toList(),
+            command.tasks().stream()
+                .filter(item -> taskTitles.add(templateKey(item.title()))).toList()
         );
+        if (missingOnly.budgetPurposes().isEmpty() && missingOnly.providerServices().isEmpty()
+            && missingOnly.deliverables().isEmpty() && missingOnly.tasks().isEmpty()) {
+            return deliveryPackage;
+        }
         createTemplateContents(eventIdOrSlug, deliveryPackage, accountable, missingOnly);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -279,6 +296,20 @@ public class DeliveryPackageCommandService {
             null
         );
         return deliveryPackage;
+    }
+
+    private static String templateKey(String value) {
+        return value.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private static void requireOpenCoordination(Event event) {
+        StageStatus status = event.getStageStatus(EventStage.COORDINATION);
+        if (!event.isConceptLocked()
+            || event.getStageStatus(EventStage.CONCEPT) != StageStatus.COMPLETE
+            || (status != StageStatus.IN_PROGRESS && status != StageStatus.READY_FOR_GATE)) {
+            throw new IllegalStateException(
+                "Approve the Concept and open Coordination before changing the delivery plan.");
+        }
     }
 
     /** Adds or updates one package-team member while preserving ended history. */

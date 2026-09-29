@@ -30,7 +30,9 @@ interface DeliveryPackageBoardProps {
     packageName: string,
   ) => void;
   readonly canCreate?: boolean;
+  readonly emptyDescription?: string;
   readonly archived?: boolean;
+  readonly finished?: boolean;
   readonly currency?: string;
   readonly readinessChecks?: readonly PlanningReadinessCheck[];
   readonly coordinationComplete?: boolean;
@@ -72,7 +74,7 @@ function PackageBoardSkeleton() {
   return (
     <div
       aria-label="Loading delivery packages"
-      className="mt-5 divide-y divide-border rounded-xl bg-surface "
+      className="mt-5 flex flex-col gap-2 rounded-xl bg-surface"
     >
       {[0, 1, 2].map((row) => (
         <div
@@ -103,7 +105,9 @@ export function DeliveryPackageBoard({
   isLoading,
   onCreate,
   canCreate = true,
+  emptyDescription,
   archived = false,
+  finished = false,
   currency = "GBP",
   readinessChecks = [],
   coordinationComplete = false,
@@ -125,16 +129,17 @@ export function DeliveryPackageBoard({
 
   if (isLoading) return <PackageBoardSkeleton />;
 
-  if (packages.length === 0 && !archived) {
+  if (packages.length === 0 && !archived && !finished) {
     return (
       <EmptyState
         className="mt-5 min-h-72 bg-surface border border-border"
         icon={<Icon name="Briefcase" size={20} />}
         title="Build the first delivery package"
         description={
-          canCreate
+          emptyDescription ??
+          (canCreate
             ? "Start with one approved outcome. Give it an owner, a commercial allowance, provider needs, and the evidence required for approval."
-            : "There are no delivery packages to review yet. The Lead Planner or coordination authority must create the first package."
+            : "There are no delivery packages to review yet. The Lead Planner or coordination authority must create the first package.")
         }
         actions={
           canCreate ? (
@@ -148,7 +153,7 @@ export function DeliveryPackageBoard({
   }
 
   return (
-    <div className="mt-5 divide-y divide-border rounded-xl bg-surface ">
+    <div className="mt-5 flex flex-col gap-2 rounded-xl bg-surface">
       {packages.map((deliveryPackage) => {
         const nextAction = coordinationComplete
           ? undefined
@@ -169,7 +174,7 @@ export function DeliveryPackageBoard({
             className={
               archived
                 ? "grid gap-5 bg-surface-subtle/50 px-5 py-5 opacity-60 grayscale lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
-                : "grid gap-5 px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+                : "grid gap-5 rounded-lg px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
             }
             key={deliveryPackage.id}
           >
@@ -180,7 +185,7 @@ export function DeliveryPackageBoard({
                 </span>
                 <Badge
                   variant={
-                    archived
+                    archived || finished
                       ? "secondary"
                       : nextAction && deliveryPackage.health === "ON_TRACK"
                         ? "outline"
@@ -189,11 +194,13 @@ export function DeliveryPackageBoard({
                 >
                   {archived
                     ? "Archived"
-                    : coordinationComplete
-                      ? "In Control"
-                      : nextAction && deliveryPackage.health === "ON_TRACK"
-                        ? "Planning incomplete"
-                        : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                    : finished
+                      ? "Finished"
+                      : coordinationComplete
+                        ? "In Control"
+                        : nextAction && deliveryPackage.health === "ON_TRACK"
+                          ? "Planning incomplete"
+                          : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
               </div>
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">

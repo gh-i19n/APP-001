@@ -39,7 +39,8 @@ public record CoordinationCommercialWorkspaceResponse(
     /** Maps the application read model into the public API contract. */
     public static CoordinationCommercialWorkspaceResponse from(
         CoordinationCommercialQueryService.Workspace workspace,
-        DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        DeemedAcceptanceEvaluator deemedAcceptanceEvaluator,
+        boolean includeLedgerEntries
     ) {
         return new CoordinationCommercialWorkspaceResponse(
             workspace.eventId(),
@@ -47,7 +48,9 @@ public record CoordinationCommercialWorkspaceResponse(
             CoordinationPlanDto.from(workspace.coordinationPlan()),
             CommercialBudgetDto.from(workspace.commercialBudget()),
             workspace.commercialPosition(),
-            workspace.ledgerEntries().stream().map(CommercialLedgerEntryDto::from).toList(),
+            includeLedgerEntries
+                ? workspace.ledgerEntries().stream().map(CommercialLedgerEntryDto::from).toList()
+                : List.of(),
             workspace.packages().stream()
                 .map(view -> DeliveryPackageDto.from(
                     view, workspace.eventStartDate(), deemedAcceptanceEvaluator))

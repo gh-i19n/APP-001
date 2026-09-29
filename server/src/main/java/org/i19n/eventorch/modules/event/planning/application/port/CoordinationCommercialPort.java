@@ -34,6 +34,9 @@ public interface CoordinationCommercialPort {
 
     Optional<DeliveryPackage> findPackageByIdAndEventId(UUID packageId, UUID eventId);
 
+    /** Serializes template repair for one package so concurrent retries cannot seed the same item. */
+    Optional<DeliveryPackage> lockPackageForTemplateRepair(UUID packageId, UUID eventId);
+
     List<DeliveryPackage> findPackagesByPlanId(UUID coordinationPlanId);
 
     DeliveryPackage savePackage(DeliveryPackage deliveryPackage);

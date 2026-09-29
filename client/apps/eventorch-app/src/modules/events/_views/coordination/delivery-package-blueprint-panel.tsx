@@ -17,6 +17,21 @@ interface DeliveryPackageBlueprintPanelProps {
   ) => void;
   readonly onCreateCustom: () => void;
   readonly onOpenChange: (open: boolean) => void;
+  readonly isCompleting?: boolean;
+}
+
+const templateKey = (value: string) =>
+  value.trim().replace(/\s+/g, " ").toLowerCase();
+
+function includesMissing<T>(
+  expected: readonly T[] | undefined,
+  present: readonly string[],
+  label: (item: T) => string,
+): boolean {
+  return (
+    expected?.some((item) => !present.includes(templateKey(label(item)))) ??
+    false
+  );
 }
 
 interface DeliveryPackageBlueprint {
@@ -291,6 +306,7 @@ export function DeliveryPackageBlueprintPanel({
   onCompleteBlueprint,
   onCreateCustom,
   onOpenChange,
+  isCompleting = false,
 }: DeliveryPackageBlueprintPanelProps) {
   const packageByBlueprint = new Map(
     packages
@@ -322,19 +338,41 @@ export function DeliveryPackageBlueprintPanel({
             Create custom package
           </MainButton>
         </div>
-        <div className="divide-y divide-border rounded-xl bg-surface px-5 ">
+        <div className="flex flex-col gap-2 rounded-xl bg-surface p-2">
           {BLUEPRINTS.map((blueprint) => {
             const acceptedPackage = packageByBlueprint.get(blueprint.id);
             const accepted = Boolean(acceptedPackage);
             const incomplete =
               acceptedPackage !== undefined &&
-              (acceptedPackage.allocations.length === 0 ||
-                acceptedPackage.serviceEngagements.length === 0 ||
-                acceptedPackage.deliverables.length === 0 ||
-                acceptedPackage.tasks.length === 0);
+              (includesMissing(
+                blueprint.draft.budgetPurposes,
+                acceptedPackage.allocations.map((item) =>
+                  templateKey(item.label),
+                ),
+                (item) => item.label,
+              ) ||
+                includesMissing(
+                  blueprint.draft.providerServices,
+                  acceptedPackage.serviceEngagements.map((item) =>
+                    templateKey(item.name),
+                  ),
+                  (item) => item.name,
+                ) ||
+                includesMissing(
+                  blueprint.draft.deliverables,
+                  acceptedPackage.deliverables.map((item) =>
+                    templateKey(item.name),
+                  ),
+                  (item) => item.name,
+                ) ||
+                includesMissing(
+                  blueprint.draft.tasks,
+                  acceptedPackage.tasks.map((item) => templateKey(item.title)),
+                  (item) => item.title,
+                ));
             return (
               <article
-                className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                className="grid gap-4 rounded-lg px-3 py-4 hover:bg-surface-subtle sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 key={blueprint.id}
               >
                 <div className="min-w-0">
@@ -358,7 +396,7 @@ export function DeliveryPackageBlueprintPanel({
                   </p>
                 </div>
                 <MainButton
-                  isDisabled={accepted && !incomplete}
+                  isDisabled={isCompleting || (accepted && !incomplete)}
                   size="sm"
                   variant={accepted ? "outline" : "primaryOutline"}
                   onClick={() => {
