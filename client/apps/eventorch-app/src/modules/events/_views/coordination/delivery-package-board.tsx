@@ -14,9 +14,17 @@ import type {
 } from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import {
-  DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
+  PACKAGE_STATUS_LABELS,
 } from "./planner-language";
+
+const PACKAGE_WORKSPACE_TABS = new Set([
+  "overview",
+  "budget",
+  "delivery",
+  "outputs",
+  "decisions",
+]);
 
 interface DeliveryPackageBoardProps {
   readonly eventId?: string;
@@ -41,10 +49,9 @@ interface DeliveryPackageBoardProps {
 /** Converts package health into the shared semantic status variants. */
 function healthVariant(
   health: DeliveryPackage["health"],
-): "success" | "warning" | "danger" {
+): "warning" | "danger" {
   if (health === "BLOCKED") return "danger";
-  if (health === "AT_RISK") return "warning";
-  return "success";
+  return "warning";
 }
 
 /** Resolves the accountable planner from the package's operating team. */
@@ -57,7 +64,7 @@ function accountableOwner(
   );
   return (
     teamMembers.find((member) => member.id === accountable?.teamMemberId)
-      ?.name ?? "Package Lead needed"
+      ?.name ?? "Not assigned"
   );
 }
 
@@ -74,18 +81,19 @@ function PackageBoardSkeleton() {
   return (
     <div
       aria-label="Loading delivery packages"
-      className="mt-5 flex flex-col gap-3"
+      className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2"
     >
-      {[0, 1, 2].map((row) => (
+      {[0, 1, 2, 3].map((row) => (
         <div
-          className="grid gap-4 rounded-lg border border-border bg-surface px-4 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1fr)_auto]"
+          className="flex min-h-40 flex-col gap-4 rounded-lg border border-border bg-surface p-4 sm:p-5"
           key={row}
         >
-          <div className="space-y-3">
+          <div className="min-w-0 flex-1 space-y-3">
             <Skeleton className="h-5 w-2/5" />
             <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-1/2" />
           </div>
-          <Skeleton className="h-9 w-28" />
+          <Skeleton className="mt-auto h-9 w-36" />
         </div>
       ))}
     </div>
@@ -153,7 +161,7 @@ export function DeliveryPackageBoard({
   }
 
   return (
-    <div className="mt-5 flex flex-col gap-3">
+    <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {packages.map((deliveryPackage) => {
         const nextAction = coordinationComplete
           ? undefined
@@ -169,94 +177,86 @@ export function DeliveryPackageBoard({
         const packageHref = eventId
           ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
           : undefined;
+        const readinessTab = nextAction?.route
+          ? new URLSearchParams(
+              nextAction.route.split("?")[1]?.split("#")[0] ?? "",
+            ).get("tab")
+          : null;
+        const workspaceHref =
+          packageHref &&
+          readinessTab &&
+          PACKAGE_WORKSPACE_TABS.has(readinessTab)
+            ? `${packageHref}?tab=${encodeURIComponent(readinessTab)}`
+            : packageHref;
+        const statusLabel = archived
+          ? "Archived"
+          : finished
+            ? "Finished"
+            : coordinationComplete
+              ? "In Control"
+              : deliveryPackage.lifecycleStatus === "DRAFT" &&
+                  deliveryPackage.reviewFeedback
+                ? "Changes requested"
+                : deliveryPackage.lifecycleStatus === "DRAFT" &&
+                    nextAction?.code === "PACKAGE_PLANS_CONFIRMED"
+                  ? "Awaiting submission"
+                  : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
         return (
           <article
             className={
               archived
-                ? "grid gap-4 rounded-lg border border-border bg-surface-subtle px-4 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(17rem,1.1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-6"
-                : "grid gap-4 rounded-lg border border-border bg-surface px-4 py-4 transition-colors hover:bg-surface-hover sm:px-5 sm:py-5 lg:grid-cols-[minmax(17rem,1.1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-6"
+                ? "flex h-full min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-subtle p-4 sm:p-5"
+                : "flex h-full min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-hover sm:p-5"
             }
             key={deliveryPackage.id}
           >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[13px] font-medium text-foreground-muted">
-                  {deliveryPackage.packageCode}
-                </span>
-                {archived || finished || coordinationComplete ? (
-                  <Badge variant="secondary">
-                    {archived
-                      ? "Archived"
-                      : finished
-                        ? "Finished"
-                        : "In Control"}
-                  </Badge>
-                ) : null}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h3 className="m-0 text-base font-semibold tracking-tight text-foreground">
+                  {deliveryPackage.name}
+                </h3>
+                <Badge variant="secondary">{statusLabel}</Badge>
                 {!archived &&
                 !finished &&
-                !coordinationComplete &&
-                nextAction ? (
-                  <Badge variant="outline">Planning incomplete</Badge>
-                ) : null}
-                {!archived && !finished ? (
+                deliveryPackage.health !== "ON_TRACK" ? (
                   <Badge variant={healthVariant(deliveryPackage.health)}>
-                    Health: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                    Delivery: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                   </Badge>
                 ) : null}
               </div>
-              <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
-                {deliveryPackage.name}
-              </h3>
-              <p className="m-0 mt-1 line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+              <p className="m-0 mt-1 max-w-[72ch] text-sm leading-relaxed text-foreground-muted">
                 {deliveryPackage.outcome}
               </p>
+              <dl className="m-0 mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-5">
+                <div className="flex gap-1.5">
+                  <dt className="text-foreground-muted">Lead</dt>
+                  <dd className="m-0 font-medium text-foreground">
+                    {accountableOwner(deliveryPackage, teamMembers)}
+                  </dd>
+                </div>
+                {!archived && deliveryPackage.allocations.length > 0 ? (
+                  <div className="flex gap-1.5">
+                    <dt className="text-foreground-muted">Budget</dt>
+                    <dd className="m-0 font-medium text-foreground">
+                      {formatCurrency(
+                        allocatedAmount(deliveryPackage),
+                        currency,
+                      )}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
             </div>
-            <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-4 text-sm sm:grid-cols-4 lg:grid-cols-2">
-              <div>
-                <dt className="text-[13px] leading-5 text-foreground-muted">
-                  Package lead
-                </dt>
-                <dd className="m-0 mt-0.5 font-medium text-foreground">
-                  {accountableOwner(deliveryPackage, teamMembers)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] leading-5 text-foreground-muted">
-                  Delivery approach
-                </dt>
-                <dd className="m-0 mt-0.5 font-medium text-foreground">
-                  {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] leading-5 text-foreground-muted">
-                  Allocated budget
-                </dt>
-                <dd className="m-0 mt-0.5 font-medium text-foreground">
-                  {formatCurrency(allocatedAmount(deliveryPackage), currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] leading-5 text-foreground-muted">
-                  Plan contents
-                </dt>
-                <dd className="m-0 mt-0.5 font-medium text-foreground">
-                  {deliveryPackage.tasks.length} tasks,{" "}
-                  {deliveryPackage.deliverables.length} outputs,{" "}
-                  {deliveryPackage.serviceEngagements.length} services
-                </dd>
-              </div>
-            </dl>
-            <div className="min-w-0 sm:min-w-44 lg:text-right">
+            <div className="mt-auto self-end pt-1">
               <MainButton
-                href={packageHref}
+                href={workspaceHref}
                 icon={<Icon name="ArrowRight" size={14} />}
-                isDisabled={!packageHref}
+                isDisabled={!workspaceHref}
                 isRightIconVisible
                 size="sm"
                 variant="primaryOutline"
               >
-                Open workspace
+                Open package
               </MainButton>
             </div>
           </article>

@@ -516,6 +516,7 @@ export function MasterPlanView() {
                 <DeliveryPackageBoard
                   finished
                   canCreate={false}
+                  currency={currency}
                   eventId={eventId}
                   isLoading={false}
                   packages={finishedPackages}
