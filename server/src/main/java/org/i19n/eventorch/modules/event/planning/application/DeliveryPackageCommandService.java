@@ -1286,6 +1286,50 @@ public class DeliveryPackageCommandService {
         validateSchedule(command.targetStartDate(), command.targetEndDate());
         validatePreparationStartsBeforeEvent(event, command.targetStartDate());
         validateReadinessOutsideEvent(event, command.targetEndDate());
+        validateInitialEstimateCapacity(command);
+    }
+
+    /** Keeps reviewed provider estimates within the package budget at creation time. */
+    private void validateInitialEstimateCapacity(CreatePackageCommand command) {
+        List<InitialProviderService> services = command.providerServices() == null
+            ? List.of() : command.providerServices();
+        List<InitialBudgetPurpose> purposes = command.budgetPurposes() == null
+            ? List.of() : command.budgetPurposes();
+        BigDecimal estimateTotal = BigDecimal.ZERO;
+        for (InitialProviderService service : services) {
+            if (service == null || service.estimatedAmount() == null
+                || service.estimatedAmount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException(
+                    "Provider service estimates must be zero or greater.");
+            }
+            estimateTotal = estimateTotal.add(service.estimatedAmount());
+        }
+        boolean fundingIsResolved = command.budgetTreatment() != null
+            && command.budgetTreatment() != PackageBudgetTreatment.TO_BE_ESTIMATED;
+        if (!fundingIsResolved) {
+            if (estimateTotal.signum() <= 0 && purposes.isEmpty()) {
+                return;
+            }
+            throw new IllegalArgumentException(
+                "Choose a funding source before setting aside the package budget.");
+        }
+        if (purposes.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Set a package budget before creating this package.");
+        }
+        BigDecimal packageBudget = BigDecimal.ZERO;
+        for (InitialBudgetPurpose purpose : purposes) {
+            if (purpose == null || purpose.amount() == null
+                || purpose.amount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException(
+                    "Package budget amounts must be zero or greater.");
+            }
+            packageBudget = packageBudget.add(purpose.amount());
+        }
+        if (packageBudget.compareTo(estimateTotal) < 0) {
+            throw new IllegalArgumentException(
+                "The package budget must cover the provider service estimates.");
+        }
     }
 
     /** Enforces the minimum package definition before work becomes executable. */

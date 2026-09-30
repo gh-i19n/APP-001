@@ -149,7 +149,7 @@ export function MasterPlanView() {
       }
     : null
   const canGovernCoordination = canEventAction(actor, 'GOVERN_COORDINATION')
-  const isLeadPlanner = authorization.data?.myEventRole === 'LEAD_PLANNER'
+  const canApprovePlan = canEventAction(actor, 'APPROVE_PLAN')
   const applyTemplate = useApplyDeliveryPackageTemplateMutation(eventId)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -194,7 +194,7 @@ export function MasterPlanView() {
     Boolean(readiness.data) &&
     canGovernCoordination &&
     Boolean(workspace?.guardrail?.confirmedAt)
-  const showApprovalBanner = activePackages.length > 0 && isLeadPlanner
+  const showApprovalBanner = activePackages.length > 0
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
@@ -344,11 +344,15 @@ export function MasterPlanView() {
             />
             {showApprovalBanner ? (
               <section
-                className={cn('rounded-xl mt-7 bg-primary-subtle p-10 border-border sm:flex flex-col sm:justify-between')}
+                className={cn(
+                  'mt-7 flex flex-col items-center justify-center gap-5 rounded-xl border border-border bg-primary-subtle p-6',
+                )}
               >
-                <div>
+                <div className={cn('w-full max-w-2xl')}>
                   <p className={cn('m-0 text-xs font-semibold text-primary')}>
-                    Delivery baseline
+                    {coordinationComplete
+                      ? 'Delivery baseline'
+                      : 'Plan review'}
                   </p>
                   <h2
                     className={cn(
@@ -356,19 +360,35 @@ export function MasterPlanView() {
                     )}
                   >
                     <NumericText>
-                      {workspace?.plan?.latestBaselineVersion
-                        ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
-                        : 'Ready to approve the delivery plan?'}
+                      {coordinationComplete
+                        ? workspace?.plan?.latestBaselineVersion
+                          ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
+                          : 'Approved delivery plan'
+                        : readiness.isError
+                          ? 'Couldn’t load plan checks'
+                          : readiness.isLoading || !readiness.data
+                            ? 'Checking your delivery plan'
+                            : readiness.data.ready
+                              ? 'Ready for approval'
+                              : 'A few checks still need attention'}
                     </NumericText>
                   </h2>
-                  <p className={cn('m-0 mt-1 max-w-2xl text-sm font-light')}>
+                  <p className={cn('m-0 mt-2 text-sm font-light')}>
                     {coordinationComplete
-                      ? 'This approved version is the reference Control uses to identify changes in dates, scope, ownership, and cost.'
-                      : 'Check Readiness first. Approval freezes the agreed packages, owners, dates, outputs, services, and budget as an auditable version.'}
+                      ? 'This approved plan is the reference for tracking changes to scope, owners, dates, and cost in Control.'
+                      : readiness.isError
+                        ? 'Open the checklist to review the current plan checks before making an approval decision.'
+                        : readiness.isLoading || !readiness.data
+                          ? 'We’re checking package owners, dates, deliverables, services, and budget before approval.'
+                          : readiness.data.ready
+                            ? canApprovePlan
+                              ? 'All required checks are complete. Review the checklist, then approve the plan to save its baseline and move the event into Control.'
+                              : 'All required checks are complete. An authorized approver can now approve the plan.'
+                            : 'Complete the remaining package and budget checks before an approver can approve the plan.'}
                   </p>
                 </div>
                 <MainButton
-                  className={cn('w-fit')}
+                  className={cn('w-fit self-start')}
                   href={
                     coordinationComplete
                       ? `/events/${eventId}/control/centre`
@@ -385,9 +405,9 @@ export function MasterPlanView() {
                 >
                   {coordinationComplete
                     ? 'Open Control Centre'
-                    : readiness.data?.ready
-                      ? 'Review and approve the plan'
-                      : 'Review readiness'}
+                    : canApprovePlan
+                      ? 'Review checklist'
+                      : 'View checklist'}
                 </MainButton>
               </section>
             ) : null}
@@ -585,6 +605,7 @@ export function MasterPlanView() {
           {eventId ? (
             <CreateDeliveryPackageDialog
               eventId={eventId}
+              currency={currency}
               initialDraft={packageDraft}
               open={createOpen}
               teamMembers={teamQuery.data ?? []}

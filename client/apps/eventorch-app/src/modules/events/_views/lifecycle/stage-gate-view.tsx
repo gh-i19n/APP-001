@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@eventorch/ui/components/badge";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import {
   Card,
@@ -80,10 +81,14 @@ export function StageGateView({
   const handover = useCoordinationControlHandoverMutation(eventId);
   const blueprint = usePlannerEventBlueprint(eventId);
   const authorization = useEventAuthorization(eventId);
-  const canManageLifecycle = canEventAction(
-    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
-    "MANAGE_LIFECYCLE",
-  );
+  const actor = authorization.data
+    ? {
+        role: authorization.data.myEventRole,
+        permissions: authorization.data.myPermissions,
+      }
+    : null;
+  const canManageLifecycle = canEventAction(actor, "MANAGE_LIFECYCLE");
+  const canApprovePlan = canEventAction(actor, "APPROVE_PLAN");
   const readiness = useStageReadiness(eventId, stageNavigation.stage);
   const startStage = useStartStageMutation();
   const markReady = useMarkStageReadyMutation();
@@ -222,6 +227,26 @@ export function StageGateView({
             </Card>
           ) : readiness.isLoading ? (
             <Skeleton className="h-40 w-full rounded-lg" />
+          ) : readiness.isError ? (
+            <InlineNotice
+              icon={<Icon name="Warning2" size={16} />}
+              title="Readiness could not be loaded"
+              tone="risk"
+            >
+              <div className="flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
+                <span>
+                  Refresh the checklist before continuing. Approval stays
+                  unavailable until the current checks load.
+                </span>
+                <MainButton
+                  onClick={() => void readiness.refetch()}
+                  size="sm"
+                  variant="outline"
+                >
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
           ) : evaluated ? (
             <div className="space-y-4">
               {groups.map((group) => (
@@ -261,14 +286,46 @@ export function StageGateView({
                               </span>
                             ) : null}
                             {!check.complete && check.route ? (
-                              <MainButton
-                                className="mt-1 h-auto px-0 py-0 text-xs text-primary shadow-none hover:bg-transparent hover:text-primary"
-                                href={check.route}
-                                size="link"
-                                variant="link"
-                              >
-                                Review
-                              </MainButton>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                {eventId &&
+                                stage === "coordination" &&
+                                check.references.some(
+                                  (reference) =>
+                                    reference.type === "DELIVERY_PACKAGE",
+                                ) ? (
+                                  check.references
+                                    .filter(
+                                      (reference) =>
+                                        reference.type === "DELIVERY_PACKAGE",
+                                    )
+                                    .map((reference) => {
+                                      const tab = check.route?.match(
+                                        /[?&]tab=([^&]+)/,
+                                      )?.[1];
+                                      const href = `/events/${eventId}/coordination/packages/${encodeURIComponent(reference.id)}${tab ? `?tab=${tab}` : ""}`;
+                                      return (
+                                        <MainButton
+                                          className="h-auto px-0 py-0 text-xs text-primary shadow-none hover:bg-transparent hover:text-primary"
+                                          href={href}
+                                          key={reference.id}
+                                          size="link"
+                                          variant="link"
+                                        >
+                                          Open {reference.label}
+                                        </MainButton>
+                                      );
+                                    })
+                                ) : (
+                                  <MainButton
+                                    className="h-auto px-0 py-0 text-xs text-primary shadow-none hover:bg-transparent hover:text-primary"
+                                    href={check.route}
+                                    size="link"
+                                    variant="link"
+                                  >
+                                    Review
+                                  </MainButton>
+                                )}
+                              </div>
                             ) : null}
                           </span>
                         </li>
@@ -295,12 +352,12 @@ export function StageGateView({
         stage === "coordination" &&
         status !== "COMPLETE" ? (
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            {!canManageLifecycle ? (
+            {!canApprovePlan ? (
               <p className="m-0 text-xs text-foreground-muted">
                 Final approval is completed by the Lead Planner.
               </p>
             ) : null}
-            {canManageLifecycle &&
+            {canApprovePlan &&
             (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
               <MainButton
                 disabled={

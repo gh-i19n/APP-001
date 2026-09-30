@@ -55,7 +55,7 @@ export interface DeliveryPackageDraft {
   readonly sourceType?: string;
   readonly sourceReference?: string;
   readonly scheduleWindow?: PackageScheduleWindow;
-  /** Legacy template data; package budgets are now set after creation. */
+  /** Package budget purposes to create with the reviewed draft. */
   readonly budgetPurposes?: readonly {
     readonly label: string;
     readonly amount: number;
@@ -76,6 +76,7 @@ export interface DeliveryPackageDraft {
 
 interface CreateDeliveryPackageDialogProps {
   readonly eventId: string;
+  readonly currency: string;
   readonly open: boolean;
   readonly teamMembers: readonly EventTeamMemberResponse[];
   readonly teamLoading?: boolean;
@@ -92,9 +93,18 @@ function currentLocalDate(): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+function formatCurrency(amount: number, currency: string): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
 /** Provides the minimum fields needed to create a real outcome boundary. */
 export function CreateDeliveryPackageDialog({
   eventId,
+  currency,
   open,
   teamMembers,
   teamLoading = false,
@@ -115,6 +125,7 @@ export function CreateDeliveryPackageDialog({
   const [strategy, setStrategy] = useState<DeliveryStrategy>("UNDECIDED");
   const [budgetTreatment, setBudgetTreatment] =
     useState<PackageBudgetTreatment>("TO_BE_ESTIMATED");
+  const [packageBudget, setPackageBudget] = useState("");
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetStartDate, setTargetStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
@@ -139,6 +150,41 @@ export function CreateDeliveryPackageDialog({
       (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
     ) ||
     tasks.some((item) => !item.title.trim());
+  const serviceEstimateTotal = providerServices.reduce(
+    (total, service) => total + service.estimatedAmount,
+    0,
+  );
+  const packageBudgetAmount = packageBudget.trim()
+    ? Number(packageBudget)
+    : null;
+  const estimateBudgetError = (() => {
+    if (
+      packageBudgetAmount !== null &&
+      (!Number.isFinite(packageBudgetAmount) || packageBudgetAmount < 0)
+    ) {
+      return "Enter a valid package budget.";
+    }
+    if (
+      budgetTreatment !== "TO_BE_ESTIMATED" &&
+      packageBudgetAmount === null
+    ) {
+      return "Add a package budget before creating this draft.";
+    }
+    if (serviceEstimateTotal <= 0) return null;
+    if (budgetTreatment === "TO_BE_ESTIMATED") {
+      return "Choose a funding source before setting limits for provider estimates.";
+    }
+    if (packageBudgetAmount === null) {
+      return "Add a package budget to validate the provider service estimates.";
+    }
+    if (
+      Math.round(serviceEstimateTotal * 100) >
+      Math.round(packageBudgetAmount * 100)
+    ) {
+      return `Provider service estimates exceed the package budget by ${formatCurrency(serviceEstimateTotal - packageBudgetAmount, currency)}.`;
+    }
+    return null;
+  })();
   const requiresOwner = true;
   const invalidDateRange =
     Boolean(targetStartDate && targetEndDate) &&
@@ -166,6 +212,16 @@ export function CreateDeliveryPackageDialog({
     setScope(initialDraft?.scope ?? "");
     setStrategy(initialDraft?.deliveryStrategy ?? "UNDECIDED");
     setBudgetTreatment(initialDraft?.budgetTreatment ?? "TO_BE_ESTIMATED");
+    setPackageBudget(
+      initialDraft?.budgetPurposes?.length
+        ? String(
+            initialDraft.budgetPurposes.reduce(
+              (total, purpose) => total + purpose.amount,
+              0,
+            ),
+          )
+        : "",
+    );
     setOwnerId(undefined);
     setTargetStartDate("");
     setTargetEndDate("");
@@ -191,6 +247,10 @@ export function CreateDeliveryPackageDialog({
         scope,
         deliveryStrategy: strategy,
         budgetTreatment,
+        budgetPurposes:
+          budgetTreatment !== "TO_BE_ESTIMATED" && packageBudgetAmount !== null
+            ? [{ label: "Package budget", amount: packageBudgetAmount }]
+            : [],
         accountableTeamMemberId: ownerId,
         targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
@@ -213,6 +273,7 @@ export function CreateDeliveryPackageDialog({
           setScope("");
           setStrategy("UNDECIDED");
           setBudgetTreatment("TO_BE_ESTIMATED");
+          setPackageBudget("");
           setOwnerId(undefined);
           setTargetStartDate("");
           setTargetEndDate("");
@@ -251,6 +312,7 @@ export function CreateDeliveryPackageDialog({
               !outcome.trim() ||
               !scope.trim() ||
               strategy === "UNDECIDED" ||
+              Boolean(estimateBudgetError) ||
               !ownerId ||
               !targetStartDate ||
               !targetEndDate ||
@@ -381,32 +443,41 @@ export function CreateDeliveryPackageDialog({
                 </p>
               </div>
               <div className="grid gap-4 @md:grid-cols-2">
-                <Field className="min-w-0">
-                  <FieldLabel htmlFor="package-delivery-strategy">
-                    Delivery approach
+                <Field
+                  className="min-w-0"
+                  data-invalid={Boolean(estimateBudgetError)}
+                >
+                  <FieldLabel htmlFor="package-budget">
+                    Package budget ({currency})
                   </FieldLabel>
-                  <Select
-                    value={strategy}
-                    onValueChange={(value) =>
-                      setStrategy(value as DeliveryStrategy)
+                  <Input
+                    id="package-budget"
+                    aria-describedby="package-budget-guidance"
+                    aria-invalid={Boolean(estimateBudgetError)}
+                    disabled={budgetTreatment === "TO_BE_ESTIMATED"}
+                    min="0"
+                    placeholder="Enter amount"
+                    step="0.01"
+                    type="number"
+                    value={packageBudget}
+                    onChange={(event) => setPackageBudget(event.target.value)}
+                  />
+                  <p
+                    id="package-budget-guidance"
+                    aria-live={estimateBudgetError ? "assertive" : "polite"}
+                    className={
+                      estimateBudgetError
+                        ? "m-0 text-xs text-danger"
+                        : "m-0 text-xs text-foreground-muted"
                     }
                   >
-                    <SelectTrigger
-                      id="package-delivery-strategy"
-                      className="w-full min-w-0"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(DELIVERY_STRATEGY_LABELS).map(
-                        ([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectContent>
-                  </Select>
+                    {estimateBudgetError ??
+                      (budgetTreatment === "TO_BE_ESTIMATED"
+                        ? "Choose a funding source to set aside a package budget."
+                        : packageBudgetAmount === null
+                          ? "Enter a package budget to check provider service estimates."
+                          : `Provider estimates: ${formatCurrency(serviceEstimateTotal, currency)} of ${formatCurrency(packageBudgetAmount, currency)}.`)}
+                  </p>
                 </Field>
                 <Field className="min-w-0">
                   <FieldLabel htmlFor="package-budget-treatment">
@@ -426,6 +497,33 @@ export function CreateDeliveryPackageDialog({
                     </SelectTrigger>
                     <SelectContent>
                       {Object.entries(BUDGET_TREATMENT_LABELS).map(
+                        ([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="min-w-0 @md:col-span-2">
+                  <FieldLabel htmlFor="package-delivery-strategy">
+                    Delivery approach
+                  </FieldLabel>
+                  <Select
+                    value={strategy}
+                    onValueChange={(value) =>
+                      setStrategy(value as DeliveryStrategy)
+                    }
+                  >
+                    <SelectTrigger
+                      id="package-delivery-strategy"
+                      className="w-full min-w-0"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(DELIVERY_STRATEGY_LABELS).map(
                         ([value, label]) => (
                           <SelectItem key={value} value={value}>
                             {label}

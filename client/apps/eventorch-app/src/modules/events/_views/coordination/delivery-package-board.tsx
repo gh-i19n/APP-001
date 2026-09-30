@@ -74,11 +74,11 @@ function PackageBoardSkeleton() {
   return (
     <div
       aria-label="Loading delivery packages"
-      className="mt-5 flex flex-col gap-2 rounded-xl bg-surface"
+      className="mt-5 flex flex-col gap-3"
     >
       {[0, 1, 2].map((row) => (
         <div
-          className="grid gap-4 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_auto]"
+          className="grid gap-4 rounded-lg border border-border bg-surface px-4 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(0,1fr)_auto]"
           key={row}
         >
           <div className="space-y-3">
@@ -153,7 +153,7 @@ export function DeliveryPackageBoard({
   }
 
   return (
-    <div className="mt-5 flex flex-col gap-2 rounded-xl bg-surface">
+    <div className="mt-5 flex flex-col gap-3">
       {packages.map((deliveryPackage) => {
         const nextAction = coordinationComplete
           ? undefined
@@ -173,72 +173,81 @@ export function DeliveryPackageBoard({
           <article
             className={
               archived
-                ? "grid gap-5 bg-surface-subtle/50 px-5 py-5 opacity-60 grayscale lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
-                : "grid gap-5 rounded-lg px-5 py-5 transition-colors hover:bg-surface-subtle lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:px-6"
+                ? "grid gap-4 rounded-lg border border-border bg-surface-subtle px-4 py-4 sm:px-5 sm:py-5 lg:grid-cols-[minmax(17rem,1.1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-6"
+                : "grid gap-4 rounded-lg border border-border bg-surface px-4 py-4 transition-colors hover:bg-surface-hover sm:px-5 sm:py-5 lg:grid-cols-[minmax(17rem,1.1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-6"
             }
             key={deliveryPackage.id}
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs lowercase font-medium text-foreground-muted/60">
+                <span className="font-mono text-[13px] font-medium text-foreground-muted">
                   {deliveryPackage.packageCode}
                 </span>
-                <Badge
-                  variant={
-                    archived || finished
-                      ? "secondary"
-                      : nextAction && deliveryPackage.health === "ON_TRACK"
-                        ? "outline"
-                        : healthVariant(deliveryPackage.health)
-                  }
-                >
-                  {archived
-                    ? "Archived"
-                    : finished
-                      ? "Finished"
-                      : coordinationComplete
-                        ? "In Control"
-                        : nextAction && deliveryPackage.health === "ON_TRACK"
-                          ? "Planning incomplete"
-                          : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                </Badge>
+                {archived || finished || coordinationComplete ? (
+                  <Badge variant="secondary">
+                    {archived
+                      ? "Archived"
+                      : finished
+                        ? "Finished"
+                        : "In Control"}
+                  </Badge>
+                ) : null}
+                {!archived &&
+                !finished &&
+                !coordinationComplete &&
+                nextAction ? (
+                  <Badge variant="outline">Planning incomplete</Badge>
+                ) : null}
+                {!archived && !finished ? (
+                  <Badge variant={healthVariant(deliveryPackage.health)}>
+                    Health: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                  </Badge>
+                ) : null}
               </div>
               <h3 className="m-0 mt-2 text-base font-semibold tracking-tight text-foreground">
                 {deliveryPackage.name}
               </h3>
-              <p className="m-0 mt-1 line-clamp-2 text-xs text-foreground-muted/70">
+              <p className="m-0 mt-1 line-clamp-2 text-sm leading-relaxed text-foreground-muted">
                 {deliveryPackage.outcome}
               </p>
             </div>
-            <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4 lg:grid-cols-2">
+            <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-4 text-sm sm:grid-cols-4 lg:grid-cols-2">
               <div>
-                <dt className="text-foreground-muted">Package Lead</dt>
-                <dd className="m-0 mt-1 font-medium text-foreground">
+                <dt className="text-[13px] leading-5 text-foreground-muted">
+                  Package lead
+                </dt>
+                <dd className="m-0 mt-0.5 font-medium text-foreground">
                   {accountableOwner(deliveryPackage, teamMembers)}
                 </dd>
               </div>
               <div>
-                <dt className="text-foreground-muted">Delivery</dt>
-                <dd className="m-0 mt-1 font-medium text-foreground">
+                <dt className="text-[13px] leading-5 text-foreground-muted">
+                  Delivery approach
+                </dt>
+                <dd className="m-0 mt-0.5 font-medium text-foreground">
                   {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
                 </dd>
               </div>
               <div>
-                <dt className="text-foreground-muted">Allocated budget</dt>
-                <dd className="m-0 mt-1 font-medium text-foreground">
+                <dt className="text-[13px] leading-5 text-foreground-muted">
+                  Allocated budget
+                </dt>
+                <dd className="m-0 mt-0.5 font-medium text-foreground">
                   {formatCurrency(allocatedAmount(deliveryPackage), currency)}
                 </dd>
               </div>
               <div>
-                <dt className="text-foreground-muted">Plan evidence</dt>
-                <dd className="m-0 mt-1 font-medium text-foreground">
-                  {deliveryPackage.tasks.length} tasks ·{" "}
-                  {deliveryPackage.deliverables.length} outputs ·{" "}
+                <dt className="text-[13px] leading-5 text-foreground-muted">
+                  Plan contents
+                </dt>
+                <dd className="m-0 mt-0.5 font-medium text-foreground">
+                  {deliveryPackage.tasks.length} tasks,{" "}
+                  {deliveryPackage.deliverables.length} outputs,{" "}
                   {deliveryPackage.serviceEngagements.length} services
                 </dd>
               </div>
             </dl>
-            <div className="min-w-44 lg:text-right">
+            <div className="min-w-0 sm:min-w-44 lg:text-right">
               <MainButton
                 href={packageHref}
                 icon={<Icon name="ArrowRight" size={14} />}
