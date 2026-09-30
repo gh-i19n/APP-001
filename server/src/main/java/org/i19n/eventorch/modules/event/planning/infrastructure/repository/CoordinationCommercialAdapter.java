@@ -439,6 +439,18 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
             .getResultList();
     }
 
+    /** Loads only the append-only commercial facts visible in one package workspace. */
+    @Override
+    public List<CommercialLedgerEntry> findLedgerEntriesByPackageId(UUID packageId) {
+        return entityManager.createQuery("""
+                select e from CommercialLedgerEntry e
+                where e.deliveryPackageId = :packageId
+                order by e.createdAt asc
+                """, CommercialLedgerEntry.class)
+            .setParameter("packageId", packageId)
+            .getResultList();
+    }
+
     /** Appends a commercial fact; application services never update prior entries. */
     @Override
     public CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry) {

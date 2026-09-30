@@ -32,13 +32,37 @@ const { useServiceQuery, useServiceMutation } =
   );
 
 /** Loads ADR-020's event-level package and commercial workspace. */
-export function useCoordinationCommercialWorkspace(eventId?: string) {
+export function useCoordinationCommercialWorkspace(
+  eventId?: string,
+  enabled = Boolean(eventId),
+) {
   return useServiceQuery(
     queryKeyRegistry.planning.coordinationCommercialWorkspace(
       eventId ?? "none",
     ),
     (service) => service.getCoordinationCommercialWorkspace(eventId!),
-    { enabled: !!eventId, staleTime: 10_000, retry: false },
+    { enabled: enabled && Boolean(eventId), staleTime: 10_000, retry: false },
+  );
+}
+
+/** Loads one package route without reading every package and ledger row. */
+export function useCoordinationCommercialPackageWorkspace(
+  eventId?: string,
+  packageId?: string,
+  enabled = Boolean(eventId && packageId),
+) {
+  return useServiceQuery(
+    queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(
+      eventId ?? "none",
+      packageId ?? "none",
+    ),
+    (service) =>
+      service.getCoordinationCommercialPackageWorkspace(eventId!, packageId!),
+    {
+      enabled: enabled && Boolean(eventId && packageId),
+      staleTime: 10_000,
+      retry: false,
+    },
   );
 }
 
@@ -803,6 +827,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly packageId: string;
         readonly name: string;
         readonly brief: string;
+        readonly completionCheck?: string;
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
@@ -828,6 +853,7 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly engagementId: string;
         readonly name: string;
         readonly brief: string;
+        readonly completionCheck?: string;
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
@@ -893,6 +919,32 @@ export function useTransitionPackageEngagementMutation(eventId?: string) {
         input.packageId,
         input.engagementId,
         input.status,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Accepts a delivered provider service with a service-level completion check. */
+export function useAcceptPackageServiceCompletionMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: {
+        readonly packageId: string;
+        readonly engagementId: string;
+        readonly completionNote: string;
+      },
+    ) =>
+      service.acceptPackageServiceCompletion(
+        eventId!,
+        input.packageId,
+        input.engagementId,
+        input.completionNote,
       ),
     {
       invalidateQueries: () =>
@@ -1054,6 +1106,27 @@ export function useSubmitPackageDeliverableMutation(eventId?: string) {
       input: { readonly packageId: string; readonly deliverableId: string },
     ) =>
       service.submitPackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
+/** Starts or resumes preparation by the deliverable's assigned owner. */
+export function useStartPackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly packageId: string; readonly deliverableId: string },
+    ) =>
+      service.startPackageDeliverable(
         eventId!,
         input.packageId,
         input.deliverableId,

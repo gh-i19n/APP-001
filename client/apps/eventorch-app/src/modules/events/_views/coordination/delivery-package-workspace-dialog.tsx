@@ -58,8 +58,8 @@ import {
   SelectValue,
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
 import {
@@ -73,6 +73,7 @@ import {
   useAcceptPackageDeliverableMutation,
   useAssignPackageEngagementCoordinatorMutation,
   useCoordinationCommercialWorkspace,
+  useCoordinationCommercialPackageWorkspace,
   useCreatePackageDependencyMutation,
   useCreateServiceDependencyMutation,
   useAssignPackageDeliverableOwnerMutation,
@@ -82,6 +83,7 @@ import {
   useSetServiceDependencyStatusMutation,
   useUpdateDeliveryPackageSetupMutation,
   useSubmitPackageDeliverableMutation,
+  useStartPackageDeliverableMutation,
   useTransitionDeliveryPackageMutation,
   useScheduleDeliveryPackageMutation,
   useWaivePackageDeliverableMutation,
@@ -111,7 +113,6 @@ import {
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
   PACKAGE_SCHEDULE_WINDOW_LABELS,
-  PACKAGE_STATUS_LABELS,
 } from './planner-language'
 import { CancelProviderServiceDialog } from './cancel-provider-service-dialog'
 import { EditPackageBudgetDialog } from './edit-package-budget-dialog'
@@ -241,6 +242,18 @@ function packageReadinessChecks(
         'Define acceptance criteria, a preparation owner, and a due date for every output.',
     },
     {
+      code: 'SERVICE_OUTPUTS',
+      label: 'Each provider service has a completion route',
+      complete: deliveryPackage.serviceEngagements.every((engagement) =>
+        Boolean(engagement.completionCheck?.trim()) ||
+        deliveryPackage.deliverables.some(
+          (deliverable) => deliverable.serviceEngagementId === engagement.id,
+        ),
+      ),
+      detail:
+        'Add expected deliverables to each provider service, or write a service-level completion check when there is no separate output to hand over.',
+    },
+    {
       code: 'PROVIDER' as const,
       label: requiresService
         ? 'External services and coordinators'
@@ -342,9 +355,24 @@ export function DeliveryPackageWorkspaceDialog({
   onPackageRemoved,
   page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
-  const router = useRouter()
+  const searchParams = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const requestedServiceId = searchParams.get('serviceId')
+  const initialTab: PackageWorkspaceTab =
+    requestedTab === 'budget' ||
+    requestedTab === 'delivery' ||
+    requestedTab === 'outputs' ||
+    requestedTab === 'dependencies'
+      ? requestedTab
+      : 'overview'
   const addTeamMember = useAddPackageTeamMemberMutation(eventId)
-  const workspace = useCoordinationCommercialWorkspace(eventId)
+  const eventWorkspace = useCoordinationCommercialWorkspace(eventId, !page)
+  const packageWorkspace = useCoordinationCommercialPackageWorkspace(
+    eventId,
+    deliveryPackage.id,
+    page,
+  )
+  const workspace = page ? packageWorkspace : eventWorkspace
   const createPackageDependency = useCreatePackageDependencyMutation(eventId)
   const createServiceDependency = useCreateServiceDependencyMutation(eventId)
   const setPackageDependencyStatus =
@@ -362,12 +390,15 @@ export function DeliveryPackageWorkspaceDialog({
   const assignEngagementCoordinator =
     useAssignPackageEngagementCoordinatorMutation(eventId)
   const submitDeliverable = useSubmitPackageDeliverableMutation(eventId)
+  const startDeliverable = useStartPackageDeliverableMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
   const { data: session } = useSession()
   const authorization = useEventAuthorization(eventId)
   const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null)
+  const [initialDeliverableServiceId, setInitialDeliverableServiceId] =
+    useState<string | undefined>(requestedServiceId ?? undefined)
   const [taskToEdit, setTaskToEdit] = useState<string | null>(null)
   const [taskToBlock, setTaskToBlock] = useState<PackageTask | null>(null)
   const [blockedReason, setBlockedReason] = useState('')
@@ -392,6 +423,7 @@ export function DeliveryPackageWorkspaceDialog({
   const [packageDependencyOpen, setPackageDependencyOpen] = useState(false)
   const [serviceDependencyOpen, setServiceDependencyOpen] = useState(false)
   const [targetDatesOpen, setTargetDatesOpen] = useState(false)
+  const [reopenPlanOpen, setReopenPlanOpen] = useState(false)
   const [reviewChangesOpen, setReviewChangesOpen] = useState(false)
   const [reviewNote, setReviewNote] = useState('')
   const [riskDraft, setRiskDraft] = useState<PackageHealth>(
@@ -411,7 +443,8 @@ export function DeliveryPackageWorkspaceDialog({
     useState<DeliveryStrategy>(deliveryPackage.deliveryStrategy)
   const [setupBudgetTreatment, setSetupBudgetTreatment] =
     useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment)
-  const [activeTab, setActiveTab] = useState<PackageWorkspaceTab>('overview')
+  const [activeTab, setActiveTab] =
+    useState<PackageWorkspaceTab>(initialTab)
   const [dependencyPredecessorId, setDependencyPredecessorId] = useState('')
   const [dependencyReason, setDependencyReason] = useState('')
   const [servicePredecessorId, setServicePredecessorId] = useState('')
@@ -459,11 +492,9 @@ export function DeliveryPackageWorkspaceDialog({
     deliveryPackage.serviceEngagements.map((item) => [item.id, item.name]),
   )
   const packageMemberNameById = new Map(
-    (workspace.data?.packages ?? [deliveryPackage]).flatMap((item) =>
-      item.packageTeam.map(
-        (member) =>
-          [member.id, memberName(teamMembers, member.teamMemberId)] as const,
-      ),
+    deliveryPackage.packageTeam.map(
+      (member) =>
+        [member.id, memberName(teamMembers, member.teamMemberId)] as const,
     ),
   )
   const packageBudgetHeadroom = packageAllocationAmount - serviceEstimateTotal
@@ -502,27 +533,35 @@ export function DeliveryPackageWorkspaceDialog({
       (member) => member.teamMemberId === currentTeamMemberId,
     )?.id ?? null
   const isCurrentPackageLead = accountable?.teamMemberId === currentTeamMemberId
+  const confirmedPlanLocked = deliveryPackage.lifecycleStatus === 'READY'
   const authorizationSnapshot = authorization.data
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
       }
     : null
-  const canManagePackage = canPackage(
+  const canManagePackage =
+    !confirmedPlanLocked &&
+    canPackage(
+      authorizationSnapshot,
+      deliveryPackage,
+      currentTeamMemberId,
+      'MANAGE_ASSIGNED_PACKAGE',
+    )
+  const canManageCrossPackageDependencies = canEventAction(
     authorizationSnapshot,
-    deliveryPackage,
-    currentTeamMemberId,
-    'MANAGE_ASSIGNED_PACKAGE',
+    'MANAGE_DEPENDENCIES',
   )
-  const canManageDependencies =
-    canEventAction(authorizationSnapshot, 'MANAGE_DEPENDENCIES') ||
-    canManagePackage
-  const canManagePackageTeam = canPackage(
-    authorizationSnapshot,
-    deliveryPackage,
-    currentTeamMemberId,
-    'MANAGE_PACKAGE_TEAM',
-  )
+  const canManageServiceDependencies =
+    canManageCrossPackageDependencies || canManagePackage
+  const canManagePackageTeam =
+    !confirmedPlanLocked &&
+    canPackage(
+      authorizationSnapshot,
+      deliveryPackage,
+      currentTeamMemberId,
+      'MANAGE_PACKAGE_TEAM',
+    )
   const canGovernPackageLifecycle = canEventAction(
     authorizationSnapshot,
     'GOVERN_COORDINATION',
@@ -531,12 +570,16 @@ export function DeliveryPackageWorkspaceDialog({
     authorizationSnapshot,
     'MANAGE_COMMERCIALS',
   )
-  const canManageDelivery = canPackage(
-    authorizationSnapshot,
-    deliveryPackage,
-    currentTeamMemberId,
-    'MANAGE_ASSIGNED_DELIVERY',
-  )
+  const canEditPackageSetup =
+    !confirmedPlanLocked && (canManagePackage || canManageCommercials)
+  const canManageDelivery =
+    !confirmedPlanLocked &&
+    canPackage(
+      authorizationSnapshot,
+      deliveryPackage,
+      currentTeamMemberId,
+      'MANAGE_ASSIGNED_DELIVERY',
+    )
   const canSubmitPackageForReview = canPackage(
     authorizationSnapshot,
     deliveryPackage,
@@ -556,6 +599,7 @@ export function DeliveryPackageWorkspaceDialog({
   // True while any deliverable lifecycle mutation is in flight, to lock the
   // panel's per-row actions against double submission.
   const deliverablePending =
+    startDeliverable.isPending ||
     submitDeliverable.isPending ||
     acceptDeliverable.isPending ||
     requestChanges.isPending ||
@@ -732,9 +776,27 @@ export function DeliveryPackageWorkspaceDialog({
       return
     }
     if (code === 'OUTPUT' || code === 'OUTPUT_DEFINED') {
-      if (deliveryPackage.deliverables.length === 0)
+      if (deliveryPackage.deliverables.length === 0) {
+        setInitialDeliverableServiceId(undefined)
         setRecordKind('deliverable')
-      else setActiveTab('outputs')
+      } else setActiveTab('outputs')
+      return
+    }
+    if (code === 'SERVICE_OUTPUTS') {
+      const serviceMissingAnOutput = deliveryPackage.serviceEngagements.find(
+        (engagement) =>
+          !engagement.completionCheck?.trim() &&
+          !deliveryPackage.deliverables.some(
+            (deliverable) =>
+              deliverable.serviceEngagementId === engagement.id,
+          ),
+      )
+      if (serviceMissingAnOutput && canManageDelivery) {
+        setInitialDeliverableServiceId(serviceMissingAnOutput.id)
+        setRecordKind('deliverable')
+      } else {
+        setActiveTab('outputs')
+      }
       return
     }
     if (code === 'PROVIDER') {
@@ -827,6 +889,16 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={onOpenChange}
       >
         <div className={cn('space-y-14')}>
+          {confirmedPlanLocked ? (
+            <Alert>
+              <Icon name="AlertCircle" size={16} />
+              <AlertTitle>Confirmed plan is locked</AlertTitle>
+              <AlertDescription>
+                Changes are paused to preserve the confirmed package plan. Event
+                governance can reopen the plan when revisions are needed.
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <Card className={cn('gap-0 border-0 bg-transparent p-0 py-0 shadow-none')}>
             <CardHeader className={cn('px-0 py-0')}>
               <CardTitle className={cn('flex items-center gap-2')}>
@@ -852,9 +924,7 @@ export function DeliveryPackageWorkspaceDialog({
                     ? 'Planning incomplete'
                     : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
-                {canManagePackage ||
-                canManageCommercials ||
-                canRemovePackage ? (
+                {canEditPackageSetup || canRemovePackage ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <MainButton
@@ -867,7 +937,7 @@ export function DeliveryPackageWorkspaceDialog({
                       />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      {canManagePackage || canManageCommercials ? (
+                      {canEditPackageSetup ? (
                         <DropdownMenuItem
                           onSelect={() => {
                             setSetupDeliveryStrategy(
@@ -900,6 +970,17 @@ export function DeliveryPackageWorkspaceDialog({
                           <Icon name="Calendar" size={14} />
                           Package schedule
                         </DropdownMenuItem>
+                      ) : null}
+                      {confirmedPlanLocked && canGovernPackageLifecycle ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onSelect={() => setReopenPlanOpen(true)}
+                          >
+                            <Icon name="Edit" size={14} />
+                            Reopen confirmed plan
+                          </DropdownMenuItem>
+                        </>
                       ) : null}
                       {canRemovePackage ? (
                         <>
@@ -1266,17 +1347,15 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                       >
                         <div className={cn('max-w-2xl')}>
-                          <p
-                            className={cn(
-                              'm-0 text-xs font-semibold text-primary',
-                            )}
-                          >
-                            {nextReadinessCheck
-                              ? 'Recommended next step'
-                              : awaitingPackageLeadSubmission
-                                ? 'Awaiting Package Lead'
-                                : 'Planning requirements complete'}
-                          </p>
+                          {nextReadinessCheck ? (
+                            <p
+                              className={cn(
+                                'm-0 text-xs font-semibold text-primary',
+                              )}
+                            >
+                              Recommended next step
+                            </p>
+                          ) : null}
                           <p
                             className={cn(
                               'm-0 mt-1 text-sm font-semibold text-foreground',
@@ -1499,7 +1578,7 @@ export function DeliveryPackageWorkspaceDialog({
                       </NumericText>
                     </p>
                   </div>
-                  {canManageCommercials ? (
+                  {canManageCommercials && !confirmedPlanLocked ? (
                     <div className={cn('flex flex-wrap gap-2')}>
                       <MainButton
                         size="sm"
@@ -1519,15 +1598,15 @@ export function DeliveryPackageWorkspaceDialog({
                     </div>
                   ) : null}
                 </div>
-                {!canManageCommercials ? (
+                {!canManageCommercials || confirmedPlanLocked ? (
                   <p
                     className={cn(
                       'mt-3 rounded-md border border-border bg-surface-subtle/40 px-3 py-2 text-xs',
                     )}
                   >
-                    You can review this package budget. Allocation and cost
-                    changes require Lead Planner or organization commercial
-                    authority.
+                    {confirmedPlanLocked
+                      ? 'You can review this confirmed budget. Event governance must reopen the package before the allocation can change.'
+                      : 'You can review this package budget. Allocation and cost changes require Lead Planner or organization commercial authority.'}
                   </p>
                 ) : null}
                 {hasBudgetShortfall ? (
@@ -1543,11 +1622,11 @@ export function DeliveryPackageWorkspaceDialog({
                         .
                       </span>
                       <span className="mt-2 block">
-                        {canManageCommercials
+                        {canManageCommercials && !confirmedPlanLocked
                           ? 'Increase the allocation or revise the supplier requirements before continuing procurement.'
                           : 'Ask the Lead Planner or commercial owner to increase the allocation or revise the supplier requirements.'}
                       </span>
-                      {canManageCommercials ? (
+                      {canManageCommercials && !confirmedPlanLocked ? (
                         <MainButton
                           className="mt-3"
                           size="sm"
@@ -1845,7 +1924,9 @@ export function DeliveryPackageWorkspaceDialog({
                           task.assignedPackageMemberId ===
                             currentPackageMemberId ? (
                             <Select
-                              disabled={updateTask.isPending}
+                              disabled={
+                                confirmedPlanLocked || updateTask.isPending
+                              }
                               value={task.status}
                               onValueChange={(status) => {
                                 if (status === 'BLOCKED') {
@@ -1917,11 +1998,10 @@ export function DeliveryPackageWorkspaceDialog({
                 </section>
 
                 {/*
-                  The package's outputs, across every service, driven by the
-                  same shared panel the single-service Service Workspace uses —
-                  one source of truth for the deliverable UI. `engagementNameById`
-                  turns on the per-row service label because this list spans
-                  services; the header action carries "Add deliverable".
+                  The package's outputs, across every service. The service
+                  workspace links here filtered to its own outcomes.
+                  `engagementNameById` labels each row with its provider
+                  service.
                 */}
                 <ServiceDeliverablesPanel
                   canAcceptOutputs={coordinationComplete && canAcceptOutputs}
@@ -1929,7 +2009,15 @@ export function DeliveryPackageWorkspaceDialog({
                   currentPackageMemberId={
                     coordinationComplete ? currentPackageMemberId : null
                   }
-                  deliverables={deliveryPackage.deliverables}
+                  deliverables={
+                    requestedServiceId
+                      ? deliveryPackage.deliverables.filter(
+                          (deliverable) =>
+                            deliverable.serviceEngagementId ===
+                            requestedServiceId,
+                        )
+                      : deliveryPackage.deliverables
+                  }
                   engagementNameById={engagementNameById}
                   heading="Expected deliverables"
                   ownerNameById={packageMemberNameById}
@@ -1942,9 +2030,16 @@ export function DeliveryPackageWorkspaceDialog({
                         variant="primary"
                         icon={<Icon name="Add" size={12} />}
                         isLeftIconVisible
-                        onClick={() => setRecordKind('deliverable')}
+                        onClick={() => {
+                          setInitialDeliverableServiceId(
+                            requestedServiceId ?? undefined,
+                          )
+                          setRecordKind('deliverable')
+                        }}
                       >
-                        Add deliverable
+                        {requestedServiceId
+                          ? 'Add deliverable for this service'
+                          : 'Add package-level deliverable'}
                       </MainButton>
                     ) : null
                   }
@@ -1953,6 +2048,19 @@ export function DeliveryPackageWorkspaceDialog({
                       packageId: deliveryPackage.id,
                       deliverableId: deliverable.id,
                     })
+                  }
+                  onStartWork={(deliverable) =>
+                    startDeliverable.mutate(
+                      {
+                        packageId: deliveryPackage.id,
+                        deliverableId: deliverable.id,
+                      },
+                      {
+                        onSuccess: () => feedback.success('Work started'),
+                        onError: (error) =>
+                          feedback.error(error, 'Unable to start work.'),
+                      },
+                    )
                   }
                   onEdit={(deliverable) => setDeliverableToEdit(deliverable.id)}
                   onAssignOwner={(deliverable, ownerPackageMemberId) =>
@@ -2108,7 +2216,7 @@ export function DeliveryPackageWorkspaceDialog({
                                     : dependency.status.toLowerCase()}
                                 </Badge>
                                 {dependency.status === 'ACTIVE' &&
-                                canManageDependencies ? (
+                                canManageCrossPackageDependencies ? (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -2136,7 +2244,7 @@ export function DeliveryPackageWorkspaceDialog({
                         still be on track without a dependency.
                       </p>
                     )}
-                    {canManageDependencies ? (
+                    {canManageCrossPackageDependencies ? (
                       <Button
                         variant="outline"
                         onClick={() => setPackageDependencyOpen(true)}
@@ -2218,7 +2326,7 @@ export function DeliveryPackageWorkspaceDialog({
                                     : dependency.status.toLowerCase()}
                                 </Badge>
                                 {dependency.status === 'ACTIVE' &&
-                                canManageDependencies ? (
+                                canManageServiceDependencies ? (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -2246,7 +2354,7 @@ export function DeliveryPackageWorkspaceDialog({
                         progress independently.
                       </p>
                     )}
-                    {canManageDependencies && packageServices.length > 1 ? (
+                    {canManageServiceDependencies && packageServices.length > 1 ? (
                       <Button
                         variant="outline"
                         onClick={() => setServiceDependencyOpen(true)}
@@ -2504,7 +2612,7 @@ export function DeliveryPackageWorkspaceDialog({
             >
               Cancel
             </MainButton>
-            {(canManagePackage || canManageCommercials) ? (
+            {canEditPackageSetup ? (
               <MainButton
                 isDisabled={!hasUnsavedSetup || updateSetup.isPending}
                 isLoading={updateSetup.isPending}
@@ -2933,10 +3041,11 @@ export function DeliveryPackageWorkspaceDialog({
               <MainButton
                 onClick={() => {
                   setReadinessAction(null)
+                  setInitialDeliverableServiceId(undefined)
                   setRecordKind('deliverable')
                 }}
               >
-                Add deliverable
+                Add package-level deliverable
               </MainButton>
             ) : null}
           </div>
@@ -3145,7 +3254,7 @@ export function DeliveryPackageWorkspaceDialog({
         eventId={eventId}
         kind={
           recordKind === 'allocation' || recordKind === 'ledger'
-            ? canManageCommercials
+            ? canManageCommercials && !confirmedPlanLocked
               ? recordKind
               : null
             : canManageDelivery
@@ -3156,11 +3265,30 @@ export function DeliveryPackageWorkspaceDialog({
         budgetTreatment={deliveryPackage.budgetTreatment}
         allocations={deliveryPackage.allocations}
         serviceEngagements={deliveryPackage.serviceEngagements}
+        initialServiceEngagementId={initialDeliverableServiceId}
         serviceCoordinators={serviceCoordinatorOptions}
         taskAssignees={taskAssigneeOptions}
         onChangeKind={setRecordKind}
+        onServiceCreated={(engagementId, hasServiceCompletionCheck) => {
+          if (hasServiceCompletionCheck) {
+            setInitialDeliverableServiceId(undefined)
+            setRecordKind(null)
+            feedback.success(
+              'Provider service added with a service-level completion check.',
+            )
+            return
+          }
+          setInitialDeliverableServiceId(engagementId)
+          setRecordKind('deliverable')
+          feedback.success(
+            'Provider service added. Define its expected deliverables next.',
+          )
+        }}
         onOpenChange={(next) => {
-          if (!next) setRecordKind(null)
+          if (!next) {
+            setRecordKind(null)
+            setInitialDeliverableServiceId(undefined)
+          }
         }}
       />
       <EditPackageTaskDialog
@@ -3308,7 +3436,48 @@ export function DeliveryPackageWorkspaceDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {canManageCommercials ? (
+      <Dialog open={reopenPlanOpen} onOpenChange={setReopenPlanOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reopen confirmed plan?</DialogTitle>
+            <DialogDescription>
+              This unlocks the package for revisions and returns it to planning.
+              The confirmation remains in the activity history.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <MainButton
+              variant="ghost"
+              onClick={() => setReopenPlanOpen(false)}
+            >
+              Keep confirmed
+            </MainButton>
+            <MainButton
+              isDisabled={transition.isPending}
+              isLoading={transition.isPending}
+              onClick={() =>
+                transition.mutate(
+                  {
+                    packageId: deliveryPackage.id,
+                    status: 'PLANNED',
+                  },
+                  {
+                    onSuccess: () => {
+                      setReopenPlanOpen(false)
+                      feedback.success('Package plan reopened for revisions')
+                    },
+                    onError: (error) =>
+                      feedback.error(error, 'Unable to reopen the plan.'),
+                  },
+                )
+              }
+            >
+              Reopen plan
+            </MainButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {canManageCommercials && !confirmedPlanLocked ? (
         <EditPackageBudgetDialog
           allocation={
             budgetToEdit === packageBudgetAllocation?.id

@@ -197,9 +197,8 @@ public final class CoordinationCommercialRequests {
     public record CreateEngagement(
         @NotBlank String name,
         @NotBlank String brief,
+        String completionCheck,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
-        ServiceEngagementStatus status,
-        UUID providerId,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
         PackageScheduleWindow scheduleWindow
@@ -209,6 +208,7 @@ public final class CoordinationCommercialRequests {
     public record UpdateEngagement(
         @NotBlank String name,
         @NotBlank String brief,
+        String completionCheck,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
@@ -220,6 +220,9 @@ public final class CoordinationCommercialRequests {
 
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
+
+    /** Records how a service-level completion check was met. */
+    public record AcceptServiceCompletion(@NotBlank String completionNote) {}
 
     /** Cancels a provider need while preserving why the planner changed course. */
     public record CancelEngagement(@NotBlank String reason) {}

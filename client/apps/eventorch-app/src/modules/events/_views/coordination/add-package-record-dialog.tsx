@@ -66,6 +66,13 @@ interface AddPackageRecordDialogProps {
    * internal-strategy package, in which case the picker is simply not shown.
    */
   readonly serviceEngagements: readonly ServiceEngagement[];
+  /** Locks the follow-up deliverable to the service just created. */
+  readonly initialServiceEngagementId?: string;
+  /** Continues service creation into its first expected deliverable. */
+  readonly onServiceCreated?: (
+    engagementId: string,
+    hasServiceCompletionCheck: boolean,
+  ) => void;
   readonly onOpenChange: (open: boolean) => void;
   /**
    * Switches the dialog to a different record kind without closing it.
@@ -98,8 +105,10 @@ export function AddPackageRecordDialog({
   budgetTreatment,
   allocations,
   serviceEngagements,
+  initialServiceEngagementId,
   onOpenChange,
   onChangeKind,
+  onServiceCreated,
 }: AddPackageRecordDialogProps) {
   const allocate = useAllocateDeliveryPackageMutation(eventId);
   const appendLedger = useAppendPackageLedgerEntryMutation(eventId);
@@ -111,6 +120,7 @@ export function AddPackageRecordDialog({
   const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [completionCheck, setCompletionCheck] = useState("");
   const [criteria, setCriteria] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
@@ -128,16 +138,14 @@ export function AddPackageRecordDialog({
    */
   const [engagementId, setEngagementId] = useState<string | undefined>();
   /**
-   * Deliverable timing + deemed-acceptance config (Slice 2). Defaults mirror the
-   * backend: before the event, auto-accept on, five days. The planner tunes
-   * these per output because when work is due — and how long it may sit before
-   * it is deemed accepted — depends on where it lands on the event timeline.
+   * Deliverable timing and optional deemed-acceptance config. Human review is
+   * the default; planners can explicitly enable a timed acceptance window.
    */
   const [timingProfile, setTimingProfile] =
     useState<PackageScheduleWindow>("PRE_EVENT");
   const [serviceScheduleWindow, setServiceScheduleWindow] =
     useState<PackageScheduleWindow>("PRE_EVENT");
-  const [deemedEnabled, setDeemedEnabled] = useState(true);
+  const [deemedEnabled, setDeemedEnabled] = useState(false);
   const [deemedDays, setDeemedDays] = useState("5");
 
   /**
@@ -149,6 +157,7 @@ export function AddPackageRecordDialog({
   useEffect(() => {
     setName("");
     setDescription("");
+    setCompletionCheck("");
     setCriteria("");
     setAmount("");
     setDate("");
@@ -156,12 +165,14 @@ export function AddPackageRecordDialog({
     setServiceCoordinatorId(undefined);
     setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
-    setEngagementId(undefined);
+    setEngagementId(
+      kind === "deliverable" ? initialServiceEngagementId : undefined,
+    );
     setTimingProfile("PRE_EVENT");
     setServiceScheduleWindow("PRE_EVENT");
-    setDeemedEnabled(true);
+    setDeemedEnabled(false);
     setDeemedDays("5");
-  }, [kind]);
+  }, [initialServiceEngagementId, kind]);
   const pending =
     allocate.isPending ||
     appendLedger.isPending ||
@@ -188,6 +199,7 @@ export function AddPackageRecordDialog({
   function complete() {
     setName("");
     setDescription("");
+    setCompletionCheck("");
     setCriteria("");
     setAmount("");
     setDate("");
@@ -198,7 +210,7 @@ export function AddPackageRecordDialog({
     setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
     setServiceScheduleWindow("PRE_EVENT");
-    setDeemedEnabled(true);
+    setDeemedEnabled(false);
     setDeemedDays("5");
     onOpenChange(false);
     feedback.success(`Package ${kind} added`);
@@ -245,12 +257,22 @@ export function AddPackageRecordDialog({
           packageId,
           name,
           brief: description,
+          completionCheck: completionCheck.trim() || undefined,
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
           targetDeliveryDate: date || undefined,
           scheduleWindow: serviceScheduleWindow,
         },
-        { onSuccess: complete, onError },
+        {
+          onSuccess: ({ id }) => {
+            if (onServiceCreated) {
+              onServiceCreated(id, Boolean(completionCheck.trim()));
+              return;
+            }
+            complete();
+          },
+          onError,
+        },
       );
       return;
     }
@@ -444,6 +466,25 @@ export function AddPackageRecordDialog({
 
           {kind === "engagement" ? (
             <Field>
+              <FieldLabel htmlFor="service-completion-check">
+                Service-level completion check
+                <span className={cn("text-foreground-muted")}> (optional)</span>
+              </FieldLabel>
+              <Textarea
+                id="service-completion-check"
+                value={completionCheck}
+                onChange={(event) => setCompletionCheck(event.target.value)}
+              />
+              <p className={cn("text-xs text-foreground-muted")}>
+                Use this when the provider completes the service without handing
+                over a separate output. Otherwise, add one or more expected
+                deliverables next.
+              </p>
+            </Field>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <Field>
               <FieldLabel>Schedule placement</FieldLabel>
               <Select
                 value={serviceScheduleWindow}
@@ -471,7 +512,7 @@ export function AddPackageRecordDialog({
             <Field>
               <FieldLabel htmlFor="package-record-description">
                 {kind === "engagement"
-                  ? "What must the provider deliver?"
+                  ? "Provider service brief"
                   : "Description"}
               </FieldLabel>
               <Textarea
@@ -570,7 +611,18 @@ export function AddPackageRecordDialog({
           link). Only offered when the package has engagements; an internal
           package's package-level output stays "Not tied to a service".
         */}
-          {kind === "deliverable" && serviceEngagements.length > 0 ? (
+          {kind === "deliverable" && initialServiceEngagementId ? (
+            <p className={cn("text-sm text-foreground-muted")}>
+              This deliverable will be tracked under{" "}
+              {serviceEngagements.find(
+                (service) => service.id === initialServiceEngagementId,
+              )?.name ?? "the new provider service"}.
+            </p>
+          ) : null}
+
+          {kind === "deliverable" &&
+          serviceEngagements.length > 0 &&
+          !initialServiceEngagementId ? (
             <Field>
               <FieldLabel>For which service?</FieldLabel>
               <Select
@@ -583,9 +635,9 @@ export function AddPackageRecordDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">
-                    Due on the event timeline (not service-specific)
-                  </SelectItem>
+                <SelectItem value="none">
+                  Package-level (not tied to one service)
+                </SelectItem>
                   {serviceEngagements.map((engagement) => (
                     <SelectItem key={engagement.id} value={engagement.id}>
                       {engagement.name}
@@ -631,10 +683,11 @@ export function AddPackageRecordDialog({
               <div className={cn("flex items-start justify-between gap-3")}>
                 <div className={cn("space-y-0.5")}>
                   <Label htmlFor="package-record-deemed">
-                    Auto-accept if left unreviewed
+                    Allow auto-accept if left unreviewed
                   </Label>
                   <p className={cn("text-xs text-foreground-muted")}>
-                    Turn off for work that must be signed off by a person.
+                    When enabled, a submitted output can be accepted
+                    automatically after the selected number of days.
                   </p>
                 </div>
                 <Switch

@@ -90,6 +90,7 @@ public class PackageDeliveryService {
         engagement.setDeliveryPackageId(deliveryPackage.getId());
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
+        engagement.setCompletionCheck(trimToNull(command.completionCheck()));
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setLifecycleStatus(
             command.status() == null
@@ -177,12 +178,33 @@ public class PackageDeliveryService {
         ServiceEngagementStatus targetStatus
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (targetStatus == null) {
             throw new IllegalArgumentException("Service engagement status is required.");
+        }
+        if (targetStatus == ServiceEngagementStatus.AWARDED) {
+            throw new IllegalStateException(
+                "Award a provider through the approved procurement decision.");
+        }
+        if (targetStatus == ServiceEngagementStatus.ACCEPTED) {
+            boolean hasLinkedDeliverables = commercialPort
+                .findDeliverablesByPackageId(packageId)
+                .stream()
+                .anyMatch(item -> engagementId.equals(item.getServiceEngagementId()));
+            if (hasLinkedDeliverables) {
+                throw new IllegalStateException(
+                    "Accept or waive this service's linked deliverables; the service will be accepted when they are all settled.");
+            }
+            if (engagement.getCompletionCheck() == null
+                || engagement.getCompletionCheck().isBlank()) {
+                throw new IllegalStateException(
+                    "Define a service-level completion check before accepting this service.");
+            }
+            throw new IllegalStateException(
+                "Use the service completion confirmation to record how this check was met.");
         }
         if (targetStatus != ServiceEngagementStatus.CANCELLED) {
             requireServiceCoordinator(
@@ -209,6 +231,53 @@ public class PackageDeliveryService {
             saved.getId(),
             "SERVICE_ENGAGEMENT_STATUS_CHANGED",
             saved.getName() + " moved to " + targetStatus
+        );
+        return saved;
+    }
+
+    /** Accepts a service that uses a documented service-level completion check. */
+    @Transactional
+    public ServiceEngagement acceptServiceCompletion(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        String completionNote
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (completionNote == null || completionNote.isBlank()) {
+            throw new IllegalArgumentException(
+                "Record how the service-level completion check was met.");
+        }
+        if (engagement.getCompletionCheck() == null
+            || engagement.getCompletionCheck().isBlank()) {
+            throw new IllegalStateException(
+                "This service has no service-level completion check.");
+        }
+        boolean hasLinkedDeliverables = commercialPort
+            .findDeliverablesByPackageId(packageId)
+            .stream()
+            .anyMatch(item -> engagementId.equals(item.getServiceEngagementId()));
+        if (hasLinkedDeliverables) {
+            throw new IllegalStateException(
+                "Accept or waive the linked deliverables to complete this service.");
+        }
+        if (engagement.getLifecycleStatus() != ServiceEngagementStatus.DELIVERED) {
+            throw new IllegalStateException(
+                "Mark the service delivered before confirming its completion check.");
+        }
+        engagement.setLifecycleStatus(ServiceEngagementStatus.ACCEPTED);
+        engagement.setAcceptedAt(Instant.now());
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "SERVICE_ENGAGEMENT_COMPLETION_ACCEPTED",
+            saved.getName() + " completion check accepted: " + completionNote.trim()
         );
         return saved;
     }
@@ -258,6 +327,7 @@ public class PackageDeliveryService {
         validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount(), engagementId);
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
+        engagement.setCompletionCheck(trimToNull(command.completionCheck()));
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
@@ -396,13 +466,14 @@ public class PackageDeliveryService {
         deliverable.setOwnerPackageMemberId(owner.packageMember().getId());
         deliverable.setDueDate(command.dueDate());
         // Timing + deemed-acceptance config, defaulted when the caller omits them:
-        // pre-event timing, deemed-acceptance on, a 5-day window.
+        // pre-event timing and human review; the five-day window applies only
+        // if auto-accept is explicitly enabled.
         deliverable.setTimingProfile(
             command.timingProfile() == null
                 ? PackageScheduleWindow.PRE_EVENT
                 : command.timingProfile());
         deliverable.setDeemedAcceptanceEnabled(
-            command.deemedAcceptanceEnabled() == null || command.deemedAcceptanceEnabled());
+            Boolean.TRUE.equals(command.deemedAcceptanceEnabled()));
         deliverable.setDeemedAcceptanceDays(
             command.deemedAcceptanceDays() == null || command.deemedAcceptanceDays() < 1
                 ? 5
@@ -526,6 +597,35 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Starts or resumes preparation of an assigned package output. */
+    @Transactional
+    public PackageDeliverable startDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        requirePackageTaskOwner(
+            event,
+            deliveryPackage,
+            deliverable.getOwnerPackageMemberId()
+        );
+        validateDeliverableTransition(
+            deliverable.getStatus(), PackageDeliverableStatus.IN_PROGRESS);
+        deliverable.setStatus(PackageDeliverableStatus.IN_PROGRESS);
+        PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
+        track(
+            event,
+            packageId,
+            saved.getId(),
+            "PACKAGE_DELIVERABLE_WORK_STARTED",
+            "Work started on deliverable: " + saved.getName()
+        );
+        return saved;
+    }
+
     /** Reassigns preparation of an unfinished output within its package team. */
     @Transactional
     public PackageDeliverable assignDeliverableOwner(
@@ -582,6 +682,10 @@ public class PackageDeliveryService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
+            throw new IllegalStateException(
+                "This deliverable is already submitted and awaiting review.");
+        }
         PackageTaskOwner owner = requirePackageTaskOwner(
             event,
             deliveryPackage,
@@ -623,6 +727,10 @@ public class PackageDeliveryService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
+            throw new IllegalStateException(
+                "This deliverable is already submitted and awaiting review.");
+        }
         if (deliverable.getServiceEngagementId() == null) {
             throw new IllegalStateException("Only provider-owned deliverables can be submitted from the vendor portal.");
         }
@@ -782,7 +890,8 @@ public class PackageDeliveryService {
             case IN_PROGRESS -> EnumSet.of(PackageDeliverableStatus.SUBMITTED);
             case SUBMITTED -> EnumSet.of(
                 PackageDeliverableStatus.ACCEPTED, PackageDeliverableStatus.CHANGES_REQUIRED);
-            case CHANGES_REQUIRED -> EnumSet.of(PackageDeliverableStatus.SUBMITTED);
+            case CHANGES_REQUIRED -> EnumSet.of(
+                PackageDeliverableStatus.IN_PROGRESS, PackageDeliverableStatus.SUBMITTED);
             case ACCEPTED, WAIVED -> EnumSet.noneOf(PackageDeliverableStatus.class);
         };
         if (!allowed.contains(target)) {
@@ -981,8 +1090,8 @@ public class PackageDeliveryService {
     }
 
     /**
-     * Resolves a package and refuses any operational change once it is archived
-     * (CANCELLED) or closed. New provider engagements, deliverables, tasks, and
+     * Resolves a package and refuses operational changes once its confirmed plan
+     * is locked or it is archived (CANCELLED) or closed. New provider engagements, deliverables, tasks, and
      * every mutation of them are frozen once a package leaves active
      * coordination — only its own already-created records may reach a terminal
      * cancel through their own guarded transitions. Enforced here in one place
@@ -990,6 +1099,11 @@ public class PackageDeliveryService {
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+            throw new IllegalStateException(
+                "The confirmed plan is locked. Event governance must reopen it before changes can be made."
+            );
+        }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
             throw new IllegalStateException(
@@ -1060,6 +1174,7 @@ public class PackageDeliveryService {
     public record CreateEngagementCommand(
         String name,
         String brief,
+        String completionCheck,
         BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
@@ -1078,6 +1193,7 @@ public class PackageDeliveryService {
     public record UpdateEngagementCommand(
         String name,
         String brief,
+        String completionCheck,
         BigDecimal estimatedAmount,
         UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate,
@@ -1087,7 +1203,8 @@ public class PackageDeliveryService {
     /**
      * Input for defining a package output and how it will be accepted. The three
      * timing/deemed fields are nullable so callers may omit them and take the
-     * defaults applied in {@link #createDeliverable} (pre-event, deemed on, 5 days).
+     * defaults applied in {@link #createDeliverable} (pre-event, human review;
+     * the five-day window applies only if auto-accept is explicitly enabled).
      */
     public record CreateDeliverableCommand(
         UUID serviceEngagementId,

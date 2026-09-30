@@ -12,6 +12,8 @@ import { PageHeader } from "@eventorch/ui/components/page-header";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Badge } from "@eventorch/ui/components/badge";
+import { Field, FieldLabel } from "@eventorch/ui/components/field";
+import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -20,6 +22,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   useAwardRfpProposalMutation,
+  useAcceptPackageServiceCompletionMutation,
   useCoordinationCommercialWorkspace,
   useCreateProcurementRfpMutation,
   useUpdateProcurementRfpMutation,
@@ -38,7 +41,8 @@ import {
   useEventTeamMembers,
 } from "../../hooks/use-planner-event";
 import { useSession } from "@/lib/session";
-import { canSourceService } from "../../lib/event-authorization";
+import { feedback } from "@/lib/tools/feedback";
+import { canPackage, canSourceService } from "../../lib/event-authorization";
 import type { CommercialLedgerEntry } from "../../types/coordination-commercial";
 import type {
   DeliveryPackage,
@@ -46,7 +50,10 @@ import type {
 } from "../../types/coordination-commercial";
 import type { RfpCandidate } from "../../types/procurement";
 import { DesignShell } from "../dashboards/shared/design-shell";
-import { ENGAGEMENT_STATUS_LABELS } from "./planner-language";
+import {
+  DELIVERABLE_STATUS_LABELS,
+  ENGAGEMENT_STATUS_LABELS,
+} from "./planner-language";
 import { CreateRfpDialog } from "./rfp-builder/create-rfp-dialog";
 import { ExtendRfpDeadlineDialog } from "./rfp-builder/extend-rfp-deadline-dialog";
 import { EditProviderServiceDialog } from "./edit-provider-service-dialog";
@@ -144,6 +151,8 @@ export function ServiceWorkspaceView() {
   const recommendProposal = useRecommendRfpProposalMutation(eventId);
   const awardProposal = useAwardRfpProposalMutation(eventId);
   const transitionEngagement = useTransitionPackageEngagementMutation(eventId);
+  const acceptServiceCompletion =
+    useAcceptPackageServiceCompletionMutation(eventId);
   const team = useEventTeamMembers(eventId ?? "");
   const { data: session } = useSession();
 
@@ -154,6 +163,9 @@ export function ServiceWorkspaceView() {
     useState<RfpCandidate | null>(null);
   const [editServiceOpen, setEditServiceOpen] = useState(false);
   const [sourcingRecordOpen, setSourcingRecordOpen] = useState(false);
+  const [completionAcceptanceOpen, setCompletionAcceptanceOpen] =
+    useState(false);
+  const [completionNote, setCompletionNote] = useState("");
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -224,6 +236,14 @@ export function ServiceWorkspaceView() {
         currentTeamMemberId,
       )
     : false;
+  const canAcceptServiceCompletion = resolved
+    ? canPackage(
+        actor,
+        resolved.deliveryPackage,
+        currentTeamMemberId,
+        "ACCEPT_PACKAGE_OUTPUT",
+      )
+    : false;
 
   const loading = commercial.isLoading || procurement.isLoading;
   const isError = commercial.isError || procurement.isError;
@@ -241,9 +261,17 @@ export function ServiceWorkspaceView() {
     eventId && resolved
       ? `/events/${eventId}/coordination/master-plan?packageId=${resolved.deliveryPackage.id}`
       : null;
+  const packageWorkspaceHref =
+    eventId && resolved
+      ? `/events/${eventId}/coordination/packages/${resolved.deliveryPackage.id}?tab=outputs&serviceId=${serviceId}`
+      : servicesHref;
 
   const engagement = resolved?.engagement ?? null;
   const deliveryPackage = resolved?.deliveryPackage ?? null;
+  const serviceDeliverables =
+    deliveryPackage?.deliverables.filter(
+      (deliverable) => deliverable.serviceEngagementId === serviceId,
+    ) ?? [];
   const coordinatorName = engagement?.coordinatorPackageMemberId
     ? (packageMemberNameById.get(engagement.coordinatorPackageMemberId) ??
       "Former package member")
@@ -330,14 +358,68 @@ export function ServiceWorkspaceView() {
                 title={engagement.name}
                 actions={
                   canManageSourcing ? (
-                    <MainButton
-                      icon={<Icon name="Edit" size={16} />}
-                      isLeftIconVisible
-                      onClick={() => setEditServiceOpen(true)}
-                      variant="outline"
-                    >
-                      Edit service
-                    </MainButton>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {engagement.lifecycleStatus === "CONTRACTED" ? (
+                        <MainButton
+                          isDisabled={transitionEngagement.isPending}
+                          isLoading={transitionEngagement.isPending}
+                          onClick={() =>
+                            transitionEngagement.mutate(
+                              {
+                                packageId: deliveryPackage.id,
+                                engagementId: engagement.id,
+                                status: "IN_DELIVERY",
+                              },
+                              {
+                                onError: (error) =>
+                                  feedback.error(
+                                    error,
+                                    "Unable to start service delivery.",
+                                  ),
+                              },
+                            )
+                          }
+                          variant="primary"
+                        >
+                          Start service delivery
+                        </MainButton>
+                      ) : null}
+                      {engagement.lifecycleStatus === "IN_DELIVERY" &&
+                      engagement.completionCheck &&
+                      serviceDeliverables.length === 0 ? (
+                        <MainButton
+                          isDisabled={transitionEngagement.isPending}
+                          isLoading={transitionEngagement.isPending}
+                          onClick={() =>
+                            transitionEngagement.mutate(
+                              {
+                                packageId: deliveryPackage.id,
+                                engagementId: engagement.id,
+                                status: "DELIVERED",
+                              },
+                              {
+                                onError: (error) =>
+                                  feedback.error(
+                                    error,
+                                    "Unable to mark the service delivered.",
+                                  ),
+                              },
+                            )
+                          }
+                          variant="outline"
+                        >
+                          Mark service delivered
+                        </MainButton>
+                      ) : null}
+                      <MainButton
+                        icon={<Icon name="Edit" size={16} />}
+                        isLeftIconVisible
+                        onClick={() => setEditServiceOpen(true)}
+                        variant="outline"
+                      >
+                        Edit service
+                      </MainButton>
+                    </div>
                   ) : null
                 }
               />
@@ -420,6 +502,98 @@ export function ServiceWorkspaceView() {
                     </div>
                   </div>
                 </div>
+              </section>
+
+              <section
+                aria-labelledby="service-deliverables-heading"
+                className={cn("mt-8")}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2
+                      className="m-0 text-lg font-semibold text-foreground"
+                      id="service-deliverables-heading"
+                    >
+                      Service outcomes
+                    </h2>
+                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                      What this service must hand over, or how the team will
+                      confirm the service is complete.
+                    </p>
+                  </div>
+                  <MainButton
+                    href={packageWorkspaceHref}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Open package outputs
+                  </MainButton>
+                </div>
+                {engagement.completionCheck ? (
+                  <div className="mt-4 rounded-lg border border-border bg-surface-subtle p-4">
+                    <h3 className="m-0 text-sm font-semibold text-foreground">
+                      Service-level completion check
+                    </h3>
+                    <p className="mb-0 mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
+                      {engagement.completionCheck}
+                    </p>
+                    {engagement.lifecycleStatus === "DELIVERED" &&
+                    serviceDeliverables.length === 0 &&
+                    canAcceptServiceCompletion ? (
+                      <MainButton
+                        className="mt-3"
+                        onClick={() => setCompletionAcceptanceOpen(true)}
+                        variant="primary"
+                      >
+                        Confirm service completion
+                      </MainButton>
+                    ) : null}
+                  </div>
+                ) : null}
+                {serviceDeliverables.length === 0 ? (
+                  <p className="mt-4 text-sm text-foreground-muted">
+                    {engagement.completionCheck
+                      ? "No separate handover is expected. The service completion check above will be used to confirm the work is complete."
+                      : "No handover has been added for this service yet. Add one or record a service completion check before submitting the package for approval."}
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    {serviceDeliverables.map((deliverable) => (
+                      <article
+                        className="rounded-lg border border-border bg-surface p-4"
+                        key={deliverable.id}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="m-0 text-sm font-semibold text-foreground">
+                              {deliverable.name}
+                            </h3>
+                            {deliverable.description ? (
+                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                {deliverable.description}
+                              </p>
+                            ) : null}
+                          </div>
+                          <Badge variant="secondary">
+                            {DELIVERABLE_STATUS_LABELS[deliverable.status]}
+                          </Badge>
+                        </div>
+                        <p className="mb-0 mt-3 text-sm text-foreground-muted">
+                          <span className="font-medium text-foreground">
+                            Accepted when: {""}
+                          </span>
+                          {deliverable.acceptanceCriteria}
+                        </p>
+                        <p className="mb-0 mt-2 text-xs text-foreground-muted">
+                          Due {formatDate(deliverable.dueDate) ?? "date not set"}
+                          {deliverable.ownerPackageMemberId
+                            ? ` · Owner: ${packageMemberNameById.get(deliverable.ownerPackageMemberId) ?? "Former package member"}`
+                            : " · Owner not assigned"}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </section>
 
               {isCancelled ? (
@@ -789,6 +963,66 @@ export function ServiceWorkspaceView() {
                 packageId={deliveryPackage.id}
                 onOpenChange={setEditServiceOpen}
               />
+
+              <AppDialog
+                className="sm:max-w-lg"
+                description="Record what you checked when confirming this service is complete."
+                footer={
+                  <div className="flex justify-end gap-2">
+                    <MainButton
+                      variant="ghost"
+                      onClick={() => setCompletionAcceptanceOpen(false)}
+                    >
+                      Cancel
+                    </MainButton>
+                    <MainButton
+                      isDisabled={
+                        acceptServiceCompletion.isPending ||
+                        !completionNote.trim()
+                      }
+                      isLoading={acceptServiceCompletion.isPending}
+                      onClick={() => {
+                        if (!deliveryPackage || !engagement) return;
+                        acceptServiceCompletion.mutate(
+                          {
+                            packageId: deliveryPackage.id,
+                            engagementId: engagement.id,
+                            completionNote: completionNote.trim(),
+                          },
+                          {
+                            onSuccess: () => {
+                              setCompletionAcceptanceOpen(false);
+                              setCompletionNote("");
+                              feedback.success("Service completion confirmed");
+                            },
+                            onError: (error) =>
+                              feedback.error(
+                                error,
+                                "Unable to confirm service completion.",
+                              ),
+                          },
+                        );
+                      }}
+                    >
+                      Confirm completion
+                    </MainButton>
+                  </div>
+                }
+                open={completionAcceptanceOpen}
+                title="Confirm service completion"
+                onOpenChange={setCompletionAcceptanceOpen}
+              >
+                <Field>
+                  <FieldLabel htmlFor="service-completion-note">
+                    How was the completion check met?
+                  </FieldLabel>
+                  <Textarea
+                    id="service-completion-note"
+                    value={completionNote}
+                    onChange={(event) => setCompletionNote(event.target.value)}
+                  />
+                </Field>
+              </AppDialog>
 
               {!isCancelled ? (
                 <CreateRfpDialog

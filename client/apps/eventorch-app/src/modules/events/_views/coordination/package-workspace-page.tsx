@@ -5,7 +5,8 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
-import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
+import { useCoordinationCommercialPackageWorkspace } from "../../hooks/use-corporate-plan";
+import { PackageWorkspaceNotFoundError } from "../../services/corporate-event-plan.service";
 import { useEventTeamMembers } from "../../hooks/use-planner-event";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { DeliveryPackageWorkspaceDialog } from "./delivery-package-workspace-dialog";
@@ -21,11 +22,40 @@ export function PackageWorkspacePage() {
     typeof params.eventId === "string" ? params.eventId : undefined;
   const packageId =
     typeof params.packageId === "string" ? params.packageId : undefined;
-  const workspace = useCoordinationCommercialWorkspace(eventId);
-  const team = useEventTeamMembers(eventId ?? "");
-  const deliveryPackage = workspace.data?.packages.find(
-    (item) => item.id === packageId,
+  const workspace = useCoordinationCommercialPackageWorkspace(
+    eventId,
+    packageId,
   );
+  const team = useEventTeamMembers(eventId ?? "");
+  const deliveryPackage = workspace.data?.deliveryPackage;
+  const packageNotFound =
+    workspace.error instanceof PackageWorkspaceNotFoundError;
+
+  if ((workspace.isError && !packageNotFound) || team.isError) {
+    return (
+      <DesignShell active="coordination">
+        <PageContainer as="main" className="py-12">
+          <EmptyState
+            className={cn("bg-surface border border-border")}
+            icon={<Icon name="AlertCircle" size={20} />}
+            title="Couldn't load package workspace"
+            description="The package details could not be loaded. Retry to reconnect to this event."
+            actions={
+              <MainButton
+                variant="primary"
+                onClick={() => {
+                  if (workspace.isError) void workspace.refetch();
+                  if (team.isError) void team.refetch();
+                }}
+              >
+                Try again
+              </MainButton>
+            }
+          />
+        </PageContainer>
+      </DesignShell>
+    );
+  }
 
   if (workspace.isLoading || team.isLoading) {
     return (
@@ -37,7 +67,7 @@ export function PackageWorkspacePage() {
     );
   }
 
-  if (!eventId || !deliveryPackage) {
+  if (!eventId || packageNotFound || !deliveryPackage) {
     return (
       <DesignShell active="coordination">
         <PageContainer as="main" className="py-12">

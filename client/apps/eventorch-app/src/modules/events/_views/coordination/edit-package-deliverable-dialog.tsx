@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@eventorch/ui/components/select";
 import { cn } from "@eventorch/ui/lib/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useUpdatePackageDeliverableMutation } from "../../hooks/use-corporate-plan";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
@@ -63,8 +63,9 @@ export function EditPackageDeliverableDialog({
   const [dueDate, setDueDate] = useState("");
   const [timingProfile, setTimingProfile] =
     useState<PackageScheduleWindow>("PRE_EVENT");
-  const [deemedEnabled, setDeemedEnabled] = useState(true);
+  const [deemedEnabled, setDeemedEnabled] = useState(false);
   const [deemedDays, setDeemedDays] = useState("5");
+  const initializedDeliverableId = useRef<string | null>(null);
 
   const dueOutsideEventWindow =
     eventStart !== null &&
@@ -72,7 +73,12 @@ export function EditPackageDeliverableDialog({
     isOutsideEventWindow(dueDate, eventStart, eventEnd);
 
   useEffect(() => {
-    if (!deliverable) return;
+    if (!deliverable) {
+      initializedDeliverableId.current = null;
+      return;
+    }
+    if (initializedDeliverableId.current === deliverable.id) return;
+    initializedDeliverableId.current = deliverable.id;
     setName(deliverable.name);
     setDescription(deliverable.description ?? "");
     setCriteria(deliverable.acceptanceCriteria);
@@ -192,7 +198,7 @@ export function EditPackageDeliverableDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">
-                  Due on the event timeline (not service-specific)
+                  Package-level (not tied to one service)
                 </SelectItem>
                 {serviceEngagements.map((service) => (
                   <SelectItem key={service.id} value={service.id}>
@@ -246,10 +252,11 @@ export function EditPackageDeliverableDialog({
         <div className={cn("flex items-start justify-between gap-3")}>
           <div className={cn("space-y-0.5")}>
             <Label htmlFor="edit-deliverable-deemed">
-              Auto-accept if left unreviewed
+              Allow auto-accept if left unreviewed
             </Label>
             <p className={cn("text-xs text-foreground-muted")}>
-              Turn off for work that needs explicit sign-off.
+              When enabled, a submitted output can be accepted automatically
+              after the selected number of days.
             </p>
           </div>
           <Switch

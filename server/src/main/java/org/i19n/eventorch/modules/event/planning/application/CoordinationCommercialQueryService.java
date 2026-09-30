@@ -102,6 +102,51 @@ public class CoordinationCommercialQueryService {
         );
     }
 
+    /** Returns one package projection and only its commercial activity. */
+    @Transactional(readOnly = true)
+    public PackageWorkspace getPackageWorkspace(String eventIdOrSlug, UUID packageId) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = commercialPort
+            .findPackageByIdAndEventId(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+        CoordinationPlan plan = commercialPort.findPlanByEventId(event.getId()).orElse(null);
+        CommercialGuardrail guardrail =
+            commercialPort.findGuardrailByEventId(event.getId()).orElse(null);
+        CommercialBudget budget =
+            commercialPort.findBudgetByEventId(event.getId()).orElse(null);
+        List<Task> packageTasks = collaborationService.findTasksByParent(
+            event.getOrganizationId(), event.getId(), "DELIVERY_PACKAGE", packageId);
+        List<PackageDependency> dependencies = plan == null
+            ? List.of()
+            : commercialPort.findDependenciesByPlanId(plan.getId()).stream()
+                .filter(item -> packageId.equals(item.getPredecessorPackageId())
+                    || packageId.equals(item.getSuccessorPackageId()))
+                .toList();
+        List<CommercialLedgerEntry> ledgerEntries =
+            commercialPort.findLedgerEntriesByPackageId(packageId);
+        PackageView packageView = packageView(
+            deliveryPackage, packageTasks, dependencies, ledgerEntries);
+        List<UUID> serviceIds = packageView.serviceEngagements().stream()
+            .map(ServiceEngagement::getId)
+            .toList();
+        List<ServiceDependency> serviceDependencies = plan == null
+            ? List.of()
+            : commercialPort.findServiceDependenciesByPlanId(plan.getId()).stream()
+                .filter(item -> serviceIds.contains(item.getPredecessorServiceId())
+                    && serviceIds.contains(item.getSuccessorServiceId()))
+                .toList();
+        List<PackageOption> packageOptions = plan == null
+            ? List.of(new PackageOption(packageId, deliveryPackage.getName(),
+                deliveryPackage.getLifecycleStatus()))
+            : commercialPort.findPackagesByPlanId(plan.getId()).stream()
+                .map(item -> new PackageOption(
+                    item.getId(), item.getName(), item.getLifecycleStatus()))
+                .toList();
+        return new PackageWorkspace(
+            event.getId(), event.getStartDate(), guardrail, plan, budget,
+            packageOptions, packageView, dependencies, serviceDependencies);
+    }
+
     /** Loads every record that belongs to one package workspace. */
     private PackageView packageView(
         DeliveryPackage deliveryPackage,
@@ -202,6 +247,26 @@ public class CoordinationCommercialQueryService {
         CommercialPositionCalculator.PackageCommercialPosition commercialPosition,
         boolean deletable,
         boolean readyToAccept
+    ) {}
+
+    /** Lightweight package identity shown when choosing a cross-package handoff. */
+    public record PackageOption(
+        UUID id,
+        String name,
+        DeliveryPackageStatus lifecycleStatus
+    ) {}
+
+    /** Read model for one package route. */
+    public record PackageWorkspace(
+        UUID eventId,
+        LocalDate eventStartDate,
+        CommercialGuardrail guardrail,
+        CoordinationPlan coordinationPlan,
+        CommercialBudget commercialBudget,
+        List<PackageOption> packages,
+        PackageView packageView,
+        List<PackageDependency> dependencies,
+        List<ServiceDependency> serviceDependencies
     ) {}
 
     /** Read model for the complete event-level Coordination commercial workspace. */

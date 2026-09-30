@@ -331,7 +331,21 @@ public class EventPermissions {
         UUID packageId,
         org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus target
     ) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || packageId == null || target == null) return false;
+        var deliveryPackage = coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .orElse(null);
+        if (deliveryPackage == null) return false;
         if (target == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.PLANNED) {
+            if (deliveryPackage.getLifecycleStatus()
+                    == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.READY
+                || deliveryPackage.getLifecycleStatus()
+                    == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.CANCELLED) {
+                return canEventAction(
+                    idOrSlug,
+                    EventAuthorizationAction.GOVERN_COORDINATION.name());
+            }
             return canPackageAction(
                 idOrSlug,
                 packageId,
@@ -341,6 +355,56 @@ public class EventPermissions {
             return canEventAction(idOrSlug, EventAuthorizationAction.CONFIRM_PACKAGE_PLAN.name());
         }
         return canEventAction(idOrSlug, EventAuthorizationAction.GOVERN_COORDINATION.name());
+    }
+
+    /**
+     * Allows package managers to manage service handoffs only when both ends
+     * belong to their package. Cross-package handoffs remain event-governed.
+     */
+    @Transactional(readOnly = true)
+    public boolean canManageServiceDependency(
+        String idOrSlug,
+        UUID predecessorServiceId,
+        UUID successorServiceId
+    ) {
+        if (canEventAction(idOrSlug, EventAuthorizationAction.MANAGE_DEPENDENCIES.name())) {
+            return true;
+        }
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || predecessorServiceId == null || successorServiceId == null) {
+            return false;
+        }
+        var predecessor = coordinationCommercialPort
+            .findEngagementByIdAndEventId(predecessorServiceId, eventId)
+            .orElse(null);
+        var successor = coordinationCommercialPort
+            .findEngagementByIdAndEventId(successorServiceId, eventId)
+            .orElse(null);
+        if (predecessor == null || successor == null
+            || !predecessor.getDeliveryPackageId().equals(successor.getDeliveryPackageId())) {
+            return false;
+        }
+        return canPackageAction(
+            idOrSlug,
+            predecessor.getDeliveryPackageId(),
+            EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE.name());
+    }
+
+    /** Resolves a handoff before granting package-scoped status changes. */
+    @Transactional(readOnly = true)
+    public boolean canManageServiceDependency(String idOrSlug, UUID dependencyId) {
+        if (canEventAction(idOrSlug, EventAuthorizationAction.MANAGE_DEPENDENCIES.name())) {
+            return true;
+        }
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || dependencyId == null) return false;
+        var dependency = coordinationCommercialPort
+            .findServiceDependencyByIdAndEventId(dependencyId, eventId)
+            .orElse(null);
+        return dependency != null && canManageServiceDependency(
+            idOrSlug,
+            dependency.getPredecessorServiceId(),
+            dependency.getSuccessorServiceId());
     }
 
     /** Allows submission only to the signed-in active package member who owns the output. */

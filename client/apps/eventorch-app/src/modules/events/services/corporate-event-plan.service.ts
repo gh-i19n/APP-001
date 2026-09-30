@@ -34,6 +34,7 @@ import type { ServiceDependency } from "../types/coordination-commercial";
 import type {
   CommercialGuardrail,
   CoordinationCommercialWorkspace,
+  CoordinationCommercialPackageWorkspace,
   CommercialLedgerEntryType,
   CreateDeliveryPackageInput,
   DeliveryPackageTemplateContents,
@@ -57,6 +58,14 @@ const unwrap = <T>(
   throw new Error(response?.message ?? fallback);
 };
 
+/** Distinguishes an absent package from a recoverable workspace load failure. */
+export class PackageWorkspaceNotFoundError extends Error {
+  constructor() {
+    super("This package was not found in the selected event.");
+    this.name = "PackageWorkspaceNotFoundError";
+  }
+}
+
 export class CorporateEventPlanService {
   constructor(private readonly http: HttpAdapter) {}
 
@@ -68,6 +77,18 @@ export class CorporateEventPlanService {
       ApiResponse<CoordinationCommercialWorkspace>
     >(`/api/v1/events/${eventId}/coordination/workspace`);
     return unwrap(response?.data, "Unable to load the Coordination workspace.");
+  }
+
+  /** Loads only one package workspace and its related handoffs. */
+  async getCoordinationCommercialPackageWorkspace(
+    eventId: string,
+    packageId: string,
+  ): Promise<CoordinationCommercialPackageWorkspace> {
+    const response = await this.http.get<
+      ApiResponse<CoordinationCommercialPackageWorkspace>
+    >(`/api/v1/events/${eventId}/coordination/packages/${packageId}/workspace`);
+    if (response?.status === 404) throw new PackageWorkspaceNotFoundError();
+    return unwrap(response?.data, "Unable to load the package workspace.");
   }
 
   /** Loads RFPs, vendor shortlists, and proposal decisions for the event. */
@@ -569,6 +590,7 @@ export class CorporateEventPlanService {
     input: {
       readonly name: string;
       readonly brief: string;
+      readonly completionCheck?: string;
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
@@ -597,6 +619,7 @@ export class CorporateEventPlanService {
     input: {
       readonly name: string;
       readonly brief: string;
+      readonly completionCheck?: string;
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
@@ -642,6 +665,20 @@ export class CorporateEventPlanService {
       { status },
     );
     return unwrap(response?.data, "Unable to change the provider engagement.");
+  }
+
+  /** Accepts a delivered provider service against its completion check. */
+  async acceptPackageServiceCompletion(
+    eventId: string,
+    packageId: string,
+    engagementId: string,
+    completionNote: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/accept-completion`,
+      { completionNote },
+    );
+    return unwrap(response?.data, "Unable to accept service completion.");
   }
 
   /** Cancels an active provider need while preserving the planner's reason. */
@@ -746,6 +783,19 @@ export class CorporateEventPlanService {
       {},
     );
     return unwrap(response?.data, "Unable to submit the deliverable.");
+  }
+
+  /** Starts or resumes preparation of an assigned package deliverable. */
+  async startPackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}/start`,
+      {},
+    );
+    return unwrap(response?.data, "Unable to start work on the deliverable.");
   }
 
   /**

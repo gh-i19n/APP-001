@@ -208,7 +208,7 @@ public class DeliveryPackageCommandService {
                 eventIdOrSlug,
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateEngagementCommand(
-                    service.name(), service.brief(), service.estimatedAmount(), null, null,
+                    service.name(), service.brief(), null, service.estimatedAmount(), null, null,
                     accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate(),
                     deliveryPackage.getScheduleWindow()
@@ -388,7 +388,8 @@ public class DeliveryPackageCommandService {
                 "Complete Coordination before starting package delivery.");
         }
         validateTransition(deliveryPackage, target);
-        if (target == DeliveryPackageStatus.PLANNED
+        if ((target == DeliveryPackageStatus.PLANNED
+                && previous != DeliveryPackageStatus.READY)
             || target == DeliveryPackageStatus.READY
             || target == DeliveryPackageStatus.ACTIVE) {
             validateReady(deliveryPackage);
@@ -678,8 +679,8 @@ public class DeliveryPackageCommandService {
         CreateDependencyCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage predecessor = requirePackage(event, command.predecessorPackageId());
-        DeliveryPackage successor = requirePackage(event, command.successorPackageId());
+        DeliveryPackage predecessor = requireMutablePackage(event, command.predecessorPackageId());
+        DeliveryPackage successor = requireMutablePackage(event, command.successorPackageId());
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A package cannot depend on itself.");
         }
@@ -746,8 +747,8 @@ public class DeliveryPackageCommandService {
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A service cannot depend on itself.");
         }
-        DeliveryPackage predecessorPackage = requirePackage(event, predecessor.getDeliveryPackageId());
-        DeliveryPackage successorPackage = requirePackage(event, successor.getDeliveryPackageId());
+        DeliveryPackage predecessorPackage = requireMutablePackage(event, predecessor.getDeliveryPackageId());
+        DeliveryPackage successorPackage = requireMutablePackage(event, successor.getDeliveryPackageId());
         if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
         }
@@ -787,6 +788,14 @@ public class DeliveryPackageCommandService {
         ServiceDependency dependency = commercialPort
             .findServiceDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+        ServiceEngagement predecessor = commercialPort
+            .findEngagementByIdAndEventId(dependency.getPredecessorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
+        ServiceEngagement successor = commercialPort
+            .findEngagementByIdAndEventId(dependency.getSuccessorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Dependent service not found."));
+        requireMutablePackage(event, predecessor.getDeliveryPackageId());
+        requireMutablePackage(event, successor.getDeliveryPackageId());
         dependency.setStatus(status);
         return commercialPort.saveServiceDependency(dependency);
     }
@@ -824,6 +833,8 @@ public class DeliveryPackageCommandService {
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+        requireMutablePackage(event, dependency.getPredecessorPackageId());
+        requireMutablePackage(event, dependency.getSuccessorPackageId());
         if (status == PackageDependencyStatus.SATISFIED
             && dependency.getOwnerPackageMemberId() == null) {
             throw new IllegalStateException(
@@ -860,7 +871,7 @@ public class DeliveryPackageCommandService {
         UUID ownerPackageMemberId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage predecessor = requirePackage(event, packageId);
+        DeliveryPackage predecessor = requireMutablePackage(event, packageId);
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
@@ -1178,8 +1189,9 @@ public class DeliveryPackageCommandService {
     }
 
     /**
-     * Resolves a package and refuses any operational change once it is archived
-     * (CANCELLED) or closed. An archived package's tasks, health, schedule,
+     * Resolves a package and refuses any operational change once it is confirmed,
+     * archived (CANCELLED), or closed. A confirmed plan is frozen until an
+     * event-governance transition reopens it. An archived package's tasks, health, schedule,
      * team, services, outputs, decisions, and dependencies are frozen history —
      * only lifecycle restore (through {@code transition}) may touch it again, so
      * that path deliberately resolves the package with the unguarded
@@ -1189,6 +1201,10 @@ public class DeliveryPackageCommandService {
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+            throw new IllegalStateException(
+                "The confirmed plan is locked. Event governance must reopen it before changes can be made.");
+        }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
             throw new IllegalStateException(
@@ -1356,8 +1372,24 @@ public class DeliveryPackageCommandService {
             throw new IllegalStateException(
                 "Assign a preparation owner to every package deliverable.");
         }
+        if (deliverables.stream().anyMatch(item -> item.getDueDate() == null
+            || item.getAcceptanceCriteria() == null
+            || item.getAcceptanceCriteria().isBlank())) {
+            throw new IllegalStateException(
+                "Set acceptance criteria and a due date for every package deliverable.");
+        }
         var engagements = commercialPort.findActiveEngagementsByPackageId(
             deliveryPackage.getId());
+        for (var engagement : engagements) {
+            boolean hasAcceptedOutput = deliverables.stream().anyMatch(item ->
+                engagement.getId().equals(item.getServiceEngagementId()));
+            boolean hasServiceCompletionCheck = engagement.getCompletionCheck() != null
+                && !engagement.getCompletionCheck().isBlank();
+            if (!hasAcceptedOutput && !hasServiceCompletionCheck) {
+                throw new IllegalStateException(
+                    "Define expected deliverables or a service-level completion check for each provider service.");
+            }
+        }
         if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
                 || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
             && engagements.isEmpty()) {
@@ -1369,6 +1401,12 @@ public class DeliveryPackageCommandService {
                 && (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
                     || deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CLIENT_DIRECT)))) {
             throw new IllegalStateException("Estimate every supplier service before submitting the package plan.");
+        }
+        if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
+                || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
+            && engagements.stream().anyMatch(item -> item.getTargetDeliveryDate() == null)) {
+            throw new IllegalStateException(
+                "Set a target delivery date for every provider service.");
         }
         if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
             BigDecimal allocated = commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()).stream()
@@ -1385,6 +1423,32 @@ public class DeliveryPackageCommandService {
             .anyMatch(item -> item.getCoordinatorPackageMemberId() == null)) {
             throw new IllegalStateException(
                 "Assign an internal coordinator to every provider service.");
+        }
+        var packageTasks = collaborationService
+            .listTasks(tenantContext.getOrganizationId(), deliveryPackage.getEventId(), "COORDINATION")
+            .stream()
+            .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
+            .toList();
+        if (deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.INTERNAL
+            && packageTasks.isEmpty()) {
+            throw new IllegalStateException(
+                "Add at least one task for an internally delivered package.");
+        }
+        if (packageTasks.stream().anyMatch(item -> item.getAssignedPackageMemberId() == null
+            || item.getDueDate() == null)) {
+            throw new IllegalStateException(
+                "Assign an owner and due date to every package task.");
+        }
+        if (deliveryPackage.getHealth() == PackageHealth.BLOCKED
+            || packageTasks.stream().anyMatch(item -> "BLOCKED".equals(item.getStatus()))) {
+            throw new IllegalStateException(
+                "Resolve or escalate blocked package work before approving the plan.");
+        }
+        if (commercialPort.findDecisionsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN)) {
+            throw new IllegalStateException(
+                "Resolve or waive open package decisions before approving the plan.");
         }
     }
 
@@ -1407,17 +1471,29 @@ public class DeliveryPackageCommandService {
             throw new IllegalStateException(
                 "Use the package cancellation workflow and provide a reason.");
         }
-        if (current == DeliveryPackageStatus.CANCELLED) {
-            if (target != DeliveryPackageStatus.PLANNED) {
+        boolean allowed = switch (current) {
+            case DRAFT -> target == DeliveryPackageStatus.PLANNED;
+            case PLANNED -> target == DeliveryPackageStatus.READY;
+            case READY -> target == DeliveryPackageStatus.PLANNED
+                || target == DeliveryPackageStatus.ACTIVE;
+            case ACTIVE -> target == DeliveryPackageStatus.DELIVERED;
+            case DELIVERED -> target == DeliveryPackageStatus.ACCEPTED;
+            case ACCEPTED -> target == DeliveryPackageStatus.CLOSED;
+            case CANCELLED -> target == DeliveryPackageStatus.PLANNED;
+            case CLOSED -> false;
+        };
+        if (!allowed) {
+            if (current == DeliveryPackageStatus.READY
+                && target == DeliveryPackageStatus.PLANNED) {
+                throw new IllegalStateException(
+                    "A confirmed plan can only be reopened by event governance.");
+            }
+            if (current == DeliveryPackageStatus.CANCELLED) {
                 throw new IllegalStateException(
                     "Restore a cancelled package to planning before progressing it.");
             }
-            return;
-        }
-        if (target != DeliveryPackageStatus.CANCELLED
-            && Math.abs(target.ordinal() - current.ordinal()) != 1) {
             throw new IllegalStateException(
-                "Move the package one stage at a time.");
+                "That package lifecycle change is not allowed from its current stage.");
         }
         if (target == DeliveryPackageStatus.CLOSED
             && current != DeliveryPackageStatus.ACCEPTED) {

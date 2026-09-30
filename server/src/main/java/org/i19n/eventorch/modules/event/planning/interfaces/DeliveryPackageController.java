@@ -53,6 +53,20 @@ public class DeliveryPackageController {
                 eventPermissions.canEventAction(eventId, "MANAGE_COMMERCIALS"))));
     }
 
+    /** Returns only one package's workspace and its directly related records. */
+    @GetMapping("/packages/{packageId}/workspace")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialWorkspaceResponse.PackageWorkspaceResponse>>
+    getPackageWorkspace(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialWorkspaceResponse.PackageWorkspaceResponse.from(
+                queryService.getPackageWorkspace(eventId, packageId),
+                deemedAcceptanceEvaluator)));
+    }
+
     /** Creates one accountable delivery outcome. */
     @PostMapping("/packages")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'GOVERN_COORDINATION')")
@@ -179,7 +193,7 @@ public class DeliveryPackageController {
 
     /** Creates one graph edge showing that a package blocks another package. */
     @PostMapping("/package-dependencies")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES') || @eventPerms.canPackageAction(#eventId, #request.successorPackageId(), 'MANAGE_ASSIGNED_PACKAGE')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     createDependency(
         @PathVariable String eventId,
@@ -196,7 +210,7 @@ public class DeliveryPackageController {
 
     /** Creates a planner-owned service-to-service handoff. */
     @PostMapping("/service-dependencies")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canManageServiceDependency(#eventId, #request.predecessorServiceId(), #request.successorServiceId())")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
     createServiceDependency(
         @PathVariable String eventId,
@@ -211,7 +225,7 @@ public class DeliveryPackageController {
     }
 
     @PatchMapping("/service-dependencies/{dependencyId}/status")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    @PreAuthorize("@eventPerms.canManageServiceDependency(#eventId, #dependencyId)")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.ServiceDependencyResult>>
     setServiceDependencyStatus(
         @PathVariable String eventId,

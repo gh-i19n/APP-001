@@ -38,7 +38,8 @@ public class PackageDeliveryController {
         @Valid @RequestBody CoordinationCommercialRequests.CreateEngagement request
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
-            request.name(), request.brief(), request.estimatedAmount(), request.status(), request.providerId(),
+            request.name(), request.brief(), request.completionCheck(),
+            request.estimatedAmount(), null, null,
             request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
@@ -55,7 +56,8 @@ public class PackageDeliveryController {
         @Valid @RequestBody CoordinationCommercialRequests.UpdateEngagement request
     ) {
         var command = new PackageDeliveryService.UpdateEngagementCommand(
-            request.name(), request.brief(), request.estimatedAmount(),
+            request.name(), request.brief(), request.completionCheck(),
+            request.estimatedAmount(),
             request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
@@ -91,6 +93,22 @@ public class PackageDeliveryController {
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.transitionEngagement(
                     eventId, packageId, engagementId, request.status()))));
+    }
+
+    /** Accepts a completed service that has no separate linked deliverables. */
+    @PostMapping("/service-engagements/{engagementId}/accept-completion")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'ACCEPT_PACKAGE_OUTPUT')")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>>
+    acceptServiceCompletion(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.AcceptServiceCompletion request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Engagement.from(
+                deliveryService.acceptServiceCompletion(
+                    eventId, packageId, engagementId, request.completionNote()))));
     }
 
     /** Cancels a provider need and records the planner's reason. */
@@ -175,6 +193,19 @@ public class PackageDeliveryController {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.acceptDeliverable(eventId, packageId, deliverableId))));
+    }
+
+    /** Starts work on an output for its assigned owner. */
+    @PostMapping("/deliverables/{deliverableId}/start")
+    @PreAuthorize("@eventPerms.ownsDeliverable(#eventId, #packageId, #deliverableId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Deliverable>> start(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            CoordinationCommercialMutationResponse.Deliverable.from(
+                deliveryService.startDeliverable(eventId, packageId, deliverableId))));
     }
 
     /** Records the provider's submission of one output for review. */

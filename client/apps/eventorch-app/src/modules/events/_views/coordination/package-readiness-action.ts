@@ -9,6 +9,7 @@ export type PackageReadinessCode =
   | "PROVIDER"
   | "OUTPUT_DEFINED"
   | "OUTPUT_OWNER"
+  | "SERVICE_OUTPUTS"
   | "PROVIDER_SERVICE"
   | "DELIVERY_WORK"
   | "PROVIDER_COORDINATION"

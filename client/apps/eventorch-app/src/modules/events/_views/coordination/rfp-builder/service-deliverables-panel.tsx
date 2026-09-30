@@ -108,6 +108,8 @@ export interface ServiceDeliverablesPanelProps {
   ) => void
   /** Marks the provider's output as handed over for review. */
   readonly onSubmit: (deliverable: PackageDeliverable) => void
+  /** Starts or resumes preparation for the assigned owner. */
+  readonly onStartWork?: (deliverable: PackageDeliverable) => void
   /** Signs the output off against its acceptance criteria. */
   readonly onAccept: (deliverable: PackageDeliverable) => void
   /** Opens the reason-capturing "request changes" flow (owned by the caller). */
@@ -142,6 +144,7 @@ export function ServiceDeliverablesPanel({
   ownerNameById,
   onAssignOwner,
   onSubmit,
+  onStartWork,
   onAccept,
   onRequestChanges,
   onWaive,
@@ -190,6 +193,11 @@ export function ServiceDeliverablesPanel({
               (deliverable.status === 'DEFINED' ||
                 deliverable.status === 'IN_PROGRESS' ||
                 deliverable.status === 'CHANGES_REQUIRED')
+            const canStartWork =
+              Boolean(onStartWork) &&
+              deliverable.ownerPackageMemberId === currentPackageMemberId &&
+              (deliverable.status === 'DEFINED' ||
+                deliverable.status === 'CHANGES_REQUIRED')
             const canDecide =
               canAcceptOutputs && deliverable.status === 'SUBMITTED'
             const canWaive = canAcceptOutputs && !isTerminal
@@ -198,7 +206,7 @@ export function ServiceDeliverablesPanel({
               deliverable.ownerPackageMemberId !== currentPackageMemberId &&
               !isTerminal &&
               deliverable.status !== 'SUBMITTED'
-            const showActions = canSubmit || canDecide || canWaive
+            const showActions = canStartWork || canSubmit || canDecide || canWaive
 
             return (
               <div
@@ -350,6 +358,18 @@ export function ServiceDeliverablesPanel({
 
                 {showActions ? (
                   <div className={cn('mt-6 flex justify-end flex-wrap gap-2')}>
+                    {canStartWork ? (
+                      <MainButton
+                        size='sm'
+                        variant='secondary'
+                        isDisabled={pending}
+                        onClick={() => onStartWork?.(deliverable)}
+                      >
+                        {deliverable.status === 'CHANGES_REQUIRED'
+                          ? 'Resume work'
+                          : 'Start work'}
+                      </MainButton>
+                    ) : null}
                     {canSubmit ? (
                       <MainButton
                         size='sm'

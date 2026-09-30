@@ -118,6 +118,9 @@ public interface CoordinationCommercialPort {
 
     List<CommercialLedgerEntry> findLedgerEntriesByBudgetId(UUID budgetId);
 
+    /** Loads append-only commercial facts for one accountable package. */
+    List<CommercialLedgerEntry> findLedgerEntriesByPackageId(UUID packageId);
+
     CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry);
 
     CommercialBaselineVersion saveBaselineVersion(CommercialBaselineVersion baselineVersion);

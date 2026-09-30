@@ -266,7 +266,7 @@ export const DELIVERABLE_STATUS_LABELS: Record<
   PackageDeliverableStatus,
   string
 > = {
-  DEFINED: "Output defined",
+  DEFINED: "Not started",
   IN_PROGRESS: "Being prepared",
   SUBMITTED: "Ready for review",
   CHANGES_REQUIRED: "Changes requested",

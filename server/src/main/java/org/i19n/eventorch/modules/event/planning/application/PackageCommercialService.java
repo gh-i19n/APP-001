@@ -589,6 +589,10 @@ public class PackageCommercialService {
      * be written to a package the workspace presents as closed.
      */
     private void requireOpenForPlanning(DeliveryPackage deliveryPackage) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+            throw new IllegalStateException(
+                "The confirmed plan is locked. Event governance must reopen it before changing its budget.");
+        }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
             throw new IllegalStateException(
                 "Restore the package before changing its planned budget.");

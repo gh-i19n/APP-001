@@ -60,6 +60,47 @@ public record CoordinationCommercialWorkspaceResponse(
         );
     }
 
+    /** Scoped response for a single package route. */
+    public record PackageWorkspaceResponse(
+        UUID eventId,
+        CommercialGuardrailDto guardrail,
+        CoordinationPlanDto plan,
+        CommercialBudgetDto budget,
+        List<PackageOptionDto> packages,
+        DeliveryPackageDto deliveryPackage,
+        List<PackageDependencyDto> dependencies,
+        List<ServiceDependencyDto> serviceDependencies
+    ) {
+        /** Maps only the selected package, related handoffs, and package choices. */
+        public static PackageWorkspaceResponse from(
+            CoordinationCommercialQueryService.PackageWorkspace workspace,
+            DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
+        ) {
+            return new PackageWorkspaceResponse(
+                workspace.eventId(),
+                CommercialGuardrailDto.from(workspace.guardrail()),
+                CoordinationPlanDto.from(workspace.coordinationPlan()),
+                CommercialBudgetDto.from(workspace.commercialBudget()),
+                workspace.packages().stream().map(PackageOptionDto::from).toList(),
+                DeliveryPackageDto.from(
+                    workspace.packageView(),
+                    workspace.eventStartDate(),
+                    deemedAcceptanceEvaluator),
+                workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
+                workspace.serviceDependencies().stream()
+                    .map(ServiceDependencyDto::from).toList()
+            );
+        }
+    }
+
+    /** Minimal other-package identity used in the handoff selector. */
+    public record PackageOptionDto(UUID id, String name, String lifecycleStatus) {
+        static PackageOptionDto from(CoordinationCommercialQueryService.PackageOption item) {
+            return new PackageOptionDto(
+                item.id(), item.name(), item.lifecycleStatus().name());
+        }
+    }
+
     /** Concept-stage commercial boundary projection. */
     public record CommercialGuardrailDto(
         UUID id,
@@ -515,6 +556,7 @@ public record CoordinationCommercialWorkspaceResponse(
         long version,
         String name,
         String brief,
+        String completionCheck,
         java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId,
@@ -529,6 +571,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getVersion(),
                 item.getName(),
                 item.getBrief(),
+                item.getCompletionCheck(),
                 item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),

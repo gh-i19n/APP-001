@@ -142,6 +142,7 @@ export interface ServiceEngagement {
   readonly version: number;
   readonly name: string;
   readonly brief: string;
+  readonly completionCheck?: string | null;
   readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;
   readonly providerId: string | null;
@@ -313,6 +314,18 @@ export interface CoordinationCommercialWorkspace {
   readonly position: CommercialPosition | null;
   readonly ledgerEntries: readonly CommercialLedgerEntry[];
   readonly packages: readonly DeliveryPackage[];
+  readonly dependencies: readonly PackageDependency[];
+  readonly serviceDependencies: readonly ServiceDependency[];
+}
+
+/** Lightweight read model used by a single package workspace route. */
+export interface CoordinationCommercialPackageWorkspace {
+  readonly eventId: string;
+  readonly guardrail: CommercialGuardrail | null;
+  readonly plan: CoordinationCommercialWorkspace["plan"];
+  readonly budget: CoordinationCommercialWorkspace["budget"];
+  readonly packages: readonly Pick<DeliveryPackage, "id" | "name" | "lifecycleStatus">[];
+  readonly deliveryPackage: DeliveryPackage;
   readonly dependencies: readonly PackageDependency[];
   readonly serviceDependencies: readonly ServiceDependency[];
 }

@@ -42,6 +42,10 @@ public class ServiceEngagement extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String brief;
 
+    /** Explicit service-level acceptance route when no separate output is handed over. */
+    @Column(name = "completion_check", columnDefinition = "TEXT")
+    private String completionCheck;
+
     /** Planner's estimate for this provider service within the package ceiling. */
     @Column(name = "estimated_amount", precision = 20, scale = 2)
     private BigDecimal estimatedAmount;

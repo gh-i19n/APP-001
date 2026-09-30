@@ -36,6 +36,8 @@ export const queryKeyRegistry = {
       ["planning", eventId, "commercial-guardrail"] as const,
     coordinationCommercialWorkspace: (eventId: string) =>
       ["planning", eventId, "coordination-commercial-workspace"] as const,
+    coordinationCommercialPackageWorkspace: (eventId: string, packageId: string) =>
+      ["planning", eventId, "coordination-commercial-workspace", packageId] as const,
     procurement: (eventId: string) =>
       ["planning", eventId, "procurement"] as const,
     risks: (eventId: string) => ["planning", eventId, "risks"] as const,

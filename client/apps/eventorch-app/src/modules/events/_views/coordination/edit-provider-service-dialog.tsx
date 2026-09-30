@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@eventorch/ui/components/select";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useUpdatePackageEngagementMutation } from "../../hooks/use-corporate-plan";
 import type {
@@ -56,17 +56,25 @@ export function EditProviderServiceDialog({
   const update = useUpdatePackageEngagementMutation(eventId);
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
+  const [completionCheck, setCompletionCheck] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
   const [coordinatorId, setCoordinatorId] = useState("");
   const [scheduleWindow, setScheduleWindow] =
     useState<PackageScheduleWindow>("PRE_EVENT");
+  const initializedEngagementId = useRef<string | null>(null);
 
   /** Reloads the selected service each time the planner opens the editor. */
   useEffect(() => {
-    if (!engagement) return;
+    if (!engagement) {
+      initializedEngagementId.current = null;
+      return;
+    }
+    if (initializedEngagementId.current === engagement.id) return;
+    initializedEngagementId.current = engagement.id;
     setName(engagement.name);
     setBrief(engagement.brief);
+    setCompletionCheck(engagement.completionCheck ?? "");
     setAmount(
       engagement.estimatedAmount === null
         ? ""
@@ -86,6 +94,7 @@ export function EditProviderServiceDialog({
         engagementId: engagement.id,
         name,
         brief,
+        completionCheck: completionCheck.trim() || undefined,
         estimatedAmount: Number(amount),
         coordinatorPackageMemberId: coordinatorId,
         targetDeliveryDate: date || undefined,
@@ -157,13 +166,27 @@ export function EditProviderServiceDialog({
         </Field>
         <Field>
           <FieldLabel htmlFor="edit-provider-service-brief">
-            What must the provider deliver?
+            Provider service brief
           </FieldLabel>
           <Textarea
             id="edit-provider-service-brief"
             value={brief}
             onChange={(event) => setBrief(event.target.value)}
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-completion-check">
+            Service-level completion check
+            <span className={cn("text-foreground-muted")}> (optional)</span>
+          </FieldLabel>
+          <Textarea
+            id="edit-provider-service-completion-check"
+            value={completionCheck}
+            onChange={(event) => setCompletionCheck(event.target.value)}
+          />
+          <p className={cn("text-xs text-foreground-muted")}>
+            Use this when the service has no separate output to hand over.
+          </p>
         </Field>
         <Field>
           <FieldLabel>Service coordinator</FieldLabel>
