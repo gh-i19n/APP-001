@@ -200,7 +200,7 @@ export function EditProviderServiceDialog({
                   key={coordinator.packageMemberId}
                   value={coordinator.packageMemberId}
                 >
-                  {coordinator.name} — {coordinator.responsibility}
+                  {coordinator.name}
                 </SelectItem>
               ))}
             </SelectContent>

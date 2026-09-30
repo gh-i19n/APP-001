@@ -189,13 +189,13 @@ function packageReadinessChecks(
   const controlledAllocation = deliveryPackage.allocations
     .filter((item) => item.fundingTreatment === 'CONTROLLED_BUDGET')
     .reduce((total, item) => total + item.amount, 0)
-  const supplierEstimates = deliveryPackage.serviceEngagements.reduce(
+  const serviceEstimates = deliveryPackage.serviceEngagements.reduce(
     (total, item) => total + (item.estimatedAmount ?? 0),
     0,
   )
   const budgetShortfall =
     deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
-    controlledAllocation < supplierEstimates
+    controlledAllocation < serviceEstimates
   return [
     {
       code: 'OWNER',
@@ -303,12 +303,12 @@ function packageReadinessChecks(
                 0,
               ))),
       detail: budgetShortfall
-        ? 'The package allocation is lower than the known supplier estimates. Increase the allocation or revise the planned requirements.'
-        : 'Set the package spending limit before estimating supplier requirements. If later estimates exceed it, revise the budget.',
+        ? 'The package allocation is lower than the known service estimates. Increase the allocation or revise the planned requirements.'
+        : 'Set the package spending limit before estimating service costs. If later estimates exceed it, revise the budget.',
     },
     {
       code: 'COST_ESTIMATES',
-      label: 'Estimate each supplier requirement',
+      label: 'Estimate each service',
       complete: deliveryPackage.serviceEngagements.every(
         (item) =>
           item.estimatedAmount !== null &&
@@ -686,7 +686,7 @@ export function DeliveryPackageWorkspaceDialog({
         )),
   )
   const missingEstimateCount = missingEstimateServices.length
-  const supplierEstimateActionLabel = `Estimate supplier requirement${missingEstimateCount === 1 ? '' : 's'} · ${missingEstimateCount} remaining`
+  const serviceEstimateActionLabel = `Estimate service costs · ${missingEstimateCount} ${missingEstimateCount === 1 ? 'service' : 'services'} left`
   const hasBudgetShortfall =
     deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
     missingEstimateCount === 0 &&
@@ -1190,7 +1190,7 @@ export function DeliveryPackageWorkspaceDialog({
                 {coordinationComplete ? 'Package overview' : 'Planning guide'}
               </TabsTrigger>
               <TabsTrigger value="budget">Costs & funding</TabsTrigger>
-              <TabsTrigger value="delivery">Suppliers</TabsTrigger>
+              <TabsTrigger value="delivery">Services</TabsTrigger>
               <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
               <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
             </TabsList>
@@ -1206,7 +1206,7 @@ export function DeliveryPackageWorkspaceDialog({
                     <AlertDescription>
                       The package plan is part of the approved baseline. Use the
                       package tabs to update live work, then review material
-                      changes and supplier risks in Control.
+                      changes and service risks in Control.
                     </AlertDescription>
                   </Alert>
                   <Card className="gap-4">
@@ -1218,7 +1218,7 @@ export function DeliveryPackageWorkspaceDialog({
                         {deliveryPackage.health === 'ON_TRACK'
                           ? 'Delivery is on track against the approved plan.'
                           : deliveryPackage.health === 'AT_RISK'
-                            ? 'This package needs attention. Review the affected work and supplier records.'
+                            ? 'This package needs attention. Review the affected work and service records.'
                             : 'This package is blocked. Review blocked work and record the recovery action.'}
                       </CardDescription>
                     </CardHeader>
@@ -1241,7 +1241,7 @@ export function DeliveryPackageWorkspaceDialog({
                           onClick={() => setActiveTab('delivery')}
                           variant="outline"
                         >
-                          Review suppliers
+                          Review services
                         </MainButton>
                         {deliveryPackage.health === 'BLOCKED' ? (
                           <MainButton
@@ -1384,7 +1384,7 @@ export function DeliveryPackageWorkspaceDialog({
                             variant="outline"
                           >
                             {nextReadinessCheck.code === 'COST_ESTIMATES'
-                              ? supplierEstimateActionLabel
+                              ? serviceEstimateActionLabel
                               : (nextReadinessAction?.actionLabel ??
                                 nextReadinessAction?.label)}
                           </MainButton>
@@ -1534,7 +1534,7 @@ export function DeliveryPackageWorkspaceDialog({
                                           }
                                         >
                                           {check.code === 'COST_ESTIMATES'
-                                            ? supplierEstimateActionLabel
+                                            ? serviceEstimateActionLabel
                                             : (actionCopy.actionLabel ??
                                               actionCopy.label)}
                                         </MainButton>
@@ -1602,7 +1602,7 @@ export function DeliveryPackageWorkspaceDialog({
                     <AlertTitle>Package budget is short</AlertTitle>
                     <AlertDescription>
                       <span className="block">
-                        Supplier estimates exceed this package’s allocation by{' '}
+                        Service estimates exceed this package’s allocation by{' '}
                         <NumericText>
                           {formatCurrency(budgetShortfallAmount, currency)}
                         </NumericText>
@@ -1610,8 +1610,8 @@ export function DeliveryPackageWorkspaceDialog({
                       </span>
                       <span className="mt-2 block">
                         {canManageCommercials && !confirmedPlanLocked
-                          ? 'Increase the allocation or revise the supplier requirements before continuing procurement.'
-                          : 'Ask the Lead Planner or commercial owner to increase the allocation or revise the supplier requirements.'}
+                          ? 'Increase the allocation or revise the service requirements before continuing procurement.'
+                          : 'Ask the Lead Planner or commercial owner to increase the allocation or revise the service requirements.'}
                       </span>
                       {canManageCommercials && !confirmedPlanLocked ? (
                         <MainButton
@@ -1740,7 +1740,7 @@ export function DeliveryPackageWorkspaceDialog({
                       </h3>
                       <p className={cn('mt-1 text-xs')}>
                         Define each external requirement, estimate its cost,
-                        compare suppliers and record the selected agreement.
+                        compare service providers and record the selected agreement.
                       </p>
                     </div>
                     {canManageDelivery ? (
@@ -1829,7 +1829,7 @@ export function DeliveryPackageWorkspaceDialog({
                               size="sm"
                               variant="outline"
                             >
-                              Open supplier plan
+                              Open service plan
                             </MainButton>
                             {item.lifecycleStatus !== 'CLOSED' &&
                             item.lifecycleStatus !== 'CANCELLED' &&
@@ -3422,7 +3422,7 @@ export function DeliveryPackageWorkspaceDialog({
               id="package-review-note"
               autoFocus
               maxLength={2000}
-              placeholder="Example: Confirm the venue access date and update the supplier estimate."
+              placeholder="Example: Confirm the venue access date and update the service estimate."
               value={reviewNote}
               onChange={(event) => setReviewNote(event.target.value)}
             />
