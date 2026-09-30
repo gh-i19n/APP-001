@@ -520,10 +520,6 @@ export function DeliveryPackageWorkspaceDialog({
     deliveryPackage.packageTeam,
     teamMembers,
   )
-  const allocated = deliveryPackage.allocations.reduce(
-    (total, item) => total + item.amount,
-    0,
-  )
   const readinessChecks = packageReadinessChecks(deliveryPackage)
   const readyForDelivery = readinessChecks.every((check) => check.complete)
   const currentTeamMemberId =
@@ -631,7 +627,7 @@ export function DeliveryPackageWorkspaceDialog({
           ? 'In review'
           : readyForDelivery
             ? 'Ready for review'
-            : 'Planning gaps to resolve'
+            : null
   const hasReviewFeedback = Boolean(deliveryPackage.reviewFeedback?.trim())
   const planningSteps: { title: string; codes: PackageReadinessCode[] }[] = [
     {
@@ -681,14 +677,15 @@ export function DeliveryPackageWorkspaceDialog({
       readinessChecks.some((check) => check.code === code && !check.complete),
     ),
   )
-  const missingEstimateCount = deliveryPackage.serviceEngagements.filter(
+  const missingEstimateServices = deliveryPackage.serviceEngagements.filter(
     (item) =>
       item.estimatedAmount === null ||
       (item.estimatedAmount === 0 &&
         !['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(
           deliveryPackage.budgetTreatment,
         )),
-  ).length
+  )
+  const missingEstimateCount = missingEstimateServices.length
   const supplierEstimateActionLabel = `Estimate supplier requirement${missingEstimateCount === 1 ? '' : 's'} · ${missingEstimateCount} remaining`
   const hasBudgetShortfall =
     deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
@@ -911,18 +908,14 @@ export function DeliveryPackageWorkspaceDialog({
               <CardAction className={cn('flex items-center gap-2')}>
                 <Badge
                   variant={
-                    deliveryPackage.health === 'ON_TRACK'
-                      ? readyForDelivery
-                        ? 'success'
-                        : 'outline'
+                    deliveryPackage.health === 'BLOCKED'
+                      ? 'danger'
                       : deliveryPackage.health === 'AT_RISK'
                         ? 'warning'
-                        : 'danger'
+                        : 'success'
                   }
                 >
-                  {!readyForDelivery && deliveryPackage.health === 'ON_TRACK'
-                    ? 'Planning incomplete'
-                    : PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                  {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
                 {canEditPackageSetup || canRemovePackage ? (
                   <DropdownMenu>
@@ -1001,6 +994,40 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
               </CardAction>
             </CardHeader>
+            {deliveryPackage.lifecycleStatus === 'DRAFT' &&
+            authorizationSnapshot?.role === 'LEAD_PLANNER' &&
+            !isCurrentPackageLead ? (
+              <div className={cn('px-0 pt-5')}>
+                <InlineNotice
+                  icon={
+                    <Icon
+                      name={blockedOnCommercialAgreement ? 'Wallet' : 'Clock'}
+                      size={16}
+                    />
+                  }
+                  title={
+                    hasReviewFeedback
+                      ? `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
+                      : blockedOnCommercialAgreement
+                        ? 'Action needed: agree the package budget'
+                        : `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
+                  }
+                  tone={
+                    hasReviewFeedback || blockedOnCommercialAgreement
+                      ? 'warn'
+                      : 'neutral'
+                  }
+                >
+                  <span className="text-sm text-foreground-muted">
+                    {hasReviewFeedback
+                      ? `${packageLeadName} is updating the requested changes. You will be notified when the package is submitted again.`
+                      : blockedOnCommercialAgreement
+                        ? `${packageLeadName} cannot submit this package until its spending limit is agreed, and only a Lead Planner or financial owner can set it. Agree the package budget below to unblock the submission.`
+                        : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
+                  </span>
+                </InlineNotice>
+              </div>
+            ) : null}
             <CardContent className={cn('px-0 pt-5')}>
               <div
                 className={cn(
@@ -1263,41 +1290,6 @@ export function DeliveryPackageWorkspaceDialog({
                       </AlertDescription>
                     </Alert>
                   ) : null}
-                  {deliveryPackage.lifecycleStatus === 'DRAFT' &&
-                  authorizationSnapshot?.role === 'LEAD_PLANNER' &&
-                  !isCurrentPackageLead ? (
-                    <InlineNotice
-                      className="mb-5"
-                      icon={
-                        <Icon
-                          name={
-                            blockedOnCommercialAgreement ? 'Wallet' : 'Clock'
-                          }
-                          size={16}
-                        />
-                      }
-                      title={
-                        hasReviewFeedback
-                          ? `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
-                          : blockedOnCommercialAgreement
-                            ? 'Action needed: agree the package budget'
-                            : `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : 'a Package Lead'}`
-                      }
-                      tone={
-                        hasReviewFeedback || blockedOnCommercialAgreement
-                          ? 'warn'
-                          : 'neutral'
-                      }
-                    >
-                      <span className="text-sm text-foreground-muted">
-                        {hasReviewFeedback
-                          ? `${packageLeadName} is updating the requested changes. You will be notified when the package is submitted again.`
-                          : blockedOnCommercialAgreement
-                            ? `${packageLeadName} cannot submit this package until its spending limit is agreed, and only a Lead Planner or financial owner can set it. Agree the package budget below to unblock the submission.`
-                            : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
-                      </span>
-                    </InlineNotice>
-                  ) : null}
                   <section
                     aria-labelledby="package-readiness-heading"
                     className={cn('space-y-5')}
@@ -1330,15 +1322,17 @@ export function DeliveryPackageWorkspaceDialog({
                                   : 'Complete the next requirement, then submit this package to the Lead Planner.'}
                         </p>
                       </div>
-                      <Badge
-                        variant={
-                          readyForDelivery && !awaitingPackageLeadSubmission
-                            ? 'success'
-                            : 'outline'
-                        }
-                      >
-                        <NumericText>{packageReadinessLabel}</NumericText>
-                      </Badge>
+                      {packageReadinessLabel ? (
+                        <Badge
+                          variant={
+                            readyForDelivery && !awaitingPackageLeadSubmission
+                              ? 'success'
+                              : 'outline'
+                          }
+                        >
+                          <NumericText>{packageReadinessLabel}</NumericText>
+                        </Badge>
+                      ) : null}
                     </div>
                     {!awaitingPackageLeadSubmission ? (
                       <div
@@ -1347,18 +1341,9 @@ export function DeliveryPackageWorkspaceDialog({
                         )}
                       >
                         <div className={cn('max-w-2xl')}>
-                          {nextReadinessCheck ? (
-                            <p
-                              className={cn(
-                                'm-0 text-xs font-semibold text-primary',
-                              )}
-                            >
-                              Recommended next step
-                            </p>
-                          ) : null}
                           <p
                             className={cn(
-                              'm-0 mt-1 text-sm font-semibold text-foreground',
+                              'm-0 text-sm font-semibold text-foreground',
                             )}
                           >
                             {nextReadinessAction?.actionLabel ??
@@ -1485,7 +1470,7 @@ export function DeliveryPackageWorkspaceDialog({
                       defaultValue={currentPlanningStep?.title}
                       className="rounded-lg border border-border bg-surface px-5"
                     >
-                      {planningSteps.map((step, index) => {
+                      {planningSteps.map((step) => {
                         const checks = orderedChecks.filter((check) =>
                           step.codes.includes(check.code),
                         )
@@ -1500,9 +1485,12 @@ export function DeliveryPackageWorkspaceDialog({
                                   name={
                                     pending.length ? 'TaskSquare' : 'TickCircle'
                                   }
+                                  className={
+                                    pending.length ? undefined : 'text-success'
+                                  }
                                   size={16}
                                 />
-                                {index + 1}. {step.title}
+                                {step.title}
                               </span>
                               <span className="ml-auto text-xs text-foreground-muted">
                                 {pending.length
@@ -1572,10 +1560,9 @@ export function DeliveryPackageWorkspaceDialog({
                     <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Package budget
                     </h3>
-                    <p className={cn('mt-1 text-xs')}>
-                      <NumericText>
-                        {`${formatCurrency(allocated, currency)} planned · ${BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}`}
-                      </NumericText>
+                    <p className="m-0 mt-1 text-xs text-foreground-muted">
+                      Funded through{' '}
+                      {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
                     </p>
                   </div>
                   {canManageCommercials && !confirmedPlanLocked ? (
@@ -1643,57 +1630,99 @@ export function DeliveryPackageWorkspaceDialog({
                     </AlertDescription>
                   </Alert>
                 ) : null}
-                <div className={cn('mt-3 space-y-2')}>
-                  <div className={cn('grid gap-2 sm:grid-cols-3')}>
-                    <div
-                      className={cn(
-                        'rounded-md border border-border bg-surface px-3 py-2',
-                      )}
-                    >
-                      <p className={cn('text-xs')}>Package allocation</p>
-                      <p className={cn('text-sm font-medium text-foreground')}>
+                <dl className="mt-5 grid gap-5 rounded-lg bg-surface-subtle p-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
+                  <div>
+                    <dt className="text-xs font-medium text-foreground-muted">
+                      Package spending limit
+                    </dt>
+                    <dd className="m-0 mt-1 text-xl font-semibold tracking-tight text-foreground">
+                      {packageAllocationAmount > 0 ? (
                         <NumericText>
                           {formatCurrency(packageAllocationAmount, currency)}
                         </NumericText>
-                      </p>
-                    </div>
-                    <div
-                      className={cn(
-                        'rounded-md border border-border bg-surface px-3 py-2',
+                      ) : (
+                        'No limit set'
                       )}
-                    >
-                      <p className={cn('text-xs')}>Provider estimates</p>
-                      <p className={cn('text-sm font-medium text-foreground')}>
-                        <NumericText>
-                          {missingEstimateCount
-                            ? `${formatCurrency(serviceEstimateTotal, currency)} known · ${missingEstimateCount} estimates missing`
-                            : formatCurrency(serviceEstimateTotal, currency)}
-                        </NumericText>
-                      </p>
-                    </div>
-                    <div
-                      className={cn(
-                        'rounded-md border border-border bg-surface px-3 py-2',
-                      )}
-                    >
-                      <p className={cn('text-xs')}>Unallocated headroom</p>
-                      <p
-                        className={cn(
-                          'text-sm font-medium',
-                          packageBudgetHeadroom < 0
-                            ? 'text-danger'
-                            : 'text-foreground',
-                        )}
-                      >
-                        <NumericText>
-                          {missingEstimateCount
-                            ? 'Awaiting complete estimates'
-                            : formatCurrency(packageBudgetHeadroom, currency)}
-                        </NumericText>
-                      </p>
-                    </div>
+                    </dd>
                   </div>
-                </div>
+
+                  <div>
+                    <dl className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs font-medium text-foreground-muted">
+                          Provider estimates
+                        </dt>
+                        <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                          {deliveryPackage.serviceEngagements.length > 0 ? (
+                            <NumericText>
+                              {missingEstimateCount > 0
+                                ? `${formatCurrency(serviceEstimateTotal, currency)} estimated so far`
+                                : formatCurrency(serviceEstimateTotal, currency)}
+                            </NumericText>
+                          ) : (
+                            'No provider services yet'
+                          )}
+                        </dd>
+                        {missingEstimateCount > 0 ? (
+                          <dd className="m-0 mt-1 text-xs text-foreground-muted">
+                            {missingEstimateCount}{' '}
+                            {missingEstimateCount === 1
+                              ? 'service needs'
+                              : 'services need'}{' '}
+                            a cost estimate.
+                          </dd>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <dt className="text-xs font-medium text-foreground-muted">
+                          Budget remaining
+                        </dt>
+                        {missingEstimateCount > 0 ? (
+                          <>
+                            <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                              Not available yet
+                            </dd>
+                            <dd className="m-0 mt-1 text-xs text-foreground-muted">
+                              Add the missing estimate to see what remains.
+                            </dd>
+                            {canManageDelivery ? (
+                              <dd className="m-0 mt-2">
+                                <MainButton
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setServiceToEdit(
+                                      missingEstimateServices[0]!.id,
+                                    )
+                                  }
+                                >
+                                  Review missing estimate
+                                </MainButton>
+                              </dd>
+                            ) : (
+                              <dd className="m-0 mt-1 text-xs text-foreground-muted">
+                                {confirmedPlanLocked
+                                  ? 'Event governance must reopen the confirmed plan before estimates can change.'
+                                  : 'Ask the package delivery lead to add the missing estimate.'}
+                              </dd>
+                            )}
+                          </>
+                        ) : hasBudgetShortfall ? (
+                          <dd className="m-0 mt-1 text-sm font-medium text-danger">
+                            Exceeds the limit
+                          </dd>
+                        ) : (
+                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                            <NumericText>
+                              {formatCurrency(packageBudgetHeadroom, currency)}
+                            </NumericText>
+                          </dd>
+                        )}
+                      </div>
+                    </dl>
+                  </div>
+                </dl>
               </section>
             </TabsContent>
 
