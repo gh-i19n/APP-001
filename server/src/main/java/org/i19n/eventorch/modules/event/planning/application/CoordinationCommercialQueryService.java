@@ -133,14 +133,15 @@ public class CoordinationCommercialQueryService {
             ? List.of()
             : commercialPort.findServiceDependenciesByPlanId(plan.getId()).stream()
                 .filter(item -> serviceIds.contains(item.getPredecessorServiceId())
-                    && serviceIds.contains(item.getSuccessorServiceId()))
+                    || serviceIds.contains(item.getSuccessorServiceId()))
                 .toList();
         List<PackageOption> packageOptions = plan == null
             ? List.of(new PackageOption(packageId, deliveryPackage.getName(),
-                deliveryPackage.getLifecycleStatus()))
+                deliveryPackage.getLifecycleStatus(), packageView.serviceEngagements()))
             : commercialPort.findPackagesByPlanId(plan.getId()).stream()
                 .map(item -> new PackageOption(
-                    item.getId(), item.getName(), item.getLifecycleStatus()))
+                    item.getId(), item.getName(), item.getLifecycleStatus(),
+                    commercialPort.findActiveEngagementsByPackageId(item.getId())))
                 .toList();
         return new PackageWorkspace(
             event.getId(), event.getStartDate(), guardrail, plan, budget,
@@ -253,7 +254,8 @@ public class CoordinationCommercialQueryService {
     public record PackageOption(
         UUID id,
         String name,
-        DeliveryPackageStatus lifecycleStatus
+        DeliveryPackageStatus lifecycleStatus,
+        List<ServiceEngagement> serviceEngagements
     ) {}
 
     /** Read model for one package route. */

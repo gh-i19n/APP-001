@@ -324,7 +324,9 @@ export interface CoordinationCommercialPackageWorkspace {
   readonly guardrail: CommercialGuardrail | null;
   readonly plan: CoordinationCommercialWorkspace["plan"];
   readonly budget: CoordinationCommercialWorkspace["budget"];
-  readonly packages: readonly Pick<DeliveryPackage, "id" | "name" | "lifecycleStatus">[];
+  readonly packages: readonly (Pick<DeliveryPackage, "id" | "name" | "lifecycleStatus"> & {
+    readonly services: readonly Pick<ServiceEngagement, "id" | "name">[];
+  })[];
   readonly deliveryPackage: DeliveryPackage;
   readonly dependencies: readonly PackageDependency[];
   readonly serviceDependencies: readonly ServiceDependency[];

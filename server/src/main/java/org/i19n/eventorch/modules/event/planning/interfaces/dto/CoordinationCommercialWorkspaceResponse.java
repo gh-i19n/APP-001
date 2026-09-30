@@ -94,10 +94,23 @@ public record CoordinationCommercialWorkspaceResponse(
     }
 
     /** Minimal other-package identity used in the handoff selector. */
-    public record PackageOptionDto(UUID id, String name, String lifecycleStatus) {
+    public record PackageOptionDto(
+        UUID id,
+        String name,
+        String lifecycleStatus,
+        List<ServiceOptionDto> services
+    ) {
         static PackageOptionDto from(CoordinationCommercialQueryService.PackageOption item) {
             return new PackageOptionDto(
-                item.id(), item.name(), item.lifecycleStatus().name());
+                item.id(), item.name(), item.lifecycleStatus().name(),
+                item.serviceEngagements().stream().map(ServiceOptionDto::from).toList());
+        }
+    }
+
+    /** Service identity paired with its package for unambiguous handoff selection. */
+    public record ServiceOptionDto(UUID id, String name) {
+        static ServiceOptionDto from(ServiceEngagement item) {
+            return new ServiceOptionDto(item.getId(), item.getName());
         }
     }
 

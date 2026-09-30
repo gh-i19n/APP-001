@@ -129,7 +129,7 @@ public final class CoordinationCommercialRequests {
         Integer lagDays,
         Boolean blocking,
         Priority criticality,
-        String reason,
+        @NotBlank String reason,
         UUID ownerPackageMemberId
     ) {}
 
@@ -137,8 +137,7 @@ public final class CoordinationCommercialRequests {
     public record CreateServiceDependency(
         @NotNull UUID predecessorServiceId,
         @NotNull UUID successorServiceId,
-        @NotNull UUID successorPackageId,
-        String reason
+        @NotBlank String reason
     ) {}
 
     /** Reassigns follow-through for an active dependency. */

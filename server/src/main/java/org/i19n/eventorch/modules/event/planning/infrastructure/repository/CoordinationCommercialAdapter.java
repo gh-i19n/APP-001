@@ -62,6 +62,18 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         );
     }
 
+    /** Serializes graph mutations that validate against the plan's current edges. */
+    @Override
+    public Optional<CoordinationPlan> lockPlanByEventId(UUID eventId) {
+        return entityManager.createQuery(
+                "select p from CoordinationPlan p where p.eventId = :eventId",
+                CoordinationPlan.class)
+            .setParameter("eventId", eventId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultStream()
+            .findFirst();
+    }
+
     /** Persists the package portfolio's plan-level state. */
     @Override
     public CoordinationPlan savePlan(CoordinationPlan plan) {

@@ -30,6 +30,9 @@ public interface CoordinationCommercialPort {
 
     Optional<CoordinationPlan> findPlanByEventId(UUID eventId);
 
+    /** Locks the plan row while validating and changing its dependency graph. */
+    Optional<CoordinationPlan> lockPlanByEventId(UUID eventId);
+
     CoordinationPlan savePlan(CoordinationPlan plan);
 
     Optional<DeliveryPackage> findPackageByIdAndEventId(UUID packageId, UUID eventId);

@@ -321,7 +321,7 @@ function PackagePlanningCanvas({
     });
     const groups =
       arrangement === "critical-path"
-        ? [{ key: "critical-path", label: "Critical path", packages: sorted }]
+        ? [{ key: "critical-path", label: "Longest blocking chain", packages: sorted }]
         : Object.entries(
             Object.groupBy(sorted, (item) =>
               arrangement === "timeline"

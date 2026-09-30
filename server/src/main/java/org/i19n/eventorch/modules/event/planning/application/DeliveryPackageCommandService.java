@@ -679,6 +679,10 @@ public class DeliveryPackageCommandService {
         CreateDependencyCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new IllegalArgumentException("Describe the handoff required between these packages.");
+        }
         DeliveryPackage predecessor = requireMutablePackage(event, command.predecessorPackageId());
         DeliveryPackage successor = requireMutablePackage(event, command.successorPackageId());
         if (predecessor.getId().equals(successor.getId())) {
@@ -686,6 +690,9 @@ public class DeliveryPackageCommandService {
         }
         if (!predecessor.getCoordinationPlanId().equals(successor.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both packages must belong to the same Coordination plan.");
+        }
+        if (!lockedPlan.getId().equals(predecessor.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both packages must belong to this event's Coordination plan.");
         }
         packageDependencyGraphValidator.requireAcyclic(
             commercialPort.findDependenciesByPlanId(predecessor.getCoordinationPlanId()),
@@ -738,6 +745,10 @@ public class DeliveryPackageCommandService {
         CreateServiceDependencyCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new IllegalArgumentException("Describe the service handoff required.");
+        }
         ServiceEngagement predecessor = commercialPort
             .findEngagementByIdAndEventId(command.predecessorServiceId(), event.getId())
             .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
@@ -752,8 +763,8 @@ public class DeliveryPackageCommandService {
         if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
         }
-        if (!predecessorPackage.getId().equals(successorPackage.getId())) {
-            throw new IllegalArgumentException("Service dependencies must connect services within the same package.");
+        if (!lockedPlan.getId().equals(predecessorPackage.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both services must belong to this event's Coordination plan.");
         }
         List<ServiceDependency> existing = commercialPort
             .findServiceDependenciesByPlanId(predecessorPackage.getCoordinationPlanId());
@@ -773,9 +784,16 @@ public class DeliveryPackageCommandService {
         dependency.setReason(trimToNull(command.reason()));
         ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
         collaborationService.trackPackageActivity(
-            event.getOrganizationId(), event.getId(), successorPackage.getId(),
+            event.getOrganizationId(), event.getId(), predecessorPackage.getId(),
             "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
             tenantContext.getUserId(), predecessor.getName() + " enables " + successor.getName(), null);
+        if (!predecessorPackage.getId().equals(successorPackage.getId())) {
+            collaborationService.trackPackageActivity(
+                event.getOrganizationId(), event.getId(), successorPackage.getId(),
+                "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
+                tenantContext.getUserId(), predecessor.getName() + " enables "
+                    + successor.getName(), null);
+        }
         return saved;
     }
 
@@ -784,10 +802,14 @@ public class DeliveryPackageCommandService {
         String eventIdOrSlug, UUID dependencyId, PackageDependencyStatus status
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
         if (status == null) throw new IllegalArgumentException("Dependency status is required.");
         ServiceDependency dependency = commercialPort
             .findServiceDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+        if (!lockedPlan.getId().equals(dependency.getCoordinationPlanId())) {
+            throw new NoSuchElementException("Service dependency not found.");
+        }
         ServiceEngagement predecessor = commercialPort
             .findEngagementByIdAndEventId(dependency.getPredecessorServiceId(), event.getId())
             .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
@@ -796,8 +818,28 @@ public class DeliveryPackageCommandService {
             .orElseThrow(() -> new NoSuchElementException("Dependent service not found."));
         requireMutablePackage(event, predecessor.getDeliveryPackageId());
         requireMutablePackage(event, successor.getDeliveryPackageId());
+        if (dependency.getStatus() == status) return dependency;
+        if (status == PackageDependencyStatus.ACTIVE) {
+            requireServiceDependencyAcyclic(
+                commercialPort.findServiceDependenciesByPlanId(lockedPlan.getId()),
+                dependency.getPredecessorServiceId(),
+                dependency.getSuccessorServiceId());
+        }
         dependency.setStatus(status);
-        return commercialPort.saveServiceDependency(dependency);
+        ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), predecessor.getDeliveryPackageId(),
+            "SERVICE_DEPENDENCY_STATUS_CHANGED", "SERVICE_DEPENDENCY", saved.getId(),
+            tenantContext.getUserId(), predecessor.getName() + " → " + successor.getName()
+                + " is " + status.name().toLowerCase(), null);
+        if (!predecessor.getDeliveryPackageId().equals(successor.getDeliveryPackageId())) {
+            collaborationService.trackPackageActivity(
+                event.getOrganizationId(), event.getId(), successor.getDeliveryPackageId(),
+                "SERVICE_DEPENDENCY_STATUS_CHANGED", "SERVICE_DEPENDENCY", saved.getId(),
+                tenantContext.getUserId(), predecessor.getName() + " → " + successor.getName()
+                    + " is " + status.name().toLowerCase(), null);
+        }
+        return saved;
     }
 
     private void requireServiceDependencyAcyclic(
@@ -830,11 +872,23 @@ public class DeliveryPackageCommandService {
         PackageDependencyStatus status
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (status == null) throw new IllegalArgumentException("Dependency status is required.");
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+        if (!lockedPlan.getId().equals(dependency.getCoordinationPlanId())) {
+            throw new NoSuchElementException("Package dependency not found.");
+        }
         requireMutablePackage(event, dependency.getPredecessorPackageId());
         requireMutablePackage(event, dependency.getSuccessorPackageId());
+        if (status == PackageDependencyStatus.ACTIVE
+            && dependency.getStatus() != PackageDependencyStatus.ACTIVE) {
+            packageDependencyGraphValidator.requireAcyclic(
+                commercialPort.findDependenciesByPlanId(lockedPlan.getId()),
+                dependency.getPredecessorPackageId(),
+                dependency.getSuccessorPackageId());
+        }
         if (status == PackageDependencyStatus.SATISFIED
             && dependency.getOwnerPackageMemberId() == null) {
             throw new IllegalStateException(
@@ -1531,6 +1585,13 @@ public class DeliveryPackageCommandService {
         return eventPort.findEventByIdOrSlug(eventIdOrSlug, tenantContext.getOrganizationId())
             .filter(event -> event.getOrganizationId().equals(tenantContext.getOrganizationId()))
             .orElseThrow(() -> new NoSuchElementException("Event not found."));
+    }
+
+    /** Takes the plan-scoped graph lock before validating or changing a dependency. */
+    private CoordinationPlan requireLockedCoordinationPlan(Event event) {
+        return commercialPort.lockPlanByEventId(event.getId())
+            .orElseThrow(() -> new NoSuchElementException(
+                "Coordination plan not found for this event."));
     }
 
     /** Normalizes the small provenance vocabulary while preserving extension. */

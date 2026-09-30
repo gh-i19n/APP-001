@@ -89,7 +89,7 @@ export function PackagePlanningNodeComponent({
             </Badge>
           ) : data.critical ? (
             <span className="font-mono text-xs text-primary">
-              critical path
+              blocking chain
             </span>
           ) : null}
         </div>

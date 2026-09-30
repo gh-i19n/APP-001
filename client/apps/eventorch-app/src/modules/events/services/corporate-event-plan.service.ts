@@ -400,7 +400,7 @@ export class CorporateEventPlanService {
       readonly lagDays?: number;
       readonly blocking?: boolean;
       readonly criticality?: string;
-      readonly reason?: string;
+      readonly reason: string;
       readonly ownerPackageMemberId?: string;
     },
   ): Promise<{ readonly id: string }> {
@@ -416,8 +416,7 @@ export class CorporateEventPlanService {
     input: {
       readonly predecessorServiceId: string;
       readonly successorServiceId: string;
-      readonly successorPackageId: string;
-      readonly reason?: string;
+      readonly reason: string;
     },
   ): Promise<ServiceDependency> {
     const response = await this.http.post<ApiResponse<ServiceDependency>>(

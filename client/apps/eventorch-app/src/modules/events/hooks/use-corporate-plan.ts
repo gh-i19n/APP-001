@@ -557,7 +557,7 @@ export function useCreatePackageDependencyMutation(eventId?: string) {
         readonly lagDays?: number;
         readonly blocking?: boolean;
         readonly criticality?: string;
-        readonly reason?: string;
+        readonly reason: string;
         readonly ownerPackageMemberId?: string;
       },
     ) => service.createPackageDependency(eventId!, input),
@@ -577,8 +577,7 @@ export function useCreateServiceDependencyMutation(eventId?: string) {
       input: {
         readonly predecessorServiceId: string;
         readonly successorServiceId: string;
-        readonly successorPackageId: string;
-        readonly reason?: string;
+        readonly reason: string;
       },
     ) => service.createServiceDependency(eventId!, input),
     {

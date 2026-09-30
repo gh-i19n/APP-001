@@ -307,8 +307,8 @@ function suggestDependencies(
 
 /**
  * Builds one deterministic graph/timeline projection from package dates and
- * active blockers. The longest weighted path is highlighted as the critical
- * chain, giving planners the sequence most likely to move the event date.
+ * active blocking dependencies. The longest weighted path is highlighted as
+ * a dependency chain; it is not a calendar-aware critical path.
  */
 export function buildPackagePlanningModel(
   packages: readonly DeliveryPackage[],
@@ -325,6 +325,7 @@ export function buildPackagePlanningModel(
   const activeEdges = dependencies.filter(
     (edge) =>
       edge.status === "ACTIVE" &&
+      edge.blocking &&
       packageById.has(edge.predecessorPackageId) &&
       packageById.has(edge.successorPackageId),
   );
