@@ -622,7 +622,7 @@ export function DeliveryPackageWorkspaceDialog({
     : awaitingPackageLeadSubmission
       ? 'Awaiting submission'
       : deliveryPackage.lifecycleStatus === 'READY'
-        ? 'Confirmed'
+        ? null
         : deliveryPackage.lifecycleStatus === 'PLANNED'
           ? 'In review'
           : readyForDelivery
@@ -889,10 +889,10 @@ export function DeliveryPackageWorkspaceDialog({
           {confirmedPlanLocked ? (
             <Alert>
               <Icon name="AlertCircle" size={16} />
-              <AlertTitle>Confirmed plan is locked</AlertTitle>
+              <AlertTitle>Package changes are paused</AlertTitle>
               <AlertDescription>
-                Changes are paused to preserve the confirmed package plan. Event
-                governance can reopen the plan when revisions are needed.
+                This package is part of the approved event plan. Ask a Lead
+                Planner to reopen it if updates are needed.
               </AlertDescription>
             </Alert>
           ) : null}
@@ -1703,7 +1703,7 @@ export function DeliveryPackageWorkspaceDialog({
                             ) : (
                               <dd className="m-0 mt-1 text-xs text-foreground-muted">
                                 {confirmedPlanLocked
-                                  ? 'Event governance must reopen the confirmed plan before estimates can change.'
+                                  ? 'Ask a Lead Planner to reopen the plan before changing estimates.'
                                   : 'Ask the package delivery lead to add the missing estimate.'}
                               </dd>
                             )}
