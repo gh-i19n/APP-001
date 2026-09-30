@@ -1441,7 +1441,7 @@ public class DeliveryPackageCommandService {
                 && !engagement.getCompletionCheck().isBlank();
             if (!hasAcceptedOutput && !hasServiceCompletionCheck) {
                 throw new IllegalStateException(
-                    "Define expected deliverables or a service-level completion check for each provider service.");
+                    "Define a service deliverable or a service-level completion check for each provider service.");
             }
         }
         if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL

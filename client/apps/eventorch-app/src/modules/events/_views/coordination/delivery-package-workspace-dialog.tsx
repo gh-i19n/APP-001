@@ -251,7 +251,7 @@ function packageReadinessChecks(
         ),
       ),
       detail:
-        'Add expected deliverables to each provider service, or write a service-level completion check when there is no separate output to hand over.',
+        'Add a service deliverable to each provider service, or write a service-level completion check when there is no separate output to hand over.',
     },
     {
       code: 'PROVIDER' as const,
@@ -991,8 +991,8 @@ export function DeliveryPackageWorkspaceDialog({
 
             <div className={cn('space-y-5 py-5')}>
               {confirmedPlanLocked ? (
-                <Alert>
-                  <Icon name="AlertCircle" size={16} />
+                <Alert className="border-warning/30 bg-warning-subtle">
+                  <Icon className="text-warning" name="AlertCircle" size={16} />
                   <AlertTitle>Package changes are paused</AlertTitle>
                   <AlertDescription>
                     This package is part of the approved event plan. Ask a Lead
@@ -1020,7 +1020,7 @@ export function DeliveryPackageWorkspaceDialog({
                   tone={
                     hasReviewFeedback || blockedOnCommercialAgreement
                       ? 'warn'
-                      : 'neutral'
+                      : 'info'
                   }
                 >
                   <span className="text-sm text-foreground-muted">
@@ -1036,8 +1036,8 @@ export function DeliveryPackageWorkspaceDialog({
                 <>
                   {deliveryPackage.lifecycleStatus === 'DRAFT' &&
                   hasReviewFeedback ? (
-                    <Alert className="mb-5 border-warning/30 bg-warning/8">
-                      <Icon name="MessageNotif" size={16} />
+                    <Alert className="mb-5 border-warning/30 bg-warning-subtle">
+                      <Icon className="text-warning" name="MessageNotif" size={16} />
                       <AlertTitle>
                         {isCurrentPackageLead
                           ? 'Changes requested by the Lead Planner'
@@ -1056,50 +1056,30 @@ export function DeliveryPackageWorkspaceDialog({
                     </Alert>
                   ) : null}
                   {!awaitingPackageLeadSubmission ? (
-                    <section
+                    <InlineNotice
                       aria-label="Package status and actions"
-                      className={cn('space-y-5')}
-                    >
-                      <div
-                        className={cn(
-                          'flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface p-5',
-                        )}
-                      >
-                        <div className={cn('max-w-2xl')}>
-                          <p
-                            className={cn(
-                              'm-0 text-sm font-semibold text-foreground',
-                            )}
-                          >
-                            {nextReadinessAction?.actionLabel ??
-                              nextReadinessAction?.label ??
-                              (awaitingPackageLeadSubmission
-                                ? 'Package setup is ready to submit'
-                                : hasReviewFeedback
-                                  ? 'Address the requested changes'
-                                  : 'All planning requirements are complete')}
-                          </p>
-                          <p
-                            className={cn(
-                              'm-0 mt-1 text-xs text-foreground-muted',
-                            )}
-                          >
-                            {nextReadinessAction?.detail ??
-                              (coordinationComplete
-                                ? 'The working package is complete. Review this post-baseline change in Control.'
-                                : deliveryPackage.lifecycleStatus === 'READY'
-                                  ? 'The Lead Planner has confirmed this package for the event baseline.'
-                                  : deliveryPackage.lifecycleStatus ===
-                                      'PLANNED'
-                                    ? 'The Package Lead has submitted this plan for Lead Planner review.'
-                                    : hasReviewFeedback
-                                      ? 'Review the requested changes above, then submit the package again.'
-                                      : awaitingPackageLeadSubmission
-                                        ? `${packageLeadName} must submit this package before you can review and confirm it.`
-                                        : 'Submit the package so the Lead Planner can review it.')}
-                          </p>
-                        </div>
-                        {nextReadinessCheck ? (
+                      icon={
+                        <Icon
+                          name={
+                            hasReviewFeedback || nextReadinessCheck
+                              ? 'Warning2'
+                              : 'TickCircle'
+                          }
+                          size={16}
+                        />
+                      }
+                      title={
+                        nextReadinessAction?.actionLabel ??
+                        nextReadinessAction?.label ??
+                        (hasReviewFeedback
+                          ? 'Address the requested changes'
+                          : 'All planning requirements are complete')
+                      }
+                      tone={
+                        hasReviewFeedback || nextReadinessCheck ? 'warn' : 'ok'
+                      }
+                      actions={
+                        nextReadinessCheck ? (
                           <MainButton
                             icon={<Icon name="ArrowRight2" size={14} />}
                             isLeftIconVisible
@@ -1186,9 +1166,22 @@ export function DeliveryPackageWorkspaceDialog({
                               Confirm package plan
                             </MainButton>
                           </div>
-                        ) : null}
-                      </div>
-                    </section>
+                        ) : null
+                      }
+                    >
+                      {nextReadinessAction?.detail ??
+                        (coordinationComplete
+                          ? 'The working package is complete. Review this post-baseline change in Control.'
+                          : deliveryPackage.lifecycleStatus === 'READY'
+                            ? 'The Lead Planner has confirmed this package for the event baseline.'
+                            : deliveryPackage.lifecycleStatus === 'PLANNED'
+                              ? isCurrentPackageLead
+                                ? 'Your package plan is with the Lead Planner for review.'
+                                : 'The Package Lead has submitted this plan for Lead Planner review.'
+                              : hasReviewFeedback
+                                ? 'Review the requested changes above, then submit the package again.'
+                                : 'Submit the package so the Lead Planner can review it.')}
+                    </InlineNotice>
                   ) : null}
                 </>
               ) : null}
@@ -1365,8 +1358,11 @@ export function DeliveryPackageWorkspaceDialog({
                   aria-labelledby="control-package-heading"
                   className="space-y-5"
                 >
-                  <Alert role="status">
-                    <Icon name="InfoCircle" size={16} />
+                  <Alert
+                    className="border-primary/20 bg-primary-subtle"
+                    role="status"
+                  >
+                    <Icon className="text-primary" name="InfoCircle" size={16} />
                     <AlertTitle>This package is managed in Control</AlertTitle>
                     <AlertDescription>
                       The package plan is part of the approved baseline. Use the
@@ -1553,7 +1549,7 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
                 {hasBudgetShortfall ? (
                   <Alert className="mt-4 border-danger/30 bg-danger-subtle">
-                    <Icon name="Danger" size={16} />
+                    <Icon className="text-danger" name="Danger" size={16} />
                     <AlertTitle>Package budget is short</AlertTitle>
                     <AlertDescription>
                       <span className="block">
@@ -2112,7 +2108,7 @@ export function DeliveryPackageWorkspaceDialog({
                 <InlineNotice
                   icon={<Icon name="Diagram" size={16} />}
                   title="Configure dependencies for this package"
-                  tone="neutral"
+                  tone="info"
                 >
                   Use this tab to define package handoffs and service order. The
                   dependency and timeline view is reference-only.
@@ -2767,8 +2763,8 @@ export function DeliveryPackageWorkspaceDialog({
       >
         <FieldGroup>
           {hasBlockedTask ? (
-            <Alert>
-              <Icon name="Warning2" size={16} />
+            <Alert className="border-danger/30 bg-danger-subtle">
+              <Icon className="text-danger" name="Warning2" size={16} />
               <AlertTitle>Blocked work still needs resolution</AlertTitle>
               <AlertDescription>
                 This package remains blocked while a task is blocked. Update the
@@ -3298,7 +3294,7 @@ export function DeliveryPackageWorkspaceDialog({
           setInitialDeliverableServiceId(engagementId);
           setRecordKind('deliverable');
           feedback.success(
-            'Provider service added. Define its expected deliverables next.',
+            'Provider service added. Define its service deliverable next.',
           );
         }}
         onOpenChange={(next) => {

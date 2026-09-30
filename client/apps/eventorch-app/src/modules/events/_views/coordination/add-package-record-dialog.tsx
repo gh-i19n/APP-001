@@ -353,7 +353,13 @@ export function AddPackageRecordDialog({
         </div>
       }
       open={kind !== null}
-      title={kind ? TITLES[kind] : "Add to package"}
+      title={
+        kind === "deliverable" && initialServiceEngagementId
+          ? "Add a service deliverable"
+          : kind
+            ? TITLES[kind]
+            : "Add to package"
+      }
       onOpenChange={onOpenChange}
     >
       {missingBudgetPurpose ? (
@@ -477,7 +483,7 @@ export function AddPackageRecordDialog({
               />
               <p className={cn("text-xs text-foreground-muted")}>
                 Use this when the provider completes the service without handing
-                over a separate output. Otherwise, add one or more expected
+                over a separate output. Otherwise, add one or more service
                 deliverables next.
               </p>
             </Field>
