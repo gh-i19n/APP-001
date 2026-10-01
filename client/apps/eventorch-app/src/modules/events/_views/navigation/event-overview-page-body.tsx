@@ -18,6 +18,7 @@ import type {
 import { StakeholderOverview } from './stakeholder-overview'
 import { useBriefAttempt } from '../../hooks/use-corporate-plan'
 import { overviewNextStepCopy } from './event-overview-copy'
+import type { EventOverviewNextStep } from './event-overview-next-step'
 
 function formatPlanningDeadline(value: string | null): string | null {
   if (!value) return null
@@ -35,6 +36,9 @@ interface EventOverviewPageBodyProps {
   readonly data: EventorchData
   readonly currentStage: EventStageSlug
   readonly blockingReadinessCheck: PlanningReadinessCheck | undefined
+  readonly coordinationNextStep: EventOverviewNextStep | null
+  readonly coordinationNextStepState: 'loading' | 'error' | 'ready'
+  readonly onRetryCoordinationNextStep: () => void
   readonly readinessState: 'loading' | 'error' | 'ready'
   readonly teamState: 'loading' | 'error' | 'ready'
   readonly teamCount: number | null
@@ -55,6 +59,9 @@ export function EventOverviewPageBody({
   data,
   currentStage,
   blockingReadinessCheck,
+  coordinationNextStep,
+  coordinationNextStepState,
+  onRetryCoordinationNextStep,
   readinessState,
   teamState,
   teamCount,
@@ -103,7 +110,32 @@ function nextStepHref(
   return check.route ?? fallback
 }
   const primaryAction =
-    briefAttempt.data && briefAttempt.data.status !== 'READY_FOR_REVIEW'
+    currentStage === 'coordination' && coordinationNextStepState === 'error'
+      ? {
+          title: 'We couldn’t load your next step',
+          description: 'Try again to see what needs attention for your role.',
+          label: 'Try again',
+          href: undefined,
+          onClick: undefined,
+        }
+      : currentStage === 'coordination' &&
+          coordinationNextStepState === 'loading'
+        ? {
+            title: 'Finding your next step',
+            description: 'We’re checking your role and assigned package work.',
+            label: 'Checking…',
+            href: undefined,
+            onClick: undefined,
+          }
+      : coordinationNextStep
+        ? {
+            title: coordinationNextStep.title,
+            description: coordinationNextStep.description,
+            label: coordinationNextStep.action,
+            href: coordinationNextStep.href,
+            onClick: undefined,
+          }
+      : briefAttempt.data && briefAttempt.data.status !== 'READY_FOR_REVIEW'
       ? {
           title: briefAttempt.data.active ? 'Your brief is being prepared' : 'Finish processing the brief',
           description: briefAttempt.data.active ? 'Your source is saved. Review the brief once analysis is complete.' : briefAttempt.data.message ?? 'Open the brief to retry analysis or upload a replacement.',
@@ -282,6 +314,10 @@ function nextStepHref(
                     <Icon name='ArrowRight' size={14} />
                   </MainButton>
                 </EventActionGuard>
+              ) : currentStage === 'coordination' && coordinationNextStepState === 'error' ? (
+                <MainButton onClick={onRetryCoordinationNextStep} size='sm' type='button' variant='primary'>
+                  {primaryAction.label}
+                </MainButton>
               ) : readinessState === 'error' ? (
                 <MainButton onClick={onRetryReadiness} size='sm' type='button' variant='primary'>
                   {primaryAction.label}

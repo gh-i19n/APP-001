@@ -56,8 +56,8 @@ public final class CoordinationCommercialRequests {
         PackageScheduleWindow scheduleWindow,
         UUID accountableTeamMemberId,
         List<InitialBudgetPurpose> budgetPurposes,
-        List<InitialProviderService> providerServices,
-        List<InitialDeliverable> deliverables,
+        List<@Valid InitialProviderService> providerServices,
+        List<@Valid InitialDeliverable> deliverables,
         List<InitialTask> tasks
     ) {}
 
@@ -71,12 +71,15 @@ public final class CoordinationCommercialRequests {
     public record InitialProviderService(
         @NotBlank String name,
         @NotBlank String brief,
-        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        String completionCheck,
+        List<@Valid InitialDeliverable> deliverables
     ) {}
 
-    /** Prefills one expected deliverable and its approval requirement. */
+    /** Prefills either a service-linked or package-level output. */
     public record InitialDeliverable(
         @NotBlank String name,
+        String description,
         @NotBlank String acceptanceCriteria
     ) {}
 
@@ -86,8 +89,8 @@ public final class CoordinationCommercialRequests {
     /** Supplies missing practical records to a package created by an older template. */
     public record ApplyTemplateContents(
         List<InitialBudgetPurpose> budgetPurposes,
-        List<InitialProviderService> providerServices,
-        List<InitialDeliverable> deliverables,
+        List<@Valid InitialProviderService> providerServices,
+        List<@Valid InitialDeliverable> deliverables,
         List<InitialTask> tasks
     ) {}
 

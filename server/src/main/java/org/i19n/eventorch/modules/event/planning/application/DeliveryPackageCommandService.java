@@ -36,9 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -191,6 +194,19 @@ public class DeliveryPackageCommandService {
         PackageTeamMember accountable,
         TemplateContentsCommand command
     ) {
+        requireDistinctTemplateNames(
+            command.providerServices().stream().map(InitialProviderService::name).toList(),
+            "provider services");
+        requireDistinctTemplateNames(
+            command.deliverables().stream().map(InitialDeliverable::name).toList(),
+            "package-level deliverables");
+        for (InitialProviderService service : command.providerServices()) {
+            requireDistinctTemplateNames(
+                (service.deliverables() == null
+                    ? List.<InitialDeliverable>of() : service.deliverables()).stream()
+                    .map(InitialDeliverable::name).toList(),
+                "deliverables for " + service.name());
+        }
         for (InitialBudgetPurpose purpose : command.budgetPurposes()) {
             packageCommercialService.allocate(
                 eventIdOrSlug,
@@ -204,24 +220,51 @@ public class DeliveryPackageCommandService {
             );
         }
         for (InitialProviderService service : command.providerServices()) {
-            packageDeliveryService.createEngagement(
-                eventIdOrSlug,
-                deliveryPackage.getId(),
-                new PackageDeliveryService.CreateEngagementCommand(
-                    service.name(), service.brief(), null, service.estimatedAmount(), null, null,
-                    accountable == null ? null : accountable.getId(),
-                    deliveryPackage.getTargetEndDate(),
-                    deliveryPackage.getScheduleWindow(),
-                    null
-                )
-            );
+            var existing = commercialPort.findActiveEngagementsByPackageId(
+                    deliveryPackage.getId()).stream()
+                .filter(item -> templateKey(item.getName()).equals(templateKey(service.name())))
+                .findFirst().orElse(null);
+            if (existing == null) {
+                packageDeliveryService.createEngagement(
+                    eventIdOrSlug,
+                    deliveryPackage.getId(),
+                    new PackageDeliveryService.CreateEngagementCommand(
+                        service.name(), service.brief(), service.completionCheck(),
+                        service.estimatedAmount(), null, null,
+                        accountable == null ? null : accountable.getId(),
+                        deliveryPackage.getTargetEndDate(),
+                        deliveryPackage.getScheduleWindow(),
+                        serviceDeliverableCommands(service.deliverables(), accountable, deliveryPackage)
+                    )
+                );
+            } else {
+                var linkedNames = commercialPort.findDeliverablesByPackageId(
+                        deliveryPackage.getId()).stream()
+                    .filter(item -> existing.getId().equals(item.getServiceEngagementId()))
+                    .map(item -> templateKey(item.getName()))
+                    .collect(java.util.stream.Collectors.toSet());
+                for (InitialDeliverable deliverable : service.deliverables() == null
+                    ? List.<InitialDeliverable>of() : service.deliverables()) {
+                    if (linkedNames.add(templateKey(deliverable.name()))) {
+                        packageDeliveryService.createDeliverable(
+                            eventIdOrSlug, deliveryPackage.getId(),
+                            new PackageDeliveryService.CreateDeliverableCommand(
+                                existing.getId(), deliverable.name(), deliverable.description(),
+                                deliverable.acceptanceCriteria(),
+                                accountable == null ? null : accountable.getId(),
+                                deliveryPackage.getTargetEndDate(), null, null, null
+                            )
+                        );
+                    }
+                }
+            }
         }
         for (InitialDeliverable deliverable : command.deliverables()) {
             packageDeliveryService.createDeliverable(
                 eventIdOrSlug,
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateDeliverableCommand(
-                    null, deliverable.name(), null, deliverable.acceptanceCriteria(),
+                    null, deliverable.name(), deliverable.description(), deliverable.acceptanceCriteria(),
                     accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate(),
                     null, null, null
@@ -239,6 +282,22 @@ public class DeliveryPackageCommandService {
                 )
             );
         }
+    }
+
+    private List<PackageDeliveryService.ServiceDeliverableCommand> serviceDeliverableCommands(
+        List<InitialDeliverable> deliverables,
+        PackageTeamMember accountable,
+        DeliveryPackage deliveryPackage
+    ) {
+        if (deliverables == null) return List.of();
+        return deliverables.stream().map(item ->
+            new PackageDeliveryService.ServiceDeliverableCommand(
+                null, item.name(), item.description(), item.acceptanceCriteria(),
+                accountable == null ? null : accountable.getId(),
+                deliveryPackage.getTargetEndDate(), deliveryPackage.getScheduleWindow(),
+                false, null
+            )
+        ).toList();
     }
 
     /** Fills missing records on an older template package without duplicating existing work. */
@@ -260,9 +319,12 @@ public class DeliveryPackageCommandService {
             .orElse(null);
         var allocationLabels = commercialPort.findActiveAllocationsByPackageId(packageId).stream()
             .map(item -> templateKey(item.getLabel())).collect(java.util.stream.Collectors.toSet());
-        var serviceNames = commercialPort.findActiveEngagementsByPackageId(packageId).stream()
-            .map(item -> templateKey(item.getName())).collect(java.util.stream.Collectors.toSet());
-        var deliverableNames = commercialPort.findDeliverablesByPackageId(packageId).stream()
+        var existingServices = commercialPort.findActiveEngagementsByPackageId(packageId).stream()
+            .collect(java.util.stream.Collectors.toMap(
+                item -> templateKey(item.getName()), item -> item, (first, ignored) -> first));
+        var existingDeliverables = commercialPort.findDeliverablesByPackageId(packageId);
+        var packageDeliverableNames = existingDeliverables.stream()
+            .filter(item -> item.getServiceEngagementId() == null)
             .map(item -> templateKey(item.getName())).collect(java.util.stream.Collectors.toSet());
         var taskTitles = collaborationService
             .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION").stream()
@@ -274,9 +336,23 @@ public class DeliveryPackageCommandService {
             command.budgetPurposes().stream()
                 .filter(item -> allocationLabels.add(templateKey(item.label()))).toList(),
             command.providerServices().stream()
-                .filter(item -> serviceNames.add(templateKey(item.name()))).toList(),
+                .map(item -> {
+                    ServiceEngagement existing = existingServices.get(templateKey(item.name()));
+                    if (existing == null) return item;
+                    var linkedNames = existingDeliverables.stream()
+                        .filter(output -> existing.getId().equals(output.getServiceEngagementId()))
+                        .map(output -> templateKey(output.getName()))
+                        .collect(java.util.stream.Collectors.toSet());
+                    var missingDeliverables = (item.deliverables() == null
+                        ? List.<InitialDeliverable>of() : item.deliverables()).stream()
+                        .filter(output -> linkedNames.add(templateKey(output.name()))).toList();
+                    return missingDeliverables.isEmpty() ? null : new InitialProviderService(
+                        item.name(), item.brief(), item.estimatedAmount(), null,
+                        missingDeliverables);
+                })
+                .filter(Objects::nonNull).toList(),
             command.deliverables().stream()
-                .filter(item -> deliverableNames.add(templateKey(item.name()))).toList(),
+                .filter(item -> packageDeliverableNames.add(templateKey(item.name()))).toList(),
             command.tasks().stream()
                 .filter(item -> taskTitles.add(templateKey(item.title()))).toList()
         );
@@ -301,6 +377,15 @@ public class DeliveryPackageCommandService {
 
     private static String templateKey(String value) {
         return value.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private void requireDistinctTemplateNames(List<String> names, String scope) {
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            if (name == null || name.isBlank() || !seen.add(templateKey(name))) {
+                throw new IllegalArgumentException("Use a different name for each " + scope + ".");
+            }
+        }
     }
 
     private static void requireOpenCoordination(Event event) {
@@ -1528,7 +1613,8 @@ public class DeliveryPackageCommandService {
         }
         boolean allowed = switch (current) {
             case DRAFT -> target == DeliveryPackageStatus.PLANNED;
-            case PLANNED -> target == DeliveryPackageStatus.READY;
+            case PLANNED -> target == DeliveryPackageStatus.READY
+                || target == DeliveryPackageStatus.DRAFT;
             case READY -> target == DeliveryPackageStatus.PLANNED
                 || target == DeliveryPackageStatus.ACTIVE;
             case ACTIVE -> target == DeliveryPackageStatus.DELIVERED;
@@ -1682,10 +1768,20 @@ public class DeliveryPackageCommandService {
     public record InitialBudgetPurpose(String label, BigDecimal amount) {}
 
     /** One reviewed provider need and its estimate within the package ceiling. */
-    public record InitialProviderService(String name, String brief, BigDecimal estimatedAmount) {}
+    public record InitialProviderService(
+        String name,
+        String brief,
+        BigDecimal estimatedAmount,
+        String completionCheck,
+        List<InitialDeliverable> deliverables
+    ) {}
 
     /** One reviewed deliverable supplied by a package template. */
-    public record InitialDeliverable(String name, String acceptanceCriteria) {}
+    public record InitialDeliverable(
+        String name,
+        String description,
+        String acceptanceCriteria
+    ) {}
 
     /** One reviewed planning task supplied by a package template. */
     public record InitialTask(String title) {}

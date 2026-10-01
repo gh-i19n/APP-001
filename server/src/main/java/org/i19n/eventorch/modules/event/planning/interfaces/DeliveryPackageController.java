@@ -375,12 +375,19 @@ public class DeliveryPackageController {
                     item.label(), item.amount())).toList(),
             request.providerServices() == null ? java.util.List.of() : request.providerServices().stream()
                 .map(item -> new DeliveryPackageCommandService.InitialProviderService(
-                    item.name(), item.brief(), item.estimatedAmount())).toList(),
-            request.deliverables() == null ? java.util.List.of() : request.deliverables().stream()
-                .map(item -> new DeliveryPackageCommandService.InitialDeliverable(
-                    item.name(), item.acceptanceCriteria())).toList(),
+                    item.name(), item.brief(), item.estimatedAmount(), item.completionCheck(),
+                    initialDeliverables(item.deliverables()))).toList(),
+            initialDeliverables(request.deliverables()),
             request.tasks() == null ? java.util.List.of() : request.tasks().stream()
                 .map(item -> new DeliveryPackageCommandService.InitialTask(item.title())).toList()
         );
+    }
+
+    private java.util.List<DeliveryPackageCommandService.InitialDeliverable> initialDeliverables(
+        java.util.List<CoordinationCommercialRequests.InitialDeliverable> deliverables
+    ) {
+        return deliverables == null ? java.util.List.of() : deliverables.stream()
+            .map(item -> new DeliveryPackageCommandService.InitialDeliverable(
+                item.name(), item.description(), item.acceptanceCriteria())).toList();
     }
 }

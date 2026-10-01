@@ -362,6 +362,12 @@ export interface CommercialLedgerEntry {
   readonly createdAt: string;
 }
 
+export interface InitialPackageDeliverable {
+  readonly name: string;
+  readonly description?: string;
+  readonly acceptanceCriteria: string;
+}
+
 export interface CreateDeliveryPackageInput {
   readonly name: string;
   readonly outcome: string;
@@ -383,11 +389,10 @@ export interface CreateDeliveryPackageInput {
     readonly name: string;
     readonly brief: string;
     readonly estimatedAmount: number;
+    readonly completionCheck?: string;
+    readonly deliverables?: readonly InitialPackageDeliverable[];
   }[];
-  readonly deliverables?: readonly {
-    readonly name: string;
-    readonly acceptanceCriteria: string;
-  }[];
+  readonly deliverables?: readonly InitialPackageDeliverable[];
   readonly tasks?: readonly {
     readonly title: string;
   }[];

@@ -566,6 +566,7 @@ export function MasterPlanView() {
           ) : null}
 
           <DeliveryPackageBlueprintPanel
+            eventId={eventId ?? ''}
             open={templatesOpen}
             isCompleting={applyTemplate.isPending}
             packages={activePackages}

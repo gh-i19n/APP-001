@@ -1,7 +1,7 @@
 "use client";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Field, FieldLabel } from "@eventorch/ui/components/field";
+import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/components/field";
 import {
   Alert,
   AlertDescription,
@@ -33,6 +33,7 @@ import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
   DeliveryStrategy,
+  InitialPackageDeliverable,
   PackageBudgetTreatment,
   PackageScheduleWindow,
 } from "../../types/coordination-commercial";
@@ -64,11 +65,10 @@ export interface DeliveryPackageDraft {
     readonly name: string;
     readonly brief: string;
     readonly estimatedAmount: number;
+    readonly completionCheck?: string;
+    readonly deliverables?: readonly InitialPackageDeliverable[];
   }[];
-  readonly deliverables?: readonly {
-    readonly name: string;
-    readonly acceptanceCriteria: string;
-  }[];
+  readonly deliverables?: readonly InitialPackageDeliverable[];
   readonly tasks?: readonly {
     readonly title: string;
   }[];
@@ -99,6 +99,13 @@ function formatCurrency(amount: number, currency: string): string {
     currency,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+function hasDuplicateNames(items: readonly { readonly name: string }[]): boolean {
+  const names = items
+    .map((item) => item.name.trim().replace(/\s+/g, " ").toLowerCase())
+    .filter(Boolean);
+  return new Set(names).size !== names.length;
 }
 
 /** Provides the minimum fields needed to create a real outcome boundary. */
@@ -132,19 +139,38 @@ export function CreateDeliveryPackageDialog({
   const [scheduleWindow, setScheduleWindow] =
     useState<PackageScheduleWindow>("PRE_EVENT");
   const [providerServices, setProviderServices] = useState<
-    { name: string; brief: string; estimatedAmount: number }[]
+    {
+      name: string;
+      brief: string;
+      estimatedAmount: number;
+      completionCheck: string;
+      deliverables: InitialPackageDeliverable[];
+    }[]
   >([]);
-  const [deliverables, setDeliverables] = useState<
-    { name: string; acceptanceCriteria: string }[]
-  >([]);
+  const [deliverables, setDeliverables] = useState<InitialPackageDeliverable[]>([]);
   const [tasks, setTasks] = useState<{ title: string }[]>([]);
   const eligiblePackageLeads = teamMembers.filter(
     (member) => member.eventRole !== "LEAD_PLANNER" && member.userId,
   );
+  const duplicateServiceNames = hasDuplicateNames(providerServices);
+  const duplicateServiceOutputNames = providerServices.some((service) =>
+    hasDuplicateNames(service.deliverables),
+  );
+  const duplicatePackageOutputNames = hasDuplicateNames(deliverables);
   const hasIncompleteChildren =
+    duplicateServiceNames ||
+    duplicateServiceOutputNames ||
+    duplicatePackageOutputNames ||
     providerServices.some(
       (item) =>
-        !item.name.trim() || !item.brief.trim() || item.estimatedAmount < 0,
+        !item.name.trim() ||
+        !item.brief.trim() ||
+        !Number.isFinite(item.estimatedAmount) ||
+        item.estimatedAmount < 0 ||
+        (item.deliverables.length === 0 && !item.completionCheck.trim()) ||
+        item.deliverables.some(
+          (output) => !output.name.trim() || !output.acceptanceCriteria.trim(),
+        ),
     ) ||
     deliverables.some(
       (item) => !item.name.trim() || !item.acceptanceCriteria.trim(),
@@ -230,6 +256,10 @@ export function CreateDeliveryPackageDialog({
       initialDraft?.providerServices?.map((item) => ({
         ...item,
         estimatedAmount: item.estimatedAmount ?? 0,
+        completionCheck: item.deliverables?.length
+          ? ""
+          : (item.completionCheck ?? ""),
+        deliverables: item.deliverables?.map((output) => ({ ...output })) ?? [],
       })) ?? [],
     );
     setDeliverables(
@@ -240,6 +270,7 @@ export function CreateDeliveryPackageDialog({
 
   /** Submits one package, then clears the local draft for the next outcome. */
   function submit() {
+    if (hasIncompleteChildren) return;
     createPackage.mutate(
       {
         name,
@@ -255,12 +286,12 @@ export function CreateDeliveryPackageDialog({
         targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
         scheduleWindow,
-        providerServices: providerServices.filter(
-          (item) => item.name.trim() && item.brief.trim(),
-        ),
-        deliverables: deliverables.filter(
-          (item) => item.name.trim() && item.acceptanceCriteria.trim(),
-        ),
+        providerServices: providerServices.map((item) => ({
+          ...item,
+          completionCheck: item.completionCheck.trim() || undefined,
+          deliverables: item.deliverables,
+        })),
+        deliverables,
         tasks: tasks.filter((item) => item.title.trim()),
         reportingCategory: initialDraft?.reportingCategory,
         sourceType: initialDraft?.sourceType ?? "PLANNER_ADDED",
@@ -336,7 +367,7 @@ export function CreateDeliveryPackageDialog({
       open={open}
       description={
         initialDraft
-          ? "Review the proposed scope, ownership, funding, supplier needs, and work before creating this package."
+          ? "Review the proposed scope, funding, provider services, linked outputs, and package work before creating this package."
           : "Define the outcome and appoint the Package Lead who will prepare it for review."
       }
       title={initialDraft ? "Review package draft" : "Create planning package"}
@@ -366,7 +397,7 @@ export function CreateDeliveryPackageDialog({
                 className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
                 value="budget-delivery"
               >
-                Costs & suppliers
+                Provider services
               </TabsTrigger>
               <TabsTrigger
                 className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
@@ -721,12 +752,25 @@ export function CreateDeliveryPackageDialog({
             onAdd={() =>
               setProviderServices((current) => [
                 ...current,
-                { name: "", brief: "", estimatedAmount: 0 },
+                {
+                  name: "",
+                  brief: "",
+                  estimatedAmount: 0,
+                  completionCheck: "",
+                  deliverables: [],
+                },
               ])
             }
           >
+            {duplicateServiceNames || duplicateServiceOutputNames ? (
+              <p className="m-0 text-sm text-danger" role="alert">
+                Use a different name for each provider service and each of its
+                deliverables.
+              </p>
+            ) : null}
             {providerServices.map((service, index) => (
-              <div
+              <section
+                aria-label={service.name || `Provider service ${index + 1}`}
                 className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface-subtle p-4"
                 key={index}
               >
@@ -806,7 +850,121 @@ export function CreateDeliveryPackageDialog({
                     }
                   />
                 </Field>
-              </div>
+                <div className="flex flex-col gap-3 pt-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h4 className="m-0 text-sm font-semibold text-foreground">
+                        Service deliverables
+                      </h4>
+                      <p className="m-0 mt-1 text-xs text-foreground-muted">
+                        Outputs linked to this service. The Package Lead owns them
+                        initially, and they use the package’s Ready by date.
+                      </p>
+                    </div>
+                    <MainButton
+                      aria-label={`Add a deliverable for ${service.name || `provider service ${index + 1}`}`}
+                      icon={<Icon name="Add" size={14} />}
+                      isLeftIconVisible
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setProviderServices((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? {
+                                  ...item,
+                                  completionCheck: "",
+                                  deliverables: [
+                                    ...item.deliverables,
+                                    { name: "", description: "", acceptanceCriteria: "" },
+                                  ],
+                                }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      Add service deliverable
+                    </MainButton>
+                  </div>
+                  {service.deliverables.map((output, outputIndex) => (
+                    <section
+                      aria-label={output.name || `Service deliverable ${outputIndex + 1}`}
+                      className="flex flex-col gap-3"
+                      key={outputIndex}
+                    >
+                      <div className="flex justify-end">
+                        <RemoveButton
+                          iconName="CloseCircle"
+                          label={`Remove ${output.name || `service deliverable ${outputIndex + 1}`} from ${service.name || `provider service ${index + 1}`}`}
+                          onClick={() =>
+                            setProviderServices((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? {
+                                      ...item,
+                                      deliverables: item.deliverables.filter(
+                                        (_, deliverableIndex) => deliverableIndex !== outputIndex,
+                                      ),
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      <TemplateDeliverableFields
+                        idPrefix={`service-${index}-deliverable-${outputIndex}`}
+                        value={output}
+                        onChange={(next) =>
+                          setProviderServices((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? {
+                                    ...item,
+                                    deliverables: item.deliverables.map((entry, deliverableIndex) =>
+                                      deliverableIndex === outputIndex ? next : entry,
+                                    ),
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </section>
+                  ))}
+                  {service.deliverables.length === 0 ? (
+                    <Field>
+                      <FieldLabel htmlFor={`service-completion-check-${index}`}>
+                        Service-level completion check
+                      </FieldLabel>
+                      <Textarea
+                        aria-describedby={`service-completion-check-help-${index}`}
+                        id={`service-completion-check-${index}`}
+                        className="min-h-20"
+                        placeholder="How will completion be confirmed without a separate output?"
+                        value={service.completionCheck}
+                        onChange={(event) =>
+                          setProviderServices((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? { ...item, completionCheck: event.target.value }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                      <p
+                        id={`service-completion-check-help-${index}`}
+                        className="m-0 text-xs text-foreground-muted"
+                      >
+                        Use this only when there is no output to hand over.
+                      </p>
+                    </Field>
+                  ) : null}
+                </div>
+              </section>
             ))}
           </BuilderSection>
         </TabsContent>
@@ -816,15 +974,25 @@ export function CreateDeliveryPackageDialog({
         >
           <div className="flex flex-col gap-7">
             <BuilderSection
-              actionLabel="Add deliverable"
-              title="Expected deliverables"
+              actionLabel="Add package-level deliverable"
+              title="Package-level deliverables"
               onAdd={() =>
                 setDeliverables((current) => [
                   ...current,
-                  { name: "", acceptanceCriteria: "" },
+                  { name: "", description: "", acceptanceCriteria: "" },
                 ])
               }
             >
+              <p className="m-0 text-xs text-foreground-muted">
+                These outputs span services or internal work. They are not linked
+                to one provider service. The Package Lead owns them initially,
+                and they use the package’s Ready by date.
+              </p>
+              {duplicatePackageOutputNames ? (
+                <p className="m-0 text-sm text-danger" role="alert">
+                  Use a different name for each package-level deliverable.
+                </p>
+              ) : null}
               {deliverables.map((deliverable, index) => (
                 <div
                   className="flex min-w-0 flex-col gap-3 rounded-lg bg-surface-subtle p-4"
@@ -841,48 +1009,17 @@ export function CreateDeliveryPackageDialog({
                       }
                     />
                   </div>
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`deliverable-name-${index}`}>
-                      Deliverable
-                    </FieldLabel>
-                    <Input
-                      id={`deliverable-name-${index}`}
-                      placeholder="Deliverable"
-                      value={deliverable.name}
-                      onChange={(event) =>
-                        setDeliverables((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, name: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </Field>
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`deliverable-criteria-${index}`}>
-                      Approval requirement
-                    </FieldLabel>
-                    <Textarea
-                      id={`deliverable-criteria-${index}`}
-                      className="min-h-24"
-                      placeholder="What approval requires"
-                      value={deliverable.acceptanceCriteria}
-                      onChange={(event) =>
-                        setDeliverables((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? {
-                                  ...item,
-                                  acceptanceCriteria: event.target.value,
-                                }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </Field>
+                  <TemplateDeliverableFields
+                    idPrefix={`package-deliverable-${index}`}
+                    value={deliverable}
+                    onChange={(next) =>
+                      setDeliverables((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index ? next : item,
+                        ),
+                      )
+                    }
+                  />
                 </div>
               ))}
             </BuilderSection>
@@ -942,6 +1079,55 @@ interface BuilderSectionProps {
   readonly showAction?: boolean;
   readonly children: ReactNode;
   readonly onAdd: () => void;
+}
+
+function TemplateDeliverableFields({
+  idPrefix,
+  value,
+  onChange,
+}: {
+  readonly idPrefix: string;
+  readonly value: InitialPackageDeliverable;
+  readonly onChange: (value: InitialPackageDeliverable) => void;
+}) {
+  return (
+    <FieldGroup className="gap-3">
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-name`}>Deliverable name</FieldLabel>
+        <Input
+          id={`${idPrefix}-name`}
+          value={value.name}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-description`}>
+          Description (optional)
+        </FieldLabel>
+        <Textarea
+          id={`${idPrefix}-description`}
+          className="min-h-20"
+          value={value.description ?? ""}
+          onChange={(event) =>
+            onChange({ ...value, description: event.target.value })
+          }
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-criteria`}>
+          Acceptance criteria
+        </FieldLabel>
+        <Textarea
+          id={`${idPrefix}-criteria`}
+          className="min-h-20"
+          value={value.acceptanceCriteria}
+          onChange={(event) =>
+            onChange({ ...value, acceptanceCriteria: event.target.value })
+          }
+        />
+      </Field>
+    </FieldGroup>
+  );
 }
 
 /** Provides one consistent editable child-record section for every package source. */

@@ -6,8 +6,10 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { DeliveryPackageDraft } from "./create-delivery-package-dialog";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
+import type { InitialPackageDeliverable } from "../../types/coordination-commercial";
 
 interface DeliveryPackageBlueprintPanelProps {
+  readonly eventId: string;
   readonly open: boolean;
   readonly packages: readonly DeliveryPackage[];
   readonly onSelectBlueprint: (draft: DeliveryPackageDraft) => void;
@@ -34,6 +36,26 @@ function includesMissing<T>(
   );
 }
 
+function hasMissingServiceOutputs(
+  expected: DeliveryPackageDraft["providerServices"],
+  deliveryPackage: DeliveryPackage,
+): boolean {
+  return expected?.some((service) => {
+    const existing = deliveryPackage.serviceEngagements.find(
+      (item) => templateKey(item.name) === templateKey(service.name),
+    );
+    if (!existing) return true;
+    return service.deliverables?.some(
+      (output) =>
+        !deliveryPackage.deliverables.some(
+          (item) =>
+            item.serviceEngagementId === existing.id &&
+            templateKey(item.name) === templateKey(output.name),
+        ),
+    ) ?? false;
+  }) ?? false;
+}
+
 interface DeliveryPackageBlueprint {
   readonly id: string;
   readonly name: string;
@@ -50,11 +72,11 @@ interface DeliveryPackageBlueprint {
  * budget purpose and provider need anchored to the named package service.
  */
 function templateContents(
-  services: readonly string[],
-  deliverables: readonly {
+  services: readonly {
     readonly name: string;
-    readonly acceptanceCriteria: string;
+    readonly deliverables: readonly InitialPackageDeliverable[];
   }[],
+  deliverables: readonly InitialPackageDeliverable[],
   tasks: readonly string[],
 ): Pick<
   DeliveryPackageDraft,
@@ -62,13 +84,25 @@ function templateContents(
 > {
   return {
     budgetPurposes: [{ label: "Package budget", amount: 0 }],
-    providerServices: services.map((name) => ({
-      name,
-      brief: `Source and coordinate ${name.toLowerCase()} for this package's approved outcome and scope.`,
+    providerServices: services.map((service) => ({
+      name: service.name,
+      brief: `Source and coordinate ${service.name.toLowerCase()} for this package's approved outcome and scope.`,
       estimatedAmount: 0,
+      deliverables: service.deliverables,
     })),
     deliverables,
     tasks: tasks.map((title) => ({ title })),
+  };
+}
+
+function serviceWithOutput(
+  name: string,
+  outputName: string,
+  acceptanceCriteria: string,
+) {
+  return {
+    name,
+    deliverables: [{ name: outputName, acceptanceCriteria }],
   };
 }
 
@@ -96,13 +130,24 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
       sourceType: "BLUEPRINT",
       sourceReference: "venue-site-readiness",
       ...templateContents(
-        ["Venue hire", "Security", "Insurance compliance"],
         [
-          {
-            name: "Signed venue agreement",
-            acceptanceCriteria:
-              "The venue, dates, spaces, access windows, costs, and cancellation terms are approved.",
-          },
+          serviceWithOutput(
+            "Venue hire",
+            "Signed venue agreement",
+            "The venue, dates, spaces, access windows, costs, and cancellation terms are approved.",
+          ),
+          serviceWithOutput(
+            "Security",
+            "Approved event security plan",
+            "Site access, staffing, incident response, and event-day coverage are confirmed.",
+          ),
+          serviceWithOutput(
+            "Insurance compliance",
+            "Insurance compliance evidence",
+            "The required coverage and evidence for this venue and event are confirmed.",
+          ),
+        ],
+        [
           {
             name: "Approved site readiness plan",
             acceptanceCriteria:
@@ -139,7 +184,23 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
       sourceType: "BLUEPRINT",
       sourceReference: "production-av",
       ...templateContents(
-        ["AV production", "Stage production", "Show calling"],
+        [
+          serviceWithOutput(
+            "AV production",
+            "Approved AV specification",
+            "Sound, lighting, screens, recording, and crew requirements are confirmed.",
+          ),
+          serviceWithOutput(
+            "Stage production",
+            "Approved staging plan",
+            "Stage layout, build requirements, safety, and access are confirmed.",
+          ),
+          serviceWithOutput(
+            "Show calling",
+            "Approved show cue sheet",
+            "Cues, speakers, transitions, and show-control responsibilities are agreed.",
+          ),
+        ],
         [
           {
             name: "Approved technical production plan",
@@ -182,7 +243,23 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
       sourceType: "BLUEPRINT",
       sourceReference: "guest-registration-access",
       ...templateContents(
-        ["Registration platform", "Badging", "Guest support"],
+        [
+          serviceWithOutput(
+            "Registration platform",
+            "Tested registration platform",
+            "Registration, confirmations, check-in, and exception handling pass an end-to-end test.",
+          ),
+          serviceWithOutput(
+            "Badging",
+            "Approved badge proof",
+            "Badge content, access categories, print quality, and production quantities are approved.",
+          ),
+          serviceWithOutput(
+            "Guest support",
+            "Guest support coverage plan",
+            "Arrival staffing, help points, VIP handling, and escalation contacts are confirmed.",
+          ),
+        ],
         [
           {
             name: "Tested registration and check-in journey",
@@ -229,7 +306,23 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
       sourceType: "BLUEPRINT",
       sourceReference: "catering-hospitality",
       ...templateContents(
-        ["Catering", "Hospitality staffing", "Dietary management"],
+        [
+          serviceWithOutput(
+            "Catering",
+            "Approved catering menu",
+            "Menus, quantities, service times, and venue constraints are approved.",
+          ),
+          serviceWithOutput(
+            "Hospitality staffing",
+            "Confirmed hospitality staffing plan",
+            "Roles, shift times, service points, and supervisor contacts are confirmed.",
+          ),
+          serviceWithOutput(
+            "Dietary management",
+            "Dietary requirements register",
+            "Guest dietary needs and the matching meal arrangements are checked and confirmed.",
+          ),
+        ],
         [
           {
             name: "Approved menu and service plan",
@@ -276,7 +369,23 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
       sourceType: "BLUEPRINT",
       sourceReference: "brand-environment-content",
       ...templateContents(
-        ["Branding signage", "Print production", "Content assets"],
+        [
+          serviceWithOutput(
+            "Branding signage",
+            "Approved signage artwork",
+            "Signage artwork, sizes, placement, and sponsor visibility are approved.",
+          ),
+          serviceWithOutput(
+            "Print production",
+            "Final print proofs",
+            "Printed materials match approved artwork, quantities, and production specifications.",
+          ),
+          serviceWithOutput(
+            "Content assets",
+            "Approved content asset set",
+            "Required screen, digital, and event content assets are approved for use.",
+          ),
+        ],
         [
           {
             name: "Approved event artwork set",
@@ -300,6 +409,7 @@ const BLUEPRINTS: readonly DeliveryPackageBlueprint[] = [
 
 /** Presents optional package starting points without obstructing the working plan. */
 export function DeliveryPackageBlueprintPanel({
+  eventId,
   open,
   packages,
   onSelectBlueprint,
@@ -325,9 +435,9 @@ export function DeliveryPackageBlueprintPanel({
       <div className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <p className="max-w-xl text-sm leading-relaxed">
-            Each starting point prefills the outcome, scope, provider needs,
-            tasks, outputs, delivery approach, and funding source. Nothing is
-            added until you review it.
+            Each starting point prefills the outcome, scope, provider services
+            and their deliverables, package-level outputs, tasks, delivery
+            approach, and funding source. Nothing is added until you review it.
           </p>
           <MainButton
             icon={<Icon name="Add" size={14} />}
@@ -351,18 +461,15 @@ export function DeliveryPackageBlueprintPanel({
                 ),
                 (item) => item.label,
               ) ||
-                includesMissing(
+                hasMissingServiceOutputs(
                   blueprint.draft.providerServices,
-                  acceptedPackage.serviceEngagements.map((item) =>
-                    templateKey(item.name),
-                  ),
-                  (item) => item.name,
+                  acceptedPackage,
                 ) ||
                 includesMissing(
                   blueprint.draft.deliverables,
-                  acceptedPackage.deliverables.map((item) =>
-                    templateKey(item.name),
-                  ),
+                  acceptedPackage.deliverables
+                    .filter((item) => item.serviceEngagementId === null)
+                    .map((item) => templateKey(item.name)),
                   (item) => item.name,
                 ) ||
                 includesMissing(
@@ -370,6 +477,8 @@ export function DeliveryPackageBlueprintPanel({
                   acceptedPackage.tasks.map((item) => templateKey(item.title)),
                   (item) => item.title,
                 ));
+            const canComplete =
+              incomplete && acceptedPackage?.lifecycleStatus === "DRAFT";
             return (
               <article
                 className="grid gap-4 rounded-lg px-3 py-4 hover:bg-surface-subtle sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
@@ -394,25 +503,41 @@ export function DeliveryPackageBlueprintPanel({
                     </span>{" "}
                     {blueprint.recommendedServices.join(" · ")}
                   </p>
+                  {incomplete && !canComplete ? (
+                    <p className="m-0 mt-2 text-xs text-foreground-muted">
+                      Reopen this package for changes before adding its template
+                      outputs.
+                    </p>
+                  ) : null}
                 </div>
-                <MainButton
-                  isDisabled={isCompleting || (accepted && !incomplete)}
-                  size="sm"
-                  variant={accepted ? "outline" : "primaryOutline"}
-                  onClick={() => {
-                    if (acceptedPackage && incomplete) {
-                      onCompleteBlueprint(acceptedPackage.id, blueprint.draft);
-                      return;
-                    }
-                    onSelectBlueprint(blueprint.draft);
-                  }}
-                >
-                  {incomplete
-                    ? "Complete setup"
-                    : accepted
-                      ? "Already in plan"
-                      : "Review and add"}
-                </MainButton>
+                {incomplete && acceptedPackage && !canComplete ? (
+                  <MainButton
+                    href={`/events/${eventId}/coordination/packages/${acceptedPackage.id}?tab=overview`}
+                    size="sm"
+                    variant="outline"
+                  >
+                    View package
+                  </MainButton>
+                ) : (
+                  <MainButton
+                    isDisabled={isCompleting || (accepted && !incomplete)}
+                    size="sm"
+                    variant={accepted ? "outline" : "primaryOutline"}
+                    onClick={() => {
+                      if (acceptedPackage && canComplete) {
+                        onCompleteBlueprint(acceptedPackage.id, blueprint.draft);
+                        return;
+                      }
+                      onSelectBlueprint(blueprint.draft);
+                    }}
+                  >
+                    {canComplete
+                      ? "Complete setup"
+                      : accepted
+                        ? "Already in plan"
+                        : "Review and add"}
+                  </MainButton>
+                )}
               </article>
             );
           })}
