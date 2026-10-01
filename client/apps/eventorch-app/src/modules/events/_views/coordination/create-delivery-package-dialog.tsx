@@ -681,7 +681,7 @@ export function CreateDeliveryPackageDialog({
                   <InlineNotice
                     className="@md:col-span-2"
                     title="Preparation must start before the event"
-                    tone="warn"
+                    tone="warning"
                   >
                     This package starts during or after the event. Choose a
                     preparation start date before{" "}
@@ -691,7 +691,7 @@ export function CreateDeliveryPackageDialog({
                   <InlineNotice
                     className="@md:col-span-2"
                     title="Readiness cannot fall during the event"
-                    tone="warn"
+                    tone="warning"
                   >
                     Choose a “Ready by” date before{" "}
                     {formatEventWindowDate(eventStart!)}
@@ -701,7 +701,7 @@ export function CreateDeliveryPackageDialog({
                   <InlineNotice
                     className="@md:col-span-2"
                     title="Invalid date range"
-                    tone="warn"
+                    tone="warning"
                   >
                     The “Ready by” date must be on or after the “Preparation
                     starts” date.

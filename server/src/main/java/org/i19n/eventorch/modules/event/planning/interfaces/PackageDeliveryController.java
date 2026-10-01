@@ -2,12 +2,14 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
 import org.i19n.eventorch.modules.event.planning.application.PackageDeliveryService;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialMutationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationCommercialRequests;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Translates package provider, deliverable, and task HTTP commands without
@@ -28,6 +31,7 @@ import java.util.UUID;
 public class PackageDeliveryController {
 
     private final PackageDeliveryService deliveryService;
+    private final EventPermissions eventPermissions;
 
     /** Opens an external provider relationship beneath the package. */
     @PostMapping("/service-engagements")
@@ -40,7 +44,8 @@ public class PackageDeliveryController {
         var command = new PackageDeliveryService.CreateEngagementCommand(
             request.name(), request.brief(), request.completionCheck(),
             request.estimatedAmount(), null, null,
-            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow(),
+            serviceDeliverables(request.deliverables()));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.createEngagement(eventId, packageId, command))));
@@ -55,13 +60,32 @@ public class PackageDeliveryController {
         @PathVariable UUID engagementId,
         @Valid @RequestBody CoordinationCommercialRequests.UpdateEngagement request
     ) {
+        if (request.deliverables() != null) {
+            for (var deliverable : request.deliverables()) {
+                if (deliverable.id() != null && !eventPermissions.canEditDeliverable(
+                    eventId, packageId, deliverable.id())) {
+                    throw new AccessDeniedException("Cannot edit this service deliverable.");
+                }
+            }
+        }
         var command = new PackageDeliveryService.UpdateEngagementCommand(
             request.name(), request.brief(), request.completionCheck(),
             request.estimatedAmount(),
-            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow());
+            request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow(),
+            serviceDeliverables(request.deliverables()));
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.updateEngagement(eventId, packageId, engagementId, command))));
+    }
+
+    private List<PackageDeliveryService.ServiceDeliverableCommand> serviceDeliverables(
+        List<CoordinationCommercialRequests.ServiceDeliverable> deliverables
+    ) {
+        if (deliverables == null) return null;
+        return deliverables.stream().map(item -> new PackageDeliveryService.ServiceDeliverableCommand(
+            item.id(), item.name(), item.description(), item.acceptanceCriteria(),
+            item.ownerPackageMemberId(), item.dueDate(), item.timingProfile(),
+            item.deemedAcceptanceEnabled(), item.deemedAcceptanceDays())).toList();
     }
 
     /** Assigns the internal coordinator without rewriting other service details. */

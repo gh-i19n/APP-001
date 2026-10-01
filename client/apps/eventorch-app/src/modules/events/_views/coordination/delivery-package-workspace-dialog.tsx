@@ -243,15 +243,16 @@ function packageReadinessChecks(
     },
     {
       code: 'SERVICE_OUTPUTS',
-      label: 'Each provider service has a completion route',
-      complete: deliveryPackage.serviceEngagements.every((engagement) =>
-        Boolean(engagement.completionCheck?.trim()) ||
-        deliveryPackage.deliverables.some(
-          (deliverable) => deliverable.serviceEngagementId === engagement.id,
+      label: 'Each provider service has a deliverable',
+      complete: deliveryPackage.serviceEngagements
+        .filter((engagement) => engagement.lifecycleStatus !== 'CANCELLED')
+        .every((engagement) =>
+          deliveryPackage.deliverables.some(
+            (deliverable) => deliverable.serviceEngagementId === engagement.id,
+          ),
         ),
-      ),
       detail:
-        'Add a service deliverable to each provider service, or write a service-level completion check when there is no separate output to hand over.',
+        'Add a service deliverable with acceptance criteria and an output owner for each provider service.',
     },
     {
       code: 'PROVIDER' as const,
@@ -784,7 +785,7 @@ export function DeliveryPackageWorkspaceDialog({
     if (code === 'SERVICE_OUTPUTS') {
       const serviceMissingAnOutput = deliveryPackage.serviceEngagements.find(
         (engagement) =>
-          !engagement.completionCheck?.trim() &&
+          engagement.lifecycleStatus !== 'CANCELLED' &&
           !deliveryPackage.deliverables.some(
             (deliverable) =>
               deliverable.serviceEngagementId === engagement.id,
@@ -991,16 +992,17 @@ export function DeliveryPackageWorkspaceDialog({
 
             <div className={cn('space-y-5 py-5')}>
               {confirmedPlanLocked ? (
-                <Alert className="border-warning/30 bg-warning-subtle">
-                  <Icon className="text-warning" name="AlertCircle" size={16} />
-                  <AlertTitle>Package changes are paused</AlertTitle>
-                  <AlertDescription>
-                    This package is part of the approved event plan. Ask a Lead
-                    Planner to reopen it if updates are needed.
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-              {deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                <InlineNotice
+                  icon={<Icon name="InfoCircle" size={16} />}
+                  title="This package is part of the approved plan"
+                  tone="info"
+                >
+                  <span className="text-info-blue">
+                    Changes are locked to keep the event plan consistent. A
+                    Lead Planner can reopen this package if it needs an update.
+                  </span>
+                </InlineNotice>
+              ) : deliveryPackage.lifecycleStatus === 'DRAFT' &&
               authorizationSnapshot?.role === 'LEAD_PLANNER' &&
               !isCurrentPackageLead ? (
                 <InlineNotice
@@ -1019,7 +1021,7 @@ export function DeliveryPackageWorkspaceDialog({
                   }
                   tone={
                     hasReviewFeedback || blockedOnCommercialAgreement
-                      ? 'warn'
+                      ? 'warning'
                       : 'info'
                   }
                 >
@@ -1031,159 +1033,138 @@ export function DeliveryPackageWorkspaceDialog({
                         : 'The Package Lead is preparing this package. You will be notified when it is submitted for review.'}
                   </span>
                 </InlineNotice>
-              ) : null}
-              {!coordinationComplete ? (
-                <>
-                  {deliveryPackage.lifecycleStatus === 'DRAFT' &&
-                  hasReviewFeedback ? (
-                    <Alert className="mb-5 border-warning/30 bg-warning-subtle">
-                      <Icon className="text-warning" name="MessageNotif" size={16} />
-                      <AlertTitle>
-                        {isCurrentPackageLead
-                          ? 'Changes requested by the Lead Planner'
-                          : `Changes requested from ${packageLeadName}`}
-                      </AlertTitle>
-                      <AlertDescription>
-                        <span className="block">
-                          {deliveryPackage.reviewFeedback}
-                        </span>
-                        <span className="mt-2 block">
-                          {isCurrentPackageLead
-                            ? 'Update the package, then submit it for review again.'
-                            : `${packageLeadName} has been asked to update the package and submit it again.`}
-                        </span>
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                  {!awaitingPackageLeadSubmission ? (
-                    <InlineNotice
-                      aria-label="Package status and actions"
-                      icon={
-                        <Icon
-                          name={
-                            hasReviewFeedback || nextReadinessCheck
-                              ? 'Warning2'
-                              : 'TickCircle'
-                          }
-                          size={16}
-                        />
+              ) : !coordinationComplete && !awaitingPackageLeadSubmission ? (
+                <InlineNotice
+                  aria-label="Package status and actions"
+                  icon={
+                    <Icon
+                      name={
+                        hasReviewFeedback || nextReadinessCheck
+                          ? 'Warning2'
+                          : 'TickCircle'
                       }
-                      title={
-                        nextReadinessAction?.actionLabel ??
+                      size={16}
+                    />
+                  }
+                  title={
+                    hasReviewFeedback
+                      ? isCurrentPackageLead
+                        ? 'Changes requested by the Lead Planner'
+                        : `Changes requested from ${packageLeadName}`
+                      : nextReadinessAction?.actionLabel ??
                         nextReadinessAction?.label ??
-                        (hasReviewFeedback
-                          ? 'Address the requested changes'
-                          : 'All planning requirements are complete')
-                      }
-                      tone={
-                        hasReviewFeedback || nextReadinessCheck ? 'warn' : 'ok'
-                      }
-                      actions={
-                        nextReadinessCheck ? (
-                          <MainButton
-                            icon={<Icon name="ArrowRight2" size={14} />}
-                            isLeftIconVisible
-                            onClick={() =>
-                              openReadinessCheck(nextReadinessCheck.code)
-                            }
-                            variant="outline"
-                          >
-                            {nextReadinessCheck.code === 'COST_ESTIMATES'
-                              ? serviceEstimateActionLabel
-                              : (nextReadinessAction?.actionLabel ??
-                                nextReadinessAction?.label)}
-                          </MainButton>
-                        ) : coordinationComplete ? (
-                          <MainButton
-                            href={`/events/${eventId}/control/centre`}
-                            variant="outline"
-                          >
-                            Open Control Centre
-                          </MainButton>
-                        ) : !coordinationComplete &&
-                          deliveryPackage.lifecycleStatus === 'DRAFT' &&
-                          canSubmitPackageForReview ? (
-                          <MainButton
-                            icon={<Icon name="Send2" size={14} />}
-                            isLeftIconVisible
-                            isLoading={transition.isPending}
-                            onClick={() =>
-                              transition.mutate(
-                                {
-                                  packageId: deliveryPackage.id,
-                                  status: 'PLANNED',
-                                },
-                                {
-                                  onSuccess: () =>
-                                    feedback.success(
-                                      'Package submitted for review',
-                                    ),
-                                  onError: (error) =>
-                                    feedback.error(
-                                      error,
-                                      'Unable to submit the package for review.',
-                                    ),
-                                },
-                              )
-                            }
-                          >
-                            Submit package for review
-                          </MainButton>
-                        ) : !coordinationComplete &&
-                          deliveryPackage.lifecycleStatus === 'PLANNED' &&
-                          canConfirmPackagePlan ? (
-                          <div className="flex flex-wrap gap-2">
-                            <MainButton
-                              onClick={() => setReviewChangesOpen(true)}
-                              variant="outline"
-                            >
-                              Return for changes
-                            </MainButton>
-                            <MainButton
-                              icon={<Icon name="TickCircle" size={14} />}
-                              isLeftIconVisible
-                              isLoading={transition.isPending}
-                              onClick={() =>
-                                transition.mutate(
-                                  {
-                                    packageId: deliveryPackage.id,
-                                    status: 'READY',
-                                  },
-                                  {
-                                    onSuccess: () =>
-                                      feedback.success(
-                                        'Package confirmed for the event plan',
-                                      ),
-                                    onError: (error) =>
-                                      feedback.error(
-                                        error,
-                                        'Unable to confirm the package plan.',
-                                      ),
-                                  },
-                                )
-                              }
-                            >
-                              Confirm package plan
-                            </MainButton>
-                          </div>
-                        ) : null
-                      }
-                    >
-                      {nextReadinessAction?.detail ??
-                        (coordinationComplete
-                          ? 'The working package is complete. Review this post-baseline change in Control.'
-                          : deliveryPackage.lifecycleStatus === 'READY'
-                            ? 'The Lead Planner has confirmed this package for the event baseline.'
-                            : deliveryPackage.lifecycleStatus === 'PLANNED'
-                              ? isCurrentPackageLead
-                                ? 'Your package plan is with the Lead Planner for review.'
-                                : 'The Package Lead has submitted this plan for Lead Planner review.'
-                              : hasReviewFeedback
-                                ? 'Review the requested changes above, then submit the package again.'
-                                : 'Submit the package so the Lead Planner can review it.')}
-                    </InlineNotice>
-                  ) : null}
-                </>
+                        'All planning requirements are complete'
+                  }
+                  tone={hasReviewFeedback || nextReadinessCheck ? 'warning' : 'success'}
+                  actions={
+                    nextReadinessCheck ? (
+                      <MainButton
+                        icon={<Icon name="ArrowRight2" size={14} />}
+                        isLeftIconVisible
+                        onClick={() =>
+                          openReadinessCheck(nextReadinessCheck.code)
+                        }
+                        variant="outline"
+                      >
+                        {nextReadinessCheck.code === 'COST_ESTIMATES'
+                          ? serviceEstimateActionLabel
+                          : (nextReadinessAction?.actionLabel ??
+                            nextReadinessAction?.label)}
+                      </MainButton>
+                    ) : coordinationComplete ? (
+                      <MainButton
+                        href={`/events/${eventId}/control/centre`}
+                        variant="outline"
+                      >
+                        Open Control Centre
+                      </MainButton>
+                    ) : deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                      canSubmitPackageForReview ? (
+                      <MainButton
+                        icon={<Icon name="Send2" size={14} />}
+                        isLeftIconVisible
+                        isLoading={transition.isPending}
+                        onClick={() =>
+                          transition.mutate(
+                            {
+                              packageId: deliveryPackage.id,
+                              status: 'PLANNED',
+                            },
+                            {
+                              onSuccess: () =>
+                                feedback.success('Package submitted for review'),
+                              onError: (error) =>
+                                feedback.error(
+                                  error,
+                                  'Unable to submit the package for review.',
+                                ),
+                            },
+                          )
+                        }
+                      >
+                        Submit package for review
+                      </MainButton>
+                    ) : deliveryPackage.lifecycleStatus === 'PLANNED' &&
+                      canConfirmPackagePlan ? (
+                      <div className="flex flex-wrap gap-2">
+                        <MainButton
+                          onClick={() => setReviewChangesOpen(true)}
+                          variant="outline"
+                        >
+                          Return for changes
+                        </MainButton>
+                        <MainButton
+                          icon={<Icon name="TickCircle" size={14} />}
+                          isLeftIconVisible
+                          isLoading={transition.isPending}
+                          onClick={() =>
+                            transition.mutate(
+                              {
+                                packageId: deliveryPackage.id,
+                                status: 'READY',
+                              },
+                              {
+                                onSuccess: () =>
+                                  feedback.success(
+                                    'Package confirmed for the event plan',
+                                  ),
+                                onError: (error) =>
+                                  feedback.error(
+                                    error,
+                                    'Unable to confirm the package plan.',
+                                  ),
+                              },
+                            )
+                          }
+                        >
+                          Confirm package plan
+                        </MainButton>
+                      </div>
+                    ) : null
+                  }
+                >
+                  {hasReviewFeedback ? (
+                    <>
+                      <span className="block">
+                        {deliveryPackage.reviewFeedback}
+                      </span>
+                      <span className="mt-2 block">
+                        {isCurrentPackageLead
+                          ? 'Update the package, then submit it for review again.'
+                          : `${packageLeadName} has been asked to update the package and submit it again.`}
+                      </span>
+                    </>
+                  ) : (
+                    nextReadinessAction?.detail ??
+                    (deliveryPackage.lifecycleStatus === 'READY'
+                      ? 'The Lead Planner has confirmed this package for the event baseline.'
+                      : deliveryPackage.lifecycleStatus === 'PLANNED'
+                        ? isCurrentPackageLead
+                          ? 'Your package plan is with the Lead Planner for review.'
+                          : 'The Package Lead has submitted this plan for Lead Planner review.'
+                        : 'Submit the package so the Lead Planner can review it.')
+                  )}
+                </InlineNotice>
               ) : null}
             </div>
             <CardContent className={cn('px-0 pt-0')}>
@@ -1839,7 +1820,7 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
 
             <TabsContent value="outputs">
-              <div className={cn('grid gap-6 lg:grid-cols-2')}>
+              <div className={cn('flex flex-col gap-[4.5rem]')}>
                 <section>
                   <div
                     className={cn('flex items-center justify-between gap-3')}
@@ -1859,7 +1840,7 @@ export function DeliveryPackageWorkspaceDialog({
                       </MainButton>
                     ) : null}
                   </div>
-                  <div className={cn('mt-3 space-y-2')}>
+                  <div className={cn('mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3')}>
                     {deliveryPackage.tasks.map((task) => (
                       <Card className={cn('gap-0 px-4 py-3')} key={task.id}>
                         <div className={cn('flex items-start gap-3')}>
@@ -1908,9 +1889,7 @@ export function DeliveryPackageWorkspaceDialog({
                           task.assignedPackageMemberId ===
                             currentPackageMemberId ? (
                             <Select
-                              disabled={
-                                confirmedPlanLocked || updateTask.isPending
-                              }
+                              disabled={updateTask.isPending}
                               value={task.status}
                               onValueChange={(status) => {
                                 if (status === 'BLOCKED') {
@@ -1951,7 +1930,7 @@ export function DeliveryPackageWorkspaceDialog({
                         </div>
                         <div
                           className={cn(
-                            'mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-foreground-muted',
+                            'mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-foreground-muted',
                           )}
                         >
                           <span
@@ -3282,21 +3261,6 @@ export function DeliveryPackageWorkspaceDialog({
         serviceCoordinators={serviceCoordinatorOptions}
         taskAssignees={taskAssigneeOptions}
         onChangeKind={setRecordKind}
-        onServiceCreated={(engagementId, hasServiceCompletionCheck) => {
-          if (hasServiceCompletionCheck) {
-            setInitialDeliverableServiceId(undefined);
-            setRecordKind(null);
-            feedback.success(
-              'Provider service added with a service-level completion check.',
-            );
-            return;
-          }
-          setInitialDeliverableServiceId(engagementId);
-          setRecordKind('deliverable');
-          feedback.success(
-            'Provider service added. Define its service deliverable next.',
-          );
-        }}
         onOpenChange={(next) => {
           if (!next) {
             setRecordKind(null);
@@ -3379,7 +3343,6 @@ export function DeliveryPackageWorkspaceDialog({
         eventId={eventId}
         ownerOptions={taskAssigneeOptions}
         packageId={deliveryPackage.id}
-        serviceEngagements={deliveryPackage.serviceEngagements}
         onOpenChange={(next) => {
           if (!next) setDeliverableToEdit(null);
         }}
@@ -3516,12 +3479,15 @@ export function DeliveryPackageWorkspaceDialog({
       {canManageDelivery ? (
         <EditProviderServiceDialog
           coordinators={serviceCoordinatorOptions}
+          currentPackageMemberId={currentPackageMemberId}
+          deliverables={deliveryPackage.deliverables}
           engagement={
             deliveryPackage.serviceEngagements.find(
               (item) => item.id === serviceToEdit,
             ) ?? null
           }
           eventId={eventId}
+          ownerOptions={taskAssigneeOptions}
           packageId={deliveryPackage.id}
           onOpenChange={(next) => {
             if (!next) setServiceToEdit(null);

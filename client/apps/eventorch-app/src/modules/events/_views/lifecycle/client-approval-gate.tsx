@@ -256,7 +256,7 @@ export function ClientApprovalGate({
             <InlineNotice
               icon={<Icon name='TickCircle' size={15} />}
               title='Client approval recorded'
-              tone='ok'
+              tone='success'
             >
               The approved Concept is locked as the planning baseline for
               Coordination.
@@ -301,7 +301,7 @@ export function ClientApprovalGate({
               <InlineNotice
                 icon={<Icon name='Warning2' size={15} />}
                 title='An unfinished approval draft was found'
-                tone='warn'
+                tone='warning'
               >
                 This draft was never sent. Discard it to prepare a new request; new requests are saved and sent together so a failed send can be retried safely.
               </InlineNotice>
@@ -309,7 +309,7 @@ export function ClientApprovalGate({
               <InlineNotice
                 icon={<Icon name='Clock' size={15} />}
                 title='The client approval request expired'
-                tone='warn'
+                tone='warning'
               >
                 The decision link is no longer active. Once the current Concept has internal approval, send a fresh request to the client.
               </InlineNotice>
@@ -318,7 +318,7 @@ export function ClientApprovalGate({
               <InlineNotice
                 icon={<Icon name='Danger' size={15} />}
                 title={STATUS_LABEL[latest.status]}
-                tone='risk'
+                tone='danger'
               >
                 <InlineNoticeDescription className={cn('mt-1')}>
                   {latest.decisionComment ||
@@ -329,7 +329,7 @@ export function ClientApprovalGate({
               <InlineNotice
                 icon={<Icon name='Refresh' size={15} />}
                 title='The approved Concept was reopened'
-                tone='warn'
+                tone='warning'
               >
                 The previous approval remains in the audit trail, but the
                 amended Concept needs a fresh client decision.
@@ -349,7 +349,7 @@ export function ClientApprovalGate({
               <InlineNotice
                 icon={<Icon name='Shield' size={15} />}
                 title='Client approval opens after team review'
-                tone='neutral'
+                tone='info'
               >
                 Finish the approval package and have a teammate review it
                 first. The readiness summary beside this workflow points to
@@ -429,7 +429,7 @@ export function ClientApprovalGate({
           <InlineNotice
             icon={<Icon name='Warning2' size={15} />}
             title='The Concept package could not be loaded'
-            tone='risk'
+            tone='danger'
           >
             Close this preview and try again before sending the approval
             request.

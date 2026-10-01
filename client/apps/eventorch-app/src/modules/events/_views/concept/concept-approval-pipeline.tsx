@@ -328,7 +328,7 @@ export function ConceptApprovalPipeline({
           className={cn('mt-8')}
           icon={<Icon name='Warning2' size={15} />}
           title='Concept approval could not be loaded'
-          tone='risk'
+          tone='danger'
         >
           No approval action is available while part of the dossier is missing.
         </InlineNotice>
@@ -586,7 +586,7 @@ export function ConceptApprovalPipeline({
                   ? 'Approved baseline locked'
                   : 'Package ready for governance'
               }
-              tone='ok'
+              tone='success'
             >
               {conceptLocked
                 ? 'This is the Concept record Coordination can now plan against.'

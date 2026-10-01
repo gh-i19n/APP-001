@@ -32,12 +32,12 @@ export function PackageAttentionPanel({
   const summary = attention ?? deriveAttention(tasks)
   const stateTone =
     summary.state === 'BLOCKED'
-      ? 'risk'
+      ? 'danger'
       : summary.state === 'NEEDS_ATTENTION'
-        ? 'warn'
+        ? 'warning'
       : summary.state === 'IN_PROGRESS'
         ? 'info'
-        : 'ok'
+        : 'success'
   const stateTitle =
     summary.state === 'BLOCKED'
       ? 'Delivery needs attention'

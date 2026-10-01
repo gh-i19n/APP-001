@@ -260,7 +260,7 @@ export default function BriefUnderstandingReviewPage() {
                     ? "Your confirmation is recorded"
                     : "Your change request is recorded"
                 }
-                tone="ok"
+                tone="success"
               >
                 <InlineNoticeDescription>
                   The planning team has been notified.

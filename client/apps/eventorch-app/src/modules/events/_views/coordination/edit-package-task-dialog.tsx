@@ -141,7 +141,7 @@ export function EditPackageTaskDialog({
             <FieldLabel>Due date</FieldLabel>
             <DatePicker onChange={setDueDate} placeholder='Select due date' value={dueDate} />
             {dueOutsideEventWindow && eventStart && eventEnd ? (
-              <InlineNotice title='Outside the event window' tone='warn'>
+              <InlineNotice title='Outside the event window' tone='warning'>
                 {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
               </InlineNotice>
             ) : null}

@@ -86,7 +86,7 @@ export function EditorShell({
         <InlineNotice
           className="mb-3"
           title={`Could not save ${label}`}
-          tone="warn"
+          tone="warning"
         >
           {error}
         </InlineNotice>

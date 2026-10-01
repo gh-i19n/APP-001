@@ -70,7 +70,7 @@ export function Register() {
                 </div>
                 <FormField name="email" label="Work email" type="email" autoComplete="email" placeholder="name@organization.com" disabled={pending} />
                 <FormField name="password" label="Password" type="password" autoComplete="new-password" description="Use at least 8 characters. A longer, unique password is safer." descriptionClassName="text-[10px]" disabled={pending} />
-                <InlineNotice tone="neutral" icon={<Icon name="Shield" size={16} />} title="One account, one workspace">
+                <InlineNotice tone="info" icon={<Icon name="Shield" size={16} />} title="One account, one workspace">
                   <InlineNoticeDescription className="text-[11px] leading-4">
                     Your details create the organization owner account. Use a work email you can access for recovery.
                   </InlineNoticeDescription>

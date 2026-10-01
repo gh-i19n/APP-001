@@ -432,7 +432,7 @@ export function EditEventForm({
             className="mb-4"
             icon={<Icon name="Danger" size={16} />}
             title="Event changes could not be saved"
-            tone="risk"
+            tone="danger"
           >
             {rootError}
           </InlineNotice>
@@ -443,7 +443,7 @@ export function EditEventForm({
             className="mb-4"
             icon={<Icon name="DocumentText" size={16} />}
             title="Event details and brief understanding stay in sync"
-            tone="neutral"
+            tone="info"
           >
             Changes to shared details update the Brief Understanding. Review any
             affected chapters before sending it to the client.
@@ -480,7 +480,7 @@ export function EditEventForm({
                       className="mb-4"
                       icon={<Icon name="Warning2" size={16} />}
                       title="Organization planners could not be loaded"
-                      tone="risk"
+                      tone="danger"
                     >
                       <div className="flex flex-wrap items-center gap-3">
                         <span>

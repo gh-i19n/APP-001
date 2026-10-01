@@ -178,7 +178,7 @@ export function CreateEventForm({
         <InlineNotice
           icon={<Icon name="Danger" size={16} />}
           title="The event could not be created"
-          tone="risk"
+          tone="danger"
         >
           {rootError}
         </InlineNotice>
@@ -215,7 +215,7 @@ export function CreateEventForm({
                           className="mb-4"
                           icon={<Icon name="Warning2" size={16} />}
                           title="Organization planners could not be loaded"
-                          tone="risk"
+                          tone="danger"
                         >
                           <div className="flex flex-wrap items-center gap-3">
                             <span>

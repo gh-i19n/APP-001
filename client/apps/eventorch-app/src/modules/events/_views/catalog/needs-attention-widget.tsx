@@ -287,14 +287,14 @@ export function NeedsAttentionWidget({
       </CardHeader>
       <CardContent className='flex flex-col gap-3'>
         {itemsError ? (
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={items.length > 0 ? 'Recent events could not be refreshed' : 'Recent events could not be loaded'} tone='risk'>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={items.length > 0 ? 'Recent events could not be refreshed' : 'Recent events could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={retryItems} size='sm' variant='outline'>Try again</MainButton>
           </InlineNotice>
         ) : itemsLoading ? (
           <p className='text-sm text-foreground-muted'>Loading recent events…</p>
         ) : null}
         {unassignedIssues.isError ? (
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={unassignedIssues.data ? 'Unassigned issues could not be refreshed' : 'Unassigned issues could not be loaded'} tone='risk'>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={unassignedIssues.data ? 'Unassigned issues could not be refreshed' : 'Unassigned issues could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={() => void unassignedIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
           </InlineNotice>
         ) : unassignedIssues.isLoading ? (

@@ -54,7 +54,7 @@ export function UnderstandingActionCard({
         <InlineNotice
           icon={<Icon name='Warning2' size={14} />}
           title={`${contradictionCount} brief contradiction${contradictionCount === 1 ? '' : 's'} need attention`}
-          tone='warn'
+          tone='warning'
         >
           <InlineNoticeDescription className='mt-1'>
             Resolve these conflicts between brief versions in{' '}

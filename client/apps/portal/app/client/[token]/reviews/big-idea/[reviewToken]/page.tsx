@@ -140,16 +140,16 @@ export default function BigIdeaReviewPage() {
           {screen === "already-decided" ? <InlineNotice className="lg:w-80 lg:shrink-0"
             icon={<Icon name={data.tokenStatus === "APPROVED" ? "TickCircle" : "Danger"} size={16} />}
             title={data.tokenStatus === "APPROVED" ? "Approval recorded" : "Change request recorded"}
-            tone={data.tokenStatus === "APPROVED" ? "ok" : "warn"}>
+            tone={data.tokenStatus === "APPROVED" ? "success" : "warning"}>
             <p className="m-0 text-xs text-foreground-muted">
               {responseRecorded ? "Your response has been sent to the planning team." : "Your response was already sent to the planning team."}
             </p>
             {data.clientComment ? <p className="m-0 mt-2 text-xs text-foreground">{data.clientComment}</p> : null}
           </InlineNotice> : null}
           {screen === "expired" ? <InlineNotice className="lg:w-80 lg:shrink-0" icon={<Icon name="Clock" size={16} />}
-            title="Review link expired" tone="warn">Ask the planning team for a new request. You can still read the direction below.</InlineNotice> : null}
+            title="Review link expired" tone="warning">Ask the planning team for a new request. You can still read the direction below.</InlineNotice> : null}
           {screen === "superseded" ? <InlineNotice className="lg:w-80 lg:shrink-0" icon={<Icon name="Refresh" size={16} />}
-            title="A newer direction is available" tone="warn">This request no longer accepts responses. Open the latest task in your client portal.</InlineNotice> : null}
+            title="A newer direction is available" tone="warning">This request no longer accepts responses. Open the latest task in your client portal.</InlineNotice> : null}
         </header>
         <BigIdeaBlueprintCard bigIdea={data.bigIdea as unknown as EventBigIdea}
           isExporting={exportingFormat !== null}

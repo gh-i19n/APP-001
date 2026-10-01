@@ -231,7 +231,7 @@ export function StageGateView({
             <InlineNotice
               icon={<Icon name="Warning2" size={16} />}
               title="Readiness could not be loaded"
-              tone="risk"
+              tone="danger"
             >
               <div className="flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
                 <span>

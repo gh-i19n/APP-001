@@ -16,6 +16,7 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { cn } from "@eventorch/ui/lib/utils";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useEffect, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
@@ -43,6 +44,12 @@ import {
   isOutsideEventWindow,
 } from "./package-readiness-action";
 import type { PackageMemberOption } from "./package-team-options";
+import {
+  DeliverableDefinitionFields,
+  emptyDeliverableDraft,
+  serviceDeliverableInput,
+  validDeliverableDraft,
+} from "./deliverable-definition-fields";
 
 export type PackageRecordKind =
   | "allocation"
@@ -60,19 +67,10 @@ interface AddPackageRecordDialogProps {
   /** Package-level funding is chosen during package setup, not per allocation. */
   readonly budgetTreatment: PackageBudgetTreatment;
   readonly allocations: readonly PackageAllocation[];
-  /**
-   * The package's provider engagements, offered when adding a deliverable so a
-   * planner can tie an output to the service that produces it. Empty on an
-   * internal-strategy package, in which case the picker is simply not shown.
-   */
+  /** Names the service when this dialog is opened for a linked output. */
   readonly serviceEngagements: readonly ServiceEngagement[];
-  /** Locks the follow-up deliverable to the service just created. */
+  /** Locks an output opened from a service to that service. */
   readonly initialServiceEngagementId?: string;
-  /** Continues service creation into its first expected deliverable. */
-  readonly onServiceCreated?: (
-    engagementId: string,
-    hasServiceCompletionCheck: boolean,
-  ) => void;
   readonly onOpenChange: (open: boolean) => void;
   /**
    * Switches the dialog to a different record kind without closing it.
@@ -88,7 +86,7 @@ const TITLES: Record<PackageRecordKind, string> = {
   allocation: "Set package budget",
   ledger: "Update package cost estimate",
   engagement: "Add a required provider service",
-  deliverable: "Add an expected deliverable",
+  deliverable: "Add a package deliverable",
   task: "Add a task",
 };
 
@@ -108,7 +106,6 @@ export function AddPackageRecordDialog({
   initialServiceEngagementId,
   onOpenChange,
   onChangeKind,
-  onServiceCreated,
 }: AddPackageRecordDialogProps) {
   const allocate = useAllocateDeliveryPackageMutation(eventId);
   const appendLedger = useAppendPackageLedgerEntryMutation(eventId);
@@ -120,7 +117,9 @@ export function AddPackageRecordDialog({
   const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [completionCheck, setCompletionCheck] = useState("");
+  const [serviceDeliverable, setServiceDeliverable] = useState(
+    emptyDeliverableDraft,
+  );
   const [criteria, setCriteria] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
@@ -132,11 +131,6 @@ export function AddPackageRecordDialog({
     string | undefined
   >();
   const [allocationId, setAllocationId] = useState<string | undefined>();
-  /**
-   * Which provider engagement a deliverable belongs to. Undefined means the
-   * planner has not linked it to a service — a legitimate package-level output.
-   */
-  const [engagementId, setEngagementId] = useState<string | undefined>();
   /**
    * Deliverable timing and optional deemed-acceptance config. Human review is
    * the default; planners can explicitly enable a timed acceptance window.
@@ -157,7 +151,7 @@ export function AddPackageRecordDialog({
   useEffect(() => {
     setName("");
     setDescription("");
-    setCompletionCheck("");
+    setServiceDeliverable(emptyDeliverableDraft());
     setCriteria("");
     setAmount("");
     setDate("");
@@ -165,9 +159,6 @@ export function AddPackageRecordDialog({
     setServiceCoordinatorId(undefined);
     setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
-    setEngagementId(
-      kind === "deliverable" ? initialServiceEngagementId : undefined,
-    );
     setTimingProfile("PRE_EVENT");
     setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(false);
@@ -199,7 +190,7 @@ export function AddPackageRecordDialog({
   function complete() {
     setName("");
     setDescription("");
-    setCompletionCheck("");
+    setServiceDeliverable(emptyDeliverableDraft());
     setCriteria("");
     setAmount("");
     setDate("");
@@ -207,13 +198,18 @@ export function AddPackageRecordDialog({
     setServiceCoordinatorId(undefined);
     setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
-    setEngagementId(undefined);
     setTimingProfile("PRE_EVENT");
     setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(false);
     setDeemedDays("5");
     onOpenChange(false);
-    feedback.success(`Package ${kind} added`);
+    feedback.success(
+      kind === "engagement"
+        ? "Provider service and deliverable added"
+        : kind === "deliverable"
+          ? "Deliverable added"
+          : `Package ${kind} added`,
+    );
   }
 
   /** Routes the form to the bounded use case represented by its record kind. */
@@ -257,22 +253,13 @@ export function AddPackageRecordDialog({
           packageId,
           name,
           brief: description,
-          completionCheck: completionCheck.trim() || undefined,
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
           targetDeliveryDate: date || undefined,
           scheduleWindow: serviceScheduleWindow,
+          deliverables: [serviceDeliverableInput(serviceDeliverable)],
         },
-        {
-          onSuccess: ({ id }) => {
-            if (onServiceCreated) {
-              onServiceCreated(id, Boolean(completionCheck.trim()));
-              return;
-            }
-            complete();
-          },
-          onError,
-        },
+        { onSuccess: complete, onError },
       );
       return;
     }
@@ -280,9 +267,9 @@ export function AddPackageRecordDialog({
       deliver.mutate(
         {
           packageId,
-          // Only sent when the planner tied this output to a service; a
-          // package-level deliverable leaves it undefined.
-          serviceEngagementId: engagementId,
+          // An output opened from a service retains that link. A package-level
+          // output leaves the service ID undefined.
+          serviceEngagementId: initialServiceEngagementId,
           name,
           description: description || undefined,
           acceptanceCriteria: criteria,
@@ -332,6 +319,8 @@ export function AddPackageRecordDialog({
                 (kind !== "allocation" && !name.trim()) ||
                 (kind === "engagement" && !description.trim()) ||
                 (kind === "engagement" && !serviceCoordinatorId) ||
+                (kind === "engagement" &&
+                  !validDeliverableDraft(serviceDeliverable)) ||
                 (kind === "deliverable" &&
                   (!criteria.trim() || !deliverableOwnerId)) ||
                 ((kind === "allocation" || kind === "ledger") &&
@@ -347,7 +336,11 @@ export function AddPackageRecordDialog({
                 ? "Saving…"
                 : kind === "allocation"
                   ? "Set package budget"
-                  : "Add to package"}
+                  : kind === "engagement"
+                    ? "Add service and deliverable"
+                    : kind === "deliverable"
+                      ? "Add deliverable"
+                      : "Add to package"}
             </MainButton>
           )}
         </div>
@@ -470,49 +463,6 @@ export function AddPackageRecordDialog({
             </Field>
           ) : null}
 
-          {kind === "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="service-completion-check">
-                Service-level completion check
-                <span className={cn("text-foreground-muted")}> (optional)</span>
-              </FieldLabel>
-              <Textarea
-                id="service-completion-check"
-                value={completionCheck}
-                onChange={(event) => setCompletionCheck(event.target.value)}
-              />
-              <p className={cn("text-xs text-foreground-muted")}>
-                Use this when the provider completes the service without handing
-                over a separate output. Otherwise, add one or more service
-                deliverables next.
-              </p>
-            </Field>
-          ) : null}
-
-          {kind === "engagement" ? (
-            <Field>
-              <FieldLabel>Schedule placement</FieldLabel>
-              <Select
-                value={serviceScheduleWindow}
-                onValueChange={(value) =>
-                  setServiceScheduleWindow(value as PackageScheduleWindow)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
-          ) : null}
 
           {kind !== "allocation" ? (
             <Field>
@@ -611,12 +561,6 @@ export function AddPackageRecordDialog({
             </Field>
           ) : null}
 
-          {/*
-          Ties a deliverable to the provider engagement that produces it, so the
-          Service Workspace can show a service's outputs (it filters on this
-          link). Only offered when the package has engagements; an internal
-          package's package-level output stays "Not tied to a service".
-        */}
           {kind === "deliverable" && initialServiceEngagementId ? (
             <p className={cn("text-sm text-foreground-muted")}>
               This deliverable will be tracked under{" "}
@@ -626,33 +570,6 @@ export function AddPackageRecordDialog({
             </p>
           ) : null}
 
-          {kind === "deliverable" &&
-          serviceEngagements.length > 0 &&
-          !initialServiceEngagementId ? (
-            <Field>
-              <FieldLabel>For which service?</FieldLabel>
-              <Select
-                value={engagementId ?? "none"}
-                onValueChange={(value) =>
-                  setEngagementId(value === "none" ? undefined : value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                <SelectItem value="none">
-                  Package-level (not tied to one service)
-                </SelectItem>
-                  {serviceEngagements.map((engagement) => (
-                    <SelectItem key={engagement.id} value={engagement.id}>
-                      {engagement.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          ) : null}
 
           {/*
           Slice 2 timing + deemed-acceptance config. The timing profile decides
@@ -756,11 +673,51 @@ export function AddPackageRecordDialog({
                 value={date}
               />
               {dateOutsideEventWindow && eventStart && eventEnd ? (
-                <InlineNotice title="Outside the event window" tone="warn">
+                <InlineNotice title="Outside the event window" tone="warning">
                   {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
                 </InlineNotice>
               ) : null}
             </Field>
+          ) : null}
+          {kind === "engagement" ? (
+            <Field>
+              <FieldLabel>Schedule placement</FieldLabel>
+              <Select
+                value={serviceScheduleWindow}
+                onValueChange={(value) =>
+                  setServiceScheduleWindow(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
+          {kind === "engagement" ? (
+            <section aria-label="Service deliverable" className="space-y-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Icon name="DocumentText" size={16} />
+                Service deliverable
+              </h3>
+              <DeliverableDefinitionFields
+                eventEnd={eventEnd}
+                eventStart={eventStart}
+                idPrefix="new-service-deliverable"
+                onChange={setServiceDeliverable}
+                ownerOptions={taskAssignees}
+                value={serviceDeliverable}
+              />
+            </section>
           ) : null}
         </div>
       )}

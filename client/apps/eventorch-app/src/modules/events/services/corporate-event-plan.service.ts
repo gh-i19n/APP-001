@@ -47,6 +47,7 @@ import type {
   PackageHealth,
   PackageScheduleWindow,
   ServiceEngagementStatus,
+  ServiceDeliverableInput,
 } from "../types/coordination-commercial";
 import type { ProcurementWorkspace } from "../types/procurement";
 
@@ -594,6 +595,7 @@ export class CorporateEventPlanService {
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
       readonly scheduleWindow?: PackageScheduleWindow;
+      readonly deliverables?: readonly ServiceDeliverableInput[];
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
@@ -623,6 +625,7 @@ export class CorporateEventPlanService {
       readonly coordinatorPackageMemberId: string;
       readonly targetDeliveryDate?: string;
       readonly scheduleWindow?: PackageScheduleWindow;
+      readonly deliverables?: readonly ServiceDeliverableInput[];
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<

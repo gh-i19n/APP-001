@@ -175,7 +175,7 @@ export function ServiceDeliverablesPanel({
           accepted.
         </p>
       ) : (
-        <div className={cn('mt-3 space-y-2.5')}>
+        <div className={cn('mt-3 grid gap-3 md:grid-cols-2')}>
           {deliverables.map((deliverable) => {
             const due = formatDate(deliverable.dueDate)
             const countdown =
@@ -282,13 +282,11 @@ export function ServiceDeliverablesPanel({
                 </div>
                 <div className='bg-surface-subtle p-4 mt-4 rounded-lg'>
                   <p
-                    className={cn(
-                      'm-0 text-xs leading-relaxed text-foreground-muted',
-                    )}
+                    className={cn('m-0 text-xs font-medium text-foreground')}
                   >
-                    <span className={cn('font-medium text-foreground')}>
-                      Accepted when: {''}
-                    </span>
+                    Accepted when
+                  </p>
+                  <p className='m-0 mt-1 text-xs leading-relaxed text-foreground-muted'>
                     {deliverable.acceptanceCriteria}
                   </p>
                 </div>

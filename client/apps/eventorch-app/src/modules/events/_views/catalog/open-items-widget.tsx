@@ -171,14 +171,14 @@ export function OpenItemsWidget() {
       </CardHeader>
       <CardContent className='flex flex-col gap-3 pt-4'>
         {myWork.isError ? (
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myWork.data ? 'Your tasks could not be refreshed' : 'Your tasks could not be loaded'} tone='risk'>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myWork.data ? 'Your tasks could not be refreshed' : 'Your tasks could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={() => void myWork.refetch()} size='sm' variant='outline'>Try again</MainButton>
           </InlineNotice>
         ) : myWork.isLoading ? (
           <p className='text-sm text-foreground-muted'>Loading your tasks…</p>
         ) : null}
         {myIssues.isError ? (
-          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myIssues.data ? 'Your questions could not be refreshed' : 'Your questions could not be loaded'} tone='risk'>
+          <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myIssues.data ? 'Your questions could not be refreshed' : 'Your questions could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={() => void myIssues.refetch()} size='sm' variant='outline'>Try again</MainButton>
           </InlineNotice>
         ) : myIssues.isLoading ? (

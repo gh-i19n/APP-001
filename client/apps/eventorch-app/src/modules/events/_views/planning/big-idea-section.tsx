@@ -247,7 +247,7 @@ function BigIdeaReviewPanel({
       <InlineNotice
         icon={<Icon name='TickCircle' size={16} />}
         title={conceptLocked ? 'Concept approved and locked' : 'Big Idea approved'}
-        tone='ok'
+        tone='success'
       >
         {conceptLocked
           ? 'This direction is part of the signed Concept baseline.'
@@ -269,7 +269,7 @@ function BigIdeaReviewPanel({
   }
 
   if (reviewQuery.isError) {
-    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Review status is unavailable' tone='warn'>
+    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Review status is unavailable' tone='warning'>
       <div className='flex flex-wrap items-center gap-3'>
         <span>We could not verify whether a review is already active.</span>
         <MainButton onClick={() => void reviewQuery.refetch()} size='sm' type='button' variant='outline'>Retry</MainButton>
@@ -322,7 +322,7 @@ function BigIdeaReviewPanel({
         <InlineNotice
           icon={<Icon name='Danger' size={14} />}
           title='Client changes requested'
-          tone='warn'
+          tone='warning'
         >
           <div className={cn('mt-2 space-y-2')}>
             {changeRequests.map((recipient) => (
@@ -1406,7 +1406,7 @@ export function BigIdeaSection({
   }
 
   if (snapshotQuery.isError || authorization.isError || bigIdeaQuery.isError) {
-    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Could not load the Big Idea' tone='warn'>
+    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Could not load the Big Idea' tone='warning'>
       <div className='flex flex-wrap items-center gap-3'>
         <span>Your work has not changed. Try loading it again.</span>
         <MainButton onClick={() => {

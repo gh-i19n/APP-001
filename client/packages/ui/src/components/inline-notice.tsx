@@ -1,30 +1,34 @@
 import { cn } from "../lib/utils";
 import * as React from "react";
 
-type InlineNoticeTone = "ok" | "warn" | "risk" | "info" | "neutral";
+type InlineNoticeTone = "success" | "warning" | "danger" | "info";
 
 const toneClasses: Record<InlineNoticeTone, string> = {
-  ok: "border-success/40 bg-success-subtle",
-  warn: "border-warning/40 bg-warning-subtle",
-  risk: "border-danger/40 bg-danger-subtle",
+  success: "border-success/40 bg-success-subtle",
+  warning: "border-warning/40 bg-warning-subtle",
+  danger: "border-danger/40 bg-danger-subtle",
   info: "border-info-blue/40 bg-info-blue-subtle",
-  neutral: "border-border bg-surface-subtle",
 };
 
 const iconClasses: Record<InlineNoticeTone, string> = {
-  ok: "text-success",
-  warn: "text-warning",
-  risk: "text-danger",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
   info: "text-info-blue",
-  neutral: "text-foreground-muted",
 };
 
 const titleClasses: Record<InlineNoticeTone, string> = {
-  ok: "text-success",
-  warn: "text-warning",
-  risk: "text-danger",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
   info: "text-info-blue",
-  neutral: "text-foreground",
+};
+
+const descriptionClasses: Record<InlineNoticeTone, string> = {
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  info: "text-info-blue",
 };
 
 /**
@@ -54,7 +58,7 @@ function InlineNotice({
         toneClasses[tone],
         className,
       )}
-      role={role ?? (tone === "risk" ? "alert" : undefined)}
+      role={role ?? (tone === "danger" ? "alert" : undefined)}
       {...properties}
     >
       <div className="flex min-w-0 items-start gap-3">
@@ -74,7 +78,9 @@ function InlineNotice({
           {children ? (
             <div
               className={cn(
-                title ? "mt-1 text-xs text-foreground-muted" : "text-sm",
+                title ? "mt-1 text-xs" : "text-sm",
+                "[&_*]:!text-inherit",
+                descriptionClasses[tone],
               )}
             >
               {children}

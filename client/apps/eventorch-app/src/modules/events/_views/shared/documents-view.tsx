@@ -153,7 +153,7 @@ export function DocumentsView() {
             className="mt-8"
             icon={<Icon name="Warning2" size={16} />}
             title="Documents could not be loaded"
-            tone="risk"
+            tone="danger"
           >
             {error instanceof Error
               ? error.message

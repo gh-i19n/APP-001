@@ -316,7 +316,7 @@ export function EventListView() {
           title={snapshot
             ? 'Event overview could not be refreshed'
             : 'Event overview could not be loaded'}
-          tone="risk"
+          tone="danger"
         >
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
             <span>
@@ -360,7 +360,7 @@ export function EventListView() {
             <InlineNotice
               icon={<Icon name="Warning2" size={16} />}
               title="Events could not be refreshed"
-              tone="risk"
+              tone="danger"
             >
               <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                 <span>Showing the results we loaded earlier.</span>
@@ -439,7 +439,7 @@ export function EventListView() {
                 <InlineNotice
                   icon={<Icon name="Warning2" size={16} />}
                   title="Events could not be loaded"
-                  tone="risk"
+                  tone="danger"
                 >
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                     <span>

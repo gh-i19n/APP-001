@@ -23,7 +23,6 @@ import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type {
   PackageDeliverable,
   PackageScheduleWindow,
-  ServiceEngagement,
 } from "../../types/coordination-commercial";
 import type { PackageMemberOption } from "./package-team-options";
 import { DELIVERABLE_TIMING_LABELS } from "./planner-language";
@@ -38,7 +37,6 @@ interface EditPackageDeliverableDialogProps {
   readonly packageId: string;
   readonly deliverable: PackageDeliverable | null;
   readonly ownerOptions: readonly PackageMemberOption[];
-  readonly serviceEngagements: readonly ServiceEngagement[];
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -48,7 +46,6 @@ export function EditPackageDeliverableDialog({
   packageId,
   deliverable,
   ownerOptions,
-  serviceEngagements,
   onOpenChange,
 }: EditPackageDeliverableDialogProps) {
   const update = useUpdatePackageDeliverableMutation(eventId);
@@ -59,7 +56,6 @@ export function EditPackageDeliverableDialog({
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
   const [ownerId, setOwnerId] = useState("");
-  const [serviceId, setServiceId] = useState("none");
   const [dueDate, setDueDate] = useState("");
   const [timingProfile, setTimingProfile] =
     useState<PackageScheduleWindow>("PRE_EVENT");
@@ -83,7 +79,6 @@ export function EditPackageDeliverableDialog({
     setDescription(deliverable.description ?? "");
     setCriteria(deliverable.acceptanceCriteria);
     setOwnerId(deliverable.ownerPackageMemberId ?? "");
-    setServiceId(deliverable.serviceEngagementId ?? "none");
     setDueDate(deliverable.dueDate ?? "");
     setTimingProfile(deliverable.timingProfile);
     setDeemedEnabled(deliverable.deemedAcceptanceEnabled);
@@ -96,7 +91,7 @@ export function EditPackageDeliverableDialog({
       {
         packageId,
         deliverableId: deliverable.id,
-        serviceEngagementId: serviceId === "none" ? undefined : serviceId,
+        serviceEngagementId: deliverable.serviceEngagementId ?? undefined,
         name: name.trim(),
         description: description.trim() || undefined,
         acceptanceCriteria: criteria.trim(),
@@ -143,7 +138,7 @@ export function EditPackageDeliverableDialog({
         </div>
       }
       open={deliverable !== null}
-      title="Edit deliverable"
+      title={deliverable?.serviceEngagementId ? "Edit service deliverable" : "Edit deliverable"}
       onOpenChange={onOpenChange}
     >
       <div className={cn("space-y-4")}>
@@ -189,26 +184,6 @@ export function EditPackageDeliverableDialog({
             </SelectContent>
           </Select>
         </Field>
-        {serviceEngagements.length > 0 ? (
-          <Field>
-            <FieldLabel>For which service?</FieldLabel>
-            <Select value={serviceId} onValueChange={setServiceId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">
-                  Package-level (not tied to one service)
-                </SelectItem>
-                {serviceEngagements.map((service) => (
-                  <SelectItem key={service.id} value={service.id}>
-                    {service.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        ) : null}
         <div className={cn("grid gap-4 sm:grid-cols-2")}>
           <Field>
             <FieldLabel>When is this due?</FieldLabel>
@@ -242,7 +217,7 @@ export function EditPackageDeliverableDialog({
             {dueOutsideEventWindow && eventStart && eventEnd ? (
               <InlineNotice
                 title="Outside the event window"
-                tone="warn"
+                tone="warning"
               >
                 {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
               </InlineNotice>

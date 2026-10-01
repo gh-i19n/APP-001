@@ -242,7 +242,7 @@ export function VendorsView() {
               className="mt-6"
               icon={<Icon name="Warning2" size={16} />}
               title="Vendor procurement could not be loaded"
-              tone="risk"
+              tone="danger"
             >
               <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
                 <span>We could not retrieve the procurement register.</span>

@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -200,7 +202,8 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow,
+        List<@Valid ServiceDeliverable> deliverables
     ) {}
 
     /** Corrects the descriptive detail of a provider service already on a package. */
@@ -211,7 +214,21 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow,
+        List<@Valid ServiceDeliverable> deliverables
+    ) {}
+
+    /** Defines a deliverable within the provider-service form. Id is set only when editing. */
+    public record ServiceDeliverable(
+        UUID id,
+        @NotBlank String name,
+        String description,
+        @NotBlank String acceptanceCriteria,
+        @NotNull UUID ownerPackageMemberId,
+        LocalDate dueDate,
+        @NotNull PackageScheduleWindow timingProfile,
+        @NotNull Boolean deemedAcceptanceEnabled,
+        @NotNull @Min(1) Integer deemedAcceptanceDays
     ) {}
 
     /** Assigns the internal package member responsible for one provider service. */

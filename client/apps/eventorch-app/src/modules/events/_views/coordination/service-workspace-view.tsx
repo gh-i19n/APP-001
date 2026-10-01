@@ -60,7 +60,10 @@ import { EditProviderServiceDialog } from "./edit-provider-service-dialog";
 import { RecordRfpProposalDialog } from "./rfp-builder/record-rfp-proposal-dialog";
 import { RfpWorkingPanel } from "./rfp-builder/rfp-working-panel";
 import { ShortlistRfpVendorDialog } from "./rfp-builder/shortlist-rfp-vendor-dialog";
-import { packageServiceCoordinators } from "./package-team-options";
+import {
+  packageExecutionOwners,
+  packageServiceCoordinators,
+} from "./package-team-options";
 
 /** Formats a commercial figure with the given currency, no decimals. */
 function formatMoney(
@@ -213,6 +216,16 @@ export function ServiceWorkspaceView() {
         : [],
     [resolved, team.data],
   );
+  const outputOwnerOptions = useMemo(
+    () =>
+      resolved
+        ? packageExecutionOwners(
+            resolved.deliveryPackage.packageTeam,
+            team.data ?? [],
+          )
+        : [],
+    [resolved, team.data],
+  );
   const packageMemberNameById = useMemo(
     () =>
       new Map(
@@ -228,6 +241,10 @@ export function ServiceWorkspaceView() {
 
   const currentTeamMemberId =
     team.data?.find((member) => member.userId === session?.user.id)?.id ?? null;
+  const currentPackageMemberId =
+    resolved?.deliveryPackage.packageTeam.find(
+      (member) => member.teamMemberId === currentTeamMemberId,
+    )?.id ?? null;
   const canManageSourcing = resolved
     ? canSourceService(
         actor,
@@ -578,10 +595,10 @@ export function ServiceWorkspaceView() {
                             {DELIVERABLE_STATUS_LABELS[deliverable.status]}
                           </Badge>
                         </div>
-                        <p className="mb-0 mt-3 text-sm text-foreground-muted">
-                          <span className="font-medium text-foreground">
-                            Accepted when: {""}
-                          </span>
+                        <p className="mb-0 mt-3 text-sm font-medium text-foreground">
+                          Accepted when
+                        </p>
+                        <p className="mb-0 mt-1 text-sm text-foreground-muted">
                           {deliverable.acceptanceCriteria}
                         </p>
                         <p className="mb-0 mt-2 text-xs text-foreground-muted">
@@ -958,8 +975,11 @@ export function ServiceWorkspaceView() {
 
               <EditProviderServiceDialog
                 coordinators={serviceCoordinatorOptions}
+                currentPackageMemberId={currentPackageMemberId}
+                deliverables={deliveryPackage.deliverables}
                 engagement={editServiceOpen ? engagement : null}
                 eventId={eventId ?? ""}
+                ownerOptions={outputOwnerOptions}
                 packageId={deliveryPackage.id}
                 onOpenChange={setEditServiceOpen}
               />

@@ -36,7 +36,7 @@ export function PlanningStatusBar({
   const guidance =
     unscheduledCount > 0
       ? {
-          tone: "warn" as const,
+          tone: "warning" as const,
           message:
             unscheduledCount === packageCount
               ? "No package has agreed dates yet. Select a package to set its start and end date — bars shown are placeholders, not a schedule."
@@ -49,7 +49,7 @@ export function PlanningStatusBar({
               "Every package is scheduled, but none are linked. Add the blockers between packages so the critical path can be calculated.",
           }
         : {
-            tone: "ok" as const,
+            tone: "success" as const,
             message: `${dependencyCount} dependencies mapped across ${packageCount} packages${
               criticalCount ? `, ${criticalCount} on the critical path` : ""
             }.`,
@@ -73,7 +73,7 @@ export function PlanningStatusBar({
       </dl>
       <InlineNotice tone={guidance.tone}>{guidance.message}</InlineNotice>
       {implausibleCount > 0 ? (
-        <InlineNotice tone="warn">
+        <InlineNotice tone="warning">
           {implausibleCount === 1
             ? "One package is scheduled far outside the event window. Check its dates before relying on this timeline."
             : `${implausibleCount} packages are scheduled far outside the event window. Check their dates before relying on this timeline.`}

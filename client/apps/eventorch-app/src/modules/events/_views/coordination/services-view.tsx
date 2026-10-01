@@ -489,7 +489,7 @@ export function ServicesView() {
               className={cn('mt-6')}
               icon={<Icon name='Warning2' size={16} />}
               title='Services could not be loaded'
-              tone='risk'
+              tone='danger'
             >
               <div
                 className={cn(

@@ -376,7 +376,7 @@ export function ConceptCommercialGuardrail({
                   ? 'The approved Concept is locked'
                   : 'Commercial authority is read-only'
               }
-              tone='neutral'
+              tone='info'
             >
               {conceptLocked
                 ? 'Reopen the Concept before changing its budget estimate.'

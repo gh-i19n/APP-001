@@ -152,7 +152,7 @@ export function PackageDecisionsDependenciesPanel({
       {overdueDecisions.length > 0 ? (
         <InlineNotice
           title={`${overdueDecisions.length} overdue decision${overdueDecisions.length === 1 ? '' : 's'}`}
-          tone='risk'
+          tone='danger'
         >
           The named coordinator must record an outcome or explain why the
           decision is no longer needed.
@@ -178,7 +178,7 @@ export function PackageDecisionsDependenciesPanel({
 
         <div className={cn('mt-3 space-y-2')}>
           {deliveryPackage.decisions.length === 0 ? (
-            <InlineNotice title='No package decisions are open' tone='neutral'>
+            <InlineNotice title='No package decisions are open' tone='info'>
               Add a decision when progress depends on a named internal choice.
             </InlineNotice>
           ) : (
@@ -248,7 +248,7 @@ export function PackageDecisionsDependenciesPanel({
                   </div>
 
                   {decision.resolution ? (
-                    <InlineNotice className={cn('mt-3')} title='Recorded outcome' tone='ok'>
+                    <InlineNotice className={cn('mt-3')} title='Recorded outcome' tone='success'>
                       {decision.resolution}
                     </InlineNotice>
                   ) : null}
@@ -291,7 +291,7 @@ export function PackageDecisionsDependenciesPanel({
 
         <div className={cn('mt-3 space-y-2')}>
           {deliveryPackage.dependencies.length === 0 ? (
-            <InlineNotice title='No package dependencies recorded' tone='neutral'>
+            <InlineNotice title='No package dependencies recorded' tone='info'>
               Use the dependency plan to connect this package to another event outcome.
             </InlineNotice>
           ) : (

@@ -211,7 +211,8 @@ public class DeliveryPackageCommandService {
                     service.name(), service.brief(), null, service.estimatedAmount(), null, null,
                     accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate(),
-                    deliveryPackage.getScheduleWindow()
+                    deliveryPackage.getScheduleWindow(),
+                    null
                 )
             );
         }
@@ -1435,13 +1436,11 @@ public class DeliveryPackageCommandService {
         var engagements = commercialPort.findActiveEngagementsByPackageId(
             deliveryPackage.getId());
         for (var engagement : engagements) {
-            boolean hasAcceptedOutput = deliverables.stream().anyMatch(item ->
+            boolean hasServiceDeliverable = deliverables.stream().anyMatch(item ->
                 engagement.getId().equals(item.getServiceEngagementId()));
-            boolean hasServiceCompletionCheck = engagement.getCompletionCheck() != null
-                && !engagement.getCompletionCheck().isBlank();
-            if (!hasAcceptedOutput && !hasServiceCompletionCheck) {
+            if (!hasServiceDeliverable) {
                 throw new IllegalStateException(
-                    "Define a service deliverable or a service-level completion check for each provider service.");
+                    "Add a service deliverable to each provider service before submitting the package.");
             }
         }
         if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL

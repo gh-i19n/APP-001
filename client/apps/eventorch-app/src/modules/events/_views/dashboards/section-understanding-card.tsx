@@ -520,7 +520,7 @@ export function SectionUnderstandingCard({
               icon={<Icon name='Info' size={14} />}
               key={key}
               title={fieldLabel(key)}
-              tone='ok'
+              tone='success'
             >
               <p className='m-0 text-[13px] leading-relaxed'>
                 {fieldValue as string}

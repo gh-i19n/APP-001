@@ -27,7 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -103,6 +106,8 @@ public class PackageDeliveryService {
         engagement.setScheduleWindow(command.scheduleWindow() == null
             ? PackageScheduleWindow.PRE_EVENT : command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        saveServiceDeliverables(
+            eventIdOrSlug, packageId, saved.getId(), command.deliverables(), false);
         track(
             event,
             packageId,
@@ -334,6 +339,8 @@ public class PackageDeliveryService {
         engagement.setScheduleWindow(command.scheduleWindow() == null
             ? engagement.getScheduleWindow() : command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        saveServiceDeliverables(
+            eventIdOrSlug, packageId, saved.getId(), command.deliverables(), true);
         track(
             event,
             packageId,
@@ -352,6 +359,43 @@ public class PackageDeliveryService {
             );
         }
         return saved;
+    }
+
+    /** Saves service and output definitions in the caller's transaction. */
+    private void saveServiceDeliverables(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID engagementId,
+        List<ServiceDeliverableCommand> deliverables,
+        boolean allowUpdates
+    ) {
+        if (deliverables == null) return;
+        Set<UUID> updatedIds = new HashSet<>();
+        for (ServiceDeliverableCommand item : deliverables) {
+            if (item == null) {
+                throw new IllegalArgumentException("A service deliverable is required.");
+            }
+            if (item.id() == null) {
+                createDeliverable(eventIdOrSlug, packageId, new CreateDeliverableCommand(
+                    engagementId, item.name(), item.description(), item.acceptanceCriteria(),
+                    item.ownerPackageMemberId(), item.dueDate(), item.timingProfile(),
+                    item.deemedAcceptanceEnabled(), item.deemedAcceptanceDays()));
+                continue;
+            }
+            if (!allowUpdates || !updatedIds.add(item.id())) {
+                throw new IllegalArgumentException("Invalid service deliverable update.");
+            }
+            PackageDeliverable existing = requireDeliverable(packageId, item.id());
+            if (!engagementId.equals(existing.getServiceEngagementId())) {
+                throw new IllegalArgumentException(
+                    "The deliverable does not belong to this provider service.");
+            }
+            updateDeliverable(eventIdOrSlug, packageId, item.id(),
+                new UpdateDeliverableCommand(
+                    engagementId, item.name(), item.description(), item.acceptanceCriteria(),
+                    item.ownerPackageMemberId(), item.dueDate(), item.timingProfile(),
+                    item.deemedAcceptanceEnabled(), item.deemedAcceptanceDays()));
+        }
     }
 
     /** Assigns a service coordinator without requiring unrelated service fields. */
@@ -1180,7 +1224,8 @@ public class PackageDeliveryService {
         UUID providerId,
         UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow,
+        List<ServiceDeliverableCommand> deliverables
     ) {}
 
     /**
@@ -1197,7 +1242,21 @@ public class PackageDeliveryService {
         BigDecimal estimatedAmount,
         UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow,
+        List<ServiceDeliverableCommand> deliverables
+    ) {}
+
+    /** One new or existing output submitted as part of a provider-service form. */
+    public record ServiceDeliverableCommand(
+        UUID id,
+        String name,
+        String description,
+        String acceptanceCriteria,
+        UUID ownerPackageMemberId,
+        java.time.LocalDate dueDate,
+        PackageScheduleWindow timingProfile,
+        Boolean deemedAcceptanceEnabled,
+        Integer deemedAcceptanceDays
     ) {}
 
     /**

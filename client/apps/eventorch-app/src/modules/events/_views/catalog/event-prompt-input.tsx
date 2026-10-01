@@ -266,7 +266,7 @@ export function EventPromptInput({
                   ? "Could not submit the brief"
                   : "Could not create the event"
             }
-            tone="risk"
+            tone="danger"
           >
             <p className="m-0" id="brief-input-error">
               {error}

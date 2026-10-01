@@ -230,7 +230,7 @@ function nextStepHref(
           className='mt-5'
           icon={<Icon name='Calendar' size={16} />}
           title={<span className='text-danger'>This event date has passed</span>}
-          tone='risk'
+          tone='danger'
         >
           <p className='m-0 text-sm text-danger'>
             The event was scheduled for {event.dates ?? 'an earlier date'}. You can still review its record and manage any follow-up work.

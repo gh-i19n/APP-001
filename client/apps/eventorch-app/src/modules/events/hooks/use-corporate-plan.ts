@@ -24,6 +24,7 @@ import type {
   PackageHealth,
   PackageScheduleWindow,
   ServiceEngagementStatus,
+  ServiceDeliverableInput,
 } from "../types/coordination-commercial";
 
 const { useServiceQuery, useServiceMutation } =
@@ -831,6 +832,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
         readonly scheduleWindow?: PackageScheduleWindow;
+        readonly deliverables?: readonly ServiceDeliverableInput[];
       },
     ) => service.createPackageEngagement(eventId!, input.packageId, input),
     {
@@ -857,6 +859,7 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly coordinatorPackageMemberId: string;
         readonly targetDeliveryDate?: string;
         readonly scheduleWindow?: PackageScheduleWindow;
+        readonly deliverables?: readonly ServiceDeliverableInput[];
       },
     ) =>
       service.updatePackageEngagement(

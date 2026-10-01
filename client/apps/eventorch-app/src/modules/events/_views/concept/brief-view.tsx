@@ -226,7 +226,7 @@ export function BriefView() {
             </div>
             {generationPhase !== null || showProgress && (!attempt || attempt.active) ? <PlanGenerationLoader phase={generationPhase ?? 'analyzing'} /> : null}
             {generationPhase === null && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
-              <InlineNotice title={attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? 'Is this an update or a replacement?' : 'Your source is saved; analysis needs attention'} tone='risk'>
+              <InlineNotice title={attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? 'Is this an update or a replacement?' : 'Your source is saved; analysis needs attention'} tone='danger'>
                 <p>{attempt.message}</p>
                 <div className='mt-4 flex flex-wrap gap-3'>
                   {attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? (
@@ -309,18 +309,18 @@ export function BriefView() {
           />
 
           {attemptQuery.isError ? (
-            <InlineNotice className='mt-6' title='Could not check brief progress' tone='warn'>
+            <InlineNotice className='mt-6' title='Could not check brief progress' tone='warning'>
               Processing may still be running. <MainButton size='sm' variant='outline' onClick={() => attemptQuery.refetch()}>Check again</MainButton>
             </InlineNotice>
           ) : attempt && attempt.status !== 'READY_FOR_REVIEW' ? (
-            <InlineNotice className='mt-6' title={attempt.active ? 'Your brief is being prepared' : 'Brief analysis needs attention'} tone={attempt.active ? 'info' : 'warn'}>
+            <InlineNotice className='mt-6' title={attempt.active ? 'Your brief is being prepared' : 'Brief analysis needs attention'} tone={attempt.active ? 'info' : 'warning'}>
               <p>{attempt.active ? 'Your source is saved. You can leave this page and return to check progress.' : attempt.message}</p>
               <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
                 <MainButton className='mt-3' size='sm' variant='outline' onClick={() => { setShowProgress(true); setBriefDialogOpen(true) }}>View progress and next steps</MainButton>
               </EventActionGuard>
             </InlineNotice>
           ) : !hasUnderstanding && briefVersions.length > 0 && !understandingQuery.isLoading && !understandingQuery.isError ? (
-            <InlineNotice className='mt-6' title='This brief has no usable analysis' tone='warn'>
+            <InlineNotice className='mt-6' title='This brief has no usable analysis' tone='warning'>
               <p>The original source is saved. Reprocess it to prepare the brief for review.</p>
               <EventActionGuard action='EDIT_CONCEPT' eventId={eventId}>
                 <MainButton className='mt-3' size='sm' disabled={retryBrief.isPending} onClick={() => retrySavedBrief(briefVersions[0]!.id)}>Reprocess saved source</MainButton>
@@ -373,7 +373,7 @@ export function BriefView() {
                 <InlineNotice
                   className={cn('mt-8')}
                   title='Could not load source briefs'
-                  tone='warn'
+                  tone='warning'
                 >
                   <div className={cn('flex flex-wrap items-center gap-3')}>
                     <span>Try again to see the uploaded briefs.</span>

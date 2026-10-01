@@ -295,7 +295,7 @@ export function ClarificationQuestionsPanel({
         <InlineNotice
           icon={<Icon name="Warning2" size={14} />}
           title="Some Brief context could not be loaded"
-          tone="risk"
+          tone="danger"
         >
           The queue is still available, but comparison values and client
           contacts may be incomplete. Retry before resolving a conflict.

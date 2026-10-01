@@ -248,7 +248,7 @@ export function MasterPlanView() {
               className={cn('mt-6')}
               icon={<Icon name='Warning2' size={16} />}
               title='Master Plan could not be loaded'
-              tone='risk'
+              tone='danger'
             >
               <div
                 className={cn(
@@ -275,7 +275,7 @@ export function MasterPlanView() {
               className={cn('mt-6')}
               icon={<Icon name='Warning2' size={16} />}
               title='Planning status is unavailable'
-              tone='risk'
+              tone='danger'
             >
               <div
                 className={cn(
@@ -307,7 +307,7 @@ export function MasterPlanView() {
               className={cn('mt-6')}
               icon={<Icon name='Danger' size={16} />}
               title='Commercial authority is required'
-              tone='warn'
+              tone='warning'
             >
               <div
                 className={cn(
@@ -420,7 +420,7 @@ export function MasterPlanView() {
                 className={cn('mb-6')}
                 icon={<Icon name='TickCircle' size={16} />}
                 title='Package setup completed'
-                tone='ok'
+                tone='success'
               >
                 <div
                   className={cn(

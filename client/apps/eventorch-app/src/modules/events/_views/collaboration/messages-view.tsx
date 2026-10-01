@@ -828,7 +828,7 @@ export function MessagesView() {
               ) : isError ? (
                 <div className="p-4">
                   <InlineNotice
-                    tone="risk"
+                    tone="danger"
                     title="Conversations could not be loaded"
                   >
                     <div
@@ -1062,7 +1062,13 @@ export function MessagesView() {
                 {reviewBanner && activeAttention ? (
                   <div className={cn("border-b border-border px-4 py-3")}>
                     <InlineNotice
-                      tone={activeAttention.tone}
+                      tone={
+                        activeAttention.tone === "warn"
+                          ? "warning"
+                          : activeAttention.tone === "risk"
+                            ? "danger"
+                            : "info"
+                      }
                       title={reviewBanner.title}
                     >
                       <div
@@ -1147,7 +1153,7 @@ export function MessagesView() {
                 <footer className={cn("border-t border-border px-4 py-3")}>
                   {!canWriteActive ? (
                     <InlineNotice
-                      tone="neutral"
+                      tone="info"
                       title={
                         activePackage && isArchived(activePackage)
                           ? "Read-only package history"

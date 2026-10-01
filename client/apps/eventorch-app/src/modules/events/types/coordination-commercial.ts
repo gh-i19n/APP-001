@@ -180,6 +180,19 @@ export interface PackageDeliverable {
   readonly deemedDeadline: string | null;
 }
 
+/** A new or edited output saved together with its provider service. */
+export interface ServiceDeliverableInput {
+  readonly id?: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly acceptanceCriteria: string;
+  readonly ownerPackageMemberId: string;
+  readonly dueDate?: string;
+  readonly timingProfile: PackageScheduleWindow;
+  readonly deemedAcceptanceEnabled: boolean;
+  readonly deemedAcceptanceDays: number;
+}
+
 export interface PackageTask {
   readonly id: string;
   /** Stable discussion identity shared with My Work for this package task. */

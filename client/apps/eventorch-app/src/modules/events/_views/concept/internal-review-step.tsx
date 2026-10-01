@@ -215,7 +215,7 @@ export function InternalReviewStep({
           <InlineNotice
             icon={<Icon name="Warning2" size={15} />}
             title="Team review could not be loaded"
-            tone="risk"
+            tone="danger"
           >
             Refresh this page before assigning or deciding this checkpoint.
           </InlineNotice>
@@ -225,7 +225,7 @@ export function InternalReviewStep({
               <InlineNotice
                 icon={<Icon name="Refresh" size={15} />}
                 title="The Concept changed after this review was created"
-                tone="warn"
+                tone="warning"
               >
                 The earlier review no longer applies to this version. Assign a
                 new review below.
@@ -234,7 +234,7 @@ export function InternalReviewStep({
               <InlineNotice
                 icon={<Icon name="TickCircle" size={15} />}
                 title="Team review complete"
-                tone="ok"
+                tone="success"
               >
                 {conceptLocked
                   ? "This approval is kept with the version the client approved."
@@ -246,7 +246,7 @@ export function InternalReviewStep({
               <InlineNotice
                 icon={<Icon name="Danger" size={15} />}
                 title="The reviewer requested changes"
-                tone="risk"
+                tone="danger"
               >
                 {review.comment ||
                   "Update the Concept package, then assign a fresh review."}
@@ -271,7 +271,7 @@ export function InternalReviewStep({
               <InlineNotice
                 icon={<Icon name="Shield" size={15} />}
                 title="Finish the approval package first"
-                tone="neutral"
+                tone="info"
               >
                 Complete the remaining Concept decisions using the summary
                 beside this workflow. Team review starts when they are done.

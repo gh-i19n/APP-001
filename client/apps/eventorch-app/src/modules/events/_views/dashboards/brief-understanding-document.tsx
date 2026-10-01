@@ -771,7 +771,7 @@ export function BriefUnderstandingReviewPanel({
 
   if (reviewQuery.isError) {
     return (
-      <InlineNotice title='Client review status unavailable' tone='warn'>
+      <InlineNotice title='Client review status unavailable' tone='warning'>
         <div className={cn('flex flex-wrap items-center gap-3')}>
           <span>
             We couldn’t check whether this brief has already been sent.
@@ -795,7 +795,7 @@ export function BriefUnderstandingReviewPanel({
         id='client-review-status'
         icon={<Icon name='Danger' size={14} />}
         title='Client changes requested'
-        tone='warn'
+        tone='warning'
       >
         <div>
           {changes.map((recipient) => (

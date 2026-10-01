@@ -295,7 +295,7 @@ export function DocumentViewerView() {
           <InlineNotice
             icon={<Icon name="Warning2" size={16} />}
             title="Document could not be loaded"
-            tone="risk"
+            tone="danger"
           >
             {documentQuery.error instanceof Error
               ? documentQuery.error.message
@@ -364,7 +364,7 @@ export function DocumentViewerView() {
                     className="m-5"
                     icon={<Icon name="Warning2" size={16} />}
                     title="Preview could not be loaded"
-                    tone="risk"
+                    tone="danger"
                   >
                     Download the original file to view it locally.
                   </InlineNotice>
