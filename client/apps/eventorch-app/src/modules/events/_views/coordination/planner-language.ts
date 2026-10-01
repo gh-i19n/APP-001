@@ -14,10 +14,19 @@ import type {
 /** Gives each stable package-team authority a planner-facing explanation. */
 export const PACKAGE_TEAM_ROLE_LABELS: Record<PackageTeamRole, string> = {
   ACCOUNTABLE: "Package Lead",
-  RESPONSIBLE: "Package coordinator",
-  CONTRIBUTOR: "Package team member",
+  RESPONSIBLE: "Service coordinator",
+  CONTRIBUTOR: "Delivery contributor",
   REVIEWER: "Output reviewer",
   OBSERVER: "Observer",
+};
+
+/** Explains each package-team authority in terms of its actual work. */
+export const PACKAGE_TEAM_ROLE_DESCRIPTIONS: Record<PackageTeamRole, string> = {
+  ACCOUNTABLE: "Leads the package, manages its team, and submits the plan for review.",
+  RESPONSIBLE: "Coordinates provider services and delivery work assigned in this package.",
+  CONTRIBUTOR: "Completes package tasks and outputs assigned to them.",
+  REVIEWER: "Reviews submitted outputs and records acceptance decisions.",
+  OBSERVER: "Views package information and progress without editing.",
 };
 
 /** Gives planners plain-language descriptions for each way a package can be delivered. */

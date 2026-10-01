@@ -54,6 +54,33 @@ function healthVariant(
   return "warning";
 }
 
+/** Gives package lifecycle labels their semantic badge color. */
+function packageStatusVariant(
+  deliveryPackage: DeliveryPackage,
+  statusLabel: string,
+  archived: boolean,
+  finished: boolean,
+  coordinationComplete: boolean,
+): "secondary" | "info" | "warning" | "success" {
+  if (archived || finished) return "secondary";
+  if (coordinationComplete) return "info";
+  if (
+    statusLabel === "Changes requested" ||
+    statusLabel === "Awaiting submission" ||
+    deliveryPackage.lifecycleStatus === "PLANNED"
+  ) {
+    return "warning";
+  }
+  if (
+    deliveryPackage.lifecycleStatus === "READY" ||
+    deliveryPackage.lifecycleStatus === "DELIVERED" ||
+    deliveryPackage.lifecycleStatus === "ACCEPTED"
+  ) {
+    return "success";
+  }
+  return "info";
+}
+
 /** Resolves the accountable planner from the package's operating team. */
 function accountableOwner(
   deliveryPackage: DeliveryPackage,
@@ -201,6 +228,13 @@ export function DeliveryPackageBoard({
                     nextAction?.code === "PACKAGE_PLANS_CONFIRMED"
                   ? "Awaiting submission"
                   : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
+        const statusVariant = packageStatusVariant(
+          deliveryPackage,
+          statusLabel,
+          archived,
+          finished,
+          coordinationComplete,
+        );
         return (
           <article
             className={
@@ -215,7 +249,6 @@ export function DeliveryPackageBoard({
                 <h3 className="m-0 text-base font-semibold tracking-tight text-foreground">
                   {deliveryPackage.name}
                 </h3>
-                <Badge variant="secondary">{statusLabel}</Badge>
                 {!archived &&
                 !finished &&
                 deliveryPackage.health !== "ON_TRACK" ? (
@@ -247,7 +280,8 @@ export function DeliveryPackageBoard({
                 ) : null}
               </dl>
             </div>
-            <div className="mt-auto self-end pt-1">
+            <div className="mt-auto flex items-center justify-between gap-3 pt-1">
+              <Badge variant={statusVariant}>{statusLabel}</Badge>
               <MainButton
                 href={workspaceHref}
                 icon={<Icon name="ArrowRight" size={14} />}

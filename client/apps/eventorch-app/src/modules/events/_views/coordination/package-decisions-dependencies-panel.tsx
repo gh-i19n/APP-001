@@ -352,7 +352,7 @@ export function PackageDecisionsDependenciesPanel({
                     ) : (
                       <p className={cn('m-0 text-xs text-foreground-muted')}>
                         Follow-through: {dependency.ownerPackageMemberId
-                          ? ownerNameById.get(dependency.ownerPackageMemberId) ?? 'Enabling package coordinator'
+                          ? ownerNameById.get(dependency.ownerPackageMemberId) ?? 'Enabling service coordinator'
                           : 'Not assigned'}
                       </p>
                     )}
@@ -437,7 +437,7 @@ export function PackageDecisionsDependenciesPanel({
               <FieldLabel>Decision owner</FieldLabel>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger className={cn('w-full')}>
-                  <SelectValue placeholder='Choose accountable coordinator' />
+                  <SelectValue placeholder='Choose service coordinator' />
                 </SelectTrigger>
                 <SelectContent>
                   {coordinators.map((coordinator) => (

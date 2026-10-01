@@ -756,6 +756,82 @@ export function DeliveryPackageWorkspaceDialog({
     )
   }
 
+  function renderTaskStatus(task: PackageTask) {
+    if (
+      canManagePackage ||
+      task.assignedTo === session?.user.id ||
+      task.assignedPackageMemberId === currentPackageMemberId
+    ) {
+      return (
+        <Select
+          disabled={updateTask.isPending}
+          value={task.status}
+          onValueChange={(status) => {
+            if (status === 'BLOCKED') {
+              setTaskToBlock(task)
+              setBlockedReason(task.blockedReason ?? '')
+              return
+            }
+            updateTaskStatus(task, status)
+          }}
+        >
+          <SelectTrigger className={cn('h-8! w-40 px-2 text-xs')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="OPEN">Open</SelectItem>
+            <SelectItem value="IN_PROGRESS">In progress</SelectItem>
+            <SelectItem value="BLOCKED">Blocked</SelectItem>
+            <SelectItem value="DONE">Complete</SelectItem>
+          </SelectContent>
+        </Select>
+      )
+    }
+
+    return (
+      <Badge
+        variant={
+          task.status === 'DONE'
+            ? 'successOutline'
+            : task.status === 'BLOCKED'
+              ? 'dangerOutline'
+              : 'warningOutline'
+        }
+      >
+        {task.status.replaceAll('_', ' ').toLowerCase()}
+      </Badge>
+    )
+  }
+
+  function renderTaskActions(task: PackageTask) {
+    if (!canManagePackage) return null
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MainButton
+            aria-label={`Actions for ${task.title}`}
+            size="icon"
+            title={`Actions for ${task.title}`}
+            variant="ghost"
+            className="size-7"
+          >
+            <Icon name="MoreHorizontal" size={14} />
+          </MainButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="p-0" align="end">
+          <DropdownMenuItem
+            className="text-xs"
+            onSelect={() => setTaskToEdit(task.id)}
+          >
+            <Icon name="Edit" className="size-3" />
+            Edit task
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
+
   function openReadinessCheck(code: PackageReadinessCode) {
     if (code === 'COST_ESTIMATES') {
       const service = deliveryPackage.serviceEngagements.find(
@@ -1839,147 +1915,96 @@ export function DeliveryPackageWorkspaceDialog({
               <div className={cn('flex flex-col gap-[4.5rem]')}>
                 <section>
                   <div
-                    className={cn('flex items-center justify-between gap-3')}
+                    className={cn(
+                      'flex flex-wrap items-center justify-between gap-3',
+                    )}
                   >
                     <h3 className={cn('text-sm font-semibold text-foreground')}>
                       Tasks
                     </h3>
-                    {canManageDelivery ? (
-                      <MainButton
-                        size="sm"
-                        variant="primary"
-                        icon={<Icon name="Add" size={12} />}
-                        isLeftIconVisible
-                        onClick={() => setRecordKind('task')}
-                      >
-                        Add task
-                      </MainButton>
-                    ) : null}
+                    <div className={cn('flex flex-wrap items-center gap-2')}>
+                      {canManageDelivery ? (
+                        <MainButton
+                          size="sm"
+                          variant="primary"
+                          icon={<Icon name="Add" size={12} />}
+                          isLeftIconVisible
+                          onClick={() => setRecordKind('task')}
+                        >
+                          Add task
+                        </MainButton>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className={cn('mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3')}>
-                    {deliveryPackage.tasks.map((task) => (
-                      <Card
-                        className={cn('flex h-full flex-col gap-0 px-4 py-3')}
-                        key={task.id}
-                      >
-                        <div className={cn('flex items-start gap-3')}>
-                          <p
-                            className={cn(
-                              'min-w-0 flex-1 break-words text-sm font-medium leading-5 text-foreground line-clamp-2',
-                            )}
-                            title={task.title}
-                          >
-                            {task.title}
-                          </p>
-                          <div
-                            className={cn('flex shrink-0 items-center gap-2')}
-                          >
-                            {canManagePackage ? (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <MainButton
-                                    aria-label={`Actions for ${task.title}`}
-                                    size="icon"
-                                    title={`Actions for ${task.title}`}
-                                    variant="ghost"
-                                    className="size-7"
-                                  >
-                                    <Icon name="MoreHorizontal" size={14} />
-                                  </MainButton>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                  className="p-0"
-                                  align="end"
-                                >
-                                  <DropdownMenuItem
-                                    className="text-xs"
-                                    onSelect={() => setTaskToEdit(task.id)}
-                                  >
-                                    <Icon name="Edit" className="size-3" />
-                                    Edit task
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className={cn('mt-auto pt-4')}>
-                          <div className={cn('flex justify-end')}>
-                            {canManagePackage ||
-                            task.assignedTo === session?.user.id ||
-                            task.assignedPackageMemberId ===
-                              currentPackageMemberId ? (
-                              <Select
-                                disabled={updateTask.isPending}
-                                value={task.status}
-                                onValueChange={(status) => {
-                                  if (status === 'BLOCKED') {
-                                    setTaskToBlock(task);
-                                    setBlockedReason(task.blockedReason ?? '');
-                                    return;
-                                  }
-                                  updateTaskStatus(task, status);
-                                }}
-                              >
-                                <SelectTrigger
-                                  className={cn('h-8! w-40 px-2 text-xs')}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="OPEN">Open</SelectItem>
-                                  <SelectItem value="IN_PROGRESS">
-                                    In progress
-                                  </SelectItem>
-                                  <SelectItem value="BLOCKED">Blocked</SelectItem>
-                                  <SelectItem value="DONE">Complete</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            ) : (
-                              <Badge
-                                variant={
-                                  task.status === 'DONE'
-                                    ? 'successOutline'
-                                    : task.status === 'BLOCKED'
-                                      ? 'dangerOutline'
-                                      : 'warningOutline'
-                                }
-                              >
-                                {task.status.replaceAll('_', ' ').toLowerCase()}
-                              </Badge>
-                            )}
-                          </div>
-                          <div
-                            className={cn(
-                              'mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 text-xs text-foreground-muted',
-                            )}
-                          >
-                            <span
-                              className={cn('inline-flex items-center gap-1.5')}
+                  {deliveryPackage.tasks.length === 0 ? (
+                    <p
+                      className={cn('mt-3 text-sm text-foreground-muted')}
+                      role="status"
+                    >
+                      No tasks have been added to this package yet.
+                    </p>
+                  ) : (
+                    <div
+                      className={cn(
+                        'mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3',
+                      )}
+                    >
+                      {deliveryPackage.tasks.map((task) => (
+                        <Card
+                          className={cn('flex h-full flex-col gap-0 px-4 py-3')}
+                          key={task.id}
+                        >
+                          <div className={cn('flex items-start gap-3')}>
+                            <p
+                              className={cn(
+                                'min-w-0 flex-1 break-words text-sm font-medium leading-5 text-foreground line-clamp-2',
+                              )}
+                              title={task.title}
                             >
-                              <Icon name="Profile" size={13} />
-                              <span>
-                                {memberName(teamMembers, task.assignedTo)}
-                              </span>
-                            </span>
-                            <span
-                              className={cn('inline-flex items-center gap-1.5')}
+                              {task.title}
+                            </p>
+                            <div
+                              className={cn('flex shrink-0 items-center gap-2')}
                             >
-                              <Icon name="Calendar" size={13} />
-                              <span>
-                                {formatTaskDueDate(task.dueDate) ?? 'No due date'}
-                              </span>
-                            </span>
+                              {renderTaskActions(task)}
+                            </div>
                           </div>
-                        </div>
-                        {task.status === 'BLOCKED' && task.blockedReason ? (
-                          <p className={cn('mt-2 text-xs text-danger')}>
-                            Blocked: {task.blockedReason}
-                          </p>
-                        ) : null}
-                      </Card>
-                    ))}
-                  </div>
+                          <div className={cn('mt-auto pt-4')}>
+                            <div className={cn('flex justify-end')}>
+                              {renderTaskStatus(task)}
+                            </div>
+                            <div
+                              className={cn(
+                                'mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 text-xs text-foreground-muted',
+                              )}
+                            >
+                              <span
+                                className={cn('inline-flex items-center gap-1.5')}
+                              >
+                                <Icon name="Profile" size={13} />
+                                <span>
+                                  {memberName(teamMembers, task.assignedTo)}
+                                </span>
+                              </span>
+                              <span
+                                className={cn('inline-flex items-center gap-1.5')}
+                              >
+                                <Icon name="Calendar" size={13} />
+                                <span>
+                                  {formatTaskDueDate(task.dueDate) ?? 'No due date'}
+                                </span>
+                              </span>
+                            </div>
+                          </div>
+                          {task.status === 'BLOCKED' && task.blockedReason ? (
+                            <p className={cn('mt-2 text-xs text-danger')}>
+                              Blocked: {task.blockedReason}
+                            </p>
+                          ) : null}
+                        </Card>
+                      ))}
+                    </div>
+                  )}
                 </section>
 
                 {/*

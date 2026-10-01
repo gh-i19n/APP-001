@@ -212,32 +212,28 @@ export function DesignShell({
           {typeof children !== 'function' ? (
             <div className={cn('flex w-full')}>
               <div className={cn('min-w-0 flex-1')}>
-                {active === 'coordination' ? (
-                  <PageContainer className={cn('pb-0 pt-4')}>
-                    <EventWorkspaceBreadcrumb
-                      active={active}
-                      context={breadcrumbContext}
-                      eventId={eventId}
-                      eventName={designData?.event.name ?? 'Event'}
-                    />
-                  </PageContainer>
-                ) : null}
+                <PageContainer className={cn('pb-0 pt-4')}>
+                  <EventWorkspaceBreadcrumb
+                    active={active}
+                    context={breadcrumbContext}
+                    eventId={eventId}
+                    eventName={designData?.event.name ?? 'Event'}
+                  />
+                </PageContainer>
                 {children}
               </div>
             </div>
           ) : designData ? (
             <div className={cn('flex w-full')}>
               <div className={cn('min-w-0 flex-1')}>
-                {active === 'coordination' ? (
-                  <PageContainer className={cn('pb-0 pt-4')}>
-                    <EventWorkspaceBreadcrumb
-                      active={active}
-                      context={breadcrumbContext}
-                      eventId={eventId}
-                      eventName={designData.event.name}
-                    />
-                  </PageContainer>
-                ) : null}
+                <PageContainer className={cn('pb-0 pt-4')}>
+                  <EventWorkspaceBreadcrumb
+                    active={active}
+                    context={breadcrumbContext}
+                    eventId={eventId}
+                    eventName={designData.event.name}
+                  />
+                </PageContainer>
                 {children(designData)}
               </div>
             </div>
@@ -245,16 +241,14 @@ export function DesignShell({
             <section
               className={cn('flex w-full flex-col py-10')}
             >
-              {active === 'coordination' ? (
-                <PageContainer className={cn('mb-6 pb-0 pt-4')}>
-                  <EventWorkspaceBreadcrumb
-                    active={active}
-                    context={breadcrumbContext}
-                    eventId={eventId}
-                    eventName='Event'
-                  />
-                </PageContainer>
-              ) : null}
+              <PageContainer className={cn('mb-6 pb-0 pt-4')}>
+                <EventWorkspaceBreadcrumb
+                  active={active}
+                  context={breadcrumbContext}
+                  eventId={eventId}
+                  eventName='Event'
+                />
+              </PageContainer>
               <PageContainer className={cn('pt-0')}>
                 <EmptyState
                   className='min-h-96 border-0 bg-surface'

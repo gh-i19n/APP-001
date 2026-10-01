@@ -71,6 +71,214 @@ const STATUS_TONE: Record<PackageDeliverableStatus, string> = {
   WAIVED: 'text-foreground-muted',
 }
 
+interface DeliverableWorkflowActionsProps {
+  readonly canStartWork: boolean
+  readonly canSubmit: boolean
+  readonly canDecide: boolean
+  readonly canWaive: boolean
+  readonly deliverable: PackageDeliverable
+  readonly pending: boolean
+  readonly onStartWork?: (deliverable: PackageDeliverable) => void
+  readonly onSubmit: (deliverable: PackageDeliverable) => void
+  readonly onAccept: (deliverable: PackageDeliverable) => void
+  readonly onRequestChanges: (deliverable: PackageDeliverable) => void
+  readonly onWaive: (deliverable: PackageDeliverable) => void
+}
+
+function DeliverableWorkflowActions({
+  canStartWork,
+  canSubmit,
+  canDecide,
+  canWaive,
+  deliverable,
+  pending,
+  onStartWork,
+  onSubmit,
+  onAccept,
+  onRequestChanges,
+  onWaive: waiveDeliverable,
+}: DeliverableWorkflowActionsProps) {
+  if (!canStartWork && !canSubmit && !canDecide && !canWaive) return null
+
+  return (
+    <div className={cn('mt-6 flex flex-wrap justify-end gap-2')}>
+      {canStartWork ? (
+        <MainButton
+          size='sm'
+          variant='secondary'
+          isDisabled={pending}
+          onClick={() => onStartWork?.(deliverable)}
+        >
+          {deliverable.status === 'CHANGES_REQUIRED'
+            ? 'Resume work'
+            : 'Start work'}
+        </MainButton>
+      ) : null}
+      {canSubmit ? (
+        <MainButton
+          size='sm'
+          variant='secondary'
+          isDisabled={pending}
+          onClick={() => onSubmit(deliverable)}
+        >
+          Mark submitted
+        </MainButton>
+      ) : null}
+      {canDecide ? (
+        <MainButton
+          size='sm'
+          variant='primary'
+          isDisabled={pending}
+          onClick={() => onAccept(deliverable)}
+        >
+          Accept output
+        </MainButton>
+      ) : null}
+      {canDecide ? (
+        <MainButton
+          size='sm'
+          variant='ghost'
+          isDisabled={pending}
+          onClick={() => onRequestChanges(deliverable)}
+        >
+          Request changes
+        </MainButton>
+      ) : null}
+      {canWaive ? (
+        <MainButton
+          size='sm'
+          variant='ghost'
+          isDisabled={pending}
+          onClick={() => waiveDeliverable(deliverable)}
+        >
+          Waive
+        </MainButton>
+      ) : null}
+    </div>
+  )
+}
+
+interface DeliverableOwnerProps {
+  readonly deliverable: PackageDeliverable
+  readonly canManageDelivery: boolean
+  readonly isTerminal: boolean
+  readonly pending: boolean
+  readonly ownerOptions: readonly PackageMemberOption[]
+  readonly ownerNameById?: ReadonlyMap<string, string>
+  readonly onAssignOwner?: (
+    deliverable: PackageDeliverable,
+    ownerPackageMemberId: string,
+  ) => void
+}
+
+function DeliverableOwner({
+  deliverable,
+  canManageDelivery,
+  isTerminal,
+  pending,
+  ownerOptions,
+  ownerNameById,
+  onAssignOwner,
+}: DeliverableOwnerProps) {
+  if (canManageDelivery && !isTerminal && onAssignOwner) {
+    return (
+      <Select
+        disabled={pending}
+        value={deliverable.ownerPackageMemberId ?? undefined}
+        onValueChange={(value) => onAssignOwner(deliverable, value)}
+      >
+        <SelectTrigger
+          size='sm'
+          className={cn('w-full text-xs sm:w-auto sm:min-w-52')}
+        >
+          <SelectValue placeholder='Choose output owner' />
+        </SelectTrigger>
+        <SelectContent>
+          {ownerOptions.map((owner) => (
+            <SelectItem
+              key={owner.packageMemberId}
+              value={owner.packageMemberId}
+            >
+              {owner.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  }
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
+      )}
+    >
+      <Icon name='Profile' size={14} />
+      Owner:{' '}
+      {deliverable.ownerPackageMemberId
+        ? (ownerNameById?.get(deliverable.ownerPackageMemberId) ??
+          'Former package member')
+        : 'Not assigned'}
+    </span>
+  )
+}
+
+interface DeliverableMenuProps {
+  readonly canEdit: boolean
+  readonly canRemove: boolean
+  readonly deliverable: PackageDeliverable
+  readonly onEdit?: (deliverable: PackageDeliverable) => void
+  readonly onRemove?: (deliverable: PackageDeliverable) => void
+}
+
+function DeliverableMenu({
+  canEdit,
+  canRemove,
+  deliverable,
+  onEdit,
+  onRemove,
+}: DeliverableMenuProps) {
+  if (!canEdit && !canRemove) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <MainButton
+          aria-label={`Actions for ${deliverable.name}`}
+          title={`Actions for ${deliverable.name}`}
+          size='icon'
+          variant='ghost'
+          className='size-7'
+        >
+          <Icon name='MoreHorizontal' size={14} />
+        </MainButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='p-0'>
+        <DropdownMenuGroup>
+          {canEdit ? (
+            <DropdownMenuItem
+              className='text-xs'
+              onSelect={() => onEdit?.(deliverable)}
+            >
+              <Icon name='Edit' className='size-3' />
+              Edit deliverable
+            </DropdownMenuItem>
+          ) : null}
+          {canRemove ? (
+            <DropdownMenuItem
+              className='text-xs text-danger focus:text-danger'
+              onSelect={() => onRemove?.(deliverable)}
+            >
+              <Icon name='Trash' className='size-3' />
+              Remove draft deliverable
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export interface ServiceDeliverablesPanelProps {
   /** This service's deliverables (already filtered to the engagement). */
   readonly deliverables: readonly PackageDeliverable[]
@@ -157,15 +365,17 @@ export function ServiceDeliverablesPanel({
 }: ServiceDeliverablesPanelProps) {
   return (
     <section>
-      <div className={cn('flex items-center justify-between gap-3')}>
+      <div className={cn('flex flex-wrap items-center justify-between gap-3')}>
         <h3 className={cn('m-0 text-sm font-semibold text-foreground')}>
           {heading}
         </h3>
-        {headerAction ?? (
-          <span className={cn('text-xs text-foreground-muted')}>
-            {`${deliverables.length} defined`}
-          </span>
-        )}
+        <div className={cn('flex flex-wrap items-center gap-2')}>
+          {headerAction ?? (
+            <span className={cn('text-xs text-foreground-muted')}>
+              {`${deliverables.length} defined`}
+            </span>
+          )}
+        </div>
       </div>
 
       {deliverables.length === 0 ? (
@@ -214,7 +424,6 @@ export function ServiceDeliverablesPanel({
               canManageDelivery &&
               deliverable.status === 'DEFINED' &&
               Boolean(onRemove)
-            const showActions = canStartWork || canSubmit || canDecide || canWaive
 
             return (
               <div
@@ -262,43 +471,13 @@ export function ServiceDeliverablesPanel({
                         deliverable.status,
                       )}
                     </span>
-                    {canEdit || canRemove ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <MainButton
-                            aria-label='Deliverable actions'
-                            title='Deliverable actions'
-                            size='icon'
-                            variant='ghost'
-                            className='size-7'
-                          >
-                            <Icon name='MoreHorizontal' size={14} />
-                          </MainButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align='end' className='p-0'>
-                          <DropdownMenuGroup>
-                            {canEdit ? (
-                              <DropdownMenuItem
-                                className='text-xs'
-                                onSelect={() => onEdit?.(deliverable)}
-                              >
-                                <Icon name='Edit' className="size-3" />
-                                Edit deliverable
-                              </DropdownMenuItem>
-                            ) : null}
-                            {canRemove ? (
-                              <DropdownMenuItem
-                                className='text-xs text-danger focus:text-danger'
-                                onSelect={() => onRemove?.(deliverable)}
-                              >
-                                <Icon name='Trash' className="size-3" />
-                                Remove draft deliverable
-                              </DropdownMenuItem>
-                            ) : null}
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
+                    <DeliverableMenu
+                      canEdit={canEdit}
+                      canRemove={canRemove}
+                      deliverable={deliverable}
+                      onEdit={onEdit}
+                      onRemove={onRemove}
+                    />
                   </div>
                 </div>
                 <div className='bg-surface-subtle p-4 mt-4 rounded-lg'>
@@ -333,104 +512,30 @@ export function ServiceDeliverablesPanel({
                     <Icon name='Calendar' size={14} />
                     {due ? `Due ${due}` : 'No due date'}
                   </span>
-                  {canManageDelivery && !isTerminal && onAssignOwner ? (
-                    <Select
-                      disabled={pending}
-                      value={deliverable.ownerPackageMemberId ?? undefined}
-                      onValueChange={(value) =>
-                        onAssignOwner(deliverable, value)
-                      }
-                    >
-                      <SelectTrigger
-                        size='sm'
-                        className={cn('w-full text-xs sm:w-auto sm:min-w-52')}
-                      >
-                        <SelectValue placeholder='Choose output owner' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ownerOptions.map((owner) => (
-                          <SelectItem
-                            key={owner.packageMemberId}
-                            value={owner.packageMemberId}
-                          >
-                            {owner.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
-                      )}
-                    >
-                      <Icon name='Profile' size={14} />
-                      Owner:{' '}
-                      {deliverable.ownerPackageMemberId
-                        ? (ownerNameById?.get(
-                            deliverable.ownerPackageMemberId,
-                          ) ?? 'Former package member')
-                        : 'Not assigned'}
-                    </span>
-                  )}
+                  <DeliverableOwner
+                    deliverable={deliverable}
+                    canManageDelivery={canManageDelivery}
+                    isTerminal={isTerminal}
+                    pending={pending}
+                    ownerOptions={ownerOptions}
+                    ownerNameById={ownerNameById}
+                    onAssignOwner={onAssignOwner}
+                  />
                 </div>
 
-                {showActions ? (
-                  <div className={cn('mt-6 flex justify-end flex-wrap gap-2')}>
-                    {canStartWork ? (
-                      <MainButton
-                        size='sm'
-                        variant='secondary'
-                        isDisabled={pending}
-                        onClick={() => onStartWork?.(deliverable)}
-                      >
-                        {deliverable.status === 'CHANGES_REQUIRED'
-                          ? 'Resume work'
-                          : 'Start work'}
-                      </MainButton>
-                    ) : null}
-                    {canSubmit ? (
-                      <MainButton
-                        size='sm'
-                        variant='secondary'
-                        isDisabled={pending}
-                        onClick={() => onSubmit(deliverable)}
-                      >
-                        Mark submitted
-                      </MainButton>
-                    ) : null}
-                    {canDecide ? (
-                      <MainButton
-                        size='sm'
-                        variant='primary'
-                        isDisabled={pending}
-                        onClick={() => onAccept(deliverable)}
-                      >
-                        Accept output
-                      </MainButton>
-                    ) : null}
-                    {canDecide ? (
-                      <MainButton
-                        size='sm'
-                        variant='ghost'
-                        isDisabled={pending}
-                        onClick={() => onRequestChanges(deliverable)}
-                      >
-                        Request changes
-                      </MainButton>
-                    ) : null}
-                    {canWaive ? (
-                      <MainButton
-                        size='sm'
-                        variant='ghost'
-                        isDisabled={pending}
-                        onClick={() => onWaive(deliverable)}
-                      >
-                        Waive
-                      </MainButton>
-                    ) : null}
-                  </div>
-                ) : null}
+                <DeliverableWorkflowActions
+                  canStartWork={canStartWork}
+                  canSubmit={canSubmit}
+                  canDecide={canDecide}
+                  canWaive={canWaive}
+                  deliverable={deliverable}
+                  pending={pending}
+                  onStartWork={onStartWork}
+                  onSubmit={onSubmit}
+                  onAccept={onAccept}
+                  onRequestChanges={onRequestChanges}
+                  onWaive={onWaive}
+                />
               </div>
             )
           })}

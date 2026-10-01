@@ -21,7 +21,10 @@ import type {
   PackageTeamMember,
   PackageTeamRole,
 } from '../../types/coordination-commercial'
-import { PACKAGE_TEAM_ROLE_LABELS } from './planner-language'
+import {
+  PACKAGE_TEAM_ROLE_DESCRIPTIONS,
+  PACKAGE_TEAM_ROLE_LABELS,
+} from './planner-language'
 
 interface PackageTeamPanelProps {
   readonly packageTeam: readonly PackageTeamMember[]
@@ -210,12 +213,19 @@ export function PackageTeamPanel({
                 onValueChange={(value) => setRole(value as PackageTeamRole)}
               >
                 <SelectTrigger className={cn('w-full')}>
-                  <SelectValue />
+                  <SelectValue>{PACKAGE_TEAM_ROLE_LABELS[role]}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {PACKAGE_ROLES.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {PACKAGE_TEAM_ROLE_LABELS[option]}
+                      <div className={cn('flex flex-col items-start gap-0.5')}>
+                        <span className={cn('text-sm text-foreground')}>
+                          {PACKAGE_TEAM_ROLE_LABELS[option]}
+                        </span>
+                        <span className={cn('text-xs text-foreground-muted')}>
+                          {PACKAGE_TEAM_ROLE_DESCRIPTIONS[option]}
+                        </span>
+                      </div>
                     </SelectItem>
                   ))}
                 </SelectContent>

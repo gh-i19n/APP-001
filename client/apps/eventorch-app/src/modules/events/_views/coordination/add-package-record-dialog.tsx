@@ -533,7 +533,7 @@ export function AddPackageRecordDialog({
                   onValueChange={setServiceCoordinatorId}
                 >
                   <SelectTrigger id="service-coordinator">
-                    <SelectValue placeholder="Choose an accountable coordinator" />
+                  <SelectValue placeholder="Choose a service coordinator" />
                   </SelectTrigger>
                   <SelectContent>
                     {serviceCoordinators.map((coordinator) => (
@@ -548,12 +548,11 @@ export function AddPackageRecordDialog({
                 </Select>
               ) : (
                 <InlineNotice
-                  title="Add a package coordinator first"
+                  title="Add a service coordinator first"
                   tone="info"
                 >
-                  A provider relationship needs an Accountable or Responsible
-                  package member to coordinate it. Add that responsibility in
-                  the package Team section, then return here.
+                  Choose a Package Lead or Service coordinator in the package
+                  Team section, then return here.
                 </InlineNotice>
               )}
             </Field>
