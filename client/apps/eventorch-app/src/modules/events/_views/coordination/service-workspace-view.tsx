@@ -326,7 +326,12 @@ export function ServiceWorkspaceView() {
   return (
     <DesignShell
       active="coordination"
-      breadcrumbPageLabel={serviceId ? engagement?.name ?? "Service" : undefined}
+      breadcrumbContext={{
+        pageLabel: engagement?.name ?? "Service",
+        parentPackage: deliveryPackage
+          ? { id: deliveryPackage.id, label: deliveryPackage.name }
+          : undefined,
+      }}
     >
       {() => (
         <PageContainer as="section" className="pb-16 pt-6">

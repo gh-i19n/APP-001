@@ -2,9 +2,9 @@
 
 import { cn } from '@eventorch/ui/lib/utils'
 import { MainButton } from '@eventorch/ui/lib/button/index'
-import { BreadcrumbTrail } from '@eventorch/ui/components/breadcrumbs'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { PageContainer } from '@eventorch/ui/components/page-container'
 import {
   SidebarInset,
   SidebarProvider,
@@ -26,31 +26,26 @@ import { useApprovals } from '../../../hooks/use-approvals'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
-  buildEventBreadcrumbTrail,
   deriveCurrentStage,
   resolveStageStates,
   stageEntryHref,
   stageStatusFor,
+  type EventBreadcrumbContext,
   type EventStageSlug,
 } from '../../../lib/event-navigation'
 import type { EventStageStates } from '../../../types/orchestration'
 import type { EventorchData, EventorchSectionId } from './design-types'
 import { EventSidebar } from './event-sidebar'
+import { EventGlobalSearch } from './event-global-search'
+import { EventWorkspaceBreadcrumb } from './event-workspace-breadcrumb'
 import { LifecycleSwitcher } from './lifecycle-switcher'
 import { useEventorchDesignData } from './use-design-dashboard-data'
 import { ConceptSummaryPreviewFromJson } from '../../lifecycle/concept-summary-preview'
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId
-  readonly breadcrumbPageLabel?: string
+  readonly breadcrumbContext?: EventBreadcrumbContext
   readonly children: ReactNode | ((data: EventorchData) => ReactNode)
-}
-
-const settingsPageLabels: Readonly<Record<string, string>> = {
-  '/settings/profile': 'Profile',
-  '/settings/collaborators': 'Collaborators',
-  '/settings/notifications': 'Notification preferences',
-  '/settings/roles': 'Roles & Permissions',
 }
 
 /** Converts server stage state into the compact lifecycle switcher's view model. */
@@ -80,12 +75,12 @@ function buildStepperItems(
 
 /**
  * Provides the stable event workspace around every destination. Event context
- * lives in the sidebar, while the single global bar owns location, lifecycle
- * access, notifications, and identity.
+ * lives in the sidebar, while the global bar owns lifecycle access,
+ * notifications, and identity.
  */
 export function DesignShell({
   active,
-  breadcrumbPageLabel,
+  breadcrumbContext,
   children,
 }: DesignShellProperties) {
   const router = useRouter()
@@ -104,7 +99,6 @@ export function DesignShell({
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
-  const eventName = designData?.event.name ?? 'Select an event'
   const owner =
     session?.user?.employee?.fullName ?? designData?.event.owner ?? 'Planner'
   const userEmail = session?.user?.employee?.email
@@ -118,21 +112,6 @@ export function DesignShell({
   const openQuestionCount = countUnsettledBriefQuestions(planningIssues.data ?? [])
   const currentStage = deriveCurrentStage(stageStates)
   const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
-  const settingsPageLabel = settingsPageLabels[pathname]
-  const breadcrumbItems =
-    active === 'settings'
-      ? [
-          { label: 'Settings', href: settingsPageLabel ? '/settings' : undefined },
-          ...(settingsPageLabel ? [{ label: settingsPageLabel }] : []),
-        ]
-      : buildEventBreadcrumbTrail(
-          active,
-          eventId,
-          eventName,
-          pathname,
-          breadcrumbPageLabel,
-        )
-
   useEffect(() => {
     const canonicalSlug = designData?.event.slug
     if (!eventId || !canonicalSlug || eventId === canonicalSlug) return
@@ -172,18 +151,8 @@ export function DesignShell({
               )}
             />
 
-            <div className={cn('ml-6 min-w-0 flex-1 overflow-hidden')}>
-              <BreadcrumbTrail
-                ariaLabel={active === 'settings' ? 'Settings' : 'Event workspace'}
-                className={cn(
-                  'min-w-0 overflow-hidden',
-                  '[&_[data-slot=breadcrumb-item]:not(:last-child)]:hidden',
-                  '**:data-[slot=breadcrumb-separator]:hidden',
-                  'sm:[&_[data-slot=breadcrumb-item]:not(:last-child)]:inline-flex',
-                  'sm:**:data-[slot=breadcrumb-separator]:flex',
-                )}
-                items={breadcrumbItems}
-              />
+            <div className={cn('ml-2 min-w-0 flex-1 overflow-hidden')}>
+              <EventGlobalSearch className='max-w-xl' />
             </div>
 
             <LifecycleSwitcher
@@ -236,52 +205,86 @@ export function DesignShell({
 
         <div
           className={cn(
-            'hide-scrollbar flex min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain',
+            'hide-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain',
           )}
           id='event-workspace-content'
         >
           {typeof children !== 'function' ? (
             <div className={cn('flex w-full')}>
-              <div className={cn('min-w-0 flex-1')}>{children}</div>
+              <div className={cn('min-w-0 flex-1')}>
+                {active === 'coordination' ? (
+                  <PageContainer className={cn('pb-0 pt-4')}>
+                    <EventWorkspaceBreadcrumb
+                      active={active}
+                      context={breadcrumbContext}
+                      eventId={eventId}
+                      eventName={designData?.event.name ?? 'Event'}
+                    />
+                  </PageContainer>
+                ) : null}
+                {children}
+              </div>
             </div>
           ) : designData ? (
             <div className={cn('flex w-full')}>
               <div className={cn('min-w-0 flex-1')}>
+                {active === 'coordination' ? (
+                  <PageContainer className={cn('pb-0 pt-4')}>
+                    <EventWorkspaceBreadcrumb
+                      active={active}
+                      context={breadcrumbContext}
+                      eventId={eventId}
+                      eventName={designData.event.name}
+                    />
+                  </PageContainer>
+                ) : null}
                 {children(designData)}
               </div>
             </div>
           ) : (
             <section
-              className={cn('flex w-full px-4 py-10 sm:px-6 lg:px-10')}
+              className={cn('flex w-full flex-col py-10')}
             >
-              <EmptyState
-                className='min-h-96 border-0 bg-surface'
-                icon={<Icon name='Element3' size={20} />}
-                title={
-                  isFetching
-                    ? 'Loading event snapshot'
-                    : 'No planning snapshot available'
-                }
-                description={
-                  isFetching
-                    ? 'Loading the event and its latest planning details.'
-                    : isError
-                      ? 'The event workspace could not be loaded. Try again, or return to your events.'
-                      : 'This event does not have a planning workspace yet. Return to your events to choose another.'
-                }
-                actions={
-                  <div className='flex flex-wrap justify-center gap-2'>
-                    {isError ? (
-                      <MainButton onClick={retry} size='sm' type='button'>
-                        Try again
+              {active === 'coordination' ? (
+                <PageContainer className={cn('mb-6 pb-0 pt-4')}>
+                  <EventWorkspaceBreadcrumb
+                    active={active}
+                    context={breadcrumbContext}
+                    eventId={eventId}
+                    eventName='Event'
+                  />
+                </PageContainer>
+              ) : null}
+              <PageContainer className={cn('pt-0')}>
+                <EmptyState
+                  className='min-h-96 border-0 bg-surface'
+                  icon={<Icon name='Element3' size={20} />}
+                  title={
+                    isFetching
+                      ? 'Loading event snapshot'
+                      : 'No planning snapshot available'
+                  }
+                  description={
+                    isFetching
+                      ? 'Loading the event and its latest planning details.'
+                      : isError
+                        ? 'The event workspace could not be loaded. Try again, or return to your events.'
+                        : 'This event does not have a planning workspace yet. Return to your events to choose another.'
+                  }
+                  actions={
+                    <div className='flex flex-wrap justify-center gap-2'>
+                      {isError ? (
+                        <MainButton onClick={retry} size='sm' type='button'>
+                          Try again
+                        </MainButton>
+                      ) : null}
+                      <MainButton href='/events' size='sm' variant='outline'>
+                        Open events
                       </MainButton>
-                    ) : null}
-                    <MainButton href='/events' size='sm' variant='outline'>
-                      Open events
-                    </MainButton>
-                  </div>
-                }
-              />
+                    </div>
+                  }
+                />
+              </PageContainer>
             </section>
           )}
         </div>

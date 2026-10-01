@@ -59,13 +59,17 @@ export function useAuthorizationAudit(eventId?: string) {
   );
 }
 
-export function useEventList(parameters: EventListParameters = {}) {
+export function useEventList(
+  parameters: EventListParameters = {},
+  enabled = true,
+) {
   return useServiceQuery(
     queryKeyRegistry.events.list(
       parameters as unknown as Record<string, string>,
     ),
     (service) => service.listEvents(parameters),
     {
+      enabled,
       staleTime: 30_000,
     },
   );

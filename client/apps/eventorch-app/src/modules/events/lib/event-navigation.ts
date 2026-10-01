@@ -15,6 +15,14 @@ export type EventStageSlug =
   | 'culmination'
   | 'closeout'
 
+export interface EventBreadcrumbContext {
+  readonly pageLabel?: string
+  readonly parentPackage?: {
+    readonly id: string
+    readonly label: string
+  }
+}
+
 export interface EventNavigationItem {
   readonly id: EventorchSectionId
   readonly label: string
@@ -354,7 +362,7 @@ export function buildEventBreadcrumbTrail(
   eventId: string | undefined,
   eventName: string,
   pathname: string,
-  currentPageLabel?: string,
+  context?: EventBreadcrumbContext,
 ): readonly BreadcrumbTrailItem[] {
   const eventsRoot: BreadcrumbTrailItem = { label: 'Events', href: '/events' }
   if (!eventId) return [eventsRoot, { label: eventName }]
@@ -369,20 +377,49 @@ export function buildEventBreadcrumbTrail(
       ? stage.sections[0]?.href(eventId) ?? `/events/${eventId}/${stage.id}`
       : `/events/${eventId}/${stage.id}`
     const currentPath = normalizePath(pathname)
-    const isCoordinationFullscreen =
+    const packagePath = `/events/${eventId}/coordination/packages/`
+    const servicePath = `/events/${eventId}/coordination/services/`
+    if (
       stage.id === 'coordination' &&
       currentPath === `/events/${eventId}/coordination/master-plan/fullscreen`
-    const isCoordinationPackage =
-      stage.id === 'coordination' &&
-      currentPath.startsWith(`/events/${eventId}/coordination/packages/`)
-    const matchedSection = stage.sections.find((item) =>
+    ) {
+      return [
+        eventsRoot,
+        { label: eventName, href: overviewHref },
+        { label: stage.label, href: stageHref },
+        {
+          label: 'Timeline & Dependencies',
+          href: `/events/${eventId}/coordination/timeline`,
+        },
+        { label: 'Full-screen view' },
+      ]
+    }
+    if (stage.id === 'coordination' && currentPath.startsWith(packagePath)) {
+      return [
+        eventsRoot,
+        { label: eventName, href: overviewHref },
+        { label: stage.label, href: stageHref },
+        { label: context?.pageLabel ?? 'Package' },
+      ]
+    }
+    if (stage.id === 'coordination' && currentPath.startsWith(servicePath)) {
+      const parentPackage = context?.parentPackage
+      return [
+        eventsRoot,
+        { label: eventName, href: overviewHref },
+        { label: stage.label, href: stageHref },
+        parentPackage
+          ? {
+              label: parentPackage.label,
+              href: `/events/${eventId}/coordination/packages/${parentPackage.id}?tab=delivery`,
+            }
+          : { label: 'Services', href: `/events/${eventId}/coordination/services` },
+        { label: context?.pageLabel ?? 'Service' },
+      ]
+    }
+    const section = stage.sections.find((item) =>
       isNavigationPathActive(pathname, item.href(eventId), item.exact),
     )
-    const section = isCoordinationFullscreen
-      ? stage.sections.find((item) => item.id === 'timeline')
-      : isCoordinationPackage
-        ? stage.sections.find((item) => item.id === 'master-plan')
-        : matchedSection
     const isStageRoot = section?.exact && isNavigationPathActive(pathname, stageHref, true)
     return [
       eventsRoot,
@@ -390,17 +427,7 @@ export function buildEventBreadcrumbTrail(
       section && !isStageRoot
         ? { label: stage.label, href: stageHref }
         : { label: stage.label },
-      ...(section && !isStageRoot
-        ? [
-            {
-              label: section.label,
-              ...(currentPageLabel ? { href: section.href(eventId) } : {}),
-            },
-          ]
-        : []),
-      ...(currentPageLabel && section && !isStageRoot
-        ? [{ label: currentPageLabel }]
-        : []),
+      ...(section && !isStageRoot ? [{ label: section.label }] : []),
     ]
   }
 

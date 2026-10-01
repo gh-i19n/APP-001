@@ -60,7 +60,7 @@ import {
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
 import {
@@ -358,6 +358,8 @@ export function DeliveryPackageWorkspaceDialog({
   onPackageRemoved,
   page = false,
 }: DeliveryPackageWorkspaceDialogProps) {
+  const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const requestedServiceId = searchParams.get('serviceId')
@@ -1323,9 +1325,17 @@ export function DeliveryPackageWorkspaceDialog({
 
           <Tabs
             value={activeTab}
-            onValueChange={(value) =>
-              setActiveTab(value as PackageWorkspaceTab)
-            }
+            onValueChange={(value) => {
+              const nextTab = value as PackageWorkspaceTab
+              setActiveTab(nextTab)
+              if (page) {
+                const nextSearchParams = new URLSearchParams(searchParams.toString())
+                nextSearchParams.set('tab', nextTab)
+                router.replace(`${pathname}?${nextSearchParams.toString()}`, {
+                  scroll: false,
+                })
+              }
+            }}
           >
             <TabsList
               className={cn('mb-5 max-w-full overflow-x-auto')}

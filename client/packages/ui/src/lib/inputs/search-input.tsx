@@ -38,6 +38,7 @@ export interface SearchInputProperties extends Omit<
 }
 
 export interface GlobalSearchInputProperties {
+  readonly ariaLabel?: string;
   readonly className?: string;
   readonly delay?: number;
   readonly disabled?: boolean;
@@ -108,6 +109,7 @@ export function SearchInput({
  * query back to the host via callbacks — it owns no data fetching itself.
  */
 export function GlobalSearchInput({
+  ariaLabel = "Global search",
   className,
   delay = 300,
   disabled = false,
@@ -214,6 +216,7 @@ export function GlobalSearchInput({
             variant="Outline"
           />
           <Input
+            aria-label={ariaLabel}
             className={cn(
               "h-full flex-1 border-0 placeholder:text-sm bg-transparent dark:bg-transparent p-0 text-sm shadow-none focus-visible:ring-0",
               inputClassName,

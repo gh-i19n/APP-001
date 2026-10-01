@@ -3,8 +3,8 @@
 import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
-import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
@@ -25,10 +25,9 @@ import {
   type Edge,
   type NodeTypes,
 } from "@xyflow/react";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
-import { buildEventBreadcrumbTrail } from "../../lib/event-navigation";
 import {
   useEventAuthorization,
   useStageReadiness,
@@ -38,7 +37,8 @@ import type {
   PackageDependencyType,
 } from "../../types/coordination-commercial";
 import { DesignShell } from "../dashboards/shared/design-shell";
-import { useEventorchDesignData } from "../dashboards/shared/use-design-dashboard-data";
+import { EventGlobalSearch } from "../dashboards/shared/event-global-search";
+import { EventWorkspaceBreadcrumb } from "../dashboards/shared/event-workspace-breadcrumb";
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
@@ -81,25 +81,6 @@ type WorkspaceMode = "graph" | "timeline";
 
 interface PackagePlanningWorkspaceProps {
   readonly fullscreen?: boolean;
-}
-
-function FullscreenCoordinationBreadcrumb() {
-  const pathname = usePathname();
-  const { data, eventId } = useEventorchDesignData();
-
-  return (
-    <header className="shrink-0 bg-surface px-4 py-2">
-      <BreadcrumbTrail
-        ariaLabel="Event workspace"
-        items={buildEventBreadcrumbTrail(
-          "coordination",
-          eventId,
-          data?.event.name ?? "Select an event",
-          pathname,
-        )}
-      />
-    </header>
-  );
 }
 
 const nodeTypes: NodeTypes = {
@@ -206,7 +187,16 @@ export function PackagePlanningWorkspace({
 
   return fullscreen ? (
     <div className="flex h-svh min-h-0 flex-col overflow-hidden bg-surface">
-      <FullscreenCoordinationBreadcrumb />
+      <header className="shrink-0 px-4 py-2">
+        <EventGlobalSearch className="mx-auto" />
+      </header>
+      <PageContainer className="shrink-0 pb-3 pt-4">
+        <EventWorkspaceBreadcrumb
+          active="coordination"
+          eventId={eventId}
+          eventName={authorization.data?.name ?? "Event"}
+        />
+      </PageContainer>
       {content}
     </div>
   ) : (
