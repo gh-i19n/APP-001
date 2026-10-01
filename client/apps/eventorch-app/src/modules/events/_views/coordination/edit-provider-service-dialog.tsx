@@ -2,6 +2,7 @@
 
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
@@ -17,7 +18,10 @@ import {
 } from "@eventorch/ui/components/select";
 import { useEffect, useRef, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
-import { useUpdatePackageEngagementMutation } from "../../hooks/use-corporate-plan";
+import {
+  useRemovePackageDeliverableMutation,
+  useUpdatePackageEngagementMutation,
+} from "../../hooks/use-corporate-plan";
 import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type {
   PackageDeliverable,
@@ -70,9 +74,16 @@ export function EditProviderServiceDialog({
   onOpenChange,
 }: EditProviderServiceDialogProps) {
   const update = useUpdatePackageEngagementMutation(eventId);
+  const removeDeliverable = useRemovePackageDeliverableMutation(eventId);
   const authorization = useEventAuthorization(eventId);
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
+  const [completionCheck, setCompletionCheck] = useState("");
+  const [deliverableToRemove, setDeliverableToRemove] =
+    useState<PackageDeliverable | null>(null);
+  const [removedDeliverableIds, setRemovedDeliverableIds] = useState<string[]>(
+    [],
+  );
   const [deliverableDrafts, setDeliverableDrafts] = useState<
     DeliverableDraft[]
   >([]);
@@ -93,6 +104,8 @@ export function EditProviderServiceDialog({
     initializedEngagementId.current = engagement.id;
     setName(engagement.name);
     setBrief(engagement.brief);
+    setCompletionCheck(engagement.completionCheck ?? "");
+    setRemovedDeliverableIds([]);
     setDeliverableDrafts(
       deliverables
         .filter(
@@ -119,6 +132,7 @@ export function EditProviderServiceDialog({
     ? deliverables.filter(
         (item) =>
           item.serviceEngagementId === engagement.id &&
+          !removedDeliverableIds.includes(item.id) &&
           !deliverableDrafts.some((draft) => draft.id === item.id),
       )
     : [];
@@ -146,7 +160,7 @@ export function EditProviderServiceDialog({
         engagementId: engagement.id,
         name,
         brief,
-        completionCheck: engagement.completionCheck ?? undefined,
+        completionCheck: completionCheck.trim() || undefined,
         estimatedAmount: Number(amount),
         coordinatorPackageMemberId: coordinatorId,
         targetDeliveryDate: date || undefined,
@@ -178,12 +192,16 @@ export function EditProviderServiceDialog({
           <MainButton
             isDisabled={
               update.isPending ||
+              removeDeliverable.isPending ||
               !name.trim() ||
               !brief.trim() ||
               !amount ||
               Number.isNaN(Number(amount)) ||
               Number(amount) < 0 ||
               !coordinatorId ||
+              (!completionCheck.trim() &&
+                deliverableDrafts.length === 0 &&
+                otherDeliverables.length === 0) ||
               deliverableDrafts.some((draft) => !validDeliverableDraft(draft))
             }
             isLoading={update.isPending}
@@ -227,6 +245,21 @@ export function EditProviderServiceDialog({
             value={brief}
             onChange={(event) => setBrief(event.target.value)}
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-completion-check">
+            Service completion check (optional)
+          </FieldLabel>
+          <Textarea
+            id="edit-provider-service-completion-check"
+            value={completionCheck}
+            onChange={(event) => setCompletionCheck(event.target.value)}
+          />
+          <p className="text-xs text-foreground-muted">
+            Use this when the provider completes the service without handing
+            over a separate output. Otherwise, define one or more service
+            deliverables.
+          </p>
         </Field>
         <Field>
           <FieldLabel>Service coordinator</FieldLabel>
@@ -304,18 +337,25 @@ export function EditProviderServiceDialog({
               className="space-y-3 rounded-lg bg-surface-subtle p-4"
               key={draft.id ?? `new-${index}`}
             >
-              {!draft.id ? (
+              {!draft.id ||
+              deliverables.find((item) => item.id === draft.id)?.status ===
+                "DEFINED" ? (
                 <div className="flex justify-end">
                   <MainButton
                     onClick={() =>
-                      setDeliverableDrafts((current) =>
-                        current.filter((_, position) => position !== index),
-                      )
+                      draft.id
+                        ? setDeliverableToRemove(
+                            deliverables.find((item) => item.id === draft.id) ??
+                              null,
+                          )
+                        : setDeliverableDrafts((current) =>
+                            current.filter((_, position) => position !== index),
+                          )
                     }
                     size="sm"
                     variant="ghost"
                   >
-                    Remove
+                    {draft.id ? "Remove deliverable" : "Remove draft"}
                   </MainButton>
                 </div>
               ) : null}
@@ -342,6 +382,51 @@ export function EditProviderServiceDialog({
           ) : null}
         </section>
       </div>
+      <ConfirmDialog
+        confirmLabel="Remove deliverable"
+        description={
+          deliverableToRemove
+            ? `Remove “${deliverableToRemove.name}” from this service? This is only available before work starts.`
+            : undefined
+        }
+        destructive
+        isPending={removeDeliverable.isPending}
+        onConfirm={() => {
+          if (!deliverableToRemove) return
+          removeDeliverable.mutate(
+            {
+              packageId,
+              deliverableId: deliverableToRemove.id,
+            },
+            {
+              onSuccess: () => {
+                setRemovedDeliverableIds((current) => [
+                  ...current,
+                  deliverableToRemove.id,
+                ])
+                setDeliverableDrafts((current) =>
+                  current.filter((draft) => draft.id !== deliverableToRemove.id),
+                )
+                setDeliverableToRemove(null)
+                feedback.success("Service deliverable removed")
+              },
+              onError: (requestError) =>
+                feedback.error(
+                  requestError,
+                  "Unable to remove the service deliverable.",
+                ),
+            },
+          )
+        }}
+        onOpenChange={(open) => {
+          if (!open && !removeDeliverable.isPending) {
+            setDeliverableToRemove(null)
+          }
+        }}
+        open={deliverableToRemove !== null}
+        pendingLabel="Removing…"
+        title="Remove this service deliverable?"
+      />
     </AppDialog>
   );
 }

@@ -2,6 +2,7 @@
 
 import { cn, formatCurrency } from '@eventorch/ui/lib/utils'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { ConfirmDialog } from '@eventorch/ui/components/confirm-dialog'
 import {
   Accordion,
   AccordionContent,
@@ -78,6 +79,7 @@ import {
   useCreateServiceDependencyMutation,
   useAssignPackageDeliverableOwnerMutation,
   useRequestPackageDeliverableChangesMutation,
+  useRemovePackageDeliverableMutation,
   useSetDeliveryPackageHealthMutation,
   useSetPackageDependencyStatusMutation,
   useSetServiceDependencyStatusMutation,
@@ -243,16 +245,16 @@ function packageReadinessChecks(
     },
     {
       code: 'SERVICE_OUTPUTS',
-      label: 'Each provider service has a deliverable',
+      label: 'Each provider service has an acceptance route',
       complete: deliveryPackage.serviceEngagements
         .filter((engagement) => engagement.lifecycleStatus !== 'CANCELLED')
         .every((engagement) =>
           deliveryPackage.deliverables.some(
             (deliverable) => deliverable.serviceEngagementId === engagement.id,
-          ),
+          ) || Boolean(engagement.completionCheck?.trim()),
         ),
       detail:
-        'Add a service deliverable with acceptance criteria and an output owner for each provider service.',
+        'Define a service deliverable for each handover output, or record a completion check when there is no separate output to hand over.',
     },
     {
       code: 'PROVIDER' as const,
@@ -394,6 +396,7 @@ export function DeliveryPackageWorkspaceDialog({
   const startDeliverable = useStartPackageDeliverableMutation(eventId)
   const requestChanges = useRequestPackageDeliverableChangesMutation(eventId)
   const waiveDeliverable = useWaivePackageDeliverableMutation(eventId)
+  const removeDeliverable = useRemovePackageDeliverableMutation(eventId)
   const { data: session } = useSession()
   const authorization = useEventAuthorization(eventId)
   const coordinationStage = useStageReadiness(eventId, 'COORDINATION')
@@ -406,6 +409,8 @@ export function DeliveryPackageWorkspaceDialog({
   const [deliverableToEdit, setDeliverableToEdit] = useState<string | null>(
     null,
   )
+  const [deliverableToRemove, setDeliverableToRemove] =
+    useState<PackageDeliverable | null>(null)
   // The reason-capturing decision (request changes / waive) currently open, and
   // which deliverable it targets. Null closes the shared reason dialog.
   const [reasonKind, setReasonKind] = useState<DeliverableReasonKind | null>(
@@ -599,6 +604,7 @@ export function DeliveryPackageWorkspaceDialog({
     acceptDeliverable.isPending ||
     requestChanges.isPending ||
     waiveDeliverable.isPending ||
+    removeDeliverable.isPending ||
     assignDeliverableOwner.isPending
   const coordinationComplete = coordinationStage.data?.status === 'COMPLETE'
   const packageLeadName = accountable
@@ -1842,12 +1848,16 @@ export function DeliveryPackageWorkspaceDialog({
                   </div>
                   <div className={cn('mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3')}>
                     {deliveryPackage.tasks.map((task) => (
-                      <Card className={cn('gap-0 px-4 py-3')} key={task.id}>
+                      <Card
+                        className={cn('flex h-full flex-col gap-0 px-4 py-3')}
+                        key={task.id}
+                      >
                         <div className={cn('flex items-start gap-3')}>
                           <p
                             className={cn(
-                              'min-w-0 flex-1 text-sm font-medium leading-5 text-foreground',
+                              'min-w-0 flex-1 break-words text-sm font-medium leading-5 text-foreground line-clamp-2',
                             )}
+                            title={task.title}
                           >
                             {task.title}
                           </p>
@@ -1883,72 +1893,74 @@ export function DeliveryPackageWorkspaceDialog({
                             ) : null}
                           </div>
                         </div>
-                        <div className={cn('mt-2')}>
-                          {canManagePackage ||
-                          task.assignedTo === session?.user.id ||
-                          task.assignedPackageMemberId ===
-                            currentPackageMemberId ? (
-                            <Select
-                              disabled={updateTask.isPending}
-                              value={task.status}
-                              onValueChange={(status) => {
-                                if (status === 'BLOCKED') {
-                                  setTaskToBlock(task);
-                                  setBlockedReason(task.blockedReason ?? '');
-                                  return;
-                                }
-                                updateTaskStatus(task, status);
-                              }}
-                            >
-                              <SelectTrigger
-                                className={cn('h-8! w-40 px-2 text-xs')}
+                        <div className={cn('mt-auto pt-4')}>
+                          <div className={cn('flex justify-end')}>
+                            {canManagePackage ||
+                            task.assignedTo === session?.user.id ||
+                            task.assignedPackageMemberId ===
+                              currentPackageMemberId ? (
+                              <Select
+                                disabled={updateTask.isPending}
+                                value={task.status}
+                                onValueChange={(status) => {
+                                  if (status === 'BLOCKED') {
+                                    setTaskToBlock(task);
+                                    setBlockedReason(task.blockedReason ?? '');
+                                    return;
+                                  }
+                                  updateTaskStatus(task, status);
+                                }}
                               >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="OPEN">Open</SelectItem>
-                                <SelectItem value="IN_PROGRESS">
-                                  In progress
-                                </SelectItem>
-                                <SelectItem value="BLOCKED">Blocked</SelectItem>
-                                <SelectItem value="DONE">Complete</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Badge
-                              variant={
-                                task.status === 'DONE'
-                                  ? 'successOutline'
-                                  : task.status === 'BLOCKED'
-                                    ? 'dangerOutline'
-                                    : 'warningOutline'
-                              }
+                                <SelectTrigger
+                                  className={cn('h-8! w-40 px-2 text-xs')}
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="OPEN">Open</SelectItem>
+                                  <SelectItem value="IN_PROGRESS">
+                                    In progress
+                                  </SelectItem>
+                                  <SelectItem value="BLOCKED">Blocked</SelectItem>
+                                  <SelectItem value="DONE">Complete</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Badge
+                                variant={
+                                  task.status === 'DONE'
+                                    ? 'successOutline'
+                                    : task.status === 'BLOCKED'
+                                      ? 'dangerOutline'
+                                      : 'warningOutline'
+                                }
+                              >
+                                {task.status.replaceAll('_', ' ').toLowerCase()}
+                              </Badge>
+                            )}
+                          </div>
+                          <div
+                            className={cn(
+                              'mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 text-xs text-foreground-muted',
+                            )}
+                          >
+                            <span
+                              className={cn('inline-flex items-center gap-1.5')}
                             >
-                              {task.status.replaceAll('_', ' ').toLowerCase()}
-                            </Badge>
-                          )}
-                        </div>
-                        <div
-                          className={cn(
-                            'mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-foreground-muted',
-                          )}
-                        >
-                          <span
-                            className={cn('inline-flex items-center gap-1.5')}
-                          >
-                            <Icon name="Profile" size={13} />
-                            <span>
-                              {memberName(teamMembers, task.assignedTo)}
+                              <Icon name="Profile" size={13} />
+                              <span>
+                                {memberName(teamMembers, task.assignedTo)}
+                              </span>
                             </span>
-                          </span>
-                          <span
-                            className={cn('inline-flex items-center gap-1.5')}
-                          >
-                            <Icon name="Calendar" size={13} />
-                            <span>
-                              {formatTaskDueDate(task.dueDate) ?? 'No due date'}
+                            <span
+                              className={cn('inline-flex items-center gap-1.5')}
+                            >
+                              <Icon name="Calendar" size={13} />
+                              <span>
+                                {formatTaskDueDate(task.dueDate) ?? 'No due date'}
+                              </span>
                             </span>
-                          </span>
+                          </div>
                         </div>
                         {task.status === 'BLOCKED' && task.blockedReason ? (
                           <p className={cn('mt-2 text-xs text-danger')}>
@@ -2026,6 +2038,11 @@ export function DeliveryPackageWorkspaceDialog({
                     )
                   }
                   onEdit={(deliverable) => setDeliverableToEdit(deliverable.id)}
+                  onRemove={
+                    canManageDelivery && !confirmedPlanLocked
+                      ? (deliverable) => setDeliverableToRemove(deliverable)
+                      : undefined
+                  }
                   onAssignOwner={(deliverable, ownerPackageMemberId) =>
                     assignDeliverableOwner.mutate(
                       {
@@ -2087,7 +2104,7 @@ export function DeliveryPackageWorkspaceDialog({
                 <InlineNotice
                   icon={<Icon name="Diagram" size={16} />}
                   title="Configure dependencies for this package"
-                  tone="info"
+                  tone="neutral"
                 >
                   Use this tab to define package handoffs and service order. The
                   dependency and timeline view is reference-only.
@@ -3346,6 +3363,41 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={(next) => {
           if (!next) setDeliverableToEdit(null);
         }}
+      />
+      <ConfirmDialog
+        confirmLabel="Remove deliverable"
+        description={
+          deliverableToRemove
+            ? `Remove “${deliverableToRemove.name}” from this package? This is only available before work starts.`
+            : undefined
+        }
+        destructive
+        isPending={removeDeliverable.isPending}
+        onConfirm={() => {
+          if (!deliverableToRemove) return
+          removeDeliverable.mutate(
+            {
+              packageId: deliveryPackage.id,
+              deliverableId: deliverableToRemove.id,
+            },
+            {
+              onSuccess: () => {
+                feedback.success('Deliverable removed')
+                setDeliverableToRemove(null)
+              },
+              onError: (error) =>
+                feedback.error(error, 'Unable to remove the deliverable.'),
+            },
+          )
+        }}
+        onOpenChange={(open) => {
+          if (!open && !removeDeliverable.isPending) {
+            setDeliverableToRemove(null)
+          }
+        }}
+        open={deliverableToRemove !== null}
+        pendingLabel="Removing…"
+        title="Remove this deliverable?"
       />
       {/* Shared reason capture for the request-changes / waive decisions. */}
       <DeliverableReasonDialog

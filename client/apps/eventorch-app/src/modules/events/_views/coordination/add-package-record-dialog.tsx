@@ -117,9 +117,11 @@ export function AddPackageRecordDialog({
   const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [completionCheck, setCompletionCheck] = useState("");
   const [serviceDeliverable, setServiceDeliverable] = useState(
     emptyDeliverableDraft,
   );
+  const [hasServiceDeliverable, setHasServiceDeliverable] = useState(true);
   const [criteria, setCriteria] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
@@ -151,7 +153,9 @@ export function AddPackageRecordDialog({
   useEffect(() => {
     setName("");
     setDescription("");
+    setCompletionCheck("");
     setServiceDeliverable(emptyDeliverableDraft());
+    setHasServiceDeliverable(true);
     setCriteria("");
     setAmount("");
     setDate("");
@@ -190,7 +194,9 @@ export function AddPackageRecordDialog({
   function complete() {
     setName("");
     setDescription("");
+    setCompletionCheck("");
     setServiceDeliverable(emptyDeliverableDraft());
+    setHasServiceDeliverable(true);
     setCriteria("");
     setAmount("");
     setDate("");
@@ -205,7 +211,9 @@ export function AddPackageRecordDialog({
     onOpenChange(false);
     feedback.success(
       kind === "engagement"
-        ? "Provider service and deliverable added"
+        ? hasServiceDeliverable
+          ? "Provider service and deliverable added"
+          : "Provider service added"
         : kind === "deliverable"
           ? "Deliverable added"
           : `Package ${kind} added`,
@@ -253,11 +261,14 @@ export function AddPackageRecordDialog({
           packageId,
           name,
           brief: description,
+          completionCheck: completionCheck.trim() || undefined,
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
           targetDeliveryDate: date || undefined,
           scheduleWindow: serviceScheduleWindow,
-          deliverables: [serviceDeliverableInput(serviceDeliverable)],
+          deliverables: hasServiceDeliverable
+            ? [serviceDeliverableInput(serviceDeliverable)]
+            : [],
         },
         { onSuccess: complete, onError },
       );
@@ -320,7 +331,11 @@ export function AddPackageRecordDialog({
                 (kind === "engagement" && !description.trim()) ||
                 (kind === "engagement" && !serviceCoordinatorId) ||
                 (kind === "engagement" &&
+                  hasServiceDeliverable &&
                   !validDeliverableDraft(serviceDeliverable)) ||
+                (kind === "engagement" &&
+                  !hasServiceDeliverable &&
+                  !completionCheck.trim()) ||
                 (kind === "deliverable" &&
                   (!criteria.trim() || !deliverableOwnerId)) ||
                 ((kind === "allocation" || kind === "ledger") &&
@@ -476,6 +491,23 @@ export function AddPackageRecordDialog({
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
+            </Field>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <Field>
+              <FieldLabel htmlFor="package-record-completion-check">
+                Service completion check (optional)
+              </FieldLabel>
+              <Textarea
+                id="package-record-completion-check"
+                value={completionCheck}
+                onChange={(event) => setCompletionCheck(event.target.value)}
+              />
+              <p className="text-xs text-foreground-muted">
+                Use this when the provider completes the service without handing
+                over a separate output. Otherwise, define a service deliverable.
+              </p>
             </Field>
           ) : null}
 
@@ -705,18 +737,38 @@ export function AddPackageRecordDialog({
           ) : null}
           {kind === "engagement" ? (
             <section aria-label="Service deliverable" className="space-y-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Icon name="DocumentText" size={16} />
-                Service deliverable
-              </h3>
-              <DeliverableDefinitionFields
-                eventEnd={eventEnd}
-                eventStart={eventStart}
-                idPrefix="new-service-deliverable"
-                onChange={setServiceDeliverable}
-                ownerOptions={taskAssignees}
-                value={serviceDeliverable}
-              />
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Icon name="DocumentText" size={16} />
+                  Service deliverable
+                </h3>
+                <MainButton
+                  onClick={() =>
+                    setHasServiceDeliverable((current) => !current)
+                  }
+                  size="sm"
+                  variant="ghost"
+                >
+                  {hasServiceDeliverable
+                    ? "No separate output"
+                    : "Add service deliverable"}
+                </MainButton>
+              </div>
+              {hasServiceDeliverable ? (
+                <DeliverableDefinitionFields
+                  eventEnd={eventEnd}
+                  eventStart={eventStart}
+                  idPrefix="new-service-deliverable"
+                  onChange={setServiceDeliverable}
+                  ownerOptions={taskAssignees}
+                  value={serviceDeliverable}
+                />
+              ) : (
+                <p className="m-0 text-sm text-foreground-muted">
+                  No separate output will be handed over. Enter a service
+                  completion check above.
+                </p>
+              )}
             </section>
           ) : null}
         </div>

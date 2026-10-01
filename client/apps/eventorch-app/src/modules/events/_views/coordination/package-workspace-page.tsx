@@ -28,12 +28,18 @@ export function PackageWorkspacePage() {
   );
   const team = useEventTeamMembers(eventId ?? "");
   const deliveryPackage = workspace.data?.deliveryPackage;
+  const breadcrumbPageLabel = packageId
+    ? deliveryPackage?.name ?? "Package"
+    : undefined;
   const packageNotFound =
     workspace.error instanceof PackageWorkspaceNotFoundError;
 
   if ((workspace.isError && !packageNotFound) || team.isError) {
     return (
-      <DesignShell active="coordination">
+      <DesignShell
+        active="coordination"
+        breadcrumbPageLabel={breadcrumbPageLabel}
+      >
         <PageContainer as="main" className="py-12">
           <EmptyState
             className={cn("bg-surface border border-border")}
@@ -59,7 +65,10 @@ export function PackageWorkspacePage() {
 
   if (workspace.isLoading || team.isLoading) {
     return (
-      <DesignShell active="coordination">
+      <DesignShell
+        active="coordination"
+        breadcrumbPageLabel={breadcrumbPageLabel}
+      >
         <PageContainer as="main" className="flex min-h-screen items-center justify-center py-12 text-sm text-foreground-muted">
           Loading package workspace…
         </PageContainer>
@@ -69,7 +78,10 @@ export function PackageWorkspacePage() {
 
   if (!eventId || packageNotFound || !deliveryPackage) {
     return (
-      <DesignShell active="coordination">
+      <DesignShell
+        active="coordination"
+        breadcrumbPageLabel={breadcrumbPageLabel}
+      >
         <PageContainer as="main" className="py-12">
           <h1 className="font-sans text-2xl font-semibold text-foreground">
             Package not found
@@ -84,7 +96,10 @@ export function PackageWorkspacePage() {
 
   if (deliveryPackage.lifecycleStatus === "CANCELLED") {
     return (
-      <DesignShell active="coordination">
+      <DesignShell
+        active="coordination"
+        breadcrumbPageLabel={breadcrumbPageLabel}
+      >
         <PageContainer as="main">
           <EmptyState
             className={cn("bg-surface border border-border")}
@@ -106,7 +121,10 @@ export function PackageWorkspacePage() {
   }
 
   return (
-    <DesignShell active="coordination">
+    <DesignShell
+      active="coordination"
+      breadcrumbPageLabel={breadcrumbPageLabel}
+    >
       <DeliveryPackageWorkspaceDialog
         eventId={eventId}
         deliveryPackage={deliveryPackage}

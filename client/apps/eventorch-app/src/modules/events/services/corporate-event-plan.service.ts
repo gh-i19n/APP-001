@@ -754,6 +754,17 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to update the package deliverable.");
   }
 
+  /** Removes one unstarted deliverable from an editable package. */
+  async removePackageDeliverable(
+    eventId: string,
+    packageId: string,
+    deliverableId: string,
+  ): Promise<void> {
+    await this.http.delete(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/deliverables/${deliverableId}`,
+    );
+  }
+
   /** Moves preparation of an unfinished output to another package member. */
   async assignPackageDeliverableOwner(
     eventId: string,

@@ -1053,6 +1053,27 @@ export function useUpdatePackageDeliverableMutation(eventId?: string) {
   );
 }
 
+/** Removes an unstarted package or service deliverable. */
+export function useRemovePackageDeliverableMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly packageId: string; readonly deliverableId: string },
+    ) =>
+      service.removePackageDeliverable(
+        eventId!,
+        input.packageId,
+        input.deliverableId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          : [],
+    },
+  );
+}
+
 /** Reassigns preparation of one unfinished accepted output. */
 export function useAssignPackageDeliverableOwnerMutation(eventId?: string) {
   return useServiceMutation(

@@ -354,6 +354,7 @@ export function buildEventBreadcrumbTrail(
   eventId: string | undefined,
   eventName: string,
   pathname: string,
+  currentPageLabel?: string,
 ): readonly BreadcrumbTrailItem[] {
   const eventsRoot: BreadcrumbTrailItem = { label: 'Events', href: '/events' }
   if (!eventId) return [eventsRoot, { label: eventName }]
@@ -367,9 +368,21 @@ export function buildEventBreadcrumbTrail(
     const stageHref = stage.id === 'coordination'
       ? stage.sections[0]?.href(eventId) ?? `/events/${eventId}/${stage.id}`
       : `/events/${eventId}/${stage.id}`
-    const section = stage.sections.find((item) =>
+    const currentPath = normalizePath(pathname)
+    const isCoordinationFullscreen =
+      stage.id === 'coordination' &&
+      currentPath === `/events/${eventId}/coordination/master-plan/fullscreen`
+    const isCoordinationPackage =
+      stage.id === 'coordination' &&
+      currentPath.startsWith(`/events/${eventId}/coordination/packages/`)
+    const matchedSection = stage.sections.find((item) =>
       isNavigationPathActive(pathname, item.href(eventId), item.exact),
     )
+    const section = isCoordinationFullscreen
+      ? stage.sections.find((item) => item.id === 'timeline')
+      : isCoordinationPackage
+        ? stage.sections.find((item) => item.id === 'master-plan')
+        : matchedSection
     const isStageRoot = section?.exact && isNavigationPathActive(pathname, stageHref, true)
     return [
       eventsRoot,
@@ -377,7 +390,17 @@ export function buildEventBreadcrumbTrail(
       section && !isStageRoot
         ? { label: stage.label, href: stageHref }
         : { label: stage.label },
-      ...(section && !isStageRoot ? [{ label: section.label }] : []),
+      ...(section && !isStageRoot
+        ? [
+            {
+              label: section.label,
+              ...(currentPageLabel ? { href: section.href(eventId) } : {}),
+            },
+          ]
+        : []),
+      ...(currentPageLabel && section && !isStageRoot
+        ? [{ label: currentPageLabel }]
+        : []),
     ]
   }
 

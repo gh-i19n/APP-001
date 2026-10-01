@@ -25,18 +25,20 @@ package deliverable form also asked users to choose a service.
 - The standalone deliverable form creates a package-level output unless it was
   opened from a specific service. It has no service picker. Editing a
   deliverable preserves its existing service link.
-- Package review requires a linked deliverable for each active provider
-  service. The old completion-check route remains readable for historical
-  records, but the create and edit forms no longer present it as a deliverable.
+- Package review requires each active provider service to have at least one
+  linked deliverable or a non-empty service completion check, as defined by
+  accepted ADR-009. The completion check remains an alternative for services
+  with no separate handover output; it is not treated as a deliverable.
 - A service may have several linked deliverables. Adding more does not change
   the provider relationship or the acceptance history of existing outputs.
 
 ## Consequences
 
-- Older package drafts that have only a service completion check must add a
-  linked deliverable before submitting the package for review.
-- Template-generated services may initially lack an output owner, so their
-  package remains a draft until the planner adds a linked deliverable.
+- Older package drafts that have a service completion check remain eligible
+  for review without adding a linked deliverable.
+- Template-generated services may initially lack both an output owner and a
+  completion check, so their package remains a draft until the planner defines
+  an acceptance route.
 - Existing service and deliverable API callers may omit the new nested fields;
   provider-service forms submit them to save the combined change atomically.
 - Deliverable edit authorization remains enforced for every existing output

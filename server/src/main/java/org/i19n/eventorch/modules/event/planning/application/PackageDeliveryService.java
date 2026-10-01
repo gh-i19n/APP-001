@@ -608,6 +608,31 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Removes only an unstarted definition; the removal itself remains in package activity. */
+    @Transactional
+    public void removeDraftDeliverable(
+        String eventIdOrSlug,
+        UUID packageId,
+        UUID deliverableId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireMutablePackage(event, packageId);
+        PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
+        if (deliverable.getStatus() != PackageDeliverableStatus.DEFINED) {
+            throw new IllegalStateException(
+                "Only an unstarted deliverable can be removed. Waive it with a reason if it is no longer required.");
+        }
+        String removedName = deliverable.getName();
+        commercialPort.deleteDeliverable(deliverable);
+        track(
+            event,
+            packageId,
+            deliverableId,
+            "PACKAGE_DELIVERABLE_REMOVED",
+            "Unstarted deliverable removed: " + removedName
+        );
+    }
+
     /** Accepts an output explicitly; package acceptance later checks all outputs. */
     @Transactional
     public PackageDeliverable acceptDeliverable(

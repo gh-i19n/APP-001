@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -183,6 +184,18 @@ public class PackageDeliveryController {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Deliverable.from(
                 deliveryService.updateDeliverable(eventId, packageId, deliverableId, command))));
+    }
+
+    /** Removes an unstarted output from an editable package and records the action. */
+    @DeleteMapping("/deliverables/{deliverableId}")
+    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_DELIVERY')")
+    public ResponseEntity<Void> removeDeliverable(
+        @PathVariable String eventId,
+        @PathVariable UUID packageId,
+        @PathVariable UUID deliverableId
+    ) {
+        deliveryService.removeDraftDeliverable(eventId, packageId, deliverableId);
+        return ResponseEntity.noContent().build();
     }
 
     /** Reassigns preparation of one unfinished output within the package team. */

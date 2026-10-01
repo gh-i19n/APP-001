@@ -1438,9 +1438,11 @@ public class DeliveryPackageCommandService {
         for (var engagement : engagements) {
             boolean hasServiceDeliverable = deliverables.stream().anyMatch(item ->
                 engagement.getId().equals(item.getServiceEngagementId()));
-            if (!hasServiceDeliverable) {
+            if (!hasServiceDeliverable
+                && (engagement.getCompletionCheck() == null
+                    || engagement.getCompletionCheck().isBlank())) {
                 throw new IllegalStateException(
-                    "Add a service deliverable to each provider service before submitting the package.");
+                    "Define a service deliverable or a service completion check for each provider service before submitting the package.");
             }
         }
         if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL

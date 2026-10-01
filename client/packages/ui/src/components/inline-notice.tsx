@@ -1,13 +1,14 @@
 import { cn } from "../lib/utils";
 import * as React from "react";
 
-type InlineNoticeTone = "success" | "warning" | "danger" | "info";
+type InlineNoticeTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const toneClasses: Record<InlineNoticeTone, string> = {
   success: "border-success/40 bg-success-subtle",
   warning: "border-warning/40 bg-warning-subtle",
   danger: "border-danger/40 bg-danger-subtle",
   info: "border-info-blue/40 bg-info-blue-subtle",
+  neutral: "border-border bg-surface-subtle",
 };
 
 const iconClasses: Record<InlineNoticeTone, string> = {
@@ -15,6 +16,7 @@ const iconClasses: Record<InlineNoticeTone, string> = {
   warning: "text-warning",
   danger: "text-danger",
   info: "text-info-blue",
+  neutral: "text-foreground",
 };
 
 const titleClasses: Record<InlineNoticeTone, string> = {
@@ -22,6 +24,7 @@ const titleClasses: Record<InlineNoticeTone, string> = {
   warning: "text-warning",
   danger: "text-danger",
   info: "text-info-blue",
+  neutral: "text-foreground",
 };
 
 const descriptionClasses: Record<InlineNoticeTone, string> = {
@@ -29,6 +32,7 @@ const descriptionClasses: Record<InlineNoticeTone, string> = {
   warning: "text-warning",
   danger: "text-danger",
   info: "text-info-blue",
+  neutral: "text-foreground-muted",
 };
 
 /**

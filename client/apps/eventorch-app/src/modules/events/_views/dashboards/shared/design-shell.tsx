@@ -42,6 +42,7 @@ import { ConceptSummaryPreviewFromJson } from '../../lifecycle/concept-summary-p
 
 interface DesignShellProperties {
   readonly active: EventorchSectionId
+  readonly breadcrumbPageLabel?: string
   readonly children: ReactNode | ((data: EventorchData) => ReactNode)
 }
 
@@ -82,7 +83,11 @@ function buildStepperItems(
  * lives in the sidebar, while the single global bar owns location, lifecycle
  * access, notifications, and identity.
  */
-export function DesignShell({ active, children }: DesignShellProperties) {
+export function DesignShell({
+  active,
+  breadcrumbPageLabel,
+  children,
+}: DesignShellProperties) {
   const router = useRouter()
   const pathname = usePathname()
   const {
@@ -120,7 +125,13 @@ export function DesignShell({ active, children }: DesignShellProperties) {
           { label: 'Settings', href: settingsPageLabel ? '/settings' : undefined },
           ...(settingsPageLabel ? [{ label: settingsPageLabel }] : []),
         ]
-      : buildEventBreadcrumbTrail(active, eventId, eventName, pathname)
+      : buildEventBreadcrumbTrail(
+          active,
+          eventId,
+          eventName,
+          pathname,
+          breadcrumbPageLabel,
+        )
 
   useEffect(() => {
     const canonicalSlug = designData?.event.slug

@@ -6,6 +6,7 @@ import { Icon } from '@eventorch/ui/lib/icons/icon'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@eventorch/ui/components/dropdown-menu'
@@ -118,6 +119,8 @@ export interface ServiceDeliverablesPanelProps {
   readonly onWaive: (deliverable: PackageDeliverable) => void
   /** Opens the definition editor for an unfinished deliverable. */
   readonly onEdit?: (deliverable: PackageDeliverable) => void
+  /** Removes an unstarted deliverable from the editable package. */
+  readonly onRemove?: (deliverable: PackageDeliverable) => void
   /** True while any deliverable mutation is in flight, to disable the row's actions. */
   readonly pending: boolean
 }
@@ -149,6 +152,7 @@ export function ServiceDeliverablesPanel({
   onRequestChanges,
   onWaive,
   onEdit,
+  onRemove,
   pending,
 }: ServiceDeliverablesPanelProps) {
   return (
@@ -206,6 +210,10 @@ export function ServiceDeliverablesPanel({
               deliverable.ownerPackageMemberId !== currentPackageMemberId &&
               !isTerminal &&
               deliverable.status !== 'SUBMITTED'
+            const canRemove =
+              canManageDelivery &&
+              deliverable.status === 'DEFINED' &&
+              Boolean(onRemove)
             const showActions = canStartWork || canSubmit || canDecide || canWaive
 
             return (
@@ -254,7 +262,7 @@ export function ServiceDeliverablesPanel({
                         deliverable.status,
                       )}
                     </span>
-                    {canEdit ? (
+                    {canEdit || canRemove ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <MainButton
@@ -268,13 +276,26 @@ export function ServiceDeliverablesPanel({
                           </MainButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align='end' className='p-0'>
-                          <DropdownMenuItem
-                            className='text-xs'
-                            onSelect={() => onEdit?.(deliverable)}
-                          >
-                            <Icon name='Edit' className="size-3" />
-                            Edit deliverable
-                          </DropdownMenuItem>
+                          <DropdownMenuGroup>
+                            {canEdit ? (
+                              <DropdownMenuItem
+                                className='text-xs'
+                                onSelect={() => onEdit?.(deliverable)}
+                              >
+                                <Icon name='Edit' className="size-3" />
+                                Edit deliverable
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canRemove ? (
+                              <DropdownMenuItem
+                                className='text-xs text-danger focus:text-danger'
+                                onSelect={() => onRemove?.(deliverable)}
+                              >
+                                <Icon name='Trash' className="size-3" />
+                                Remove draft deliverable
+                              </DropdownMenuItem>
+                            ) : null}
+                          </DropdownMenuGroup>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     ) : null}

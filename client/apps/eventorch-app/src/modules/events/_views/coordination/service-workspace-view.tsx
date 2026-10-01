@@ -324,7 +324,10 @@ export function ServiceWorkspaceView() {
         (candidate) => candidate.providerId === engagement?.providerId,
       );
   return (
-    <DesignShell active="coordination">
+    <DesignShell
+      active="coordination"
+      breadcrumbPageLabel={serviceId ? engagement?.name ?? "Service" : undefined}
+    >
       {() => (
         <PageContainer as="section" className="pb-16 pt-6">
           {loading ? (

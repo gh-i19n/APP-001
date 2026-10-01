@@ -112,6 +112,8 @@ public interface CoordinationCommercialPort {
 
     PackageDeliverable saveDeliverable(PackageDeliverable deliverable);
 
+    void deleteDeliverable(PackageDeliverable deliverable);
+
     /** Every SUBMITTED, deemed-enabled deliverable across all events, for the
      *  daily deemed-acceptance sweep (which runs outside any tenant scope). */
     List<PackageDeliverable> findSubmittedDeemedCandidates();

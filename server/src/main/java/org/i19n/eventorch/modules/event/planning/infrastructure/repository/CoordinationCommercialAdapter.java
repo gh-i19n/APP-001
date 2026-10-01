@@ -421,6 +421,12 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return entityManager.merge(deliverable);
     }
 
+    /** Removes a draft output after its removal has been recorded in activity history. */
+    @Override
+    public void deleteDeliverable(PackageDeliverable deliverable) {
+        entityManager.remove(deliverable);
+    }
+
     /** Every SUBMITTED, deemed-enabled deliverable across all events; the sweep
      *  then filters these by each one's event-aware deemed deadline. */
     @Override
