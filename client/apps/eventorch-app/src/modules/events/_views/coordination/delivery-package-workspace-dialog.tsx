@@ -50,6 +50,15 @@ import {
   TabsList,
   TabsTrigger,
 } from '@eventorch/ui/components/tabs'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import {
   Select,
@@ -1783,46 +1792,85 @@ export function DeliveryPackageWorkspaceDialog({
                       </MainButton>
                     ) : null}
                   </div>
-                  <div className={cn('mt-4 space-y-3')}>
-                    {deliveryPackage.serviceEngagements.map((item) => (
-                      <Card className={cn('p-5')} key={item.id}>
-                        <div
-                          className={cn(
-                            'grid gap-5 lg:grid-cols-[minmax(18rem,1fr)_minmax(9rem,0.35fr)_minmax(12rem,0.45fr)_auto] lg:items-center',
-                          )}
-                        >
-                          <div className={cn('flex min-w-0 items-start gap-3')}>
-                            <Icon
-                              className={cn('mt-0.5 text-foreground-muted')}
-                              name="Briefcase"
-                              size={18}
-                            />
-                            <div className={cn('min-w-0')}>
-                              <p
-                                className={cn(
-                                  'text-sm font-semibold text-foreground',
-                                )}
-                              >
-                                {item.name}
-                              </p>
-                              <p
-                                className={cn(
-                                  'mt-1 text-xs max-w-sm text-foreground-muted font-light',
-                                )}
-                              >
-                                {item.brief}
-                              </p>
-                            </div>
-                          </div>
-                          <div>
-                            <p className={cn('text-xs text-foreground-muted')}>
-                              Estimated cost
-                            </p>
-                            <p
-                              className={cn(
-                                'mt-1 text-sm font-medium text-foreground',
-                              )}
-                            >
+                  <Table
+                    className="min-w-[800px] table-fixed"
+                    containerClassName="mt-4 rounded-lg border-0"
+                  >
+                    <TableCaption className="sr-only">
+                      Provider services for {deliveryPackage.name}
+                    </TableCaption>
+                    <TableHeader className="bg-surface-subtle">
+                      <TableRow className="border-0 hover:bg-surface-subtle">
+                        <TableHead className="w-[54%]" scope="col">
+                          Service
+                        </TableHead>
+                        <TableHead className="w-[17%]" scope="col">
+                          Estimated cost
+                        </TableHead>
+                        <TableHead className="w-[17%]" scope="col">
+                          Coordinator
+                        </TableHead>
+                        <TableHead className="w-[12%] text-right" scope="col">
+                          Actions
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {deliveryPackage.serviceEngagements.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            className="py-8 text-center text-foreground-muted"
+                            colSpan={4}
+                          >
+                            No provider services have been added to this
+                            package.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        deliveryPackage.serviceEngagements.map((item) => (
+                          <TableRow
+                            aria-label={`Open ${item.name} service plan`}
+                            className="cursor-pointer focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            key={item.id}
+                            onClick={(event) => {
+                              if (
+                                event.target instanceof Element &&
+                                event.target.closest('button, a')
+                              ) {
+                                return
+                              }
+                              router.push(
+                                `/events/${eventId}/coordination/services/${item.id}`,
+                              )
+                            }}
+                            onKeyDown={(event) => {
+                              if (
+                                event.target === event.currentTarget &&
+                                (event.key === 'Enter' || event.key === ' ')
+                              ) {
+                                event.preventDefault()
+                                router.push(
+                                  `/events/${eventId}/coordination/services/${item.id}`,
+                                )
+                              }
+                            }}
+                            tabIndex={0}
+                          >
+                            <TableCell className="w-[54%] py-4">
+                              <div className="flex min-w-0 items-start gap-3">
+                                <Icon
+                                  className="mt-0.5 shrink-0 text-foreground-muted"
+                                  name="Briefcase"
+                                  size={18}
+                                />
+                                <div className="min-w-0">
+                                  <p className="m-0 text-sm font-semibold text-foreground">
+                                    {item.name}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-4">
                               <NumericText>
                                 {item.estimatedAmount === null
                                   ? 'Not estimated'
@@ -1831,82 +1879,72 @@ export function DeliveryPackageWorkspaceDialog({
                                       currency,
                                     )}
                               </NumericText>
-                            </p>
-                          </div>
-                          <div>
-                            <p className={cn('text-xs text-foreground-muted')}>
-                              Coordinator
-                            </p>
-                            <p
-                              className={cn(
-                                'mt-1 truncate text-sm font-medium text-foreground',
-                              )}
-                            >
+                            </TableCell>
+                            <TableCell className="py-4">
                               {item.coordinatorPackageMemberId
                                 ? (packageMemberNameById.get(
                                     item.coordinatorPackageMemberId,
                                   ) ?? 'Former package member')
                                 : 'Not assigned'}
-                            </p>
-                          </div>
-                          <div className={cn('flex items-center gap-2')}>
-                            <MainButton
-                              href={`/events/${eventId}/coordination/services/${item.id}`}
-                              icon={<Icon name="ArrowRight2" size={14} />}
-                              isRightIconVisible
-                              size="sm"
-                              variant="outline"
-                            >
-                              Open service plan
-                            </MainButton>
-                            {item.lifecycleStatus !== 'CLOSED' &&
-                            item.lifecycleStatus !== 'CANCELLED' &&
-                            (canManageDelivery || canCancelProviderService) ? (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <MainButton
-                                    aria-label={`Actions for ${item.name}`}
-                                    icon={
-                                      <Icon name="MoreHorizontal" size={16} />
-                                    }
-                                    isIconOnly
-                                    size="icon"
-                                    title={`Actions for ${item.name}`}
-                                    variant="ghost"
-                                  />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  {canManageDelivery ? (
-                                    <DropdownMenuItem
-                                      onSelect={() => setServiceToEdit(item.id)}
-                                    >
-                                      <Icon name="Edit" size={14} />
-                                      Edit service
-                                    </DropdownMenuItem>
-                                  ) : null}
-                                  {canManageDelivery &&
-                                  canCancelProviderService ? (
-                                    <DropdownMenuSeparator />
-                                  ) : null}
-                                  {canCancelProviderService ? (
-                                    <DropdownMenuItem
-                                      variant="destructive"
-                                      onSelect={() =>
-                                        setServiceToCancel(item.id)
-                                      }
-                                    >
-                                      <Icon name="Trash" size={14} />
-                                      Cancel service
-                                    </DropdownMenuItem>
-                                  ) : null}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            ) : null}
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
+                            </TableCell>
+                            <TableCell className="py-4">
+                              <div className="flex items-center justify-end gap-2">
+                                {item.lifecycleStatus !== 'CLOSED' &&
+                                item.lifecycleStatus !== 'CANCELLED' &&
+                                (canManageDelivery ||
+                                  canCancelProviderService) ? (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <MainButton
+                                        aria-label={`Actions for ${item.name}`}
+                                        icon={
+                                          <Icon
+                                            name="MoreHorizontal"
+                                            size={16}
+                                          />
+                                        }
+                                        isIconOnly
+                                        size="icon"
+                                        title={`Actions for ${item.name}`}
+                                        variant="ghost"
+                                      />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      {canManageDelivery ? (
+                                        <DropdownMenuItem
+                                          onSelect={() =>
+                                            setServiceToEdit(item.id)
+                                          }
+                                        >
+                                          <Icon name="Edit" size={14} />
+                                          Edit service
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                      {canManageDelivery &&
+                                      canCancelProviderService ? (
+                                        <DropdownMenuSeparator />
+                                      ) : null}
+                                      {canCancelProviderService ? (
+                                        <DropdownMenuItem
+                                          variant="destructive"
+                                          onSelect={() =>
+                                            setServiceToCancel(item.id)
+                                          }
+                                        >
+                                          <Icon name="Trash" size={14} />
+                                          Cancel service
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                ) : null}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
                 </section>
               </div>
             </TabsContent>

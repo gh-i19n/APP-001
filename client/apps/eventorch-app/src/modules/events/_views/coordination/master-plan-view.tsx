@@ -5,11 +5,20 @@ import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { Skeleton } from '@eventorch/ui/components/skeleton'
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@eventorch/ui/components/toggle-group'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
-import { useParams, useSearchParams } from 'next/navigation'
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation'
 import { useState } from 'react'
 import { feedback } from '@/lib/tools/feedback'
 import {
@@ -25,6 +34,7 @@ import {
 import { canEventAction } from '../../lib/event-authorization'
 import { resolveStageStates, stageStatusFor } from '../../lib/event-navigation'
 import type { CommercialPosition } from '../../types/coordination-commercial'
+import type { PlanningReadinessCheck } from '../../types/corporate-planning'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   CreateDeliveryPackageDialog,
@@ -34,15 +44,36 @@ import { DeliveryPackageBlueprintPanel } from './delivery-package-blueprint-pane
 import { DeliveryPackageBoard } from './delivery-package-board'
 
 /** Formats a commercial projection with the event's own currency. */
-function formatMoney(
-  amount: number,
-  currency: string,
-): string {
+function formatMoney(amount: number, currency: string): string {
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,
     maximumFractionDigits: 0,
   }).format(amount)
+}
+
+const readinessActions: Readonly<Record<string, string>> = {
+  DELIVERY_PACKAGES_DEFINED: 'Define delivery packages',
+  PACKAGE_ACCOUNTABILITY_COMPLETE: 'Assign a lead to each package',
+  PACKAGE_DEFINITION_COMPLETE: 'Complete package scope and timing',
+  PACKAGE_OUTPUTS_DEFINED:
+    'Define package deliverables and acceptance criteria',
+  PACKAGE_OUTPUT_DATES_DEFINED: 'Set deliverable due dates',
+  PACKAGE_OUTPUTS_OWNED: 'Assign deliverable owners',
+  EXTERNAL_ENGAGEMENTS_DEFINED: 'Plan external service engagements',
+  SERVICE_COORDINATION_OWNED: 'Assign service coordinators',
+  SERVICE_DATES_DEFINED: 'Set service target dates',
+  PACKAGE_COST_PLAN_FUNDED: 'Agree package spending limits',
+  SERVICE_COSTS_ESTIMATED: 'Estimate supplier requirements',
+  COMMERCIAL_BASELINE_WITHIN_AUTHORITY: 'Bring the forecast within budget',
+  CRITICAL_DECISIONS_RESOLVED: 'Resolve open planning decisions',
+  NO_BLOCKED_PACKAGES: 'Resolve blocked packages',
+  COORDINATION_TASKS_OWNED: 'Assign task owners and due dates',
+  PACKAGE_PLANS_CONFIRMED: 'Submit and review package plans',
+}
+
+function readinessAction(check: PlanningReadinessCheck): string {
+  return readinessActions[check.code] ?? check.label
 }
 
 interface CommercialControlProps {
@@ -52,41 +83,57 @@ interface CommercialControlProps {
   readonly columns?: 'two' | 'four'
 }
 
-/** Keeps budget authority and package consumption together as one commercial control. */
+/** Presents the event budget as a compact summary or four standalone measures. */
 function CommercialControl({
   currency,
   isLoading,
   position,
   columns = 'two',
 }: CommercialControlProps) {
-  const entries: {
-    readonly icon: AnyIconName
-    readonly label: string
-    readonly value: number | null | undefined
-  }[] = [
-    { icon: 'WalletMoney', label: 'Authorised', value: position?.authorised },
+  const entries: Record<
+    'authorised' | 'available' | 'allocated' | 'committed',
     {
+      readonly icon: AnyIconName
+      readonly label: string
+      readonly value: number | null | undefined
+    }
+  > = {
+    authorised: {
+      icon: 'WalletMoney',
+      label: 'Authorised',
+      value: position?.authorised,
+    },
+    available: {
       icon: 'MoneyTime',
       label: 'Available to plan',
       value: position?.availableToAllocate,
     },
-    {
+    allocated: {
       icon: 'Briefcase',
       label: 'Allocated to packages',
       value: position?.allocated,
     },
-    { icon: 'DocumentText', label: 'Committed', value: position?.committed },
+    committed: {
+      icon: 'DocumentText',
+      label: 'Committed',
+      value: position?.committed,
+    },
+  }
+  const displayedEntries = [
+    entries.authorised,
+    entries.available,
+    entries.allocated,
+    entries.committed,
   ]
-
   return (
     <section
-      aria-label='Commercial control'
+      aria-label="Commercial control"
       className={cn(
         'mt-7 grid gap-4 sm:grid-cols-2',
         columns === 'four' ? 'lg:grid-cols-4' : 'lg:grid-cols-2',
       )}
     >
-      {entries.map((entry) => (
+      {displayedEntries.map((entry) => (
         <dl
           className={cn(
             'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
@@ -95,7 +142,7 @@ function CommercialControl({
         >
           <div className={cn('flex items-center gap-3')}>
             <span
-              aria-hidden='true'
+              aria-hidden="true"
               className={cn(
                 'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
               )}
@@ -115,7 +162,7 @@ function CommercialControl({
               )}
             >
               {entry.value == null ? (
-                <span aria-label='Amount unavailable'>Unavailable</span>
+                <span aria-label="Amount unavailable">Unavailable</span>
               ) : (
                 <NumericText>{formatMoney(entry.value, currency)}</NumericText>
               )}
@@ -134,7 +181,19 @@ function CommercialControl({
  */
 export function MasterPlanView() {
   const params = useParams<{ readonly eventId?: string }>()
+  const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
+  const packageLayout =
+    searchParams.get('layout') === 'cards' ? 'cards' : 'table'
+  const changePackageLayout = (layout: string) => {
+    if (layout !== 'cards' && layout !== 'table') return
+    const next = new URLSearchParams(searchParams.toString())
+    if (layout === 'cards') next.set('layout', 'cards')
+    else next.delete('layout')
+    const query = next.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
@@ -169,13 +228,18 @@ export function MasterPlanView() {
         item.lifecycleStatus !== 'CLOSED',
     ) ?? []
   const finishedPackages =
-    workspace?.packages.filter((item) => item.lifecycleStatus === 'CLOSED') ?? []
+    workspace?.packages.filter((item) => item.lifecycleStatus === 'CLOSED') ??
+    []
   const archivedPackages =
     workspace?.packages.filter(
       (item) => item.lifecycleStatus === 'CANCELLED',
     ) ?? []
   const readinessChecks =
     readiness.data?.groups.flatMap((group) => group.checks) ?? []
+  const outstandingReadinessChecks = readinessChecks.filter(
+    (check) => !check.complete,
+  )
+  const visibleOutstandingChecks = outstandingReadinessChecks.slice(0, 2)
   const stageStates = blueprint.data?.stageStates
     ? resolveStageStates(blueprint.data.stageStates, blueprint.data.status)
     : null
@@ -199,28 +263,30 @@ export function MasterPlanView() {
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
   return (
-    <DesignShell active='coordination'>
+    <DesignShell active="coordination">
       {() => (
-        <PageContainer as='section' className={cn('pb-12 pt-8 lg:pb-16')}>
+        <PageContainer as="section" className={cn('pb-12 pt-8 lg:pb-16')}>
           <PageHeader
             actions={
               <>
                 {eventId ? (
                   <MainButton
                     href={`/events/${eventId}/coordination/timeline`}
-                    icon={<Icon name='Diagram' size={14} />}
+                    icon={<Icon name="Diagram" size={14} />}
                     isLeftIconVisible
-                    variant='primaryOutline'
+                    variant="primaryOutline"
                   >
                     Timeline & dependencies
                   </MainButton>
                 ) : null}
                 {activePackages.length && canCreatePackage ? (
                   <MainButton
-                    icon={<Icon name='Add' size={14} />}
+                    icon={<Icon name="Add" size={14} />}
                     isLeftIconVisible
                     onClick={() => setTemplatesOpen(true)}
-                    variant='primary'
+                    variant={
+                      activePackages.length ? 'primaryOutline' : 'primary'
+                    }
                   >
                     Add package
                   </MainButton>
@@ -232,23 +298,23 @@ export function MasterPlanView() {
                 ? 'This approved package plan is the baseline for Control. Review changes, delivery risks, and supplier progress there.'
                 : stageStates !== null && !conceptComplete
                   ? 'Approve the Concept and open Coordination before creating delivery packages.'
-                : 'Structure every outcome as a delivery package with one owner, clear scope, commercial authority, provider needs, tasks, and approval evidence.'
+                  : 'Package Leads prepare delivery plans from the approved Concept. The Lead Planner reviews package ownership, supplier needs, handoffs, and budget before approving one event baseline.'
             }
             title={
               coordinationComplete
                 ? 'Approved delivery plan'
                 : stageStates !== null && !conceptComplete
                   ? 'Delivery planning starts after Concept approval'
-                : 'Turn the approved Concept into owned delivery'
+                  : 'Coordination plan'
             }
           />
 
           {workspaceQuery.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name='Warning2' size={16} />}
-              title='Master Plan could not be loaded'
-              tone='danger'
+              icon={<Icon name="Warning2" size={16} />}
+              title="Master Plan could not be loaded"
+              tone="danger"
             >
               <div
                 className={cn(
@@ -261,8 +327,8 @@ export function MasterPlanView() {
                 </span>
                 <MainButton
                   onClick={() => void workspaceQuery.refetch()}
-                  size='sm'
-                  variant='outline'
+                  size="sm"
+                  variant="outline"
                 >
                   Try again
                 </MainButton>
@@ -273,9 +339,9 @@ export function MasterPlanView() {
           {readiness.isError || blueprint.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name='Warning2' size={16} />}
-              title='Planning status is unavailable'
-              tone='danger'
+              icon={<Icon name="Warning2" size={16} />}
+              title="Planning status is unavailable"
+              tone="danger"
             >
               <div
                 className={cn(
@@ -291,8 +357,8 @@ export function MasterPlanView() {
                     void readiness.refetch()
                     void blueprint.refetch()
                   }}
-                  size='sm'
-                  variant='outline'
+                  size="sm"
+                  variant="outline"
                 >
                   Try again
                 </MainButton>
@@ -305,9 +371,9 @@ export function MasterPlanView() {
           !workspaceQuery.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name='Danger' size={16} />}
-              title='Commercial authority is required'
-              tone='warning'
+              icon={<Icon name="Danger" size={16} />}
+              title="Commercial authority is required"
+              tone="warning"
             >
               <div
                 className={cn(
@@ -321,8 +387,8 @@ export function MasterPlanView() {
                 {eventId ? (
                   <MainButton
                     href={`/events/${eventId}/concept/commercial`}
-                    size='sm'
-                    variant='outline'
+                    size="sm"
+                    variant="outline"
                   >
                     Open Budget Estimate
                   </MainButton>
@@ -344,20 +410,17 @@ export function MasterPlanView() {
             />
             {showApprovalBanner ? (
               <section
+                aria-labelledby="coordination-next-steps-heading"
                 className={cn(
-                  'mt-7 flex flex-col items-center justify-center gap-5 rounded-xl border border-border bg-primary-subtle p-6',
+                  'mt-7 flex flex-col gap-5 rounded-xl border border-border bg-primary-subtle p-6',
                 )}
               >
-                <div className={cn('w-full max-w-2xl')}>
-                  <p className={cn('m-0 text-xs font-semibold text-primary')}>
-                    {coordinationComplete
-                      ? 'Delivery baseline'
-                      : 'Plan review'}
-                  </p>
+                <div className={cn('flex min-h-0 flex-1 flex-col')}>
                   <h2
                     className={cn(
-                      'm-0 mt-2 text-xl font-semibold tracking-tight text-foreground',
+                      'm-0 text-xl font-semibold tracking-tight text-foreground',
                     )}
+                    id="coordination-next-steps-heading"
                   >
                     <NumericText>
                       {coordinationComplete
@@ -365,134 +428,199 @@ export function MasterPlanView() {
                           ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
                           : 'Approved delivery plan'
                         : readiness.isError
-                          ? 'Couldn’t load plan checks'
+                          ? 'Plan checks could not be loaded'
                           : readiness.isLoading || !readiness.data
-                            ? 'Checking your delivery plan'
+                            ? 'Checking plan progress'
                             : readiness.data.ready
-                              ? 'Ready for approval'
-                              : 'A few checks still need attention'}
+                              ? 'Ready for Lead Planner approval'
+                              : `${outstandingReadinessChecks.length} checks need attention`}
                     </NumericText>
                   </h2>
                   <p className={cn('m-0 mt-2 text-sm font-light')}>
                     {coordinationComplete
-                      ? 'This approved plan is the reference for tracking changes to scope, owners, dates, and cost in Control.'
+                      ? 'This approved plan is the reference for scope, owners, dates, and costs in Control.'
                       : readiness.isError
-                        ? 'Open the checklist to review the current plan checks before making an approval decision.'
+                        ? 'Try loading the checklist again before making an approval decision.'
                         : readiness.isLoading || !readiness.data
-                          ? 'We’re checking package owners, dates, deliverables, services, and budget before approval.'
+                          ? 'Checking package plans, supplier needs, handoffs, and budget.'
                           : readiness.data.ready
                             ? canApprovePlan
-                              ? 'All required checks are complete. Review the checklist, then approve the plan to save its baseline and move the event into Control.'
-                              : 'All required checks are complete. An authorized approver can now approve the plan.'
-                            : 'Complete the remaining package and budget checks before an approver can approve the plan.'}
+                              ? 'All required checks are complete. Review the checklist before approving the baseline.'
+                              : 'All required checks are complete. A Lead Planner can approve the baseline.'
+                            : 'Resolve the outstanding checks before the delivery plan can be approved.'}
                   </p>
+                  {!coordinationComplete &&
+                  !readiness.isError &&
+                  !readiness.isLoading ? (
+                    <ul className={cn('m-0 mt-4 grid list-none gap-3 p-0')}>
+                      {visibleOutstandingChecks.map((check) => (
+                        <li
+                          className={cn('flex items-center gap-2.5')}
+                          key={check.code}
+                        >
+                          <Icon
+                            className={cn(
+                              'shrink-0',
+                              check.severity === 'BLOCKER'
+                                ? 'text-danger'
+                                : 'text-warning',
+                            )}
+                            name={
+                              check.severity === 'BLOCKER'
+                                ? 'Danger'
+                                : 'Warning2'
+                            }
+                            size={16}
+                          />
+                          <span
+                            className={cn('text-sm font-medium text-foreground')}
+                          >
+                            {readinessAction(check)}
+                          </span>
+                        </li>
+                      ))}
+                      {outstandingReadinessChecks.length >
+                      visibleOutstandingChecks.length ? (
+                        <li className={cn('text-sm text-foreground-muted')}>
+                          {outstandingReadinessChecks.length -
+                            visibleOutstandingChecks.length}{' '}
+                          more checks are listed in the review checklist.
+                        </li>
+                      ) : null}
+                    </ul>
+                  ) : null}
+                  <div className={cn('mt-auto pt-4')}>
+                    <MainButton
+                      className={cn('w-fit')}
+                      href={
+                        coordinationComplete
+                          ? `/events/${eventId}/control/centre`
+                          : `/events/${eventId}/coordination/readiness`
+                      }
+                      icon={
+                        <Icon
+                          name={
+                            coordinationComplete ? 'ArrowRight2' : 'TaskSquare'
+                          }
+                          size={14}
+                        />
+                      }
+                      isLeftIconVisible
+                      variant="primary"
+                    >
+                      {coordinationComplete
+                        ? 'Open Control Centre'
+                        : canApprovePlan
+                          ? 'Review checklist'
+                          : 'View checklist'}
+                    </MainButton>
+                  </div>
                 </div>
-                <MainButton
-                  className={cn('w-fit self-start')}
-                  href={
-                    coordinationComplete
-                      ? `/events/${eventId}/control/centre`
-                      : `/events/${eventId}/coordination/readiness`
-                  }
-                  icon={
-                    <Icon
-                      name={coordinationComplete ? 'ArrowRight2' : 'TaskSquare'}
-                      size={14}
-                    />
-                  }
-                  isLeftIconVisible
-                  variant='primary'
-                >
-                  {coordinationComplete
-                    ? 'Open Control Centre'
-                    : canApprovePlan
-                      ? 'Review checklist'
-                      : 'View checklist'}
-                </MainButton>
               </section>
             ) : null}
           </section>
 
           {!workspaceQuery.isError ? (
             <section className={cn('mt-10')}>
-            {completedTemplatePackageId && eventId ? (
-              <InlineNotice
-                className={cn('mb-6')}
-                icon={<Icon name='TickCircle' size={16} />}
-                title='Package setup completed'
-                tone='success'
-              >
-                <div
-                  className={cn(
-                    'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
-                  )}
+              {completedTemplatePackageId && eventId ? (
+                <InlineNotice
+                  className={cn('mb-6')}
+                  icon={<Icon name="TickCircle" size={16} />}
+                  title="Package setup completed"
+                  tone="success"
                 >
-                  <span>Missing template records have been added.</span>
-                  <MainButton
-                    href={`/events/${eventId}/coordination/packages/${completedTemplatePackageId}`}
-                    size='sm'
-                    variant='outline'
+                  <div
+                    className={cn(
+                      'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
+                    )}
                   >
-                    Open package
-                  </MainButton>
-                </div>
-              </InlineNotice>
-            ) : null}
-            <div
-              className={cn('flex flex-wrap items-end justify-between gap-3')}
-            >
-              <div>
-                <h2
-                  className={cn(
-                    'm-0 text-xl font-semibold tracking-tight text-foreground',
-                  )}
-                >
-                  {coordinationComplete ? 'Approved package plan' : 'Delivery plan'}
-                </h2>
-                {/* The package count is data, so NumericText sets its digits in
+                    <span>Missing template records have been added.</span>
+                    <MainButton
+                      href={`/events/${eventId}/coordination/packages/${completedTemplatePackageId}`}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Open package
+                    </MainButton>
+                  </div>
+                </InlineNotice>
+              ) : null}
+              <div
+                className={cn('flex flex-wrap items-end justify-between gap-3')}
+              >
+                <div>
+                  <h2
+                    className={cn(
+                      'm-0 text-xl font-semibold tracking-tight text-foreground',
+                    )}
+                  >
+                    {coordinationComplete
+                      ? 'Approved package plan'
+                      : 'Delivery packages'}
+                  </h2>
+                  {/* The package count is data, so NumericText sets its digits in
                     tabular mono; the fallback copy has no numerals and passes
                     through untouched. */}
-                <p className={cn('m-0 mt-1 text-sm font-light')}>
-                  <NumericText>
-                    {activePackages.length
-                      ? `${activePackages.length} active package${activePackages.length === 1 ? '' : 's'} connecting scope, ownership and commercial delivery.`
-                      : 'Begin with a recommended package or define a custom outcome from the approved Concept.'}
-                  </NumericText>
-                </p>
+                  <p className={cn('m-0 mt-1 text-sm font-light')}>
+                    <NumericText>
+                      {activePackages.length
+                        ? `${activePackages.length} package${activePackages.length === 1 ? '' : 's'} with detailed tasks, outputs, and supplier needs inside each package.`
+                        : 'Start with a recommended package or define an outcome from the approved Concept.'}
+                    </NumericText>
+                  </p>
+                </div>
+                {activePackages.length ||
+                finishedPackages.length ||
+                archivedPackages.length ? (
+                  <ToggleGroup
+                    aria-label="Package layout"
+                    onValueChange={changePackageLayout}
+                    size="sm"
+                    type="single"
+                    value={packageLayout}
+                    variant="outline"
+                  >
+                    <ToggleGroupItem
+                      aria-label="Card layout"
+                      className="gap-2 px-3"
+                      value="cards"
+                    >
+                      <Icon name="Element3" size={14} />
+                      <span>Cards</span>
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      aria-label="Table layout"
+                      className="gap-2 px-3"
+                      value="table"
+                    >
+                      <Icon name="FileSpreadsheet" size={14} />
+                      <span>Table</span>
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                ) : null}
               </div>
-              {activePackages.length && canCreatePackage ? (
-                <MainButton
-                  icon={<Icon name='Add' size={14} />}
-                  isLeftIconVisible
-                  onClick={() => setTemplatesOpen(true)}
-                  size='sm'
-                  variant='ghost'
-                >
-                  Add another package
-                </MainButton>
-              ) : null}
-            </div>
-            <DeliveryPackageBoard
-              eventId={eventId}
-              initialPackageId={searchParams.get('packageId')}
-              isLoading={workspaceQuery.isLoading}
-              packages={activePackages}
-              currency={currency}
-              readinessChecks={readinessChecks}
-              coordinationComplete={coordinationComplete}
-              teamMembers={teamQuery.data ?? []}
-              canCreate={canCreatePackage}
-              emptyDescription={
-                !conceptComplete && stageStates !== null
-                  ? 'Approve the Concept and open Coordination to start the delivery plan.'
-                  : coordinationComplete
-                    ? 'There are no active packages in this approved plan. Review finished and archived packages below.'
-                    : readiness.isError || blueprint.isError
-                      ? 'The current planning status is unavailable. Try again above before adding a package.'
-                      : undefined
-              }
-              onCreate={() => setTemplatesOpen(true)}
-            />
+              <DeliveryPackageBoard
+                eventId={eventId}
+                initialPackageId={searchParams.get('packageId')}
+                isLoading={workspaceQuery.isLoading}
+                packages={activePackages}
+                currency={currency}
+                readinessChecks={readinessChecks}
+                coordinationComplete={coordinationComplete}
+                layout={packageLayout}
+                teamMembers={teamQuery.data ?? []}
+                canCreate={canCreatePackage}
+                emptyDescription={
+                  !conceptComplete && stageStates !== null
+                    ? 'Approve the Concept and open Coordination to start the delivery plan.'
+                    : coordinationComplete
+                      ? 'There are no active packages in this approved plan. Review finished and archived packages below.'
+                      : readiness.isError || blueprint.isError
+                        ? 'The current planning status is unavailable. Try again above before adding a package.'
+                        : undefined
+                }
+                onCreate={() => setTemplatesOpen(true)}
+              />
             </section>
           ) : null}
 
@@ -504,8 +632,8 @@ export function MasterPlanView() {
                 </h2>
                 <MainButton
                   onClick={() => setShowFinished((current) => !current)}
-                  size='sm'
-                  variant='outline'
+                  size="sm"
+                  variant="outline"
                 >
                   <NumericText>
                     {`${showFinished ? 'Hide' : 'Show'} finished (${finishedPackages.length})`}
@@ -519,6 +647,7 @@ export function MasterPlanView() {
                   currency={currency}
                   eventId={eventId}
                   isLoading={false}
+                  layout={packageLayout}
                   packages={finishedPackages}
                   teamMembers={teamQuery.data ?? []}
                   onCreate={() => undefined}
@@ -543,8 +672,8 @@ export function MasterPlanView() {
                 </div>
                 <MainButton
                   onClick={() => setShowArchived((current) => !current)}
-                  size='sm'
-                  variant='outline'
+                  size="sm"
+                  variant="outline"
                 >
                   <NumericText>
                     {`${showArchived ? 'Hide' : 'Show'} archived (${archivedPackages.length})`}
@@ -557,6 +686,7 @@ export function MasterPlanView() {
                   canCreate={false}
                   eventId={eventId}
                   isLoading={workspaceQuery.isLoading}
+                  layout={packageLayout}
                   packages={archivedPackages}
                   teamMembers={teamQuery.data ?? []}
                   onCreate={() => undefined}

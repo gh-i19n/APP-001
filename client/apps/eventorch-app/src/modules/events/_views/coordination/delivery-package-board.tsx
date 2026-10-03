@@ -3,6 +3,15 @@
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eventorch/ui/components/table";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
@@ -44,6 +53,7 @@ interface DeliveryPackageBoardProps {
   readonly currency?: string;
   readonly readinessChecks?: readonly PlanningReadinessCheck[];
   readonly coordinationComplete?: boolean;
+  readonly layout?: "cards" | "table";
 }
 
 /** Converts package health into the shared semantic status variants. */
@@ -104,7 +114,30 @@ function allocatedAmount(deliveryPackage: DeliveryPackage): number {
 }
 
 /** Keeps the package portfolio stable while Coordination data is loading. */
-function PackageBoardSkeleton() {
+function PackageBoardSkeleton({
+  layout,
+}: {
+  readonly layout: "cards" | "table";
+}) {
+  if (layout === "table") {
+    return (
+      <div
+        aria-label="Loading delivery packages"
+        className="mt-5 grid gap-4 rounded-lg border border-border bg-surface p-4"
+      >
+        {[0, 1, 2, 3].map((row) => (
+          <div
+            className="flex items-center justify-between gap-5 py-2"
+            key={row}
+          >
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="h-5 w-1/5" />
+            <Skeleton className="h-5 w-1/6" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       aria-label="Loading delivery packages"
@@ -146,6 +179,7 @@ export function DeliveryPackageBoard({
   currency = "GBP",
   readinessChecks = [],
   coordinationComplete = false,
+  layout = "table",
 }: DeliveryPackageBoardProps) {
   const router = useRouter();
 
@@ -162,7 +196,7 @@ export function DeliveryPackageBoard({
     }
   }, [eventId, initialPackageId, packages, router]);
 
-  if (isLoading) return <PackageBoardSkeleton />;
+  if (isLoading) return <PackageBoardSkeleton layout={layout} />;
 
   if (packages.length === 0 && !archived && !finished) {
     return (
@@ -187,115 +221,235 @@ export function DeliveryPackageBoard({
     );
   }
 
+  const packageRows = packages.map((deliveryPackage) => {
+    const nextAction = coordinationComplete
+      ? undefined
+      : readinessChecks.find(
+          (check) =>
+            !check.complete &&
+            check.references.some(
+              (reference) =>
+                reference.type === "DELIVERY_PACKAGE" &&
+                reference.id === deliveryPackage.id,
+            ),
+        );
+    const packageHref = eventId
+      ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
+      : undefined;
+    const readinessTab = nextAction?.route
+      ? new URLSearchParams(
+          nextAction.route.split("?")[1]?.split("#")[0] ?? "",
+        ).get("tab")
+      : null;
+    const workspaceHref =
+      packageHref && readinessTab && PACKAGE_WORKSPACE_TABS.has(readinessTab)
+        ? `${packageHref}?tab=${encodeURIComponent(readinessTab)}`
+        : packageHref;
+    const statusLabel = archived
+      ? "Archived"
+      : finished
+        ? "Finished"
+        : coordinationComplete
+          ? "In Control"
+          : deliveryPackage.lifecycleStatus === "DRAFT" &&
+              deliveryPackage.reviewFeedback
+            ? "Changes requested"
+            : deliveryPackage.lifecycleStatus === "DRAFT" &&
+                nextAction?.code === "PACKAGE_PLANS_CONFIRMED"
+              ? "Awaiting submission"
+              : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
+    return {
+      deliveryPackage,
+      workspaceHref,
+      statusLabel,
+      statusVariant: packageStatusVariant(
+        deliveryPackage,
+        statusLabel,
+        archived,
+        finished,
+        coordinationComplete,
+      ),
+    };
+  });
+
+  if (layout === "table") {
+    return (
+      <div className="mt-5">
+        <p className="m-0 mb-2 text-xs text-foreground-muted xl:hidden">
+          Scroll sideways to see every table column.
+        </p>
+        <Table
+          className="min-w-[800px] table-fixed"
+          containerClassName="rounded-lg border-border bg-surface"
+        >
+          <TableCaption className="sr-only">
+            {archived
+              ? "Archived delivery packages"
+              : finished
+                ? "Finished delivery packages"
+                : "Active delivery packages"}
+          </TableCaption>
+          <TableHeader className="bg-surface-subtle text-foreground-muted [&_tr]:border-b [&_tr]:border-border/60">
+            <TableRow className="border-b border-border/60">
+              <TableHead className="h-12 w-[42%] px-6" scope="col">
+                Package
+              </TableHead>
+              <TableHead className="h-12 w-[20%] px-6" scope="col">
+                Package lead
+              </TableHead>
+              <TableHead className="h-12 w-[18%] px-6" scope="col">
+                Planned
+              </TableHead>
+              <TableHead className="h-12 w-[20%] px-6" scope="col">
+                Status
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {packageRows.map(
+              ({
+                deliveryPackage,
+                workspaceHref,
+                statusLabel,
+                statusVariant,
+              }) => (
+                <TableRow
+                  aria-disabled={!workspaceHref}
+                  aria-label={`Open ${deliveryPackage.name} package`}
+                  className="cursor-pointer border-b border-border/60 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
+                  key={deliveryPackage.id}
+                  onClick={() => {
+                    if (workspaceHref) router.push(workspaceHref);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      workspaceHref &&
+                      (event.key === "Enter" || event.key === " ")
+                    ) {
+                      event.preventDefault();
+                      router.push(workspaceHref);
+                    }
+                  }}
+                  tabIndex={workspaceHref ? 0 : -1}
+                >
+                  <TableCell className="px-6 py-5" role="rowheader">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="truncate text-sm font-semibold text-foreground"
+                        title={deliveryPackage.name}
+                      >
+                        {deliveryPackage.name}
+                      </span>
+                      {!archived &&
+                      !finished &&
+                      deliveryPackage.health !== "ON_TRACK" ? (
+                        <Badge variant={healthVariant(deliveryPackage.health)}>
+                          Delivery:{" "}
+                          {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p
+                      className="m-0 mt-2 truncate text-sm leading-5 text-foreground-muted"
+                      title={deliveryPackage.outcome}
+                    >
+                      {deliveryPackage.outcome}
+                    </p>
+                  </TableCell>
+                  <TableCell
+                    className="truncate px-6 py-5"
+                    title={accountableOwner(deliveryPackage, teamMembers)}
+                  >
+                    {accountableOwner(deliveryPackage, teamMembers)}
+                  </TableCell>
+                  <TableCell className="px-6 py-5 tabular-nums">
+                    {!archived && deliveryPackage.allocations.length > 0
+                      ? formatCurrency(
+                          allocatedAmount(deliveryPackage),
+                          currency,
+                        )
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="px-6 py-5">
+                    <Badge variant={statusVariant}>{statusLabel}</Badge>
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {packages.map((deliveryPackage) => {
-        const nextAction = coordinationComplete
-          ? undefined
-          : readinessChecks.find(
-              (check) =>
-                !check.complete &&
-                check.references.some(
-                  (reference) =>
-                    reference.type === "DELIVERY_PACKAGE" &&
-                    reference.id === deliveryPackage.id,
-                ),
-            );
-        const packageHref = eventId
-          ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
-          : undefined;
-        const readinessTab = nextAction?.route
-          ? new URLSearchParams(
-              nextAction.route.split("?")[1]?.split("#")[0] ?? "",
-            ).get("tab")
-          : null;
-        const workspaceHref =
-          packageHref &&
-          readinessTab &&
-          PACKAGE_WORKSPACE_TABS.has(readinessTab)
-            ? `${packageHref}?tab=${encodeURIComponent(readinessTab)}`
-            : packageHref;
-        const statusLabel = archived
-          ? "Archived"
-          : finished
-            ? "Finished"
-            : coordinationComplete
-              ? "In Control"
-              : deliveryPackage.lifecycleStatus === "DRAFT" &&
-                  deliveryPackage.reviewFeedback
-                ? "Changes requested"
-                : deliveryPackage.lifecycleStatus === "DRAFT" &&
-                    nextAction?.code === "PACKAGE_PLANS_CONFIRMED"
-                  ? "Awaiting submission"
-                  : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
-        const statusVariant = packageStatusVariant(
-          deliveryPackage,
-          statusLabel,
-          archived,
-          finished,
-          coordinationComplete,
-        );
-        return (
-          <article
-            className={
-              archived
-                ? "flex h-full min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-subtle p-4 sm:p-5"
-                : "flex h-full min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-hover sm:p-5"
-            }
-            key={deliveryPackage.id}
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h3 className="m-0 text-base font-semibold tracking-tight text-foreground">
-                  {deliveryPackage.name}
-                </h3>
-                {!archived &&
-                !finished &&
-                deliveryPackage.health !== "ON_TRACK" ? (
-                  <Badge variant={healthVariant(deliveryPackage.health)}>
-                    Delivery: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                  </Badge>
-                ) : null}
-              </div>
-              <p className="m-0 mt-1 max-w-[72ch] text-sm leading-relaxed text-foreground-muted">
-                {deliveryPackage.outcome}
-              </p>
-              <dl className="m-0 mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-5">
-                <div className="flex gap-1.5">
-                  <dt className="text-foreground-muted">Lead</dt>
-                  <dd className="m-0 font-medium text-foreground">
-                    {accountableOwner(deliveryPackage, teamMembers)}
-                  </dd>
+      {packageRows.map(
+        ({ deliveryPackage, workspaceHref, statusLabel, statusVariant }) => {
+          return (
+            <article
+              className={
+                archived
+                  ? "flex h-full min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-subtle p-4"
+                  : "flex h-full min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-hover"
+              }
+              key={deliveryPackage.id}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="m-0 min-w-0 flex-1 text-sm font-semibold tracking-tight text-foreground">
+                    {deliveryPackage.name}
+                  </h3>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {!archived &&
+                    !finished &&
+                    deliveryPackage.health !== "ON_TRACK" ? (
+                      <Badge variant={healthVariant(deliveryPackage.health)}>
+                        Delivery: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                      </Badge>
+                    ) : null}
+                    <Badge variant={statusVariant}>{statusLabel}</Badge>
+                  </div>
                 </div>
-                {!archived && deliveryPackage.allocations.length > 0 ? (
-                  <div className="flex gap-1.5">
-                    <dt className="text-foreground-muted">Budget</dt>
-                    <dd className="m-0 font-medium text-foreground">
-                      {formatCurrency(
-                        allocatedAmount(deliveryPackage),
-                        currency,
-                      )}
+                <p className="m-0 mt-3 max-w-[72ch] line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+                  {deliveryPackage.outcome}
+                </p>
+                <dl className="m-0 mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] leading-5">
+                  <div className="flex min-w-0 flex-col">
+                    <dt className="text-xs text-foreground-muted">Package lead</dt>
+                    <dd className="m-0 truncate font-medium text-foreground">
+                      {accountableOwner(deliveryPackage, teamMembers)}
                     </dd>
                   </div>
-                ) : null}
-              </dl>
-            </div>
-            <div className="mt-auto flex items-center justify-between gap-3 pt-1">
-              <Badge variant={statusVariant}>{statusLabel}</Badge>
-              <MainButton
-                href={workspaceHref}
-                icon={<Icon name="ArrowRight" size={14} />}
-                isDisabled={!workspaceHref}
-                isRightIconVisible
-                size="sm"
-                variant="primaryOutline"
-              >
-                Open package
-              </MainButton>
-            </div>
-          </article>
-        );
-      })}
+                  {!archived && deliveryPackage.allocations.length > 0 ? (
+                    <div className="flex min-w-0 flex-col">
+                      <dt className="text-xs text-foreground-muted">Planned</dt>
+                      <dd className="m-0 truncate font-medium text-foreground">
+                        {formatCurrency(
+                          allocatedAmount(deliveryPackage),
+                          currency,
+                        )}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+              <div className="mt-auto flex items-center justify-start gap-3 pt-1">
+                <MainButton
+                  href={workspaceHref}
+                  icon={<Icon name="ArrowRight" size={14} />}
+                  isDisabled={!workspaceHref}
+                  isRightIconVisible
+                  size="sm"
+                  variant="primaryOutline"
+                >
+                  Open package
+                </MainButton>
+              </div>
+            </article>
+          );
+        },
+      )}
     </div>
   );
 }
