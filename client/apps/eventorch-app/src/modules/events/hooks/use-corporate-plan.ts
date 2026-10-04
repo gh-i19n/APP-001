@@ -397,6 +397,7 @@ export function useAddPackageTeamMemberMutation(eventId?: string) {
               queryKeyRegistry.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.collaboration.activity(eventId),
             ]
           : [],
@@ -428,6 +429,7 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
               queryKeyRegistry.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.collaboration.activity(eventId),
             ]
           : [],

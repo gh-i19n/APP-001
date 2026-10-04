@@ -194,164 +194,12 @@ type PackageWorkspaceTab =
 function packageReadinessChecks(
   deliveryPackage: DeliveryPackage,
 ): readonly PackageReadinessCheck[] {
-  const requiresService =
-    deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
-    deliveryPackage.deliveryStrategy === 'HYBRID'
-  const controlledAllocation = deliveryPackage.allocations
-    .filter((item) => item.fundingTreatment === 'CONTROLLED_BUDGET')
-    .reduce((total, item) => total + item.amount, 0)
-  const serviceEstimates = deliveryPackage.serviceEngagements.reduce(
-    (total, item) => total + (item.estimatedAmount ?? 0),
-    0,
-  )
-  const budgetShortfall =
-    deliveryPackage.budgetTreatment === 'CONTROLLED_BUDGET' &&
-    controlledAllocation < serviceEstimates
-  return [
-    {
-      code: 'OWNER',
-      label: 'Package Lead',
-      complete: deliveryPackage.packageTeam.some(
-        (item) => item.role === 'ACCOUNTABLE',
-      ),
-      detail:
-        'Choose the person accountable for preparing and coordinating this package.',
-    },
-    {
-      code: 'DELIVERY_APPROACH',
-      label: 'Who will deliver it',
-      complete: deliveryPackage.deliveryStrategy !== 'UNDECIDED',
-      detail: 'Choose who will carry out the work for this package.',
-    },
-    {
-      code: 'BUDGET_TREATMENT',
-      label: 'How it will be paid for',
-      complete: deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED',
-      detail: 'Choose the source that will cover this package’s cost.',
-    },
-    {
-      code: 'TARGET_DATE',
-      label: 'Set the working dates',
-      complete: Boolean(
-        deliveryPackage.targetStartDate && deliveryPackage.targetEndDate,
-      ),
-      detail:
-        'Set when preparation starts and when this package must be ready.',
-    },
-    {
-      code: 'OUTPUT',
-      label: 'What must be delivered and who will prepare it',
-      complete:
-        deliveryPackage.deliverables.length > 0 &&
-        deliveryPackage.deliverables.every(
-          (deliverable) =>
-            Boolean(deliverable.ownerPackageMemberId) &&
-            Boolean(deliverable.dueDate) &&
-            Boolean(deliverable.acceptanceCriteria.trim()),
-        ),
-      detail:
-        'Define acceptance criteria, a preparation owner, and a due date for every output.',
-    },
-    {
-      code: 'SERVICE_OUTPUTS',
-      label: 'Each provider service has an acceptance route',
-      complete: deliveryPackage.serviceEngagements
-        .filter((engagement) => engagement.lifecycleStatus !== 'CANCELLED')
-        .every((engagement) =>
-          deliveryPackage.deliverables.some(
-            (deliverable) => deliverable.serviceEngagementId === engagement.id,
-          ) || Boolean(engagement.completionCheck?.trim()),
-        ),
-      detail:
-        'Define a service deliverable for each handover output, or record a completion check when there is no separate output to hand over.',
-    },
-    {
-      code: 'PROVIDER' as const,
-      label: requiresService
-        ? 'External services and coordinators'
-        : 'Work to be done',
-      complete: requiresService
-        ? deliveryPackage.serviceEngagements.length > 0 &&
-          deliveryPackage.serviceEngagements.every(
-            (engagement) =>
-              Boolean(engagement.coordinatorPackageMemberId) &&
-              Boolean(engagement.targetDeliveryDate),
-          )
-        : deliveryPackage.tasks.length > 0,
-      detail: requiresService
-        ? 'Add the outside services needed and assign a coordinator for each.'
-        : 'Add a task the team must complete to deliver this package.',
-    },
-    {
-      code: 'TASK_PLAN',
-      label: 'Tasks have owners and due dates',
-      complete: deliveryPackage.tasks.every(
-        (task) =>
-          Boolean(task.assignedPackageMemberId) && Boolean(task.dueDate),
-      ),
-      detail:
-        'Open tasks may continue into Control, but each one needs an owner and a due date.',
-    },
-    {
-      code: 'ALLOCATION',
-      label: budgetShortfall
-        ? 'Package budget covers estimated services'
-        : 'Agree the package budget',
-      actionLabel: budgetShortfall
-        ? 'Review package budget'
-        : 'Agree the package budget',
-      complete:
-        deliveryPackage.budgetTreatment !== 'TO_BE_ESTIMATED' &&
-        (deliveryPackage.budgetTreatment !== 'CONTROLLED_BUDGET' ||
-          (deliveryPackage.allocations.some(
-            (item) =>
-              item.fundingTreatment === 'CONTROLLED_BUDGET' && item.amount > 0,
-          ) &&
-            deliveryPackage.allocations
-              .filter((item) => item.fundingTreatment === 'CONTROLLED_BUDGET')
-              .reduce((sum, item) => sum + item.amount, 0) >=
-              deliveryPackage.serviceEngagements.reduce(
-                (sum, item) => sum + (item.estimatedAmount ?? 0),
-                0,
-              ))),
-      detail: budgetShortfall
-        ? 'The package allocation is lower than the known service estimates. Increase the allocation or revise the planned requirements.'
-        : 'Set the package spending limit before estimating service costs. If later estimates exceed it, revise the budget.',
-    },
-    {
-      code: 'COST_ESTIMATES',
-      label: 'Estimate each service',
-      complete: deliveryPackage.serviceEngagements.every(
-        (item) =>
-          item.estimatedAmount !== null &&
-          (item.estimatedAmount > 0 ||
-            ['SPONSORED', 'IN_KIND', 'INTERNAL_RESOURCE'].includes(
-              deliveryPackage.budgetTreatment,
-            )),
-      ),
-      detail:
-        'Estimate every service within the agreed package budget. Use a sponsored, in-kind or internal funding arrangement for no-cost work.',
-    },
-    {
-      code: 'DECISIONS',
-      label: 'Planning decisions resolved',
-      complete: deliveryPackage.decisions.every(
-        (decision) => decision.status !== 'OPEN',
-      ),
-      detail:
-        'Resolve or waive planning decisions before approving the baseline.',
-    },
-    {
-      code: 'BLOCKERS',
-      label: 'Critical work status',
-      actionLabel: 'Review blocked work',
-      complete:
-        deliveryPackage.health !== 'BLOCKED' &&
-        deliveryPackage.tasks.every((task) => task.status !== 'BLOCKED'),
-      detail:
-        'One or more critical tasks are blocked. Review the tasks and resolve or escalate the issue before approval.',
-    },
-  ]
+  return (deliveryPackage.submissionReadiness?.checks ?? []).map((check) => ({
+    code: check.code,
+    label: check.label,
+    complete: check.complete,
+    detail: check.detail,
+  }))
 }
 
 /**
@@ -896,7 +744,11 @@ export function DeliveryPackageWorkspaceDialog({
       const requiresService =
         deliveryPackage.deliveryStrategy === 'EXTERNAL' ||
         deliveryPackage.deliveryStrategy === 'HYBRID'
-      if (requiresService) {
+      const unassignedServiceCoordinator =
+        deliveryPackage.serviceEngagements.some(
+          (engagement) => !engagement.coordinatorPackageMemberId,
+        )
+      if (requiresService || unassignedServiceCoordinator) {
         if (deliveryPackage.serviceEngagements.length === 0) {
           setRecordKind('engagement')
         } else {
@@ -1096,6 +948,27 @@ export function DeliveryPackageWorkspaceDialog({
                   </span>
                 </InlineNotice>
               ) : deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                !deliveryPackage.submissionReadiness &&
+                !hasReviewFeedback ? (
+                <InlineNotice
+                  icon={<Icon name="Warning2" size={16} />}
+                  title="Submission readiness is unavailable"
+                  tone="warning"
+                  actions={
+                    <MainButton
+                      onClick={() => void workspace.refetch()}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Try again
+                    </MainButton>
+                  }
+                >
+                  <span className="text-sm text-foreground-muted">
+                    Reload this package before deciding whether it is ready to submit.
+                  </span>
+                </InlineNotice>
+              ) : deliveryPackage.lifecycleStatus === 'DRAFT' &&
               authorizationSnapshot?.role === 'LEAD_PLANNER' &&
               !isCurrentPackageLead ? (
                 <InlineNotice
@@ -1172,6 +1045,7 @@ export function DeliveryPackageWorkspaceDialog({
                         Open Control Centre
                       </MainButton>
                     ) : deliveryPackage.lifecycleStatus === 'DRAFT' &&
+                      deliveryPackage.submissionReadiness?.readyToSubmit &&
                       canSubmitPackageForReview ? (
                       <MainButton
                         icon={<Icon name="Send2" size={14} />}
@@ -1249,12 +1123,14 @@ export function DeliveryPackageWorkspaceDialog({
                     </>
                   ) : (
                     nextReadinessAction?.detail ??
-                    (deliveryPackage.lifecycleStatus === 'READY'
-                      ? 'The Lead Planner has confirmed this package for the event baseline.'
-                      : deliveryPackage.lifecycleStatus === 'PLANNED'
-                        ? isCurrentPackageLead
-                          ? 'Your package plan is with the Lead Planner for review.'
-                          : 'The Package Lead has submitted this plan for Lead Planner review.'
+                    (deliveryPackage.lifecycleStatus === 'PLANNED'
+                      ? isCurrentPackageLead
+                        ? 'Your package plan is with the Lead Planner for review.'
+                        : 'The Package Lead has submitted this plan for Lead Planner review.'
+                      : deliveryPackage.lifecycleStatus === 'DRAFT'
+                        ? canSubmitPackageForReview
+                          ? 'Submit this package so the Lead Planner can review it.'
+                          : `${packageLeadName} is responsible for submitting this package for review.`
                         : 'Submit the package so the Lead Planner can review it.')
                   )}
                 </InlineNotice>
@@ -1909,7 +1785,12 @@ export function DeliveryPackageWorkspaceDialog({
                                         variant="ghost"
                                       />
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
+                                    <DropdownMenuContent
+                                      align="end"
+                                      onClick={(event) =>
+                                        event.stopPropagation()
+                                      }
+                                    >
                                       {canManageDelivery ? (
                                         <DropdownMenuItem
                                           onSelect={() =>

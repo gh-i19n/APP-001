@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageSubmissionReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
@@ -214,7 +215,8 @@ public record CoordinationCommercialWorkspaceResponse(
         PackageCommercialPositionDto commercialPosition,
         PackageAttentionDto attention,
         boolean deletable,
-        boolean readyToAccept
+        boolean readyToAccept,
+        PackageSubmissionReadinessDto submissionReadiness
     ) {
         /**
          * Maps one package and all of its operational children. The event start
@@ -232,6 +234,7 @@ public record CoordinationCommercialWorkspaceResponse(
             String effectiveHealth = "BLOCKED".equals(attention.state())
                 ? PackageHealth.BLOCKED.name()
                 : item.getHealth().name();
+            var submissionReadiness = PackageSubmissionReadinessEvaluator.evaluate(view);
             return new DeliveryPackageDto(
                 item.getId(),
                 item.getVersion(),
@@ -264,10 +267,41 @@ public record CoordinationCommercialWorkspaceResponse(
                 PackageCommercialPositionDto.from(view.commercialPosition()),
                 attention,
                 view.deletable(),
-                view.readyToAccept()
+                view.readyToAccept(),
+                PackageSubmissionReadinessDto.from(submissionReadiness)
             );
         }
     }
+
+    /** Canonical package-specific checks used by both the UI and submit guard. */
+    public record PackageSubmissionReadinessDto(
+        boolean readyToSubmit,
+        List<PackageSubmissionCheckDto> checks
+    ) {
+        static PackageSubmissionReadinessDto from(
+            PackageSubmissionReadinessEvaluator.Assessment assessment
+        ) {
+            return new PackageSubmissionReadinessDto(
+                assessment.readyToSubmit(),
+                assessment.checks().stream()
+                    .map(check -> new PackageSubmissionCheckDto(
+                        check.code(),
+                        check.label(),
+                        check.detail(),
+                        check.tab(),
+                        check.complete()))
+                    .toList());
+        }
+    }
+
+    /** A package submission requirement and its recovery destination. */
+    public record PackageSubmissionCheckDto(
+        String code,
+        String label,
+        String detail,
+        String tab,
+        boolean complete
+    ) {}
 
     /**
      * Package-level attention projection. It combines task exceptions, overdue

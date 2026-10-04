@@ -1,12 +1,7 @@
+import type { PackageSubmissionCheckCode } from "../../types/coordination-commercial";
+
 export type PackageReadinessCode =
-  | "COST_ESTIMATES"
-  | "ALLOCATION"
-  | "OWNER"
-  | "DELIVERY_APPROACH"
-  | "BUDGET_TREATMENT"
-  | "TARGET_DATE"
-  | "OUTPUT"
-  | "PROVIDER"
+  | PackageSubmissionCheckCode
   | "OUTPUT_DEFINED"
   | "OUTPUT_OWNER"
   | "SERVICE_OUTPUTS"

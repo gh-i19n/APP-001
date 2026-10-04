@@ -29,6 +29,33 @@ export type DeliveryPackageStatus =
 
 export type PackageHealth = "ON_TRACK" | "AT_RISK" | "BLOCKED";
 
+export type PackageSubmissionCheckCode =
+  | "OWNER"
+  | "DELIVERY_APPROACH"
+  | "BUDGET_TREATMENT"
+  | "TARGET_DATE"
+  | "OUTPUT"
+  | "SERVICE_OUTPUTS"
+  | "PROVIDER"
+  | "COST_ESTIMATES"
+  | "ALLOCATION"
+  | "TASK_PLAN"
+  | "BLOCKERS"
+  | "DECISIONS";
+
+export interface PackageSubmissionCheck {
+  readonly code: PackageSubmissionCheckCode;
+  readonly label: string;
+  readonly detail: string;
+  readonly tab: "overview" | "budget" | "delivery" | "outputs" | "decisions";
+  readonly complete: boolean;
+}
+
+export interface PackageSubmissionReadiness {
+  readonly readyToSubmit: boolean;
+  readonly checks: readonly PackageSubmissionCheck[];
+}
+
 export type PackageScheduleWindow =
   | "PRE_EVENT"
   | "HYBRID"
@@ -273,6 +300,7 @@ export interface DeliveryPackage {
   readonly dependencies: readonly PackageDependency[];
   readonly attention: PackageAttention;
   readonly deletable: boolean;
+  readonly submissionReadiness?: PackageSubmissionReadiness;
   /**
    * True when every active engagement is accepted and every deliverable is
    * accepted or waived, so the package can be signed off. The backend never

@@ -108,10 +108,15 @@ const NEXT_STEP_COPY: Readonly<Record<string, NextStepCopy>> = {
     description: 'Make sure each task has someone responsible and a date.',
     action: 'Review tasks',
   },
-  PACKAGE_PLANS_CONFIRMED: {
-    title: 'Review and confirm the work plans',
-    description: 'Finish the team review for each part of the event plan.',
-    action: 'Review plans',
+  PACKAGE_SUBMISSIONS_COMPLETE: {
+    title: 'Complete and submit draft package plans',
+    description: 'Package Leads finish their package plans and submit them for review.',
+    action: 'Open draft packages',
+  },
+  PACKAGE_REVIEWS_COMPLETE: {
+    title: 'Review submitted package plans',
+    description: 'The Lead Planner reviews submitted packages and confirms them for the event plan.',
+    action: 'Review submitted packages',
   },
   PLANNING_WORKSPACE_INITIALIZED: {
     title: 'Set up the event plan',

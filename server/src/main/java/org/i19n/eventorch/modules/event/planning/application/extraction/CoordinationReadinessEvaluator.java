@@ -66,10 +66,14 @@ public class CoordinationReadinessEvaluator {
                 activePackages, item -> item.tasks().stream()
                         .anyMatch(task -> task.getAssignedPackageMemberId() == null
                                 || task.getDueDate() == null));
-        List<CoordinationCommercialQueryService.PackageView> unconfirmedPackages = matching(
+        List<CoordinationCommercialQueryService.PackageView> draftPackages = matching(
                 activePackages,
                 item -> item.deliveryPackage().getLifecycleStatus()
-                        != DeliveryPackageStatus.READY);
+                        == DeliveryPackageStatus.DRAFT);
+        List<CoordinationCommercialQueryService.PackageView> submittedPackages = matching(
+                activePackages,
+                item -> item.deliveryPackage().getLifecycleStatus()
+                        == DeliveryPackageStatus.PLANNED);
 
         checks.add(check(
                 "DELIVERY_PACKAGES_DEFINED",
@@ -192,13 +196,21 @@ public class CoordinationReadinessEvaluator {
                 packageReferences(incompleteTasks)));
 
         checks.add(check(
-                "PACKAGE_PLANS_CONFIRMED",
-                "Every package plan has been reviewed",
-                unconfirmedPackages.isEmpty(),
-                incompleteNames(unconfirmedPackages, item -> true,
-                        "package(s) still need Package Lead submission or Lead Planner review"),
-                packageRoute(workspace, unconfirmedPackages, "overview"),
-                packageReferences(unconfirmedPackages)));
+                "PACKAGE_SUBMISSIONS_COMPLETE",
+                "Every draft package has been submitted",
+                draftPackages.isEmpty(),
+                incompleteNames(draftPackages, item -> true,
+                        "draft package(s) still need Package Lead preparation and submission"),
+                packageRoute(workspace, draftPackages, "overview"),
+                packageReferences(draftPackages)));
+        checks.add(check(
+                "PACKAGE_REVIEWS_COMPLETE",
+                "Every submitted package has been reviewed",
+                submittedPackages.isEmpty(),
+                incompleteNames(submittedPackages, item -> true,
+                        "submitted package(s) are waiting for Lead Planner review"),
+                packageRoute(workspace, submittedPackages, "overview"),
+                packageReferences(submittedPackages)));
 
         List<PlanningDashboardSnapshotResponse.ReadinessGroup> groups = List.of(
                 group("PACKAGE_FOUNDATION", "1. Define packages",
@@ -215,7 +227,8 @@ public class CoordinationReadinessEvaluator {
                         checks, "CRITICAL_DECISIONS_RESOLVED",
                         "NO_BLOCKED_PACKAGES"),
                 group("DELIVERY_REVIEW", "5. Review and approve",
-                        checks, "PACKAGE_PLANS_CONFIRMED"));
+                        checks, "PACKAGE_SUBMISSIONS_COMPLETE",
+                        "PACKAGE_REVIEWS_COMPLETE"));
         boolean ready = checks.stream().allMatch(
                 PlanningDashboardSnapshotResponse.ReadinessCheck::complete);
         return new Result(ready, groups);

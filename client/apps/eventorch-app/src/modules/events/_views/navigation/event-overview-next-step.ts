@@ -1,7 +1,11 @@
-import type { EventAuthorizationSnapshot } from "../../lib/event-authorization";
+import {
+  canEventAction,
+  type EventAuthorizationSnapshot,
+} from "../../lib/event-authorization";
 import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type {
   DeliveryPackage,
+  PackageSubmissionCheck,
   PackageTeamMember,
 } from "../../types/coordination-commercial";
 import type { EventRole } from "../../types/orchestration";
@@ -22,8 +26,33 @@ interface CoordinationNextStepInput {
   readonly packages: readonly DeliveryPackage[];
 }
 
-function packageHref(eventId: string, deliveryPackage: DeliveryPackage): string {
-  return `/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=overview`;
+function packageHref(
+  eventId: string,
+  deliveryPackage: DeliveryPackage,
+  tab: PackageSubmissionCheck["tab"] = "overview",
+): string {
+  return `/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=${tab}`;
+}
+
+function nextSubmissionCheck(
+  deliveryPackage: DeliveryPackage,
+): PackageSubmissionCheck | undefined {
+  return deliveryPackage.submissionReadiness?.checks.find(
+    (check) => !check.complete,
+  );
+}
+
+function packageLeadName(
+  deliveryPackage: DeliveryPackage,
+  teamMembers: readonly EventTeamMemberResponse[],
+): string {
+  const lead = deliveryPackage.packageTeam.find(
+    (member) => member.role === "ACCOUNTABLE",
+  );
+  return (
+    teamMembers.find((member) => member.id === lead?.teamMemberId)?.name ??
+    "the Package Lead"
+  );
 }
 
 function currentPackageMember(
@@ -138,15 +167,59 @@ export function coordinationRoleNextStep({
       };
     }
 
+    const budgetToAgree = activePackages.find(
+      (deliveryPackage) =>
+        deliveryPackage.lifecycleStatus === "DRAFT" &&
+        nextSubmissionCheck(deliveryPackage)?.code === "ALLOCATION",
+    );
+    if (budgetToAgree) {
+      return {
+        title: `Agree the budget for ${budgetToAgree.name}`,
+        description:
+          "The Package Lead cannot submit this plan until its service estimates are covered by an agreed package budget.",
+        action: "Review package budget",
+        href: packageHref(eventId, budgetToAgree, "budget"),
+      };
+    }
+
     const beingPrepared = activePackages.find(
       (deliveryPackage) => deliveryPackage.lifecycleStatus === "DRAFT",
     );
     if (beingPrepared) {
+      const nextCheck = nextSubmissionCheck(beingPrepared);
+      if (beingPrepared.reviewFeedback?.trim()) {
+        const leadName = packageLeadName(beingPrepared, teamMembers);
+        return {
+          title: `Waiting for ${leadName} to update ${beingPrepared.name}`,
+          description:
+            "The Lead Planner requested changes. The Package Lead needs to address the feedback and submit the plan again.",
+          action: "View requested changes",
+          href: packageHref(eventId, beingPrepared),
+        };
+      }
+      if (beingPrepared.submissionReadiness?.readyToSubmit) {
+        const leadName = packageLeadName(beingPrepared, teamMembers);
+        return {
+          title: `${beingPrepared.name} is ready for submission`,
+          description: `${leadName} needs to submit the package before you can review it.`,
+          action: "View package",
+          href: packageHref(eventId, beingPrepared),
+        };
+      }
+      if (nextCheck) {
+        const leadName = packageLeadName(beingPrepared, teamMembers);
+        return {
+          title: `Waiting for ${leadName}`,
+          description: `${leadName} needs to complete “${nextCheck.label}” before ${beingPrepared.name} can be submitted for review.`,
+          action: "View package",
+          href: packageHref(eventId, beingPrepared, nextCheck.tab),
+        };
+      }
       return {
         title: "Track package preparation",
         description:
           `${beingPrepared.name} is still being prepared by its Package Lead. ` +
-          "Review its progress and follow up if the team needs support.",
+          "The submission readiness details are unavailable; reload the package before following up.",
         action: "View package",
         href: packageHref(eventId, beingPrepared),
       };
@@ -184,12 +257,51 @@ export function coordinationRoleNextStep({
       deliveryPackage.lifecycleStatus === "DRAFT",
   );
   if (accountableDraft) {
+    const { deliveryPackage } = accountableDraft;
+    const nextCheck = nextSubmissionCheck(deliveryPackage);
+    if (deliveryPackage.reviewFeedback?.trim()) {
+      return {
+        title: `Update ${deliveryPackage.name}`,
+        description: deliveryPackage.reviewFeedback,
+        action: "Address requested changes",
+        href: packageHref(eventId, deliveryPackage),
+      };
+    }
+    if (deliveryPackage.submissionReadiness?.readyToSubmit) {
+      return {
+        title: `Submit ${deliveryPackage.name} for review`,
+        description:
+          "The package plan meets its submission checks. Send it to the Lead Planner for review.",
+        action: "Open package to submit",
+        href: packageHref(eventId, deliveryPackage),
+      };
+    }
+    if (
+      nextCheck?.code === "ALLOCATION" &&
+      !canEventAction(authorization, "MANAGE_COMMERCIALS")
+    ) {
+      return {
+        title: "Waiting for the package budget",
+        description:
+          "A Lead Planner or financial owner must agree a budget that covers the service estimates before this package can be submitted.",
+        action: "View package budget",
+        href: packageHref(eventId, deliveryPackage, "budget"),
+      };
+    }
+    if (nextCheck) {
+      return {
+        title: nextCheck.label,
+        description: nextCheck.detail,
+        action: "Continue package plan",
+        href: packageHref(eventId, deliveryPackage, nextCheck.tab),
+      };
+    }
     return {
-      title: `Continue ${accountableDraft.deliveryPackage.name}`,
+      title: `Continue ${deliveryPackage.name}`,
       description:
-        "Finish the package plan and submit it to the Lead Planner for review when it is ready.",
+        "Submission readiness details are unavailable. Reload the package before deciding what it needs.",
       action: "Open your package",
-      href: packageHref(eventId, accountableDraft.deliveryPackage),
+      href: packageHref(eventId, deliveryPackage),
     };
   }
 
@@ -297,9 +409,37 @@ export function coordinationRoleNextStep({
       (deliveryPackage) => deliveryPackage.lifecycleStatus === "DRAFT",
     );
     if (beingPrepared) {
+      const nextCheck = nextSubmissionCheck(beingPrepared);
+      const leadName = packageLeadName(beingPrepared, teamMembers);
+      if (beingPrepared.reviewFeedback?.trim()) {
+        return {
+          title: `Waiting for ${leadName} to update ${beingPrepared.name}`,
+          description:
+            "The Lead Planner requested changes. The Package Lead needs to address the feedback and submit the plan again.",
+          action: "View requested changes",
+          href: packageHref(eventId, beingPrepared),
+        };
+      }
+      if (beingPrepared.submissionReadiness?.readyToSubmit) {
+        return {
+          title: `${beingPrepared.name} is ready for submission`,
+          description: `${leadName} needs to submit the package before it can be reviewed.`,
+          action: "View package",
+          href: packageHref(eventId, beingPrepared),
+        };
+      }
+      if (nextCheck) {
+        return {
+          title: "Check package preparation",
+          description: `${leadName} needs to complete “${nextCheck.label}” before ${beingPrepared.name} can be submitted for review.`,
+          action: "View package",
+          href: packageHref(eventId, beingPrepared, nextCheck.tab),
+        };
+      }
       return {
         title: "Check package preparation",
-        description: `${beingPrepared.name} is being prepared before it can be submitted for approval.`,
+        description:
+          "Submission readiness details are unavailable. Reload the package before deciding what it needs.",
         action: "View package",
         href: packageHref(eventId, beingPrepared),
       };

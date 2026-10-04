@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PackageDependencyGraphValidator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageSubmissionReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
@@ -1490,105 +1491,23 @@ public class DeliveryPackageCommandService {
 
     /** Enforces the minimum package definition before work becomes executable. */
     private void validateReady(DeliveryPackage deliveryPackage) {
-        if (deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.UNDECIDED) {
-            throw new IllegalStateException("Choose how the package will be delivered.");
-        }
-        if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.TO_BE_ESTIMATED) {
-            throw new IllegalStateException("Define the package's budget treatment.");
-        }
-        if (deliveryPackage.getTargetStartDate() == null || deliveryPackage.getTargetEndDate() == null) {
-            throw new IllegalStateException("Set the package preparation start and target dates.");
-        }
-        boolean hasOwner = commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
-            .anyMatch(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE);
-        if (!hasOwner) {
-            throw new IllegalStateException("Assign exactly one accountable package owner.");
-        }
-        var deliverables = commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
-        if (deliverables.isEmpty()) {
-            throw new IllegalStateException("Define at least one accepted-output deliverable.");
-        }
-        if (deliverables.stream().anyMatch(item -> item.getOwnerPackageMemberId() == null)) {
-            throw new IllegalStateException(
-                "Assign a preparation owner to every package deliverable.");
-        }
-        if (deliverables.stream().anyMatch(item -> item.getDueDate() == null
-            || item.getAcceptanceCriteria() == null
-            || item.getAcceptanceCriteria().isBlank())) {
-            throw new IllegalStateException(
-                "Set acceptance criteria and a due date for every package deliverable.");
-        }
-        var engagements = commercialPort.findActiveEngagementsByPackageId(
-            deliveryPackage.getId());
-        for (var engagement : engagements) {
-            boolean hasServiceDeliverable = deliverables.stream().anyMatch(item ->
-                engagement.getId().equals(item.getServiceEngagementId()));
-            if (!hasServiceDeliverable
-                && (engagement.getCompletionCheck() == null
-                    || engagement.getCompletionCheck().isBlank())) {
-                throw new IllegalStateException(
-                    "Define a service deliverable or a service completion check for each provider service before submitting the package.");
-            }
-        }
-        if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
-                || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
-            && engagements.isEmpty()) {
-            throw new IllegalStateException(
-                "External and hybrid packages require a service engagement.");
-        }
-        if (engagements.stream().anyMatch(item -> item.getEstimatedAmount() == null
-            || (item.getEstimatedAmount().signum() <= 0
-                && (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
-                    || deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CLIENT_DIRECT)))) {
-            throw new IllegalStateException("Estimate every supplier service before submitting the package plan.");
-        }
-        if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
-                || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
-            && engagements.stream().anyMatch(item -> item.getTargetDeliveryDate() == null)) {
-            throw new IllegalStateException(
-                "Set a target delivery date for every provider service.");
-        }
-        if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
-            BigDecimal allocated = commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()).stream()
-                .filter(item -> item.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)
-                .map(item -> item.getAmount() == null ? BigDecimal.ZERO : item.getAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal estimated = engagements.stream().map(item -> item.getEstimatedAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (allocated.signum() <= 0 || allocated.compareTo(estimated) < 0) {
-                throw new IllegalStateException("Set aside a package budget covering the supplier estimates.");
-            }
-        }
-        if (engagements.stream()
-            .anyMatch(item -> item.getCoordinatorPackageMemberId() == null)) {
-            throw new IllegalStateException(
-                "Assign an internal coordinator to every provider service.");
-        }
         var packageTasks = collaborationService
             .listTasks(tenantContext.getOrganizationId(), deliveryPackage.getEventId(), "COORDINATION")
             .stream()
             .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
             .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
             .toList();
-        if (deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.INTERNAL
-            && packageTasks.isEmpty()) {
-            throw new IllegalStateException(
-                "Add at least one task for an internally delivered package.");
-        }
-        if (packageTasks.stream().anyMatch(item -> item.getAssignedPackageMemberId() == null
-            || item.getDueDate() == null)) {
-            throw new IllegalStateException(
-                "Assign an owner and due date to every package task.");
-        }
-        if (deliveryPackage.getHealth() == PackageHealth.BLOCKED
-            || packageTasks.stream().anyMatch(item -> "BLOCKED".equals(item.getStatus()))) {
-            throw new IllegalStateException(
-                "Resolve or escalate blocked package work before approving the plan.");
-        }
-        if (commercialPort.findDecisionsByPackageId(deliveryPackage.getId()).stream()
-            .anyMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN)) {
-            throw new IllegalStateException(
-                "Resolve or waive open package decisions before approving the plan.");
+        var readiness = PackageSubmissionReadinessEvaluator.evaluate(
+            deliveryPackage,
+            commercialPort.findActivePackageTeam(deliveryPackage.getId()),
+            commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()),
+            commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()),
+            packageTasks,
+            commercialPort.findDecisionsByPackageId(deliveryPackage.getId()));
+        var blocker = readiness.firstBlocker();
+        if (blocker != null) {
+            throw new IllegalStateException(blocker.detail());
         }
     }
 

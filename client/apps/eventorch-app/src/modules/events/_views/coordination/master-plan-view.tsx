@@ -69,7 +69,8 @@ const readinessActions: Readonly<Record<string, string>> = {
   CRITICAL_DECISIONS_RESOLVED: 'Resolve open planning decisions',
   NO_BLOCKED_PACKAGES: 'Resolve blocked packages',
   COORDINATION_TASKS_OWNED: 'Assign task owners and due dates',
-  PACKAGE_PLANS_CONFIRMED: 'Submit and review package plans',
+  PACKAGE_SUBMISSIONS_COMPLETE: 'Complete and submit draft package plans',
+  PACKAGE_REVIEWS_COMPLETE: 'Review submitted package plans',
 }
 
 function readinessAction(check: PlanningReadinessCheck): string {
@@ -605,7 +606,6 @@ export function MasterPlanView() {
                 isLoading={workspaceQuery.isLoading}
                 packages={activePackages}
                 currency={currency}
-                readinessChecks={readinessChecks}
                 coordinationComplete={coordinationComplete}
                 layout={packageLayout}
                 teamMembers={teamQuery.data ?? []}

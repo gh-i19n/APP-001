@@ -17,10 +17,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import type {
-  EventTeamMemberResponse,
-  PlanningReadinessCheck,
-} from "../../types/corporate-planning";
+import type { EventTeamMemberResponse } from "../../types/corporate-planning";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import {
   PACKAGE_HEALTH_LABELS,
@@ -51,7 +48,6 @@ interface DeliveryPackageBoardProps {
   readonly archived?: boolean;
   readonly finished?: boolean;
   readonly currency?: string;
-  readonly readinessChecks?: readonly PlanningReadinessCheck[];
   readonly coordinationComplete?: boolean;
   readonly layout?: "cards" | "table";
 }
@@ -67,7 +63,6 @@ function healthVariant(
 /** Gives package lifecycle labels their semantic badge color. */
 function packageStatusVariant(
   deliveryPackage: DeliveryPackage,
-  statusLabel: string,
   archived: boolean,
   finished: boolean,
   coordinationComplete: boolean,
@@ -75,8 +70,10 @@ function packageStatusVariant(
   if (archived || finished) return "secondary";
   if (coordinationComplete) return "info";
   if (
-    statusLabel === "Changes requested" ||
-    statusLabel === "Awaiting submission" ||
+    (deliveryPackage.lifecycleStatus === "DRAFT" &&
+      Boolean(deliveryPackage.reviewFeedback)) ||
+    (deliveryPackage.lifecycleStatus === "DRAFT" &&
+      deliveryPackage.submissionReadiness?.readyToSubmit) ||
     deliveryPackage.lifecycleStatus === "PLANNED"
   ) {
     return "warning";
@@ -177,7 +174,6 @@ export function DeliveryPackageBoard({
   archived = false,
   finished = false,
   currency = "GBP",
-  readinessChecks = [],
   coordinationComplete = false,
   layout = "table",
 }: DeliveryPackageBoardProps) {
@@ -222,25 +218,16 @@ export function DeliveryPackageBoard({
   }
 
   const packageRows = packages.map((deliveryPackage) => {
-    const nextAction = coordinationComplete
-      ? undefined
-      : readinessChecks.find(
-          (check) =>
-            !check.complete &&
-            check.references.some(
-              (reference) =>
-                reference.type === "DELIVERY_PACKAGE" &&
-                reference.id === deliveryPackage.id,
-            ),
-        );
+    const nextSubmissionCheck = deliveryPackage.submissionReadiness?.checks.find(
+      (check) => !check.complete,
+    );
     const packageHref = eventId
       ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}`
       : undefined;
-    const readinessTab = nextAction?.route
-      ? new URLSearchParams(
-          nextAction.route.split("?")[1]?.split("#")[0] ?? "",
-        ).get("tab")
-      : null;
+    const readinessTab =
+      deliveryPackage.lifecycleStatus === "DRAFT"
+        ? nextSubmissionCheck?.tab
+        : undefined;
     const workspaceHref =
       packageHref && readinessTab && PACKAGE_WORKSPACE_TABS.has(readinessTab)
         ? `${packageHref}?tab=${encodeURIComponent(readinessTab)}`
@@ -255,16 +242,15 @@ export function DeliveryPackageBoard({
               deliveryPackage.reviewFeedback
             ? "Changes requested"
             : deliveryPackage.lifecycleStatus === "DRAFT" &&
-                nextAction?.code === "PACKAGE_PLANS_CONFIRMED"
-              ? "Awaiting submission"
-              : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
+                deliveryPackage.submissionReadiness?.readyToSubmit
+              ? "Ready to submit"
+            : PACKAGE_STATUS_LABELS[deliveryPackage.lifecycleStatus];
     return {
       deliveryPackage,
       workspaceHref,
       statusLabel,
       statusVariant: packageStatusVariant(
         deliveryPackage,
-        statusLabel,
         archived,
         finished,
         coordinationComplete,
@@ -385,7 +371,12 @@ export function DeliveryPackageBoard({
   return (
     <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {packageRows.map(
-        ({ deliveryPackage, workspaceHref, statusLabel, statusVariant }) => {
+        ({
+          deliveryPackage,
+          workspaceHref,
+          statusLabel,
+          statusVariant,
+        }) => {
           return (
             <article
               className={
