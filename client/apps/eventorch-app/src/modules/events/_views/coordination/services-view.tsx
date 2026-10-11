@@ -1,6 +1,8 @@
 'use client'
 
+import { Badge } from '@eventorch/ui/components/badge'
 import { EmptyState } from '@eventorch/ui/components/empty-state'
+import { Input } from '@eventorch/ui/components/input'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageContainer } from '@eventorch/ui/components/page-container'
@@ -24,7 +26,7 @@ import {
   useEventAuthorization,
   useEventTeamMembers,
 } from '../../hooks/use-planner-event'
-import { canEventAction, canSourceService } from '../../lib/event-authorization'
+import { canSourceService } from '../../lib/event-authorization'
 import type {
   DeliveryPackage,
   ServiceEngagement,
@@ -32,10 +34,10 @@ import type {
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   DELIVERY_STRATEGY_LABELS,
-  ENGAGEMENT_PHASES,
+  SERVICE_REGISTER_PHASES,
+  serviceRegisterPhase,
   serviceStatusLabel,
-  type EngagementPhaseKey,
-  engagementPhase,
+  type ServiceRegisterPhase,
 } from './planner-language'
 
 /** Formats a provider need with the event's own currency, no decimals. */
@@ -62,23 +64,97 @@ function formatDate(iso: string | null): string | null {
   }).format(parsed)
 }
 
-// Each sourcing phase gets one restrained text colour — no pills, no dots. The
-// only phase that demands attention (still needs sourcing) reads warning; work
-// that is moving or secured reads primary; finished work reads success; the
-// rest stays quiet. This keeps the register scannable without decoration.
-const PHASE_TONE: Record<EngagementPhaseKey, string> = {
-  TO_SOURCE: 'text-warning',
-  IN_MARKET: 'text-primary',
-  SECURED: 'text-primary',
-  IN_DELIVERY: 'text-primary',
-  DELIVERED: 'text-success',
-  CANCELLED: 'text-foreground-muted',
+const PHASE_BADGE_VARIANT: Record<
+  ServiceRegisterPhase,
+  'warning' | 'primary' | 'danger' | 'success' | 'secondary'
+> = {
+  NEEDS_SETUP: 'warning',
+  TO_SOURCE: 'warning',
+  IN_MARKET: 'primary',
+  AWAITING_APPROVAL: 'warning',
+  NEEDS_REVISION: 'danger',
+  NEEDS_AGREEMENT: 'warning',
+  SECURED: 'primary',
+  IN_DELIVERY: 'primary',
+  DELIVERED: 'success',
+  CANCELLED: 'secondary',
 }
 
 /** One flattened provider need paired with the package that owns it. */
 interface ServiceNeed {
   readonly engagement: ServiceEngagement
   readonly deliveryPackage: DeliveryPackage
+}
+
+function getRegisterStatusLabel(need: ServiceNeed): string {
+  const { engagement } = need
+  const phase = serviceRegisterPhase(engagement)
+  if (phase === 'NEEDS_SETUP') {
+    return !engagement.estimatedAmount || engagement.estimatedAmount <= 0
+      ? 'Estimate needed'
+      : 'Choose fulfilment route'
+  }
+  if (
+    phase === 'NEEDS_REVISION' ||
+    phase === 'NEEDS_AGREEMENT' ||
+    phase === 'AWAITING_APPROVAL'
+  ) {
+    return serviceStatusLabel(engagement)
+  }
+  if (phase === 'IN_MARKET' && engagement.sourcingRoute === 'RFP') {
+    return serviceStatusLabel(engagement)
+  }
+  if (
+    phase === 'TO_SOURCE' &&
+    engagement.sourcingRoute === 'DIRECT_BOOKING'
+  ) {
+    return 'Booking proposal needed'
+  }
+  if (
+    phase === 'TO_SOURCE' &&
+    engagement.sourcingRoute === 'OTHER_ARRANGEMENT'
+  ) {
+    return 'Arrangement confirmation needed'
+  }
+  if (phase === 'SECURED') return 'Provider secured'
+  if (phase === 'IN_DELIVERY') return 'Provider work underway'
+  if (phase === 'DELIVERED') return serviceStatusLabel(engagement)
+  return serviceStatusLabel(engagement)
+}
+
+function getRegisterActionLabel(
+  need: ServiceNeed,
+  canApprove: boolean,
+): string {
+  const { engagement } = need
+  switch (serviceRegisterPhase(engagement)) {
+    case 'NEEDS_SETUP':
+      return !engagement.estimatedAmount || engagement.estimatedAmount <= 0
+        ? 'Review package'
+        : 'Choose route'
+    case 'TO_SOURCE':
+      if (engagement.sourcingRoute === 'DIRECT_BOOKING')
+        return 'Submit booking'
+      if (engagement.sourcingRoute === 'OTHER_ARRANGEMENT')
+        return 'Confirm arrangement'
+      return 'Prepare RFP'
+    case 'IN_MARKET':
+      return 'View sourcing'
+    case 'AWAITING_APPROVAL':
+      return canApprove ? 'Review approval' : 'View approval status'
+    case 'NEEDS_REVISION':
+      return 'Revise booking'
+    case 'NEEDS_AGREEMENT':
+      return 'Add agreement'
+    case 'SECURED':
+      return 'View service'
+    case 'IN_DELIVERY':
+      return 'View delivery'
+    case 'DELIVERED':
+      return 'Review completion'
+    case 'CANCELLED':
+      return 'View history'
+  }
 }
 
 interface SourcingPositionProps {
@@ -92,46 +168,28 @@ function SourcingPosition({ currency, needs }: SourcingPositionProps) {
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
     0,
   )
-  const countInPhase = (...keys: EngagementPhaseKey[]) =>
-    needs.filter((need) =>
-      keys.includes(engagementPhase(need.engagement.lifecycleStatus)),
-    ).length
-  const toSource = countInPhase('TO_SOURCE')
-
   const figures: readonly {
     readonly icon: AnyIconName
     readonly label: string
     readonly value: string
     readonly tone?: string
   }[] = [
-    { icon: 'Briefcase', label: 'External services', value: String(needs.length) },
+      {
+        icon: 'Briefcase',
+        label: 'Provider services',
+        value: String(needs.length),
+      },
     {
       icon: 'WalletMoney',
       label: 'Estimated spend',
       value: formatMoney(estimatedTotal, currency),
-    },
-    {
-      icon: 'SearchNormal',
-      label: 'To source',
-      value: String(toSource),
-      tone: PHASE_TONE.TO_SOURCE,
-    },
-    {
-      icon: 'DocumentText',
-      label: 'In market',
-      value: String(countInPhase('IN_MARKET')),
-    },
-    {
-      icon: 'TickCircle',
-      label: 'Secured & delivering',
-      value: String(countInPhase('SECURED', 'IN_DELIVERY', 'DELIVERED')),
     },
   ]
 
   return (
     <section
       aria-label='Sourcing position'
-      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-5')}
+      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:max-w-2xl')}
     >
       {figures.map((figure) => (
         <dl
@@ -171,6 +229,8 @@ interface ServiceRowProps {
   readonly need: ServiceNeed
   readonly currency: string
   readonly sourceHref: string | null
+  readonly packageHref: string | null
+  readonly canApprove: boolean
 }
 
 /**
@@ -180,79 +240,87 @@ interface ServiceRowProps {
  * (need → estimate → sourcing → award → delivery → acceptance) is worked in one
  * place. Services projects and hands off; it never mutates the model itself.
  */
-function ServiceRow({ need, currency, sourceHref }: ServiceRowProps) {
+function ServiceRow({
+  need,
+  currency,
+  sourceHref,
+  packageHref,
+  canApprove,
+}: ServiceRowProps) {
   const { engagement } = need
-  const phase = engagementPhase(engagement.lifecycleStatus)
+  const phase = serviceRegisterPhase(engagement)
   const target = formatDate(engagement.targetDeliveryDate)
-  const isSourceable = phase === 'TO_SOURCE' || phase === 'IN_MARKET'
-  // A service that carries no money yet (null or 0) still renders as "US$0", so
-  // flag the figure in the danger tone: an un-costed provider need is a gap the
-  // planner needs to close before it can be sourced against a real budget.
-  const uncosted = !engagement.estimatedAmount
+  const uncosted =
+    !engagement.estimatedAmount || engagement.estimatedAmount <= 0
 
   return (
-    <div
+    <article
       className={cn(
-        'grid grid-cols-1 gap-3 py-4',
-        'md:grid-cols-[1fr_auto] md:items-start md:gap-6',
+        'grid grid-cols-1 gap-4 px-3 py-4',
+        'md:grid-cols-[minmax(0,1fr)_11rem] md:gap-8',
       )}
     >
-      <div className={cn('min-w-0')}>
-        <div className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1')}>
-          <p className={cn('m-0 text-sm font-semibold text-foreground')}>
-            {engagement.name}
-          </p>
-          <span className={cn('text-xs font-medium', PHASE_TONE[phase])}>
-            {serviceStatusLabel(engagement)}
+      <div className='min-w-0'>
+        <h3 className='m-0 text-sm font-semibold text-foreground'>
+          {engagement.name}
+        </h3>
+        <div className='mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs'>
+          <Badge variant={PHASE_BADGE_VARIANT[phase]}>
+            {getRegisterStatusLabel(need)}
+          </Badge>
+          <span className='text-foreground-muted'>
+            <NumericText>
+              {target ? `Target ${target}` : 'No target delivery date'}
+            </NumericText>
           </span>
         </div>
         <p
           className={cn(
-            'm-0 mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted',
+            'm-0 mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-foreground-muted',
           )}
         >
           {engagement.brief}
-        </p>
-        <p className={cn('m-0 mt-2 text-xs text-foreground-muted')}>
-          <NumericText>
-            {target ? `Target delivery ${target}` : 'No target delivery date'}
-          </NumericText>
         </p>
       </div>
 
       <div
         className={cn(
-          'flex items-center justify-between gap-4 md:flex-col md:items-end md:justify-start md:gap-2',
+          'flex items-end justify-between gap-4 md:flex-col md:items-end md:justify-between',
         )}
       >
         <div className={cn('md:text-right')}>
           <p
             className={cn(
               'm-0 text-sm font-semibold',
-              // uncosted ? 'text-danger' : 'text-foreground',
             )}
           >
             <NumericText>
-              {formatMoney(engagement.estimatedAmount, currency)}
+              {uncosted ? '—' : formatMoney(engagement.estimatedAmount, currency)}
             </NumericText>
           </p>
           <p
             className={cn(
               'm-0 text-xs',
-              // uncosted ? 'text-danger' : 'text-foreground-muted',
-              // uncosted ? 'text-danger' : 'text-foreground-muted',
             )}
           >
             {uncosted ? 'Needs estimate' : 'estimated'}
           </p>
         </div>
-        {sourceHref && !uncosted ? (
-          <MainButton href={sourceHref} size='sm' variant='primaryOutline'>
-            {isSourceable ? 'Source' : 'View sourcing'}
+        {sourceHref ? (
+          <MainButton
+            href={
+              phase === 'NEEDS_SETUP' && uncosted
+                ? (packageHref ?? sourceHref)
+                : sourceHref
+            }
+            size='sm'
+            variant='primaryOutline'
+          >
+            {getRegisterActionLabel(need, canApprove)}
           </MainButton>
         ) : null}
       </div>
-    </div>
+    </article>
   )
 }
 
@@ -263,6 +331,8 @@ interface PackageGroupProps {
   readonly ownerName: string | null
   readonly masterPlanHref: string | null
   readonly workspaceHref: (need: ServiceNeed) => string | null
+  readonly packageHref: (need: ServiceNeed) => string | null
+  readonly canApprove: boolean
 }
 
 /**
@@ -278,6 +348,8 @@ function PackageGroup({
   ownerName,
   masterPlanHref,
   workspaceHref,
+  packageHref,
+  canApprove,
 }: PackageGroupProps) {
   const subtotal = needs.reduce(
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
@@ -285,45 +357,49 @@ function PackageGroup({
   )
 
   return (
-    <section className={cn('mt-8')}>
-      <div className={cn('flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1')}>
-        <div className={cn('min-w-0')}>
-          <p className={cn('m-0 text-xs font-semibold uppercase tracking-widest text-primary')}>
-            <NumericText>{deliveryPackage.packageCode}</NumericText>
-          </p>
+    <section
+      aria-labelledby={`service-package-${deliveryPackage.id}`}
+      className='mt-6 overflow-hidden rounded-lg border border-border bg-surface'
+    >
+      <div className='grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 bg-surface-subtle px-5 py-4'>
+        <h2
+          className='m-0 min-w-0 text-base font-semibold tracking-tight text-foreground'
+          id={`service-package-${deliveryPackage.id}`}
+        >
           {masterPlanHref ? (
             <a
-              className={cn(
-                'mt-1 inline-block text-base font-semibold tracking-tight text-foreground no-underline hover:text-primary',
-              )}
+              className='text-inherit no-underline hover:text-primary'
               href={masterPlanHref}
             >
               {deliveryPackage.name}
             </a>
           ) : (
-            <p className={cn('m-0 mt-1 text-base font-semibold tracking-tight text-foreground')}>
-              {deliveryPackage.name}
-            </p>
+            deliveryPackage.name
           )}
-          <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
-            {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
-            {ownerName ? ` · ${ownerName}` : ''}
-          </p>
-        </div>
-        <p className={cn('m-0 text-xs text-foreground-muted')}>
+        </h2>
+        <p className='m-0 text-right text-base font-semibold tracking-tight text-foreground'>
+          <NumericText>{deliveryPackage.packageCode.toLowerCase()}</NumericText>
+        </p>
+        <p className='m-0 text-xs text-foreground-muted'>
+          {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
+          {ownerName ? ` · ${ownerName}` : ''}
+        </p>
+        <p className='m-0 text-right text-xs text-foreground-muted'>
           <NumericText>
             {`${needs.length} service${needs.length === 1 ? '' : 's'} · ${formatMoney(subtotal, currency)} estimated`}
           </NumericText>
         </p>
       </div>
 
-      <div className={cn('mt-2 divide-y divide-border rounded-xl bg-surface px-5')}>
+      <div className='space-y-1 p-2'>
         {needs.map((need) => (
           <ServiceRow
             key={need.engagement.id}
             currency={currency}
             need={need}
+            packageHref={packageHref(need)}
             sourceHref={workspaceHref(need)}
+            canApprove={canApprove}
           />
         ))}
       </div>
@@ -353,17 +429,15 @@ export function ServicesView() {
         permissions: authorization.data.myPermissions,
       }
     : null
-  // Sourcing is a governance action, so only a coordination governor sees the
-  // routes into Vendors. Everyone else reads the register (navigation to a
-  // mutation surface would only dead-end at a permission wall on Vendors).
-  const canSource = canEventAction(actor, 'GOVERN_COORDINATION')
+  const canApprove = authorization.data?.myEventRole === 'LEAD_PLANNER'
   const currentTeamMemberId =
     teamQuery.data?.find((member) => member.userId === session?.user.id)?.id ??
     null
 
-  const [phaseFilter, setPhaseFilter] = useState<EngagementPhaseKey | 'ALL'>(
+  const [phaseFilter, setPhaseFilter] = useState<ServiceRegisterPhase | 'ALL'>(
     'ALL',
   )
+  const [search, setSearch] = useState('')
 
   const workspace = workspaceQuery.data
   const currency =
@@ -395,7 +469,7 @@ export function ServicesView() {
         deliveryPackage.serviceEngagements
           .filter(
             (engagement) =>
-              engagementPhase(engagement.lifecycleStatus) !== 'CANCELLED',
+              serviceRegisterPhase(engagement) !== 'CANCELLED',
           )
           .map((engagement) => ({ engagement, deliveryPackage })),
       ),
@@ -406,9 +480,9 @@ export function ServicesView() {
   // never render controls for an empty collection.
   const presentPhases = useMemo(
     () =>
-      ENGAGEMENT_PHASES.filter((phase) =>
+      SERVICE_REGISTER_PHASES.filter((phase) =>
         allNeeds.some(
-          (need) => engagementPhase(need.engagement.lifecycleStatus) === phase.key,
+          (need) => serviceRegisterPhase(need.engagement) === phase.key,
         ),
       ),
     [allNeeds],
@@ -418,14 +492,27 @@ export function ServicesView() {
     phaseFilter === 'ALL'
       ? allNeeds
       : allNeeds.filter(
-          (need) => engagementPhase(need.engagement.lifecycleStatus) === phaseFilter,
+          (need) => serviceRegisterPhase(need.engagement) === phaseFilter,
         )
+
+  const normalizedSearch = search.trim().toLocaleLowerCase()
+  const searchedNeeds = visibleNeeds.filter(
+    ({ engagement, deliveryPackage }) =>
+      !normalizedSearch ||
+      [
+        engagement.name,
+        engagement.brief,
+        deliveryPackage.name,
+        deliveryPackage.packageCode,
+        getRegisterStatusLabel({ engagement, deliveryPackage }),
+      ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)),
+  )
 
   // Re-group the visible needs back under their package, preserving package
   // order as it appears in the workspace.
   const groups = useMemo(() => {
     const byPackage = new Map<string, ServiceNeed[]>()
-    for (const need of visibleNeeds) {
+    for (const need of searchedNeeds) {
       const bucket = byPackage.get(need.deliveryPackage.id) ?? []
       bucket.push(need)
       byPackage.set(need.deliveryPackage.id, bucket)
@@ -436,11 +523,7 @@ export function ServicesView() {
         deliveryPackage: item,
         needs: byPackage.get(item.id) ?? [],
       }))
-  }, [activePackages, visibleNeeds])
-
-  const toSourceCount = allNeeds.filter(
-    (need) => engagementPhase(need.engagement.lifecycleStatus) === 'TO_SOURCE',
-  ).length
+  }, [activePackages, searchedNeeds])
 
   // A coordinator may open only the service assigned to them. A Package Lead
   // owns every provider service in their package; the Lead Planner owns all.
@@ -460,6 +543,19 @@ export function ServicesView() {
       ? `/events/${eventId}/coordination/master-plan?packageId=${packageId}`
       : null
 
+  const packageHref = (need: ServiceNeed): string | null =>
+    eventId
+      ? `/events/${eventId}/coordination/packages/${need.deliveryPackage.id}?tab=delivery&serviceId=${need.engagement.id}`
+      : null
+
+  const firstNextStep = allNeeds.find((need) => {
+    const phase = serviceRegisterPhase(need.engagement)
+    return (
+      !['SECURED', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(phase) &&
+      workspaceHref(need) !== null
+    )
+  })
+
   const hasNeeds = allNeeds.length > 0
   const hasPackages = activePackages.length > 0
 
@@ -469,19 +565,19 @@ export function ServicesView() {
         <PageContainer as="section" className={cn('pb-12 pt-8 lg:pb-16')}>
           <PageHeader
             actions={
-              canSource && eventId && toSourceCount > 0 ? (
+              firstNextStep ? (
                 <MainButton
-                  href={`/events/${eventId}/coordination/vendors`}
+                  href={workspaceHref(firstNextStep) ?? undefined}
                   icon={<Icon name='People' size={14} />}
                   isLeftIconVisible
                   variant='primary'
                 >
-                  Start sourcing
+                  Review next service
                 </MainButton>
               ) : undefined
             }
-            description='Every outcome that needs an outside provider, what it is estimated to cost, and how far each need has moved toward a signed vendor.'
-            title='Source every external provider need'
+            description='Track provider needs across supplier quotes, direct bookings, and confirmed arrangements. Open a service to continue its next step.'
+            title='External services'
           />
 
           {workspaceQuery.isError ? (
@@ -571,32 +667,56 @@ export function ServicesView() {
             <>
               <SourcingPosition currency={currency} needs={allNeeds} />
 
-              {/* Phase filter — only phases with work appear, plus an All reset.
-                  A single-select toggle keeps the register to one funnel slice. */}
-              {presentPhases.length > 1 ? (
-                <div className={cn('mt-8')}>
-                  <ToggleGroup
-                    aria-label='Filter services by sourcing phase'
-                    // Radix single-select deselects when the active item is
-                    // clicked again (empty next); we keep one slice always
-                    // selected, so an empty value is treated as a no-op.
-                    onValueChange={(next) => {
-                      if (next) setPhaseFilter(next as EngagementPhaseKey | 'ALL')
-                    }}
-                    size='sm'
-                    type='single'
-                    value={phaseFilter}
-                    variant='outline'
-                  >
-                    <ToggleGroupItem value='ALL'>All</ToggleGroupItem>
-                    {presentPhases.map((phase) => (
-                      <ToggleGroupItem key={phase.key} value={phase.key}>
-                        {phase.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+              <section aria-label='Find services' className={cn('mt-8')}>
+                <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+                  {presentPhases.length > 0 ? (
+                    <div className='min-w-0 max-w-full overflow-x-auto pb-1'>
+                      <ToggleGroup
+                        aria-label='Filter services by sourcing phase'
+                        onValueChange={(next) => {
+                          if (next)
+                            setPhaseFilter(next as ServiceRegisterPhase | 'ALL')
+                        }}
+                        size='sm'
+                        type='single'
+                        value={phaseFilter}
+                        variant='outline'
+                      >
+                        <ToggleGroupItem value='ALL'>
+                          All
+                          <span className='ml-1 text-foreground-muted'>
+                            {allNeeds.length}
+                          </span>
+                        </ToggleGroupItem>
+                        {presentPhases.map((phase) => (
+                          <ToggleGroupItem key={phase.key} value={phase.key}>
+                            {phase.label}
+                            <span className='ml-1 text-foreground-muted'>
+                              {
+                                allNeeds.filter(
+                                  (need) =>
+                                    serviceRegisterPhase(need.engagement) ===
+                                    phase.key,
+                                ).length
+                              }
+                            </span>
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
+                    </div>
+                  ) : null}
+                  <div className='w-full shrink-0 sm:ml-auto sm:w-72 lg:w-80'>
+                    <label className='sr-only' htmlFor='service-register-search'>Search services</label>
+                    <Input
+                      id='service-register-search'
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder='Search services or packages'
+                      type='search'
+                      value={search}
+                    />
+                  </div>
                 </div>
-              ) : null}
+              </section>
 
               {/* Filtered-empty: a phase was chosen that has no services after
                   all (defensive — options are pre-filtered, but the state is
@@ -605,11 +725,20 @@ export function ServicesView() {
                 <EmptyState
                   className={cn('mt-6 bg-surface border border-border')}
                   icon={<Icon name='SearchNormal' size={20} />}
-                  title='No services in this phase'
-                  description='No provider needs are currently at this stage of sourcing.'
+                  title={
+                    search ? 'No matching services' : 'No services in this status'
+                  }
+                  description={
+                    search
+                      ? 'Try another service, package, or status search.'
+                      : 'No provider needs are currently at this stage.'
+                  }
                   actions={
                     <MainButton
-                      onClick={() => setPhaseFilter('ALL')}
+                      onClick={() => {
+                        setPhaseFilter('ALL')
+                        setSearch('')
+                      }}
                       variant='outline'
                     >
                       Show all services
@@ -632,6 +761,8 @@ export function ServicesView() {
                         owner ? (teamById.get(owner.teamMemberId) ?? null) : null
                       }
                       workspaceHref={workspaceHref}
+                      packageHref={packageHref}
+                      canApprove={canApprove}
                     />
                   )
                 })
