@@ -566,6 +566,18 @@ public class EventPermissions {
             && roleOf(eventId, userId) == EventRole.LEAD_PLANNER;
     }
 
+    /** Direct booking commitment approval is reserved for the event Lead Planner. */
+    @Transactional(readOnly = true)
+    public boolean canApproveDirectBooking(String idOrSlug, UUID packageId, UUID engagementId) {
+        UUID eventId = resolveEventId(idOrSlug);
+        UUID userId = tenantContext.getUserId();
+        if (eventId == null || packageId == null || engagementId == null || userId == null
+            || !can(eventId, EventPermission.READ.name())
+            || roleOf(eventId, userId) != EventRole.LEAD_PLANNER) return false;
+        return coordinationCommercialPort.findPackageByIdAndEventId(packageId, eventId).isPresent()
+            && coordinationCommercialPort.findEngagementByIdAndPackageId(engagementId, packageId).isPresent();
+    }
+
     /**
      * Limits sourcing to the Lead Planner, the Package Lead, or the internal
      * coordinator explicitly assigned to this provider service. A package-team

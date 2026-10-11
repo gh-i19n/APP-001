@@ -1,6 +1,7 @@
 export interface EventDocumentDto {
   readonly id: string;
   readonly documentType: string;
+  readonly serviceEngagementId: string | null;
   readonly filename: string;
   readonly contentType: string;
   readonly sizeBytes: number;

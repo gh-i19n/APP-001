@@ -1,6 +1,5 @@
 "use client";
 
-import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { Badge } from "@eventorch/ui/components/badge";
 import {
   Card,
@@ -33,6 +32,8 @@ import { DesignShell } from "../dashboards/shared/design-shell";
 
 const DOCUMENT_TYPE_LABEL: Record<string, string> = {
   BRIEF_SOURCE: "Brief source",
+  SERVICE_BOOKING_OFFER: "Provider offer",
+  SERVICE_BOOKING_AGREEMENT: "Booking agreement",
 };
 
 function formatSize(bytes: number): string {
@@ -73,6 +74,15 @@ function DocumentRow({
             </span>
           </span>
         </Link>
+        {document.serviceEngagementId ? (
+          <Link
+            className="ml-13 mt-1 inline-flex items-center gap-1 text-xs text-foreground-muted underline-offset-4 hover:text-foreground hover:underline"
+            href={`/events/${eventId}/coordination/services/${document.serviceEngagementId}`}
+          >
+            <Icon name="Briefcase" size={13} />
+            Open service
+          </Link>
+        ) : null}
       </TableCell>
       <TableCell>
         <Badge className="w-fit" variant="secondary">
@@ -144,7 +154,7 @@ export function DocumentsView() {
               </MainButton>
             ) : null
           }
-          description="Keep source files close to the planning record. Open a document to review its original file or extracted text."
+          description="Review event source files, provider offers and booking agreements in one place."
           title="Documents"
         />
 

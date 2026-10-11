@@ -126,7 +126,7 @@ import {
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
   PACKAGE_SCHEDULE_WINDOW_LABELS,
-  ENGAGEMENT_STATUS_LABELS,
+  serviceStatusLabel,
 } from "./planner-language";
 import { CancelProviderServiceDialog } from "./cancel-provider-service-dialog";
 import { EditPackageBudgetDialog } from "./edit-package-budget-dialog";
@@ -1812,11 +1812,7 @@ export function DeliveryPackageWorkspaceDialog({
                                         : "secondary"
                                   }
                                 >
-                                  {
-                                    ENGAGEMENT_STATUS_LABELS[
-                                      item.lifecycleStatus
-                                    ]
-                                  }
+                                  {serviceStatusLabel(item)}
                                 </Badge>
                               ) : (
                                 <div className="flex items-center justify-end gap-2">

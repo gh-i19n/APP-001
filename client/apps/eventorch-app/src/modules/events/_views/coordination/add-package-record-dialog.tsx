@@ -477,9 +477,15 @@ export function AddPackageRecordDialog({
                 <SelectContent>
                   <SelectItem value="RFP">Request supplier quotes</SelectItem>
                   <SelectItem value="DIRECT_BOOKING">Direct booking</SelectItem>
-                  <SelectItem value="OTHER_ARRANGEMENT">Other arrangement</SelectItem>
+                  <SelectItem disabled value="OTHER_ARRANGEMENT">
+                    Other arrangement (unavailable)
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              <p className="m-0 text-sm text-foreground-muted">
+                Other arrangement is unavailable because it does not store
+                supporting documents. Choose supplier quotes or direct booking.
+              </p>
             </Field>
           ) : null}
 

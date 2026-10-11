@@ -339,6 +339,22 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
             .findFirst();
     }
 
+    @Override
+    public Optional<ServiceEngagement> lockEngagementByIdAndPackageId(
+        UUID engagementId,
+        UUID packageId
+    ) {
+        return entityManager.createQuery("""
+                select e from ServiceEngagement e
+                where e.id = :engagementId and e.deliveryPackageId = :packageId
+                """, ServiceEngagement.class)
+            .setParameter("engagementId", engagementId)
+            .setParameter("packageId", packageId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultStream()
+            .findFirst();
+    }
+
     /** Persists sourcing and provider-delivery state. */
     @Override
     public ServiceEngagement saveEngagement(ServiceEngagement engagement) {

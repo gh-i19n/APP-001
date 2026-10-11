@@ -250,6 +250,8 @@ public final class CoordinationCommercialRequests {
     /** Links the actual booking or signed agreement to delivery. */
     public record ConfirmArrangement(@NotBlank String reference) {}
 
+    public record DirectBookingDecision(boolean approved, String reason) {}
+
     /** Records how a service-level completion check was met. */
     public record AcceptServiceCompletion(@NotBlank String completionNote) {}
 

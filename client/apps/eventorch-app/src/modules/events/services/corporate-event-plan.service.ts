@@ -692,6 +692,46 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to confirm the service arrangement.");
   }
 
+  async submitDirectBooking(
+    eventId: string, packageId: string, engagementId: string,
+    providerName: string, amount: number, offer: File,
+  ): Promise<{ readonly id: string }> {
+    const form = new FormData();
+    form.append("providerName", providerName);
+    form.append("amount", String(amount));
+    form.append("offer", offer);
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/direct-booking/submit`,
+      form,
+    );
+    return unwrap(response?.data, "Unable to submit the direct booking.");
+  }
+
+  async decideDirectBooking(
+    eventId: string, packageId: string, engagementId: string,
+    approved: boolean, reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/direct-booking/decision`,
+      { approved, reason },
+    );
+    return unwrap(response?.data, "Unable to review the direct booking.");
+  }
+
+  async confirmDirectBooking(
+    eventId: string, packageId: string, engagementId: string,
+    reference: string, agreement: File,
+  ): Promise<{ readonly id: string }> {
+    const form = new FormData();
+    form.append("reference", reference);
+    form.append("agreement", agreement);
+    const response = await this.http.post<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/direct-booking/confirm`,
+      form,
+    );
+    return unwrap(response?.data, "Unable to confirm the direct booking.");
+  }
+
   /** Accepts a delivered provider service against its completion check. */
   async acceptPackageServiceCompletion(
     eventId: string,

@@ -20,6 +20,9 @@ public class EventDocument extends TenantAwareEntity {
     @Column(name = "event_id", nullable = false)
     private UUID eventId;
 
+    @Column(name = "service_engagement_id")
+    private UUID serviceEngagementId;
+
     /** e.g. "BRIEF_SOURCE" — the only value today, room for service/vendor documents later. */
     @Column(name = "document_type", nullable = false, length = 30)
     private String documentType;

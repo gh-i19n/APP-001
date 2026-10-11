@@ -107,6 +107,10 @@ export function NotificationBell({
                         router.push(
                           `/events/${eventId ?? notification.eventId}/coordination/packages/${notification.entityId}`,
                         );
+                      } else if (notification.entityType === "SERVICE_ENGAGEMENT") {
+                        router.push(
+                          `/events/${eventId ?? notification.eventId}/coordination/services/${notification.entityId}`,
+                        );
                       }
                     }}
                     type="button"

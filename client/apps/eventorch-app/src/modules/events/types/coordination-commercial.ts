@@ -176,6 +176,14 @@ export interface ServiceEngagement {
   readonly brief: string;
   readonly sourcingRoute: ServiceSourcingRoute;
   readonly fulfilmentReference: string | null;
+  readonly directBookingStatus?: "NONE" | "PENDING_APPROVAL" | "REJECTED" | "APPROVED";
+  readonly directBookingProviderName?: string | null;
+  readonly directBookingAmount?: number | null;
+  readonly directBookingOfferDocumentId?: string | null;
+  readonly directBookingAgreementDocumentId?: string | null;
+  readonly directBookingDecisionReason?: string | null;
+  readonly directBookingReviewedBy?: string | null;
+  readonly directBookingReviewedAt?: string | null;
   readonly completionCheck?: string | null;
   readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;

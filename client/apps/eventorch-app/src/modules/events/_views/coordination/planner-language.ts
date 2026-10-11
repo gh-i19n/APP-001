@@ -9,6 +9,7 @@ import type {
   PackageScheduleWindow,
   PackageTeamRole,
   ServiceEngagementStatus,
+  ServiceEngagement,
 } from "../../types/coordination-commercial";
 
 /** Gives each stable package-team authority a planner-facing explanation. */
@@ -107,6 +108,33 @@ export const ENGAGEMENT_STATUS_LABELS: Record<ServiceEngagementStatus, string> =
     CLOSED: "Engagement closed",
     CANCELLED: "Engagement cancelled",
   };
+
+/** Keeps direct-booking review visible without calling it an unsourced provider. */
+export function serviceStatusLabel(service: ServiceEngagement): string {
+  if (
+    service.sourcingRoute === "DIRECT_BOOKING" &&
+    [
+      "NEED_IDENTIFIED",
+      "BRIEF_READY",
+      "SOURCING",
+      "QUOTES_RECEIVED",
+      "RECOMMENDED",
+      "AWARD_PENDING",
+    ].includes(service.lifecycleStatus)
+  ) {
+    switch (service.directBookingStatus) {
+      case "PENDING_APPROVAL":
+        return "Booking awaiting approval";
+      case "REJECTED":
+        return "Booking needs revision";
+      case "APPROVED":
+        return "Booking approved · agreement needed";
+      default:
+        break;
+    }
+  }
+  return ENGAGEMENT_STATUS_LABELS[service.lifecycleStatus];
+}
 
 /**
  * The handful of sourcing phases a planner actually reasons about, collapsed

@@ -54,6 +54,9 @@ import {
   useTransitionPackageEngagementMutation,
   useChoosePackageEngagementRouteMutation,
   useConfirmPackageEngagementArrangementMutation,
+  useSubmitDirectBookingMutation,
+  useDecideDirectBookingMutation,
+  useConfirmDirectBookingMutation,
 } from "../../hooks/use-corporate-plan";
 import {
   useEventAuthorization,
@@ -74,6 +77,7 @@ import {
   DELIVERABLE_STATUS_LABELS,
   ENGAGEMENT_STATUS_LABELS,
   RFP_STATUS_LABELS,
+  serviceStatusLabel,
 } from "./planner-language";
 import { CreateRfpDialog } from "./rfp-builder/create-rfp-dialog";
 import { ExtendRfpDeadlineDialog } from "./rfp-builder/extend-rfp-deadline-dialog";
@@ -222,6 +226,9 @@ export function ServiceWorkspaceView() {
   const chooseRoute = useChoosePackageEngagementRouteMutation(eventId);
   const confirmArrangement =
     useConfirmPackageEngagementArrangementMutation(eventId);
+  const submitDirectBooking = useSubmitDirectBookingMutation(eventId);
+  const decideDirectBooking = useDecideDirectBookingMutation(eventId);
+  const confirmDirectBooking = useConfirmDirectBookingMutation(eventId);
   const acceptServiceCompletion =
     useAcceptPackageServiceCompletionMutation(eventId);
   const team = useEventTeamMembers(eventId ?? "");
@@ -240,6 +247,11 @@ export function ServiceWorkspaceView() {
   const [routeChoice, setRouteChoice] = useState<ServiceSourcingRoute | "">("");
   const [arrangementOpen, setArrangementOpen] = useState(false);
   const [arrangementReference, setArrangementReference] = useState("");
+  const [bookingProviderName, setBookingProviderName] = useState("");
+  const [bookingAmount, setBookingAmount] = useState("");
+  const [bookingOffer, setBookingOffer] = useState<File | null>(null);
+  const [bookingAgreement, setBookingAgreement] = useState<File | null>(null);
+  const [bookingDecisionReason, setBookingDecisionReason] = useState("");
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -374,6 +386,7 @@ export function ServiceWorkspaceView() {
     canWorkOnService &&
     ["DRAFT", "PLANNED"].includes(deliveryPackage?.lifecycleStatus ?? "");
   const canApproveAward = actor?.role === "LEAD_PLANNER" && !isArchived;
+  const canApproveDirectBooking = canApproveAward;
   const allowsNoCost = deliveryPackage
     ? ["SPONSORED", "IN_KIND", "INTERNAL_RESOURCE"].includes(
         deliveryPackage.budgetTreatment,
@@ -413,6 +426,7 @@ export function ServiceWorkspaceView() {
       "RECOMMENDED",
       "AWARD_PENDING",
     ].includes(engagement.lifecycleStatus);
+  const directBookingStatus = engagement?.directBookingStatus ?? "NONE";
   const serviceStep = isCancelled
     ? "Engagement cancelled"
     : isArchived
@@ -432,7 +446,13 @@ export function ServiceWorkspaceView() {
                     awaitingArrangement
                   ? "Prepare RFP"
                   : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
-                    ? "Confirm arrangement"
+                    ? engagement.sourcingRoute === "DIRECT_BOOKING"
+                      ? directBookingStatus === "PENDING_APPROVAL"
+                        ? "Awaiting Lead Planner approval"
+                        : directBookingStatus === "APPROVED"
+                          ? "Record the booking agreement"
+                          : "Submit a direct booking"
+                      : "Confirm arrangement"
                     : engagement
                       ? ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]
                       : "";
@@ -477,6 +497,12 @@ export function ServiceWorkspaceView() {
               ? "Choose how this service will be fulfilled"
               : engagement?.sourcingRoute === "RFP" && !rfp
                 ? "Prepare the supplier quote request"
+                : engagement?.sourcingRoute === "DIRECT_BOOKING" && awaitingArrangement
+                  ? directBookingStatus === "PENDING_APPROVAL"
+                    ? "Awaiting Lead Planner approval"
+                    : directBookingStatus === "APPROVED"
+                      ? "Record the approved booking agreement"
+                      : "Submit a documented direct booking"
                 : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
                   ? "Confirm the service arrangement"
                   : serviceStep;
@@ -496,6 +522,12 @@ export function ServiceWorkspaceView() {
               ? "Select one route before supplier or booking work begins."
               : engagement?.sourcingRoute === "RFP"
                 ? "Manage the quote request, supplier responses, recommendation and Lead Planner approval."
+                : engagement?.sourcingRoute === "DIRECT_BOOKING"
+                  ? directBookingStatus === "PENDING_APPROVAL"
+                    ? "The Lead Planner reviews the provider, amount and offer document before a commitment is made."
+                    : directBookingStatus === "APPROVED"
+                      ? "Attach the booking confirmation or signed agreement and its reference before delivery starts."
+                      : "Name the provider, enter the proposed amount and attach the offer for Lead Planner approval."
                 : "Record the booking or signed agreement that commits this service.";
 
   const startServiceDelivery = () => {
@@ -661,8 +693,11 @@ export function ServiceWorkspaceView() {
                                   <SelectItem value="DIRECT_BOOKING">
                                     Direct booking
                                   </SelectItem>
-                                  <SelectItem value="OTHER_ARRANGEMENT">
-                                    Other arrangement
+                                  <SelectItem
+                                    disabled
+                                    value="OTHER_ARRANGEMENT"
+                                  >
+                                    Other arrangement (unavailable)
                                   </SelectItem>
                                 </SelectGroup>
                               </SelectContent>
@@ -672,11 +707,9 @@ export function ServiceWorkspaceView() {
                                 ? "Compare supplier proposals before the Lead Planner approves the commitment."
                                 : routeChoice === "DIRECT_BOOKING"
                                   ? "Use when the supplier or venue is already known and the agreement can be recorded directly."
-                                  : routeChoice === "OTHER_ARRANGEMENT"
-                                    ? "Use for an in-kind, internal or otherwise non-standard arrangement."
-                                    : "Choose the route that matches how the service will be secured."}
+                                  : "Choose Supplier quotes or Direct booking. Other arrangement is unavailable because it does not store supporting documents."}
                             </p>
-                            <div>
+                            <div className="mt-3">
                               <MainButton
                                 isDisabled={
                                   chooseRoute.isPending || !routeChoice
@@ -743,6 +776,339 @@ export function ServiceWorkspaceView() {
                             </div>
                           </AlertDescription>
                         </Alert>
+                      ) : engagement.sourcingRoute === "DIRECT_BOOKING" ? (
+                        <div className="flex flex-col gap-5 rounded-lg bg-surface-subtle p-4 sm:p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="m-0 text-sm font-semibold text-foreground">
+                                Direct booking
+                              </p>
+                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                {engagement.directBookingProviderName ??
+                                  "The provider and offer have not been submitted."}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={
+                                directBookingStatus === "APPROVED"
+                                  ? "success"
+                                  : directBookingStatus === "REJECTED"
+                                    ? "danger"
+                                    : "secondary"
+                              }
+                            >
+                              {engagement.directBookingAgreementDocumentId
+                                ? "Booking confirmed"
+                                : directBookingStatus === "PENDING_APPROVAL"
+                                  ? "Awaiting approval"
+                                  : directBookingStatus === "APPROVED"
+                                    ? "Approved"
+                                    : directBookingStatus === "REJECTED"
+                                      ? "Needs revision"
+                                      : "Not submitted"}
+                            </Badge>
+                          </div>
+
+                          {engagement.directBookingOfferDocumentId ? (
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                              <span className="font-medium text-foreground">
+                                Proposed amount:{" "}
+                                <NumericText>
+                                  {formatMoney(
+                                    engagement.directBookingAmount,
+                                    currency,
+                                  )}
+                                </NumericText>
+                              </span>
+                              <Link
+                                className="inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+                                href={`/events/${eventId}/documents/${engagement.directBookingOfferDocumentId}`}
+                              >
+                                <Icon name="DocumentText" size={16} />
+                                View provider offer
+                              </Link>
+                            </div>
+                          ) : null}
+                          {engagement.directBookingDecisionReason ? (
+                            <Alert variant="destructive">
+                              <Icon name="Warning2" size={16} />
+                              <AlertTitle>Booking returned for revision</AlertTitle>
+                              <AlertDescription>
+                                {engagement.directBookingDecisionReason}
+                              </AlertDescription>
+                            </Alert>
+                          ) : null}
+
+                          {awaitingArrangement &&
+                          (directBookingStatus === "NONE" ||
+                            directBookingStatus === "REJECTED") &&
+                          canWorkOnService ? (
+                            <div className="flex max-w-xl flex-col gap-4">
+                              <Field>
+                                <FieldLabel htmlFor="booking-provider-name">
+                                  Provider name
+                                </FieldLabel>
+                                <Input
+                                  id="booking-provider-name"
+                                  maxLength={255}
+                                  onChange={(event) =>
+                                    setBookingProviderName(event.target.value)
+                                  }
+                                  value={bookingProviderName}
+                                />
+                              </Field>
+                              <Field>
+                                <FieldLabel htmlFor="booking-proposed-amount">
+                                  Proposed amount ({currency})
+                                </FieldLabel>
+                                <Input
+                                  id="booking-proposed-amount"
+                                  min="0.01"
+                                  onChange={(event) =>
+                                    setBookingAmount(event.target.value)
+                                  }
+                                  step="0.01"
+                                  type="number"
+                                  value={bookingAmount}
+                                />
+                              </Field>
+                              <Field>
+                                <FieldLabel htmlFor="booking-offer">
+                                  Provider offer (PDF, up to 20 MB)
+                                </FieldLabel>
+                                <Input
+                                  accept="application/pdf,.pdf"
+                                  id="booking-offer"
+                                  onChange={(event) =>
+                                    setBookingOffer(
+                                      event.target.files?.[0] ?? null,
+                                    )
+                                  }
+                                  type="file"
+                                />
+                              </Field>
+                              <div>
+                                <MainButton
+                                  isDisabled={
+                                    submitDirectBooking.isPending ||
+                                    !bookingProviderName.trim() ||
+                                    !Number.isFinite(Number(bookingAmount)) ||
+                                    Number(bookingAmount) <= 0 ||
+                                    !bookingOffer
+                                  }
+                                  isLoading={submitDirectBooking.isPending}
+                                  onClick={() => {
+                                    if (!bookingOffer) return;
+                                    submitDirectBooking.mutate(
+                                      {
+                                        packageId: deliveryPackage.id,
+                                        engagementId: engagement.id,
+                                        providerName: bookingProviderName.trim(),
+                                        amount: Number(bookingAmount),
+                                        offer: bookingOffer,
+                                      },
+                                      {
+                                        onSuccess: () => {
+                                          setBookingProviderName("");
+                                          setBookingAmount("");
+                                          setBookingOffer(null);
+                                          feedback.success(
+                                            "Booking sent to the Lead Planner",
+                                          );
+                                        },
+                                        onError: (error) =>
+                                          feedback.error(
+                                            error,
+                                            "Unable to submit the booking. Your entries are still here.",
+                                          ),
+                                      },
+                                    );
+                                  }}
+                                  variant="primary"
+                                >
+                                  Send for approval
+                                </MainButton>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {awaitingArrangement &&
+                          directBookingStatus === "PENDING_APPROVAL" &&
+                          canApproveDirectBooking ? (
+                            <div className="flex max-w-xl flex-col gap-3">
+                              <p className="m-0 text-sm text-foreground-muted">
+                                Review the offer and amount before approving the
+                                financial commitment.
+                              </p>
+                              <Field>
+                                <FieldLabel htmlFor="booking-decision-reason">
+                                  Reason if returning for revision
+                                </FieldLabel>
+                                <Textarea
+                                  id="booking-decision-reason"
+                                  onChange={(event) =>
+                                    setBookingDecisionReason(event.target.value)
+                                  }
+                                  value={bookingDecisionReason}
+                                />
+                              </Field>
+                              <div className="flex flex-wrap gap-2">
+                                <MainButton
+                                  isDisabled={decideDirectBooking.isPending}
+                                  isLoading={decideDirectBooking.isPending}
+                                  onClick={() =>
+                                    decideDirectBooking.mutate(
+                                      {
+                                        packageId: deliveryPackage.id,
+                                        engagementId: engagement.id,
+                                        approved: true,
+                                        reason: "",
+                                      },
+                                      {
+                                        onSuccess: () =>
+                                          feedback.success(
+                                            "Direct booking approved",
+                                          ),
+                                        onError: (error) =>
+                                          feedback.error(
+                                            error,
+                                            "Unable to approve the booking.",
+                                          ),
+                                      },
+                                    )
+                                  }
+                                  variant="primary"
+                                >
+                                  Approve commitment
+                                </MainButton>
+                                <MainButton
+                                  isDisabled={
+                                    decideDirectBooking.isPending ||
+                                    !bookingDecisionReason.trim()
+                                  }
+                                  onClick={() =>
+                                    decideDirectBooking.mutate(
+                                      {
+                                        packageId: deliveryPackage.id,
+                                        engagementId: engagement.id,
+                                        approved: false,
+                                        reason: bookingDecisionReason.trim(),
+                                      },
+                                      {
+                                        onSuccess: () => {
+                                          setBookingDecisionReason("");
+                                          feedback.success(
+                                            "Booking returned for revision",
+                                          );
+                                        },
+                                        onError: (error) =>
+                                          feedback.error(
+                                            error,
+                                            "Unable to return the booking.",
+                                          ),
+                                      },
+                                    )
+                                  }
+                                  variant="outline"
+                                >
+                                  Return for revision
+                                </MainButton>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {awaitingArrangement &&
+                          directBookingStatus === "APPROVED" &&
+                          canWorkOnService ? (
+                            <div className="flex max-w-xl flex-col gap-4">
+                              <Field>
+                                <FieldLabel htmlFor="booking-agreement-reference">
+                                  Booking or signed agreement reference
+                                </FieldLabel>
+                                <Input
+                                  id="booking-agreement-reference"
+                                  maxLength={255}
+                                  onChange={(event) =>
+                                    setArrangementReference(event.target.value)
+                                  }
+                                  value={arrangementReference}
+                                />
+                              </Field>
+                              <Field>
+                                <FieldLabel htmlFor="booking-agreement">
+                                  Booking confirmation or signed agreement (PDF, up to 20 MB)
+                                </FieldLabel>
+                                <Input
+                                  accept="application/pdf,.pdf"
+                                  id="booking-agreement"
+                                  onChange={(event) =>
+                                    setBookingAgreement(
+                                      event.target.files?.[0] ?? null,
+                                    )
+                                  }
+                                  type="file"
+                                />
+                              </Field>
+                              <div>
+                                <MainButton
+                                  isDisabled={
+                                    confirmDirectBooking.isPending ||
+                                    !arrangementReference.trim() ||
+                                    !bookingAgreement
+                                  }
+                                  isLoading={confirmDirectBooking.isPending}
+                                  onClick={() => {
+                                    if (!bookingAgreement) return;
+                                    confirmDirectBooking.mutate(
+                                      {
+                                        packageId: deliveryPackage.id,
+                                        engagementId: engagement.id,
+                                        reference: arrangementReference.trim(),
+                                        agreement: bookingAgreement,
+                                      },
+                                      {
+                                        onSuccess: () => {
+                                          setArrangementReference("");
+                                          setBookingAgreement(null);
+                                          feedback.success(
+                                            "Booking agreement recorded",
+                                          );
+                                        },
+                                        onError: (error) =>
+                                          feedback.error(
+                                            error,
+                                            "Unable to save the agreement. Your entries are still here.",
+                                          ),
+                                      },
+                                    );
+                                  }}
+                                  variant="primary"
+                                >
+                                  Confirm booking
+                                </MainButton>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {engagement.fulfilmentReference ? (
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-foreground">
+                              <span>Reference: {engagement.fulfilmentReference}</span>
+                              {engagement.directBookingAgreementDocumentId ? (
+                                <Link
+                                  className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+                                  href={`/events/${eventId}/documents/${engagement.directBookingAgreementDocumentId}`}
+                                >
+                                  <Icon name="DocumentText" size={16} />
+                                  View booking agreement
+                                </Link>
+                              ) : (
+                                <span className="text-foreground-muted">
+                                  Historical booking: no agreement file is linked
+                                </span>
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
                       ) : engagement.sourcingRoute !== "RFP" ? (
                         <div className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4">
                           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1295,7 +1661,7 @@ export function ServiceWorkspaceView() {
                                 : "secondary"
                           }
                         >
-                          {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
+                          {serviceStatusLabel(engagement)}
                         </Badge>
                       </div>
                       <dl className="m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4">
@@ -1516,7 +1882,11 @@ export function ServiceWorkspaceView() {
 
               <AppDialog
                 className="sm:max-w-lg"
-                description="Record the booking confirmation or signed agreement reference used for this service."
+                description={
+                  engagement.sourcingRoute === "OTHER_ARRANGEMENT"
+                    ? "Record a reference that identifies this arrangement. This route does not store an agreement file."
+                    : "Record the booking confirmation or signed agreement reference used for this service."
+                }
                 footer={
                   <div className="flex justify-end gap-2">
                     <MainButton
@@ -1564,7 +1934,9 @@ export function ServiceWorkspaceView() {
               >
                 <Field>
                   <FieldLabel htmlFor="service-arrangement-reference">
-                    Booking or signed agreement reference
+                    {engagement.sourcingRoute === "OTHER_ARRANGEMENT"
+                      ? "Arrangement reference"
+                      : "Booking or signed agreement reference"}
                   </FieldLabel>
                   <Input
                     id="service-arrangement-reference"

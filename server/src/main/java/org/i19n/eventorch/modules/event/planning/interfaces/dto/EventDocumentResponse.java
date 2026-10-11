@@ -8,6 +8,7 @@ import java.util.UUID;
 public record EventDocumentResponse(
     UUID id,
     String documentType,
+    UUID serviceEngagementId,
     String filename,
     String contentType,
     long sizeBytes,
@@ -17,6 +18,7 @@ public record EventDocumentResponse(
         return new EventDocumentResponse(
             document.getId(),
             document.getDocumentType(),
+            document.getServiceEngagementId(),
             document.getFilename(),
             document.getContentType(),
             document.getSizeBytes(),

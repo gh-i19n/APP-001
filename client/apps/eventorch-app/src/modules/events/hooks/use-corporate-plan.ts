@@ -966,6 +966,33 @@ export function useConfirmPackageEngagementArrangementMutation(eventId?: string)
   );
 }
 
+export function useSubmitDirectBookingMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly packageId: string; readonly engagementId: string; readonly providerName: string; readonly amount: number; readonly offer: File }) =>
+      service.submitDirectBooking(eventId!, input.packageId, input.engagementId, input.providerName, input.amount, input.offer),
+    { invalidateQueries: () => eventId
+      ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId), queryKeyRegistry.planning.documents(eventId)] : [] },
+  );
+}
+
+export function useDecideDirectBookingMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly packageId: string; readonly engagementId: string; readonly approved: boolean; readonly reason: string }) =>
+      service.decideDirectBooking(eventId!, input.packageId, input.engagementId, input.approved, input.reason),
+    { invalidateQueries: () => eventId
+      ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [] },
+  );
+}
+
+export function useConfirmDirectBookingMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly packageId: string; readonly engagementId: string; readonly reference: string; readonly agreement: File }) =>
+      service.confirmDirectBooking(eventId!, input.packageId, input.engagementId, input.reference, input.agreement),
+    { invalidateQueries: () => eventId
+      ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId), queryKeyRegistry.planning.documents(eventId)] : [] },
+  );
+}
+
 /** Accepts a delivered provider service with a service-level completion check. */
 export function useAcceptPackageServiceCompletionMutation(eventId?: string) {
   return useServiceMutation(

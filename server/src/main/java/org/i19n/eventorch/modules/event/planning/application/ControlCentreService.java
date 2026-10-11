@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEn
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -196,13 +197,31 @@ public class ControlCentreService {
             .anyMatch(entry -> entry.getEntryType() == CommercialLedgerEntryType.COMMITMENT
                 && (entry.getStatus() == CommercialLedgerStatus.APPROVED
                     || entry.getStatus() == CommercialLedgerStatus.POSTED));
+        boolean directBookingSecured =
+            service.getSourcingRoute() == ServiceSourcingRoute.DIRECT_BOOKING
+            && service.getDirectBookingAgreementDocumentId() != null
+            && commitmentRecorded;
         boolean awardRecorded = rfp != null
             && (rfp.getStatus() == ProcurementRfpStatus.AWARDED
                 || rfp.getStatus() == ProcurementRfpStatus.CLOSED)
             && service.getProviderId() != null
             && commitmentRecorded;
         String statusLabel;
-        if (awardRecorded) {
+        if (directBookingSecured) {
+            statusLabel = "Direct booking confirmed and committed";
+        } else if (service.getSourcingRoute() == ServiceSourcingRoute.DIRECT_BOOKING) {
+            statusLabel = switch (service.getDirectBookingStatus()) {
+                case PENDING_APPROVAL -> "Direct booking awaiting approval";
+                case REJECTED -> "Direct booking needs revision";
+                case APPROVED -> "Direct booking approved · agreement needed";
+                case NONE -> service.getFulfilmentReference() != null
+                    ? "Historical booking · agreement file missing"
+                    : "Direct booking not submitted";
+            };
+        } else if (service.getSourcingRoute() == ServiceSourcingRoute.OTHER_ARRANGEMENT) {
+            statusLabel = service.getFulfilmentReference() == null
+                ? "Arrangement not confirmed" : "Arrangement confirmed";
+        } else if (awardRecorded) {
             statusLabel = "Supplier awarded and committed";
         } else if (rfp == null) {
             statusLabel = "RFP not started";
@@ -226,7 +245,7 @@ public class ControlCentreService {
             rfp == null ? null : rfp.getId(),
             rfp == null ? null : rfp.getStatus().name(),
             statusLabel,
-            awardRecorded
+            awardRecorded || directBookingSecured
         );
     }
 }

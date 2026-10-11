@@ -95,6 +95,8 @@ public interface CoordinationCommercialPort {
 
     Optional<ServiceEngagement> findEngagementByIdAndPackageId(UUID engagementId, UUID packageId);
 
+    Optional<ServiceEngagement> lockEngagementByIdAndPackageId(UUID engagementId, UUID packageId);
+
     ServiceEngagement saveEngagement(ServiceEngagement engagement);
 
     List<ServiceDependency> findServiceDependenciesByPlanId(UUID coordinationPlanId);

@@ -16,8 +16,13 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 
 import java.util.UUID;
 import java.util.List;
@@ -140,6 +145,52 @@ public class PackageDeliveryController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
             deliveryService.confirmArrangement(eventId, packageId, engagementId, request.reference()))));
+    }
+
+    @PostMapping("/service-engagements/{engagementId}/direct-booking/submit")
+    @PreAuthorize("@eventPerms.canSourceService(#eventId, #packageId, #engagementId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> submitDirectBooking(
+        @PathVariable String eventId, @PathVariable UUID packageId, @PathVariable UUID engagementId,
+        @RequestParam String providerName, @RequestParam BigDecimal amount,
+        @RequestParam("offer") MultipartFile offer
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
+            deliveryService.submitDirectBooking(eventId, packageId, engagementId,
+                providerName, amount, evidence(offer)))));
+    }
+
+    @PostMapping("/service-engagements/{engagementId}/direct-booking/decision")
+    @PreAuthorize("@eventPerms.canApproveDirectBooking(#eventId, #packageId, #engagementId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> decideDirectBooking(
+        @PathVariable String eventId, @PathVariable UUID packageId, @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.DirectBookingDecision request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
+            deliveryService.decideDirectBooking(eventId, packageId, engagementId,
+                request.approved(), request.reason()))));
+    }
+
+    @PostMapping("/service-engagements/{engagementId}/direct-booking/confirm")
+    @PreAuthorize("@eventPerms.canSourceService(#eventId, #packageId, #engagementId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> confirmDirectBooking(
+        @PathVariable String eventId, @PathVariable UUID packageId, @PathVariable UUID engagementId,
+        @RequestParam String reference, @RequestParam("agreement") MultipartFile agreement
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
+            deliveryService.confirmDirectBooking(eventId, packageId, engagementId,
+                reference, evidence(agreement)))));
+    }
+
+    private PackageDeliveryService.BookingEvidence evidence(MultipartFile file) {
+        if (file == null || file.isEmpty() || file.getSize() > 20L * 1024L * 1024L) {
+            throw new IllegalArgumentException("Attach a PDF smaller than 20 MB.");
+        }
+        try {
+            return new PackageDeliveryService.BookingEvidence(
+                file.getOriginalFilename(), file.getContentType(), file.getBytes());
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the booking document.", exception);
+        }
     }
 
     /** Accepts a completed service that has no separate linked deliverables. */

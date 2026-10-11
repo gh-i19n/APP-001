@@ -33,7 +33,7 @@ import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   DELIVERY_STRATEGY_LABELS,
   ENGAGEMENT_PHASES,
-  ENGAGEMENT_STATUS_LABELS,
+  serviceStatusLabel,
   type EngagementPhaseKey,
   engagementPhase,
 } from './planner-language'
@@ -203,7 +203,7 @@ function ServiceRow({ need, currency, sourceHref }: ServiceRowProps) {
             {engagement.name}
           </p>
           <span className={cn('text-xs font-medium', PHASE_TONE[phase])}>
-            {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
+            {serviceStatusLabel(engagement)}
           </span>
         </div>
         <p

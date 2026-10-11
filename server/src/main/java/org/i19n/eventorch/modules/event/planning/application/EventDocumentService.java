@@ -34,6 +34,21 @@ public class EventDocumentService {
         UUID uploadedBy,
         String extractedText
     ) {
+        return storeDocument(eventId, null, documentType, filename, contentType,
+            content, uploadedBy, extractedText);
+    }
+
+    @Transactional
+    public EventDocument storeDocument(
+        UUID eventId,
+        UUID serviceEngagementId,
+        String documentType,
+        String filename,
+        String contentType,
+        byte[] content,
+        UUID uploadedBy,
+        String extractedText
+    ) {
         Event event = requireEvent(eventId);
         String storageKey = fileStoragePort.store(eventId, filename, contentType, content);
         // Register cleanup before persistence: save/flush can fail after storage succeeds.
@@ -46,6 +61,7 @@ public class EventDocumentService {
         EventDocument document = new EventDocument();
         document.setOrganizationId(event.getOrganizationId());
         document.setEventId(eventId);
+        document.setServiceEngagementId(serviceEngagementId);
         document.setDocumentType(documentType);
         document.setFilename(filename);
         document.setContentType(contentType);
@@ -75,8 +91,28 @@ public class EventDocumentService {
     }
 
     @Transactional(readOnly = true)
+    public StoredContent getContent(String eventIdOrSlug, UUID documentId) {
+        Event event = requireEvent(eventIdOrSlug);
+        EventDocument document = requireDocument(documentId);
+        if (!event.getId().equals(document.getEventId())) {
+            throw new IllegalArgumentException("Document not found: " + documentId);
+        }
+        return new StoredContent(document, fileStoragePort.retrieve(document.getStorageKey()));
+    }
+
+    @Transactional(readOnly = true)
     public EventDocument getById(UUID documentId) {
         return requireDocument(documentId);
+    }
+
+    @Transactional(readOnly = true)
+    public EventDocument getById(String eventIdOrSlug, UUID documentId) {
+        Event event = requireEvent(eventIdOrSlug);
+        EventDocument document = requireDocument(documentId);
+        if (!event.getId().equals(document.getEventId())) {
+            throw new IllegalArgumentException("Document not found: " + documentId);
+        }
+        return document;
     }
 
     private EventDocument requireDocument(UUID documentId) {

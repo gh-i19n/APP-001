@@ -11,6 +11,12 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPac
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialLedgerEntry;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageAllocation;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DirectBookingStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
@@ -52,6 +58,8 @@ public class PackageDeliveryService {
     private final EventTeamMemberPort teamMemberPort;
     private final EventCollaborationService collaborationService;
     private final AdvanceDeliveryLifecycleService advanceLifecycle;
+    private final EventDocumentService documentService;
+    private final PackageCommercialService packageCommercialService;
     private final TenantContext tenantContext;
 
     /** Adds an external provider relationship only to a strategy that permits one. */
@@ -73,6 +81,9 @@ public class PackageDeliveryService {
         if (command.name() == null || command.name().isBlank()
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
+        }
+        if (command.sourcingRoute() == ServiceSourcingRoute.OTHER_ARRANGEMENT) {
+            throw unavailableOtherArrangement();
         }
         // A service may be created before its internal coordinator is chosen —
         // this is what lets a package be assembled from a template (which
@@ -207,6 +218,17 @@ public class PackageDeliveryService {
             && targetStatus != ServiceEngagementStatus.CANCELLED) {
             throw new IllegalStateException("Choose how this service will be sourced first.");
         }
+        if (engagement.getSourcingRoute() == ServiceSourcingRoute.DIRECT_BOOKING
+            && engagement.getDirectBookingStatus() != DirectBookingStatus.NONE
+            && isPreAwardStatus(engagement.getLifecycleStatus())
+            && targetStatus != ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException(
+                "Finish the direct booking approval and agreement before moving to delivery.");
+        }
+        if (engagement.getSourcingRoute() == ServiceSourcingRoute.DIRECT_BOOKING
+            && targetStatus == ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException("Use the cancellation action and record the reason.");
+        }
         if (engagement.getSourcingRoute() != ServiceSourcingRoute.RFP
             && (targetStatus == ServiceEngagementStatus.SOURCING
                 || targetStatus == ServiceEngagementStatus.QUOTES_RECEIVED
@@ -280,7 +302,11 @@ public class PackageDeliveryService {
         if (route == null || route == ServiceSourcingRoute.UNDECIDED) {
             throw new IllegalArgumentException("Choose an RFP, direct booking, or another arrangement.");
         }
+        if (route == ServiceSourcingRoute.OTHER_ARRANGEMENT) {
+            throw unavailableOtherArrangement();
+        }
         if (!engagement.isActive() || !isPreAwardStatus(engagement.getLifecycleStatus())
+            || engagement.getDirectBookingStatus() != DirectBookingStatus.NONE
             || procurementPort.findActiveRfpByEngagementId(engagementId).isPresent()) {
             throw new IllegalStateException("The sourcing route cannot change after supplier work or delivery begins.");
         }
@@ -312,6 +338,9 @@ public class PackageDeliveryService {
             }
         } else if (engagement.getSourcingRoute() == ServiceSourcingRoute.UNDECIDED) {
             throw new IllegalStateException("Choose how this service will be sourced first.");
+        } else if (engagement.getSourcingRoute() == ServiceSourcingRoute.DIRECT_BOOKING) {
+            throw new IllegalStateException(
+                "Upload the approved direct booking agreement before confirming this service.");
         } else if (!isPreAwardStatus(engagement.getLifecycleStatus())) {
             throw new IllegalStateException("This arrangement has already progressed.");
         }
@@ -321,6 +350,172 @@ public class PackageDeliveryService {
         track(event, packageId, engagementId, "SERVICE_ENGAGEMENT_ARRANGEMENT_CONFIRMED",
             saved.getName() + " arrangement confirmed: " + reference.trim());
         return saved;
+    }
+
+    public record BookingEvidence(String filename, String contentType, byte[] content) {}
+
+    /** Submits a documented direct booking for the Lead Planner's financial decision. */
+    @Transactional
+    public ServiceEngagement submitDirectBooking(
+        String eventIdOrSlug, UUID packageId, UUID engagementId,
+        String providerName, BigDecimal amount, BookingEvidence offer
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireServiceExecutionPackage(event, packageId);
+        ServiceEngagement engagement = requireDirectBooking(packageId, engagementId);
+        if (!isPreAwardStatus(engagement.getLifecycleStatus())
+            || (engagement.getDirectBookingStatus() != DirectBookingStatus.NONE
+                && engagement.getDirectBookingStatus() != DirectBookingStatus.REJECTED)) {
+            throw new IllegalStateException("This direct booking can no longer be submitted.");
+        }
+        if (providerName == null || providerName.isBlank() || providerName.trim().length() > 255) {
+            throw new IllegalArgumentException("Enter the provider's name (up to 255 characters).");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Enter a proposed amount greater than zero.");
+        }
+        if (amount.precision() > 20 || amount.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Enter an amount with no more than two decimal places.");
+        }
+        validateBookingEvidence(offer);
+        var document = documentService.storeDocument(
+            event.getId(), engagementId, "SERVICE_BOOKING_OFFER",
+            offer.filename(), "application/pdf", offer.content(),
+            tenantContext.getUserId(), null);
+        engagement.setDirectBookingProviderName(providerName.trim());
+        engagement.setDirectBookingAmount(amount);
+        engagement.setDirectBookingOfferDocumentId(document.getId());
+        engagement.setDirectBookingAgreementDocumentId(null);
+        engagement.setDirectBookingDecisionReason(null);
+        engagement.setDirectBookingReviewedBy(null);
+        engagement.setDirectBookingReviewedAt(null);
+        engagement.setDirectBookingStatus(DirectBookingStatus.PENDING_APPROVAL);
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(event, packageId, engagementId, "DIRECT_BOOKING_SUBMITTED",
+            saved.getName() + " direct booking submitted for Lead Planner approval");
+        collaborationService.notifyUser(
+            event, event.getLeadPlannerId(), tenantContext.getUserId(),
+            "DIRECT_BOOKING_APPROVAL_REQUESTED", "Direct booking needs approval",
+            saved.getName() + " · " + saved.getDirectBookingProviderName(),
+            "SERVICE_ENGAGEMENT", engagementId);
+        return saved;
+    }
+
+    /** Approves the financial commitment or returns it to the coordinator for revision. */
+    @Transactional
+    public ServiceEngagement decideDirectBooking(
+        String eventIdOrSlug, UUID packageId, UUID engagementId,
+        boolean approved, String reason
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireServiceExecutionPackage(event, packageId);
+        ServiceEngagement engagement = requireDirectBooking(packageId, engagementId);
+        if (engagement.getDirectBookingStatus() != DirectBookingStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("This direct booking is not awaiting approval.");
+        }
+        if (!approved && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("Give a reason so the booking can be revised.");
+        }
+        if (approved) {
+            CommercialBudget budget = commercialPort.findBudgetByEventId(event.getId())
+                .orElseThrow(() -> new IllegalStateException(
+                    "The event needs a Coordination budget before a booking can be approved."));
+            PackageAllocation allocation = commercialPort.findActiveAllocationsByPackageId(packageId)
+                .stream().findFirst().orElseThrow(() -> new IllegalStateException(
+                    "Set package funding before approving a direct booking."));
+            CommercialLedgerEntry quote = packageCommercialService.appendEntry(
+                event.getId().toString(), packageId,
+                new PackageCommercialService.AppendLedgerEntryCommand(
+                    allocation.getId(), engagementId, null, null,
+                    CommercialLedgerEntryType.SUPPLIER_QUOTE, CommercialLedgerStatus.APPROVED,
+                    engagement.getDirectBookingAmount(), budget.getCurrency(),
+                    "DIRECT-BOOKING-OFFER:" + engagement.getDirectBookingOfferDocumentId(),
+                    "Direct booking offer from " + engagement.getDirectBookingProviderName(),
+                    java.time.LocalDate.now()));
+            packageCommercialService.appendEntry(
+                event.getId().toString(), packageId,
+                new PackageCommercialService.AppendLedgerEntryCommand(
+                    allocation.getId(), engagementId, quote.getId(), null,
+                    CommercialLedgerEntryType.COMMITMENT, CommercialLedgerStatus.APPROVED,
+                    engagement.getDirectBookingAmount(), budget.getCurrency(),
+                    "DIRECT-BOOKING-APPROVAL:" + engagement.getDirectBookingOfferDocumentId(),
+                    "Lead Planner approved direct booking with " + engagement.getDirectBookingProviderName(),
+                    java.time.LocalDate.now()));
+        }
+        engagement.setDirectBookingStatus(
+            approved ? DirectBookingStatus.APPROVED : DirectBookingStatus.REJECTED);
+        engagement.setDirectBookingDecisionReason(approved ? null : reason.trim());
+        engagement.setDirectBookingReviewedBy(tenantContext.getUserId());
+        engagement.setDirectBookingReviewedAt(Instant.now());
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(event, packageId, engagementId,
+            approved ? "DIRECT_BOOKING_APPROVED" : "DIRECT_BOOKING_REJECTED",
+            saved.getName() + (approved ? " direct booking approved" : " direct booking returned for revision"));
+        if (saved.getCoordinatorPackageMemberId() != null) {
+            commercialPort.findActivePackageTeam(packageId).stream()
+                .filter(member -> member.getId().equals(saved.getCoordinatorPackageMemberId()))
+                .findFirst()
+                .flatMap(member -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    member.getTeamMemberId(), event.getId()))
+                .ifPresent(member -> collaborationService.notifyUser(
+                    event, member.getUserId(), tenantContext.getUserId(),
+                    approved ? "DIRECT_BOOKING_APPROVED" : "DIRECT_BOOKING_REJECTED",
+                    approved ? "Direct booking approved" : "Direct booking needs revision",
+                    saved.getName(), "SERVICE_ENGAGEMENT", engagementId));
+        }
+        return saved;
+    }
+
+    /** Stores the approved booking confirmation before moving the service to contracted. */
+    @Transactional
+    public ServiceEngagement confirmDirectBooking(
+        String eventIdOrSlug, UUID packageId, UUID engagementId,
+        String reference, BookingEvidence agreement
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireServiceExecutionPackage(event, packageId);
+        ServiceEngagement engagement = requireDirectBooking(packageId, engagementId);
+        if (engagement.getDirectBookingStatus() != DirectBookingStatus.APPROVED
+            || !isPreAwardStatus(engagement.getLifecycleStatus())) {
+            throw new IllegalStateException("The Lead Planner must approve this booking before it is confirmed.");
+        }
+        if (reference == null || reference.isBlank() || reference.trim().length() > 255) {
+            throw new IllegalArgumentException("Enter the booking or signed agreement reference.");
+        }
+        validateBookingEvidence(agreement);
+        var document = documentService.storeDocument(
+            event.getId(), engagementId, "SERVICE_BOOKING_AGREEMENT",
+            agreement.filename(), "application/pdf", agreement.content(),
+            tenantContext.getUserId(), null);
+        engagement.setFulfilmentReference(reference.trim());
+        engagement.setDirectBookingAgreementDocumentId(document.getId());
+        engagement.setLifecycleStatus(ServiceEngagementStatus.CONTRACTED);
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(event, packageId, engagementId, "DIRECT_BOOKING_CONFIRMED",
+            saved.getName() + " booking agreement recorded");
+        return saved;
+    }
+
+    private ServiceEngagement requireDirectBooking(UUID packageId, UUID engagementId) {
+        ServiceEngagement engagement = commercialPort.lockEngagementByIdAndPackageId(
+            engagementId, packageId).orElseThrow(() ->
+                new NoSuchElementException("Service engagement not found."));
+        if (!engagement.isActive()
+            || engagement.getSourcingRoute() != ServiceSourcingRoute.DIRECT_BOOKING) {
+            throw new IllegalStateException("This is not an active direct booking.");
+        }
+        return engagement;
+    }
+
+    private void validateBookingEvidence(BookingEvidence file) {
+        if (file == null || file.content() == null || file.content().length < 5
+            || file.content().length > 20 * 1024 * 1024) {
+            throw new IllegalArgumentException("Attach a PDF smaller than 20 MB.");
+        }
+        if (file.filename() == null || !file.filename().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
+            || !new String(file.content(), 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")) {
+            throw new IllegalArgumentException("Only PDF documents are supported for booking evidence.");
+        }
     }
 
     /** Accepts a service that uses a documented service-level completion check. */
@@ -408,9 +603,14 @@ public class PackageDeliveryService {
         UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
         ServiceSourcingRoute requestedRoute = command.sourcingRoute() == null
             ? engagement.getSourcingRoute() : command.sourcingRoute();
+        if (requestedRoute == ServiceSourcingRoute.OTHER_ARRANGEMENT
+            && engagement.getSourcingRoute() != ServiceSourcingRoute.OTHER_ARRANGEMENT) {
+            throw unavailableOtherArrangement();
+        }
         if (requestedRoute != engagement.getSourcingRoute()
             && (engagement.getLifecycleStatus() != ServiceEngagementStatus.NEED_IDENTIFIED
                 && engagement.getLifecycleStatus() != ServiceEngagementStatus.BRIEF_READY
+                || engagement.getDirectBookingStatus() != DirectBookingStatus.NONE
                 || procurementPort.findActiveRfpByEngagementId(engagementId).isPresent())) {
             throw new IllegalStateException(
                 "The sourcing route cannot change after supplier work has begun.");
@@ -452,6 +652,12 @@ public class PackageDeliveryService {
             );
         }
         return saved;
+    }
+
+    private IllegalStateException unavailableOtherArrangement() {
+        return new IllegalStateException(
+            "Other arrangement is unavailable because supporting documents cannot be stored. "
+                + "Choose supplier quotes or direct booking.");
     }
 
     /** Saves service and output definitions in the caller's transaction. */
