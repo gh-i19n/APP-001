@@ -1,24 +1,55 @@
 "use client";
 
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@eventorch/ui/components/accordion";
+import { Badge } from "@eventorch/ui/components/badge";
+import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageHeader } from "@eventorch/ui/components/page-header";
-import { Skeleton } from "@eventorch/ui/components/skeleton";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { ScrollArea } from "@eventorch/ui/components/scroll-area";
 import {
-  useMyWork,
-} from "../../hooks/use-collaboration";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/components/toggle-group";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@eventorch/ui/components/table";
+import { useSession } from "@/lib/session";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useMyWork } from "../../hooks/use-collaboration";
 import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
 import {
   useOrganizationMembers,
   useEventAuthorization,
+  useEventTeamMembers,
 } from "../../hooks/use-planner-event";
 import type { TaskDto } from "../../types/collaboration";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -29,13 +60,22 @@ import { AddTaskDialog } from "./add-task-dialog";
 import { AdHocTaskDetail } from "./ad-hoc-task-detail";
 import { TaskCard } from "./task-card";
 import { canEventAction } from "../../lib/event-authorization";
+import { PACKAGE_TEAM_ROLE_LABELS } from "../coordination/planner-language";
 import {
+  getMyPackageResponsibilities,
+  groupMyWorkByPackage,
   resolveSelectedWorkId,
   sortMyWork,
   workSourceLabel,
+  type PackageAssigneeCount,
 } from "./my-work-model";
 
-function packageHref(eventId: string, packageId: string | null): string | undefined {
+type WorkStatusFilter = "OPEN" | "COMPLETED";
+
+function packageHref(
+  eventId: string,
+  packageId: string | null,
+): string | undefined {
   return packageId
     ? `/events/${eventId}/coordination/packages/${packageId}`
     : undefined;
@@ -45,7 +85,35 @@ function packageMessagesHref(
   eventId: string,
   packageId: string | null,
 ): string | undefined {
-  return packageId ? `/events/${eventId}/messages?package=${packageId}` : undefined;
+  return packageId
+    ? `/events/${eventId}/messages?package=${packageId}`
+    : undefined;
+}
+
+function AssigneeList({
+  assignments,
+}: {
+  readonly assignments: readonly PackageAssigneeCount[];
+}) {
+  return (
+    <div className="min-w-0">
+      {assignments.length > 0 ? (
+        <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
+          {assignments.map((assignment) => (
+            <li className="text-sm" key={assignment.id}>
+              <span className="font-medium">{assignment.name}</span>
+              <span className="text-foreground-muted">
+                {" "}
+                · {assignment.count}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="text-sm text-foreground-muted">None assigned</span>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -55,48 +123,163 @@ function packageMessagesHref(
  */
 export function MyWorkView() {
   const params = useParams<{ readonly eventId?: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
   const requestedId = searchParams.get("taskId");
+  const { data: session, status: sessionStatus } = useSession();
   const authorization = useEventAuthorization(eventId);
   const canCreateTask = canEventAction(
     authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
       : null,
     "GOVERN_COORDINATION",
   );
   const myWork = useMyWork(eventId);
   const commercialWorkspace = useCoordinationCommercialWorkspace(eventId);
+  const eventTeam = useEventTeamMembers(eventId);
   const members = useOrganizationMembers();
-  const [selectedId, setSelectedId] = useState<string | null>(requestedId);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [appliedRequestedId, setAppliedRequestedId] = useState<string | null>(
+    null,
+  );
+  const [statusFilter, setStatusFilter] = useState<WorkStatusFilter>("OPEN");
+  const [packageFilter, setPackageFilter] = useState("ALL");
+  const [openGroups, setOpenGroups] = useState<readonly string[]>([]);
   const [addTaskOpen, setAddTaskOpen] = useState(false);
+
+  const packages = useMemo(
+    () => commercialWorkspace.data?.packages ?? [],
+    [commercialWorkspace.data?.packages],
+  );
+  const currentTeamMemberId =
+    eventTeam.data?.find((member) => member.userId === session?.user.id)?.id ??
+    null;
 
   const packageNameById = useMemo(
     () =>
       new Map(
-        (commercialWorkspace.data?.packages ?? []).map((deliveryPackage) => [
+        packages.map((deliveryPackage) => [
           deliveryPackage.id,
           deliveryPackage.name,
         ]),
       ),
-    [commercialWorkspace.data?.packages],
+    [packages],
   );
 
-  const items = useMemo(
-    () => sortMyWork(myWork.data ?? []),
-    [myWork.data],
+  const items = useMemo(() => sortMyWork(myWork.data ?? []), [myWork.data]);
+
+  const packageResponsibilities = useMemo(
+    () =>
+      getMyPackageResponsibilities(
+        packages,
+        currentTeamMemberId,
+        session?.user.id ?? null,
+        eventTeam.data ?? [],
+      ),
+    [packages, currentTeamMemberId, session?.user.id, eventTeam.data],
   );
+
+  const openItems = useMemo(
+    () => items.filter((item) => item.status !== "DONE"),
+    [items],
+  );
+  const completedItems = useMemo(
+    () => items.filter((item) => item.status === "DONE"),
+    [items],
+  );
+  const statusItems = statusFilter === "OPEN" ? openItems : completedItems;
+  const allGroups = useMemo(
+    () => groupMyWorkByPackage(items, packageNameById),
+    [items, packageNameById],
+  );
+  const workGroups = useMemo(
+    () =>
+      groupMyWorkByPackage(statusItems, packageNameById).filter((group) =>
+        packageFilter === "ALL"
+          ? true
+          : packageFilter === "EVENT"
+            ? group.packageId === null
+            : group.packageId === packageFilter,
+      ),
+    [statusItems, packageNameById, packageFilter],
+  );
+  const visibleItems = useMemo(
+    () => workGroups.flatMap((group) => group.items),
+    [workGroups],
+  );
+  const packageOptions = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const responsibility of packageResponsibilities) {
+      names.set(
+        responsibility.deliveryPackage.id,
+        responsibility.deliveryPackage.name,
+      );
+    }
+    for (const group of allGroups) {
+      if (group.packageId) names.set(group.packageId, group.label);
+    }
+    return [...names.entries()];
+  }, [packageResponsibilities, allGroups]);
+  const hasEventLevelWork = allGroups.some((group) => group.packageId === null);
+
+  useEffect(() => {
+    if (packageFilter === "ALL") return;
+    if (packageFilter === "EVENT") {
+      if (!hasEventLevelWork) setPackageFilter("ALL");
+      return;
+    }
+    if (!packageOptions.some(([packageId]) => packageId === packageFilter)) {
+      setPackageFilter("ALL");
+    }
+  }, [packageFilter, packageOptions, hasEventLevelWork]);
+
+  useEffect(() => {
+    if (!myWork.isSuccess) return;
+
+    if (requestedId !== appliedRequestedId) {
+      const requestedItem = requestedId
+        ? items.find((item) => item.id === requestedId)
+        : null;
+      setAppliedRequestedId(requestedId);
+      if (requestedItem) {
+        setStatusFilter(requestedItem.status === "DONE" ? "COMPLETED" : "OPEN");
+        setSelectedId(requestedItem.id);
+        return;
+      }
+    }
+
+    const nextId = resolveSelectedWorkId(visibleItems, selectedId, null);
+    if (nextId !== selectedId) setSelectedId(nextId);
+  }, [
+    myWork.isSuccess,
+    items,
+    requestedId,
+    appliedRequestedId,
+    visibleItems,
+    selectedId,
+  ]);
 
   const selectedItem = useMemo(
-    () => items.find((item) => item.id === selectedId) ?? null,
-    [items, selectedId],
+    () => visibleItems.find((item) => item.id === selectedId) ?? null,
+    [visibleItems, selectedId],
   );
 
   useEffect(() => {
-    const nextId = resolveSelectedWorkId(items, selectedId, requestedId);
-    if (nextId !== selectedId) setSelectedId(nextId);
-  }, [items, requestedId, selectedId]);
+    if (!selectedItem) return;
+    const groupId =
+      selectedItem.contextType === "DELIVERY_PACKAGE_TASK" &&
+      selectedItem.parentContextId
+        ? selectedItem.parentContextId
+        : "event-work";
+    setOpenGroups((current) =>
+      current.includes(groupId) ? current : [...current, groupId],
+    );
+  }, [selectedItem]);
 
   // Package context for the Messages deep link. Only package tasks resolve
   // to a package conversation; ad-hoc and clarification items have none.
@@ -105,13 +288,46 @@ export function MyWorkView() {
       ? (selectedItem.parentContextId ?? null)
       : null;
   const messagesHref =
-    eventId != null ? packageMessagesHref(eventId, messagePackageId) : undefined;
+    eventId != null
+      ? packageMessagesHref(eventId, messagePackageId)
+      : undefined;
+  const responsibilityQueryLoading =
+    Boolean(eventId) &&
+    (commercialWorkspace.isLoading ||
+      eventTeam.isLoading ||
+      sessionStatus === "loading");
+  const responsibilityQueryError =
+    commercialWorkspace.isError || eventTeam.isError;
+  const showPackageResponsibilities =
+    responsibilityQueryLoading ||
+    responsibilityQueryError ||
+    packageResponsibilities.length > 0;
+  const selectedPackageResponsibility = packageResponsibilities.find(
+    (responsibility) => responsibility.deliveryPackage.id === packageFilter,
+  );
+  const emptyWorkDescription = selectedPackageResponsibility
+    ? statusFilter === "OPEN"
+      ? selectedPackageResponsibility.openTaskCount === 0 &&
+        selectedPackageResponsibility.deliverableCount === 0
+        ? "No open tasks or deliverables are assigned to you in this package."
+        : `No open tasks match this view. ${selectedPackageResponsibility.deliverableCount} deliverables are assigned to you in this package.`
+      : "No completed tasks match this package."
+    : packageFilter === "EVENT"
+      ? `No ${statusFilter === "OPEN" ? "open" : "completed"} event-level work matches this view.`
+      : statusFilter === "OPEN"
+        ? "Tasks assigned to you or created by you for this event will appear here."
+        : "Completed work for this event will appear here.";
+
+  function handleTaskStatusSuccess(status: string) {
+    setStatusFilter(status === "DONE" ? "COMPLETED" : "OPEN");
+  }
 
   return (
     <DesignShell active="my-work">
       <PageContainer as="section" className="pb-10 pt-6 lg:pb-14">
         <PageHeader
           className="mb-6"
+          description="See your package responsibilities separately from the tasks and deliverables assigned to you."
           title="My Work"
           actions={
             canCreateTask ? (
@@ -135,118 +351,462 @@ export function MyWorkView() {
           open={addTaskOpen}
         />
 
-        {myWork.isLoading ? (
-          <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
-            <Card className="gap-3 p-4">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </Card>
-            <Card className="gap-3 p-4">
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-20 w-full" />
-            </Card>
-          </div>
-        ) : myWork.isError ? (
-          <Card>
-            <CardContent className="text-sm text-danger">
-              Assigned work could not be loaded. Refresh the page to try again.
-            </CardContent>
-          </Card>
-        ) : !items.length ? (
-          <EmptyState
-            className="border border-border bg-surface"
-            icon={<Icon name="TickCircle" size={20} />}
-            title="No assigned work"
-            description="Tasks assigned to you on this event will appear here."
-          />
-        ) : (
-          <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
-            <Card className="gap-0 overflow-hidden p-0 py-0">
-              <CardHeader className="border-b border-border px-4 py-3">
-                <CardTitle>
-                  {items.length} assigned
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-0">
-                <div
-                  aria-label="Assigned work"
-                  className="flex flex-col divide-y divide-border"
-                  role="list"
-                >
-                  {items.map((item) => (
-                    <div key={item.id} role="listitem">
-                      <TaskCard
-                        item={item}
-                        onSelect={(next: TaskDto) => setSelectedId(next.id)}
-                        selected={item.id === selectedId}
-                        contextLabel={workSourceLabel(item, packageNameById)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+        {showPackageResponsibilities ? (
+          <section
+            aria-labelledby="package-responsibilities-heading"
+            className="mb-8"
+          >
+            <h2
+              className="m-0 text-lg font-semibold text-foreground"
+              id="package-responsibilities-heading"
+            >
+              Package responsibilities
+              {packageResponsibilities.length > 0
+                ? ` (${packageResponsibilities.length})`
+                : ""}
+            </h2>
 
-            {selectedItem && eventId ? (
-              <div className="flex min-w-0 flex-col gap-4">
-                {selectedItem.itemType === "CLARIFICATION" ? (
-                  <section className="rounded-lg border border-border bg-surface p-4">
-                    <ClarificationQuestionsPanel
-                      emptyMessage="This task is no longer available."
-                      eventId={eventId}
-                      issueIds={[selectedItem.contextId]}
-                      showHeader={false}
-                    />
-                  </section>
-                ) : (
-                  <AdHocTaskDetail
-                    contextLabel={workSourceLabel(selectedItem, packageNameById)}
-                    eventId={eventId}
-                    item={selectedItem}
-                    packageHref={
-                      selectedItem.contextType === "DELIVERY_PACKAGE_TASK"
-                        ? packageHref(eventId, selectedItem.parentContextId)
-                        : undefined
+            {responsibilityQueryLoading ? (
+              <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface p-4">
+                <div className="grid grid-cols-[2fr_1fr_1.5fr_1.5fr] gap-5">
+                  <Skeleton className="h-5 w-full" />
+                  <Skeleton className="h-5 w-full" />
+                  <Skeleton className="h-5 w-full" />
+                  <Skeleton className="h-5 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              </div>
+            ) : responsibilityQueryError ? (
+              <InlineNotice
+                className="mt-4"
+                icon={<Icon name="Warning2" size={16} />}
+                title="Package responsibilities could not be loaded"
+                tone="warning"
+                actions={
+                  <MainButton
+                    onClick={() =>
+                      void Promise.all([
+                        commercialWorkspace.refetch(),
+                        eventTeam.refetch(),
+                      ])
                     }
-                  />
-                )}
-                {messagesHref ? (
-                  <section
-                    aria-label="Discuss in Messages"
-                    className="rounded-lg border border-border bg-surface p-4"
+                    size="sm"
+                    variant="outline"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="m-0 flex min-w-0 items-center gap-2 text-sm text-foreground">
-                        <Icon
-                          name="Sms"
-                          size={14}
-                          className="shrink-0 text-foreground-muted"
-                        />
-                        <span className="font-medium">
-                          Questions about this task?
-                        </span>
-                        <span className="truncate text-foreground-muted">
-                          Take it to the package conversation in Messages.
-                        </span>
-                      </p>
-                      <MainButton
-                        href={messagesHref}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                        icon={<Icon name="ArrowRight2" size={13} />}
-                        isRightIconVisible
+                    Try again
+                  </MainButton>
+                }
+              >
+                Your work queue is still available below.
+              </InlineNotice>
+            ) : packageResponsibilities.length > 0 ? (
+              <div className="mt-4">
+                <p className="m-0 mb-2 text-xs text-foreground-muted xl:hidden">
+                  Scroll horizontally to see all assignment columns.
+                </p>
+                <Table
+                  className="min-w-[880px] table-fixed"
+                  containerClassName="rounded-lg border-border bg-surface"
+                >
+                  <TableCaption className="sr-only">
+                    Your package roles and the people assigned to package tasks
+                    and deliverables.
+                  </TableCaption>
+                  <TableHeader className="bg-surface-subtle text-foreground-muted [&_tr]:border-0">
+                    <TableRow className="border-0 hover:bg-surface-subtle">
+                      <TableHead
+                        className="h-11 w-[32%] px-5 text-xs font-medium normal-case tracking-normal"
+                        scope="col"
                       >
-                        Open Messages
-                      </MainButton>
-                    </div>
-                  </section>
-                ) : null}
+                        Package
+                      </TableHead>
+                      <TableHead
+                        className="h-11 w-[16%] px-5 text-xs font-medium normal-case tracking-normal"
+                        scope="col"
+                      >
+                        Your role
+                      </TableHead>
+                      <TableHead
+                        className="h-11 w-[26%] px-5 text-xs font-medium normal-case tracking-normal"
+                        scope="col"
+                      >
+                        Task assignees
+                      </TableHead>
+                      <TableHead
+                        className="h-11 w-[26%] px-5 text-xs font-medium normal-case tracking-normal"
+                        scope="col"
+                      >
+                        Deliverable owners
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {packageResponsibilities.map((responsibility) => {
+                      const deliveryPackage = responsibility.deliveryPackage;
+                      const packageTab =
+                        deliveryPackage.deliverables.length > 0
+                          ? "outputs"
+                          : deliveryPackage.tasks.length > 0
+                            ? "delivery"
+                            : "overview";
+                      const packageHref = eventId
+                        ? `/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=${packageTab}`
+                        : undefined;
+
+                      return (
+                        <TableRow
+                          aria-disabled={!packageHref}
+                          aria-label={`Open ${deliveryPackage.name} package`}
+                          className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
+                          key={deliveryPackage.id}
+                          onClick={() => {
+                            if (packageHref) router.push(packageHref);
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              packageHref &&
+                              (event.key === "Enter" || event.key === " ")
+                            ) {
+                              event.preventDefault();
+                              router.push(packageHref);
+                            }
+                          }}
+                          tabIndex={packageHref ? 0 : -1}
+                        >
+                          <TableCell className="px-5 py-4" role="rowheader">
+                            <span className="block font-medium text-foreground">
+                              {deliveryPackage.name}
+                            </span>
+                            {responsibility.member.responsibility.trim() ? (
+                              <span className="mt-1 block text-xs text-foreground-muted">
+                                {responsibility.member.responsibility.trim()}
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="px-5 py-4">
+                            <Badge variant="secondary">
+                              {
+                                PACKAGE_TEAM_ROLE_LABELS[
+                                  responsibility.member.role
+                                ]
+                              }
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="px-5 py-4">
+                            <AssigneeList
+                              assignments={responsibility.taskAssignees}
+                            />
+                          </TableCell>
+                          <TableCell className="px-5 py-4">
+                            <AssigneeList
+                              assignments={responsibility.deliverableOwners}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               </div>
             ) : null}
+          </section>
+        ) : null}
+
+        <section aria-labelledby="work-items-heading">
+          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2
+                className="m-0 text-lg font-semibold text-foreground"
+                id="work-items-heading"
+              >
+                Work items
+              </h2>
+              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                Tasks assigned to you and event tasks you created, grouped by
+                package.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleGroup
+                aria-label="Filter work by status"
+                onValueChange={(value) => {
+                  if (value === "OPEN" || value === "COMPLETED") {
+                    setStatusFilter(value);
+                  }
+                }}
+                type="single"
+                value={statusFilter}
+                variant="outline"
+                size="sm"
+              >
+                <ToggleGroupItem value="OPEN">
+                  Open ({openItems.length})
+                </ToggleGroupItem>
+                <ToggleGroupItem value="COMPLETED">
+                  Completed ({completedItems.length})
+                </ToggleGroupItem>
+              </ToggleGroup>
+
+              {packageOptions.length > 1 || hasEventLevelWork ? (
+                <Select onValueChange={setPackageFilter} value={packageFilter}>
+                  <SelectTrigger
+                    aria-label="Filter work by package"
+                    className="w-52"
+                    size="sm"
+                    variant="surface"
+                  >
+                    <SelectValue placeholder="All packages" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All packages</SelectItem>
+                      {packageOptions.map(([packageId, packageName]) => (
+                        <SelectItem key={packageId} value={packageId}>
+                          {packageName}
+                        </SelectItem>
+                      ))}
+                      {hasEventLevelWork ? (
+                        <SelectItem value="EVENT">Event-level work</SelectItem>
+                      ) : null}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </div>
           </div>
-        )}
+
+          {myWork.isLoading ? (
+            <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
+              <Card className="gap-3 p-4">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </Card>
+              <Card className="gap-3 p-4">
+                <Skeleton className="h-6 w-2/3" />
+                <Skeleton className="h-20 w-full" />
+              </Card>
+            </div>
+          ) : myWork.isError ? (
+            <InlineNotice
+              icon={<Icon name="Warning2" size={16} />}
+              title="Work items could not be loaded"
+              tone="danger"
+              actions={
+                <MainButton
+                  onClick={() => void myWork.refetch()}
+                  size="sm"
+                  variant="outline"
+                >
+                  Try again
+                </MainButton>
+              }
+            >
+              Your package responsibilities are still shown above when
+              available.
+            </InlineNotice>
+          ) : (
+            <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
+              <Card className="gap-0 overflow-hidden p-0 py-0">
+                <CardHeader className="gap-1 px-4 py-3">
+                  <CardTitle>
+                    {visibleItems.length}{" "}
+                    {statusFilter === "OPEN" ? "open" : "completed"}
+                  </CardTitle>
+                  <CardDescription>
+                    {workGroups.length}{" "}
+                    {workGroups.length === 1 ? "group" : "groups"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="px-0">
+                  <ScrollArea className="max-h-[min(64vh,42rem)] px-2 pb-2">
+                    {workGroups.length > 0 ? (
+                      <Accordion
+                        aria-label="Work grouped by package"
+                        onValueChange={setOpenGroups}
+                        type="multiple"
+                        value={[...openGroups]}
+                      >
+                        {workGroups.map((group) => {
+                          return (
+                            <AccordionItem
+                              className="border-b-0"
+                              key={group.id}
+                              value={group.id}
+                            >
+                              <AccordionTrigger
+                                bare
+                                className="group gap-3 rounded-md px-3 py-3 text-left hover:bg-surface-subtle focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                              >
+                                <span className="flex min-w-0 flex-1 items-start gap-3">
+                                  <Icon
+                                    className="mt-0.5 shrink-0 text-foreground-muted"
+                                    name={
+                                      group.packageId
+                                        ? "Briefcase"
+                                        : "ClipboardText"
+                                    }
+                                    size={15}
+                                  />
+                                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                                    <span className="flex flex-wrap items-center gap-2">
+                                      <span className="font-medium">
+                                        {group.label}
+                                      </span>
+                                    </span>
+                                    <span className="text-xs font-normal text-foreground-muted">
+                                      {group.items.length}{" "}
+                                      {statusFilter === "OPEN"
+                                        ? "open"
+                                        : "completed"}{" "}
+                                      {group.items.length === 1
+                                        ? "item"
+                                        : "items"}
+                                    </span>
+                                  </span>
+                                </span>
+                                <Icon
+                                  className="shrink-0 transition-transform group-data-[state=open]:rotate-180"
+                                  name="ArrowDown2"
+                                  size={15}
+                                />
+                              </AccordionTrigger>
+                              <AccordionContent className="pb-2">
+                                <div
+                                  aria-label={`${group.label} work items`}
+                                  className="flex flex-col gap-1"
+                                  role="list"
+                                >
+                                  {group.items.map((item) => (
+                                    <div key={item.id} role="listitem">
+                                      <TaskCard
+                                        contextLabel={
+                                          item.contextType ===
+                                          "DELIVERY_PACKAGE_TASK"
+                                            ? undefined
+                                            : workSourceLabel(
+                                                item,
+                                                packageNameById,
+                                              )
+                                        }
+                                        item={item}
+                                        onSelect={(next: TaskDto) =>
+                                          setSelectedId(next.id)
+                                        }
+                                        selected={item.id === selectedId}
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </AccordionContent>
+                            </AccordionItem>
+                          );
+                        })}
+                      </Accordion>
+                    ) : (
+                      <EmptyState
+                        align="center"
+                        className="border-0 bg-transparent px-3 py-5"
+                        icon={<Icon name="TickCircle" size={18} />}
+                        title={
+                          statusFilter === "OPEN"
+                            ? "No open work"
+                            : "No completed work"
+                        }
+                        description={emptyWorkDescription}
+                        actions={
+                          selectedPackageResponsibility && eventId ? (
+                            <MainButton
+                              href={`/events/${eventId}/coordination/packages/${selectedPackageResponsibility.deliveryPackage.id}`}
+                              size="sm"
+                              variant="outline"
+                            >
+                              Open package
+                            </MainButton>
+                          ) : undefined
+                        }
+                      />
+                    )}
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+
+              {selectedItem && eventId ? (
+                <div className="flex min-w-0 flex-col gap-4">
+                  {selectedItem.itemType === "CLARIFICATION" ? (
+                    <section className="rounded-lg border border-border bg-surface p-4">
+                      <ClarificationQuestionsPanel
+                        emptyMessage="This task is no longer available."
+                        eventId={eventId}
+                        issueIds={[selectedItem.contextId]}
+                        showHeader={false}
+                      />
+                    </section>
+                  ) : (
+                    <AdHocTaskDetail
+                      contextLabel={workSourceLabel(
+                        selectedItem,
+                        packageNameById,
+                      )}
+                      eventId={eventId}
+                      item={selectedItem}
+                      onStatusChangeSuccess={handleTaskStatusSuccess}
+                      packageHref={
+                        selectedItem.contextType === "DELIVERY_PACKAGE_TASK"
+                          ? packageHref(eventId, selectedItem.parentContextId)
+                          : undefined
+                      }
+                    />
+                  )}
+                  {messagesHref ? (
+                    <section
+                      aria-label="Discuss in Messages"
+                      className="rounded-lg border border-border bg-surface p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="m-0 flex min-w-0 items-center gap-2 text-sm text-foreground">
+                          <Icon
+                            name="Sms"
+                            size={14}
+                            className="shrink-0 text-foreground-muted"
+                          />
+                          <span className="font-medium">
+                            Questions about this task?
+                          </span>
+                          <span className="truncate text-foreground-muted">
+                            Take it to the package conversation in Messages.
+                          </span>
+                        </p>
+                        <MainButton
+                          href={messagesHref}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          icon={<Icon name="ArrowRight2" size={13} />}
+                          isRightIconVisible
+                        >
+                          Open Messages
+                        </MainButton>
+                      </div>
+                    </section>
+                  ) : null}
+                </div>
+              ) : (
+                <Card className="min-h-48 justify-center">
+                  <EmptyState
+                    className="border-0 bg-transparent"
+                    icon={<Icon name="ClipboardText" size={18} />}
+                    title="Select a work item"
+                    description="Choose a task to see its details and available actions."
+                  />
+                </Card>
+              )}
+            </div>
+          )}
+        </section>
       </PageContainer>
     </DesignShell>
   );

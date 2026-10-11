@@ -98,11 +98,6 @@ const NEXT_STEP_COPY: Readonly<Record<string, NextStepCopy>> = {
     description: 'Check the forecast against the approved budget and adjust the plan if needed.',
     action: 'Open budget',
   },
-  NO_BLOCKED_PACKAGES: {
-    title: 'Unblock the planned work',
-    description: 'Review what is stopping the work and decide how to move it forward.',
-    action: 'Review work',
-  },
   COORDINATION_TASKS_OWNED: {
     title: 'Give tasks an owner and due date',
     description: 'Make sure each task has someone responsible and a date.',

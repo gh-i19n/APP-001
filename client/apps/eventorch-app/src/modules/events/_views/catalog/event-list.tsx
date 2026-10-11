@@ -339,7 +339,7 @@ export function EventListView() {
       ) : null}
       {!isFirstEventState ? (
         <section aria-label="Portfolio signals">
-          <div className={cn('grid items-stretch gap-6', snapshot ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
+          <div className={cn('grid auto-rows-[20rem] items-stretch gap-6 lg:auto-rows-[22rem]', snapshot ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
             <NeedsAttentionWidget
               items={recentItems}
               itemsLoading={areRecentEventsLoading}

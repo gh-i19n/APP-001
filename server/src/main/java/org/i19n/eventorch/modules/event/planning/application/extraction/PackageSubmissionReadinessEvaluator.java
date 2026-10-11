@@ -11,7 +11,6 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEnga
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 
 import java.math.BigDecimal;
@@ -113,9 +112,6 @@ public final class PackageSubmissionReadinessEvaluator {
 
         add(checks, "TASK_PLAN", "Assign task owners and due dates", "Assign an owner and due date to every package task.", "outputs",
             tasks.stream().allMatch(item -> item.getAssignedPackageMemberId() != null && item.getDueDate() != null));
-        add(checks, "BLOCKERS", "Resolve blocked package work", "Resolve or escalate blocked package work before submission.", "outputs",
-            deliveryPackage.getHealth() != PackageHealth.BLOCKED
-                && tasks.stream().noneMatch(item -> "BLOCKED".equals(item.getStatus())));
         add(checks, "DECISIONS", "Resolve package decisions", "Resolve or waive open package decisions before submission.", "decisions",
             decisions.stream().noneMatch(item -> item.getStatus() == PackageDecisionStatus.OPEN));
 

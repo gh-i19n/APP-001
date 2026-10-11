@@ -24,6 +24,7 @@ import type {
   PackageHealth,
   PackageScheduleWindow,
   ServiceEngagementStatus,
+  ServiceSourcingRoute,
   ServiceDeliverableInput,
 } from "../types/coordination-commercial";
 
@@ -633,9 +634,12 @@ export function useAssignPackageDependencyOwnerMutation(eventId?: string) {
         input.ownerPackageMemberId,
       ),
     {
-      invalidateQueries: () =>
+      invalidateQueries: (_data, input) =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(eventId, input.packageId),
+            ]
           : [],
     },
   );
@@ -655,9 +659,12 @@ export function useCreatePackageDecisionMutation(eventId?: string) {
       },
     ) => service.createPackageDecision(eventId!, input.packageId, input),
     {
-      invalidateQueries: () =>
+      invalidateQueries: (_data, input) =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(eventId, input.packageId),
+            ]
           : [],
     },
   );
@@ -681,9 +688,12 @@ export function useAssignPackageDecisionOwnerMutation(eventId?: string) {
         input.ownerPackageMemberId,
       ),
     {
-      invalidateQueries: () =>
+      invalidateQueries: (_data, input) =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(eventId, input.packageId),
+            ]
           : [],
     },
   );
@@ -709,9 +719,12 @@ export function useResolvePackageDecisionMutation(eventId?: string) {
         input.resolution,
       ),
     {
-      invalidateQueries: () =>
+      invalidateQueries: (_data, input) =>
         eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
+          ? [
+              queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+              queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(eventId, input.packageId),
+            ]
           : [],
     },
   );
@@ -829,6 +842,7 @@ export function useCreatePackageEngagementMutation(eventId?: string) {
         readonly packageId: string;
         readonly name: string;
         readonly brief: string;
+        readonly sourcingRoute: ServiceSourcingRoute;
         readonly completionCheck?: string;
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
@@ -856,6 +870,7 @@ export function useUpdatePackageEngagementMutation(eventId?: string) {
         readonly engagementId: string;
         readonly name: string;
         readonly brief: string;
+        readonly sourcingRoute?: ServiceSourcingRoute;
         readonly completionCheck?: string;
         readonly estimatedAmount: number;
         readonly coordinatorPackageMemberId: string;
@@ -930,6 +945,24 @@ export function useTransitionPackageEngagementMutation(eventId?: string) {
           ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
           : [],
     },
+  );
+}
+
+export function useChoosePackageEngagementRouteMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly packageId: string; readonly engagementId: string; readonly route: ServiceSourcingRoute }) =>
+      service.choosePackageEngagementRoute(eventId!, input.packageId, input.engagementId, input.route),
+    { invalidateQueries: () => eventId
+      ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [] },
+  );
+}
+
+export function useConfirmPackageEngagementArrangementMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly packageId: string; readonly engagementId: string; readonly reference: string }) =>
+      service.confirmPackageEngagementArrangement(eventId!, input.packageId, input.engagementId, input.reference),
+    { invalidateQueries: () => eventId
+      ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [] },
   );
 }
 

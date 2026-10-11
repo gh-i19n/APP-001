@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
+import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
@@ -17,6 +18,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverable
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
@@ -45,6 +47,7 @@ public class PackageDeliveryService {
     private static final String PACKAGE_TASK = EventCollaborationService.PACKAGE_TASK;
 
     private final CoordinationCommercialPort commercialPort;
+    private final ProcurementPort procurementPort;
     private final EventCollaborationPort eventPort;
     private final EventTeamMemberPort teamMemberPort;
     private final EventCollaborationService collaborationService;
@@ -94,6 +97,8 @@ public class PackageDeliveryService {
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
         engagement.setCompletionCheck(trimToNull(command.completionCheck()));
+        engagement.setSourcingRoute(command.sourcingRoute() == null
+            ? ServiceSourcingRoute.UNDECIDED : command.sourcingRoute());
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setLifecycleStatus(
             command.status() == null
@@ -183,7 +188,7 @@ public class PackageDeliveryService {
         ServiceEngagementStatus targetStatus
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -193,6 +198,29 @@ public class PackageDeliveryService {
         if (targetStatus == ServiceEngagementStatus.AWARDED) {
             throw new IllegalStateException(
                 "Award a provider through the approved procurement decision.");
+        }
+        if (targetStatus == ServiceEngagementStatus.CONTRACTED) {
+            throw new IllegalStateException(
+                "Record the signed agreement reference before confirming the contract.");
+        }
+        if (engagement.getSourcingRoute() == ServiceSourcingRoute.UNDECIDED
+            && targetStatus != ServiceEngagementStatus.CANCELLED) {
+            throw new IllegalStateException("Choose how this service will be sourced first.");
+        }
+        if (engagement.getSourcingRoute() != ServiceSourcingRoute.RFP
+            && (targetStatus == ServiceEngagementStatus.SOURCING
+                || targetStatus == ServiceEngagementStatus.QUOTES_RECEIVED
+                || targetStatus == ServiceEngagementStatus.RECOMMENDED
+                || targetStatus == ServiceEngagementStatus.AWARD_PENDING)) {
+            throw new IllegalStateException("This service does not use an RFP.");
+        }
+        if (engagement.getSourcingRoute() == ServiceSourcingRoute.RFP
+            && (targetStatus == ServiceEngagementStatus.BRIEF_READY
+                || targetStatus == ServiceEngagementStatus.SOURCING
+                || targetStatus == ServiceEngagementStatus.QUOTES_RECEIVED
+                || targetStatus == ServiceEngagementStatus.RECOMMENDED
+                || targetStatus == ServiceEngagementStatus.AWARD_PENDING)) {
+            throw new IllegalStateException("RFP progress is recorded in the supplier sourcing workflow.");
         }
         if (targetStatus == ServiceEngagementStatus.ACCEPTED) {
             boolean hasLinkedDeliverables = commercialPort
@@ -240,6 +268,61 @@ public class PackageDeliveryService {
         return saved;
     }
 
+    /** Chooses the execution route without rewriting the approved service brief. */
+    @Transactional
+    public ServiceEngagement chooseSourcingRoute(
+        String eventIdOrSlug, UUID packageId, UUID engagementId, ServiceSourcingRoute route
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireServiceExecutionPackage(event, packageId);
+        ServiceEngagement engagement = commercialPort.findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (route == null || route == ServiceSourcingRoute.UNDECIDED) {
+            throw new IllegalArgumentException("Choose an RFP, direct booking, or another arrangement.");
+        }
+        if (!engagement.isActive() || !isPreAwardStatus(engagement.getLifecycleStatus())
+            || procurementPort.findActiveRfpByEngagementId(engagementId).isPresent()) {
+            throw new IllegalStateException("The sourcing route cannot change after supplier work or delivery begins.");
+        }
+        engagement.setSourcingRoute(route);
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(event, packageId, engagementId, "SERVICE_ENGAGEMENT_ROUTE_CHOSEN",
+            saved.getName() + " sourcing route: " + route);
+        return saved;
+    }
+
+    /** Records the agreement used to fulfil this service before delivery starts. */
+    @Transactional
+    public ServiceEngagement confirmArrangement(
+        String eventIdOrSlug, UUID packageId, UUID engagementId, String reference
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        requireServiceExecutionPackage(event, packageId);
+        ServiceEngagement engagement = commercialPort.findEngagementByIdAndPackageId(engagementId, packageId)
+            .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
+        if (reference == null || reference.isBlank()) {
+            throw new IllegalArgumentException("Record the booking or signed agreement reference.");
+        }
+        if (!engagement.isActive()) {
+            throw new IllegalStateException("Cancelled services cannot be changed.");
+        }
+        if (engagement.getSourcingRoute() == ServiceSourcingRoute.RFP) {
+            if (engagement.getLifecycleStatus() != ServiceEngagementStatus.AWARDED) {
+                throw new IllegalStateException("Approve a supplier award before confirming the agreement.");
+            }
+        } else if (engagement.getSourcingRoute() == ServiceSourcingRoute.UNDECIDED) {
+            throw new IllegalStateException("Choose how this service will be sourced first.");
+        } else if (!isPreAwardStatus(engagement.getLifecycleStatus())) {
+            throw new IllegalStateException("This arrangement has already progressed.");
+        }
+        engagement.setFulfilmentReference(reference.trim());
+        engagement.setLifecycleStatus(ServiceEngagementStatus.CONTRACTED);
+        ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        track(event, packageId, engagementId, "SERVICE_ENGAGEMENT_ARRANGEMENT_CONFIRMED",
+            saved.getName() + " arrangement confirmed: " + reference.trim());
+        return saved;
+    }
+
     /** Accepts a service that uses a documented service-level completion check. */
     @Transactional
     public ServiceEngagement acceptServiceCompletion(
@@ -249,7 +332,7 @@ public class PackageDeliveryService {
         String completionNote
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -323,6 +406,15 @@ public class PackageDeliveryService {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
         }
         UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
+        ServiceSourcingRoute requestedRoute = command.sourcingRoute() == null
+            ? engagement.getSourcingRoute() : command.sourcingRoute();
+        if (requestedRoute != engagement.getSourcingRoute()
+            && (engagement.getLifecycleStatus() != ServiceEngagementStatus.NEED_IDENTIFIED
+                && engagement.getLifecycleStatus() != ServiceEngagementStatus.BRIEF_READY
+                || procurementPort.findActiveRfpByEngagementId(engagementId).isPresent())) {
+            throw new IllegalStateException(
+                "The sourcing route cannot change after supplier work has begun.");
+        }
         PackageTaskOwner coordinator = requireServiceCoordinator(
             event,
             deliveryPackage,
@@ -333,6 +425,7 @@ public class PackageDeliveryService {
         engagement.setName(command.name().trim());
         engagement.setBrief(command.brief().trim());
         engagement.setCompletionCheck(trimToNull(command.completionCheck()));
+        engagement.setSourcingRoute(requestedRoute);
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
         engagement.setTargetDeliveryDate(command.targetDeliveryDate());
@@ -450,7 +543,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
+        requireServiceExecutionPackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -641,7 +734,7 @@ public class PackageDeliveryService {
         UUID deliverableId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
         requirePackageTaskOwner(
             event,
@@ -674,7 +767,7 @@ public class PackageDeliveryService {
         UUID deliverableId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
         requirePackageTaskOwner(
             event,
@@ -749,7 +842,7 @@ public class PackageDeliveryService {
         UUID deliverableId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
         if (deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
             throw new IllegalStateException(
@@ -794,7 +887,7 @@ public class PackageDeliveryService {
         String note
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
         if (deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
             throw new IllegalStateException(
@@ -848,7 +941,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requireMutablePackage(event, packageId);
+        requireServiceExecutionPackage(event, packageId);
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Explain what changes are required.");
         }
@@ -910,7 +1003,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requireMutablePackage(event, packageId);
+        requireServiceExecutionPackage(event, packageId);
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Explain why this deliverable is waived.");
         }
@@ -1159,16 +1252,15 @@ public class PackageDeliveryService {
     }
 
     /**
-     * Resolves a package and refuses operational changes once its confirmed plan
-     * is locked or it is archived (CANCELLED) or closed. New provider engagements, deliverables, tasks, and
-     * every mutation of them are frozen once a package leaves active
-     * coordination — only its own already-created records may reach a terminal
-     * cancel through their own guarded transitions. Enforced here in one place
-     * so no create/edit path can silently write to archived history.
+     * Keeps the confirmed package baseline fixed. Execution transitions use
+     * requireServiceExecutionPackage instead, so an approved plan can be delivered.
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACTIVE
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACCEPTED) {
             throw new IllegalStateException(
                 "The confirmed plan is locked. Event governance must reopen it before changes can be made."
             );
@@ -1180,6 +1272,25 @@ public class PackageDeliveryService {
             );
         }
         return deliveryPackage;
+    }
+
+    /** The approved baseline stays fixed while its existing services and outputs can execute. */
+    private DeliveryPackage requireServiceExecutionPackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException("Archived or closed packages cannot be changed.");
+        }
+        return deliveryPackage;
+    }
+
+    private boolean isPreAwardStatus(ServiceEngagementStatus status) {
+        return status == ServiceEngagementStatus.NEED_IDENTIFIED
+            || status == ServiceEngagementStatus.BRIEF_READY
+            || status == ServiceEngagementStatus.SOURCING
+            || status == ServiceEngagementStatus.QUOTES_RECEIVED
+            || status == ServiceEngagementStatus.RECOMMENDED
+            || status == ServiceEngagementStatus.AWARD_PENDING;
     }
 
     /** Prevents provider sourcing and delivery states from being skipped or reversed. */
@@ -1244,6 +1355,7 @@ public class PackageDeliveryService {
         String name,
         String brief,
         String completionCheck,
+        ServiceSourcingRoute sourcingRoute,
         BigDecimal estimatedAmount,
         ServiceEngagementStatus status,
         UUID providerId,
@@ -1264,6 +1376,7 @@ public class PackageDeliveryService {
         String name,
         String brief,
         String completionCheck,
+        ServiceSourcingRoute sourcingRoute,
         BigDecimal estimatedAmount,
         UUID coordinatorPackageMemberId,
         java.time.LocalDate targetDeliveryDate,

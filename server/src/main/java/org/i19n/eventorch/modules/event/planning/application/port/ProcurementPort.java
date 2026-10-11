@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 /** Defines persistence operations owned by the package-centred RFP workflow. */
 public interface ProcurementPort {
@@ -26,6 +27,10 @@ public interface ProcurementPort {
     Optional<RfpCandidate> findCandidateByIdAndRfpId(UUID candidateId, UUID rfpId);
 
     Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash);
+
+    void retainInvitationToken(UUID candidateId, String tokenHash, Instant expiresAt);
+
+    void deleteRetainedInvitationTokens(UUID candidateId);
 
     Optional<RfpCandidate> findCandidateById(UUID candidateId);
 

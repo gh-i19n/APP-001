@@ -252,7 +252,7 @@ function isPlausibleOrder(
 }
 
 /**
- * Proposes likely blocker edges from event-industry sequencing patterns. These
+ * Proposes likely prerequisite edges from event-industry sequencing patterns. These
  * are not persisted until a planner accepts them, so the graph can be helpful
  * without silently changing the delivery plan.
  */

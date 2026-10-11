@@ -46,8 +46,10 @@ export interface RfpWorkingPanelProps {
   readonly rfp: ProcurementRfp | null;
   /** Currency for money display, resolved from the commercial workspace. */
   readonly currency: string;
-  /** Whether the viewer holds `GOVERN_COORDINATION` — gates every action. */
+  /** Whether the viewer can manage sourcing for this service. */
   readonly canManage: boolean;
+  /** Financial approval is reserved for the event Lead Planner. */
+  readonly canApproveAward: boolean;
   /**
    * Whether to render the service identity block at the top of the panel.
    * Defaults to `true` (the Vendors worklist relies on it); the Service
@@ -113,6 +115,7 @@ export function RfpWorkingPanel({
   rfp,
   currency,
   canManage,
+  canApproveAward,
   showIdentity = true,
   showScope = true,
   onPrepareRfp,
@@ -353,14 +356,14 @@ export function RfpWorkingPanel({
                           Quote request link opened
                         </p>
                       ) : null}
-                      {candidate.status === "INVITED" &&
+                      {(candidate.status === "INVITED" || candidate.status === "DELIVERY_FAILED") &&
                       candidate.contactEmail ? (
                         <p
                           className={cn(
                             "m-0 mt-0.5 text-xs text-foreground-muted",
                           )}
                         >
-                          Sent to {candidate.contactEmail}
+                          {candidate.status === "DELIVERY_FAILED" ? "Delivery unconfirmed to" : "Sent to"} {candidate.contactEmail}
                         </p>
                       ) : null}
                       {candidate.status === "DECLINED" &&
@@ -377,14 +380,15 @@ export function RfpWorkingPanel({
                     {canManage &&
                     invitationsOpen &&
                     (candidate.status === "SHORTLISTED" ||
-                      candidate.status === "REVOKED") ? (
+                      candidate.status === "REVOKED" ||
+                      candidate.status === "DELIVERY_FAILED") ? (
                       <MainButton
                         isDisabled={pending.invite}
                         size="sm"
                         variant="outline"
                         onClick={() => setCandidateToInvite(candidate)}
                       >
-                        Invite to quote
+                        {candidate.status === "DELIVERY_FAILED" ? "Retry invitation" : "Invite to quote"}
                       </MainButton>
                     ) : null}
                     {canManage &&
@@ -506,7 +510,7 @@ export function RfpWorkingPanel({
                               Recommend vendor
                             </MainButton>
                           ) : null}
-                          {proposal.status === "RECOMMENDED" ? (
+                          {proposal.status === "RECOMMENDED" && canApproveAward ? (
                             <MainButton
                               isDisabled={pending.award}
                               isLoading={pending.award}
@@ -514,8 +518,11 @@ export function RfpWorkingPanel({
                               size="sm"
                               variant="primary"
                             >
-                              Award vendor
+                              Approve supplier award
                             </MainButton>
+                          ) : null}
+                          {proposal.status === "RECOMMENDED" && !canApproveAward ? (
+                            <span className="self-center text-xs text-foreground-muted">Awaiting Lead Planner approval</span>
                           ) : null}
                         </div>
                       ) : null}
@@ -537,8 +544,12 @@ export function RfpWorkingPanel({
         }}
         onSubmit={async (recipientEmail) => {
           if (!candidateToInvite) return;
-          await onInviteCandidate(candidateToInvite, recipientEmail);
-          setCandidateToInvite(null);
+          try {
+            await onInviteCandidate(candidateToInvite, recipientEmail);
+            setCandidateToInvite(null);
+          } catch {
+            // Keep the recipient and dialog available for a retry.
+          }
         }}
       />
       <AppDialog
@@ -558,8 +569,12 @@ export function RfpWorkingPanel({
               variant="primary"
               onClick={async () => {
                 if (!candidateToRevoke) return;
-                await onRevokeCandidate(candidateToRevoke);
-                setCandidateToRevoke(null);
+                try {
+                  await onRevokeCandidate(candidateToRevoke);
+                  setCandidateToRevoke(null);
+                } catch {
+                  // Keep confirmation open so the user can retry.
+                }
               }}
             >
               Revoke link

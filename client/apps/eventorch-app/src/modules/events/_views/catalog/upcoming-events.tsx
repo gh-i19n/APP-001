@@ -36,7 +36,7 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
   if (items.length === 0) {
     return (
       <EmptyState
-        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
+        className='h-full min-h-0 border-solid bg-surface p-6 md:p-6'
         icon={<Icon name='Calendar' />}
         title='No upcoming events'
         description='Add a start date to an event to see it here.'
@@ -45,7 +45,7 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
   }
 
   return (
-    <Card className='h-full min-h-48 overflow-hidden'>
+    <Card className='h-full min-h-0 overflow-hidden'>
       <CardHeader>
         <div className='flex items-center gap-3'>
           <Icon strokeWidth={1.5} name='Calendar' size={16} />
@@ -54,7 +54,12 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
           </CardTitle>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent
+        aria-label='Upcoming event list'
+        className='min-h-0 flex-1 overflow-y-auto'
+        role='region'
+        tabIndex={0}
+      >
         <ul className='m-0 list-none space-y-2'>
           {items.map((item) => {
             const days = daysUntil(item.startDate, asOf)

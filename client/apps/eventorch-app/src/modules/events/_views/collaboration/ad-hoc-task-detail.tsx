@@ -30,20 +30,28 @@ export function AdHocTaskDetail({
   item,
   contextLabel,
   packageHref,
+  onStatusChangeSuccess,
 }: {
   readonly eventId: string;
   readonly item: TaskDto;
   readonly contextLabel?: string;
   readonly packageHref?: string;
+  readonly onStatusChangeSuccess?: (status: string) => void;
 }) {
   const updateTask = useUpdateTask(eventId);
   const done = item.status === "DONE";
   const blocked = item.status === "BLOCKED";
+  const statusLabel = item.status
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/^./, (character) => character.toUpperCase());
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
   const [blockedReason, setBlockedReason] = useState("");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(item.title);
-  const [editDescription, setEditDescription] = useState(item.description ?? "");
+  const [editDescription, setEditDescription] = useState(
+    item.description ?? "",
+  );
   const [editDueDate, setEditDueDate] = useState(item.dueDate ?? "");
   const dueLabel = formatWorkDate(item.dueDate);
 
@@ -60,6 +68,7 @@ export function AdHocTaskDetail({
         onSuccess: () => {
           setBlockDialogOpen(false);
           setBlockedReason("");
+          onStatusChangeSuccess?.(status);
           feedback.success(
             status === "DONE"
               ? "Task completed"
@@ -99,20 +108,63 @@ export function AdHocTaskDetail({
   }
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
+    <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
           {contextLabel ? (
-            <p className="m-0 text-xs text-foreground-muted">{contextLabel}</p>
+            <p className="m-0 truncate text-xs text-foreground-muted">
+              {contextLabel}
+            </p>
           ) : null}
-          <h2 className="mt-1 text-lg font-semibold text-foreground">
+          <h2 className="m-0 mt-1 text-lg font-semibold leading-snug text-foreground">
             {item.title}
           </h2>
         </div>
-        <Badge variant={done ? "successOutline" : blocked ? "dangerOutline" : "warningOutline"}>
-          {done ? "Done" : item.status.replaceAll("_", " ").toLowerCase()}
-        </Badge>
-      </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Badge
+            variant={
+              done
+                ? "successOutline"
+                : blocked
+                  ? "dangerOutline"
+                  : "warningOutline"
+            }
+          >
+            {statusLabel}
+          </Badge>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MainButton
+                ariaLabel="More task actions"
+                isIconOnly
+                icon={<Icon name="MoreHorizontal" size={15} />}
+                size="icon"
+                type="button"
+                variant="outline"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setEditTitle(item.title);
+                    setEditDescription(item.description ?? "");
+                    setEditDueDate(item.dueDate ?? "");
+                    setEditDialogOpen(true);
+                  }}
+                >
+                  Edit task
+                </DropdownMenuItem>
+                {done ? null : (
+                  <DropdownMenuItem onClick={() => setBlockDialogOpen(true)}>
+                    Mark blocked
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
       {item.description ? (
         <p className="m-0 mb-4 text-sm leading-relaxed text-foreground-muted">
           {item.description}
@@ -123,7 +175,7 @@ export function AdHocTaskDetail({
           <strong>Blocked because:</strong> {item.blockedReason}
         </p>
       ) : null}
-      <div className="mb-4 flex flex-wrap gap-4 text-xs text-foreground-muted">
+      <div className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-foreground-muted">
         <span className="inline-flex items-center gap-1.5">
           <Icon name="Calendar" size={12} />
           {dueLabel ? `Due ${dueLabel}` : "No due date"}
@@ -131,12 +183,13 @@ export function AdHocTaskDetail({
         {item.priority === "HIGH" || item.priority === "CRITICAL" ? (
           <span className="inline-flex items-center gap-1.5">
             <Icon name="Warning2" size={12} />
-            {item.priority.charAt(0) + item.priority.slice(1).toLowerCase()}{" "}
+            {item.priority.charAt(0) +
+              item.priority.slice(1).toLowerCase()}{" "}
             priority
           </span>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
         {packageHref ? (
           <MainButton href={packageHref} size="sm" variant="outline">
             View package
@@ -178,37 +231,6 @@ export function AdHocTaskDetail({
             </MainButton>
           </>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <MainButton
-              ariaLabel="More task actions"
-              isIconOnly
-              icon={<Icon name="MoreHorizontal" size={15} />}
-              size="icon"
-              type="button"
-              variant="outline"
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => {
-                  setEditTitle(item.title);
-                  setEditDescription(item.description ?? "");
-                  setEditDueDate(item.dueDate ?? "");
-                  setEditDialogOpen(true);
-                }}
-              >
-                Edit task
-              </DropdownMenuItem>
-              {done ? null : (
-                <DropdownMenuItem onClick={() => setBlockDialogOpen(true)}>
-                  Mark blocked
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       <AppDialog
         onOpenChange={setBlockDialogOpen}
@@ -219,11 +241,14 @@ export function AdHocTaskDetail({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (blockedReason.trim()) setStatus("BLOCKED", blockedReason.trim());
+            if (blockedReason.trim())
+              setStatus("BLOCKED", blockedReason.trim());
           }}
         >
           <Field>
-            <FieldLabel htmlFor="task-blocked-reason">What is stopping this work?</FieldLabel>
+            <FieldLabel htmlFor="task-blocked-reason">
+              What is stopping this work?
+            </FieldLabel>
             <Textarea
               id="task-blocked-reason"
               autoFocus
@@ -258,9 +283,7 @@ export function AdHocTaskDetail({
       >
         <form className="flex flex-col gap-4" onSubmit={saveDetails}>
           <Field>
-            <FieldLabel htmlFor="task-title">
-              Task title
-            </FieldLabel>
+            <FieldLabel htmlFor="task-title">Task title</FieldLabel>
             <Input
               id="task-title"
               onChange={(event) => setEditTitle(event.target.value)}
@@ -278,9 +301,7 @@ export function AdHocTaskDetail({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="task-due-date">
-              Due date
-            </FieldLabel>
+            <FieldLabel htmlFor="task-due-date">Due date</FieldLabel>
             <DatePicker
               onChange={setEditDueDate}
               placeholder="Select due date"

@@ -33,6 +33,7 @@ import type {
   PackageBudgetTreatment,
   PackageScheduleWindow,
   ServiceEngagement,
+  ServiceSourcingRoute,
 } from "../../types/coordination-commercial";
 import {
   BUDGET_TREATMENT_LABELS,
@@ -118,6 +119,7 @@ export function AddPackageRecordDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [completionCheck, setCompletionCheck] = useState("");
+  const [sourcingRoute, setSourcingRoute] = useState<ServiceSourcingRoute | "">("");
   const [serviceDeliverable, setServiceDeliverable] = useState(
     emptyDeliverableDraft,
   );
@@ -154,6 +156,7 @@ export function AddPackageRecordDialog({
     setName("");
     setDescription("");
     setCompletionCheck("");
+    setSourcingRoute("");
     setServiceDeliverable(emptyDeliverableDraft());
     setHasServiceDeliverable(true);
     setCriteria("");
@@ -195,6 +198,7 @@ export function AddPackageRecordDialog({
     setName("");
     setDescription("");
     setCompletionCheck("");
+    setSourcingRoute("");
     setServiceDeliverable(emptyDeliverableDraft());
     setHasServiceDeliverable(true);
     setCriteria("");
@@ -261,6 +265,7 @@ export function AddPackageRecordDialog({
           packageId,
           name,
           brief: description,
+          sourcingRoute: sourcingRoute as ServiceSourcingRoute,
           completionCheck: completionCheck.trim() || undefined,
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
@@ -330,6 +335,7 @@ export function AddPackageRecordDialog({
                 (kind !== "allocation" && !name.trim()) ||
                 (kind === "engagement" && !description.trim()) ||
                 (kind === "engagement" && !serviceCoordinatorId) ||
+                (kind === "engagement" && !sourcingRoute) ||
                 (kind === "engagement" &&
                   hasServiceDeliverable &&
                   !validDeliverableDraft(serviceDeliverable)) ||
@@ -461,6 +467,20 @@ export function AddPackageRecordDialog({
                 />
               </Field>
             </>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <Field>
+              <FieldLabel>Sourcing route</FieldLabel>
+              <Select value={sourcingRoute} onValueChange={(value) => setSourcingRoute(value as ServiceSourcingRoute)}>
+                <SelectTrigger><SelectValue placeholder="Choose how this service will be sourced" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="RFP">Request supplier quotes</SelectItem>
+                  <SelectItem value="DIRECT_BOOKING">Direct booking</SelectItem>
+                  <SelectItem value="OTHER_ARRANGEMENT">Other arrangement</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
           ) : null}
 
           {kind === "engagement" ? (

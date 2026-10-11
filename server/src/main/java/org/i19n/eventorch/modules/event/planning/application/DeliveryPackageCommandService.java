@@ -231,6 +231,7 @@ public class DeliveryPackageCommandService {
                     deliveryPackage.getId(),
                     new PackageDeliveryService.CreateEngagementCommand(
                         service.name(), service.brief(), service.completionCheck(),
+                        null,
                         service.estimatedAmount(), null, null,
                         accountable == null ? null : accountable.getId(),
                         deliveryPackage.getTargetEndDate(),

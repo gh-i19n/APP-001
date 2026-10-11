@@ -32,8 +32,7 @@ import java.util.stream.Collectors;
 /**
  * Control Centre read model: loads the event's planning aggregates and the
  * canonical financial snapshot, then delegates exception detection to the
- * ControlExceptionEvaluator. Feeds both the Control Centre view and the
- * Overview attention block.
+ * ControlExceptionEvaluator after the Coordination baseline exists.
  */
 @Service
 @RequiredArgsConstructor
@@ -82,16 +81,8 @@ public class ControlCentreService {
     @Transactional(readOnly = true)
     public ControlCentreData getControlCentre(String idOrSlug) {
         Event event = eventService.findEventByIdOrSlug(idOrSlug);
-        List<Task> adHocItems = taskPort.findByOrganizationIdAndEventIdAndContextType(
-            event.getOrganizationId(),
-            event.getId(),
-            EventCollaborationService.AD_HOC
-        );
         CoordinationCommercialQueryService.Workspace coordination =
             coordinationQueryService.getWorkspace(idOrSlug);
-        List<ProcurementRfp> activeRfps = procurementPort.findActiveRfpsByEventId(event.getId());
-        List<SupplierAssurance> supplierServices = supplierAssurance(
-            coordination, activeRfps);
         var position = coordination.commercialPosition();
         ControlExceptionEvaluator.FinancialTotals totals =
             new ControlExceptionEvaluator.FinancialTotals(
@@ -103,6 +94,23 @@ public class ControlCentreService {
                     : coordination.commercialBudget().getCurrency()
             );
 
+        var latestBaseline = coordination.coordinationPlan() == null
+            ? java.util.Optional.<org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBaselineVersion>empty()
+            : commercialPort.findLatestBaselineVersionByPlanId(
+                coordination.coordinationPlan().getId());
+        if (latestBaseline.isEmpty()) {
+            return new ControlCentreData(
+                exceptionEvaluator.report(List.of()), totals,
+                coordination.eventSlug(), null, List.of());
+        }
+        List<Task> adHocItems = taskPort.findByOrganizationIdAndEventIdAndContextType(
+            event.getOrganizationId(),
+            event.getId(),
+            EventCollaborationService.AD_HOC
+        );
+        List<ProcurementRfp> activeRfps = procurementPort.findActiveRfpsByEventId(event.getId());
+        List<SupplierAssurance> supplierServices = supplierAssurance(
+            coordination, activeRfps);
         ControlExceptionEvaluator.ControlExceptionReport liveReport = exceptionEvaluator.evaluate(
             LocalDate.now(),
             coordination.packages().stream()
@@ -118,10 +126,6 @@ public class ControlCentreService {
             approvalService.listByEvent(event.getId()),
             totals
         );
-        var latestBaseline = coordination.coordinationPlan() == null
-            ? java.util.Optional.<org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBaselineVersion>empty()
-            : commercialPort.findLatestBaselineVersionByPlanId(
-                coordination.coordinationPlan().getId());
         List<ControlExceptionEvaluator.ControlException> allExceptions =
             new ArrayList<>(liveReport.exceptions());
         supplierServices.stream()

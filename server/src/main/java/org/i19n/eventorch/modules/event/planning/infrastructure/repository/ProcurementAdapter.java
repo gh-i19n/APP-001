@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 /** Adapts the new RFP persistence boundary to JPA without importing repositories into use cases. */
 @Component
@@ -94,13 +95,46 @@ public class ProcurementAdapter implements ProcurementPort {
 
     @Override
     public Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash) {
-        return entityManager.createQuery("""
+        Optional<RfpCandidate> current = entityManager.createQuery("""
                 select c from RfpCandidate c
                 where c.invitationTokenHash = :tokenHash
                 """, RfpCandidate.class)
             .setParameter("tokenHash", tokenHash)
             .getResultStream()
             .findFirst();
+        if (current.isPresent()) return current;
+        List<?> owners = entityManager.createNativeQuery("""
+                select candidate_id from eventorch.rfp_invitation_links
+                where token_hash = :tokenHash and expires_at > now()
+                """)
+            .setParameter("tokenHash", tokenHash)
+            .getResultList();
+        Object tokenOwner = owners.isEmpty() ? null : owners.get(0);
+        return tokenOwner instanceof UUID id
+            ? Optional.ofNullable(entityManager.find(RfpCandidate.class, id))
+            : Optional.empty();
+    }
+
+    @Override
+    public void retainInvitationToken(UUID candidateId, String tokenHash, Instant expiresAt) {
+        entityManager.createNativeQuery("""
+                insert into eventorch.rfp_invitation_links (token_hash, candidate_id, expires_at)
+                values (:tokenHash, :candidateId, :expiresAt)
+                on conflict (token_hash) do nothing
+                """)
+            .setParameter("tokenHash", tokenHash)
+            .setParameter("candidateId", candidateId)
+            .setParameter("expiresAt", expiresAt)
+            .executeUpdate();
+    }
+
+    @Override
+    public void deleteRetainedInvitationTokens(UUID candidateId) {
+        entityManager.createNativeQuery("""
+                delete from eventorch.rfp_invitation_links where candidate_id = :candidateId
+                """)
+            .setParameter("candidateId", candidateId)
+            .executeUpdate();
     }
 
     @Override

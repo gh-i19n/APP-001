@@ -46,7 +46,7 @@ export function PlanningStatusBar({
         ? {
             tone: "info" as const,
             message:
-              "Every package is scheduled, but none are linked. Add the blockers between packages so the critical path can be calculated.",
+              "Every package is scheduled, but none are linked. Add dependencies between packages so the critical path can be calculated.",
           }
         : {
             tone: "success" as const,

@@ -174,7 +174,7 @@ public class ProcurementController {
 
     /** Awards the recommended proposal and binds its vendor to the service need. */
     @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/award")
-    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    @PreAuthorize("@eventPerms.canApproveSupplierAward(#eventId, #rfpId)")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> award(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,

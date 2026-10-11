@@ -11,12 +11,12 @@ function isOpen(request: SupplierRequestSummary) {
   const today = new Date();
   const localDate = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"),
     String(today.getDate()).padStart(2, "0")].join("-");
-  return request.status === "INVITED"
+  return (request.status === "INVITED" || request.status === "DELIVERY_FAILED")
     && (!request.responseDeadline || request.responseDeadline.slice(0, 10) >= localDate);
 }
 
 function statusText(request: SupplierRequestSummary) {
-  if (request.status === "INVITED") return isOpen(request) ? "Awaiting your quote" : "Response deadline passed";
+  if (request.status === "INVITED" || request.status === "DELIVERY_FAILED") return isOpen(request) ? "Awaiting your quote" : "Response deadline passed";
   const status = request.status;
   if (status === "RESPONDED") return "Quote sent";
   if (status === "DECLINED") return "Declined";
@@ -73,7 +73,7 @@ export default function SupplierWorkspacePage() {
           </div>
           <Button asChild size="sm" variant={isOpen(entry) ? "default" : "outline"}>
             <Link href={`/workspace/requests/${entry.id}`}>
-              {entry.status === "INVITED" ? "Review request" : "View request"}
+              {isOpen(entry) ? "Review request" : "View request"}
               <Icon name="ArrowRight" size={15} />
             </Link>
           </Button>

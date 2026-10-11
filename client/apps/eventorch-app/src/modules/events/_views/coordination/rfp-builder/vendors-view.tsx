@@ -198,7 +198,8 @@ export function VendorsView() {
       .filter((item) => item.lifecycleStatus !== "CANCELLED")
       .flatMap((deliveryPackage) =>
         deliveryPackage.serviceEngagements
-          .filter((engagement) => engagement.lifecycleStatus !== "CANCELLED")
+          .filter((engagement) => engagement.lifecycleStatus !== "CANCELLED"
+            && engagement.sourcingRoute === "RFP")
           .map((engagement) => ({
             deliveryPackage,
             engagement,

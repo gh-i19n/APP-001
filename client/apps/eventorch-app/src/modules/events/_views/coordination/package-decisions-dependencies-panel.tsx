@@ -45,6 +45,7 @@ interface PackageDecisionsDependenciesPanelProps {
   readonly coordinators: readonly PackageMemberOption[]
   readonly ownerNameById: ReadonlyMap<string, string>
   readonly packageNameById: ReadonlyMap<string, string>
+  readonly showDependencies?: boolean
 }
 
 /** Formats an ISO date for compact planner-facing responsibility rows. */
@@ -69,6 +70,7 @@ export function PackageDecisionsDependenciesPanel({
   coordinators,
   ownerNameById,
   packageNameById,
+  showDependencies = true,
 }: PackageDecisionsDependenciesPanelProps) {
   const createDecision = useCreatePackageDecisionMutation(eventId)
   const assignDecisionOwner = useAssignPackageDecisionOwnerMutation(eventId)
@@ -270,7 +272,7 @@ export function PackageDecisionsDependenciesPanel({
         </div>
       </section>
 
-      <section>
+      {showDependencies ? <section>
         <div className={cn('flex items-baseline justify-between gap-3')}>
           <div>
             <h3 className={cn('m-0 text-sm font-semibold text-foreground')}>
@@ -385,7 +387,7 @@ export function PackageDecisionsDependenciesPanel({
             })
           )}
         </div>
-      </section>
+      </section> : null}
 
       <AppDialog
         className={cn('sm:max-w-lg')}

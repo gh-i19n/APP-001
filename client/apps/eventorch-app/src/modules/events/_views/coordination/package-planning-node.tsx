@@ -15,7 +15,6 @@ export interface PackagePlanningNodeData extends Record<string, unknown> {
   readonly critical: boolean;
   readonly planningIncomplete: boolean;
   readonly focus: "default" | "selected" | "related" | "dimmed";
-  readonly blocked: boolean;
   readonly orientation: "LR" | "TB";
 }
 
@@ -80,16 +79,9 @@ export function PackagePlanningNodeComponent({
       </div>
       <div className="mt-2.5 flex justify-end">
         <div className="flex flex-wrap justify-end gap-1">
-          {data.blocked ? (
-            <Badge
-              className="h-4 rounded-sm px-1 py-0 text-xs font-normal leading-none"
-              variant="dangerOutline"
-            >
-              Blocked
-            </Badge>
-          ) : data.critical ? (
+          {data.critical ? (
             <span className="font-mono text-xs text-primary">
-              blocking chain
+              critical path
             </span>
           ) : null}
         </div>

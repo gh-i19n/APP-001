@@ -85,7 +85,7 @@ export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
   PackageDependencyStatus,
   string
 > = {
-  ACTIVE: "Active blocker",
+  ACTIVE: "Planned prerequisite",
   SATISFIED: "Satisfied",
   WAIVED: "Waived",
 };
@@ -100,7 +100,7 @@ export const ENGAGEMENT_STATUS_LABELS: Record<ServiceEngagementStatus, string> =
     RECOMMENDED: "Preferred vendor recommended",
     AWARD_PENDING: "Waiting for award approval",
     AWARDED: "Vendor selected",
-    CONTRACTED: "Contract confirmed",
+    CONTRACTED: "Arrangement confirmed",
     IN_DELIVERY: "Provider work underway",
     DELIVERED: "Provider work completed",
     ACCEPTED: "Provider work approved",
@@ -184,7 +184,7 @@ export const RFP_STATUS_LABELS: Record<string, string> = {
   ISSUED: "Open — invite suppliers",
   RESPONSES_RECEIVED: "Proposals received",
   EVALUATION: "Proposals under evaluation",
-  RECOMMENDED: "Recommendation ready",
+  RECOMMENDED: "Awaiting Lead Planner award approval",
   AWARDED: "Vendor awarded",
   CLOSED: "Procurement complete",
   CANCELLED: "RFP cancelled",
@@ -194,6 +194,7 @@ export const RFP_STATUS_LABELS: Record<string, string> = {
 export const RFP_CANDIDATE_STATUS_LABELS: Record<string, string> = {
   SHORTLISTED: "Shortlisted — not invited",
   INVITED: "Quote request sent — awaiting response",
+  DELIVERY_FAILED: "Email delivery unconfirmed — retry invitation",
   REVOKED: "Invitation revoked",
   RESPONDED: "Proposal received",
   DECLINED: "Declined to participate",

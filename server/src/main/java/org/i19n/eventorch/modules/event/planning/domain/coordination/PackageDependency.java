@@ -19,8 +19,8 @@ import java.util.UUID;
 /**
  * Represents one package-to-package ordering rule in the Coordination graph.
  * Child tasks, deliverables, and service engagements explain the work, but the
- * package edge is the planner-facing blocker that powers timeline and critical
- * path views.
+ * package edge is a planned prerequisite that powers timeline and critical
+ * path views. An active edge alone does not mean execution is blocked.
  */
 @Entity
 @Table(name = "package_dependencies")

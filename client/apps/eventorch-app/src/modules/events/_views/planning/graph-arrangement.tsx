@@ -121,7 +121,7 @@ const GRAPH_OVERLAYS: readonly {
   readonly icon: AnyIconName;
 }[] = [
   { value: "risks", label: "Risks", icon: "Danger" },
-  { value: "blockers", label: "Blockers", icon: "Warning2" },
+  { value: "blockers", label: "Prerequisites", icon: "Diagram" },
 ];
 
 export function OverlayToggle({

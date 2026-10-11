@@ -1,13 +1,11 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
-import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
 
@@ -60,8 +58,6 @@ public class CoordinationReadinessEvaluator {
         List<CoordinationCommercialQueryService.PackageView> unresolvedDecisions = matching(
                 activePackages, item -> item.decisions().stream()
                         .anyMatch(decision -> "OPEN".equals(decision.getStatus().name())));
-        List<CoordinationCommercialQueryService.PackageView> blockedPackages = matching(
-                activePackages, this::isBlocked);
         List<CoordinationCommercialQueryService.PackageView> incompleteTasks = matching(
                 activePackages, item -> item.tasks().stream()
                         .anyMatch(task -> task.getAssignedPackageMemberId() == null
@@ -178,15 +174,6 @@ public class CoordinationReadinessEvaluator {
                 commercialDetail(workspace),
                 eventRoute(workspace, "/budget")));
         checks.add(check(
-                "NO_BLOCKED_PACKAGES",
-                "No package is blocked",
-                blockedPackages.isEmpty(),
-                incompleteNames(blockedPackages,
-                        item -> true,
-                        "package(s) are blocked"),
-                packageRoute(workspace, blockedPackages, "outputs"),
-                packageReferences(blockedPackages)));
-        checks.add(check(
                 "COORDINATION_TASKS_OWNED",
                 "Coordination tasks have owners and due dates",
                 incompleteTasks.isEmpty(),
@@ -224,8 +211,7 @@ public class CoordinationReadinessEvaluator {
                         checks, "PACKAGE_COST_PLAN_FUNDED", "SERVICE_COSTS_ESTIMATED",
                         "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
                 group("PLAN_ASSURANCE", "4. Resolve planning risks",
-                        checks, "CRITICAL_DECISIONS_RESOLVED",
-                        "NO_BLOCKED_PACKAGES"),
+                        checks, "CRITICAL_DECISIONS_RESOLVED"),
                 group("DELIVERY_REVIEW", "5. Review and approve",
                         checks, "PACKAGE_SUBMISSIONS_COMPLETE",
                         "PACKAGE_REVIEWS_COMPLETE"));
@@ -283,27 +269,6 @@ public class CoordinationReadinessEvaluator {
                 .map(service -> service.getEstimatedAmount() == null ? BigDecimal.ZERO : service.getEstimatedAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return allocated.signum() > 0 && allocated.compareTo(estimated) >= 0;
-    }
-
-    /**
-     * Uses the same operational blocker signals shown in the Coordination
-     * workspace. A package can be blocked before its persisted health is
-     * recalculated: for example, when one of its tasks is blocked or an active
-     * blocking dependency points to it. Such a package must never pass the
-     * baseline gate.
-     */
-    private boolean isBlocked(CoordinationCommercialQueryService.PackageView item) {
-        if (item.deliveryPackage().getHealth() == PackageHealth.BLOCKED) {
-            return true;
-        }
-        boolean blockedTask = item.tasks().stream()
-                .map(Task::getStatus)
-                .anyMatch("BLOCKED"::equals);
-        boolean blockedDependency = item.dependencies().stream()
-                .anyMatch(dependency -> dependency.isBlocking()
-                        && dependency.getStatus() == org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus.ACTIVE
-                        && item.deliveryPackage().getId().equals(dependency.getSuccessorPackageId()));
-        return blockedTask || blockedDependency;
     }
 
     /** Lists the packages that make one readiness check incomplete. */

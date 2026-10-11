@@ -59,6 +59,12 @@ public class ProcurementRfp extends BaseEntity {
     @Column(name = "awarded_at")
     private Instant awardedAt;
 
+    @Column(name = "award_approved_by")
+    private UUID awardApprovedBy;
+
+    @Column(name = "award_approved_at")
+    private Instant awardApprovedAt;
+
     @Column(nullable = false)
     private boolean active = true;
 }

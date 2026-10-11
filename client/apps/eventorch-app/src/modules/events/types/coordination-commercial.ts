@@ -40,7 +40,6 @@ export type PackageSubmissionCheckCode =
   | "COST_ESTIMATES"
   | "ALLOCATION"
   | "TASK_PLAN"
-  | "BLOCKERS"
   | "DECISIONS";
 
 export interface PackageSubmissionCheck {
@@ -110,6 +109,12 @@ export type ServiceEngagementStatus =
   | "CLOSED"
   | "CANCELLED";
 
+export type ServiceSourcingRoute =
+  | "UNDECIDED"
+  | "RFP"
+  | "DIRECT_BOOKING"
+  | "OTHER_ARRANGEMENT";
+
 export type CommercialLedgerEntryType =
   | "PACKAGE_ESTIMATE"
   | "SUPPLIER_QUOTE"
@@ -169,6 +174,8 @@ export interface ServiceEngagement {
   readonly version: number;
   readonly name: string;
   readonly brief: string;
+  readonly sourcingRoute: ServiceSourcingRoute;
+  readonly fulfilmentReference: string | null;
   readonly completionCheck?: string | null;
   readonly estimatedAmount: number | null;
   readonly lifecycleStatus: ServiceEngagementStatus;
@@ -268,6 +275,7 @@ export interface PackageAttention {
   readonly blockedTasks: number;
   readonly unassignedTasks: number;
   readonly nextAction: string;
+  readonly nextActionTab?: "outputs" | "decisions" | "dependencies";
   readonly items: readonly PackageAttentionTask[];
 }
 

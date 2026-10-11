@@ -1,6 +1,7 @@
 'use client'
 
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
+import { Badge } from '@eventorch/ui/components/badge'
 import { NumericText } from '@eventorch/ui/components/numeric-text'
 import { PageContainer } from '@eventorch/ui/components/page-container'
 import { PageHeader } from '@eventorch/ui/components/page-header'
@@ -20,6 +21,7 @@ import {
   useSearchParams,
 } from 'next/navigation'
 import { useState } from 'react'
+import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
 import {
   useApplyDeliveryPackageTemplateMutation,
@@ -33,7 +35,11 @@ import {
 } from '../../hooks/use-planner-event'
 import { canEventAction } from '../../lib/event-authorization'
 import { resolveStageStates, stageStatusFor } from '../../lib/event-navigation'
-import type { CommercialPosition } from '../../types/coordination-commercial'
+import type {
+  CommercialPosition,
+  DeliveryPackage,
+  PackageSubmissionCheck,
+} from '../../types/coordination-commercial'
 import type { PlanningReadinessCheck } from '../../types/corporate-planning'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
@@ -42,6 +48,190 @@ import {
 } from './create-delivery-package-dialog'
 import { DeliveryPackageBlueprintPanel } from './delivery-package-blueprint-panel'
 import { DeliveryPackageBoard } from './delivery-package-board'
+import { readinessActionCopy } from './package-readiness-action'
+
+interface PackageLeadAttentionState {
+  readonly label: string
+  readonly detail: string
+  readonly tab: PackageSubmissionCheck['tab'] | 'dependencies'
+  readonly variant: 'danger' | 'warning' | 'info' | 'success'
+  readonly actionLabel: string
+}
+
+/** Resolves the next relevant update for one package's accountable lead. */
+function packageLeadAttentionState(
+  deliveryPackage: DeliveryPackage,
+): PackageLeadAttentionState | null {
+  if (deliveryPackage.reviewFeedback) {
+    return {
+      label: 'Changes requested',
+      detail: deliveryPackage.reviewFeedback,
+      tab: 'overview',
+      variant: 'danger',
+      actionLabel: 'Review requested changes',
+    }
+  }
+
+  if (deliveryPackage.lifecycleStatus === 'DRAFT') {
+    const nextCheck = deliveryPackage.submissionReadiness?.checks.find(
+      (check) => !check.complete,
+    )
+    if (!deliveryPackage.submissionReadiness) {
+      return {
+        label: 'Readiness unavailable',
+        detail: 'Package readiness could not be loaded. Open the package to check again.',
+        tab: 'overview',
+        variant: 'warning',
+        actionLabel: 'Open package',
+      }
+    }
+    if (nextCheck) {
+      const action = readinessActionCopy(nextCheck, false)
+      return {
+        label: 'Needs attention',
+        detail: `${action.label}: ${action.detail}`,
+        tab: nextCheck.tab,
+        variant: 'warning',
+        actionLabel: action.actionLabel ?? 'Continue package planning',
+      }
+    }
+    return {
+      label: 'Ready to submit',
+      detail: 'Your package plan is ready for Lead Planner review.',
+      tab: 'overview',
+      variant: 'success',
+      actionLabel: 'Open package',
+    }
+  }
+
+  if (deliveryPackage.lifecycleStatus === 'PLANNED') {
+    return {
+      label: 'Submitted for review',
+      detail: 'The Lead Planner is reviewing your package plan.',
+      tab: 'overview',
+      variant: 'info',
+      actionLabel: 'View package',
+    }
+  }
+
+  if (deliveryPackage.attention.state === 'BLOCKED') {
+    return {
+      label: 'Blocked',
+      detail: deliveryPackage.attention.nextAction,
+      tab: 'outputs',
+      variant: 'danger',
+      actionLabel: 'Review delivery work',
+    }
+  }
+  if (deliveryPackage.attention.state === 'NEEDS_ATTENTION') {
+    const actionTab = deliveryPackage.attention.nextActionTab ?? 'outputs'
+    return {
+      label:
+        actionTab === 'dependencies'
+          ? 'Dependency owner needed'
+          : actionTab === 'decisions'
+            ? 'Overdue decision'
+            : 'Needs attention',
+      detail: deliveryPackage.attention.nextAction,
+      tab: actionTab,
+      variant: 'warning',
+      actionLabel:
+        actionTab === 'dependencies'
+          ? 'Review dependencies'
+          : actionTab === 'decisions'
+            ? 'Review overdue decision'
+            : 'Review delivery work',
+    }
+  }
+  if (deliveryPackage.attention.state === 'IN_PROGRESS') {
+    return {
+      label: 'In progress',
+      detail: deliveryPackage.attention.nextAction,
+      tab: 'outputs',
+      variant: 'info',
+      actionLabel: 'View delivery work',
+    }
+  }
+  return null
+}
+
+function PackageLeadAttentionPanel({
+  eventId,
+  items,
+}: {
+  readonly eventId: string
+  readonly items: readonly {
+    deliveryPackage: DeliveryPackage
+    nextStep: PackageLeadAttentionState
+  }[]
+}) {
+  return (
+    <section
+      aria-labelledby="package-lead-attention-heading"
+      className={cn(
+        'mt-7 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-primary-subtle p-6',
+      )}
+    >
+      <div className={cn('flex items-start gap-3')}>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid size-8 shrink-0 place-items-center rounded-md bg-surface text-foreground-muted',
+          )}
+        >
+          <Icon name="TaskSquare" size={16} />
+        </span>
+        <div>
+          <h2
+            className={cn(
+              'm-0 text-xl font-semibold tracking-tight text-foreground',
+            )}
+            id="package-lead-attention-heading"
+          >
+            Your package attention
+          </h2>
+          <p className={cn('m-0 mt-1 text-sm font-light')}>
+            Updates and next steps for the package or packages you lead.
+          </p>
+        </div>
+      </div>
+      <div className={cn('grid gap-3')}>
+        {items.map(({ deliveryPackage, nextStep }) => (
+          <article
+            className={cn('min-w-0 rounded-lg bg-surface p-4')}
+            key={deliveryPackage.id}
+          >
+            <div
+              className={cn(
+                'flex flex-wrap items-start justify-between gap-3',
+              )}
+            >
+              <h3
+                className={cn(
+                  'm-0 min-w-0 flex-1 text-sm font-semibold text-foreground',
+                )}
+              >
+                {deliveryPackage.name}
+              </h3>
+              <Badge variant={nextStep.variant}>{nextStep.label}</Badge>
+            </div>
+            <p className={cn('m-0 mt-2 text-sm text-foreground-muted')}>
+              {nextStep.detail}
+            </p>
+            <MainButton
+              className={cn('mt-3')}
+              href={`/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=${nextStep.tab}`}
+              size="sm"
+              variant="outline"
+            >
+              {nextStep.actionLabel}
+            </MainButton>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 /** Formats a commercial projection with the event's own currency. */
 function formatMoney(amount: number, currency: string): string {
@@ -67,7 +257,6 @@ const readinessActions: Readonly<Record<string, string>> = {
   SERVICE_COSTS_ESTIMATED: 'Estimate supplier requirements',
   COMMERCIAL_BASELINE_WITHIN_AUTHORITY: 'Bring the forecast within budget',
   CRITICAL_DECISIONS_RESOLVED: 'Resolve open planning decisions',
-  NO_BLOCKED_PACKAGES: 'Resolve blocked packages',
   COORDINATION_TASKS_OWNED: 'Assign task owners and due dates',
   PACKAGE_SUBMISSIONS_COMPLETE: 'Complete and submit draft package plans',
   PACKAGE_REVIEWS_COMPLETE: 'Review submitted package plans',
@@ -202,6 +391,7 @@ export function MasterPlanView() {
   const blueprint = usePlannerEventBlueprint(eventId)
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
+  const { data: session } = useSession()
   const actor = authorization.data
     ? {
         role: authorization.data.myEventRole,
@@ -228,6 +418,31 @@ export function MasterPlanView() {
         item.lifecycleStatus !== 'CANCELLED' &&
         item.lifecycleStatus !== 'CLOSED',
     ) ?? []
+  const currentTeamMemberId =
+    teamQuery.data?.find((member) => member.userId === session?.user.id)?.id ??
+    null
+  const currentPackageLeadPackages = currentTeamMemberId
+    ? activePackages.filter((deliveryPackage) =>
+        deliveryPackage.packageTeam.some(
+          (member) =>
+            member.teamMemberId === currentTeamMemberId &&
+            member.role === 'ACCOUNTABLE',
+        ),
+      )
+    : []
+  const currentPackageLeadAttentionItems = currentPackageLeadPackages.flatMap(
+    (deliveryPackage) => {
+      const nextStep = packageLeadAttentionState(deliveryPackage)
+      return nextStep ? [{ deliveryPackage, nextStep }] : []
+    },
+  )
+  const visibleDeliveryRisks = (
+    canApprovePlan ? activePackages : currentPackageLeadPackages
+  ).filter(
+    (deliveryPackage) =>
+      deliveryPackage.health === 'BLOCKED' ||
+      deliveryPackage.attention.blockedTasks > 0,
+  )
   const finishedPackages =
     workspace?.packages.filter((item) => item.lifecycleStatus === 'CLOSED') ??
     []
@@ -259,7 +474,10 @@ export function MasterPlanView() {
     Boolean(readiness.data) &&
     canGovernCoordination &&
     Boolean(workspace?.guardrail?.confirmedAt)
-  const showApprovalBanner = activePackages.length > 0
+  const showLeadPlannerPanel = canApprovePlan && activePackages.length > 0
+  const showPackageAttentionPanel =
+    !canApprovePlan && Boolean(eventId) && currentPackageLeadAttentionItems.length > 0
+  const showAttentionPanel = showLeadPlannerPanel || showPackageAttentionPanel
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
 
@@ -299,7 +517,11 @@ export function MasterPlanView() {
                 ? 'This approved package plan is the baseline for Control. Review changes, delivery risks, and supplier progress there.'
                 : stageStates !== null && !conceptComplete
                   ? 'Approve the Concept and open Coordination before creating delivery packages.'
-                  : 'Package Leads prepare delivery plans from the approved Concept. The Lead Planner reviews package ownership, supplier needs, handoffs, and budget before approving one event baseline.'
+                  : canApprovePlan
+                    ? 'Package Leads prepare delivery plans from the approved Concept. Review package ownership, supplier needs, handoffs, and budget before approving one event baseline.'
+                    : currentPackageLeadPackages.length > 0
+                      ? 'Track the next steps for the package you lead and open its workspace to continue.'
+                      : 'Review delivery packages and their current status.'
             }
             title={
               coordinationComplete
@@ -337,7 +559,7 @@ export function MasterPlanView() {
             </InlineNotice>
           ) : null}
 
-          {readiness.isError || blueprint.isError ? (
+          {canApprovePlan && (readiness.isError || blueprint.isError) ? (
             <InlineNotice
               className={cn('mt-6')}
               icon={<Icon name="Warning2" size={16} />}
@@ -358,6 +580,33 @@ export function MasterPlanView() {
                     void readiness.refetch()
                     void blueprint.refetch()
                   }}
+                  size="sm"
+                  variant="outline"
+                >
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
+
+          {!canApprovePlan && teamQuery.isError ? (
+            <InlineNotice
+              className={cn('mt-6')}
+              icon={<Icon name="Warning2" size={16} />}
+              title="Your package assignment could not be loaded"
+              tone="danger"
+            >
+              <div
+                className={cn(
+                  'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
+                )}
+              >
+                <span>
+                  Try loading the planning team again to see package updates
+                  assigned to you.
+                </span>
+                <MainButton
+                  onClick={() => void teamQuery.refetch()}
                   size="sm"
                   variant="outline"
                 >
@@ -400,16 +649,16 @@ export function MasterPlanView() {
           <section
             className={cn(
               'grid gap-4',
-              showApprovalBanner && 'lg:grid-cols-2',
+              showAttentionPanel && 'lg:grid-cols-2',
             )}
           >
             <CommercialControl
               currency={currency}
               isLoading={workspaceQuery.isLoading}
               position={workspace?.position}
-              columns={showApprovalBanner ? 'two' : 'four'}
+              columns={showAttentionPanel ? 'two' : 'four'}
             />
-            {showApprovalBanner ? (
+            {showLeadPlannerPanel ? (
               <section
                 aria-labelledby="coordination-next-steps-heading"
                 className={cn(
@@ -519,7 +768,33 @@ export function MasterPlanView() {
                 </div>
               </section>
             ) : null}
+            {showPackageAttentionPanel && eventId ? (
+              <PackageLeadAttentionPanel
+                eventId={eventId}
+                items={currentPackageLeadAttentionItems}
+              />
+            ) : null}
           </section>
+
+          {!coordinationComplete && visibleDeliveryRisks.length > 0 && eventId ? (
+            <InlineNotice
+              className={cn('mt-5')}
+              icon={<Icon name="Warning2" size={16} />}
+              title={`${visibleDeliveryRisks.length} ${visibleDeliveryRisks.length === 1 ? 'package has' : 'packages have'} a reported delivery block`}
+              tone="warning"
+              actions={
+                <MainButton
+                  href={`/events/${eventId}/coordination/packages/${visibleDeliveryRisks[0].id}?tab=outputs`}
+                  size="sm"
+                  variant="outline"
+                >
+                  Review delivery work
+                </MainButton>
+              }
+            >
+              Reported blocked health or tasks are tracked as delivery risks. They do not count as unfinished plan checks.
+            </InlineNotice>
+          ) : null}
 
           {!workspaceQuery.isError ? (
             <section className={cn('mt-10')}>

@@ -109,7 +109,9 @@ public class ControlExceptionEvaluator {
                 out.add(new ControlException(
                     "BLOCKED_TASK", Severity.CRITICAL,
                     "Blocked task: " + task.getTitle(),
-                    (task.getDescription() == null ? "Marked blocked." : task.getDescription().trim()) + scope,
+                    (task.getBlockedReason() == null || task.getBlockedReason().isBlank()
+                        ? "Marked blocked."
+                        : task.getBlockedReason().trim()) + scope,
                     "PACKAGE_TASK", task.getId(),
                     task.getParentContextId(), task.getDueDate()
                 ));
@@ -162,7 +164,9 @@ public class ControlExceptionEvaluator {
                 out.add(new ControlException(
                     "BLOCKED_TASK", Severity.CRITICAL,
                     "Blocked task: " + item.getTitle(),
-                    item.getDescription() == null ? "Marked blocked." : item.getDescription(),
+                    item.getBlockedReason() == null || item.getBlockedReason().isBlank()
+                        ? "Marked blocked."
+                        : item.getBlockedReason().trim(),
                     "TASK", item.getId(), null, item.getDueDate()
                 ));
                 continue;

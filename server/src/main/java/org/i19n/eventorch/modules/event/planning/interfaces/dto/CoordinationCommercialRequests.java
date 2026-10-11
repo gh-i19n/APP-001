@@ -126,7 +126,7 @@ public final class CoordinationCommercialRequests {
         @NotNull PackageScheduleWindow scheduleWindow
     ) {}
 
-    /** Creates an ordering/blocker edge between two accountable packages. */
+    /** Creates a planned ordering dependency between two accountable packages. */
     public record CreatePackageDependency(
         @NotNull UUID predecessorPackageId,
         @NotNull UUID successorPackageId,
@@ -202,6 +202,7 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         @NotBlank String brief,
         String completionCheck,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute sourcingRoute,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
@@ -214,6 +215,7 @@ public final class CoordinationCommercialRequests {
         @NotBlank String name,
         @NotBlank String brief,
         String completionCheck,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute sourcingRoute,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
@@ -239,6 +241,14 @@ public final class CoordinationCommercialRequests {
 
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
+
+    /** Chooses the sourcing path before work starts. */
+    public record ChooseSourcingRoute(
+        @NotNull org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute route
+    ) {}
+
+    /** Links the actual booking or signed agreement to delivery. */
+    public record ConfirmArrangement(@NotBlank String reference) {}
 
     /** Records how a service-level completion check was met. */
     public record AcceptServiceCompletion(@NotBlank String completionNote) {}

@@ -308,18 +308,6 @@ function PackagePlanningCanvas({
     }
     return related;
   }, [dependencies, selectedPackageId, showSuggestions, visibleSuggestions]);
-  const blockedPackageIds = useMemo(
-    () =>
-      new Set(
-        dependencies
-          .filter(
-            (dependency) =>
-              dependency.blocking && dependency.status === "ACTIVE",
-          )
-          .map((dependency) => dependency.successorPackageId),
-      ),
-    [dependencies],
-  );
   const nodes = useMemo<
     (
       | PackagePlanningNode
@@ -336,7 +324,7 @@ function PackagePlanningCanvas({
     });
     const groups =
       arrangement === "critical-path"
-        ? [{ key: "critical-path", label: "Longest blocking chain", packages: sorted }]
+        ? [{ key: "critical-path", label: "Longest dependency chain", packages: sorted }]
         : Object.entries(
             Object.groupBy(sorted, (item) =>
               arrangement === "timeline"
@@ -471,8 +459,6 @@ function PackagePlanningCanvas({
                 : relatedPackageIds.has(item.id)
                   ? "related"
                   : "dimmed",
-            blocked:
-              overlays.includes("blockers") && blockedPackageIds.has(item.id),
             orientation,
           },
         });
@@ -528,12 +514,12 @@ function PackagePlanningCanvas({
     return [...laneNodes, ...packageNodes, ...serviceNodes, ...riskNodes];
   }, [
     arrangement,
-    blockedPackageIds,
     expandedPackageIds,
     model,
     orientation,
     overlays,
     packages,
+    planningIncompletePackageIds,
     relatedPackageIds,
     selectedPackageId,
     selectedServiceId,
@@ -544,16 +530,14 @@ function PackagePlanningCanvas({
       .filter((item) => item.status !== "WAIVED")
       .map((item) => {
         const critical = model.criticalDependencyIds.has(item.id);
-        const blocker = item.blocking && item.status === "ACTIVE";
+        const plannedPrerequisite = item.blocking && item.status === "ACTIVE";
         const selectionHit =
           !!selectedPackageId &&
           (item.predecessorPackageId === selectedPackageId ||
             item.successorPackageId === selectedPackageId);
         const dimmed = !!selectedPackageId && !selectionHit;
-        const showAsBlocker = overlays.includes("blockers") && blocker;
-        const color = showAsBlocker
-          ? "var(--danger)"
-          : item.status === "SATISFIED"
+        const emphasizePrerequisite = overlays.includes("blockers") && plannedPrerequisite;
+        const color = item.status === "SATISFIED"
             ? "var(--foreground-muted)"
             : "var(--primary)";
         const lagDescription = item.lagDays
@@ -578,7 +562,7 @@ function PackagePlanningCanvas({
           style: {
             stroke: color,
             strokeDasharray: "none",
-            strokeWidth: critical ? 2 : 1.5,
+            strokeWidth: critical || emphasizePrerequisite ? 2 : 1.5,
             opacity: dimmed ? 0.2 : item.status === "SATISFIED" ? 0.6 : 1,
           },
         };
@@ -719,7 +703,6 @@ function PackagePlanningCanvas({
     selectedPackageId,
     selectedServiceId,
     serviceDependencies,
-    planningIncompletePackageIds,
     showSuggestions,
     visibleSuggestions,
   ]);
@@ -784,7 +767,7 @@ function PackagePlanningCanvas({
               Timeline & dependencies
             </h1>
             <p className="text-xs text-foreground-muted">
-              Sequence outcomes, expose blockers, and protect the event date.
+              Sequence outcomes, review dependencies, and protect the event date.
             </p>
           </div>
         </div>
@@ -967,8 +950,8 @@ function PackagePlanningCanvas({
                 <Panel position="top-left">
                   <div className="space-y-1.5 rounded-md border border-border bg-surface/90 px-3 py-2 text-xs text-foreground-muted backdrop-blur">
                     <div className="flex items-center gap-2">
-                      <span className="inline-block h-0.5 w-5 rounded-full bg-danger" />
-                      Active blocker
+                      <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
+                      Planned prerequisite
                     </div>
                     {showSuggestions ? (
                       <div className="flex items-center gap-2">

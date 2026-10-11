@@ -14,6 +14,23 @@ import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { Textarea } from "@eventorch/ui/components/textarea";
+import { Input } from "@eventorch/ui/components/input";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@eventorch/ui/components/card";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -35,6 +52,8 @@ import {
   useRecordRfpProposalMutation,
   useShortlistRfpVendorMutation,
   useTransitionPackageEngagementMutation,
+  useChoosePackageEngagementRouteMutation,
+  useConfirmPackageEngagementArrangementMutation,
 } from "../../hooks/use-corporate-plan";
 import {
   useEventAuthorization,
@@ -47,12 +66,14 @@ import type { CommercialLedgerEntry } from "../../types/coordination-commercial"
 import type {
   DeliveryPackage,
   ServiceEngagement,
+  ServiceSourcingRoute,
 } from "../../types/coordination-commercial";
 import type { RfpCandidate } from "../../types/procurement";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
   DELIVERABLE_STATUS_LABELS,
   ENGAGEMENT_STATUS_LABELS,
+  RFP_STATUS_LABELS,
 } from "./planner-language";
 import { CreateRfpDialog } from "./rfp-builder/create-rfp-dialog";
 import { ExtendRfpDeadlineDialog } from "./rfp-builder/extend-rfp-deadline-dialog";
@@ -105,6 +126,51 @@ const COMMERCIAL_STATUS_LABELS: Readonly<Record<string, string>> = {
   REVERSED: "Reversed",
 };
 
+const PRE_AWARD_ENGAGEMENT_STATUSES: readonly string[] = [
+  "NEED_IDENTIFIED",
+  "BRIEF_READY",
+  "SOURCING",
+  "QUOTES_RECEIVED",
+  "RECOMMENDED",
+  "AWARD_PENDING",
+] as const;
+
+const AGREEMENT_CONFIRMED_STATUSES: readonly string[] = [
+  "CONTRACTED",
+  "IN_DELIVERY",
+  "DELIVERED",
+  "ACCEPTED",
+  "CLOSED",
+] as const;
+
+const DELIVERY_STARTED_STATUSES: readonly string[] = [
+  "IN_DELIVERY",
+  "DELIVERED",
+  "ACCEPTED",
+  "CLOSED",
+] as const;
+
+const DELIVERY_COMPLETE_STATUSES: readonly string[] = [
+  "DELIVERED",
+  "ACCEPTED",
+  "CLOSED",
+];
+
+const ACCEPTED_STATUSES: readonly string[] = ["ACCEPTED", "CLOSED"];
+
+function sourcingRouteLabel(route: ServiceSourcingRoute): string {
+  switch (route) {
+    case "RFP":
+      return "Supplier quotes";
+    case "DIRECT_BOOKING":
+      return "Direct booking";
+    case "OTHER_ARRANGEMENT":
+      return "Other arrangement";
+    default:
+      return "Not chosen";
+  }
+}
+
 function commercialEntryLabel(entry: CommercialLedgerEntry): string {
   return COMMERCIAL_ENTRY_LABELS[entry.entryType] ?? entry.entryType;
 }
@@ -120,8 +186,7 @@ function displayCommercialReference(reference: string | null): string {
 /**
  * The Service Workspace — one external service's whole life on one page, on the
  * same restrained shell the other Coordination pages use: a compact service
- * summary, the current sourcing decision and commercial history. It re-composes
- * existing data and reuses sourcing mutations without changing their contracts.
+ * summary, the chosen sourcing route, delivery actions, and commercial history.
  */
 export function ServiceWorkspaceView() {
   const params = useParams<{
@@ -154,6 +219,9 @@ export function ServiceWorkspaceView() {
   const recommendProposal = useRecommendRfpProposalMutation(eventId);
   const awardProposal = useAwardRfpProposalMutation(eventId);
   const transitionEngagement = useTransitionPackageEngagementMutation(eventId);
+  const chooseRoute = useChoosePackageEngagementRouteMutation(eventId);
+  const confirmArrangement =
+    useConfirmPackageEngagementArrangementMutation(eventId);
   const acceptServiceCompletion =
     useAcceptPackageServiceCompletionMutation(eventId);
   const team = useEventTeamMembers(eventId ?? "");
@@ -169,6 +237,9 @@ export function ServiceWorkspaceView() {
   const [completionAcceptanceOpen, setCompletionAcceptanceOpen] =
     useState(false);
   const [completionNote, setCompletionNote] = useState("");
+  const [routeChoice, setRouteChoice] = useState<ServiceSourcingRoute | "">("");
+  const [arrangementOpen, setArrangementOpen] = useState(false);
+  const [arrangementReference, setArrangementReference] = useState("");
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -262,8 +333,8 @@ export function ServiceWorkspaceView() {
       )
     : false;
 
-  const loading = commercial.isLoading || procurement.isLoading;
-  const isError = commercial.isError || procurement.isError;
+  const loading = commercial.isLoading;
+  const isError = commercial.isError;
 
   /** Refetches both queries behind the page after a transient error. */
   const retry = () => {
@@ -294,6 +365,15 @@ export function ServiceWorkspaceView() {
       "Former package member")
     : "Not assigned";
   const isCancelled = engagement?.lifecycleStatus === "CANCELLED";
+  const isArchived =
+    isCancelled ||
+    deliveryPackage?.lifecycleStatus === "CANCELLED" ||
+    deliveryPackage?.lifecycleStatus === "CLOSED";
+  const canWorkOnService = canManageSourcing && !isArchived;
+  const canEditService =
+    canWorkOnService &&
+    ["DRAFT", "PLANNED"].includes(deliveryPackage?.lifecycleStatus ?? "");
+  const canApproveAward = actor?.role === "LEAD_PLANNER" && !isArchived;
   const allowsNoCost = deliveryPackage
     ? ["SPONSORED", "IN_KIND", "INTERNAL_RESOURCE"].includes(
         deliveryPackage.budgetTreatment,
@@ -323,6 +403,133 @@ export function ServiceWorkspaceView() {
     : rfp?.candidates.find(
         (candidate) => candidate.providerId === engagement?.providerId,
       );
+  const awaitingArrangement =
+    engagement &&
+    [
+      "NEED_IDENTIFIED",
+      "BRIEF_READY",
+      "SOURCING",
+      "QUOTES_RECEIVED",
+      "RECOMMENDED",
+      "AWARD_PENDING",
+    ].includes(engagement.lifecycleStatus);
+  const serviceStep = isCancelled
+    ? "Engagement cancelled"
+    : isArchived
+      ? "Package archived"
+      : procurement.isLoading && engagement?.sourcingRoute === "RFP"
+        ? "Loading supplier progress"
+        : procurement.isError && engagement?.sourcingRoute === "RFP"
+          ? "Supplier progress unavailable"
+          : engagement?.lifecycleStatus === "AWARDED"
+            ? "Confirm arrangement"
+            : engagement?.sourcingRoute === "RFP" && rfp && !sourcingComplete
+              ? RFP_STATUS_LABELS[rfp.status]
+              : engagement?.sourcingRoute === "UNDECIDED"
+                ? "Choose sourcing route"
+                : engagement?.sourcingRoute === "RFP" &&
+                    !rfp &&
+                    awaitingArrangement
+                  ? "Prepare RFP"
+                  : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
+                    ? "Confirm arrangement"
+                    : engagement
+                      ? ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]
+                      : "";
+  const routeChosen = Boolean(
+    engagement && engagement.sourcingRoute !== "UNDECIDED",
+  );
+  const agreementConfirmed = Boolean(
+    engagement &&
+    AGREEMENT_CONFIRMED_STATUSES.includes(engagement.lifecycleStatus),
+  );
+  const deliveryStarted = Boolean(
+    engagement &&
+    DELIVERY_STARTED_STATUSES.includes(engagement.lifecycleStatus),
+  );
+  const deliveryComplete = Boolean(
+    engagement &&
+    DELIVERY_COMPLETE_STATUSES.includes(engagement.lifecycleStatus),
+  );
+  const completionAccepted = Boolean(
+    engagement && ACCEPTED_STATUSES.includes(engagement.lifecycleStatus),
+  );
+  const serviceProgress = [
+    { label: "Fulfilment route", complete: routeChosen },
+    { label: "Supplier or arrangement", complete: agreementConfirmed },
+    { label: "Service delivery", complete: deliveryComplete },
+    { label: "Completion accepted", complete: completionAccepted },
+  ] as const;
+  const currentProgressIndex = serviceProgress.findIndex(
+    (step) => !step.complete,
+  );
+  const currentTaskTitle = isCancelled
+    ? "Service engagement cancelled"
+    : isArchived
+      ? "Package archived"
+      : engagement?.lifecycleStatus === "CONTRACTED"
+        ? "Start service delivery"
+        : engagement?.lifecycleStatus === "IN_DELIVERY"
+          ? "Complete the service handover"
+          : engagement?.lifecycleStatus === "DELIVERED"
+            ? "Confirm service completion"
+            : engagement?.sourcingRoute === "UNDECIDED"
+              ? "Choose how this service will be fulfilled"
+              : engagement?.sourcingRoute === "RFP" && !rfp
+                ? "Prepare the supplier quote request"
+                : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
+                  ? "Confirm the service arrangement"
+                  : serviceStep;
+  const currentTaskDescription = isCancelled
+    ? "This record remains available for reference. No further action can be taken."
+    : isArchived
+      ? "This service is read-only because its owning package is archived."
+      : engagement?.lifecycleStatus === "CONTRACTED"
+        ? "The supplier or arrangement is confirmed. Start delivery when work begins."
+        : engagement?.lifecycleStatus === "IN_DELIVERY"
+          ? serviceDeliverables.length > 0
+            ? "Track the agreed handovers in package outputs and keep delivery evidence current."
+            : "Use the completion check to record when the service has been delivered."
+          : engagement?.lifecycleStatus === "DELIVERED"
+            ? "Review the agreed outcome and record that the service has been accepted."
+            : engagement?.sourcingRoute === "UNDECIDED"
+              ? "Select one route before supplier or booking work begins."
+              : engagement?.sourcingRoute === "RFP"
+                ? "Manage the quote request, supplier responses, recommendation and Lead Planner approval."
+                : "Record the booking or signed agreement that commits this service.";
+
+  const startServiceDelivery = () => {
+    if (!deliveryPackage || !engagement) return;
+    transitionEngagement.mutate(
+      {
+        packageId: deliveryPackage.id,
+        engagementId: engagement.id,
+        status: "IN_DELIVERY",
+      },
+      {
+        onSuccess: () => feedback.success("Service delivery started"),
+        onError: (error) =>
+          feedback.error(error, "Unable to start service delivery."),
+      },
+    );
+  };
+
+  const markServiceDelivered = () => {
+    if (!deliveryPackage || !engagement) return;
+    transitionEngagement.mutate(
+      {
+        packageId: deliveryPackage.id,
+        engagementId: engagement.id,
+        status: "DELIVERED",
+      },
+      {
+        onSuccess: () => feedback.success("Service marked delivered"),
+        onError: (error) =>
+          feedback.error(error, "Unable to mark the service delivered."),
+      },
+    );
+  };
+
   return (
     <DesignShell
       active="coordination"
@@ -336,7 +543,7 @@ export function ServiceWorkspaceView() {
       {() => (
         <PageContainer as="section" className="pb-16 pt-6">
           {loading ? (
-            <div className={cn("space-y-6")}>
+            <div className="flex flex-col gap-6">
               <Skeleton className={cn("h-10 w-2/3 rounded-lg")} />
               <Skeleton className={cn("h-5 w-full max-w-xl rounded-md")} />
               <Skeleton className={cn("mt-2 h-28 w-full rounded-xl")} />
@@ -382,292 +589,206 @@ export function ServiceWorkspaceView() {
                 description={engagement.brief}
                 title={engagement.name}
                 actions={
-                  canManageSourcing ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {engagement.lifecycleStatus === "CONTRACTED" ? (
-                        <MainButton
-                          isDisabled={transitionEngagement.isPending}
-                          isLoading={transitionEngagement.isPending}
-                          onClick={() =>
-                            transitionEngagement.mutate(
-                              {
-                                packageId: deliveryPackage.id,
-                                engagementId: engagement.id,
-                                status: "IN_DELIVERY",
-                              },
-                              {
-                                onError: (error) =>
-                                  feedback.error(
-                                    error,
-                                    "Unable to start service delivery.",
-                                  ),
-                              },
-                            )
-                          }
-                          variant="primary"
-                        >
-                          Start service delivery
-                        </MainButton>
-                      ) : null}
-                      {engagement.lifecycleStatus === "IN_DELIVERY" &&
-                      engagement.completionCheck &&
-                      serviceDeliverables.length === 0 ? (
-                        <MainButton
-                          isDisabled={transitionEngagement.isPending}
-                          isLoading={transitionEngagement.isPending}
-                          onClick={() =>
-                            transitionEngagement.mutate(
-                              {
-                                packageId: deliveryPackage.id,
-                                engagementId: engagement.id,
-                                status: "DELIVERED",
-                              },
-                              {
-                                onError: (error) =>
-                                  feedback.error(
-                                    error,
-                                    "Unable to mark the service delivered.",
-                                  ),
-                              },
-                            )
-                          }
-                          variant="outline"
-                        >
-                          Mark service delivered
-                        </MainButton>
-                      ) : null}
-                      <MainButton
-                        icon={<Icon name="Edit" size={16} />}
-                        isLeftIconVisible
-                        onClick={() => setEditServiceOpen(true)}
-                        variant="outline"
-                      >
-                        Edit service
-                      </MainButton>
-                    </div>
+                  canEditService ? (
+                    <MainButton
+                      icon={<Icon name="Edit" size={16} />}
+                      isLeftIconVisible
+                      onClick={() => setEditServiceOpen(true)}
+                      variant="outline"
+                    >
+                      Edit service
+                    </MainButton>
                   ) : null
                 }
               />
 
-              {/* Facts panel: what this belongs to, what it costs, when it is
-                  due, and where it stands — one quiet subtle surface, no borders,
-                  the same grammar as Master Plan's commercial control. */}
-              <section
-                className={cn(
-                  "mt-6 rounded-lg border border-border bg-surface px-4 py-4 sm:px-5",
-                )}
-              >
-                <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
-                  <div>
-                    <p className="m-0 text-xs font-medium text-foreground-muted">
-                      Owning package
-                    </p>
-                    <p className="m-0 mt-1 break-words text-sm font-medium">
-                      {masterPlanHref ? (
-                        <Link
-                          className="text-foreground underline-offset-4 hover:underline"
-                          href={masterPlanHref}
-                        >
-                          {deliveryPackage.name}
-                        </Link>
-                      ) : (
-                        deliveryPackage.name
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="m-0 text-xs font-medium text-foreground-muted">
-                      Service estimate
-                    </p>
-                    <p
-                      className={cn(
-                        "m-0 mt-1 text-sm font-medium",
-                        uncosted ? "text-danger" : "text-foreground",
-                      )}
-                    >
-                      <NumericText>
-                        {uncosted
-                          ? "Needs estimate"
-                          : formatMoney(engagement.estimatedAmount, currency)}
-                      </NumericText>
-                    </p>
-                  </div>
-                  <div>
-                    <p className="m-0 text-xs font-medium text-foreground-muted">
-                      Target delivery
-                    </p>
-                    <p className="m-0 mt-1 text-sm font-medium text-foreground">
-                      <NumericText>{targetDate ?? "Not set"}</NumericText>
-                    </p>
-                  </div>
-                  <div>
-                    <p className="m-0 text-xs font-medium text-foreground-muted">
-                      Service coordinator
-                    </p>
-                    <p className="m-0 mt-1 break-words text-sm font-medium text-foreground">
-                      {coordinatorName}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="m-0 text-xs font-medium text-foreground-muted">
-                      Service status
-                    </p>
-                    <div className="mt-1">
-                      <Badge
-                        variant={
-                          isCancelled
-                            ? "danger"
-                            : uncosted
-                              ? "warning"
-                              : "secondary"
-                        }
-                      >
-                        {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section
-                aria-labelledby="service-deliverables-heading"
-                className={cn("mt-8")}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2
-                      className="m-0 text-lg font-semibold text-foreground"
-                      id="service-deliverables-heading"
-                    >
-                      Service outcomes
-                    </h2>
-                    <p className="m-0 mt-1 text-sm text-foreground-muted">
-                      What this service must hand over, or how the team will
-                      confirm the service is complete.
-                    </p>
-                  </div>
-                  <MainButton
-                    href={packageWorkspaceHref}
-                    size="sm"
-                    variant="outline"
+              <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+                <div className="flex min-w-0 flex-col gap-6">
+                  <Card
+                    aria-labelledby="service-current-task"
+                    className="gap-0 overflow-hidden p-0 py-0"
                   >
-                    Open package outputs
-                  </MainButton>
-                </div>
-                {engagement.completionCheck ? (
-                  <div className="mt-4 rounded-lg border border-border bg-surface-subtle p-4">
-                    <h3 className="m-0 text-sm font-semibold text-foreground">
-                      Service-level completion check
-                    </h3>
-                    <p className="mb-0 mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-                      {engagement.completionCheck}
-                    </p>
-                    {engagement.lifecycleStatus === "DELIVERED" &&
-                    serviceDeliverables.length === 0 &&
-                    canAcceptServiceCompletion ? (
-                      <MainButton
-                        className="mt-3"
-                        onClick={() => setCompletionAcceptanceOpen(true)}
-                        variant="primary"
+                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
+                      <CardTitle
+                        className="flex items-center gap-2 text-base"
+                        id="service-current-task"
                       >
-                        Confirm service completion
-                      </MainButton>
-                    ) : null}
-                  </div>
-                ) : null}
-                {serviceDeliverables.length === 0 ? (
-                  <p className="mt-4 text-sm text-foreground-muted">
-                    {engagement.completionCheck
-                      ? "No separate handover is expected. The service completion check above will be used to confirm the work is complete."
-                      : "No handover has been added for this service yet. Add one or record a service completion check before submitting the package for approval."}
-                  </p>
-                ) : (
-                  <div className="mt-4 space-y-3">
-                    {serviceDeliverables.map((deliverable) => (
-                      <article
-                        className="rounded-lg border border-border bg-surface p-4"
-                        key={deliverable.id}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h3 className="m-0 text-sm font-semibold text-foreground">
-                              {deliverable.name}
-                            </h3>
-                            {deliverable.description ? (
-                              <p className="m-0 mt-1 text-sm text-foreground-muted">
-                                {deliverable.description}
+                        <Icon name="TaskSquare" size={18} />
+                        {currentTaskTitle}
+                      </CardTitle>
+                      <CardDescription>
+                        {currentTaskDescription}
+                      </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
+                      {isArchived ? (
+                        <Alert>
+                          <Icon name="Warning2" size={16} />
+                          <AlertTitle>
+                            {isCancelled
+                              ? "This service engagement was cancelled"
+                              : "This package is archived"}
+                          </AlertTitle>
+                          <AlertDescription>
+                            The service record and its history remain available,
+                            but sourcing and delivery actions are read-only.
+                          </AlertDescription>
+                        </Alert>
+                      ) : engagement.sourcingRoute === "UNDECIDED" ? (
+                        canWorkOnService ? (
+                          <Field>
+                            <FieldLabel htmlFor="service-fulfilment-route">
+                              Fulfilment route
+                            </FieldLabel>
+                            <Select
+                              onValueChange={(value) =>
+                                setRouteChoice(value as ServiceSourcingRoute)
+                              }
+                              value={routeChoice}
+                            >
+                              <SelectTrigger
+                                className="w-full max-w-md"
+                                id="service-fulfilment-route"
+                              >
+                                <SelectValue placeholder="Choose a fulfilment route" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  <SelectItem value="RFP">
+                                    Supplier quotes
+                                  </SelectItem>
+                                  <SelectItem value="DIRECT_BOOKING">
+                                    Direct booking
+                                  </SelectItem>
+                                  <SelectItem value="OTHER_ARRANGEMENT">
+                                    Other arrangement
+                                  </SelectItem>
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                            <p className="m-0 text-sm text-foreground-muted">
+                              {routeChoice === "RFP"
+                                ? "Compare supplier proposals before the Lead Planner approves the commitment."
+                                : routeChoice === "DIRECT_BOOKING"
+                                  ? "Use when the supplier or venue is already known and the agreement can be recorded directly."
+                                  : routeChoice === "OTHER_ARRANGEMENT"
+                                    ? "Use for an in-kind, internal or otherwise non-standard arrangement."
+                                    : "Choose the route that matches how the service will be secured."}
+                            </p>
+                            <div>
+                              <MainButton
+                                isDisabled={
+                                  chooseRoute.isPending || !routeChoice
+                                }
+                                isLoading={chooseRoute.isPending}
+                                onClick={() =>
+                                  chooseRoute.mutate(
+                                    {
+                                      packageId: deliveryPackage.id,
+                                      engagementId: engagement.id,
+                                      route:
+                                        routeChoice as ServiceSourcingRoute,
+                                    },
+                                    {
+                                      onSuccess: () => {
+                                        setRouteChoice("");
+                                        feedback.success(
+                                          "Sourcing route saved",
+                                        );
+                                      },
+                                      onError: (error) =>
+                                        feedback.error(
+                                          error,
+                                          "Unable to save the sourcing route.",
+                                        ),
+                                    },
+                                  )
+                                }
+                                variant="primary"
+                              >
+                                Save sourcing route
+                              </MainButton>
+                            </div>
+                          </Field>
+                        ) : (
+                          <p className="m-0 text-sm text-foreground-muted">
+                            The Package Lead or service coordinator must choose
+                            how this service will be fulfilled.
+                          </p>
+                        )
+                      ) : engagement.sourcingRoute === "RFP" &&
+                        procurement.isLoading ? (
+                        <Skeleton className="h-32 w-full rounded-lg" />
+                      ) : engagement.sourcingRoute === "RFP" &&
+                        procurement.isError ? (
+                        <Alert variant="destructive">
+                          <Icon name="Warning2" size={16} />
+                          <AlertTitle>
+                            Supplier sourcing is unavailable
+                          </AlertTitle>
+                          <AlertDescription>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span>
+                                The service brief and commercial record are
+                                still available.
+                              </span>
+                              <MainButton
+                                onClick={() => void procurement.refetch()}
+                                size="sm"
+                                variant="outline"
+                              >
+                                Retry sourcing
+                              </MainButton>
+                            </div>
+                          </AlertDescription>
+                        </Alert>
+                      ) : engagement.sourcingRoute !== "RFP" ? (
+                        <div className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="m-0 text-sm font-semibold text-foreground">
+                                {sourcingRouteLabel(engagement.sourcingRoute)}
                               </p>
+                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                {engagement.fulfilmentReference
+                                  ? "Reference: " +
+                                    engagement.fulfilmentReference
+                                  : "A booking or signed agreement reference has not been recorded yet."}
+                              </p>
+                            </div>
+                            {engagement.fulfilmentReference ? (
+                              <Badge variant="success">
+                                Arrangement confirmed
+                              </Badge>
                             ) : null}
                           </div>
-                          <Badge variant="secondary">
-                            {DELIVERABLE_STATUS_LABELS[deliverable.status]}
-                          </Badge>
+                          {canWorkOnService &&
+                          PRE_AWARD_ENGAGEMENT_STATUSES.includes(
+                            engagement.lifecycleStatus,
+                          ) ? (
+                            <div>
+                              <MainButton
+                                onClick={() => setArrangementOpen(true)}
+                                variant="primary"
+                              >
+                                Confirm arrangement
+                              </MainButton>
+                            </div>
+                          ) : null}
                         </div>
-                        <p className="mb-0 mt-3 text-sm font-medium text-foreground">
-                          Accepted when
-                        </p>
-                        <p className="mb-0 mt-1 text-sm text-foreground-muted">
-                          {deliverable.acceptanceCriteria}
-                        </p>
-                        <p className="mb-0 mt-2 text-xs text-foreground-muted">
-                          Due {formatDate(deliverable.dueDate) ?? "date not set"}
-                          {deliverable.ownerPackageMemberId
-                            ? ` · Owner: ${packageMemberNameById.get(deliverable.ownerPackageMemberId) ?? "Former package member"}`
-                            : " · Owner not assigned"}
-                        </p>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {isCancelled ? (
-                <>
-                  <Alert className={cn("mt-8")}>
-                    <Icon name="Warning2" size={16} />
-                    <AlertTitle>
-                      This service engagement was cancelled
-                    </AlertTitle>
-                    <AlertDescription>
-                      It is kept for reference. Sourcing and delivery actions
-                      are no longer available for a cancelled engagement.
-                    </AlertDescription>
-                  </Alert>
-                </>
-              ) : (
-                <>
-                  {/* Sourcing (the large chunk) beside the lifecycle checklist,
-                      so the live work leads and the journey rides alongside it
-                      as a slim reference. */}
-                  <div className="mt-8">
-                    <section
-                      aria-labelledby="service-sourcing-heading"
-                      className="min-w-0"
-                    >
-                      <div className="mb-4">
-                        <h2
-                          className="m-0 text-lg font-semibold text-foreground"
-                          id="service-sourcing-heading"
-                        >
-                          Supplier sourcing
-                        </h2>
-                        <p className="m-0 mt-1 text-sm text-foreground-muted">
-                          Quote requests, supplier responses and award decisions
-                          for this service.
-                        </p>
-                      </div>
-                      {sourcingComplete ? (
-                        <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+                      ) : sourcingComplete ? (
+                        <div className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4">
                           <div className="flex flex-wrap items-start justify-between gap-5">
                             <div className="min-w-0">
                               <p className="m-0 text-xs font-medium text-foreground-muted">
                                 Selected supplier
                               </p>
-                              <h3 className="m-0 mt-1 text-lg font-semibold text-foreground">
+                              <p className="m-0 mt-1 text-base font-semibold text-foreground">
                                 {awardedSupplier?.providerName ??
                                   "Supplier selected"}
-                              </h3>
-                              <p className="m-0 mt-3 flex items-center gap-2 text-sm text-foreground">
+                              </p>
+                              <p className="m-0 mt-2 flex items-center gap-2 text-sm text-foreground">
                                 <Icon
                                   className="text-success"
                                   name="TickCircle"
@@ -679,12 +800,28 @@ export function ServiceWorkspaceView() {
                                   ]
                                 }
                               </p>
+                              {rfp?.awardApprovedAt ? (
+                                <p className="m-0 mt-2 text-xs text-foreground-muted">
+                                  Award approved by{" "}
+                                  {team.data?.find(
+                                    (member) =>
+                                      member.userId === rfp.awardApprovedBy,
+                                  )?.name ?? "Lead Planner"}
+                                  {formatDate(rfp.awardApprovedAt)
+                                    ? " · " + formatDate(rfp.awardApprovedAt)
+                                    : ""}
+                                </p>
+                              ) : rfp?.status === "AWARDED" ? (
+                                <p className="m-0 mt-2 text-xs text-foreground-muted">
+                                  Historical award · approver not recorded
+                                </p>
+                              ) : null}
                             </div>
                             <div className="sm:text-right">
                               <p className="m-0 text-xs font-medium text-foreground-muted">
                                 Agreed quote
                               </p>
-                              <p className="m-0 mt-1 text-lg font-semibold text-foreground">
+                              <p className="m-0 mt-1 text-base font-semibold text-foreground">
                                 <NumericText>
                                   {awardedProposal
                                     ? formatMoney(
@@ -697,300 +834,747 @@ export function ServiceWorkspaceView() {
                             </div>
                           </div>
                           {rfp ? (
-                            <>
+                            <div>
                               <MainButton
-                                className="mt-5"
                                 icon={<Icon name="DocumentText" size={16} />}
                                 isLeftIconVisible
                                 onClick={() => setSourcingRecordOpen(true)}
                                 size="sm"
                                 variant="outline"
                               >
-                                View shortlist and quote record
+                                View sourcing record
                               </MainButton>
-                              <AppDialog
-                                className="sm:max-w-2xl"
-                                description={`Supplier shortlist and quote history for ${engagement.name}.`}
-                                open={sourcingRecordOpen}
-                                title="Sourcing record"
-                                onOpenChange={setSourcingRecordOpen}
-                              >
-                                <RfpWorkingPanel
-                                  canManage={false}
-                                  currency={currency}
-                                  need={resolved}
-                                  pending={{
-                                    issue: issueRfp.isPending,
-                                    invite: inviteRfpCandidate.isPending,
-                                    revoke:
-                                      revokeRfpCandidateInvitation.isPending,
-                                    recommend: recommendProposal.isPending,
-                                    award: awardProposal.isPending,
-                                    contract: transitionEngagement.isPending,
-                                  }}
-                                  showIdentity={false}
-                                  showScope={false}
-                                  onAward={(rfpId, proposalId) =>
-                                    awardProposal.mutate({ rfpId, proposalId })
-                                  }
-                                  onConfirmContract={() =>
-                                    transitionEngagement.mutate({
-                                      packageId: deliveryPackage.id,
-                                      engagementId: engagement.id,
-                                      status: "CONTRACTED",
-                                    })
-                                  }
-                                  onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
-                                  onInviteCandidate={(
-                                    candidate,
-                                    recipientEmail,
-                                  ) =>
-                                    inviteRfpCandidate
-                                      .mutateAsync({
-                                        rfpId: rfp.id,
-                                        candidateId: candidate.id,
-                                        recipientEmail,
-                                      })
-                                      .then(() => undefined)
-                                  }
-                                  onRevokeCandidate={(candidate) =>
-                                    revokeRfpCandidateInvitation
-                                      .mutateAsync({
-                                        rfpId: rfp.id,
-                                        candidateId: candidate.id,
-                                      })
-                                      .then(() => undefined)
-                                  }
-                                  onExtendDeadline={() =>
-                                    setExtendDeadlineOpen(true)
-                                  }
-                                  onPrepareRfp={() => setCreateRfpOpen(true)}
-                                  onEditRfp={() => setCreateRfpOpen(true)}
-                                  onRecommend={(rfpId, proposalId) =>
-                                    recommendProposal.mutate({
-                                      rfpId,
-                                      proposalId,
-                                    })
-                                  }
-                                  onRecordProposal={setProposalCandidate}
-                                  onShortlist={() => setShortlistOpen(true)}
-                                  rfp={rfp}
-                                />
-                              </AppDialog>
-                            </>
+                            </div>
                           ) : null}
                         </div>
-                      ) : uncosted ? (
-                        <Alert>
-                          <Icon name="WalletMoney" size={16} />
-                          <AlertTitle>
-                            Estimate the service before sourcing
-                          </AlertTitle>
-                          <AlertDescription>
-                            <div
-                              className={cn(
-                                "mt-1 flex flex-wrap items-center justify-between gap-3",
-                              )}
-                            >
-                              <span>
-                                Record a realistic working estimate so supplier
-                                proposals can be assessed against the package
-                                budget.
-                              </span>
-                              {canManageSourcing ? (
-                                <MainButton
-                                  onClick={() => setEditServiceOpen(true)}
-                                  size="sm"
-                                  variant="outline"
-                                >
-                                  Add service estimate
-                                </MainButton>
-                              ) : null}
-                            </div>
-                          </AlertDescription>
-                        </Alert>
                       ) : (
-                        <RfpWorkingPanel
-                          canManage={canManageSourcing}
-                          currency={currency}
-                          need={resolved}
-                          pending={{
-                            issue: issueRfp.isPending,
-                            invite: inviteRfpCandidate.isPending,
-                            revoke: revokeRfpCandidateInvitation.isPending,
-                            recommend: recommendProposal.isPending,
-                            award: awardProposal.isPending,
-                            contract: transitionEngagement.isPending,
-                          }}
-                          showIdentity={false}
-                          showScope={false}
-                          onAward={(rfpId, proposalId) =>
-                            awardProposal.mutate({ rfpId, proposalId })
-                          }
-                          onConfirmContract={() =>
-                            transitionEngagement.mutate({
-                              packageId: deliveryPackage.id,
-                              engagementId: engagement.id,
-                              status: "CONTRACTED",
-                            })
-                          }
-                          onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
-                          onInviteCandidate={(candidate, recipientEmail) =>
-                            inviteRfpCandidate
-                              .mutateAsync({
-                                rfpId: rfp!.id,
-                                candidateId: candidate.id,
-                                recipientEmail,
+                        <div className="flex flex-col gap-4">
+                          {uncosted ? (
+                            <Alert>
+                              <Icon name="WalletMoney" size={16} />
+                              <AlertTitle>
+                                Add a working service estimate
+                              </AlertTitle>
+                              <AlertDescription>
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <span>
+                                    The estimate gives the Lead Planner a budget
+                                    reference when proposals are compared.
+                                  </span>
+                                  {canEditService ? (
+                                    <MainButton
+                                      onClick={() => setEditServiceOpen(true)}
+                                      size="sm"
+                                      variant="outline"
+                                    >
+                                      Add estimate
+                                    </MainButton>
+                                  ) : null}
+                                </div>
+                              </AlertDescription>
+                            </Alert>
+                          ) : null}
+                          <RfpWorkingPanel
+                            canManage={canWorkOnService}
+                            canApproveAward={canApproveAward}
+                            currency={currency}
+                            need={resolved}
+                            pending={{
+                              issue: issueRfp.isPending,
+                              invite: inviteRfpCandidate.isPending,
+                              revoke: revokeRfpCandidateInvitation.isPending,
+                              recommend: recommendProposal.isPending,
+                              award: awardProposal.isPending,
+                              contract: confirmArrangement.isPending,
+                            }}
+                            showIdentity={false}
+                            showScope={false}
+                            onAward={(rfpId, proposalId) =>
+                              awardProposal.mutate(
+                                { rfpId, proposalId },
+                                {
+                                  onSuccess: () =>
+                                    feedback.success("Supplier award approved"),
+                                  onError: (error) =>
+                                    feedback.error(
+                                      error,
+                                      "Unable to approve the supplier award.",
+                                    ),
+                                },
+                              )
+                            }
+                            onConfirmContract={() => setArrangementOpen(true)}
+                            onIssueRfp={(rfpId) =>
+                              issueRfp.mutate(rfpId, {
+                                onSuccess: () =>
+                                  feedback.success(
+                                    "RFP opened for invitations",
+                                  ),
+                                onError: (error) =>
+                                  feedback.error(
+                                    error,
+                                    "Unable to open the RFP.",
+                                  ),
                               })
-                              .then(() => undefined)
-                          }
-                          onRevokeCandidate={(candidate) =>
-                            revokeRfpCandidateInvitation
-                              .mutateAsync({
-                                rfpId: rfp!.id,
-                                candidateId: candidate.id,
-                              })
-                              .then(() => undefined)
-                          }
-                          onExtendDeadline={() => setExtendDeadlineOpen(true)}
-                          onPrepareRfp={() => setCreateRfpOpen(true)}
-                          onEditRfp={() => setCreateRfpOpen(true)}
-                          onRecommend={(rfpId, proposalId) =>
-                            recommendProposal.mutate({ rfpId, proposalId })
-                          }
-                          onRecordProposal={(candidate) =>
-                            setProposalCandidate(candidate)
-                          }
-                          onShortlist={() => setShortlistOpen(true)}
-                          rfp={rfp}
-                        />
+                            }
+                            onInviteCandidate={(candidate, recipientEmail) =>
+                              inviteRfpCandidate
+                                .mutateAsync({
+                                  rfpId: rfp!.id,
+                                  candidateId: candidate.id,
+                                  recipientEmail,
+                                })
+                                .then(() => {
+                                  feedback.success("Supplier invitation sent");
+                                })
+                                .catch((error) => {
+                                  void procurement.refetch();
+                                  feedback.error(
+                                    error,
+                                    "Invitation delivery could not be confirmed.",
+                                  );
+                                  throw error;
+                                })
+                            }
+                            onRevokeCandidate={(candidate) =>
+                              revokeRfpCandidateInvitation
+                                .mutateAsync({
+                                  rfpId: rfp!.id,
+                                  candidateId: candidate.id,
+                                })
+                                .then(() => {
+                                  feedback.success(
+                                    "Supplier invitation revoked",
+                                  );
+                                })
+                                .catch((error) => {
+                                  feedback.error(
+                                    error,
+                                    "Unable to revoke the invitation.",
+                                  );
+                                  throw error;
+                                })
+                            }
+                            onExtendDeadline={() => setExtendDeadlineOpen(true)}
+                            onPrepareRfp={() => setCreateRfpOpen(true)}
+                            onEditRfp={() => setCreateRfpOpen(true)}
+                            onRecommend={(rfpId, proposalId) =>
+                              recommendProposal.mutate(
+                                { rfpId, proposalId },
+                                {
+                                  onSuccess: () =>
+                                    feedback.success(
+                                      "Supplier recommended for Lead Planner approval",
+                                    ),
+                                  onError: (error) =>
+                                    feedback.error(
+                                      error,
+                                      "Unable to recommend the supplier.",
+                                    ),
+                                },
+                              )
+                            }
+                            onRecordProposal={(candidate) =>
+                              setProposalCandidate(candidate)
+                            }
+                            onShortlist={() => setShortlistOpen(true)}
+                            rfp={rfp}
+                          />
+                        </div>
                       )}
-                    </section>
-                  </div>
 
-                  <section
-                    aria-labelledby="service-commercial-trail"
-                    className="mt-8 rounded-lg border border-border bg-surface p-5 sm:p-6"
-                  >
-                    <div
-                      className={cn(
-                        "flex flex-wrap items-start justify-between gap-4",
-                      )}
-                    >
-                      <div>
-                        <h2
-                          className="m-0 text-lg font-semibold text-foreground"
-                          id="service-commercial-trail"
-                        >
-                          Commercial record
-                        </h2>
-                        <p className="m-0 mt-1 text-sm text-foreground-muted">
-                          Quotes, approvals and payments for this service.
-                        </p>
-                      </div>
-                      <MainButton
-                        href={`/events/${eventId}/budget`}
-                        size="sm"
-                        variant="outline"
-                      >
-                        View event budget
-                      </MainButton>
-                    </div>
-                    {commercialTrail.length === 0 ? (
-                      <div className="mt-5 flex items-start gap-3">
-                        <Icon
-                          className="mt-0.5 shrink-0 text-foreground-muted"
-                          name="DocumentText"
-                          size={16}
-                        />
+                      {canWorkOnService &&
+                      engagement.lifecycleStatus === "CONTRACTED" ? (
                         <div>
-                          <p className="m-0 text-sm font-medium text-foreground">
-                            No commercial entries yet
+                          <MainButton
+                            isDisabled={transitionEngagement.isPending}
+                            isLoading={transitionEngagement.isPending}
+                            onClick={startServiceDelivery}
+                            variant="primary"
+                          >
+                            Start service delivery
+                          </MainButton>
+                        </div>
+                      ) : null}
+
+                      {canWorkOnService &&
+                      engagement.lifecycleStatus === "IN_DELIVERY" &&
+                      engagement.completionCheck &&
+                      serviceDeliverables.length === 0 ? (
+                        <div>
+                          <MainButton
+                            isDisabled={transitionEngagement.isPending}
+                            isLoading={transitionEngagement.isPending}
+                            onClick={markServiceDelivered}
+                            variant="primary"
+                          >
+                            Mark service delivered
+                          </MainButton>
+                        </div>
+                      ) : null}
+
+                      {engagement.lifecycleStatus === "DELIVERED" &&
+                      serviceDeliverables.length === 0 &&
+                      canAcceptServiceCompletion ? (
+                        <div>
+                          <MainButton
+                            onClick={() => setCompletionAcceptanceOpen(true)}
+                            variant="primary"
+                          >
+                            Confirm service completion
+                          </MainButton>
+                        </div>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+
+                  <Card
+                    aria-labelledby="service-deliverables-heading"
+                    className="gap-0 p-0 py-0"
+                  >
+                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
+                      <CardTitle
+                        className="flex items-center gap-2 text-base"
+                        id="service-deliverables-heading"
+                      >
+                        <Icon name="ClipboardText" size={18} />
+                        Service outcomes
+                      </CardTitle>
+                      <CardDescription>
+                        The evidence and acceptance conditions used to confirm
+                        this service is complete.
+                      </CardDescription>
+                      <CardAction className="col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
+                        <MainButton
+                          href={packageWorkspaceHref}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Open package outputs
+                        </MainButton>
+                      </CardAction>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
+                      {engagement.completionCheck ? (
+                        <div className="rounded-lg bg-surface-subtle p-4">
+                          <p className="m-0 text-xs font-medium text-foreground-muted">
+                            Completion check
                           </p>
-                          <p className="m-0 mt-1 text-sm text-foreground-muted">
-                            Quotes, commitments, invoices and payments will
-                            appear here when recorded.
+                          <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-foreground">
+                            {engagement.completionCheck}
                           </p>
                         </div>
-                      </div>
-                    ) : (
-                      <ol className="m-0 mt-5 space-y-3 p-0">
-                        {commercialTrail.map((entry) => (
-                          <li
-                            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1"
-                            key={entry.id}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className="text-sm font-semibold text-foreground">
-                                  {commercialEntryLabel(entry)}
-                                </span>
-                                <Badge
-                                  variant={
-                                    entry.status === "APPROVED" ||
-                                    entry.status === "POSTED"
-                                      ? "success"
-                                      : entry.status === "PENDING_APPROVAL"
-                                        ? "warning"
-                                        : "secondary"
+                      ) : null}
+
+                      {serviceDeliverables.length === 0 ? (
+                        <div className="flex items-start gap-3 rounded-lg bg-surface-subtle p-4">
+                          <Icon
+                            className="mt-0.5 text-foreground-muted"
+                            name="DocumentText"
+                            size={16}
+                          />
+                          <div>
+                            <p className="m-0 text-sm font-medium text-foreground">
+                              {engagement.completionCheck
+                                ? "No separate handover required"
+                                : "No service outcome recorded"}
+                            </p>
+                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              {engagement.completionCheck
+                                ? "The completion check above is the acceptance evidence for this service."
+                                : "Add an output or a completion check before the package is submitted for approval."}
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-5">
+                          {serviceDeliverables.map((deliverable) => (
+                            <article
+                              className="rounded-lg bg-surface-subtle p-4 sm:p-5"
+                              key={deliverable.id}
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="min-w-0 max-w-xl">
+                                  <h3 className="m-0 text-sm font-semibold text-foreground">
+                                    {deliverable.name}
+                                  </h3>
+                                  {deliverable.description ? (
+                                    <p className="m-0 mt-2 text-sm text-foreground-muted">
+                                      {deliverable.description}
+                                    </p>
+                                  ) : null}
+                                </div>
+                                <Badge className="shrink-0" variant="secondary">
+                                  {
+                                    DELIVERABLE_STATUS_LABELS[
+                                      deliverable.status
+                                    ]
                                   }
-                                >
-                                  {COMMERCIAL_STATUS_LABELS[entry.status] ??
-                                    entry.status
-                                      .replaceAll("_", " ")
-                                      .toLowerCase()}
                                 </Badge>
                               </div>
-                              <p
-                                className="m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted"
-                                title={entry.reference ?? undefined}
-                                aria-label={
-                                  entry.reference
-                                    ? `Reference ${entry.reference}`
-                                    : "No reference"
-                                }
-                              >
-                                {displayCommercialReference(entry.reference)}
-                              </p>
-                            </div>
-                            <div className="text-right">
-                              <p className="m-0 text-sm font-semibold tabular-nums text-foreground">
-                                {entry.amount == null ? (
-                                  <span className="text-foreground-muted">
-                                    Amount not recorded
+
+                              <div className="mt-5 max-w-xl">
+                                <p className="m-0 text-xs font-medium text-foreground-muted">
+                                  Acceptance criteria
+                                </p>
+                                <p className="m-0 mt-1 text-sm leading-6 text-foreground">
+                                  {deliverable.acceptanceCriteria}
+                                </p>
+                              </div>
+
+                              <dl className="m-0 mt-5 flex flex-wrap gap-x-10 gap-y-4">
+                                <div>
+                                  <dt className="text-xs font-medium text-foreground-muted">
+                                    Owner
+                                  </dt>
+                                  <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                                    {deliverable.ownerPackageMemberId
+                                      ? (packageMemberNameById.get(
+                                          deliverable.ownerPackageMemberId,
+                                        ) ?? "Former package member")
+                                      : "Not assigned"}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-xs font-medium text-foreground-muted">
+                                    Due date
+                                  </dt>
+                                  <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                                    <NumericText>
+                                      {formatDate(deliverable.dueDate) ??
+                                        "Not set"}
+                                    </NumericText>
+                                  </dd>
+                                </div>
+                              </dl>
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card
+                    aria-labelledby="service-commercial-trail"
+                    className="gap-0 p-0 py-0"
+                  >
+                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
+                      <CardTitle
+                        className="flex items-center gap-2 text-base"
+                        id="service-commercial-trail"
+                      >
+                        <Icon name="WalletMoney" size={18} />
+                        Commercial record
+                      </CardTitle>
+                      <CardDescription>
+                        Quotes, approvals, commitments and payments linked to
+                        this service.
+                      </CardDescription>
+                      <CardAction className="col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
+                        <MainButton
+                          href={"/events/" + eventId + "/budget"}
+                          size="sm"
+                          variant="outline"
+                        >
+                          View event budget
+                        </MainButton>
+                      </CardAction>
+                    </CardHeader>
+                    <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
+                      {commercialTrail.length === 0 ? (
+                        <div className="flex items-start gap-3 rounded-lg bg-surface-subtle p-4">
+                          <Icon
+                            className="mt-0.5 text-foreground-muted"
+                            name="DocumentText"
+                            size={16}
+                          />
+                          <div>
+                            <p className="m-0 text-sm font-medium text-foreground">
+                              No commercial entries yet
+                            </p>
+                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              Financial activity will appear here when a quote,
+                              commitment, invoice or payment is recorded.
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                          {commercialTrail.map((entry) => (
+                            <li
+                              className="grid gap-3 rounded-lg bg-surface-subtle p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                              key={entry.id}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {commercialEntryLabel(entry)}
                                   </span>
-                                ) : (
+                                  <Badge
+                                    variant={
+                                      entry.status === "APPROVED" ||
+                                      entry.status === "POSTED"
+                                        ? "success"
+                                        : entry.status === "PENDING_APPROVAL"
+                                          ? "warning"
+                                          : "secondary"
+                                    }
+                                  >
+                                    {COMMERCIAL_STATUS_LABELS[entry.status] ??
+                                      entry.status
+                                        .replaceAll("_", " ")
+                                        .toLowerCase()}
+                                  </Badge>
+                                </div>
+                                <p
+                                  aria-label={
+                                    entry.reference
+                                      ? "Reference " + entry.reference
+                                      : "No reference"
+                                  }
+                                  className="m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted"
+                                  title={entry.reference ?? undefined}
+                                >
+                                  {displayCommercialReference(entry.reference)}
+                                </p>
+                              </div>
+                              <div className="sm:text-right">
+                                <p className="m-0 text-sm font-semibold tabular-nums text-foreground">
+                                  {entry.amount == null ? (
+                                    <span className="text-foreground-muted">
+                                      Amount not recorded
+                                    </span>
+                                  ) : (
+                                    <NumericText>
+                                      {formatMoney(
+                                        entry.amount,
+                                        entry.currency,
+                                      )}
+                                    </NumericText>
+                                  )}
+                                </p>
+                                <p className="m-0 mt-1 text-xs text-foreground-muted">
                                   <NumericText>
-                                    {formatMoney(entry.amount, entry.currency)}
+                                    {formatDate(entry.effectiveDate) ??
+                                      formatDate(entry.createdAt) ??
+                                      "Date not recorded"}
                                   </NumericText>
+                                </p>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <aside
+                  aria-label="Service context"
+                  className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6"
+                >
+                  <Card className="gap-0 p-0 py-0">
+                    <CardHeader className="gap-2 px-4 py-4">
+                      <CardTitle className="flex items-center gap-2">
+                        <Icon name="Briefcase" size={17} />
+                        Service details
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="px-4 pb-5">
+                      <div className="mb-5">
+                        <p className="m-0 text-xs font-medium text-foreground-muted">
+                          Current status
+                        </p>
+                        <Badge
+                          className="mt-1"
+                          variant={
+                            isCancelled
+                              ? "danger"
+                              : completionAccepted
+                                ? "success"
+                                : "secondary"
+                          }
+                        >
+                          {ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]}
+                        </Badge>
+                      </div>
+                      <dl className="m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4">
+                        <div>
+                          <dt className="text-xs font-medium text-foreground-muted">
+                            Owning package
+                          </dt>
+                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                            {masterPlanHref ? (
+                              <Link
+                                className="underline-offset-4 hover:underline"
+                                href={masterPlanHref}
+                              >
+                                {deliveryPackage.name}
+                              </Link>
+                            ) : (
+                              deliveryPackage.name
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-foreground-muted">
+                            Service estimate
+                          </dt>
+                          <dd
+                            className={cn(
+                              "m-0 mt-1 text-sm font-medium",
+                              uncosted ? "text-danger" : "text-foreground",
+                            )}
+                          >
+                            <NumericText>
+                              {uncosted
+                                ? "Needs estimate"
+                                : formatMoney(
+                                    engagement.estimatedAmount,
+                                    currency,
+                                  )}
+                            </NumericText>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-foreground-muted">
+                            Target delivery
+                          </dt>
+                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                            <NumericText>{targetDate ?? "Not set"}</NumericText>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-foreground-muted">
+                            Service coordinator
+                          </dt>
+                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                            {coordinatorName}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-foreground-muted">
+                            Fulfilment route
+                          </dt>
+                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                            {sourcingRouteLabel(engagement.sourcingRoute)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="gap-0 p-0 py-0">
+                    <CardHeader className="gap-2 px-4 py-4">
+                      <CardTitle className="flex items-center gap-2">
+                        <Icon name="TickCircle" size={17} />
+                        Service progress
+                      </CardTitle>
+                      <CardDescription>
+                        From fulfilment decision to accepted delivery.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="px-3 pb-3">
+                      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                        {serviceProgress.map((step, index) => {
+                          const isCurrent =
+                            !step.complete && index === currentProgressIndex;
+                          const stateLabel = step.complete
+                            ? "Complete"
+                            : isCurrent && index === 2 && deliveryStarted
+                              ? "In progress"
+                              : isCurrent
+                                ? "Current"
+                                : "Waiting";
+                          return (
+                            <li
+                              className={cn(
+                                "grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-2.5",
+                                isCurrent && "bg-surface-subtle",
+                              )}
+                              key={step.label}
+                            >
+                              <span
+                                className={cn(
+                                  "flex size-7 items-center justify-center rounded-full",
+                                  step.complete
+                                    ? "bg-success/10 text-success"
+                                    : isCurrent
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-surface-subtle text-foreground-muted",
                                 )}
-                              </p>
-                              <p className="m-0 mt-1 text-xs text-foreground-muted">
-                                <NumericText>
-                                  {formatDate(entry.effectiveDate) ??
-                                    formatDate(entry.createdAt) ??
-                                    "Date not recorded"}
-                                </NumericText>
-                              </p>
-                            </div>
-                          </li>
-                        ))}
+                              >
+                                <Icon
+                                  name={
+                                    step.complete
+                                      ? "TickCircle"
+                                      : "RecordCircle"
+                                  }
+                                  size={16}
+                                />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium text-foreground">
+                                  {step.label}
+                                </span>
+                                <span
+                                  className={cn(
+                                    "mt-0.5 block text-xs",
+                                    step.complete
+                                      ? "text-success"
+                                      : isCurrent
+                                        ? "text-foreground"
+                                        : "text-foreground-muted",
+                                  )}
+                                >
+                                  {stateLabel}
+                                </span>
+                              </span>
+                            </li>
+                          );
+                        })}
                       </ol>
-                    )}
-                  </section>
-                </>
-              )}
+                    </CardContent>
+                  </Card>
+                </aside>
+              </div>
+
+              {rfp && sourcingComplete ? (
+                <AppDialog
+                  className="sm:max-w-2xl"
+                  description={
+                    "Supplier shortlist and quote history for " +
+                    engagement.name +
+                    "."
+                  }
+                  open={sourcingRecordOpen}
+                  title="Sourcing record"
+                  onOpenChange={setSourcingRecordOpen}
+                >
+                  <RfpWorkingPanel
+                    canManage={false}
+                    canApproveAward={false}
+                    currency={currency}
+                    need={resolved}
+                    pending={{
+                      issue: issueRfp.isPending,
+                      invite: inviteRfpCandidate.isPending,
+                      revoke: revokeRfpCandidateInvitation.isPending,
+                      recommend: recommendProposal.isPending,
+                      award: awardProposal.isPending,
+                      contract: confirmArrangement.isPending,
+                    }}
+                    showIdentity={false}
+                    showScope={false}
+                    onAward={(rfpId, proposalId) =>
+                      awardProposal.mutate({ rfpId, proposalId })
+                    }
+                    onConfirmContract={() => setArrangementOpen(true)}
+                    onIssueRfp={(rfpId) => issueRfp.mutate(rfpId)}
+                    onInviteCandidate={(candidate, recipientEmail) =>
+                      inviteRfpCandidate
+                        .mutateAsync({
+                          rfpId: rfp.id,
+                          candidateId: candidate.id,
+                          recipientEmail,
+                        })
+                        .then(() => undefined)
+                    }
+                    onRevokeCandidate={(candidate) =>
+                      revokeRfpCandidateInvitation
+                        .mutateAsync({
+                          rfpId: rfp.id,
+                          candidateId: candidate.id,
+                        })
+                        .then(() => undefined)
+                    }
+                    onExtendDeadline={() => setExtendDeadlineOpen(true)}
+                    onPrepareRfp={() => setCreateRfpOpen(true)}
+                    onEditRfp={() => setCreateRfpOpen(true)}
+                    onRecommend={(rfpId, proposalId) =>
+                      recommendProposal.mutate({ rfpId, proposalId })
+                    }
+                    onRecordProposal={setProposalCandidate}
+                    onShortlist={() => setShortlistOpen(true)}
+                    rfp={rfp}
+                  />
+                </AppDialog>
+              ) : null}
 
               <EditProviderServiceDialog
                 coordinators={serviceCoordinatorOptions}
                 currentPackageMemberId={currentPackageMemberId}
                 deliverables={deliveryPackage.deliverables}
-                engagement={editServiceOpen ? engagement : null}
+                engagement={
+                  editServiceOpen && canEditService ? engagement : null
+                }
                 eventId={eventId ?? ""}
                 ownerOptions={outputOwnerOptions}
                 packageId={deliveryPackage.id}
                 onOpenChange={setEditServiceOpen}
               />
+
+              <AppDialog
+                className="sm:max-w-lg"
+                description="Record the booking confirmation or signed agreement reference used for this service."
+                footer={
+                  <div className="flex justify-end gap-2">
+                    <MainButton
+                      onClick={() => setArrangementOpen(false)}
+                      variant="ghost"
+                    >
+                      Cancel
+                    </MainButton>
+                    <MainButton
+                      isDisabled={
+                        confirmArrangement.isPending ||
+                        !arrangementReference.trim()
+                      }
+                      isLoading={confirmArrangement.isPending}
+                      onClick={() =>
+                        confirmArrangement.mutate(
+                          {
+                            packageId: deliveryPackage.id,
+                            engagementId: engagement.id,
+                            reference: arrangementReference.trim(),
+                          },
+                          {
+                            onSuccess: () => {
+                              setArrangementOpen(false);
+                              setArrangementReference("");
+                              feedback.success("Service arrangement confirmed");
+                            },
+                            onError: (error) =>
+                              feedback.error(
+                                error,
+                                "Unable to confirm the service arrangement.",
+                              ),
+                          },
+                        )
+                      }
+                      variant="primary"
+                    >
+                      Confirm arrangement
+                    </MainButton>
+                  </div>
+                }
+                open={arrangementOpen && canWorkOnService}
+                title="Confirm service arrangement"
+                onOpenChange={setArrangementOpen}
+              >
+                <Field>
+                  <FieldLabel htmlFor="service-arrangement-reference">
+                    Booking or signed agreement reference
+                  </FieldLabel>
+                  <Input
+                    id="service-arrangement-reference"
+                    value={arrangementReference}
+                    onChange={(event) =>
+                      setArrangementReference(event.target.value)
+                    }
+                  />
+                </Field>
+              </AppDialog>
 
               <AppDialog
                 className="sm:max-w-lg"
@@ -1052,7 +1636,7 @@ export function ServiceWorkspaceView() {
                 </Field>
               </AppDialog>
 
-              {!isCancelled ? (
+              {canWorkOnService && engagement.sourcingRoute === "RFP" ? (
                 <CreateRfpDialog
                   isPending={rfp ? updateRfp.isPending : createRfp.isPending}
                   open={createRfpOpen}
@@ -1064,7 +1648,17 @@ export function ServiceWorkspaceView() {
                     if (rfp?.status === "DRAFT") {
                       updateRfp.mutate(
                         { rfpId: rfp.id, ...input },
-                        { onSuccess: () => setCreateRfpOpen(false) },
+                        {
+                          onSuccess: () => {
+                            setCreateRfpOpen(false);
+                            feedback.success("RFP draft updated");
+                          },
+                          onError: (error) =>
+                            feedback.error(
+                              error,
+                              "Unable to update the RFP draft.",
+                            ),
+                        },
                       );
                       return;
                     }
@@ -1074,7 +1668,17 @@ export function ServiceWorkspaceView() {
                         engagementId: engagement.id,
                         ...input,
                       },
-                      { onSuccess: () => setCreateRfpOpen(false) },
+                      {
+                        onSuccess: () => {
+                          setCreateRfpOpen(false);
+                          feedback.success("RFP draft created");
+                        },
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            "Unable to create the RFP draft.",
+                          ),
+                      },
                     );
                   }}
                 />
@@ -1090,7 +1694,18 @@ export function ServiceWorkspaceView() {
                   )}
                   onOpenChange={setShortlistOpen}
                   onShortlist={(providerId) =>
-                    shortlistVendor.mutate({ rfpId: rfp.id, providerId })
+                    shortlistVendor.mutate(
+                      { rfpId: rfp.id, providerId },
+                      {
+                        onSuccess: () =>
+                          feedback.success("Supplier shortlisted"),
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            "Unable to shortlist the supplier.",
+                          ),
+                      },
+                    )
                   }
                 />
               ) : null}
@@ -1104,7 +1719,17 @@ export function ServiceWorkspaceView() {
                   onSubmit={(responseDeadline) =>
                     extendDeadline.mutate(
                       { rfpId: rfp.id, responseDeadline },
-                      { onSuccess: () => setExtendDeadlineOpen(false) },
+                      {
+                        onSuccess: () => {
+                          setExtendDeadlineOpen(false);
+                          feedback.success("RFP deadline extended");
+                        },
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            "Unable to extend the RFP deadline.",
+                          ),
+                      },
                     )
                   }
                 />
@@ -1126,7 +1751,17 @@ export function ServiceWorkspaceView() {
                         candidateId: proposalCandidate.id,
                         ...input,
                       },
-                      { onSuccess: () => setProposalCandidate(null) },
+                      {
+                        onSuccess: () => {
+                          setProposalCandidate(null);
+                          feedback.success("Supplier proposal recorded");
+                        },
+                        onError: (error) =>
+                          feedback.error(
+                            error,
+                            "Unable to record the supplier proposal.",
+                          ),
+                      },
                     )
                   }
                 />

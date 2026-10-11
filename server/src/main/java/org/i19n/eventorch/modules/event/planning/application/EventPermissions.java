@@ -555,6 +555,17 @@ public class EventPermissions {
             .orElse(false);
     }
 
+    /** Financial award authority belongs to the event's Lead Planner. */
+    @Transactional(readOnly = true)
+    public boolean canApproveSupplierAward(String idOrSlug, UUID rfpId) {
+        UUID eventId = resolveEventId(idOrSlug);
+        UUID userId = tenantContext.getUserId();
+        if (eventId == null || rfpId == null || userId == null
+            || !can(eventId, EventPermission.READ.name())) return false;
+        return procurementPort.findRfpByIdAndEventId(rfpId, eventId).isPresent()
+            && roleOf(eventId, userId) == EventRole.LEAD_PLANNER;
+    }
+
     /**
      * Limits sourcing to the Lead Planner, the Package Lead, or the internal
      * coordinator explicitly assigned to this provider service. A package-team

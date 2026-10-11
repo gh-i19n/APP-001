@@ -37,6 +37,8 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
         String status,
         Instant issuedAt,
         Instant awardedAt,
+        UUID awardApprovedBy,
+        Instant awardApprovedAt,
         List<CandidateDto> candidates,
         List<ProposalDto> proposals
     ) {
@@ -58,6 +60,8 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
                 item.getStatus().name(),
                 item.getIssuedAt(),
                 item.getAwardedAt(),
+                item.getAwardApprovedBy(),
+                item.getAwardApprovedAt(),
                 view.candidates().stream().map(CandidateDto::from).toList(),
                 view.proposals().stream().map(ProposalDto::from).toList());
         }

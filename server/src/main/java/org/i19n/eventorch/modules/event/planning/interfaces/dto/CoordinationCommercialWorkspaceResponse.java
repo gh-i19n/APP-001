@@ -305,7 +305,7 @@ public record CoordinationCommercialWorkspaceResponse(
 
     /**
      * Package-level attention projection. It combines task exceptions, overdue
-     * decisions, and incoming blockers into one accountable next action without
+     * decisions, and unowned handoffs into one accountable next action without
      * copying or replacing any of those source records.
      */
     public record PackageAttentionDto(
@@ -316,6 +316,7 @@ public record CoordinationCommercialWorkspaceResponse(
         int blockedTasks,
         int unassignedTasks,
         String nextAction,
+        String nextActionTab,
         List<PackageAttentionTaskDto> items
     ) {
         /** Builds attention from the canonical package responsibility records. */
@@ -337,10 +338,6 @@ public record CoordinationCommercialWorkspaceResponse(
                     && !"CANCELLED".equals(task.getStatus()))
                 .map(PackageAttentionTaskDto::from)
                 .toList();
-            boolean incomingBlocker = dependencies.stream()
-                .anyMatch(item -> item.getSuccessorPackageId().equals(packageId)
-                    && item.isBlocking()
-                    && "ACTIVE".equals(item.getStatus().name()));
             boolean overdueDecision = decisions.stream()
                 .anyMatch(item -> "OPEN".equals(item.getStatus().name())
                     && item.getDueDate().isBefore(java.time.LocalDate.now()));
@@ -350,17 +347,15 @@ public record CoordinationCommercialWorkspaceResponse(
                     && item.getOwnerPackageMemberId() == null);
             String state = blocked > 0
                 ? "BLOCKED"
-                : incomingBlocker || overdueDecision || unownedDependency
+                : overdueDecision || unownedDependency
                     ? "NEEDS_ATTENTION"
                     : inProgress > 0 ? "IN_PROGRESS" : "CLEAR";
             String nextAction = blocked > 0
                 ? "Resolve or reassign the blocked task(s)."
-                : incomingBlocker
-                    ? "Track the active dependency and keep its owner and dates current."
-                    : overdueDecision
+                : overdueDecision
                         ? "Record the overdue decision or explain why it is no longer required."
                         : unownedDependency
-                            ? "Assign follow-through for the dependency this package must enable."
+                            ? "Assign an owner to the active dependency this package enables."
                 : unassigned > 0
                     ? "Assign the unowned task(s) before delivery moves on."
                     : inProgress > 0
@@ -368,6 +363,9 @@ public record CoordinationCommercialWorkspaceResponse(
                         : tasks.isEmpty()
                             ? "Define the first delivery task."
                             : "No task, decision, or dependency needs attention.";
+            String nextActionTab = blocked > 0 ? "outputs"
+                : overdueDecision ? "decisions"
+                : unownedDependency ? "dependencies" : "outputs";
             return new PackageAttentionDto(
                 state,
                 tasks.size(),
@@ -376,6 +374,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 blocked,
                 unassigned,
                 nextAction,
+                nextActionTab,
                 items
             );
         }
@@ -604,6 +603,8 @@ public record CoordinationCommercialWorkspaceResponse(
         String name,
         String brief,
         String completionCheck,
+        String sourcingRoute,
+        String fulfilmentReference,
         java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId,
@@ -619,6 +620,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getName(),
                 item.getBrief(),
                 item.getCompletionCheck(),
+                item.getSourcingRoute().name(),
+                item.getFulfilmentReference(),
                 item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),

@@ -4,6 +4,7 @@
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Card, CardContent } from "@eventorch/ui/components/card";
+import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { PageHeader } from "@eventorch/ui/components/page-header";
@@ -124,6 +125,15 @@ export function ControlCentreView() {
   const exceptions = centre.data?.exceptions ?? [];
   const financials = centre.data?.financials;
   const baseline = centre.data?.baseline;
+  const blockedPackageCount = new Set(
+    exceptions
+      .filter((exception) =>
+        exception.type === "PACKAGE_BLOCKED" ||
+        (exception.type === "BLOCKED_TASK" && exception.entityType === "PACKAGE_TASK"),
+      )
+      .map((exception) => exception.serviceId)
+      .filter((packageId): packageId is string => Boolean(packageId)),
+  ).size;
   const supplierServices = [...(centre.data?.supplierServices ?? [])].sort(
     (left, right) => Number(left.complete) - Number(right.complete),
   );
@@ -154,6 +164,32 @@ export function ControlCentreView() {
     return packages;
   }, []);
 
+  if (centre.data && !baseline) {
+    return (
+      <DesignShell active="coordination">
+        <PageContainer as="section" className="pb-10 pt-6 lg:pb-14 lg:pt-8">
+          <PageHeader
+            eyebrow="Control · Centre"
+            title="Control Centre"
+            description="Track delivery against the approved plan after Coordination handover."
+          />
+          <EmptyState
+            actions={
+              <MainButton href={`/events/${eventId}/coordination/master-plan`} variant="outline">
+                Open Coordination plan
+              </MainButton>
+            }
+            className="mt-6"
+            description="The delivery baseline has not been approved yet. Finish the Coordination plan to start Control and review delivery exceptions here."
+            icon={<Icon name="TaskSquare" size={20} />}
+            title="Control has not started"
+            titleAs="h2"
+          />
+        </PageContainer>
+      </DesignShell>
+    );
+  }
+
   return (
     <DesignShell active="control">
       <PageContainer as="section" className="animate-[eo-fade-in_180ms_ease-out] pb-10 pt-6 lg:pb-14 lg:pt-8">
@@ -175,6 +211,14 @@ export function ControlCentreView() {
         </div>
         <div className="pt-5 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">
+            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+              <p className="m-0 text-xs text-foreground-muted">
+                Blocked packages
+              </p>
+              <p className="m-0 mt-1 font-mono text-2xl text-foreground">
+                {centre.data ? blockedPackageCount : "—"}
+              </p>
+            </div>
             <div className="rounded-lg border border-border bg-surface px-4 py-3">
               <p className="m-0 text-xs text-foreground-muted">
                 Critical

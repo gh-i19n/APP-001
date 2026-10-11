@@ -237,9 +237,11 @@ export function NeedsAttentionWidget({
   const unassignedIssues = useUnassignedIssuesAcrossOrg()
   if (itemsLoading && unassignedIssues.isLoading) {
     return (
-        <Card className='h-full min-h-48'>
-        <CardHeader><CardTitle className='text-base'>Needs attention</CardTitle></CardHeader>
-        <CardContent className='space-y-3'>
+      <Card className='h-full min-h-0 overflow-hidden'>
+        <CardHeader>
+          <CardTitle className='text-base'>Needs attention</CardTitle>
+        </CardHeader>
+        <CardContent className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
           <Skeleton className='h-4 w-2/3' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-4/5' />
@@ -260,7 +262,7 @@ export function NeedsAttentionWidget({
   if (events.length === 0 && !hasMissingSource) {
     return (
       <EmptyState
-        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
+        className='h-full min-h-0 border-solid bg-surface p-6 md:p-6'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
         title='Nothing needs attention'
         description='No issues showed up in the recent events we checked.'
@@ -269,7 +271,7 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <Card className='h-full min-h-48 border-border shadow-none'>
+    <Card className='h-full min-h-0 overflow-hidden border-border shadow-none'>
       <CardHeader className='pb-0 pt-0'>
         <div className='flex items-center justify-between gap-3'>
           <CardTitle className='text-base'>Needs attention</CardTitle>
@@ -285,7 +287,7 @@ export function NeedsAttentionWidget({
           ) : null}
         </div>
       </CardHeader>
-      <CardContent className='flex flex-col gap-3'>
+      <CardContent className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
         {itemsError ? (
           <InlineNotice icon={<Icon name='Warning2' size={16} />} title={items.length > 0 ? 'Recent events could not be refreshed' : 'Recent events could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={retryItems} size='sm' variant='outline'>Try again</MainButton>

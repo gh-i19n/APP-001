@@ -47,6 +47,7 @@ import type {
   PackageHealth,
   PackageScheduleWindow,
   ServiceEngagementStatus,
+  ServiceSourcingRoute,
   ServiceDeliverableInput,
 } from "../types/coordination-commercial";
 import type { ProcurementWorkspace } from "../types/procurement";
@@ -590,6 +591,7 @@ export class CorporateEventPlanService {
     input: {
       readonly name: string;
       readonly brief: string;
+      readonly sourcingRoute: ServiceSourcingRoute;
       readonly completionCheck?: string;
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
@@ -620,6 +622,7 @@ export class CorporateEventPlanService {
     input: {
       readonly name: string;
       readonly brief: string;
+      readonly sourcingRoute?: ServiceSourcingRoute;
       readonly completionCheck?: string;
       readonly estimatedAmount: number;
       readonly coordinatorPackageMemberId: string;
@@ -667,6 +670,26 @@ export class CorporateEventPlanService {
       { status },
     );
     return unwrap(response?.data, "Unable to change the provider engagement.");
+  }
+
+  async choosePackageEngagementRoute(
+    eventId: string, packageId: string, engagementId: string, route: ServiceSourcingRoute,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/sourcing-route`,
+      { route },
+    );
+    return unwrap(response?.data, "Unable to choose the service sourcing route.");
+  }
+
+  async confirmPackageEngagementArrangement(
+    eventId: string, packageId: string, engagementId: string, reference: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<ApiResponse<{ readonly id: string }>>(
+      `/api/v1/events/${eventId}/coordination/packages/${packageId}/service-engagements/${engagementId}/confirm-arrangement`,
+      { reference },
+    );
+    return unwrap(response?.data, "Unable to confirm the service arrangement.");
   }
 
   /** Accepts a delivered provider service against its completion check. */

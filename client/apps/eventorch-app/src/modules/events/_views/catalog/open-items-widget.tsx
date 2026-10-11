@@ -133,11 +133,11 @@ export function OpenItemsWidget() {
 
   if (myWork.isLoading && myIssues.isLoading) {
     return (
-      <Card className='h-full min-h-48'>
+      <Card className='h-full min-h-0 overflow-hidden'>
         <CardHeader>
           <CardTitle className='text-base'>Your open work</CardTitle>
         </CardHeader>
-        <CardContent className='space-y-3'>
+        <CardContent className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
           <Skeleton className='h-4 w-2/3' />
           <Skeleton className='h-4 w-full' />
           <Skeleton className='h-4 w-4/5' />
@@ -156,7 +156,7 @@ export function OpenItemsWidget() {
   if (rows.length === 0 && !hasMissingSource) {
     return (
       <EmptyState
-        className='h-full min-h-48 border-solid bg-surface p-6 md:p-6'
+        className='h-full min-h-0 border-solid bg-surface p-6 md:p-6'
         icon={<Icon size={16} className='text-success' name='TickCircle' />}
         title="You're all caught up"
         description='Nothing is assigned to you right now.'
@@ -165,11 +165,16 @@ export function OpenItemsWidget() {
   }
 
   return (
-    <Card className='h-full min-h-48'>
+    <Card className='h-full min-h-0 overflow-hidden'>
       <CardHeader className='pb-0'>
         <CardTitle className='text-base'>Your work</CardTitle>
       </CardHeader>
-      <CardContent className='flex flex-col gap-3 pt-4'>
+      <CardContent
+        aria-label='Your open work list'
+        className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-4'
+        role='region'
+        tabIndex={0}
+      >
         {myWork.isError ? (
           <InlineNotice icon={<Icon name='Warning2' size={16} />} title={myWork.data ? 'Your tasks could not be refreshed' : 'Your tasks could not be loaded'} tone='danger'>
             <MainButton className='mt-2' onClick={() => void myWork.refetch()} size='sm' variant='outline'>Try again</MainButton>
@@ -185,7 +190,7 @@ export function OpenItemsWidget() {
           <p className='text-sm text-foreground-muted'>Loading your questions…</p>
         ) : null}
         {rows.length > 0 ? (
-          <ul className='m-0 max-h-96 list-none space-y-2 overflow-y-auto p-0'>
+          <ul className='m-0 flex min-h-0 list-none flex-col gap-2 p-0'>
             {sortForDisplay(rows).map((row) => (
               <OpenItemRowView key={row.key} row={row} />
             ))}

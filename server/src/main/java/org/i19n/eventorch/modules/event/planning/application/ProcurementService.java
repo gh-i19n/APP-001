@@ -18,6 +18,8 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerSt
 import org.i19n.eventorch.modules.event.planning.domain.enums.RfpCandidateStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RfpProposalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.email.EmailDeliveryPort;
 import org.i19n.eventorch.shared.email.EmailDeliveryException;
@@ -29,6 +31,8 @@ import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -56,6 +60,7 @@ public class ProcurementService {
     private final ProviderCatalogPort providerCatalogPort;
     private final TenantContext tenantContext;
     private final EmailDeliveryPort emailDeliveryPort;
+    private final PlatformTransactionManager transactionManager;
 
     private static final SecureRandom INVITATION_RANDOM = new SecureRandom();
 
@@ -84,8 +89,17 @@ public class ProcurementService {
         CreateRfpCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePackage(event, packageId);
-        requireEngagement(packageId, engagementId);
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        ServiceEngagement engagement = requireEngagement(packageId, engagementId);
+        requireActiveSourcing(deliveryPackage, engagement);
+        if (engagement.getLifecycleStatus() != ServiceEngagementStatus.NEED_IDENTIFIED
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.BRIEF_READY
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.SOURCING
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.QUOTES_RECEIVED
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.RECOMMENDED
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.AWARD_PENDING) {
+            throw new IllegalStateException("A service already in delivery cannot start an RFP.");
+        }
         procurementPort.findActiveRfpByEngagementId(engagementId).ifPresent(item -> {
             throw new IllegalStateException("This service need already has an active RFP.");
         });
@@ -205,12 +219,37 @@ public class ProcurementService {
     }
 
     /** Sends one issued RFP to one shortlisted supplier by email. */
-    @Transactional
     public RfpCandidate inviteCandidate(
         String eventIdOrSlug,
         UUID rfpId,
         UUID candidateId,
         String recipientEmail
+    ) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        Invitation invitation = transactionTemplate.execute(status -> prepareInvitation(
+            eventIdOrSlug, rfpId, candidateId, recipientEmail));
+        if (invitation == null) throw new IllegalStateException("Invitation could not be prepared.");
+        try {
+            emailDeliveryPort.sendHtml(invitation.message());
+        } catch (RuntimeException exception) {
+            transactionTemplate.executeWithoutResult(status -> {
+                RfpCandidate candidate = procurementPort.findCandidateById(invitation.candidateId())
+                    .orElseThrow(() -> new NoSuchElementException("RFP supplier not found."));
+                if (candidate.getStatus() == RfpCandidateStatus.INVITED
+                    && hashInvitationToken(invitation.token()).equals(candidate.getInvitationTokenHash())) {
+                    candidate.setStatus(RfpCandidateStatus.DELIVERY_FAILED);
+                    procurementPort.saveCandidate(candidate);
+                }
+            });
+            throw new EmailDeliveryException(
+                "The invitation was saved, but email delivery could not be confirmed. Retry sending it.", exception);
+        }
+        return transactionTemplate.execute(status -> procurementPort.findCandidateById(invitation.candidateId())
+            .orElseThrow(() -> new NoSuchElementException("RFP supplier not found.")));
+    }
+
+    private Invitation prepareInvitation(
+        String eventIdOrSlug, UUID rfpId, UUID candidateId, String recipientEmail
     ) {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
@@ -239,6 +278,16 @@ public class ProcurementService {
 
         String token = newInvitationToken();
         Instant now = Instant.now();
+        boolean recipientChanged = candidate.getContactEmail() != null
+            && !candidate.getContactEmail().equalsIgnoreCase(normalizedRecipientEmail);
+        if (recipientChanged) {
+            procurementPort.deleteRetainedInvitationTokens(candidateId);
+        } else if (candidate.getInvitationTokenHash() != null
+            && candidate.getInvitationExpiresAt() != null
+            && candidate.getInvitationExpiresAt().isAfter(now)) {
+            procurementPort.retainInvitationToken(candidateId,
+                candidate.getInvitationTokenHash(), candidate.getInvitationExpiresAt());
+        }
         Instant expiresAt = now.plus(Duration.ofDays(14));
         if (rfp.getResponseDeadline() != null) {
             Instant deadlineExpiry = rfp.getResponseDeadline().plusDays(1)
@@ -270,19 +319,18 @@ public class ProcurementService {
             "This link is for this supplier and quote request. Contact the event planning team if it reached the wrong person."
         );
 
-        emailDeliveryPort.sendHtml(new EmailMessage(
-            normalizedRecipientEmail,
-            "Quote request: " + rfp.getTitle(),
-            html));
-
         candidate.setInvitationTokenHash(hashInvitationToken(token));
         candidate.setInvitationExpiresAt(expiresAt);
         candidate.setInvitationOpenedAt(null);
         candidate.setInvitedAt(now);
         candidate.setContactEmail(normalizedRecipientEmail);
         candidate.setStatus(RfpCandidateStatus.INVITED);
-        return procurementPort.saveCandidate(candidate);
+        procurementPort.saveCandidate(candidate);
+        return new Invitation(candidateId, token, new EmailMessage(
+            normalizedRecipientEmail, "Quote request: " + rfp.getTitle(), html));
     }
+
+    private record Invitation(UUID candidateId, String token, EmailMessage message) {}
 
     /** Revokes one supplier's quote-request link without changing other candidates. */
     @Transactional
@@ -295,11 +343,13 @@ public class ProcurementService {
         ProcurementRfp rfp = requireRfp(event, rfpId);
         RfpCandidate candidate = procurementPort.findCandidateByIdAndRfpId(candidateId, rfpId)
             .orElseThrow(() -> new NoSuchElementException("RFP supplier not found."));
-        if (candidate.getStatus() != RfpCandidateStatus.INVITED) {
+        if (candidate.getStatus() != RfpCandidateStatus.INVITED
+            && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED) {
             throw new IllegalStateException("Only an unanswered supplier invitation can be revoked.");
         }
         candidate.setInvitationTokenHash(null);
         candidate.setInvitationExpiresAt(null);
+        procurementPort.deleteRetainedInvitationTokens(candidateId);
         candidate.setStatus(RfpCandidateStatus.REVOKED);
         candidate.setResponseNote(null);
         return procurementPort.saveCandidate(candidate);
@@ -327,7 +377,8 @@ public class ProcurementService {
             commercialPort.findBudgetByEventId(event.getId())
                 .map(CommercialBudget::getCurrency).orElse(null),
             rfp.getResponseDeadline(), candidate.getStatus().name(),
-            candidate.getStatus() == RfpCandidateStatus.INVITED
+            (candidate.getStatus() == RfpCandidateStatus.INVITED
+                || candidate.getStatus() == RfpCandidateStatus.DELIVERY_FAILED)
                 && (rfp.getStatus() == ProcurementRfpStatus.ISSUED
                     || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED)
                 && (rfp.getResponseDeadline() == null
@@ -344,7 +395,8 @@ public class ProcurementService {
     private RfpProposal submitCandidateQuote(RfpCandidate candidate, RecordProposalCommand command) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
-        if (candidate.getStatus() != RfpCandidateStatus.INVITED
+        if ((candidate.getStatus() != RfpCandidateStatus.INVITED
+            && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED)
             || (rfp.getStatus() != ProcurementRfpStatus.ISSUED
                 && rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED)) {
             throw new IllegalStateException("This quote request is no longer accepting responses.");
@@ -385,7 +437,8 @@ public class ProcurementService {
     private void declineCandidateQuote(RfpCandidate candidate, String note) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
-        if (candidate.getStatus() != RfpCandidateStatus.INVITED
+        if ((candidate.getStatus() != RfpCandidateStatus.INVITED
+            && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED)
             || (rfp.getStatus() != ProcurementRfpStatus.ISSUED
                 && rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED)) {
             throw new IllegalStateException("This quote request is no longer accepting responses.");
@@ -476,6 +529,13 @@ public class ProcurementService {
             || !candidate.getInvitationExpiresAt().isAfter(Instant.now())) {
             throw new NoSuchElementException("This quote request link has expired.");
         }
+        ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        DeliveryPackage deliveryPackage = commercialPort.findPackageByIdAndEventId(
+            rfp.getDeliveryPackageId(), rfp.getEventId())
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        requireActiveSourcing(deliveryPackage,
+            requireEngagement(rfp.getDeliveryPackageId(), rfp.getServiceEngagementId()));
         return candidate;
     }
 
@@ -507,7 +567,8 @@ public class ProcurementService {
         RfpCandidate candidate = procurementPort
             .findCandidateByIdAndRfpId(candidateId, rfpId)
             .orElseThrow(() -> new NoSuchElementException("RFP vendor not found."));
-        if (candidate.getStatus() != RfpCandidateStatus.INVITED) {
+        if (candidate.getStatus() != RfpCandidateStatus.INVITED
+            && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED) {
             throw new IllegalStateException("Only an invited vendor can submit a proposal.");
         }
         if (command.amount() == null || command.amount().signum() <= 0
@@ -538,6 +599,13 @@ public class ProcurementService {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
         RfpProposal proposal = requireProposal(rfpId, proposalId);
+        if (rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED
+            && rfp.getStatus() != ProcurementRfpStatus.RECOMMENDED) {
+            throw new IllegalStateException("Receive a supplier proposal before recommending an award.");
+        }
+        if (proposal.getStatus() == RfpProposalStatus.AWARDED) {
+            throw new IllegalStateException("This proposal has already been awarded.");
+        }
         procurementPort.findProposalsByRfpId(rfpId).stream()
             .filter(item -> item.getStatus() == RfpProposalStatus.RECOMMENDED)
             .forEach(item -> {
@@ -558,6 +626,9 @@ public class ProcurementService {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
         RfpProposal proposal = requireProposal(rfpId, proposalId);
+        if (rfp.getStatus() != ProcurementRfpStatus.RECOMMENDED) {
+            throw new IllegalStateException("A supplier recommendation must be awaiting approval.");
+        }
         if (proposal.getStatus() != RfpProposalStatus.RECOMMENDED) {
             throw new IllegalStateException("Recommend the preferred proposal before awarding it.");
         }
@@ -566,7 +637,8 @@ public class ProcurementService {
             .orElseThrow(() -> new NoSuchElementException("RFP vendor not found."));
         procurementPort.findCandidatesByRfpId(rfpId).stream()
             .filter(other -> !other.getId().equals(candidate.getId()))
-            .filter(other -> other.getStatus() == RfpCandidateStatus.INVITED)
+            .filter(other -> other.getStatus() == RfpCandidateStatus.INVITED
+                || other.getStatus() == RfpCandidateStatus.DELIVERY_FAILED)
             .forEach(other -> {
                 other.setInvitationTokenHash(null);
                 other.setInvitationExpiresAt(null);
@@ -578,6 +650,8 @@ public class ProcurementService {
         proposal.setStatus(RfpProposalStatus.AWARDED);
         rfp.setStatus(ProcurementRfpStatus.AWARDED);
         rfp.setAwardedAt(Instant.now());
+        rfp.setAwardApprovedBy(tenantContext.getUserId());
+        rfp.setAwardApprovedAt(Instant.now());
         engagement.setProviderId(candidate.getProviderId());
         engagement.setSelectedProposalId(proposal.getId());
         engagement.setLifecycleStatus(ServiceEngagementStatus.AWARDED);
@@ -692,8 +766,24 @@ public class ProcurementService {
 
     /** Resolves an RFP inside the event boundary. */
     private ProcurementRfp requireRfp(Event event, UUID rfpId) {
-        return procurementPort.findRfpByIdAndEventId(rfpId, event.getId())
+        ProcurementRfp rfp = procurementPort.findRfpByIdAndEventId(rfpId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("RFP not found."));
+        requireActiveSourcing(requirePackage(event, rfp.getDeliveryPackageId()),
+            requireEngagement(rfp.getDeliveryPackageId(), rfp.getServiceEngagementId()));
+        return rfp;
+    }
+
+    private void requireActiveSourcing(DeliveryPackage deliveryPackage, ServiceEngagement engagement) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED
+            || !engagement.isActive()
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED) {
+            throw new IllegalStateException("This service is archived and its sourcing history is read-only.");
+        }
+        if (engagement.getSourcingRoute() != ServiceSourcingRoute.RFP) {
+            throw new IllegalStateException("Choose the RFP sourcing route for this service first.");
+        }
     }
 
     /** Resolves a proposal inside its RFP. */

@@ -4,6 +4,7 @@ package org.i19n.eventorch.modules.event.planning.domain.enums;
 public enum RfpCandidateStatus {
     SHORTLISTED,
     INVITED,
+    DELIVERY_FAILED,
     REVOKED,
     DECLINED,
     RESPONDED

@@ -11,7 +11,6 @@ export type PackageReadinessCode =
   | "TASK_PLAN"
   | "DECISIONS"
   | "DEPENDENCIES"
-  | "BLOCKERS";
 
 export interface PackageReadinessCheck {
   readonly code: PackageReadinessCode;

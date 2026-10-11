@@ -44,6 +44,7 @@ public class PackageDeliveryController {
     ) {
         var command = new PackageDeliveryService.CreateEngagementCommand(
             request.name(), request.brief(), request.completionCheck(),
+            request.sourcingRoute(),
             request.estimatedAmount(), null, null,
             request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow(),
             serviceDeliverables(request.deliverables()));
@@ -71,6 +72,7 @@ public class PackageDeliveryController {
         }
         var command = new PackageDeliveryService.UpdateEngagementCommand(
             request.name(), request.brief(), request.completionCheck(),
+            request.sourcingRoute(),
             request.estimatedAmount(),
             request.coordinatorPackageMemberId(), request.targetDeliveryDate(), request.scheduleWindow(),
             serviceDeliverables(request.deliverables()));
@@ -118,6 +120,26 @@ public class PackageDeliveryController {
             CoordinationCommercialMutationResponse.Engagement.from(
                 deliveryService.transitionEngagement(
                     eventId, packageId, engagementId, request.status()))));
+    }
+
+    @PatchMapping("/service-engagements/{engagementId}/sourcing-route")
+    @PreAuthorize("@eventPerms.canSourceService(#eventId, #packageId, #engagementId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> chooseSourcingRoute(
+        @PathVariable String eventId, @PathVariable UUID packageId, @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.ChooseSourcingRoute request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
+            deliveryService.chooseSourcingRoute(eventId, packageId, engagementId, request.route()))));
+    }
+
+    @PatchMapping("/service-engagements/{engagementId}/confirm-arrangement")
+    @PreAuthorize("@eventPerms.canSourceService(#eventId, #packageId, #engagementId)")
+    public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Engagement>> confirmArrangement(
+        @PathVariable String eventId, @PathVariable UUID packageId, @PathVariable UUID engagementId,
+        @Valid @RequestBody CoordinationCommercialRequests.ConfirmArrangement request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(CoordinationCommercialMutationResponse.Engagement.from(
+            deliveryService.confirmArrangement(eventId, packageId, engagementId, request.reference()))));
     }
 
     /** Accepts a completed service that has no separate linked deliverables. */

@@ -287,7 +287,9 @@ export function DeliveryPackageBoard({
                 Planned
               </TableHead>
               <TableHead className="h-12 w-[20%] px-6" scope="col">
-                Status
+                {archived || finished || coordinationComplete
+                  ? "Package status"
+                  : "Plan status"}
               </TableHead>
             </TableRow>
           </TableHeader>

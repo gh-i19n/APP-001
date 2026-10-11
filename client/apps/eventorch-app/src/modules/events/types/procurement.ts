@@ -6,7 +6,7 @@ export interface RfpCandidate {
   readonly providerName: string;
   readonly contactEmail: string | null;
   readonly contactPhone: string | null;
-  readonly status: "SHORTLISTED" | "INVITED" | "REVOKED" | "DECLINED" | "RESPONDED";
+  readonly status: "SHORTLISTED" | "INVITED" | "DELIVERY_FAILED" | "REVOKED" | "DECLINED" | "RESPONDED";
   readonly invitedAt: string | null;
   readonly respondedAt: string | null;
   readonly invitationExpiresAt: string | null;
@@ -51,6 +51,8 @@ export interface ProcurementRfp {
     | "CANCELLED";
   readonly issuedAt: string | null;
   readonly awardedAt: string | null;
+  readonly awardApprovedBy: string | null;
+  readonly awardApprovedAt: string | null;
   readonly candidates: readonly RfpCandidate[];
   readonly proposals: readonly RfpProposal[];
 }
