@@ -135,6 +135,9 @@ export function MyWorkView() {
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     "GOVERN_COORDINATION",
@@ -415,8 +418,8 @@ export function MyWorkView() {
                     Your package roles and the people assigned to package tasks
                     and deliverables.
                   </TableCaption>
-                  <TableHeader className="bg-surface-subtle text-foreground-muted [&_tr]:border-0">
-                    <TableRow className="border-0 hover:bg-surface-subtle">
+                  <TableHeader className="bg-surface-subtle text-foreground-muted">
+                    <TableRow className="hover:bg-surface-subtle">
                       <TableHead
                         className="h-11 w-[32%] px-5 text-xs font-medium normal-case tracking-normal"
                         scope="col"
@@ -460,7 +463,7 @@ export function MyWorkView() {
                         <TableRow
                           aria-disabled={!packageHref}
                           aria-label={`Open ${deliveryPackage.name} package`}
-                          className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
+                          className="cursor-pointer border-b border-border/50 last:border-0 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
                           key={deliveryPackage.id}
                           onClick={() => {
                             if (packageHref) router.push(packageHref);

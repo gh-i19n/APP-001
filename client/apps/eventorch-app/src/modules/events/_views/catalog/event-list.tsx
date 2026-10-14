@@ -509,7 +509,7 @@ export function EventListView() {
                       const status = getEventLifecycleStatus(item)
                       const pastEvent = isPastEvent(item, asOf)
                       return (
-                        <TableRow key={item.id} className="border-0 hover:bg-muted/50">
+                        <TableRow key={item.id} className="hover:bg-muted/50">
                           <TableCell className="py-4">
                             <Link
                               className="no-underline"

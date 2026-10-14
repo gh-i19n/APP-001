@@ -23,6 +23,8 @@ import { useEventStream } from '../../../hooks/use-event-stream'
 import { usePlanningIssues } from '../../../hooks/use-corporate-plan'
 import { countUnsettledBriefQuestions } from '../../../lib/brief-questions'
 import { useApprovals } from '../../../hooks/use-approvals'
+import { useEventAuthorization } from '../../../hooks/use-planner-event'
+import { canEventAction } from '../../../lib/event-authorization'
 import { canonicalizeEventPath } from '../../../lib/event-routing'
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -53,6 +55,7 @@ function buildStepperItems(
   stageStates: EventStageStates,
   currentStage: EventStageSlug,
   eventId: string | undefined,
+  canViewControlCentre: boolean,
 ): StageStepperItem[] {
   return EVENT_LIFECYCLE_NAVIGATION.map((stage) => {
     const status = stageStatusFor(stageStates, stage.id)
@@ -68,7 +71,8 @@ function buildStepperItems(
             : stage.id === currentStage || status === 'IN_PROGRESS'
               ? 'current'
               : 'upcoming',
-      href: eventId ? stageEntryHref(stage.id, eventId) : null,
+      href: eventId && (stage.id !== 'control' || canViewControlCentre)
+        ? stageEntryHref(stage.id, eventId) : null,
     }
   })
 }
@@ -96,6 +100,19 @@ export function DesignShell({
   } = useEventorchDesignData()
   const planningIssues = usePlanningIssues(eventId)
   const approvals = useApprovals(eventId)
+  const eventAuthorization = useEventAuthorization(eventId)
+  const canViewControlCentre = canEventAction(
+    eventAuthorization.data
+      ? {
+          role: eventAuthorization.data.myEventRole,
+          permissions: eventAuthorization.data.myPermissions,
+          actions: eventAuthorization.data.myEventActions,
+          packageActions: eventAuthorization.data.myPackageActions,
+          serviceActions: eventAuthorization.data.myServiceActions,
+        }
+      : null,
+    'VIEW_CONTROL_CENTRE',
+  )
   const { data: session } = useSession()
   const logout = useLogout()
   useEventStream(eventId)
@@ -111,7 +128,7 @@ export function DesignShell({
   const stageStates = resolveStageStates(eventStageStates, eventStatus)
   const openQuestionCount = countUnsettledBriefQuestions(planningIssues.data ?? [])
   const currentStage = deriveCurrentStage(stageStates)
-  const stepperItems = buildStepperItems(stageStates, currentStage, eventId)
+  const stepperItems = buildStepperItems(stageStates, currentStage, eventId, canViewControlCentre)
   useEffect(() => {
     const canonicalSlug = designData?.event.slug
     if (!eventId || !canonicalSlug || eventId === canonicalSlug) return
@@ -135,6 +152,7 @@ export function DesignShell({
         active={active}
         eventId={eventId}
         openQuestionCount={planningIssues.isSuccess ? openQuestionCount : undefined}
+        canViewControlCentre={canViewControlCentre}
         stageStates={stageStates}
       />
       <SidebarInset className={cn('flex min-h-0 min-w-0 flex-col bg-background overflow-hidden')}>

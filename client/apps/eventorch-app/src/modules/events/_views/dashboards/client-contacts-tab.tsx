@@ -49,6 +49,9 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     "MANAGE_TEAM",

@@ -32,7 +32,7 @@ function TableHeader({
   return (
     <thead
       data-slot='table-header'
-      className={cn('bg-muted [&_tr]:border-b-0', className)}
+      className={cn('bg-muted [&_tr]:border-border/50', className)}
       {...properties}
     />
   )
@@ -59,7 +59,7 @@ function TableFooter({
     <tfoot
       data-slot='table-footer'
       className={cn(
-        'border-t border-border/60 bg-muted/30 font-medium [&>tr]:last:border-b-0',
+        'border-t border-border/50 bg-muted/30 font-medium [&>tr]:last:border-b-0',
         className,
       )}
       {...properties}
@@ -72,7 +72,7 @@ function TableRow({ className, ...properties }: React.ComponentProps<'tr'>) {
     <tr
       data-slot='table-row'
       className={cn(
-        'border-b border-border/60 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/40',
+        'border-b border-border/50 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/40',
         className,
       )}
       {...properties}

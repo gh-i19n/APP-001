@@ -1331,6 +1331,9 @@ export function BigIdeaSection({
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     'EDIT_CONCEPT',
@@ -1340,6 +1343,9 @@ export function BigIdeaSection({
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     'APPROVE_PLAN',
@@ -1804,6 +1810,9 @@ export function BigIdeaSidebarCard() {
   const access = authorization.data ? {
     role: authorization.data.myEventRole,
     permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
   } : null
   const canEditConcept = canEventAction(access, 'EDIT_CONCEPT')
 

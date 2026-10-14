@@ -6,7 +6,10 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventCustomRoleAssignment;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventCustomRoleAssignmentRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventCustomRoleRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
 import org.i19n.eventorch.modules.invitation.infrastructure.WorkspaceInvitationRepository;
@@ -35,6 +38,8 @@ public class WorkspaceInvitationService {
     private final WorkspaceInvitationRepository invitationRepository;
     private final EventRepository eventRepository;
     private final EventTeamMemberRepository teamMemberRepository;
+    private final EventCustomRoleAssignmentRepository roleAssignmentRepository;
+    private final EventCustomRoleRepository customRoleRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationTokenService authTokenService;
@@ -64,6 +69,9 @@ public class WorkspaceInvitationService {
 
         String normalizedEmail = email.toLowerCase().trim();
         EventRole role = eventRole != null ? eventRole : EventRole.COLLABORATOR;
+        if (role == EventRole.DELIVERY_LEAD) {
+            throw new IllegalArgumentException("Delivery Lead is retired. Assign a custom event role after adding the member.");
+        }
 
         Optional<User> existingUser = userRepository.findByEmail(normalizedEmail);
         if (existingUser.isEmpty()) {
@@ -83,23 +91,20 @@ public class WorkspaceInvitationService {
         return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);
     }
 
-    private void upsertTeamMember(UUID eventId, User user, EventRole role) {
-        teamMemberRepository.findByUserIdAndEventId(user.getId(), eventId)
-            .ifPresentOrElse(
-                m -> m.setEventRole(role),
-                () -> {
-                    EventTeamMember member = new EventTeamMember();
-                    member.setId(UUID.randomUUID());
-                    member.setEventId(eventId);
-                    member.setUserId(user.getId());
-                    member.setName(user.getFirstName() + " " + user.getLastName());
-                    member.setEmail(user.getEmail());
-                    member.setEventRole(role);
-                    member.setOrgType(OrgType.INTERNAL);
-                    member.setLayer(defaultLayer(role));
-                    teamMemberRepository.save(member);
-                }
-            );
+    private EventTeamMember upsertTeamMember(UUID eventId, User user, EventRole role) {
+        EventTeamMember member = teamMemberRepository.findByUserIdAndEventId(user.getId(), eventId)
+            .orElseGet(EventTeamMember::new);
+        if (member.getId() == null) {
+            member.setId(UUID.randomUUID());
+            member.setEventId(eventId);
+            member.setUserId(user.getId());
+            member.setName(user.getFirstName() + " " + user.getLastName());
+            member.setEmail(user.getEmail());
+            member.setOrgType(OrgType.INTERNAL);
+            member.setLayer(defaultLayer(role));
+        }
+        member.setEventRole(role);
+        return teamMemberRepository.save(member);
     }
 
     @Transactional(readOnly = true)
@@ -146,7 +151,20 @@ public class WorkspaceInvitationService {
             user.getId(), event.getOrganizationId());
 
         EventRole role = EventRole.valueOf(invitation.getEventRole());
-        upsertTeamMember(invitation.getEventId(), user, role);
+        EventTeamMember member = upsertTeamMember(invitation.getEventId(), user, role);
+        if (invitation.getCustomRoleId() != null
+            && customRoleRepository.findByIdAndEventIdAndActiveTrue(
+                invitation.getCustomRoleId(), invitation.getEventId()).isPresent()
+            && roleAssignmentRepository.findByEventIdAndTeamMemberId(
+                invitation.getEventId(), member.getId()).stream()
+                .noneMatch(existing -> existing.getRoleId().equals(invitation.getCustomRoleId())
+                    && existing.getResourceId() == null)) {
+            EventCustomRoleAssignment assignment = new EventCustomRoleAssignment();
+            assignment.setEventId(invitation.getEventId());
+            assignment.setRoleId(invitation.getCustomRoleId());
+            assignment.setTeamMemberId(member.getId());
+            roleAssignmentRepository.save(assignment);
+        }
 
         invitation.setStatus("ACCEPTED");
         invitationRepository.save(invitation);

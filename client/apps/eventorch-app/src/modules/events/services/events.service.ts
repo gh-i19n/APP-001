@@ -25,6 +25,7 @@ import type {
 import type { CloseoutChecklistDto } from "../types/closeout";
 import type { ControlCentreDto } from "../types/control";
 import type { ConceptReopenImpact } from "../types/approval";
+import type { EventCustomRole, EventRoleAssignment, EventRoleCatalogue, EventRoleDraft } from "../types/event-roles";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -65,6 +66,40 @@ const toQueryParameters = (
 
 export class EventsService {
   constructor(private readonly http: HttpAdapter) {}
+
+  async getEventRoles(eventId: string): Promise<EventRoleCatalogue> {
+    const response = await this.http.get<ApiResponse<EventRoleCatalogue>>(`/api/v1/events/${eventId}/roles`);
+    return unwrapApiResponse(response?.data, "Unable to load event roles.");
+  }
+
+  async createEventRole(eventId: string, draft: EventRoleDraft): Promise<EventCustomRole> {
+    const response = await this.http.post<ApiResponse<EventCustomRole>>(`/api/v1/events/${eventId}/roles`, draft);
+    return unwrapApiResponse(response?.data, "Unable to create the role.");
+  }
+
+  async updateEventRole(eventId: string, role: EventCustomRole, draft: EventRoleDraft): Promise<EventCustomRole> {
+    const response = await this.http.put<ApiResponse<EventCustomRole>>(`/api/v1/events/${eventId}/roles/${role.id}`, {
+      name: draft.name, description: draft.description, permissions: draft.permissions, version: role.version,
+    });
+    return unwrapApiResponse(response?.data, "Unable to update the role.");
+  }
+
+  async archiveEventRole(eventId: string, roleId: string): Promise<void> {
+    const response = await this.http.delete(`/api/v1/events/${eventId}/roles/${roleId}`);
+    if (response?.status !== 204) throw new Error("Unable to archive the role. Remove its assignments first.");
+  }
+
+  async assignEventRole(eventId: string, roleId: string, teamMemberId: string, resourceId: string | null): Promise<EventRoleAssignment> {
+    const response = await this.http.post<ApiResponse<EventRoleAssignment>>(`/api/v1/events/${eventId}/roles/assignments`, {
+      roleId, teamMemberId, resourceId,
+    });
+    return unwrapApiResponse(response?.data, "Unable to assign the role.");
+  }
+
+  async removeEventRoleAssignment(eventId: string, assignmentId: string): Promise<void> {
+    const response = await this.http.delete(`/api/v1/events/${eventId}/roles/assignments/${assignmentId}`);
+    if (response?.status !== 204) throw new Error("Unable to remove the role assignment.");
+  }
 
   async listEvents(
     parameters: EventListParameters = {},

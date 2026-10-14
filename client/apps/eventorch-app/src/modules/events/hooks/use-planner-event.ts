@@ -18,10 +18,48 @@ import type {
   AddTeamMemberPayload,
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
+import type { EventCustomRole, EventRoleDraft } from "../types/event-roles";
 import { invalidateBudgetData } from "./use-budget";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
+
+const eventRolesKey = (eventId: string) => ["event-roles", eventId] as const;
+
+export function useEventRoles(eventId?: string) {
+  return useServiceQuery(
+    eventRolesKey(eventId ?? "none"),
+    (service) => service.getEventRoles(eventId!),
+    { enabled: Boolean(eventId), staleTime: 15_000, retry: false },
+  );
+}
+
+export function useEventRoleActions(eventId: string) {
+  const invalidateQueries = () => [eventRolesKey(eventId), queryKeyRegistry.events.detail(eventId)];
+  const create = useServiceMutation(
+    (service, draft: EventRoleDraft) => service.createEventRole(eventId, draft),
+    { invalidateQueries },
+  );
+  const update = useServiceMutation(
+    (service, value: { role: EventCustomRole; draft: EventRoleDraft }) =>
+      service.updateEventRole(eventId, value.role, value.draft),
+    { invalidateQueries },
+  );
+  const archive = useServiceMutation(
+    (service, roleId: string) => service.archiveEventRole(eventId, roleId),
+    { invalidateQueries },
+  );
+  const assign = useServiceMutation(
+    (service, value: { roleId: string; teamMemberId: string; resourceId: string | null }) =>
+      service.assignEventRole(eventId, value.roleId, value.teamMemberId, value.resourceId),
+    { invalidateQueries },
+  );
+  const remove = useServiceMutation(
+    (service, assignmentId: string) => service.removeEventRoleAssignment(eventId, assignmentId),
+    { invalidateQueries },
+  );
+  return { create, update, archive, assign, remove };
+}
 
 const eventQueriesToRefresh = () => [
   queryKeyRegistry.events.all,

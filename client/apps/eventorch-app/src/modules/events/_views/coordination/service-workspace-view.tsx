@@ -209,6 +209,9 @@ export function ServiceWorkspaceView() {
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
       }
     : null;
   const createRfp = useCreateProcurementRfpMutation(eventId);
@@ -521,7 +524,11 @@ export function ServiceWorkspaceView() {
             : engagement?.sourcingRoute === "UNDECIDED"
               ? "Select one route before supplier or booking work begins."
               : engagement?.sourcingRoute === "RFP"
-                ? "Manage the quote request, supplier responses, recommendation and Lead Planner approval."
+                ? rfp?.status === "DRAFT"
+                  ? rfp.candidates.length === 0
+                    ? "The quote request is in draft. Supplier invitations have not opened."
+                    : "The quote request is ready for final review before invitations open."
+                  : "Manage supplier responses, recommendation and Lead Planner approval."
                 : engagement?.sourcingRoute === "DIRECT_BOOKING"
                   ? directBookingStatus === "PENDING_APPROVAL"
                     ? "The Lead Planner reviews the provider, amount and offer document before a commitment is made."
@@ -1255,6 +1262,7 @@ export function ServiceWorkspaceView() {
                             }}
                             showIdentity={false}
                             showScope={false}
+                            showStatusHeading={false}
                             onAward={(rfpId, proposalId) =>
                               awardProposal.mutate(
                                 { rfpId, proposalId },

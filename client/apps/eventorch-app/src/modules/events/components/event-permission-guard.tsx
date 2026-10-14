@@ -24,7 +24,7 @@ export function EventActionGuard({
   if (authorization.isLoading) return <>{loadingFallback}</>
   if (!canEventAction(
     authorization.data
-      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions }
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions, actions: authorization.data.myEventActions, packageActions: authorization.data.myPackageActions, serviceActions: authorization.data.myServiceActions }
       : null,
     action,
   )) return <>{fallback}</>

@@ -89,6 +89,9 @@ export function EventOverviewView() {
                 authorization: {
                   role: authorization.data.myEventRole,
                   permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
                 },
                 organizationRole: session.data?.user.orgRole ?? null,
                 currentUserId: session.data?.user.id ?? null,

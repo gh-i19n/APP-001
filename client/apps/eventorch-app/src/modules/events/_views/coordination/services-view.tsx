@@ -391,7 +391,7 @@ function PackageGroup({
         </p>
       </div>
 
-      <div className='space-y-1 p-2'>
+      <div className='divide-y divide-border/50 p-2'>
         {needs.map((need) => (
           <ServiceRow
             key={need.engagement.id}
@@ -427,6 +427,9 @@ export function ServicesView() {
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
       }
     : null
   const canApprove = authorization.data?.myEventRole === 'LEAD_PLANNER'

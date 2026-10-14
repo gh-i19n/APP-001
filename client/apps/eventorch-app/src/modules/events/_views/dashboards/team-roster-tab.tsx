@@ -84,6 +84,14 @@ interface MemberFormValues {
   eventRole: EventRole
 }
 
+function teamTitle(role: string | null | undefined): string {
+  return role === 'ORG_ADMIN' || role === 'ORG_MEMBER' ? '' : role ?? ''
+}
+
+function organizationRoleLabel(role: string): string {
+  return role === 'ORG_ADMIN' ? 'Admin' : role === 'ORG_MEMBER' ? 'Member' : role
+}
+
 function MemberDialog({
   open,
   onOpenChange,
@@ -111,7 +119,7 @@ function MemberDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={hasAccount ? 'Edit invited planner' : 'Edit member'}
+      title='Edit team member'
       className='max-w-xl!'
       footer={
         <div className='flex justify-end gap-2'>
@@ -173,7 +181,7 @@ function MemberDialog({
           </>
         )}
         <Field>
-          <FieldLabel htmlFor='member-role'>Role name or title</FieldLabel>
+          <FieldLabel htmlFor='member-role'>Team title (optional)</FieldLabel>
           <Input
             id='member-role'
             value={values.role}
@@ -182,12 +190,11 @@ function MemberDialog({
             className='bg-surface border-border text-foreground placeholder:text-foreground-muted'
           />
           <FieldDescription>
-            This is the team&rsquo;s language. The access role below controls
-            what this person is allowed to do.
+            A title your team uses, such as Technical Producer. It does not change access.
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor='member-access-role'>Access role</FieldLabel>
+          <FieldLabel htmlFor='member-access-role'>Base event access</FieldLabel>
           <Select
             value={values.eventRole}
             onValueChange={(v) => set({ eventRole: v as EventRole })}
@@ -199,6 +206,11 @@ function MemberDialog({
               <SelectValue>{INVITE_ROLE_LABELS[values.eventRole]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
+              {values.eventRole === 'DELIVERY_LEAD' ? (
+                <SelectItem value='DELIVERY_LEAD' disabled>
+                  Delivery Lead (legacy assignment)
+                </SelectItem>
+              ) : null}
               {INVITE_ROLE_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   <div className='flex flex-col items-start gap-0.5'>
@@ -213,6 +225,12 @@ function MemberDialog({
               ))}
             </SelectContent>
           </Select>
+          <FieldDescription>
+            {values.eventRole === 'DELIVERY_LEAD'
+              ? 'This older event-wide role can be kept while editing the title, or replaced with a current base role. '
+              : null}
+            Assign Package Leads in their packages and Service Leads in their services. The Lead Planner manages custom roles.
+          </FieldDescription>
         </Field>
       </div>
     </AppDialog>
@@ -252,7 +270,7 @@ function MemberRow({
           </div>
         </TableCell>
         <TableCell className='text-foreground-muted'>
-          {member.role || 'Not specified'}
+          {teamTitle(member.role) || 'Not specified'}
         </TableCell>
         <TableCell>
           <Badge variant='secondary'>
@@ -300,7 +318,7 @@ function MemberRow({
           initial={{
             name: member.name,
             email: member.email ?? '',
-            role: member.role ?? '',
+            role: teamTitle(member.role),
             eventRole: member.eventRole,
           }}
           hasAccount={member.userId != null}
@@ -312,8 +330,8 @@ function MemberRow({
                 memberId: member.id,
                 name: hasAccount ? undefined : values.name,
                 email: hasAccount ? undefined : values.email || null,
-                role: values.role.trim() || null,
-                eventRole: values.eventRole,
+                role: values.role.trim(),
+                eventRole: values.eventRole === member.eventRole ? undefined : values.eventRole,
               },
               { onSuccess: () => setEditing(false) },
             )
@@ -482,7 +500,7 @@ function OrganizationDirectoryDialog({
             <TableHeader className='sticky top-0 z-10 bg-muted'>
               <TableRow>
                 <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
+                <TableHead>Organization role</TableHead>
                 <TableHead>
                   <span className='sr-only'>Action</span>
                 </TableHead>
@@ -514,7 +532,7 @@ function OrganizationDirectoryDialog({
                       </div>
                     </TableCell>
                     <TableCell className='text-foreground-muted'>
-                      {member.role || 'Not specified'}
+                      {organizationRoleLabel(member.role)}
                     </TableCell>
                     <TableCell className='text-right'>
                       <MainButton
@@ -568,6 +586,9 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     'MANAGE_TEAM',
@@ -600,7 +621,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
         userId: member.id,
         name: `${member.firstName} ${member.lastName}`,
         email: member.email,
-        role: member.role || null,
+        role: null,
         orgType: 'INTERNAL',
         layer: 'PLANNING',
         eventRole: 'COLLABORATOR',
@@ -692,7 +713,7 @@ export function TeamRosterTab({ eventId }: { readonly eventId: string }) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Member</TableHead>
-                      <TableHead>Role</TableHead>
+                      <TableHead>Team title</TableHead>
                       <TableHead>Access</TableHead>
                       <TableHead>
                         <span className='sr-only'>Actions</span>

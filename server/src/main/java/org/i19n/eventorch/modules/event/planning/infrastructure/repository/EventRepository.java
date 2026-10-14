@@ -28,6 +28,8 @@ public interface EventRepository
     /** Tenant-scoped fetch by composite key — used for GET / PUT / DELETE / PATCH. */
     Optional<Event> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Event e where e.id = :eventId")
     Optional<Event> findByIdForUpdate(@Param("eventId") UUID eventId);

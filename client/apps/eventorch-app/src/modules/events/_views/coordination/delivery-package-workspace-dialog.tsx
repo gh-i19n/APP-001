@@ -51,6 +51,10 @@ import {
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
 import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/components/toggle-group";
+import {
   Table,
   TableBody,
   TableCaption,
@@ -270,6 +274,7 @@ export function DeliveryPackageWorkspaceDialog({
   const [initialDeliverableServiceId, setInitialDeliverableServiceId] =
     useState<string | undefined>(requestedServiceId ?? undefined);
   const [taskToEdit, setTaskToEdit] = useState<string | null>(null);
+  const [tasksLayout, setTasksLayout] = useState<"cards" | "table">("cards");
   const [taskToBlock, setTaskToBlock] = useState<PackageTask | null>(null);
   const [blockedReason, setBlockedReason] = useState("");
   const [deliverableToEdit, setDeliverableToEdit] = useState<string | null>(
@@ -409,6 +414,9 @@ export function DeliveryPackageWorkspaceDialog({
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
       }
     : null;
   const canManagePackage =
@@ -1352,49 +1360,82 @@ export function DeliveryPackageWorkspaceDialog({
                     </AlertDescription>
                   </Alert>
                   <Card className="gap-4">
-                    <CardHeader className="p-0">
-                      <CardTitle id="control-package-heading">
-                        Current delivery status
-                      </CardTitle>
-                      <CardDescription>
-                        {deliveryPackage.health === "ON_TRACK"
-                          ? "Delivery is on track against the approved plan."
-                          : deliveryPackage.health === "AT_RISK"
-                            ? "This package needs attention. Review the affected work and service records."
-                            : "This package is blocked. Review blocked work and record the recovery action."}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3 p-0">
-                      {deliveryPackage.healthReason ? (
-                        <p className="m-0 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-sm text-foreground">
-                          {deliveryPackage.healthReason}
-                        </p>
-                      ) : null}
-                      <div className="flex flex-wrap gap-2">
-                        <MainButton
-                          href={`/events/${eventId}/control/centre`}
-                          icon={<Icon name="ArrowRight2" size={14} />}
-                          isRightIconVisible
-                          variant="primary"
-                        >
-                          Open Control Centre
-                        </MainButton>
-                        <MainButton
-                          onClick={() => setActiveTab("delivery")}
-                          variant="outline"
-                        >
-                          Review services
-                        </MainButton>
+                    <div className="flex flex-col gap-4 p-0 lg:flex-row lg:items-center lg:justify-between">
+                      <CardHeader className="min-w-0 flex-1 gap-2 p-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CardTitle id="control-package-heading">
+                            Current delivery status
+                          </CardTitle>
+                          <Badge
+                            variant={
+                              deliveryPackage.health === "BLOCKED"
+                                ? "danger"
+                                : deliveryPackage.health === "AT_RISK"
+                                  ? "warning"
+                                  : "success"
+                            }
+                          >
+                            {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                          </Badge>
+                        </div>
+                        <CardDescription>
+                          {deliveryPackage.health === "ON_TRACK"
+                            ? "Work is progressing against the approved plan."
+                            : deliveryPackage.health === "AT_RISK"
+                              ? "Work needs attention. Review affected services and tasks."
+                              : "Delivery is blocked. Review blocked work and its recovery action."}
+                        </CardDescription>
+                        {deliveryPackage.healthReason ? (
+                          <p className="m-0 text-sm text-foreground">
+                            {deliveryPackage.healthReason}
+                          </p>
+                        ) : null}
+                      </CardHeader>
+                      <CardContent className="flex shrink-0 flex-wrap gap-2 p-0">
                         {deliveryPackage.health === "BLOCKED" ? (
                           <MainButton
+                            icon={<Icon name="TaskSquare" size={14} />}
+                            isLeftIconVisible
                             onClick={() => setActiveTab("outputs")}
-                            variant="outline"
+                            variant="primary"
                           >
                             Review blocked work
                           </MainButton>
+                        ) : deliveryPackage.health === "AT_RISK" ? (
+                          <MainButton
+                            onClick={() => setActiveTab("delivery")}
+                            variant="primary"
+                          >
+                            Review services
+                          </MainButton>
+                        ) : (
+                          <MainButton
+                            href={`/events/${eventId}/control/centre`}
+                            icon={<Icon name="ArrowRight2" size={14} />}
+                            isRightIconVisible
+                            variant="primary"
+                          >
+                            Open Control Centre
+                          </MainButton>
+                        )}
+                        {deliveryPackage.health !== "ON_TRACK" ? (
+                          <MainButton
+                            href={`/events/${eventId}/control/centre`}
+                            variant="outline"
+                          >
+                            Open Control Centre
+                          </MainButton>
                         ) : null}
-                      </div>
-                    </CardContent>
+                        {deliveryPackage.health !== "AT_RISK" ? (
+                          <MainButton
+                            onClick={() => setActiveTab("delivery")}
+                            variant="outline"
+                          >
+                            Review services
+                          </MainButton>
+                        ) : null}
+                      </CardContent>
+                    </div>
                   </Card>
                 </section>
               ) : (
@@ -1699,7 +1740,7 @@ export function DeliveryPackageWorkspaceDialog({
                       Provider services for {deliveryPackage.name}
                     </TableCaption>
                     <TableHeader className="bg-surface-subtle">
-                      <TableRow className="border-0 hover:bg-surface-subtle">
+                      <TableRow className="hover:bg-surface-subtle">
                         <TableHead
                           className={
                             confirmedPlanLocked ? "w-[43%]" : "w-[54%]"
@@ -1894,6 +1935,36 @@ export function DeliveryPackageWorkspaceDialog({
                       Tasks
                     </h3>
                     <div className={cn("flex flex-wrap items-center gap-2")}>
+                      {deliveryPackage.tasks.length > 0 ? (
+                        <ToggleGroup
+                          aria-label="Tasks layout"
+                          type="single"
+                          size="sm"
+                          variant="outline"
+                          value={tasksLayout}
+                          onValueChange={(value) => {
+                            if (value === "cards" || value === "table")
+                              setTasksLayout(value);
+                          }}
+                        >
+                          <ToggleGroupItem
+                            aria-label="Tasks card layout"
+                            value="cards"
+                            className="gap-2 px-3"
+                          >
+                            <Icon name="Element3" size={14} />
+                            <span>Cards</span>
+                          </ToggleGroupItem>
+                          <ToggleGroupItem
+                            aria-label="Tasks table layout"
+                            value="table"
+                            className="gap-2 px-3"
+                          >
+                            <Icon name="FileSpreadsheet" size={14} />
+                            <span>Table</span>
+                          </ToggleGroupItem>
+                        </ToggleGroup>
+                      ) : null}
                       {canManageDelivery ? (
                         <MainButton
                           size="sm"
@@ -1914,7 +1985,7 @@ export function DeliveryPackageWorkspaceDialog({
                     >
                       No tasks have been added to this package yet.
                     </p>
-                  ) : (
+                  ) : tasksLayout === "cards" ? (
                     <div
                       className={cn(
                         "mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3",
@@ -1980,6 +2051,90 @@ export function DeliveryPackageWorkspaceDialog({
                         </Card>
                       ))}
                     </div>
+                  ) : (
+                    <Table
+                      className="min-w-[800px] table-fixed"
+                      containerClassName="mt-3 rounded-lg border-border bg-surface"
+                    >
+                      <TableCaption className="sr-only">
+                        Tasks in this package
+                      </TableCaption>
+                      <TableHeader className="bg-surface-subtle">
+                        <TableRow>
+                          <TableHead
+                            className={
+                              canManagePackage ? "w-[42%] px-5" : "w-[48%] px-5"
+                            }
+                            scope="col"
+                          >
+                            Task
+                          </TableHead>
+                          <TableHead
+                            className={
+                              canManagePackage ? "w-[18%] px-5" : "w-[19%] px-5"
+                            }
+                            scope="col"
+                          >
+                            Assignee
+                          </TableHead>
+                          <TableHead
+                            className={
+                              canManagePackage ? "w-[16%] px-5" : "w-[18%] px-5"
+                            }
+                            scope="col"
+                          >
+                            Due date
+                          </TableHead>
+                          <TableHead
+                            className={
+                              canManagePackage ? "w-[14%] px-5" : "w-[15%] px-5"
+                            }
+                            scope="col"
+                          >
+                            Status
+                          </TableHead>
+                          {canManagePackage ? (
+                            <TableHead
+                              className="w-[10%] px-5 text-right"
+                              scope="col"
+                            >
+                              Actions
+                            </TableHead>
+                          ) : null}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {deliveryPackage.tasks.map((task) => (
+                          <TableRow key={task.id}>
+                            <TableCell className="whitespace-normal px-5 py-4 align-top">
+                              <span className="font-medium text-foreground">
+                                {task.title}
+                              </span>
+                              {task.status === "BLOCKED" &&
+                              task.blockedReason ? (
+                                <p className="mt-1 text-xs text-danger">
+                                  Blocked: {task.blockedReason}
+                                </p>
+                              ) : null}
+                            </TableCell>
+                            <TableCell className="px-5 py-4 align-top text-foreground-muted">
+                              {memberName(teamMembers, task.assignedTo)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap px-5 py-4 align-top text-foreground-muted">
+                              {formatTaskDueDate(task.dueDate) ?? "No due date"}
+                            </TableCell>
+                            <TableCell className="px-5 py-4 align-top">
+                              {renderTaskStatus(task)}
+                            </TableCell>
+                            {canManagePackage ? (
+                              <TableCell className="px-5 py-4 text-right align-top">
+                                {renderTaskActions(task)}
+                              </TableCell>
+                            ) : null}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   )}
                 </section>
 
@@ -1990,6 +2145,7 @@ export function DeliveryPackageWorkspaceDialog({
                   service.
                 */}
                 <ServiceDeliverablesPanel
+                  allowLayoutSwitch
                   canAcceptOutputs={coordinationComplete && canAcceptOutputs}
                   canManageDelivery={canManageDelivery}
                   currentPackageMemberId={

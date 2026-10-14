@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRoleScope;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventListResponse;
@@ -42,6 +43,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.util.List;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/events")
@@ -108,8 +110,19 @@ public class EventController {
         var role = eventPermissions.roleOf(event.getId(), userId);
         List<String> permissions = eventPermissions.permissionsOf(event.getId(), userId).stream()
                 .map(Enum::name).toList();
+        List<String> actions = eventPermissions.eventActionsOf(event.getId(), userId).stream()
+                .map(Enum::name).toList();
+        var packageActions = eventPermissions.scopedActionsOf(event.getId(), userId, EventRoleScope.PACKAGE)
+                .entrySet().stream().collect(Collectors.toMap(
+                    java.util.Map.Entry::getKey,
+                    entry -> entry.getValue().stream().map(Enum::name).toList()));
+        var serviceActions = eventPermissions.scopedActionsOf(event.getId(), userId, EventRoleScope.SERVICE)
+                .entrySet().stream().collect(Collectors.toMap(
+                    java.util.Map.Entry::getKey,
+                    entry -> entry.getValue().stream().map(Enum::name).toList()));
         return ResponseEntity.ok(ApiResponse.success(
-                EventResponse.from(event, role != null ? role.name() : null, permissions)));
+                EventResponse.from(event, role != null ? role.name() : null, permissions, actions,
+                    packageActions, serviceActions)));
     }
 
     @PutMapping("/{eventId}")

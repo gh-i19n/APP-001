@@ -41,6 +41,7 @@ interface EventSidebarProperties {
   readonly active: EventorchSectionId;
   readonly stageStates: EventStageStates;
   readonly openQuestionCount?: number;
+  readonly canViewControlCentre?: boolean;
 }
 
 // Per-item icons for the sidebar, kept local rather than in the shared
@@ -230,6 +231,7 @@ export function EventSidebar({
   active,
   stageStates,
   openQuestionCount,
+  canViewControlCentre = false,
 }: EventSidebarProperties) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -363,7 +365,9 @@ export function EventSidebar({
 
             {viewedStage.sections.length > 0 ? (
               <SidebarMenu className="mt-0.5 group-data-[collapsible=icon]:items-center">
-                {viewedStage.sections.map((section) => {
+                {viewedStage.sections.filter((section) =>
+                  section.id !== 'centre' || canViewControlCentre
+                ).map((section) => {
                   const href = eventId ? section.href(eventId) : "/events";
                   const sectionIsActive =
                     eventId !== undefined &&

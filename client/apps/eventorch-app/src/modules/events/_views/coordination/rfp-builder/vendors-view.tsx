@@ -176,6 +176,9 @@ export function VendorsView() {
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
       }
     : null;
   const canManage = canEventAction(actor, "MANAGE_ASSIGNED_DELIVERY");

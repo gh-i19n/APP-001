@@ -396,6 +396,9 @@ export function MasterPlanView() {
     ? {
         role: authorization.data.myEventRole,
         permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
       }
     : null
   const canGovernCoordination = canEventAction(actor, 'GOVERN_COORDINATION')
@@ -665,7 +668,12 @@ export function MasterPlanView() {
                   'mt-7 flex flex-col gap-5 rounded-xl border border-border bg-primary-subtle p-6',
                 )}
               >
-                <div className={cn('flex min-h-0 flex-1 flex-col')}>
+                <div
+                  className={cn(
+                    'flex min-h-0 flex-1 flex-col',
+                    coordinationComplete && 'justify-center',
+                  )}
+                >
                   <h2
                     className={cn(
                       'm-0 text-xl font-semibold tracking-tight text-foreground',
@@ -674,9 +682,7 @@ export function MasterPlanView() {
                   >
                     <NumericText>
                       {coordinationComplete
-                        ? workspace?.plan?.latestBaselineVersion
-                          ? `Approved plan version ${workspace.plan.latestBaselineVersion}`
-                          : 'Approved delivery plan'
+                        ? 'Follow delivery progress'
                         : readiness.isError
                           ? 'Plan checks could not be loaded'
                           : readiness.isLoading || !readiness.data
@@ -688,7 +694,7 @@ export function MasterPlanView() {
                   </h2>
                   <p className={cn('m-0 mt-2 text-sm font-light')}>
                     {coordinationComplete
-                      ? 'This approved plan is the reference for scope, owners, dates, and costs in Control.'
+                      ? 'Check for plan changes or delays and review supplier updates in the Control Centre.'
                       : readiness.isError
                         ? 'Try loading the checklist again before making an approval decision.'
                         : readiness.isLoading || !readiness.data
@@ -739,7 +745,11 @@ export function MasterPlanView() {
                       ) : null}
                     </ul>
                   ) : null}
-                  <div className={cn('mt-auto pt-4')}>
+                  <div
+                    className={cn(
+                      coordinationComplete ? 'mt-5' : 'mt-auto pt-4',
+                    )}
+                  >
                     <MainButton
                       className={cn('w-fit')}
                       href={

@@ -73,6 +73,9 @@ export function BigIdeaView() {
       ? {
           role: authorization.data.myEventRole,
           permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
         }
       : null,
     'EDIT_CONCEPT',

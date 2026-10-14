@@ -275,8 +275,8 @@ export function DeliveryPackageBoard({
                 ? "Finished delivery packages"
                 : "Active delivery packages"}
           </TableCaption>
-          <TableHeader className="bg-surface-subtle text-foreground-muted [&_tr]:border-b [&_tr]:border-border/60">
-            <TableRow className="border-b border-border/60">
+          <TableHeader className="bg-surface-subtle text-foreground-muted">
+            <TableRow>
               <TableHead className="h-12 w-[42%] px-6" scope="col">
                 Package
               </TableHead>
@@ -304,7 +304,7 @@ export function DeliveryPackageBoard({
                 <TableRow
                   aria-disabled={!workspaceHref}
                   aria-label={`Open ${deliveryPackage.name} package`}
-                  className="cursor-pointer border-b border-border/60 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
+                  className="cursor-pointer transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
                   key={deliveryPackage.id}
                   onClick={() => {
                     if (workspaceHref) router.push(workspaceHref);

@@ -29,6 +29,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRoleScope;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -54,13 +55,16 @@ public class EventPermissions {
     private final CoordinationCommercialPort coordinationCommercialPort;
     private final ProcurementPort procurementPort;
     private final AuthorizationAuditService authorizationAuditService;
+    private final EventCustomRoleService customRoleService;
 
     /** Checks permission against a direct event ID. */
     public boolean can(UUID eventId, String permission) {
         UUID userId = tenantContext.getUserId();
-        if (userId == null) return false;
+        if (userId == null || eventId == null) return false;
 
         UUID organizationId = tenantContext.getOrganizationId();
+        if (organizationId == null
+            || !eventRepository.existsByIdAndOrganizationId(eventId, organizationId)) return false;
         // Tenancy isolation: without an ACTIVE membership in the token's org,
         // nothing is granted — a leftover event team row must never outlive a
         // revoked org membership.
@@ -80,6 +84,16 @@ public class EventPermissions {
         return canEventAction(idOrSlug, legacyAction(permission));
     }
 
+    /** Custom event roles are visible and managed only by this event's Lead Planner. */
+    public boolean isLeadPlanner(String idOrSlug) {
+        UUID eventId = resolveEventId(idOrSlug);
+        UUID userId = tenantContext.getUserId();
+        UUID organizationId = tenantContext.getOrganizationId();
+        return eventId != null && userId != null && organizationId != null
+            && membershipService.isMember(userId, organizationId)
+            && roleOf(eventId, userId) == EventRole.LEAD_PLANNER;
+    }
+
     /**
      * Evaluates a lifecycle capability against the caller's event role.
      *
@@ -92,9 +106,21 @@ public class EventPermissions {
         if (eventId == null) return false;
         UUID userId = tenantContext.getUserId();
         if (userId == null) return false;
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (organizationId == null || !membershipService.isMember(userId, organizationId)) {
+            audit(eventId, userId, action, "DENY", null, "inactive_organization_membership");
+            return false;
+        }
+        EventAuthorizationAction requested;
+        try {
+            requested = EventAuthorizationAction.valueOf(action);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            audit(eventId, userId, action, "DENY", null, "unknown_action");
+            return false;
+        }
         if (membershipService.hasClaim(
             userId,
-            tenantContext.getOrganizationId(),
+            organizationId,
             OrgClaims.OrgClaim.EVENTS_MANAGE_ALL
         )) {
             return true;
@@ -104,24 +130,14 @@ public class EventPermissions {
             audit(eventId, userId, action, "DENY", null, "no_event_membership");
             return false;
         }
-        try {
-            boolean granted = grantsEventAction(
-                role,
-                EventAuthorizationAction.valueOf(action)
-            );
-            authorizationAudit.info(
-                "event_authorization decision={} userId={} eventId={} action={} role={}",
-                granted ? "ALLOW" : "DENY", userId, eventId, action, role);
-            audit(eventId, userId, action, granted ? "ALLOW" : "DENY", role.name(),
-                granted ? null : "role_not_permitted");
-            return granted;
-        } catch (IllegalArgumentException exception) {
-            authorizationAudit.warn(
-                "event_authorization decision=DENY userId={} eventId={} action={} reason=unknown_action",
-                userId, eventId, action);
-            audit(eventId, userId, action, "DENY", role.name(), "unknown_action");
-            return false;
-        }
+        boolean granted = grantsEventAction(role, requested)
+            || customRoleService.grants(eventId, userId, requested, null, null);
+        authorizationAudit.info(
+            "event_authorization decision={} userId={} eventId={} action={} role={}",
+            granted ? "ALLOW" : "DENY", userId, eventId, action, role);
+        audit(eventId, userId, action, granted ? "ALLOW" : "DENY", role.name(),
+            granted ? null : "role_not_permitted");
+        return granted;
     }
 
     /**
@@ -138,13 +154,13 @@ public class EventPermissions {
         return switch (role) {
             case LEAD_PLANNER -> true;
             case DELIVERY_LEAD -> switch (action) {
-                case VIEW_EVENT, COMMENT, POST_TO_FEED,
+                case VIEW_EVENT, VIEW_CONTROL_CENTRE, COMMENT, POST_TO_FEED,
                      MANAGE_DEPENDENCIES, MANAGE_RISKS,
                      MANAGE_PACKAGE_TEAM, MANAGE_ASSIGNED_DELIVERY -> true;
                 case EDIT_CONCEPT, MANAGE_TEAM, GOVERN_COORDINATION,
                      MANAGE_ASSIGNED_PACKAGE, SUBMIT_PACKAGE_FOR_REVIEW,
                      CONFIRM_PACKAGE_PLAN,
-                     ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
+                     MANAGE_SERVICE_SOURCING, ACCEPT_PACKAGE_OUTPUT, MANAGE_COMMERCIALS,
                      MANAGE_LIFECYCLE, APPROVE_PLAN -> false;
             };
             case COLLABORATOR, REVIEWER ->
@@ -203,10 +219,17 @@ public class EventPermissions {
             return false;
         }
 
+        var deliveryPackage = coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .orElse(null);
+        if (deliveryPackage == null) return false;
+
         if (requested == EventAuthorizationAction.VIEW_EVENT
-            || requested == EventAuthorizationAction.COMMENT) {
-            return true;
-        }
+            || requested == EventAuthorizationAction.COMMENT) return true;
+        if (requested != EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW
+            && membershipService.hasClaim(userId, tenantContext.getOrganizationId(),
+                OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) return true;
+        if (customRoleService.grants(eventId, userId, requested, packageId, null)) return true;
         EventRole eventRole = roleOf(eventId, userId);
         if (requested == EventAuthorizationAction.POST_TO_FEED
             && eventRole != null
@@ -215,11 +238,6 @@ public class EventPermissions {
         }
         if (requested != EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW
             && hasPortfolioAuthority(eventId, requested)) return true;
-
-        var deliveryPackage = coordinationCommercialPort
-            .findPackageByIdAndEventId(packageId, eventId)
-            .orElse(null);
-        if (deliveryPackage == null) return false;
 
         var packageMember = coordinationCommercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getTeamMemberId() != null)
@@ -461,8 +479,11 @@ public class EventPermissions {
 
     /** Resolves either an event UUID or an organization-scoped event slug. */
     private UUID resolveEventId(String idOrSlug) {
+        if (idOrSlug == null || tenantContext.getOrganizationId() == null) return null;
         try {
-            return UUID.fromString(idOrSlug);
+            UUID eventId = UUID.fromString(idOrSlug);
+            return eventRepository.existsByIdAndOrganizationId(
+                eventId, tenantContext.getOrganizationId()) ? eventId : null;
         } catch (IllegalArgumentException exception) {
             var exactMatch = eventRepository
                 .findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
@@ -593,15 +614,18 @@ public class EventPermissions {
         UUID userId = tenantContext.getUserId();
         if (eventId == null || packageId == null || engagementId == null || userId == null
             || !can(eventId, EventPermission.READ.name())) return false;
+        if (coordinationCommercialPort.findPackageByIdAndEventId(packageId, eventId).isEmpty()
+            || coordinationCommercialPort.findEngagementByIdAndPackageId(engagementId, packageId).isEmpty()) {
+            return false;
+        }
         if (membershipService.hasClaim(
             userId, tenantContext.getOrganizationId(),
             OrgClaims.OrgClaim.EVENTS_MANAGE_ALL
         )) return true;
         if (roleOf(eventId, userId) == EventRole.LEAD_PLANNER) return true;
-        if (coordinationCommercialPort
-            .findPackageByIdAndEventId(packageId, eventId)
-            .isEmpty()) return false;
-
+        if (customRoleService.grants(
+            eventId, userId, EventAuthorizationAction.MANAGE_SERVICE_SOURCING,
+            packageId, engagementId)) return true;
         var engagement = coordinationCommercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElse(null);
@@ -645,23 +669,28 @@ public class EventPermissions {
     @Transactional(readOnly = true)
     public boolean canUpdateTask(String idOrSlug, UUID taskId) {
         UUID userId = tenantContext.getUserId();
-        if (userId == null) return false;
-        if (canEventAction(
-            idOrSlug,
-            EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())) return true;
+        UUID eventId = resolveEventId(idOrSlug);
+        if (userId == null || eventId == null || taskId == null) return false;
         if (!canByEventIdOrSlug(idOrSlug, EventPermission.READ.name())) return false;
 
         return taskPort
             .findByIdAndOrganizationId(taskId, tenantContext.getOrganizationId())
             .map(item -> {
+                if (!eventId.equals(item.getEventId())) return false;
+                if (canEventAction(
+                    idOrSlug,
+                    EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())) return true;
                 if (userId.equals(item.getAssignedTo())) return true;
                 if (!"DELIVERY_PACKAGE_TASK".equals(item.getContextType())
                     || item.getParentContextId() == null) return false;
-                UUID eventId = resolveEventId(idOrSlug);
-                return eventId != null && canPackageAction(
+                return canPackageAction(
                     eventId.toString(),
                     item.getParentContextId(),
                     EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE.name()
+                ) || canPackageAction(
+                    eventId.toString(),
+                    item.getParentContextId(),
+                    EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name()
                 );
             })
             .orElse(false);
@@ -672,15 +701,7 @@ public class EventPermissions {
         if (userId == null) return false;
         if (canByEventIdOrSlug(idOrSlug, EventPermission.EDIT_PLAN.name())) return true;
 
-        UUID eventId;
-        try {
-            eventId = UUID.fromString(idOrSlug);
-        } catch (IllegalArgumentException exception) {
-            eventId = eventRepository
-                .findBySlugAndOrganizationId(idOrSlug, tenantContext.getOrganizationId())
-                .map(event -> event.getId())
-                .orElse(null);
-        }
+        UUID eventId = resolveEventId(idOrSlug);
         if (eventId == null || !can(eventId, EventPermission.COMMENT.name())) return false;
 
         UUID resolvedEventId = eventId;
@@ -718,12 +739,41 @@ public class EventPermissions {
     public Set<EventPermission> permissionsOf(UUID eventId, UUID userId) {
         if (userId == null) return Set.of();
         UUID organizationId = tenantContext.getOrganizationId();
-        if (!membershipService.isMember(userId, organizationId)) return Set.of();
+        if (organizationId == null
+            || !eventRepository.existsByIdAndOrganizationId(eventId, organizationId)
+            || !membershipService.isMember(userId, organizationId)) return Set.of();
         if (membershipService.hasClaim(userId, organizationId, OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) {
             return EnumSet.allOf(EventPermission.class);
         }
         EventRole role = roleOf(eventId, userId);
         return role == null ? Set.of() : permissionsFor(role);
+    }
+
+    /** Event-wide capabilities for display decisions; scoped grants stay on their records. */
+    public Set<EventAuthorizationAction> eventActionsOf(UUID eventId, UUID userId) {
+        Set<EventAuthorizationAction> result = EnumSet.noneOf(EventAuthorizationAction.class);
+        if (userId == null || eventId == null
+            || !eventRepository.existsByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
+            || !membershipService.isMember(userId, tenantContext.getOrganizationId())) return result;
+        if (membershipService.hasClaim(userId, tenantContext.getOrganizationId(),
+            OrgClaims.OrgClaim.EVENTS_MANAGE_ALL)) return EnumSet.allOf(EventAuthorizationAction.class);
+        EventRole role = roleOf(eventId, userId);
+        if (role == null) return result;
+        for (EventAuthorizationAction action : EventAuthorizationAction.values()) {
+            if (grantsEventAction(role, action)) result.add(action);
+        }
+        result.addAll(customRoleService.eventGrants(eventId, userId));
+        return result;
+    }
+
+    public Map<UUID, Set<EventAuthorizationAction>> scopedActionsOf(
+        UUID eventId, UUID userId, EventRoleScope scope) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (eventId == null || userId == null || organizationId == null
+            || !eventRepository.existsByIdAndOrganizationId(eventId, organizationId)
+            || !membershipService.isMember(userId, organizationId)
+            || roleOf(eventId, userId) == null) return Map.of();
+        return customRoleService.scopedGrants(eventId, userId, scope);
     }
 
     /** Resolves list-row permissions in one team lookup instead of one query per event. */

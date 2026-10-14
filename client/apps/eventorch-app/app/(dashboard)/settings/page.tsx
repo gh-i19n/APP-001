@@ -31,7 +31,7 @@ const LINKS = [
   {
     label: "Roles & Permissions",
     href: "/settings/roles",
-    description: "Control access levels and permissions for your organization.",
+    description: "Understand organization and event roles, scopes, and permissions.",
     icon: "Shield" as const,
   },
 ];

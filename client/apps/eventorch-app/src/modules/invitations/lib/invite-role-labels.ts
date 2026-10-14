@@ -6,18 +6,14 @@ import type { EventRole } from "@/modules/events/types/corporate-planning";
  * organization scope, not from an event invitation.
  */
 export const INVITE_ROLE_LABELS: Record<EventRole, string> = {
-  LEAD_PLANNER: "Lead planner",
-  DELIVERY_LEAD: "Delivery lead",
+  LEAD_PLANNER: "Lead Planner",
+  DELIVERY_LEAD: "Delivery Lead (legacy)",
   COLLABORATOR: "Collaborator",
   REVIEWER: "Reviewer",
   OBSERVER: "Observer",
 };
 
-/**
- * Invite-time access tiers. Service owner remains available for teams that
- * assign service ownership during invitation; assignments still constrain the
- * resources the member can mutate.
- */
+/** Event-wide starting access. Package and service leads are assigned to records. */
 export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
   value: EventRole;
   label: string;
@@ -26,26 +22,21 @@ export const INVITE_ROLE_OPTIONS: ReadonlyArray<{
   {
     value: "LEAD_PLANNER",
     label: INVITE_ROLE_LABELS.LEAD_PLANNER,
-    description: "Full control — approves the plan and manages the team",
-  },
-  {
-    value: "DELIVERY_LEAD",
-    label: INVITE_ROLE_LABELS.DELIVERY_LEAD,
-    description: "Coordinates delivery across packages",
+    description: "Owns event-wide decisions, plan approval, and the team",
   },
   {
     value: "COLLABORATOR",
     label: INVITE_ROLE_LABELS.COLLABORATOR,
-    description: "Contributes to assigned work and can comment",
+    description: "Can comment and contribute to work they are assigned",
   },
   {
     value: "REVIEWER",
     label: INVITE_ROLE_LABELS.REVIEWER,
-    description: "Reviews and comments without changing authoritative work",
+    description: "Can comment and review work they are assigned",
   },
   {
     value: "OBSERVER",
     label: INVITE_ROLE_LABELS.OBSERVER,
-    description: "Read-only event visibility",
+    description: "Can view the event without general editing access",
   },
 ];

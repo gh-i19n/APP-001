@@ -11,7 +11,8 @@ import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useControlCentre } from "../../hooks/use-planner-event";
+import { useControlCentre, useEventAuthorization } from "../../hooks/use-planner-event";
+import { canEventAction } from "../../lib/event-authorization";
 import type { ControlCentreDto, ControlExceptionDto } from "../../types/control";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { PageContainer } from "@eventorch/ui/components/page-container";
@@ -119,8 +120,39 @@ function ExceptionRow({
  */
 export function ControlCentreView() {
   const params = useParams<{ readonly eventId?: string }>();
-  const eventId =
-    typeof params.eventId === "string" ? params.eventId : undefined;
+  const eventId = typeof params.eventId === "string" ? params.eventId : undefined;
+  const authorization = useEventAuthorization(eventId);
+  const permitted = canEventAction(
+    authorization.data
+      ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions, actions: authorization.data.myEventActions, packageActions: authorization.data.myPackageActions, serviceActions: authorization.data.myServiceActions }
+      : null,
+    "VIEW_CONTROL_CENTRE",
+  );
+
+  if (!permitted) {
+    return (
+      <DesignShell active="control">
+        <PageContainer as="section" className="pb-10 pt-6 lg:pb-14 lg:pt-8">
+          <PageHeader title="Control Centre" description="See event-wide delivery decisions and exceptions." />
+          <EmptyState
+            className="mt-6"
+            title={authorization.isLoading ? "Checking your access" : authorization.isError ? "Access could not be checked" : "This view is for event delivery leads"}
+            description={authorization.isLoading ? "Please wait…" : authorization.isError ? "Refresh and try again." : "Your assigned packages and tasks are available in My Work."}
+            icon={<Icon name="Shield" size={20} />}
+            titleAs="h2"
+            actions={!authorization.isLoading && !authorization.isError ? (
+              <MainButton href={`/events/${eventId}/my-work`} variant="outline">Open My Work</MainButton>
+            ) : undefined}
+          />
+        </PageContainer>
+      </DesignShell>
+    );
+  }
+
+  return <ControlCentreContent eventId={eventId} />;
+}
+
+function ControlCentreContent({ eventId }: { readonly eventId: string | undefined }) {
   const centre = useControlCentre(eventId);
   const exceptions = centre.data?.exceptions ?? [];
   const financials = centre.data?.financials;

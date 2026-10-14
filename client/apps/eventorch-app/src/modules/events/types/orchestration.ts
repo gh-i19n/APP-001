@@ -237,6 +237,9 @@ export interface EventApiDetail extends EventApiListItem {
   readonly organizationId: string | null;
   readonly myEventRole: EventRole | null;
   readonly myPermissions: readonly EventPermission[];
+  readonly myEventActions: readonly string[];
+  readonly myPackageActions: Readonly<Record<string, readonly string[]>>;
+  readonly myServiceActions: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface EventMutationPayload {

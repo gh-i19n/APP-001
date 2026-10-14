@@ -15,12 +15,18 @@ export type PackageAuthorizationAction =
 /** Event-level actions shared with the backend policy vocabulary. */
 export type EventAuthorizationAction =
   | "VIEW_EVENT"
+  | "VIEW_CONTROL_CENTRE"
+  | "MANAGE_PACKAGE_TEAM"
+  | "MANAGE_ASSIGNED_PACKAGE"
+  | "SUBMIT_PACKAGE_FOR_REVIEW"
   | "EDIT_CONCEPT"
   | "MANAGE_TEAM"
   | "GOVERN_COORDINATION"
   | "MANAGE_DEPENDENCIES"
   | "CONFIRM_PACKAGE_PLAN"
   | "MANAGE_ASSIGNED_DELIVERY"
+  | "MANAGE_SERVICE_SOURCING"
+  | "ACCEPT_PACKAGE_OUTPUT"
   | "MANAGE_COMMERCIALS"
   | "MANAGE_RISKS"
   | "MANAGE_LIFECYCLE"
@@ -32,6 +38,9 @@ export type EventAuthorizationAction =
 export interface EventAuthorizationSnapshot {
   readonly role: EventRole | null;
   readonly permissions: readonly EventPermission[];
+  readonly actions?: readonly string[];
+  readonly packageActions?: Readonly<Record<string, readonly string[]>>;
+  readonly serviceActions?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Returns whether the event-level policy grants one capability. */
@@ -48,13 +57,15 @@ export function canEventAction(
   action: EventAuthorizationAction,
 ): boolean {
   if (!authorization) return false;
+  if (authorization.actions) return authorization.actions.includes(action);
   if (authorization.role === null && canEvent(authorization, "EDIT_PLAN"))
     return true;
-  if (action === "VIEW_EVENT") return true;
+  if (action === "VIEW_EVENT") return canEvent(authorization, "READ");
   if (action === "COMMENT") return authorization.role !== "OBSERVER";
   if (authorization.role === "LEAD_PLANNER") return true;
   if (authorization.role !== "DELIVERY_LEAD") return false;
   return (
+    action === "VIEW_CONTROL_CENTRE" ||
     action === "POST_TO_FEED" ||
     action === "MANAGE_ASSIGNED_DELIVERY" ||
     action === "MANAGE_DEPENDENCIES" ||
@@ -73,9 +84,9 @@ export function canPackage(
   action: PackageAuthorizationAction,
 ): boolean {
   if (!authorization) return false;
-  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
-    return true;
-  }
+  if (action !== "SUBMIT_PACKAGE_FOR_REVIEW" &&
+      canEventAction(authorization, action)) return true;
+  if (authorization.packageActions?.[deliveryPackage.id]?.includes(action)) return true;
   if (action === "SUBMIT_PACKAGE_FOR_REVIEW") {
     if (!currentTeamMemberId) return false;
     return deliveryPackage.packageTeam.some(
@@ -83,6 +94,9 @@ export function canPackage(
         item.teamMemberId === currentTeamMemberId &&
         item.role === "ACCOUNTABLE",
     );
+  }
+  if (authorization.role === null && canEvent(authorization, "EDIT_PLAN")) {
+    return true;
   }
   if (authorization.role === "LEAD_PLANNER") return true;
   if (
@@ -144,6 +158,9 @@ export function canSourceService(
     return true;
   }
   if (authorization.role === "LEAD_PLANNER") return true;
+  if (authorization.actions?.includes("MANAGE_SERVICE_SOURCING")
+      || authorization.packageActions?.[deliveryPackage.id]?.includes("MANAGE_SERVICE_SOURCING")
+      || authorization.serviceActions?.[engagement.id]?.includes("MANAGE_SERVICE_SOURCING")) return true;
   if (!currentTeamMemberId) return false;
   const packageMember = deliveryPackage.packageTeam.find(
     (member) => member.teamMemberId === currentTeamMemberId,

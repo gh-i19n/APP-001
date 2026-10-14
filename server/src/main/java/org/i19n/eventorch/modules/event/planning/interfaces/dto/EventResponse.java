@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public record EventResponse(
@@ -46,13 +47,28 @@ public record EventResponse(
     /** The caller's event role (null for org admins with no team row). */
     String myEventRole,
     /** The caller's effective event permissions, for UI gating. */
-    List<String> myPermissions
+    List<String> myPermissions,
+    /** Event-wide business actions. Package and service grants are evaluated per record. */
+    List<String> myEventActions,
+    Map<UUID, List<String>> myPackageActions,
+    Map<UUID, List<String>> myServiceActions
 ) {
     public static EventResponse from(Event event) {
-        return from(event, null, List.of());
+        return from(event, null, List.of(), List.of(), Map.of(), Map.of());
     }
 
     public static EventResponse from(Event event, String myEventRole, List<String> myPermissions) {
+        return from(event, myEventRole, myPermissions, List.of(), Map.of(), Map.of());
+    }
+
+    public static EventResponse from(Event event, String myEventRole, List<String> myPermissions,
+                                     List<String> myEventActions) {
+        return from(event, myEventRole, myPermissions, myEventActions, Map.of(), Map.of());
+    }
+
+    public static EventResponse from(Event event, String myEventRole, List<String> myPermissions,
+                                     List<String> myEventActions, Map<UUID, List<String>> myPackageActions,
+                                     Map<UUID, List<String>> myServiceActions) {
         return new EventResponse(
             event.getId(),
             event.getSlug(),
@@ -86,7 +102,10 @@ public record EventResponse(
             event.getUpdatedAt(),
             event.getOrganizationId(),
             myEventRole,
-            myPermissions != null ? myPermissions : List.of()
+            myPermissions != null ? myPermissions : List.of(),
+            myEventActions != null ? myEventActions : List.of(),
+            myPackageActions != null ? myPackageActions : Map.of(),
+            myServiceActions != null ? myServiceActions : Map.of()
         );
     }
 }

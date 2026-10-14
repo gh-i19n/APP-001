@@ -4,6 +4,19 @@ import { MainButton } from '@eventorch/ui/lib/button'
 import { cn } from '@eventorch/ui/lib/utils'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@eventorch/ui/components/toggle-group'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@eventorch/ui/components/table'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -17,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@eventorch/ui/components/select'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type {
   PackageDeliverable,
   PackageDeliverableStatus,
@@ -75,30 +88,26 @@ interface DeliverableWorkflowActionsProps {
   readonly canStartWork: boolean
   readonly canSubmit: boolean
   readonly canDecide: boolean
-  readonly canWaive: boolean
   readonly deliverable: PackageDeliverable
   readonly pending: boolean
   readonly onStartWork?: (deliverable: PackageDeliverable) => void
   readonly onSubmit: (deliverable: PackageDeliverable) => void
   readonly onAccept: (deliverable: PackageDeliverable) => void
   readonly onRequestChanges: (deliverable: PackageDeliverable) => void
-  readonly onWaive: (deliverable: PackageDeliverable) => void
 }
 
 function DeliverableWorkflowActions({
   canStartWork,
   canSubmit,
   canDecide,
-  canWaive,
   deliverable,
   pending,
   onStartWork,
   onSubmit,
   onAccept,
   onRequestChanges,
-  onWaive: waiveDeliverable,
 }: DeliverableWorkflowActionsProps) {
-  if (!canStartWork && !canSubmit && !canDecide && !canWaive) return null
+  if (!canStartWork && !canSubmit && !canDecide) return null
 
   return (
     <div className={cn('mt-6 flex flex-wrap justify-end gap-2')}>
@@ -142,16 +151,6 @@ function DeliverableWorkflowActions({
           onClick={() => onRequestChanges(deliverable)}
         >
           Request changes
-        </MainButton>
-      ) : null}
-      {canWaive ? (
-        <MainButton
-          size='sm'
-          variant='ghost'
-          isDisabled={pending}
-          onClick={() => waiveDeliverable(deliverable)}
-        >
-          Waive
         </MainButton>
       ) : null}
     </div>
@@ -226,19 +225,25 @@ function DeliverableOwner({
 interface DeliverableMenuProps {
   readonly canEdit: boolean
   readonly canRemove: boolean
+  readonly canWaive: boolean
   readonly deliverable: PackageDeliverable
+  readonly pending: boolean
   readonly onEdit?: (deliverable: PackageDeliverable) => void
   readonly onRemove?: (deliverable: PackageDeliverable) => void
+  readonly onWaive: (deliverable: PackageDeliverable) => void
 }
 
 function DeliverableMenu({
   canEdit,
   canRemove,
+  canWaive,
   deliverable,
+  pending,
   onEdit,
   onRemove,
+  onWaive,
 }: DeliverableMenuProps) {
-  if (!canEdit && !canRemove) return null
+  if (!canEdit && !canRemove && !canWaive) return null
 
   return (
     <DropdownMenu>
@@ -262,6 +267,16 @@ function DeliverableMenu({
             >
               <Icon name='Edit' className='size-3' />
               Edit deliverable
+            </DropdownMenuItem>
+          ) : null}
+          {canWaive ? (
+            <DropdownMenuItem
+              className='text-xs'
+              disabled={pending}
+              onSelect={() => onWaive(deliverable)}
+            >
+              <Icon name='CloseCircle' className='size-3' />
+              Waive deliverable
             </DropdownMenuItem>
           ) : null}
           {canRemove ? (
@@ -331,6 +346,8 @@ export interface ServiceDeliverablesPanelProps {
   readonly onRemove?: (deliverable: PackageDeliverable) => void
   /** True while any deliverable mutation is in flight, to disable the row's actions. */
   readonly pending: boolean
+  /** Enables a local Cards/Table switch in the package workspace. */
+  readonly allowLayoutSwitch?: boolean
 }
 
 /**
@@ -362,7 +379,223 @@ export function ServiceDeliverablesPanel({
   onEdit,
   onRemove,
   pending,
+  allowLayoutSwitch = false,
 }: ServiceDeliverablesPanelProps) {
+  const [layout, setLayout] = useState<'cards' | 'table'>('cards')
+
+  const items = deliverables.map((deliverable) => {
+    const due = formatDate(deliverable.dueDate)
+    const countdown =
+      deliverable.status === 'SUBMITTED'
+        ? deemedCountdown(deliverable.deemedDeadline)
+        : null
+    // Which state transitions the row offers, from the backend's guard:
+    // submit from not-yet-submitted; accept/request-changes only once
+    // submitted; waive from any non-terminal state.
+    const isTerminal =
+      deliverable.status === 'ACCEPTED' || deliverable.status === 'WAIVED'
+    const canSubmit =
+      deliverable.ownerPackageMemberId === currentPackageMemberId &&
+      (deliverable.status === 'DEFINED' ||
+        deliverable.status === 'IN_PROGRESS' ||
+        deliverable.status === 'CHANGES_REQUIRED')
+    const canStartWork =
+      Boolean(onStartWork) &&
+      deliverable.ownerPackageMemberId === currentPackageMemberId &&
+      (deliverable.status === 'DEFINED' ||
+        deliverable.status === 'CHANGES_REQUIRED')
+    const canDecide = canAcceptOutputs && deliverable.status === 'SUBMITTED'
+    const canWaive = canAcceptOutputs && !isTerminal
+    const canEdit =
+      Boolean(onEdit) &&
+      deliverable.ownerPackageMemberId !== currentPackageMemberId &&
+      !isTerminal &&
+      deliverable.status !== 'SUBMITTED'
+    const canRemove =
+      canManageDelivery && deliverable.status === 'DEFINED' && Boolean(onRemove)
+
+    if (layout === 'table' && allowLayoutSwitch) {
+      return (
+        <TableRow key={deliverable.id}>
+          <TableCell className='whitespace-normal px-5 py-4 align-top'>
+            <span className='font-medium text-foreground'>
+              {deliverable.name}
+            </span>
+            {engagementNameById ? (
+              <p className='mt-1 text-xs text-foreground-muted'>
+                {deliverable.serviceEngagementId
+                  ? (engagementNameById.get(deliverable.serviceEngagementId) ??
+                    'Unknown service')
+                  : DELIVERABLE_TIMING_LABELS[deliverable.timingProfile]}
+              </p>
+            ) : null}
+            <details className='mt-2 text-xs text-foreground-muted'>
+              <summary className='cursor-pointer'>Acceptance criteria</summary>
+              <p className='mt-1 whitespace-normal leading-relaxed'>
+                {deliverable.acceptanceCriteria}
+              </p>
+            </details>
+          </TableCell>
+          <TableCell className='px-5 py-4 align-top'>
+            <DeliverableOwner
+              deliverable={deliverable}
+              canManageDelivery={canManageDelivery}
+              isTerminal={isTerminal}
+              pending={pending}
+              ownerOptions={ownerOptions}
+              ownerNameById={ownerNameById}
+              onAssignOwner={onAssignOwner}
+            />
+          </TableCell>
+          <TableCell className='whitespace-nowrap px-5 py-4 align-top text-xs text-foreground-muted'>
+            {due ? `Due ${due}` : 'No due date'}
+          </TableCell>
+          <TableCell className='px-5 py-4 align-top'>
+            <span
+              className={cn(
+                'text-xs font-medium',
+                STATUS_TONE[deliverable.status],
+              )}
+            >
+              {plannerLabel(DELIVERABLE_STATUS_LABELS, deliverable.status)}
+            </span>
+            {countdown ? (
+              <p className='mt-1 text-xs text-primary'>{countdown}</p>
+            ) : null}
+          </TableCell>
+          <TableCell className='px-5 py-4 align-top'>
+            <div className='flex items-start justify-start gap-2'>
+              <div className='[&>div]:mt-0'>
+                <DeliverableWorkflowActions
+                  canStartWork={canStartWork}
+                  canSubmit={canSubmit}
+                  canDecide={canDecide}
+                  deliverable={deliverable}
+                  pending={pending}
+                  onStartWork={onStartWork}
+                  onSubmit={onSubmit}
+                  onAccept={onAccept}
+                  onRequestChanges={onRequestChanges}
+                />
+              </div>
+              <DeliverableMenu
+                canEdit={canEdit}
+                canRemove={canRemove}
+                canWaive={canWaive}
+                deliverable={deliverable}
+                pending={pending}
+                onEdit={onEdit}
+                onRemove={onRemove}
+                onWaive={onWaive}
+              />
+            </div>
+          </TableCell>
+        </TableRow>
+      )
+    }
+
+    return (
+      <div
+        className={cn('rounded-xl bg-surface p-4 border border-border')}
+        key={deliverable.id}
+      >
+        <div className={cn('flex items-start justify-between gap-4')}>
+          <div className={cn('flex min-w-0 items-start gap-2')}>
+            <div className={cn('min-w-0')}>
+              <p
+                className={cn(
+                  'm-0 min-w-0 text-sm font-semibold text-foreground',
+                )}
+              >
+                {deliverable.name}
+              </p>
+
+              {engagementNameById ? (
+                <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
+                  {deliverable.serviceEngagementId
+                    ? (engagementNameById.get(
+                        deliverable.serviceEngagementId,
+                      ) ?? 'Unknown service')
+                    : DELIVERABLE_TIMING_LABELS[deliverable.timingProfile]}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className={cn('flex shrink-0 items-center gap-2')}>
+            <span
+              className={cn(
+                'text-xs font-medium',
+                STATUS_TONE[deliverable.status] ?? 'text-foreground-muted',
+              )}
+            >
+              {plannerLabel(DELIVERABLE_STATUS_LABELS, deliverable.status)}
+            </span>
+            <DeliverableMenu
+              canEdit={canEdit}
+              canRemove={canRemove}
+              canWaive={canWaive}
+              deliverable={deliverable}
+              pending={pending}
+              onEdit={onEdit}
+              onRemove={onRemove}
+              onWaive={onWaive}
+            />
+          </div>
+        </div>
+        <div className='bg-surface-subtle p-4 mt-4 rounded-lg'>
+          <p className={cn('m-0 text-xs font-medium text-foreground')}>
+            Accepted when
+          </p>
+          <p className='m-0 mt-1 text-xs leading-relaxed text-foreground-muted'>
+            {deliverable.acceptanceCriteria}
+          </p>
+        </div>
+
+        {countdown ? (
+          <p className={cn('m-0 mt-2 text-xs font-medium text-primary')}>
+            {countdown}
+          </p>
+        ) : null}
+
+        <div
+          className={cn(
+            'flex mt-2 flex-wrap items-center justify-between gap-x-4 gap-y-2',
+          )}
+        >
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
+            )}
+          >
+            <Icon name='Calendar' size={14} />
+            {due ? `Due ${due}` : 'No due date'}
+          </span>
+          <DeliverableOwner
+            deliverable={deliverable}
+            canManageDelivery={canManageDelivery}
+            isTerminal={isTerminal}
+            pending={pending}
+            ownerOptions={ownerOptions}
+            ownerNameById={ownerNameById}
+            onAssignOwner={onAssignOwner}
+          />
+        </div>
+
+        <DeliverableWorkflowActions
+          canStartWork={canStartWork}
+          canSubmit={canSubmit}
+          canDecide={canDecide}
+          deliverable={deliverable}
+          pending={pending}
+          onStartWork={onStartWork}
+          onSubmit={onSubmit}
+          onAccept={onAccept}
+          onRequestChanges={onRequestChanges}
+        />
+      </div>
+    )
+  })
+
   return (
     <section>
       <div className={cn('flex flex-wrap items-center justify-between gap-3')}>
@@ -370,11 +603,40 @@ export function ServiceDeliverablesPanel({
           {heading}
         </h3>
         <div className={cn('flex flex-wrap items-center gap-2')}>
-          {headerAction ?? (
+          {allowLayoutSwitch && deliverables.length > 0 ? (
+            <ToggleGroup
+              aria-label='Expected deliverables layout'
+              type='single'
+              size='sm'
+              variant='outline'
+              value={layout}
+              onValueChange={(value) => {
+                if (value === 'cards' || value === 'table') setLayout(value)
+              }}
+            >
+              <ToggleGroupItem
+                aria-label='Deliverables card layout'
+                value='cards'
+                className='gap-2 px-3'
+              >
+                <Icon name='Element3' size={14} />
+                <span>Cards</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                aria-label='Deliverables table layout'
+                value='table'
+                className='gap-2 px-3'
+              >
+                <Icon name='FileSpreadsheet' size={14} />
+                <span>Table</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+          ) : null}
+          {headerAction ?? (!allowLayoutSwitch ? (
             <span className={cn('text-xs text-foreground-muted')}>
               {`${deliverables.length} defined`}
             </span>
-          )}
+          ) : null)}
         </div>
       </div>
 
@@ -389,156 +651,37 @@ export function ServiceDeliverablesPanel({
           accepted.
         </p>
       ) : (
-        <div className={cn('mt-3 grid gap-3 md:grid-cols-2')}>
-          {deliverables.map((deliverable) => {
-            const due = formatDate(deliverable.dueDate)
-            const countdown =
-              deliverable.status === 'SUBMITTED'
-                ? deemedCountdown(deliverable.deemedDeadline)
-                : null
-            // Which state transitions the row offers, from the backend's guard:
-            // submit from not-yet-submitted; accept/request-changes only once
-            // submitted; waive from any non-terminal state.
-            const isTerminal =
-              deliverable.status === 'ACCEPTED' ||
-              deliverable.status === 'WAIVED'
-            const canSubmit =
-              deliverable.ownerPackageMemberId === currentPackageMemberId &&
-              (deliverable.status === 'DEFINED' ||
-                deliverable.status === 'IN_PROGRESS' ||
-                deliverable.status === 'CHANGES_REQUIRED')
-            const canStartWork =
-              Boolean(onStartWork) &&
-              deliverable.ownerPackageMemberId === currentPackageMemberId &&
-              (deliverable.status === 'DEFINED' ||
-                deliverable.status === 'CHANGES_REQUIRED')
-            const canDecide =
-              canAcceptOutputs && deliverable.status === 'SUBMITTED'
-            const canWaive = canAcceptOutputs && !isTerminal
-            const canEdit =
-              Boolean(onEdit) &&
-              deliverable.ownerPackageMemberId !== currentPackageMemberId &&
-              !isTerminal &&
-              deliverable.status !== 'SUBMITTED'
-            const canRemove =
-              canManageDelivery &&
-              deliverable.status === 'DEFINED' &&
-              Boolean(onRemove)
-
-            return (
-              <div
-                className={cn('rounded-xl bg-surface p-4 border border-border')}
-                key={deliverable.id}
-              >
-                <div className={cn('flex items-start justify-between gap-4')}>
-                  <div className={cn('flex min-w-0 items-start gap-2')}>
-                    <div className={cn('min-w-0')}>
-                      <p
-                        className={cn(
-                          'm-0 min-w-0 text-sm font-semibold text-foreground',
-                        )}
-                      >
-                        {deliverable.name}
-                      </p>
-
-                      {engagementNameById ? (
-                        <p
-                          className={cn(
-                            'm-0 mt-1 text-xs text-foreground-muted',
-                          )}
-                        >
-                          {deliverable.serviceEngagementId
-                            ? (engagementNameById.get(
-                                deliverable.serviceEngagementId,
-                              ) ?? 'Unknown service')
-                            : DELIVERABLE_TIMING_LABELS[
-                                deliverable.timingProfile
-                              ]}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className={cn('flex shrink-0 items-center gap-2')}>
-                    <span
-                      className={cn(
-                        'text-xs font-medium',
-                        STATUS_TONE[deliverable.status] ??
-                          'text-foreground-muted',
-                      )}
-                    >
-                      {plannerLabel(
-                        DELIVERABLE_STATUS_LABELS,
-                        deliverable.status,
-                      )}
-                    </span>
-                    <DeliverableMenu
-                      canEdit={canEdit}
-                      canRemove={canRemove}
-                      deliverable={deliverable}
-                      onEdit={onEdit}
-                      onRemove={onRemove}
-                    />
-                  </div>
-                </div>
-                <div className='bg-surface-subtle p-4 mt-4 rounded-lg'>
-                  <p
-                    className={cn('m-0 text-xs font-medium text-foreground')}
-                  >
-                    Accepted when
-                  </p>
-                  <p className='m-0 mt-1 text-xs leading-relaxed text-foreground-muted'>
-                    {deliverable.acceptanceCriteria}
-                  </p>
-                </div>
-
-                {countdown ? (
-                  <p
-                    className={cn('m-0 mt-2 text-xs font-medium text-primary')}
-                  >
-                    {countdown}
-                  </p>
-                ) : null}
-
-                <div
-                  className={cn(
-                    'flex mt-2 flex-wrap items-center justify-between gap-x-4 gap-y-2',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1.5 text-xs text-foreground-muted',
-                    )}
-                  >
-                    <Icon name='Calendar' size={14} />
-                    {due ? `Due ${due}` : 'No due date'}
-                  </span>
-                  <DeliverableOwner
-                    deliverable={deliverable}
-                    canManageDelivery={canManageDelivery}
-                    isTerminal={isTerminal}
-                    pending={pending}
-                    ownerOptions={ownerOptions}
-                    ownerNameById={ownerNameById}
-                    onAssignOwner={onAssignOwner}
-                  />
-                </div>
-
-                <DeliverableWorkflowActions
-                  canStartWork={canStartWork}
-                  canSubmit={canSubmit}
-                  canDecide={canDecide}
-                  canWaive={canWaive}
-                  deliverable={deliverable}
-                  pending={pending}
-                  onStartWork={onStartWork}
-                  onSubmit={onSubmit}
-                  onAccept={onAccept}
-                  onRequestChanges={onRequestChanges}
-                  onWaive={onWaive}
-                />
-              </div>
-            )
-          })}
+        <div
+          className={
+            layout === 'table' && allowLayoutSwitch
+              ? 'mt-3'
+              : 'mt-3 grid gap-3 md:grid-cols-2'
+          }
+        >
+          {layout === 'table' && allowLayoutSwitch ? (
+            <Table
+              className='min-w-[850px] table-fixed'
+              containerClassName='rounded-lg border-border bg-surface'
+            >
+              <TableCaption className='sr-only'>
+                Expected deliverables for this package
+              </TableCaption>
+              <TableHeader className='bg-surface-subtle'>
+                <TableRow>
+                  <TableHead className='w-[38%] px-5' scope='col'>Deliverable</TableHead>
+                  <TableHead className='w-[20%] px-5' scope='col'>Owner</TableHead>
+                  <TableHead className='w-[16%] px-5' scope='col'>Due date</TableHead>
+                  <TableHead className='w-[14%] px-5' scope='col'>Status</TableHead>
+                  <TableHead className='w-[12%] px-5' scope='col'>
+                    <span className='sr-only'>Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>{items}</TableBody>
+            </Table>
+          ) : (
+            items
+          )}
         </div>
       )}
     </section>

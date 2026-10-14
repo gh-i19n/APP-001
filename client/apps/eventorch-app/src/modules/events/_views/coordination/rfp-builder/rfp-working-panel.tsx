@@ -63,6 +63,8 @@ export interface RfpWorkingPanelProps {
    * scope again here would just duplicate it.
    */
   readonly showScope?: boolean;
+  /** Hide the repeated RFP title when the parent workspace already names the stage. */
+  readonly showStatusHeading?: boolean;
   /** Open the "prepare RFP" dialog (owned by the caller). */
   readonly onPrepareRfp: () => void;
   /** Open the editable RFP draft form (owned by the caller). */
@@ -118,6 +120,7 @@ export function RfpWorkingPanel({
   canApproveAward,
   showIdentity = true,
   showScope = true,
+  showStatusHeading = true,
   onPrepareRfp,
   onEditRfp,
   onShortlist,
@@ -159,9 +162,13 @@ export function RfpWorkingPanel({
       {!rfp ? (
         // No RFP yet — the first procurement decision.
         <section
-          aria-labelledby="rfp-start-heading"
+          aria-label={
+            showStatusHeading ? undefined : "Prepare the quote request"
+          }
+          aria-labelledby={showStatusHeading ? "rfp-start-heading" : undefined}
           className={cn(
-            "rounded-lg border border-border bg-surface p-5 sm:p-6",
+            showStatusHeading &&
+              "rounded-lg border border-border bg-surface p-5 sm:p-6",
           )}
         >
           <div className={cn("flex items-start gap-3")}>
@@ -171,18 +178,21 @@ export function RfpWorkingPanel({
               size={18}
             />
             <div className={cn("min-w-0 space-y-3")}>
-              <h3
-                className={cn("m-0 text-sm font-semibold text-foreground")}
-                id="rfp-start-heading"
-              >
-                No quote request yet
-              </h3>
+              {showStatusHeading ? (
+                <h3
+                  className={cn("m-0 text-sm font-semibold text-foreground")}
+                  id="rfp-start-heading"
+                >
+                  No quote request yet
+                </h3>
+              ) : null}
               <p
                 className={cn(
                   "m-0 max-w-2xl text-sm leading-6 text-foreground-muted",
                 )}
               >
-                Set the scope and review criteria, then choose suppliers to invite.
+                Set the scope and review criteria, then choose suppliers to
+                invite.
               </p>
               {canManage ? (
                 <MainButton
@@ -204,229 +214,300 @@ export function RfpWorkingPanel({
         </section>
       ) : (
         <>
-          {/* RFP status band + the stage's headline action. */}
-          <section
-            aria-labelledby="rfp-status-heading"
-            className={cn(
-              "rounded-xl border border-border bg-surface-subtle p-4 sm:p-5",
-            )}
-          >
-            <div className={cn("flex items-start gap-3")}>
-              <Icon
-                className={cn("mt-0.5 shrink-0 text-primary")}
-                name="Briefcase"
-                size={18}
-              />
-              <div className={cn("min-w-0 space-y-3")}>
-                <h3
-                  className={cn("m-0 text-sm font-semibold text-foreground")}
-                  id="rfp-status-heading"
+          {showStatusHeading ||
+          showScope ||
+          rfp.status === "DRAFT" ||
+          rfp.responseDeadlineMissed ||
+          (canManage &&
+            rfp.status === "AWARDED" &&
+            need.engagement.lifecycleStatus === "AWARDED") ? (
+            <section
+              aria-label={
+                showStatusHeading ? undefined : "RFP status and next action"
+              }
+              aria-labelledby={
+                showStatusHeading ? "rfp-status-heading" : undefined
+              }
+              className={cn("min-w-0 space-y-4")}
+            >
+              {showStatusHeading ? (
+                <div className={cn("flex items-center gap-2")}>
+                  <Icon name="Briefcase" size={18} />
+                  <h3
+                    className={cn("m-0 text-sm font-semibold text-foreground")}
+                    id="rfp-status-heading"
+                  >
+                    {RFP_STATUS_LABELS[rfp.status]}
+                  </h3>
+                </div>
+              ) : null}
+              {showScope ? (
+                <p
+                  className={cn(
+                    "m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted",
+                  )}
                 >
-                  {RFP_STATUS_LABELS[rfp.status]}
-                </h3>
-                {showScope ? (
-                  <p
-                    className={cn(
-                      "m-0 max-w-2xl text-sm leading-relaxed text-foreground-muted",
-                    )}
-                  >
-                    {rfp.scope}
-                  </p>
-                ) : null}
-                {rfp.responseDeadlineMissed ? (
-                  <Alert className={cn("border-danger/30 bg-danger-subtle")}>
-                    <Icon name="Warning2" size={16} />
-                    <AlertTitle>No supplier responses</AlertTitle>
-                    <AlertDescription>
-                      <span className={cn("block")}>
-                        The response deadline passed without a proposal. Add
-                        more vendors or extend the response window before
-                        escalating the sourcing risk.
-                      </span>
-                      {canManage ? (
-                        <div className={cn("mt-3 flex flex-wrap gap-2")}>
-                          <MainButton
-                            onClick={onShortlist}
-                            size="sm"
-                            variant="outline"
-                          >
-                            Add vendors
-                          </MainButton>
-                          <MainButton
-                            onClick={onExtendDeadline}
-                            size="sm"
-                            variant="outline"
-                          >
-                            Extend deadline
-                          </MainButton>
-                        </div>
-                      ) : null}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-                {canManage && rfp.status === "DRAFT" ? (
-                  <div className={cn("flex flex-wrap gap-2")}>
-                    <MainButton onClick={onEditRfp} size="sm" variant="outline">
-                      Edit RFP
-                    </MainButton>
-                    <MainButton
-                      onClick={onShortlist}
-                      size="sm"
-                      variant="outline"
+                  {rfp.scope}
+                </p>
+              ) : null}
+              {rfp.status === "DRAFT" ? (
+                <div
+                  className={cn(
+                    "flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between",
+                  )}
+                >
+                  <div className={cn("min-w-0 max-w-lg")}>
+                    <p
+                      className={cn(
+                        "m-0 text-sm font-semibold text-foreground",
+                      )}
                     >
-                      Shortlist vendors
-                    </MainButton>
-                    <MainButton
-                      isDisabled={pending.issue || rfp.candidates.length === 0}
-                      isLoading={pending.issue}
-                      onClick={() => onIssueRfp(rfp.id)}
-                      size="sm"
-                      variant="primary"
+                      {rfp.candidates.length === 0
+                        ? "Build the vendor shortlist"
+                        : "Ready to open invitations"}
+                    </p>
+                    <p
+                      className={cn(
+                        "m-0 mt-1 text-sm leading-relaxed text-foreground-muted",
+                      )}
                     >
-                      Open RFP for invitations
-                    </MainButton>
+                      {rfp.candidates.length === 0
+                        ? "Choose vendors who can meet the scope before opening the quote request."
+                        : "Review the draft and shortlisted vendors, then open the request for invitations."}
+                    </p>
+                    {!canManage ? (
+                      <p
+                        className={cn("m-0 mt-2 text-xs text-foreground-muted")}
+                      >
+                        You can view this RFP but cannot change it.
+                      </p>
+                    ) : null}
                   </div>
-                ) : null}
-                {canManage &&
-                rfp.status === "AWARDED" &&
-                need.engagement.lifecycleStatus === "AWARDED" ? (
-                  <MainButton
-                    isDisabled={pending.contract}
-                    isLoading={pending.contract}
-                    onClick={onConfirmContract}
-                    size="sm"
-                    variant="primary"
-                  >
-                    Confirm contract signed
-                  </MainButton>
-                ) : null}
-              </div>
-            </div>
-          </section>
-
-          {/* Vendor shortlist. */}
-          <section>
-            <div className={cn("flex items-center justify-between gap-3")}>
-              <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
-                Vendor shortlist
-              </h3>
-              <span className={cn("text-xs text-foreground-muted")}>
-                <NumericText>{`${rfp.candidates.length} shortlisted`}</NumericText>
-              </span>
-            </div>
-            {rfp.candidates.length === 0 ? (
-              <p className={cn("mt-2 text-sm text-foreground-muted")}>
-                No vendors shortlisted yet.
-              </p>
-            ) : (
-              <div
-                className={cn(
-                  "mt-3 divide-y divide-border rounded-xl bg-surface-subtle px-4",
-                )}
-              >
-                {rfp.candidates.map((candidate) => (
-                  <div
-                    className={cn(
-                      "flex flex-wrap items-center justify-between gap-3 py-3",
-                    )}
-                    key={candidate.id}
-                  >
-                    <div className={cn("min-w-0")}>
-                      <p
-                        className={cn(
-                          "m-0 text-sm font-medium text-foreground",
-                        )}
-                      >
-                        {candidate.providerName}
-                      </p>
-                      <p
-                        className={cn(
-                          "m-0 mt-0.5 text-xs text-foreground-muted",
-                        )}
-                      >
-                        {RFP_CANDIDATE_STATUS_LABELS[candidate.status] ??
-                          candidate.status}
-                      </p>
-                      {candidate.invitationOpenedAt ? (
-                        <p
-                          className={cn(
-                            "m-0 mt-0.5 text-xs text-foreground-muted",
-                          )}
+                  {canManage ? (
+                    <div
+                      className={cn(
+                        "flex shrink-0 flex-wrap gap-2 sm:justify-end",
+                      )}
+                    >
+                      {rfp.candidates.length === 0 ? (
+                        <MainButton
+                          icon={<Icon name="People" size={14} />}
+                          isLeftIconVisible
+                          onClick={onShortlist}
+                          size="sm"
+                          variant="primary"
                         >
-                          Quote request link opened
-                        </p>
-                      ) : null}
-                      {(candidate.status === "INVITED" || candidate.status === "DELIVERY_FAILED") &&
-                      candidate.contactEmail ? (
-                        <p
-                          className={cn(
-                            "m-0 mt-0.5 text-xs text-foreground-muted",
-                          )}
+                          Shortlist vendors
+                        </MainButton>
+                      ) : (
+                        <MainButton
+                          isDisabled={pending.issue}
+                          isLoading={pending.issue}
+                          onClick={() => onIssueRfp(rfp.id)}
+                          size="sm"
+                          variant="primary"
                         >
-                          {candidate.status === "DELIVERY_FAILED" ? "Delivery unconfirmed to" : "Sent to"} {candidate.contactEmail}
-                        </p>
-                      ) : null}
-                      {candidate.status === "DECLINED" &&
-                      candidate.responseNote ? (
-                        <p
-                          className={cn(
-                            "m-0 mt-0.5 text-xs text-foreground-muted",
-                          )}
-                        >
-                          Supplier note: {candidate.responseNote}
-                        </p>
-                      ) : null}
-                    </div>
-                    {canManage &&
-                    invitationsOpen &&
-                    (candidate.status === "SHORTLISTED" ||
-                      candidate.status === "REVOKED" ||
-                      candidate.status === "DELIVERY_FAILED") ? (
+                          Open for invitations
+                        </MainButton>
+                      )}
                       <MainButton
-                        isDisabled={pending.invite}
+                        onClick={onEditRfp}
                         size="sm"
                         variant="outline"
-                        onClick={() => setCandidateToInvite(candidate)}
                       >
-                        {candidate.status === "DELIVERY_FAILED" ? "Retry invitation" : "Invite to quote"}
+                        Edit RFP
                       </MainButton>
-                    ) : null}
-                    {canManage &&
-                    invitationsOpen &&
-                    candidate.status === "INVITED" ? (
-                      <div className={cn("flex flex-wrap gap-2")}>
+                      {rfp.candidates.length > 0 ? (
                         <MainButton
-                          isDisabled={pending.invite || pending.revoke}
+                          onClick={onShortlist}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Manage shortlist
+                        </MainButton>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {rfp.responseDeadlineMissed ? (
+                <Alert className={cn("border-danger/30 bg-danger-subtle")}>
+                  <Icon name="Warning2" size={16} />
+                  <AlertTitle>No supplier responses</AlertTitle>
+                  <AlertDescription>
+                    <span className={cn("block")}>
+                      The response deadline passed without a proposal. Add more
+                      vendors or extend the response window before escalating
+                      the sourcing risk.
+                    </span>
+                    {canManage ? (
+                      <div className={cn("mt-3 flex flex-wrap gap-2")}>
+                        <MainButton
+                          onClick={onShortlist}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Add vendors
+                        </MainButton>
+                        <MainButton
+                          onClick={onExtendDeadline}
+                          size="sm"
+                          variant="outline"
+                        >
+                          Extend deadline
+                        </MainButton>
+                      </div>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {canManage &&
+              rfp.status === "AWARDED" &&
+              need.engagement.lifecycleStatus === "AWARDED" ? (
+                <MainButton
+                  isDisabled={pending.contract}
+                  isLoading={pending.contract}
+                  onClick={onConfirmContract}
+                  size="sm"
+                  variant="primary"
+                >
+                  Confirm contract signed
+                </MainButton>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Vendor shortlist. */}
+          {rfp.candidates.length > 0 || rfp.status !== "DRAFT" ? (
+            <section>
+              <div className={cn("flex items-center justify-between gap-3")}>
+                <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
+                  Vendor shortlist
+                </h3>
+                <span className={cn("text-xs text-foreground-muted")}>
+                  <NumericText>{`${rfp.candidates.length} shortlisted`}</NumericText>
+                </span>
+              </div>
+              {rfp.candidates.length === 0 ? (
+                <p className={cn("mt-2 text-sm text-foreground-muted")}>
+                  No vendors shortlisted yet.
+                </p>
+              ) : (
+                <div
+                  className={cn(
+                    "mt-3 divide-y divide-border rounded-xl bg-surface-subtle px-4",
+                  )}
+                >
+                  {rfp.candidates.map((candidate) => (
+                    <div
+                      className={cn(
+                        "flex flex-wrap items-center justify-between gap-3 py-3",
+                      )}
+                      key={candidate.id}
+                    >
+                      <div className={cn("min-w-0")}>
+                        <p
+                          className={cn(
+                            "m-0 text-sm font-medium text-foreground",
+                          )}
+                        >
+                          {candidate.providerName}
+                        </p>
+                        <p
+                          className={cn(
+                            "m-0 mt-0.5 text-xs text-foreground-muted",
+                          )}
+                        >
+                          {RFP_CANDIDATE_STATUS_LABELS[candidate.status] ??
+                            candidate.status}
+                        </p>
+                        {candidate.invitationOpenedAt ? (
+                          <p
+                            className={cn(
+                              "m-0 mt-0.5 text-xs text-foreground-muted",
+                            )}
+                          >
+                            Quote request link opened
+                          </p>
+                        ) : null}
+                        {(candidate.status === "INVITED" ||
+                          candidate.status === "DELIVERY_FAILED") &&
+                        candidate.contactEmail ? (
+                          <p
+                            className={cn(
+                              "m-0 mt-0.5 text-xs text-foreground-muted",
+                            )}
+                          >
+                            {candidate.status === "DELIVERY_FAILED"
+                              ? "Delivery unconfirmed to"
+                              : "Sent to"}{" "}
+                            {candidate.contactEmail}
+                          </p>
+                        ) : null}
+                        {candidate.status === "DECLINED" &&
+                        candidate.responseNote ? (
+                          <p
+                            className={cn(
+                              "m-0 mt-0.5 text-xs text-foreground-muted",
+                            )}
+                          >
+                            Supplier note: {candidate.responseNote}
+                          </p>
+                        ) : null}
+                      </div>
+                      {canManage &&
+                      invitationsOpen &&
+                      (candidate.status === "SHORTLISTED" ||
+                        candidate.status === "REVOKED" ||
+                        candidate.status === "DELIVERY_FAILED") ? (
+                        <MainButton
+                          isDisabled={pending.invite}
                           size="sm"
                           variant="outline"
                           onClick={() => setCandidateToInvite(candidate)}
                         >
-                          Resend request
+                          {candidate.status === "DELIVERY_FAILED"
+                            ? "Retry invitation"
+                            : "Invite to quote"}
                         </MainButton>
+                      ) : null}
+                      {canManage &&
+                      invitationsOpen &&
+                      candidate.status === "INVITED" ? (
+                        <div className={cn("flex flex-wrap gap-2")}>
+                          <MainButton
+                            isDisabled={pending.invite || pending.revoke}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setCandidateToInvite(candidate)}
+                          >
+                            Resend request
+                          </MainButton>
+                          <MainButton
+                            isDisabled={pending.invite || pending.revoke}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setCandidateToRevoke(candidate)}
+                          >
+                            Revoke link
+                          </MainButton>
+                        </div>
+                      ) : null}
+                      {canManage && candidate.status === "INVITED" ? (
                         <MainButton
-                          isDisabled={pending.invite || pending.revoke}
+                          onClick={() => onRecordProposal(candidate)}
                           size="sm"
-                          variant="ghost"
-                          onClick={() => setCandidateToRevoke(candidate)}
+                          variant="outline"
                         >
-                          Revoke link
+                          Record proposal
                         </MainButton>
-                      </div>
-                    ) : null}
-                    {canManage && candidate.status === "INVITED" ? (
-                      <MainButton
-                        onClick={() => onRecordProposal(candidate)}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Record proposal
-                      </MainButton>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
 
           {/* Proposal comparison + the award decision. */}
           {rfp.proposals.length > 0 ? (
@@ -510,7 +591,8 @@ export function RfpWorkingPanel({
                               Recommend vendor
                             </MainButton>
                           ) : null}
-                          {proposal.status === "RECOMMENDED" && canApproveAward ? (
+                          {proposal.status === "RECOMMENDED" &&
+                          canApproveAward ? (
                             <MainButton
                               isDisabled={pending.award}
                               isLoading={pending.award}
@@ -521,8 +603,11 @@ export function RfpWorkingPanel({
                               Approve supplier award
                             </MainButton>
                           ) : null}
-                          {proposal.status === "RECOMMENDED" && !canApproveAward ? (
-                            <span className="self-center text-xs text-foreground-muted">Awaiting Lead Planner approval</span>
+                          {proposal.status === "RECOMMENDED" &&
+                          !canApproveAward ? (
+                            <span className="self-center text-xs text-foreground-muted">
+                              Awaiting Lead Planner approval
+                            </span>
                           ) : null}
                         </div>
                       ) : null}

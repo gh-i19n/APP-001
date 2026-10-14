@@ -59,7 +59,7 @@ class ProcurementServiceTest {
                 packageCommercialService,
                 eventPort,
                 providerCatalogPort,
-                tenantContext, null);
+                tenantContext, null, null);
         UUID organizationId = UUID.randomUUID();
         event = new Event();
         event.setId(UUID.randomUUID());
