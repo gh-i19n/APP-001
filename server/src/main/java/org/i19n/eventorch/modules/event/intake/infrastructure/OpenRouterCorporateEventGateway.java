@@ -1324,7 +1324,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
         // A malformed proposed amount must not discard otherwise usable facts from
         // the brief. The evidence-backed compiler decides whether a source amount
         // can be accepted; an unparseable proposal remains absent for planner review.
-        return BriefMoney.parse(node.asText());
+        return BriefMoney.parse(node.asString());
     }
 
     private Integer intValue(JsonNode node) {

@@ -707,15 +707,6 @@ public class PlanningServiceNormalizer {
         return List.copyOf(values);
     }
 
-    private List<String> resolveReferences(List<String> refs, Map<String, String> validRefs) {
-        List<String> values = new ArrayList<>();
-        for (String ref : safe(refs)) {
-            String value = resolveReference(ref, validRefs);
-            if (value != null) values.add(value);
-        }
-        return List.copyOf(values);
-    }
-
     private String resolveReference(String value, Map<String, String> refs) {
         String cleaned = clean(value);
         if (cleaned == null) return null;

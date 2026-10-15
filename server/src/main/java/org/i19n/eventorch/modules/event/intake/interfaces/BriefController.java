@@ -18,7 +18,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.UUID;
 
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/events/{eventId}")
 @RestController
 @RequiredArgsConstructor
 public class BriefController {
@@ -27,7 +27,7 @@ public class BriefController {
     private final EventService eventService;
     private final BriefAttemptService attempts;
 
-    @PostMapping("/events/{eventId}/briefs")
+    @PostMapping("/briefs")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BriefAttemptService.Status>> submitBrief(
             @PathVariable String eventId,
@@ -38,14 +38,14 @@ public class BriefController {
             file == null ? null : toUploadedFile(file))));
     }
 
-    @GetMapping("/events/{eventId}/brief-attempts/latest")
+    @GetMapping("/brief-attempts/latest")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<BriefAttemptService.Status>> latest(
             @PathVariable String eventId) {
         return ResponseEntity.ok(ApiResponse.success(attempts.latest(eventId)));
     }
 
-    @PostMapping("/events/{eventId}/briefs/{documentId}/retry")
+    @PostMapping("/briefs/{documentId}/retry")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<BriefAttemptService.Status>> retry(
             @PathVariable String eventId, @PathVariable UUID documentId,
@@ -69,7 +69,7 @@ public class BriefController {
         }
     }
 
-    @GetMapping("/events/{eventId}/briefs")
+    @GetMapping("/briefs")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<List<BriefDocumentResponse>>> listBriefs(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);

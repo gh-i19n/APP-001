@@ -20,13 +20,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/v1/public/big-idea-review")
+@RequestMapping("/api/v1/public/big-idea-review/{token}")
 @RequiredArgsConstructor
 public class BigIdeaReviewController {
 
     private final BigIdeaReviewService reviewService;
 
-    @GetMapping("/{token}")
+    @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> getReview(@PathVariable String token) {
         BigIdeaReviewService.ReviewData data = reviewService.getReviewData(token);
         Map<String, Object> body = Map.of(
@@ -40,7 +40,7 @@ public class BigIdeaReviewController {
         return ResponseEntity.ok(ApiResponse.success(body));
     }
 
-    @GetMapping("/{token}/export")
+    @GetMapping("/export")
     public ResponseEntity<byte[]> exportReview(
         @PathVariable String token,
         @RequestParam(defaultValue = "pdf") String format
@@ -55,7 +55,7 @@ public class BigIdeaReviewController {
             .body(export.content());
     }
 
-    @PostMapping("/{token}/decision")
+    @PostMapping("/decision")
     public ResponseEntity<ApiResponse<Void>> submitDecision(
         @PathVariable String token,
         @Valid @RequestBody BigIdeaDecisionRequest request

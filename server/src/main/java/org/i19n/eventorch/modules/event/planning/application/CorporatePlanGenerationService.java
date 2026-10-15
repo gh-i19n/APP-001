@@ -29,8 +29,6 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.*;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.SystemRulePlanningIssueService;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporatePlanGenerationStore;
-import org.i19n.eventorch.modules.event.planning.application.port.CostCategoryPort;
-import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.shared.TenantContext;
 
@@ -89,7 +87,6 @@ public class CorporatePlanGenerationService {
     private static final String PLANNER_DEPENDENCY_CODE_PREFIX = "DEP-";
 
     private final CorporatePlanGenerationStore generationStore;
-    private final CostCategoryPort costCategoryPort;
     private final BriefUnderstandingService briefUnderstandingService;
     private final PlanningServiceNormalizer planningServiceNormalizer;
     private final EventPlanningCatalogRegistry catalogRegistry;
@@ -344,7 +341,8 @@ public class CorporatePlanGenerationService {
                 .currentDraftNormalization(planId)
                 .orElse(null);
 
-        persistObjectives(planId, generatedPlan.objectives());
+        // Objectives belong to the client-approved Concept. Coordination may
+        // propose delivery work, but must not rewrite that frozen review input.
         List<PlanningPlanGeneration.DependencyDef> dependencyDefs = generatedPlan.dependencies().isEmpty()
                 ? deriveServiceDependencyEdges(generatedPlan.effectiveServices())
                 : generatedPlan.dependencies();
@@ -1028,28 +1026,6 @@ public class CorporatePlanGenerationService {
         }
     }
 
-    /**
-     * Resolves the chart-of-accounts heading a generated lane reports under.
-     *
-     * Looked up once per commit and cached in a map, because every lane in the plan
-     * asks for one and the chart is a small, slow-changing reference set. A code the
-     * chart does not contain resolves to null rather than throwing: an unplaced lane
-     * is a state the planner can see and fix, whereas a failed generation is not.
-     */
-    private UUID resolveCostCategoryId(String costCategoryCode, Map<String, UUID> cache) {
-        if (costCategoryCode == null || costCategoryCode.isBlank()) {
-            return null;
-        }
-        return cache.computeIfAbsent(costCategoryCode, code -> costCategoryPort
-                .findCostCategoryByCode(tenantContext.getOrganizationId(), code)
-                .map(CostCategory::getId)
-                .orElseGet(() -> {
-                    log.warn("Catalog lane references cost category '{}', which the chart of accounts "
-                            + "does not contain; the lane will be generated without a control account.", code);
-                    return null;
-                }));
-    }
-
     /** The catalog's capability plans for this event's subtype. */
     private List<CapabilityPlan> catalogCapabilitiesFor(CorporateEventPlan plan) {
         String subtypeName = plan.getPrimarySubtype() != null ? plan.getPrimarySubtype().name() : null;
@@ -1124,24 +1100,6 @@ public class CorporatePlanGenerationService {
                     && !generatedContextIds.contains(existing.getContextId())) {
                 taskPort.deleteTask(existing);
             }
-        }
-    }
-
-    private void persistObjectives(UUID planId, List<String> objectiveTexts) {
-        generationStore.deleteObjectivesByPlanId(planId);
-        if (objectiveTexts == null || objectiveTexts.isEmpty())
-            return;
-        for (int i = 0; i < objectiveTexts.size(); i++) {
-            PlanObjective obj = new PlanObjective();
-            obj.setId(UUID.randomUUID());
-            obj.setPlanId(planId);
-            obj.setSortOrder(i);
-            obj.setText(objectiveTexts.get(i));
-            obj.setMetric(null);
-            obj.setPriority(3);
-            obj.setCreatedAt(Instant.now());
-            obj.setUpdatedAt(Instant.now());
-            generationStore.saveObjective(obj);
         }
     }
 

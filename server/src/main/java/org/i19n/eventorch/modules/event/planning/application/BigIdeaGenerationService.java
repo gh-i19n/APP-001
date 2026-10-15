@@ -9,7 +9,6 @@ import org.i19n.eventorch.modules.event.intake.application.extraction.port.Corpo
 import org.i19n.eventorch.modules.event.planning.application.port.BigIdeaVersionPort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaVersion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.springframework.stereotype.Service;

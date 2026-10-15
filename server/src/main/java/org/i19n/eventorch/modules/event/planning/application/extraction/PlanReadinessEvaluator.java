@@ -20,7 +20,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -967,10 +966,4 @@ public class PlanReadinessEvaluator {
         return values == null ? List.of() : values;
     }
 
-    private String serviceWorkspaceRoute(UUID eventId, UUID serviceId) {
-        if (eventId == null || serviceId == null) {
-            return servicesRoute(eventId);
-        }
-        return "/events/" + eventId + "/services/" + serviceId;
-    }
 }

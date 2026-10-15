@@ -1308,7 +1308,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private java.math.BigDecimal moneyValue(JsonNode node) {
         if (node == null || node.isNull()) return null;
-        java.math.BigDecimal amount = BriefMoney.parse(node.asText());
+        java.math.BigDecimal amount = BriefMoney.parse(node.asString());
         if (amount == null) throw new BriefAnalysisFailure("INVALID_MONEY",
             "The budget amount could not be read reliably. Please use an unambiguous amount and currency.", false);
         return amount;

@@ -36,6 +36,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.core.PropertyReference;
+import org.springframework.data.core.TypedPropertyPath;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
@@ -249,7 +251,10 @@ public class EventService {
         var upcoming = eventRepository.findAll(
             active.and((root, query, cb) -> cb.greaterThanOrEqualTo(
                 root.<LocalDate>get("startDate"), asOf)),
-            PageRequest.of(0, 3, Sort.by("startDate").ascending().and(Sort.by("id").ascending()))
+            PageRequest.of(0, 3, Sort.by(
+                TypedPropertyPath.path(PropertyReference.of(Event::getStartDate)),
+                TypedPropertyPath.path(PropertyReference.of(Event::getId))
+            ).ascending())
         ).getContent();
         return new EventPortfolioSnapshot(asOf, organizationWide, totalEvents, activeEvents,
             conceptEvents, coordinationEvents, upcoming);

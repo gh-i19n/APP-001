@@ -1,7 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.port;
 
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
-import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 
 import java.time.LocalDate;
 import java.util.Collection;

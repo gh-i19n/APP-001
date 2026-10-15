@@ -1498,7 +1498,8 @@ export function ServiceWorkspaceView() {
 
                               <dl className="m-0 mt-5 flex flex-wrap gap-x-10 gap-y-4">
                                 <div>
-                                  <dt className="text-xs font-medium text-foreground-muted">
+                                  <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                                    <Icon name="User" size={13} />
                                     Owner
                                   </dt>
                                   <dd className="m-0 mt-1 text-sm font-medium text-foreground">
@@ -1510,7 +1511,8 @@ export function ServiceWorkspaceView() {
                                   </dd>
                                 </div>
                                 <div>
-                                  <dt className="text-xs font-medium text-foreground-muted">
+                                  <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                                    <Icon name="Calendar" size={13} />
                                     Due date
                                   </dt>
                                   <dd className="m-0 mt-1 text-sm font-medium text-foreground">
@@ -1656,7 +1658,8 @@ export function ServiceWorkspaceView() {
                     </CardHeader>
                     <CardContent className="px-4 pb-5">
                       <div className="mb-5">
-                        <p className="m-0 text-xs font-medium text-foreground-muted">
+                        <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                          <Icon name="RecordCircle" size={13} />
                           Current status
                         </p>
                         <Badge
@@ -1674,7 +1677,8 @@ export function ServiceWorkspaceView() {
                       </div>
                       <dl className="m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4">
                         <div>
-                          <dt className="text-xs font-medium text-foreground-muted">
+                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                            <Icon name="Briefcase" size={13} />
                             Owning package
                           </dt>
                           <dd className="m-0 mt-1 text-sm font-medium text-foreground">
@@ -1691,7 +1695,8 @@ export function ServiceWorkspaceView() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium text-foreground-muted">
+                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                            <Icon name="WalletMoney" size={13} />
                             Service estimate
                           </dt>
                           <dd
@@ -1711,7 +1716,8 @@ export function ServiceWorkspaceView() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium text-foreground-muted">
+                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                            <Icon name="Calendar" size={13} />
                             Target delivery
                           </dt>
                           <dd className="m-0 mt-1 text-sm font-medium text-foreground">
@@ -1719,7 +1725,8 @@ export function ServiceWorkspaceView() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium text-foreground-muted">
+                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                            <Icon name="User" size={13} />
                             Service coordinator
                           </dt>
                           <dd className="m-0 mt-1 text-sm font-medium text-foreground">
@@ -1727,7 +1734,8 @@ export function ServiceWorkspaceView() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-xs font-medium text-foreground-muted">
+                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                            <Icon name="Diagram" size={13} />
                             Fulfilment route
                           </dt>
                           <dd className="m-0 mt-1 text-sm font-medium text-foreground">

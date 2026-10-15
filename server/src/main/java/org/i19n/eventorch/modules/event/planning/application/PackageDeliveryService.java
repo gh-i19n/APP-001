@@ -527,7 +527,7 @@ public class PackageDeliveryService {
         String completionNote
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
+        requireServiceExecutionPackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -1093,7 +1093,7 @@ public class PackageDeliveryService {
         String note
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
+        requireServiceExecutionPackage(event, packageId);
         PackageDeliverable deliverable = requireDeliverable(packageId, deliverableId);
         if (deliverable.getStatus() == PackageDeliverableStatus.SUBMITTED) {
             throw new IllegalStateException(

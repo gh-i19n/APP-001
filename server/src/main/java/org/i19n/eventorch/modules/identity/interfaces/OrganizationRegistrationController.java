@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/authentication")
 @RequiredArgsConstructor
 public class OrganizationRegistrationController {
 
@@ -34,7 +34,7 @@ public class OrganizationRegistrationController {
     private final AuthenticationTokenService authenticationTokenService;
     private final PasswordRecoveryService passwordRecoveryService;
 
-    @PostMapping("/authentication/register")
+    @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
             @Valid @RequestBody RegisterOrganizationRequest request) {
         RegistrationResponse response = RegistrationResponse.from(registrationService.register(
@@ -47,7 +47,7 @@ public class OrganizationRegistrationController {
                 .body(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/login")
+    @PostMapping("/login")
     public ResponseEntity<ApiResponse<RegistrationResponse>> login(
             @Valid @RequestBody LoginRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
@@ -55,7 +55,7 @@ public class OrganizationRegistrationController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/refresh")
+    @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<RegistrationResponse>> refresh(
             @Valid @RequestBody RefreshTokenRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
@@ -63,14 +63,14 @@ public class OrganizationRegistrationController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/logout")
+    @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
             @Valid @RequestBody RefreshTokenRequest request) {
         authenticationTokenService.revoke(request.refreshToken());
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    @PostMapping("/authentication/request-password-reset")
+    @PostMapping("/request-password-reset")
     public ResponseEntity<ApiResponse<Void>> requestPasswordReset(
             @Valid @RequestBody RequestPasswordResetRequest request) {
         if (!passwordRecoveryService.available()) {
@@ -81,7 +81,7 @@ public class OrganizationRegistrationController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(null));
     }
 
-    @PostMapping("/authentication/reset-password")
+    @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request) {
         if (!passwordRecoveryService.resetPassword(request.token(), request.password())) {
@@ -96,7 +96,7 @@ public class OrganizationRegistrationController {
      * Validated against the refresh token + an ACTIVE membership in the target
      * org — the old token pair is revoked, the new pair is org-pinned.
      */
-    @PostMapping("/authentication/switch-organization")
+    @PostMapping("/switch-organization")
     public ResponseEntity<ApiResponse<RegistrationResponse>> switchOrganization(
             @Valid @RequestBody SwitchOrganizationRequest request) {
         RegistrationResponse response = RegistrationResponse.from(

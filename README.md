@@ -47,6 +47,35 @@ pnpm dev                      # Turbo dev across apps/eventorch-app and packages
 
 Requires Node ≥20 and pnpm 10.4.1 (pinned via `packageManager` in `client/package.json`).
 
+### Seed a complete local planning flow
+
+With the local database running, start a development backend with outbound
+email disabled, then create a detailed event from Concept through Coordination:
+
+```bash
+cd server
+./gradlew bootRun --args='--server.port=18081 --eventorch.email.provider=noop'
+# In another terminal, from the repository root:
+API_BASE=http://localhost:18081 ./server/scripts/seed-concept-ready-event.sh "Development Demo Event"
+```
+
+The script creates demo planner accounts, a complete brief and approved
+Concept, advances the event into Coordination, and seeds delivery packages,
+budgets, service engagements, deliverables, and assigned package tasks. It also
+ensures there are at least ten registered supplier profiles in each supported
+category, then prepares a draft AV RFP with one supplier shortlisted. The RFP
+is not issued, so the script does not invite vendors or send supplier emails.
+The client approval step uses a reserved `example.com` address by default;
+set `CLIENT_APPROVER_EMAIL` only when you intentionally want a real recipient.
+If a run stops partway through, set `SEED_EVENT_ID` to the ID it printed and
+run the same command again to finish that event.
+
+This does not flush the database or remove unrelated records. It creates a new
+event unless `SEED_EVENT_ID` is set. Demo planner and supplier accounts use the
+local password `0000000000` by default. Override it with `DEFAULT_PASSWORD` and
+`SUPPLIER_PASSWORD` when needed. The script requires `curl`, `jq`, `docker` or
+host `psql`, plus the local API and database to be available.
+
 ## Live supplier discovery
 
 Eventorch can search live Geoapify Places listings without

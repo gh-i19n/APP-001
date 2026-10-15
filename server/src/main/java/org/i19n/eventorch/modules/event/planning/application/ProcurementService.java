@@ -340,7 +340,7 @@ public class ProcurementService {
         UUID candidateId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        ProcurementRfp rfp = requireRfp(event, rfpId);
+        requireRfp(event, rfpId);
         RfpCandidate candidate = procurementPort.findCandidateByIdAndRfpId(candidateId, rfpId)
             .orElseThrow(() -> new NoSuchElementException("RFP supplier not found."));
         if (candidate.getStatus() != RfpCandidateStatus.INVITED

@@ -2,16 +2,25 @@
 #
 # Create a real Eventorch demo event by walking the same lifecycle path the app
 # expects:
-#   1. Bootstrap the two local demo users.
+#   1. Bootstrap the local demo planning team.
 #   2. Create the event through the HTTP API, so EventService also creates the
 #      CorporateEventPlan and lead-planner team row.
 #   3. Seed deterministic Concept facts directly, avoiding flaky live AI calls.
-#   4. Use the real guardrail, internal-review, client-approval, stage, budget,
-#      and Coordination-generation endpoints to move the event forward.
+#   4. Ensure the registered supplier directory has at least ten suppliers in
+#      every supported category.
+#   5. Use the real guardrail, internal-review, client-approval, stage, budget,
+#      Coordination, package-task, and procurement endpoints to move the event
+#      forward with useful work ready for development.
 #
 # Usage:
 #   ./server/scripts/seed-concept-ready-event.sh
 #   ./server/scripts/seed-concept-ready-event.sh "Northwind Summit Demo"
+#
+# Requires the local API and Postgres to be running. The script does not flush
+# the database. It creates a new event unless SEED_EVENT_ID is set, and fills
+# supplier categories to at least ten registered profiles each. RFPs remain
+# in draft; no supplier
+# invitations are sent.
 #
 # All seeded planning-team accounts are forced back to password 0000000000 on
 # every run. These are local lifecycle-demo identities, not production users:
@@ -20,17 +29,78 @@
 
 set -euo pipefail
 
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    cat <<'USAGE'
+Usage: ./server/scripts/seed-concept-ready-event.sh [event-name]
+
+Creates a local demo event from Concept through Coordination, ensures at least
+ten registered suppliers in each category, and prepares one unissued draft RFP.
+It never flushes the database or removes unrelated data. Each run creates a
+new event unless SEED_EVENT_ID is set. Requires the local backend and Postgres,
+plus curl, jq, and Docker
+or psql on PATH.
+
+Optional environment variables: API_BASE, DB_USER, DB_NAME, DB_CONTAINER,
+COMPOSE_PROJECT_NAME, OWNER_EMAIL,
+REVIEWER_EMAIL, CLIENT_APPROVER_EMAIL, DEFAULT_PASSWORD, SUPPLIER_PASSWORD.
+CLIENT_APPROVER_EMAIL defaults to a reserved example.com address.
+SEED_EVENT_ID may be set to finish an earlier incomplete seed event.
+USAGE
+    exit 0
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 FOUNDATION_SQL="${SCRIPT_DIR}/seed-real-lifecycle-event-foundation.sql"
+ESTIMATE_SQL="${SCRIPT_DIR}/seed-real-lifecycle-budget-estimate.sql"
 
 API_BASE="${API_BASE:-http://localhost:8080}"
 DB_USER="${DB_USER:-eventorch}"
 DB_NAME="${DB_NAME:-eventorch}"
+DB_CONTAINER="${DB_CONTAINER:-}"
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(basename "${REPO_ROOT}" | tr '[:upper:]' '[:lower:]')}"
 OWNER_EMAIL="${OWNER_EMAIL:-kinxly@gmail.com}"
 REVIEWER_EMAIL="${REVIEWER_EMAIL:-binaryart1.0@gmail.com}"
+CLIENT_APPROVER_EMAIL="${CLIENT_APPROVER_EMAIL:-seed.client.approver@example.com}"
 DEFAULT_PASSWORD="${DEFAULT_PASSWORD:-0000000000}"
+SUPPLIER_PASSWORD="${SUPPLIER_PASSWORD:-0000000000}"
 EVENT_NAME="${1:-Northwind Global Leadership Summit 2027}"
+SEED_EVENT_ID="${SEED_EVENT_ID:-}"
+SEED_STEP="preflight"
+trap 'echo "error: seed stopped during ${SEED_STEP}${EVENT_ID:+ for event ${EVENT_ID}}; the event is incomplete." >&2' ERR
+TASKS_SEEDED=0
+AUDIO_VISUAL_PACKAGE_ID=""
+AUDIO_VISUAL_ENGAGEMENT_ID=""
+
+SUPPLIER_CATEGORIES=(
+    CATERING AUDIO_VISUAL SECURITY DECORATION PHOTOGRAPHY VIDEOGRAPHY
+    TRANSPORTATION VENUE ENTERTAINMENT STAFFING PRINTING MARKETING
+    TECHNOLOGY LOGISTICS OTHER
+)
+
+SUPPLIER_CATEGORY_LABELS=(
+    "Catering" "Audio Visual" "Security" "Decoration" "Photography"
+    "Videography" "Transportation" "Venue" "Entertainment" "Staffing"
+    "Printing" "Marketing" "Technology" "Logistics" "Event Support"
+)
+
+SUPPLIER_CATEGORY_DESCRIPTIONS=(
+    "Corporate menus, dietary accommodation, service staffing, and event-day catering delivery."
+    "Plenary sound, lighting, staging, screens, interpretation, streaming, and show control."
+    "Venue access control, crowd safety, credential checks, incident response, and event security planning."
+    "Event styling, floral design, room dressing, furniture layout, and installation."
+    "Event photography, speaker portraits, award moments, and edited image delivery."
+    "Event filming, interviews, live-recording, editing, and post-event highlight production."
+    "Guest shuttles, event transport coordination, airport transfers, and accessible vehicles."
+    "Conference and event spaces with venue operations, access planning, and technical coordination."
+    "Live performers, hosts, music, audience participation, and show entertainment."
+    "Front-of-house, registration, hospitality, stewarding, and event-day crew."
+    "Event signage, programmes, badges, wayfinding, branded materials, and print production."
+    "Event campaigns, audience communications, creative production, and attendee engagement."
+    "Registration systems, event platforms, connectivity, audience tools, and technical support."
+    "Event freight, equipment movement, load-in coordination, storage, and on-site logistics."
+    "General event support, coordination, and specialist services for planning teams."
+)
 
 # These functional titles make the seeded team realistic while eventRole below
 # remains the application's stable authorization vocabulary.
@@ -77,8 +147,17 @@ if ! command -v jq >/dev/null 2>&1; then
     exit 1
 fi
 
-if [[ ! -f "${FOUNDATION_SQL}" ]]; then
-    echo "error: ${FOUNDATION_SQL} not found." >&2
+if [[ ! -f "${FOUNDATION_SQL}" || ! -f "${ESTIMATE_SQL}" ]]; then
+    echo "error: required Concept seed SQL not found." >&2
+    exit 1
+fi
+
+API_HOST="${API_BASE#*://}"
+API_HOST="${API_HOST%%/*}"
+API_HOST="${API_HOST%%:*}"
+if [[ "${API_HOST}" != "localhost" && "${API_HOST}" != "127.0.0.1" ]]; then
+    echo "error: this seed script is restricted to a local API; API_BASE is '${API_BASE}'." >&2
+    echo "Set API_BASE to http://localhost:8080 for local development." >&2
     exit 1
 fi
 
@@ -86,8 +165,13 @@ fi
 # Keeping this as one helper makes every database touch explicit and recoverable.
 run_psql() {
     local -a psql_args=(-v ON_ERROR_STOP=1 -q "$@")
-    local container
-    container="$(docker ps --filter "ancestor=postgres:16-alpine" --format '{{.Names}}' 2>/dev/null | head -1 || true)"
+    local container="${DB_CONTAINER}"
+    if [[ -z "${container}" ]]; then
+        container="$(docker ps \
+            --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}" \
+            --filter 'label=com.docker.compose.service=postgres' \
+            --format '{{.Names}}' 2>/dev/null | head -1 || true)"
+    fi
 
     if [[ -n "${container}" ]]; then
         docker exec -i "${container}" psql -U "${DB_USER}" -d "${DB_NAME}" "${psql_args[@]}"
@@ -100,24 +184,39 @@ run_psql() {
     fi
 }
 
+if ! run_psql -Atc 'SELECT 1' >/dev/null; then
+    echo "error: cannot connect to the local ${DB_NAME} database." >&2
+    exit 1
+fi
+
 # Generates a BCrypt hash using the same Spring Security class as the backend.
 # If the dependency cache is unavailable, use a pre-generated BCrypt hash for
 # the same default password; BCrypt embeds its salt, so either form is valid.
 password_hash() {
     local crypto_jar
     local logging_jar
+    local password_b64
     crypto_jar="$(find "${HOME}/.gradle/caches/modules-2/files-2.1/org.springframework.security/spring-security-crypto" \
         -name 'spring-security-crypto-*.jar' ! -name '*sources*' ! -name '*javadoc*' 2>/dev/null | sort -V | tail -1 || true)"
     logging_jar="$(find "${HOME}/.gradle/caches/modules-2/files-2.1/commons-logging/commons-logging" \
         -name 'commons-logging-*.jar' ! -name '*sources*' ! -name '*javadoc*' 2>/dev/null | sort -V | tail -1 || true)"
 
     if [[ -n "${crypto_jar}" && -n "${logging_jar}" && -x "$(command -v jshell || true)" ]]; then
+        password_b64="$(printf '%s' "${DEFAULT_PASSWORD}" | base64 | tr -d '\n')"
         jshell --class-path "${crypto_jar}:${logging_jar}" <<EOF | sed -n 's/^.*HASH=//p' | tail -1
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-System.out.println("HASH=" + new BCryptPasswordEncoder().encode("${DEFAULT_PASSWORD}"));
+String password = new String(Base64.getDecoder().decode("${password_b64}"), StandardCharsets.UTF_8);
+System.out.println("HASH=" + new BCryptPasswordEncoder().encode(password));
 /exit
 EOF
         return
+    fi
+
+    if [[ "${DEFAULT_PASSWORD}" != "0000000000" ]]; then
+        echo "error: cannot hash DEFAULT_PASSWORD override; install/cache Spring Security crypto dependencies and jshell." >&2
+        return 1
     fi
 
     echo '$2a$10$04mFjMqONZmU8rWY6q9/UOzsXjN5ZopGDQwrzyIFonoF3LXugr7p2'
@@ -301,6 +400,85 @@ api_json() {
     echo "${payload}"
 }
 
+# Keeps a usable, registered supplier directory after a local database reset.
+# Registration goes through the domain API so each supplier gets its user,
+# organization, active membership, and supplier profile together.
+seed_supplier_directory() {
+    local category_index
+    local category
+    local category_label
+    local category_description
+    local supplier_count
+    local supplier_index
+    local supplier_slug
+    local supplier_email
+    local supplier_exists
+    local supplier_name
+    local supplier_city
+    local supplier_body
+    local supplier_response
+    local seeded_for_category
+    local -a brand_roots=(
+        Aster Cedar Northstar Meridian Brightline Riverstone Summit CommonGround
+        Skyline Everwell
+    )
+    local -a cities=(
+        "Lagos, Nigeria" "Abuja, Nigeria" "Port Harcourt, Nigeria" "Ibadan, Nigeria"
+        "Enugu, Nigeria" "Kano, Nigeria" "Accra, Ghana" "Nairobi, Kenya"
+        "Johannesburg, South Africa" "London, United Kingdom"
+    )
+
+    for category_index in "${!SUPPLIER_CATEGORIES[@]}"; do
+        category="${SUPPLIER_CATEGORIES[$category_index]}"
+        category_label="${SUPPLIER_CATEGORY_LABELS[$category_index]}"
+        category_description="${SUPPLIER_CATEGORY_DESCRIPTIONS[$category_index]}"
+        supplier_slug="${category,,}"
+        supplier_slug="${supplier_slug//_/-}"
+        supplier_count="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.supplier_profiles WHERE category = '${category}'")"
+        seeded_for_category=0
+
+        for supplier_index in {1..99}; do
+            [[ "${supplier_count}" -ge 10 ]] && break
+
+            printf -v supplier_email 'eventorch.seed.%s.%02d@example.com' "${supplier_slug}" "${supplier_index}"
+            supplier_exists="$(run_psql -Atc "SELECT CASE WHEN EXISTS (SELECT 1 FROM eventorch.supplier_profiles WHERE LOWER(contact_email) = LOWER('${supplier_email}')) OR EXISTS (SELECT 1 FROM eventorch.users WHERE LOWER(email) = LOWER('${supplier_email}')) THEN 1 ELSE 0 END")"
+            if [[ "${supplier_exists}" -gt 0 ]]; then
+                continue
+            fi
+
+            supplier_name="${brand_roots[$(((supplier_index - 1) % ${#brand_roots[@]}))]} ${category_label} ${supplier_index}"
+            supplier_city="${cities[$(((supplier_index - 1) % ${#cities[@]}))]}"
+            supplier_body="$(jq -n \
+                --arg businessName "${supplier_name}" \
+                --arg category "${category}" \
+                --arg location "${supplier_city}" \
+                --arg contactEmail "${supplier_email}" \
+                --arg contactPhone "+234 000 000 0000" \
+                --arg website "https://example.com/eventorch/${supplier_slug}/${supplier_index}" \
+                --arg description "${category_description} Synthetic local development profile; service coverage includes ${supplier_city}." \
+                --arg firstName "Eventorch" \
+                --arg lastName "Supplier ${supplier_index}" \
+                --arg email "${supplier_email}" \
+                --arg password "${SUPPLIER_PASSWORD}" \
+                '{businessName:$businessName,category:$category,location:$location,contactEmail:$contactEmail,contactPhone:$contactPhone,website:$website,description:$description,firstName:$firstName,lastName:$lastName,email:$email,password:$password}')"
+            supplier_response="$(api_json POST /api/v1/supplier-network/register "" "${supplier_body}")"
+            if ! echo "${supplier_response}" | jq -e '.data.user.userType == "SUPPLIER" and .data.activeOrganization.id' >/dev/null; then
+                echo "error: supplier registration did not return an active supplier account for ${supplier_email}." >&2
+                exit 1
+            fi
+
+            supplier_count=$((supplier_count + 1))
+            seeded_for_category=$((seeded_for_category + 1))
+        done
+
+        if [[ "${supplier_count}" -lt 10 ]]; then
+            echo "error: could not seed ten registered suppliers in ${category}." >&2
+            exit 1
+        fi
+        echo "  ${category_label}: ${supplier_count} registered supplier profiles (${seeded_for_category} added)"
+    done
+}
+
 login() {
     local email="$1"
     curl -fsS "${API_BASE}/api/v1/authentication/login" \
@@ -314,6 +492,9 @@ bootstrap_users
 
 OWNER_TOKEN="$(login "${OWNER_EMAIL}")"
 REVIEWER_TOKEN="$(login "${REVIEWER_EMAIL}")"
+
+echo "Seeding registered supplier directory (minimum ten per category):"
+seed_supplier_directory
 
 # Prove every seeded identity can authenticate before the lifecycle seed starts.
 for planner_email in "${PLANNER_EMAILS[@]}"; do
@@ -352,10 +533,27 @@ EVENT_BODY="$(jq -n \
         createdFromBrief: true
     }')"
 
-EVENT_RESPONSE="$(api_json POST /api/v1/events "${OWNER_TOKEN}" "${EVENT_BODY}")"
-EVENT_ID="$(echo "${EVENT_RESPONSE}" | jq -r '.data.id')"
-EVENT_SLUG="$(echo "${EVENT_RESPONSE}" | jq -r '.data.slug')"
+SEED_STEP="event creation"
+if [[ -n "${SEED_EVENT_ID}" ]]; then
+    if [[ ! "${SEED_EVENT_ID}" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+        echo "error: SEED_EVENT_ID must be a UUID." >&2
+        exit 1
+    fi
+    EVENT_ID="${SEED_EVENT_ID}"
+    EVENT_SLUG="$(run_psql -Atc "SELECT slug FROM eventorch.events WHERE id = '${EVENT_ID}' AND lead_planner_id = '${OWNER_ID}' AND name = '${EVENT_NAME}'")"
+    if [[ -z "${EVENT_SLUG}" ]]; then
+        echo "error: SEED_EVENT_ID does not identify an event with this name and lead planner." >&2
+        exit 1
+    fi
+else
+    EVENT_RESPONSE="$(api_json POST /api/v1/events "${OWNER_TOKEN}" "${EVENT_BODY}")"
+    EVENT_ID="$(echo "${EVENT_RESPONSE}" | jq -r '.data.id')"
+    EVENT_SLUG="$(echo "${EVENT_RESPONSE}" | jq -r '.data.slug')"
+fi
 
+SEED_STEP="Concept foundation"
+FOUNDATION_COUNT="$(run_psql -Atc "SELECT (SELECT COUNT(*) FROM eventorch.brief_documents WHERE event_id = '${EVENT_ID}') + (SELECT COUNT(*) FROM eventorch.brief_understandings WHERE event_id = '${EVENT_ID}') + (SELECT COUNT(*) FROM eventorch.big_idea_versions WHERE plan_id IN (SELECT id FROM eventorch.corporate_event_plans WHERE event_id = '${EVENT_ID}'))")"
+if [[ "${FOUNDATION_COUNT}" == 0 ]]; then
 run_psql \
     -v "event_id=${EVENT_ID}" \
     -v "owner_id=${OWNER_ID}" \
@@ -363,7 +561,29 @@ run_psql \
     -v "owner_email=${OWNER_EMAIL}" \
     -v "reviewer_email=${REVIEWER_EMAIL}" \
     -v "event_name=${EVENT_NAME}" < "${FOUNDATION_SQL}"
+elif [[ "${FOUNDATION_COUNT}" != 3 ]]; then
+    echo "error: Concept foundation for ${EVENT_ID} is only partly populated; refusing to duplicate records." >&2
+    exit 1
+fi
 
+FOUNDATION_VALID="$(run_psql -Atc "SELECT CASE WHEN EXISTS (SELECT 1 FROM eventorch.brief_documents WHERE event_id = '${EVENT_ID}' AND length(raw_text) > 100) AND EXISTS (SELECT 1 FROM eventorch.brief_understandings WHERE event_id = '${EVENT_ID}' AND status = 'CONFIRMED') AND EXISTS (SELECT 1 FROM eventorch.big_idea_versions WHERE plan_id IN (SELECT id FROM eventorch.corporate_event_plans WHERE event_id = '${EVENT_ID}')) THEN 1 ELSE 0 END")"
+if [[ "${FOUNDATION_VALID}" != 1 ]]; then
+    echo "error: event ${EVENT_ID} has no complete brief, confirmed understanding, and approved Big Idea." >&2
+    exit 1
+fi
+
+SEED_STEP="approved Concept cost estimate"
+run_psql -v "event_id=${EVENT_ID}" -v "owner_id=${OWNER_ID}" < "${ESTIMATE_SQL}"
+ESTIMATE_VALID="$(run_psql -Atc "SELECT CASE WHEN EXISTS (SELECT 1 FROM eventorch.budget_estimates WHERE event_id = '${EVENT_ID}' AND status = 'APPROVED' AND latest_approved_version_id IS NOT NULL) THEN 1 ELSE 0 END")"
+if [[ "${ESTIMATE_VALID}" != 1 ]]; then
+    echo "error: event ${EVENT_ID} has no approved cost estimate." >&2
+    exit 1
+fi
+
+PLAN_ID="$(run_psql -Atc "SELECT id FROM eventorch.corporate_event_plans WHERE event_id = '${EVENT_ID}' ORDER BY created_at DESC LIMIT 1")"
+APPROVED_CONCEPT_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.approvals WHERE event_id = '${EVENT_ID}' AND subject_type = 'EVENT_PLAN' AND status = 'APPROVED'")"
+if [[ "${APPROVED_CONCEPT_COUNT}" -eq 0 ]]; then
+SEED_STEP="Concept review and client approval"
 TEAM_BODY="$(jq -n \
     --arg userId "${REVIEWER_ID}" \
     --arg email "${REVIEWER_EMAIL}" \
@@ -378,8 +598,8 @@ TEAM_BODY="$(jq -n \
     }')"
 api_json POST "/api/v1/events/${EVENT_ID}/team" "${OWNER_TOKEN}" "${TEAM_BODY}" >/dev/null
 
-CONTACT_BODY="$(jq -n --arg email "${REVIEWER_EMAIL}" \
-    '{name: "Binary Art", email: $email, role: "Client sponsor"}')"
+CONTACT_BODY="$(jq -n --arg email "${CLIENT_APPROVER_EMAIL}" \
+    '{name: "Demo Client Approver", email: $email, role: "Client sponsor"}')"
 CONTACT_RESPONSE="$(api_json POST "/api/v1/events/${EVENT_ID}/client-contacts" "${OWNER_TOKEN}" "${CONTACT_BODY}")"
 CONTACT_ID="$(echo "${CONTACT_RESPONSE}" | jq -r '.data.id')"
 
@@ -394,16 +614,14 @@ REVIEW_ID="$(echo "${REVIEW_RESPONSE}" | jq -r '.data.id')"
 api_json POST "/api/v1/planning/events/${EVENT_ID}/concept-review/${REVIEW_ID}/decide" "${REVIEWER_TOKEN}" \
     '{"decision":"APPROVED","comment":"Concept is ready for client approval."}' >/dev/null
 
-PLAN_ID="$(api_json GET "/api/v1/planning/plans/events/${EVENT_ID}/dashboard-snapshot" "${OWNER_TOKEN}" \
-    | jq -r '.data.overview.planId')"
-
 APPROVAL_BODY="$(jq -n \
     --arg subjectId "${PLAN_ID}" \
     --arg contactId "${CONTACT_ID}" \
+    --arg eventName "${EVENT_NAME}" \
     '{
         subjectType: "EVENT_PLAN",
         subjectId: $subjectId,
-        title: "Approve Northwind leadership summit concept",
+        title: ("Approve " + $eventName + " concept"),
         description: "Approval request for the confirmed Understanding of the Brief, Big Idea, and commercial guardrail.",
         recipientContactId: $contactId,
         dueDate: "2027-02-20"
@@ -419,11 +637,29 @@ if [[ -z "${APPROVAL_TOKEN}" || "${APPROVAL_TOKEN}" == "null" ]]; then
 fi
 api_json POST "/api/v1/client/${APPROVAL_TOKEN}/approvals/${APPROVAL_ID}/decide" "" \
     '{"decision":"APPROVED","comment":"Approved for Coordination."}' >/dev/null
+fi
 
-api_json PATCH "/api/v1/events/${EVENT_ID}/stages/CONCEPT/ready" "${OWNER_TOKEN}" '{}' >/dev/null
-api_json PATCH "/api/v1/events/${EVENT_ID}/stages/CONCEPT/complete" "${OWNER_TOKEN}" '{}' >/dev/null
-api_json PATCH "/api/v1/events/${EVENT_ID}/stages/COORDINATION/start" "${OWNER_TOKEN}" '{}' >/dev/null
+SEED_STEP="stage transition"
+CONCEPT_STAGE="$(run_psql -Atc "SELECT concept_stage_status FROM eventorch.events WHERE id = '${EVENT_ID}'")"
+if [[ "${CONCEPT_STAGE}" == "IN_PROGRESS" ]]; then
+    api_json PATCH "/api/v1/events/${EVENT_ID}/stages/CONCEPT/ready" "${OWNER_TOKEN}" '{}' >/dev/null
+    CONCEPT_STAGE="READY"
+fi
+if [[ "${CONCEPT_STAGE}" == "READY" ]]; then
+    api_json PATCH "/api/v1/events/${EVENT_ID}/stages/CONCEPT/complete" "${OWNER_TOKEN}" '{}' >/dev/null
+elif [[ "${CONCEPT_STAGE}" != "COMPLETE" ]]; then
+    echo "error: Concept stage is ${CONCEPT_STAGE}; cannot start Coordination." >&2
+    exit 1
+fi
+COORDINATION_STAGE="$(run_psql -Atc "SELECT coordination_stage_status FROM eventorch.events WHERE id = '${EVENT_ID}'")"
+if [[ "${COORDINATION_STAGE}" == "NOT_STARTED" ]]; then
+    api_json PATCH "/api/v1/events/${EVENT_ID}/stages/COORDINATION/start" "${OWNER_TOKEN}" '{}' >/dev/null
+elif [[ "${COORDINATION_STAGE}" != "IN_PROGRESS" ]]; then
+    echo "error: Coordination stage is ${COORDINATION_STAGE}; expected not started or in progress." >&2
+    exit 1
+fi
 
+SEED_STEP="Coordination proposal and commit"
 api_json POST "/api/v1/planning/plans/${PLAN_ID}/coordination/proposal" "${OWNER_TOKEN}" '{}' >/dev/null
 api_json POST "/api/v1/planning/plans/${PLAN_ID}/coordination/commit" "${OWNER_TOKEN}" '{}' >/dev/null
 
@@ -431,10 +667,6 @@ api_json POST "/api/v1/planning/plans/${PLAN_ID}/coordination/commit" "${OWNER_T
 # service plan says what the event needs; these packages say who is accountable
 # for delivering purchasable/internal outcomes against that approved scope.
 TEAM_LIST="$(api_json GET "/api/v1/events/${EVENT_ID}/team" "${OWNER_TOKEN}")"
-ACCOUNTABLE_TEAM_MEMBER_ID="$(echo "${TEAM_LIST}" | jq -r --arg ownerId "${OWNER_ID}" '.data[] | select(.userId == $ownerId) | .id' | head -1)"
-if [[ -z "${ACCOUNTABLE_TEAM_MEMBER_ID}" || "${ACCOUNTABLE_TEAM_MEMBER_ID}" == "null" ]]; then
-    ACCOUNTABLE_TEAM_MEMBER_ID="$(echo "${TEAM_LIST}" | jq -r '.data[0].id')"
-fi
 
 create_delivery_package() {
     local name="$1"
@@ -448,15 +680,22 @@ create_delivery_package() {
     local engagement_name="$9"
     local deliverable_name="${10}"
     local task_title="${11}"
+    local lead_email="${12}"
 
     local package_body
     local package_response
     local package_id
     local package_workspace
     local accountable_package_member_id
-    local allocation_response
-    local allocation_id
     local engagement_id=""
+    local task_body
+    local lead_team_member_id
+
+    lead_team_member_id="$(echo "${TEAM_LIST}" | jq -r --arg email "${lead_email}" '.data[] | select((.email | ascii_downcase) == $email) | .id' | head -1)"
+    if [[ -z "${lead_team_member_id}" || "${lead_team_member_id}" == "null" ]]; then
+        echo "error: package lead ${lead_email} is not in the event team." >&2
+        return 1
+    fi
 
     package_body="$(jq -n \
         --arg name "${name}" \
@@ -466,7 +705,8 @@ create_delivery_package() {
         --arg treatment "${treatment}" \
         --arg category "${category}" \
         --arg sourceRef "${source_ref}" \
-        --arg accountable "${ACCOUNTABLE_TEAM_MEMBER_ID}" \
+        --arg accountable "${lead_team_member_id}" \
+        --argjson amount "${amount}" \
         '{
             name: $name,
             outcome: $outcome,
@@ -477,30 +717,37 @@ create_delivery_package() {
             sourceType: "GENERATED_SERVICE_PLAN",
             sourceReference: $sourceRef,
             targetStartDate: "2027-01-15",
-            targetEndDate: "2027-03-18",
-            accountableTeamMemberId: $accountable
+            targetEndDate: "2027-03-15",
+            accountableTeamMemberId: $accountable,
+            budgetPurposes: [{label: ($name + " planned budget"), amount: $amount}]
         }')"
-    package_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages" "${OWNER_TOKEN}" "${package_body}")"
-    package_id="$(echo "${package_response}" | jq -r '.data.id')"
+    package_id="$(run_psql -Atc "SELECT id FROM eventorch.delivery_packages WHERE event_id = '${EVENT_ID}' AND name = '${name}' ORDER BY created_at DESC LIMIT 1")"
+    if [[ -z "${package_id}" ]]; then
+        package_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages" "${OWNER_TOKEN}" "${package_body}")"
+        package_id="$(echo "${package_response}" | jq -r '.data.id')"
+    fi
     package_workspace="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
     accountable_package_member_id="$(echo "${package_workspace}" | jq -r \
         --arg packageId "${package_id}" \
         '.data.packages[] | select(.id == $packageId) | .packageTeam[] | select(.role == "ACCOUNTABLE") | .id' | head -1)"
 
-    allocation_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/commercial/allocations" "${OWNER_TOKEN}" \
-        "$(jq -n --arg label "${name} budget allocation" --arg treatment "${treatment}" --argjson amount "${amount}" \
-            '{label: $label, fundingTreatment: $treatment, amount: $amount, notes: "Seeded from approved Concept budget lines after Coordination generation."}')")"
-    allocation_id="$(echo "${allocation_response}" | jq -r '.data.id')"
-
     if [[ "${strategy}" != "INTERNAL" ]]; then
         local engagement_response
-        engagement_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements" "${OWNER_TOKEN}" \
-            "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" \
-                '{name: $name, brief: $brief, status: "BRIEF_READY", providerId: null, coordinatorPackageMemberId: $coordinator, targetDeliveryDate: "2027-03-10"}')")"
-        engagement_id="$(echo "${engagement_response}" | jq -r '.data.id')"
+        engagement_id="$(run_psql -Atc "SELECT id FROM eventorch.service_engagements WHERE delivery_package_id = '${package_id}' AND name = '${engagement_name}' ORDER BY created_at DESC LIMIT 1")"
+        if [[ -z "${engagement_id}" ]]; then
+            engagement_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements" "${OWNER_TOKEN}" \
+                "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" --argjson estimate "${amount}" --arg route "$([[ "${source_ref}" == "service-av-production" ]] && echo RFP || echo UNDECIDED)" \
+                    '{name: $name, brief: $brief, completionCheck: "Scope, supplier commitment, delivery evidence, and acceptance are recorded.", sourcingRoute: $route, estimatedAmount: $estimate, coordinatorPackageMemberId: $coordinator, targetDeliveryDate: "2027-03-10"}')")"
+            engagement_id="$(echo "${engagement_response}" | jq -r '.data.id')"
+        fi
+        if [[ "${source_ref}" == "service-av-production" && "$(run_psql -Atc "SELECT sourcing_route FROM eventorch.service_engagements WHERE id = '${engagement_id}'")" != "RFP" ]]; then
+            api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements/${engagement_id}/sourcing-route" "$(login "${lead_email}")" \
+                '{"route":"RFP"}' >/dev/null
+        fi
     fi
 
-    api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/deliverables" "${OWNER_TOKEN}" \
+    if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.package_deliverables WHERE delivery_package_id = '${package_id}' AND name = '${deliverable_name}'")" -eq 0 ]]; then
+        api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/deliverables" "${OWNER_TOKEN}" \
         "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg owner "${accountable_package_member_id}" \
             '{
                 serviceEngagementId: ($engagementId | select(length > 0)),
@@ -510,9 +757,28 @@ create_delivery_package() {
                 ownerPackageMemberId: $owner,
                 dueDate: "2027-03-10"
             }')" >/dev/null
+    fi
 
-    api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
-        '{"status":"PLANNED"}' >/dev/null
+    if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.tasks WHERE context_type = 'DELIVERY_PACKAGE_TASK' AND parent_context_id = '${package_id}' AND title = '${task_title}'")" -eq 0 ]]; then
+        task_body="$(jq -n \
+        --arg title "${task_title}" \
+        --arg description "${scope} Confirm the owner, timing, supplier inputs, and completion evidence." \
+        --arg assignee "${accountable_package_member_id}" \
+        '{title:$title,description:$description,priority:"HIGH",assignedPackageMemberId:$assignee,dueDate:"2027-03-10"}')"
+        api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/tasks" "${OWNER_TOKEN}" \
+            "${task_body}" >/dev/null
+    fi
+    TASKS_SEEDED=$((TASKS_SEEDED + 1))
+
+    if [[ "${source_ref}" == "service-av-production" ]]; then
+        AUDIO_VISUAL_PACKAGE_ID="${package_id}"
+        AUDIO_VISUAL_ENGAGEMENT_ID="${engagement_id}"
+    fi
+
+    if [[ "$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")" == "DRAFT" ]]; then
+        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "$(login "${lead_email}")" \
+            '{"status":"PLANNED"}' >/dev/null
+    fi
 }
 
 create_delivery_package \
@@ -522,7 +788,8 @@ create_delivery_package \
     "HYBRID" "CONTROLLED_BUDGET" "VENUE_AND_PRODUCTION" "service-av-production" 120000 \
     "AV production partner brief" \
     "Technical production plan" \
-    "Lock production requirements"
+    "Lock production requirements" \
+    "production.manager@example.com"
 
 create_delivery_package \
     "Delegate registration and arrival" \
@@ -531,7 +798,8 @@ create_delivery_package \
     "EXTERNAL" "CONTROLLED_BUDGET" "GUEST_MANAGEMENT" "service-registration" 45000 \
     "Registration operations partner brief" \
     "Registration and arrival playbook" \
-    "Confirm delegate data and badging flow"
+    "Confirm delegate data and badging flow" \
+    "registration.lead@example.com"
 
 create_delivery_package \
     "Venue, catering, and hospitality operations" \
@@ -540,7 +808,8 @@ create_delivery_package \
     "HYBRID" "CONTROLLED_BUDGET" "HOSPITALITY_AND_TRAVEL" "service-catering" 120000 \
     "Hospitality operations partner brief" \
     "Hospitality operations schedule" \
-    "Confirm venue and catering handover"
+    "Confirm venue and catering handover" \
+    "venue.coordinator@example.com"
 
 create_delivery_package \
     "Strategy authorship and awards experience" \
@@ -549,7 +818,8 @@ create_delivery_package \
     "HYBRID" "CONTROLLED_BUDGET" "PROGRAMME_AND_EXPERIENCE" "service-trophy-fabrication" 60000 \
     "Awards and experience partner brief" \
     "Awards and commitment moment runbook" \
-    "Approve awards protocol and commitment capture"
+    "Approve awards protocol and commitment capture" \
+    "creative.director@example.com"
 
 create_delivery_package \
     "Branding, compliance, and readiness controls" \
@@ -558,10 +828,44 @@ create_delivery_package \
     "HYBRID" "CONTROLLED_BUDGET" "RISK_AND_COMPLIANCE" "service-insurance-compliance" 50000 \
     "Compliance and branding readiness brief" \
     "Compliance and brand readiness checklist" \
-    "Run accessibility and risk review"
+    "Run accessibility and risk review" \
+    "risk.security@example.com"
+
+# Create a useful RFP draft and shortlist one registered supplier. Keep it in
+# draft so local seeding never sends invitations or emails to synthetic users.
+SUPPLIER_DIRECTORY="$(api_json GET "/api/v1/supplier-network?category=AUDIO_VISUAL" "${OWNER_TOKEN}")"
+SUPPLIER_ORGANIZATION_ID="$(echo "${SUPPLIER_DIRECTORY}" | jq -r '.data[0].organizationId')"
+if [[ -z "${SUPPLIER_ORGANIZATION_ID}" || "${SUPPLIER_ORGANIZATION_ID}" == "null" ]]; then
+    echo "error: no registered Audio Visual supplier is available for the seeded RFP." >&2
+    exit 1
+fi
+SAVED_SUPPLIER="$(api_json POST "/api/v1/supplier-network/${SUPPLIER_ORGANIZATION_ID}/save" "${OWNER_TOKEN}")"
+PROVIDER_ID="$(echo "${SAVED_SUPPLIER}" | jq -r '.data.id')"
+PROVIDER_NAME="$(echo "${SAVED_SUPPLIER}" | jq -r '.data.name')"
+RFP_BODY="$(jq -n \
+    --arg title "Plenary production and broadcast partner" \
+    --arg scope "Provide staging, plenary audio, lighting, screens, interpretation support, recording, and technical show control for a three-day leadership summit with 320 delegates. Include installation, rehearsal, event-day crew, strike, and a handover plan." \
+    --arg evaluationCriteria "Evaluate technical approach and reliability (35%), relevant corporate summit experience (25%), crew and schedule (20%), accessibility and safety plan (10%), and itemized value for money (10%)." \
+    '{title:$title,scope:$scope,evaluationCriteria:$evaluationCriteria,responseDeadline:"2027-02-20"}')"
+RFP_ID="$(run_psql -Atc "SELECT id FROM eventorch.procurement_rfps WHERE event_id = '${EVENT_ID}' AND service_engagement_id = '${AUDIO_VISUAL_ENGAGEMENT_ID}' AND active = true")"
+if [[ -z "${RFP_ID}" ]]; then
+    RFP_RESPONSE="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/procurement/packages/${AUDIO_VISUAL_PACKAGE_ID}/service-needs/${AUDIO_VISUAL_ENGAGEMENT_ID}/rfps" "${OWNER_TOKEN}" "${RFP_BODY}")"
+    RFP_ID="$(echo "${RFP_RESPONSE}" | jq -r '.data.id')"
+fi
+if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.rfp_candidates WHERE rfp_id = '${RFP_ID}' AND provider_id = '${PROVIDER_ID}'")" -eq 0 ]]; then
+    api_json POST "/api/v1/events/${EVENT_ID}/coordination/procurement/rfps/${RFP_ID}/candidates" "${OWNER_TOKEN}" \
+        "$(jq -n --arg providerId "${PROVIDER_ID}" '{providerId:$providerId}')" >/dev/null
+fi
 
 WORKSPACE_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
 SNAPSHOT_SUMMARY="$(api_json GET "/api/v1/planning/plans/events/${EVENT_ID}/dashboard-snapshot" "${OWNER_TOKEN}")"
+RFP_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/procurement" "${OWNER_TOKEN}")"
+RFP_STATUS="$(echo "${RFP_SUMMARY}" | jq -r '.data.rfps[0].status')"
+RFP_SHORTLISTED_COUNT="$(echo "${RFP_SUMMARY}" | jq -r '.data.rfps[0].candidates | length')"
+if [[ "${RFP_STATUS}" != "DRAFT" || "${RFP_SHORTLISTED_COUNT}" -lt 1 ]]; then
+    echo "error: seeded RFP was not left as a draft with a shortlisted supplier." >&2
+    exit 1
+fi
 
 echo
 echo "Seeded real lifecycle event:"
@@ -580,3 +884,7 @@ echo "  Concept locked: $(echo "${SNAPSHOT_SUMMARY}" | jq -r '.data.overview.con
 echo "  Brief status:   $(api_json GET "/api/v1/planning/plans/${PLAN_ID}/understanding" "${OWNER_TOKEN}" | jq -r '.data.status')"
 echo "  Packages:       $(echo "${WORKSPACE_SUMMARY}" | jq -r '.data.packages | length')"
 echo "  Services:       $(echo "${SNAPSHOT_SUMMARY}" | jq -r '.data.serviceGraph.nodes | length')"
+echo "  Tasks:          ${TASKS_SEEDED} package-level tasks, assigned to package owners"
+echo "  Suppliers:      $(run_psql -Atc 'SELECT COUNT(*) FROM eventorch.supplier_profiles') registered profiles across all categories"
+echo "  Supplier logins: eventorch.seed.<category>-NN@example.com / ${SUPPLIER_PASSWORD}"
+echo "  RFP:            ${RFP_STATUS}, ${RFP_SHORTLISTED_COUNT} shortlisted (${PROVIDER_NAME}); not issued"

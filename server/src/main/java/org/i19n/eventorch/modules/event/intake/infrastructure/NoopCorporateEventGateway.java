@@ -189,15 +189,6 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort {
         return costCategoryClassifier.classify(label);
     }
 
-    private boolean contains(String text, String... needles) {
-        for (String needle : needles) {
-            if (text.contains(needle)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private String join(String a, String b) {
         if (a != null && b != null) {
             return a + ", " + b;

@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@RequestMapping("/api/v1")
 @RestController
 @RequiredArgsConstructor
 public class WorkspaceInvitationController {
@@ -31,7 +32,7 @@ public class WorkspaceInvitationController {
     private final EventService eventService;
     private final TenantContext tenantContext;
 
-    @PostMapping("/api/v1/events/{eventId}/workspace-invitations")
+    @PostMapping("/events/{eventId}/workspace-invitations")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<SendWorkspaceInviteResponse>> send(
         @PathVariable String eventId,
@@ -53,7 +54,7 @@ public class WorkspaceInvitationController {
             new SendWorkspaceInviteResponse(result.outcome().name(), null)));
     }
 
-    @GetMapping("/api/v1/events/{eventId}/workspace-invitations")
+    @GetMapping("/events/{eventId}/workspace-invitations")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<List<WorkspaceInvitationResponse>>> list(@PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
@@ -63,7 +64,7 @@ public class WorkspaceInvitationController {
         return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
-    @DeleteMapping("/api/v1/events/{eventId}/workspace-invitations/{invitationId}")
+    @DeleteMapping("/events/{eventId}/workspace-invitations/{invitationId}")
     @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'MANAGE_TEAM')")
     public ResponseEntity<ApiResponse<Void>> revoke(@PathVariable String eventId, @PathVariable UUID invitationId) {
         Event event = eventService.findEventByIdOrSlug(eventId);
@@ -71,7 +72,7 @@ public class WorkspaceInvitationController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    @GetMapping("/api/v1/workspace-invitations/{token}")
+    @GetMapping("/workspace-invitations/{token}")
     public ResponseEntity<ApiResponse<WorkspaceInvitationResponse>> getByToken(@PathVariable String token) {
         WorkspaceInvitation invitation = invitationService.getByToken(token);
         String eventName = invitationService.resolveEventName(invitation.getEventId());
@@ -80,7 +81,7 @@ public class WorkspaceInvitationController {
             WorkspaceInvitationResponse.from(invitation, eventName, inviterName)));
     }
 
-    @PostMapping("/api/v1/workspace-invitations/{token}/accept")
+    @PostMapping("/workspace-invitations/{token}/accept")
     public ResponseEntity<ApiResponse<RegistrationResponse>> accept(
         @PathVariable String token,
         @Valid @RequestBody AcceptWorkspaceInviteRequest request
