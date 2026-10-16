@@ -1400,6 +1400,46 @@ public class OpenAICorporateEventGateway implements CorporateEventAIPort {
         }
     }
 
+
+    /** Asks this provider for reviewed dependency candidates, without writing graph links. */
+    @Override
+    public CoordinationDependencySuggestions suggestCoordinationDependencies(
+        CoordinationDependencyPrompt prompt
+    ) {
+        if (!available() || prompt == null) return null;
+        try {
+            String input = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(input, coordinationDependencySystemPrompt(), 0.15, 8192);
+            if (content == null || content.isBlank()) return null;
+            return objectMapper.readValue(content, CoordinationDependencySuggestions.class);
+        } catch (Exception e) {
+            log.warn("Coordination dependency suggestions failed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Constrains the provider to approved IDs, explicit handoffs, and JSON output. */
+    private String coordinationDependencySystemPrompt() {
+        return """
+            Propose useful delivery handoffs between the supplied approved packages and services.
+            Return one JSON object with a single "suggestions" array. Every suggestion must contain:
+            kind (PACKAGE or SERVICE), predecessorId, successorId, blocking (boolean), reason,
+            rationale, confidence (HIGH, MEDIUM, or LOW).
+            Use only IDs from the input. Never invent packages or services. Do not return self-links,
+            duplicate links, or links that conflict with an existing link.
+            When there are at least two packages, include at least one PACKAGE handoff. When services
+            in different packages exist, include at least one cross-package SERVICE handoff. Connect
+            work that shares outputs, timing, guests, venue, registration, production, supplier inputs,
+            approvals, or other operational touchpoints. A handoff does not need to be a hard prerequisite:
+            set blocking=false and confidence=LOW when the teams should coordinate but the plans do not
+            establish that one must wait for the other. Reserve blocking=true for a clear prerequisite.
+            Keep reason and rationale specific to the supplied plans, and explain the coordination point
+            so the planner can confirm or reject it. Do not return an empty array when eligible pairs exist;
+            use a low-confidence, non-blocking coordination suggestion instead of omitting an uncertain
+            but useful handoff. Return JSON only, without markdown.
+            """;
+    }
+
     private record Choice(ChatMessage message,
                           @JsonProperty("finish_reason")
                           String finishReason) {}

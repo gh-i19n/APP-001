@@ -142,7 +142,34 @@ public final class CoordinationCommercialRequests {
     public record CreateServiceDependency(
         @NotNull UUID predecessorServiceId,
         @NotNull UUID successorServiceId,
+        Boolean blocking,
         @NotBlank String reason
+    ) {}
+
+    /** Sets whether event dependency planning is deferred, underway, or complete. */
+    public record SetDependencySetupStatus(
+        @NotNull org.i19n.eventorch.modules.event.planning.domain.enums.DependencySetupStatus status
+    ) {}
+
+    /** Applies the planner-selected links from a saved AI suggestion draft. */
+    public record ApplyDependencySuggestions(
+        List<@NotNull @Valid ApplyDependencySuggestion> suggestions
+    ) {
+        /** Converts validated transport selections to application commands. */
+        public List<org.i19n.eventorch.modules.event.planning.application.CoordinationDependencyWorkflowService.ApplySuggestion> toCommands() {
+            return suggestions == null ? List.of() : suggestions.stream().map(item ->
+                new org.i19n.eventorch.modules.event.planning.application.CoordinationDependencyWorkflowService.ApplySuggestion(
+                    item.kind(), item.predecessorId().toString(), item.successorId().toString(),
+                    item.blocking(), item.reason())).toList();
+        }
+    }
+
+    public record ApplyDependencySuggestion(
+        @NotBlank String kind,
+        @NotNull UUID predecessorId,
+        @NotNull UUID successorId,
+        boolean blocking,
+        @NotBlank @Size(max = 1000) String reason
     ) {}
 
     /** Reassigns follow-through for an active dependency. */

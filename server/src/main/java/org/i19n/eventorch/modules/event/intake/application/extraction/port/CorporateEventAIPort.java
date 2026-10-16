@@ -31,6 +31,63 @@ public interface CorporateEventAIPort {
 
     BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt);
 
+    /** Suggests event-wide package and service handoffs from approved delivery plans. */
+    default CoordinationDependencySuggestions suggestCoordinationDependencies(
+        CoordinationDependencyPrompt prompt
+    ) {
+        return null;
+    }
+
+    /** Approved work and existing links supplied to an AI provider. */
+    record CoordinationDependencyPrompt(
+        List<DependencyPackageCandidate> packages,
+        List<DependencyServiceCandidate> services,
+        List<ExistingDependencyCandidate> existingDependencies
+    ) {}
+
+    /** The package facts relevant to sequencing work. */
+    record DependencyPackageCandidate(
+        String id,
+        String name,
+        String outcome,
+        String scope,
+        String targetStartDate,
+        String targetEndDate
+    ) {}
+
+    /** The service facts relevant to provider handoffs. */
+    record DependencyServiceCandidate(
+        String id,
+        String name,
+        String description,
+        String packageId,
+        String packageName,
+        String targetDeliveryDate
+    ) {}
+
+    /** A saved link the provider must avoid duplicating or contradicting. */
+    record ExistingDependencyCandidate(
+        String kind,
+        String predecessorId,
+        String successorId,
+        boolean blocking,
+        String reason
+    ) {}
+
+    /** The provider's proposed links; the application still validates them. */
+    record CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions) {}
+
+    /** One proposed handoff for a human to review. */
+    record CoordinationDependencySuggestion(
+        String kind,
+        String predecessorId,
+        String successorId,
+        boolean blocking,
+        String reason,
+        String rationale,
+        String confidence
+    ) {}
+
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
     record ClassificationPrompt(

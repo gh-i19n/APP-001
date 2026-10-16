@@ -26,16 +26,22 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { useParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
-import { useCoordinationCommercialWorkspace } from "../../hooks/use-corporate-plan";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCoordinationCommercialWorkspace,
+  useGetCoordinationDependencySuggestionsMutation,
+} from "../../hooks/use-corporate-plan";
 import {
   useEventAuthorization,
   useStageReadiness,
 } from "../../hooks/use-planner-event";
 import type {
+  CoordinationDependencySuggestion,
+  CoordinationDependencySuggestionSet,
   DeliveryPackage,
   PackageDependencyType,
 } from "../../types/coordination-commercial";
+import { canEventAction } from "../../lib/event-authorization";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { EventGlobalSearch } from "../dashboards/shared/event-global-search";
 import { EventWorkspaceBreadcrumb } from "../dashboards/shared/event-workspace-breadcrumb";
@@ -76,11 +82,22 @@ import {
   PackageServiceNodeComponent,
   type PackageServiceNode,
 } from "./package-service-node";
+import { DependencySetupFlow } from "./dependency-setup-flow";
 
 type WorkspaceMode = "graph" | "timeline";
 
 interface PackagePlanningWorkspaceProps {
   readonly fullscreen?: boolean;
+}
+
+interface GraphDependencySuggestion extends PackageDependencySuggestion {
+  readonly kind: "PACKAGE" | "SERVICE";
+  readonly sourceNodeId: string;
+  readonly targetNodeId: string;
+  readonly fromLabel: string;
+  readonly toLabel: string;
+  readonly sourceServiceId?: string;
+  readonly targetServiceId?: string;
 }
 
 const nodeTypes: NodeTypes = {
@@ -143,9 +160,25 @@ export function PackagePlanningWorkspace({
   const authorization = useEventAuthorization(eventId);
   const readiness = useStageReadiness(eventId, "COORDINATION");
   const workspace = query.data;
+  const actor = authorization.data
+    ? {
+        role: authorization.data.myEventRole,
+        permissions: authorization.data.myPermissions,
+        actions: authorization.data.myEventActions,
+        packageActions: authorization.data.myPackageActions,
+        serviceActions: authorization.data.myServiceActions,
+      }
+    : null;
+  const canManageDependencies = canEventAction(
+    actor,
+    "MANAGE_DEPENDENCIES",
+  );
   const activePackages = (workspace?.packages ?? []).filter(
     (item) => item.lifecycleStatus !== "CANCELLED",
   );
+  const canSetupDependencies = canManageDependencies &&
+    activePackages.length > 0 &&
+    activePackages.every((item) => !["DRAFT", "PLANNED"].includes(item.lifecycleStatus));
   const activePackageIds = new Set(activePackages.map((item) => item.id));
   const activeServiceIds = new Set(
     activePackages.flatMap((item) =>
@@ -166,6 +199,8 @@ export function PackagePlanningWorkspace({
     <PackagePlanningCanvas
       eventId={eventId}
       eventStartDate={authorization.data?.startDate ?? null}
+      dependencySetupStatus={workspace?.plan?.dependencySetupStatus ?? "NOT_STARTED"}
+      canManageDependencies={canSetupDependencies}
       fullscreen={fullscreen}
       isLoading={query.isLoading}
       isError={query.isError}
@@ -206,6 +241,8 @@ export function PackagePlanningWorkspace({
 
 interface PackagePlanningCanvasProps {
   readonly eventId?: string;
+  readonly dependencySetupStatus: string;
+  readonly canManageDependencies: boolean;
   /** The event date placeholder scheduling is measured backwards from. */
   readonly eventStartDate: string | null;
   readonly fullscreen: boolean;
@@ -221,6 +258,8 @@ interface PackagePlanningCanvasProps {
 /** Renders graph, timeline, critical-path signals, and the selected package inspector. */
 function PackagePlanningCanvas({
   eventId,
+  dependencySetupStatus,
+  canManageDependencies,
   eventStartDate,
   fullscreen,
   isLoading,
@@ -239,6 +278,9 @@ function PackagePlanningCanvas({
   // one clear orientation, rather than making the graph look multiply active.
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [dependencySetupOpen, setDependencySetupOpen] = useState(false);
+  const [savedSuggestions, setSavedSuggestions] = useState<readonly CoordinationDependencySuggestion[] | null>(null);
+  const [loadedSuggestionStatus, setLoadedSuggestionStatus] = useState<string | null>(null);
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
     null,
   );
@@ -261,6 +303,9 @@ function PackagePlanningCanvas({
       ),
     [packages, dependencies, eventStartDate],
   );
+  const loadSuggestions = useGetCoordinationDependencySuggestionsMutation(eventId);
+  const { mutate: loadSuggestionDraft, isPending: isLoadingSuggestionDraft } =
+    loadSuggestions;
   // A plan spanning months is unreadable at day granularity — the bars sit far
   // off-screen and the planner sees empty rows. Scale the scale to the plan.
   const timelineGranularity = useMemo(() => {
@@ -286,7 +331,88 @@ function PackagePlanningCanvas({
         : [],
     [eventStartDate],
   );
-  const visibleSuggestions = model.suggestedDependencies;
+  useEffect(() => {
+    if (dependencySetupStatus !== "AI_REVIEW") {
+      setSavedSuggestions(null);
+      setLoadedSuggestionStatus(null);
+      return;
+    }
+    if (
+      !showSuggestions ||
+      !canManageDependencies ||
+      dependencySetupStatus !== "AI_REVIEW" ||
+      !eventId ||
+      isLoadingSuggestionDraft ||
+      loadedSuggestionStatus === dependencySetupStatus
+    ) return;
+    setLoadedSuggestionStatus(dependencySetupStatus);
+    loadSuggestionDraft(undefined, {
+      onSuccess: (result: CoordinationDependencySuggestionSet) =>
+        setSavedSuggestions(result.suggestions),
+      onError: () => setSavedSuggestions([]),
+    });
+  }, [
+    canManageDependencies,
+    dependencySetupStatus,
+    eventId,
+    loadedSuggestionStatus,
+    isLoadingSuggestionDraft,
+    loadSuggestionDraft,
+    showSuggestions,
+  ]);
+  const serviceLocations = useMemo(() => {
+    const locations = new Map<string, { packageId: string; packageName: string; serviceName: string }>();
+    packages.forEach((item) => item.serviceEngagements.forEach((service) => {
+      locations.set(service.id, { packageId: item.id, packageName: item.name, serviceName: service.name });
+    }));
+    return locations;
+  }, [packages]);
+  const visibleSuggestions = useMemo<readonly GraphDependencySuggestion[]>(() => {
+    return (savedSuggestions ?? []).flatMap<GraphDependencySuggestion>((item) => {
+      if (item.kind === "PACKAGE") {
+        return [{
+          id: item.id,
+          kind: item.kind,
+          predecessorPackageId: item.predecessorId,
+          successorPackageId: item.successorId,
+          sourceNodeId: item.predecessorId,
+          targetNodeId: item.successorId,
+          fromLabel: packages.find((pkg) => pkg.id === item.predecessorId)?.name ?? "Package",
+          toLabel: packages.find((pkg) => pkg.id === item.successorId)?.name ?? "Package",
+          reason: item.rationale || item.reason,
+          confidence: item.confidence,
+        }];
+      }
+      const from = serviceLocations.get(item.predecessorId);
+      const to = serviceLocations.get(item.successorId);
+      if (!from || !to) return [];
+      return [{
+        id: item.id,
+        kind: item.kind,
+        predecessorPackageId: from.packageId,
+        successorPackageId: to.packageId,
+        sourceNodeId: `service-${item.predecessorId}`,
+        targetNodeId: `service-${item.successorId}`,
+        fromLabel: `${from.serviceName} · ${from.packageName}`,
+        toLabel: `${to.serviceName} · ${to.packageName}`,
+        sourceServiceId: item.predecessorId,
+        targetServiceId: item.successorId,
+        reason: item.rationale || item.reason,
+        confidence: item.confidence,
+      }];
+    });
+  }, [packages, savedSuggestions, serviceLocations]);
+  useEffect(() => {
+    if (!showSuggestions || !savedSuggestions?.length) return;
+    const serviceIds = new Set(savedSuggestions.filter((item) => item.kind === "SERVICE")
+      .flatMap((item) => [item.predecessorId, item.successorId]));
+    if (!serviceIds.size) return;
+    const packageIds = new Set([...serviceIds].flatMap((id) => {
+      const location = serviceLocations.get(id);
+      return location ? [location.packageId] : [];
+    }));
+    setExpandedPackageIds((current) => new Set([...current, ...packageIds]));
+  }, [savedSuggestions, serviceLocations, showSuggestions]);
   const selectedPackage =
     packages.find((item) => item.id === selectedPackageId) ?? null;
   const relatedPackageIds = useMemo(() => {
@@ -548,7 +674,7 @@ function PackagePlanningCanvas({
           source: item.predecessorPackageId,
           target: item.successorPackageId,
           type: "smoothstep",
-          animated: item.status === "ACTIVE",
+          animated: item.status === "ACTIVE" && item.blocking,
           interactionWidth: 20,
           data: {
             description: `${dependencyTypeLabel(item.dependencyType)}${lagDescription}.`,
@@ -570,19 +696,23 @@ function PackagePlanningCanvas({
     const suggestedEdges = showSuggestions
       ? visibleSuggestions.map((suggestion) => {
           const selectionHit =
-            !!selectedPackageId &&
-            (suggestion.predecessorPackageId === selectedPackageId ||
-              suggestion.successorPackageId === selectedPackageId);
-          const dimmed = !!selectedPackageId && !selectionHit;
+            (!!selectedPackageId &&
+              (suggestion.predecessorPackageId === selectedPackageId ||
+                suggestion.successorPackageId === selectedPackageId)) ||
+            (!!selectedServiceId &&
+              (suggestion.sourceServiceId === selectedServiceId ||
+                suggestion.targetServiceId === selectedServiceId));
+          const dimmed =
+            !!(selectedPackageId || selectedServiceId) && !selectionHit;
           return {
             id: suggestion.id,
-            source: suggestion.predecessorPackageId,
-            target: suggestion.successorPackageId,
+            source: suggestion.sourceNodeId,
+            target: suggestion.targetNodeId,
             type: "smoothstep",
             animated: false,
             interactionWidth: 20,
             data: {
-              description: `Suggested dependency: ${suggestion.reason}`,
+              description: `Suggested ${suggestion.kind.toLowerCase()} handoff: ${suggestion.reason}`,
             },
             markerEnd: {
               type: MarkerType.ArrowClosed,
@@ -662,7 +792,7 @@ function PackagePlanningCanvas({
           source: `service-${item.predecessorServiceId}`,
           target: `service-${item.successorServiceId}`,
           type: "smoothstep",
-          animated: item.status === "ACTIVE",
+          animated: item.status === "ACTIVE" && item.blocking,
           interactionWidth: 20,
           data: {
             description: item.reason ?? "Service handoff",
@@ -840,17 +970,38 @@ function PackagePlanningCanvas({
             onChange={setOverlays}
             value={overlays}
           />
-          <MainButton
-            aria-pressed={showSuggestions}
-            className="h-7 gap-1 px-2 text-xs"
-            icon={<Icon name="MagicStar" size={13} />}
-            isLeftIconVisible
-            size="sm"
-            variant={showSuggestions ? "primary" : "outline"}
-            onClick={() => setShowSuggestions((current) => !current)}
-          >
-            Suggestions
-          </MainButton>
+          {canManageDependencies ? (
+            <>
+              <MainButton
+                aria-pressed={showSuggestions}
+                className="h-7 gap-1 px-2 text-xs"
+                icon={<Icon name="MagicStar" size={13} />}
+                isLeftIconVisible
+                isLoading={isLoadingSuggestionDraft}
+                size="sm"
+                variant={showSuggestions ? "primary" : "outline"}
+                onClick={() => {
+                  const next = !showSuggestions;
+                  setShowSuggestions(next);
+                  if (next && dependencySetupStatus !== "AI_REVIEW") {
+                    setDependencySetupOpen(true);
+                  }
+                }}
+              >
+                Suggestions
+              </MainButton>
+              <MainButton
+                className="h-7 gap-1 px-2 text-xs"
+                icon={<Icon name="Diagram" size={13} />}
+                isLeftIconVisible
+                size="sm"
+                variant="outline"
+                onClick={() => setDependencySetupOpen(true)}
+              >
+                Set up links
+              </MainButton>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -956,7 +1107,7 @@ function PackagePlanningCanvas({
                     {showSuggestions ? (
                       <div className="flex items-center gap-2">
                         <span className="inline-block h-0.5 w-5 border-t border-dashed border-primary-subtle" />
-                        Suggested dependency
+                        Suggested package or service link
                       </div>
                     ) : null}
                   </div>
@@ -999,6 +1150,20 @@ function PackagePlanningCanvas({
           />
         </div>
       )}
+      {eventId && canManageDependencies ? (
+        <DependencySetupFlow
+          eventId={eventId}
+          open={dependencySetupOpen}
+          packages={packages}
+          status={dependencySetupStatus}
+          onOpenChange={(open) => {
+            setDependencySetupOpen(open);
+            if (!open && dependencySetupStatus === "AI_REVIEW") {
+              setLoadedSuggestionStatus(null);
+            }
+          }}
+        />
+      ) : null}
     </main>
   );
 }
@@ -1012,7 +1177,7 @@ interface PackageInspectorProps {
   readonly selectedDependencyId: string | null;
   readonly dependencies: PackagePlanningCanvasProps["dependencies"];
   readonly serviceDependencies: PackagePlanningCanvasProps["serviceDependencies"];
-  readonly suggestions: readonly PackageDependencySuggestion[];
+  readonly suggestions: readonly GraphDependencySuggestion[];
   readonly packages: readonly DeliveryPackage[];
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
@@ -1051,6 +1216,11 @@ function PackageInspector({
         item.predecessorServiceId === selectedService.id ||
         item.successorServiceId === selectedService.id,
     );
+    const relatedSuggestions = suggestions.filter(
+      (item) =>
+        item.sourceServiceId === selectedService.id ||
+        item.targetServiceId === selectedService.id,
+    );
     const serviceName = (id: string) =>
       packages
         .flatMap((item) => item.serviceEngagements)
@@ -1068,7 +1238,7 @@ function PackageInspector({
             <p className="mt-1 text-xs text-foreground-muted">
               Service dependency planning
             </p>
-            <InspectorSection title="Waiting on and enables">
+            <InspectorSection title="Service links">
               {relatedServiceDependencies.length ? (
                 relatedServiceDependencies.map((dependency) => {
                   const outgoing =
@@ -1079,7 +1249,9 @@ function PackageInspector({
                       key={dependency.id}
                     >
                       <p className="text-xs font-medium">
-                        {outgoing ? "Enables" : "Waiting on"}{" "}
+                        {dependency.blocking
+                          ? outgoing ? "Enables" : "Waiting on"
+                          : "Coordinates with"}{" "}
                         {serviceName(
                           outgoing
                             ? dependency.successorServiceId
@@ -1112,6 +1284,32 @@ function PackageInspector({
                 </p>
               )}
             </InspectorSection>
+            <InspectorSection
+              title={`Suggested handoffs (${relatedSuggestions.length})`}
+            >
+              {relatedSuggestions.length ? (
+                relatedSuggestions.map((suggestion) => (
+                  <div
+                    className="rounded-md border border-warning/30 bg-warning/8 p-2.5"
+                    key={suggestion.id}
+                  >
+                    <p className="text-xs font-medium">
+                      {suggestion.fromLabel} → {suggestion.toLabel}
+                    </p>
+                    <p className="mt-1 text-xs text-foreground-muted">
+                      {suggestion.reason}
+                    </p>
+                    <Badge className="mt-2" variant="warning">
+                      {suggestion.confidence.toLowerCase()} confidence
+                    </Badge>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-foreground-muted">
+                  No suggested handoffs for this service.
+                </p>
+              )}
+            </InspectorSection>
           </div>
         </ScrollArea>
       </aside>
@@ -1137,9 +1335,9 @@ function PackageInspector({
             ) : selectedSuggestion ? (
               <DependencyInspectorSummary
                 description={selectedSuggestion.reason}
-                from={packageName(selectedSuggestion.predecessorPackageId)}
+                from={selectedSuggestion.fromLabel}
                 status={`${selectedSuggestion.confidence.toLowerCase()} confidence suggestion`}
-                to={packageName(selectedSuggestion.successorPackageId)}
+                to={selectedSuggestion.toLabel}
               />
             ) : (
               <>
@@ -1290,7 +1488,9 @@ function PackageInspector({
                   key={dependency.id}
                 >
                   <p className="text-xs font-medium">
-                    {outgoing ? "Enables" : "Waiting on"} {packageName(otherId)}
+                    {dependency.blocking
+                      ? outgoing ? "Enables" : "Waiting on"
+                      : "Coordinates with"} {packageName(otherId)}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <Badge
@@ -1316,9 +1516,6 @@ function PackageInspector({
               relatedSuggestions.map((suggestion) => {
                 const outgoing =
                   suggestion.predecessorPackageId === selectedPackage.id;
-                const otherId = outgoing
-                  ? suggestion.successorPackageId
-                  : suggestion.predecessorPackageId;
                 return (
                   <div
                     className="rounded-md border border-warning/30 bg-warning/8 p-2.5"
@@ -1327,8 +1524,9 @@ function PackageInspector({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-xs font-medium">
-                          {outgoing ? "May block" : "May be blocked by"}{" "}
-                          {packageName(otherId)}
+                          {suggestion.kind === "SERVICE"
+                            ? `${suggestion.fromLabel} → ${suggestion.toLabel}`
+                            : `${outgoing ? "May block" : "May be blocked by"} ${outgoing ? suggestion.toLabel : suggestion.fromLabel}`}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
                           {suggestion.reason}

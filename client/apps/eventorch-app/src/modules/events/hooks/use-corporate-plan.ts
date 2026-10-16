@@ -26,6 +26,7 @@ import type {
   ServiceEngagementStatus,
   ServiceSourcingRoute,
   ServiceDeliverableInput,
+  CoordinationDependencySuggestion,
 } from "../types/coordination-commercial";
 
 const { useServiceQuery, useServiceMutation } =
@@ -587,6 +588,7 @@ export function useCreateServiceDependencyMutation(eventId?: string) {
       input: {
         readonly predecessorServiceId: string;
         readonly successorServiceId: string;
+      readonly blocking?: boolean;
         readonly reason: string;
       },
     ) => service.createServiceDependency(eventId!, input),
@@ -595,6 +597,46 @@ export function useCreateServiceDependencyMutation(eventId?: string) {
         eventId
           ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
           : [],
+    },
+  );
+}
+
+export function useGenerateCoordinationDependencySuggestionsMutation(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.generateCoordinationDependencySuggestions(eventId!),
+    {
+      invalidateQueries: () => eventId
+        ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [],
+    },
+  );
+}
+
+export function useGetCoordinationDependencySuggestionsMutation(eventId?: string) {
+  return useServiceMutation(
+    (service) => service.getCoordinationDependencySuggestions(eventId!),
+    { invalidateQueries: () => [] },
+  );
+}
+
+export function useApplyCoordinationDependencySuggestionsMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, suggestions: readonly Pick<CoordinationDependencySuggestion,
+      "kind" | "predecessorId" | "successorId" | "blocking" | "reason">[]) =>
+      service.applyCoordinationDependencySuggestions(eventId!, suggestions),
+    {
+      invalidateQueries: () => eventId
+        ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [],
+    },
+  );
+}
+
+export function useSetCoordinationDependencySetupStatusMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, status: "DEFERRED" | "IN_PROGRESS" | "COMPLETED") =>
+      service.setCoordinationDependencySetupStatus(eventId!, status),
+    {
+      invalidateQueries: () => eventId
+        ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)] : [],
     },
   );
 }

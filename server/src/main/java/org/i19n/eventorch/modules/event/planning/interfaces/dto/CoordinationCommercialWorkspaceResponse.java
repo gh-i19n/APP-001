@@ -147,7 +147,8 @@ public record CoordinationCommercialWorkspaceResponse(
         long version,
         String status,
         Integer conceptBaselineVersion,
-        int latestBaselineVersion
+        int latestBaselineVersion,
+        String dependencySetupStatus
     ) {
         /** Maps a nullable plan into its API shape. */
         static CoordinationPlanDto from(CoordinationPlan item) {
@@ -156,7 +157,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getVersion(),
                 item.getStatus().name(),
                 item.getConceptBaselineVersion(),
-                item.getLatestBaselineVersion()
+                item.getLatestBaselineVersion(),
+                item.getDependencySetupStatus().name()
             );
         }
     }
@@ -450,13 +452,14 @@ public record CoordinationCommercialWorkspaceResponse(
         long version,
         UUID predecessorServiceId,
         UUID successorServiceId,
+        boolean blocking,
         String status,
         String reason
     ) {
         static ServiceDependencyDto from(ServiceDependency item) {
             return new ServiceDependencyDto(
                 item.getId(), item.getVersion(), item.getPredecessorServiceId(),
-                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
+                item.getSuccessorServiceId(), item.isBlocking(), item.getStatus().name(), item.getReason());
         }
     }
 

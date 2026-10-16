@@ -20,7 +20,7 @@ import {
   useRouter,
   useSearchParams,
 } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { feedback } from '@/lib/tools/feedback'
 import {
@@ -48,6 +48,7 @@ import {
 } from './create-delivery-package-dialog'
 import { DeliveryPackageBlueprintPanel } from './delivery-package-blueprint-panel'
 import { DeliveryPackageBoard } from './delivery-package-board'
+import { DependencySetupFlow } from './dependency-setup-flow'
 import { readinessActionCopy } from './package-readiness-action'
 
 interface PackageLeadAttentionState {
@@ -408,6 +409,7 @@ export function MasterPlanView() {
   const [createOpen, setCreateOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [showFinished, setShowFinished] = useState(false)
+  const [dependencySetupOpen, setDependencySetupOpen] = useState(false)
   const [completedTemplatePackageId, setCompletedTemplatePackageId] = useState<
     string | null
   >(null)
@@ -483,6 +485,22 @@ export function MasterPlanView() {
   const showAttentionPanel = showLeadPlannerPanel || showPackageAttentionPanel
   const currency =
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? 'GBP'
+  const dependencySetupStatus = workspace?.plan?.dependencySetupStatus
+  const canManageDependencies = canEventAction(actor, 'MANAGE_DEPENDENCIES')
+  const allActivePackagePlansApproved = activePackages.length > 0 &&
+    activePackages.every((item) =>
+      !['DRAFT', 'PLANNED'].includes(item.lifecycleStatus),
+    )
+
+  useEffect(() => {
+    if (
+      allActivePackagePlansApproved &&
+      canManageDependencies &&
+      dependencySetupStatus === 'NOT_STARTED'
+    ) {
+      setDependencySetupOpen(true)
+    }
+  }, [allActivePackagePlansApproved, canManageDependencies, dependencySetupStatus])
 
   return (
     <DesignShell active="coordination">
@@ -534,6 +552,47 @@ export function MasterPlanView() {
                   : 'Coordination plan'
             }
           />
+
+          {allActivePackagePlansApproved && canManageDependencies && dependencySetupStatus && dependencySetupStatus !== 'COMPLETED' ? (
+            <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-subtle p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <Icon className="mt-0.5 shrink-0 text-primary" name="Diagram" size={18} />
+                <div className="min-w-0">
+                  <h2 className="m-0 text-sm font-semibold text-foreground">
+                    {dependencySetupStatus === 'AI_REVIEW'
+                      ? 'Dependency suggestions are ready to review'
+                      : dependencySetupStatus === 'IN_PROGRESS'
+                        ? 'Dependency setup is in progress'
+                        : 'Connect the approved delivery plans'}
+                  </h2>
+                  <p className="mb-0 mt-1 text-sm text-foreground-muted">
+                    {dependencySetupStatus === 'AI_REVIEW'
+                      ? 'Review the proposed package order and cross-package service handoffs before adding them.'
+                      : dependencySetupStatus === 'IN_PROGRESS'
+                        ? 'Continue adding the package and service links that help the teams work in sequence.'
+                        : 'Show what must happen first across packages and services, or set the links yourself.'}
+                  </p>
+                </div>
+              </div>
+              <MainButton onClick={() => setDependencySetupOpen(true)}>
+                {dependencySetupStatus === 'AI_REVIEW'
+                  ? 'Review suggestions'
+                  : dependencySetupStatus === 'IN_PROGRESS'
+                    ? 'Continue setup'
+                    : 'Set up dependencies'}
+              </MainButton>
+            </section>
+          ) : null}
+
+          {eventId && workspace && dependencySetupStatus ? (
+            <DependencySetupFlow
+              eventId={eventId}
+              open={dependencySetupOpen}
+              packages={activePackages}
+              status={dependencySetupStatus}
+              onOpenChange={setDependencySetupOpen}
+            />
+          ) : null}
 
           {workspaceQuery.isError ? (
             <InlineNotice
@@ -662,8 +721,7 @@ export function MasterPlanView() {
               >
                 <div
                   className={cn(
-                    'flex min-h-0 flex-1 flex-col',
-                    coordinationComplete && 'justify-center',
+                    'flex min-h-0 flex-1 flex-col justify-center',
                   )}
                 >
                   <h2
@@ -738,9 +796,7 @@ export function MasterPlanView() {
                     </ul>
                   ) : null}
                   <div
-                    className={cn(
-                      coordinationComplete ? 'mt-5' : 'mt-auto pt-4',
-                    )}
+                    className={cn('mt-5')}
                   >
                     <MainButton
                       className={cn('w-fit')}

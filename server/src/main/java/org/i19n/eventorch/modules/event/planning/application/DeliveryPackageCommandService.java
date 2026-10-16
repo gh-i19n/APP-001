@@ -118,6 +118,9 @@ public class DeliveryPackageCommandService {
         requireOpenCoordination(event);
         validateCreate(event, command);
         CoordinationPlan plan = initializationService.initialize(event).plan();
+        CoordinationPlan lockedPlan = commercialPort.lockPlanByEventId(event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+        if (lockedPlan.invalidateDependencySetup()) commercialPort.savePlan(lockedPlan);
 
         UUID packageId = UUID.randomUUID();
         DeliveryPackage deliveryPackage = new DeliveryPackage();
@@ -476,6 +479,14 @@ public class DeliveryPackageCommandService {
                 "Complete Coordination before starting package delivery.");
         }
         validateTransition(deliveryPackage, target);
+        if (previous != target && (target == DeliveryPackageStatus.DRAFT
+            || target == DeliveryPackageStatus.PLANNED
+            || target == DeliveryPackageStatus.READY
+            || target == DeliveryPackageStatus.CANCELLED)) {
+            CoordinationPlan lockedPlan = commercialPort.lockPlanByEventId(event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+            if (lockedPlan.invalidateDependencySetup()) commercialPort.savePlan(lockedPlan);
+        }
         if ((target == DeliveryPackageStatus.PLANNED
                 && previous != DeliveryPackageStatus.READY)
             || target == DeliveryPackageStatus.READY
@@ -771,8 +782,8 @@ public class DeliveryPackageCommandService {
         if (command.reason() == null || command.reason().isBlank()) {
             throw new IllegalArgumentException("Describe the handoff required between these packages.");
         }
-        DeliveryPackage predecessor = requireMutablePackage(event, command.predecessorPackageId());
-        DeliveryPackage successor = requireMutablePackage(event, command.successorPackageId());
+        DeliveryPackage predecessor = requireDependencyPackage(event, command.predecessorPackageId());
+        DeliveryPackage successor = requireDependencyPackage(event, command.successorPackageId());
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A package cannot depend on itself.");
         }
@@ -815,13 +826,15 @@ public class DeliveryPackageCommandService {
             "PACKAGE_DEPENDENCY",
             saved.getId(),
             tenantContext.getUserId(),
-            predecessor.getName() + " blocks " + successor.getName(),
+            predecessor.getName() + (dependency.isBlocking() ? " blocks " : " coordinates with ")
+                + successor.getName(),
             null
         );
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), successor.getId(),
             "PACKAGE_DEPENDENCY_CREATED", "PACKAGE_DEPENDENCY", saved.getId(),
-            tenantContext.getUserId(), predecessor.getName() + " blocks "
+            tenantContext.getUserId(), predecessor.getName()
+                + (dependency.isBlocking() ? " blocks " : " coordinates with ")
                 + successor.getName(), null);
         return saved;
     }
@@ -846,8 +859,8 @@ public class DeliveryPackageCommandService {
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A service cannot depend on itself.");
         }
-        DeliveryPackage predecessorPackage = requireMutablePackage(event, predecessor.getDeliveryPackageId());
-        DeliveryPackage successorPackage = requireMutablePackage(event, successor.getDeliveryPackageId());
+        DeliveryPackage predecessorPackage = requireDependencyPackage(event, predecessor.getDeliveryPackageId());
+        DeliveryPackage successorPackage = requireDependencyPackage(event, successor.getDeliveryPackageId());
         if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
         }
@@ -869,17 +882,21 @@ public class DeliveryPackageCommandService {
         dependency.setEventId(event.getId());
         dependency.setPredecessorServiceId(predecessor.getId());
         dependency.setSuccessorServiceId(successor.getId());
+        dependency.setBlocking(command.blocking());
         dependency.setReason(trimToNull(command.reason()));
         ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), predecessorPackage.getId(),
             "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
-            tenantContext.getUserId(), predecessor.getName() + " enables " + successor.getName(), null);
+            tenantContext.getUserId(), predecessor.getName()
+                + (dependency.isBlocking() ? " enables " : " coordinates with ")
+                + successor.getName(), null);
         if (!predecessorPackage.getId().equals(successorPackage.getId())) {
             collaborationService.trackPackageActivity(
                 event.getOrganizationId(), event.getId(), successorPackage.getId(),
                 "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
-                tenantContext.getUserId(), predecessor.getName() + " enables "
+                tenantContext.getUserId(), predecessor.getName()
+                    + (dependency.isBlocking() ? " enables " : " coordinates with ")
                     + successor.getName(), null);
         }
         return saved;
@@ -904,8 +921,8 @@ public class DeliveryPackageCommandService {
         ServiceEngagement successor = commercialPort
             .findEngagementByIdAndEventId(dependency.getSuccessorServiceId(), event.getId())
             .orElseThrow(() -> new NoSuchElementException("Dependent service not found."));
-        requireMutablePackage(event, predecessor.getDeliveryPackageId());
-        requireMutablePackage(event, successor.getDeliveryPackageId());
+        requireDependencyPackage(event, predecessor.getDeliveryPackageId());
+        requireDependencyPackage(event, successor.getDeliveryPackageId());
         if (dependency.getStatus() == status) return dependency;
         if (status == PackageDependencyStatus.ACTIVE) {
             requireServiceDependencyAcyclic(
@@ -968,8 +985,8 @@ public class DeliveryPackageCommandService {
         if (!lockedPlan.getId().equals(dependency.getCoordinationPlanId())) {
             throw new NoSuchElementException("Package dependency not found.");
         }
-        requireMutablePackage(event, dependency.getPredecessorPackageId());
-        requireMutablePackage(event, dependency.getSuccessorPackageId());
+        requireDependencyPackage(event, dependency.getPredecessorPackageId());
+        requireDependencyPackage(event, dependency.getSuccessorPackageId());
         if (status == PackageDependencyStatus.ACTIVE
             && dependency.getStatus() != PackageDependencyStatus.ACTIVE) {
             packageDependencyGraphValidator.requireAcyclic(
@@ -1351,6 +1368,16 @@ public class DeliveryPackageCommandService {
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
             throw new IllegalStateException(
                 "Archived or closed packages cannot be changed.");
+        }
+        return deliveryPackage;
+    }
+
+    /** Dependency links are event-level coordination records, not package edits. */
+    private DeliveryPackage requireDependencyPackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException("Archived or closed packages cannot be linked.");
         }
         return deliveryPackage;
     }
@@ -1749,6 +1776,7 @@ public class DeliveryPackageCommandService {
     public record CreateServiceDependencyCommand(
         UUID predecessorServiceId,
         UUID successorServiceId,
+        boolean blocking,
         String reason
     ) {}
 

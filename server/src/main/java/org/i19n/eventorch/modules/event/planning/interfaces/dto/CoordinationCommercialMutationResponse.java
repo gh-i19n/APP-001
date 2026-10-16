@@ -114,13 +114,14 @@ public final class CoordinationCommercialMutationResponse {
         long version,
         UUID predecessorServiceId,
         UUID successorServiceId,
+        boolean blocking,
         String status,
         String reason
     ) {
         public static ServiceDependencyResult from(ServiceDependency item) {
             return new ServiceDependencyResult(
                 item.getId(), item.getVersion(), item.getPredecessorServiceId(),
-                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
+                item.getSuccessorServiceId(), item.isBlocking(), item.getStatus().name(), item.getReason());
         }
     }
 

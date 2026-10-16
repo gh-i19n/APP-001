@@ -402,6 +402,13 @@ public class EventPermissions {
             || !predecessor.getDeliveryPackageId().equals(successor.getDeliveryPackageId())) {
             return false;
         }
+        var deliveryPackage = coordinationCommercialPort
+            .findPackageByIdAndEventId(predecessor.getDeliveryPackageId(), eventId)
+            .orElse(null);
+        if (deliveryPackage == null
+            || deliveryPackage.getLifecycleStatus().releasesAssignedWork()) {
+            return false;
+        }
         return canPackageAction(
             idOrSlug,
             predecessor.getDeliveryPackageId(),

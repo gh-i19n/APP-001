@@ -345,6 +345,7 @@ export interface ServiceDependency {
   readonly version: number;
   readonly predecessorServiceId: string;
   readonly successorServiceId: string;
+  readonly blocking: boolean;
   readonly status: PackageDependencyStatus;
   readonly reason: string | null;
 }
@@ -358,6 +359,7 @@ export interface CoordinationCommercialWorkspace {
     readonly status: string;
     readonly conceptBaselineVersion: number | null;
     readonly latestBaselineVersion: number;
+    readonly dependencySetupStatus: "NOT_STARTED" | "DEFERRED" | "IN_PROGRESS" | "AI_REVIEW" | "COMPLETED";
   } | null;
   readonly budget: {
     readonly id: string;
@@ -373,6 +375,23 @@ export interface CoordinationCommercialWorkspace {
   readonly packages: readonly DeliveryPackage[];
   readonly dependencies: readonly PackageDependency[];
   readonly serviceDependencies: readonly ServiceDependency[];
+}
+
+export interface CoordinationDependencySuggestion {
+  readonly id: string;
+  readonly kind: "PACKAGE" | "SERVICE";
+  readonly predecessorId: string;
+  readonly successorId: string;
+  readonly blocking: boolean;
+  readonly reason: string;
+  readonly rationale: string;
+  readonly confidence: "HIGH" | "MEDIUM" | "LOW";
+  readonly source?: "AI" | "RULES_FALLBACK_AI_UNAVAILABLE" | "RULES_FALLBACK_AI_EMPTY" | "RULES_FALLBACK_INCOMPLETE";
+}
+
+export interface CoordinationDependencySuggestionSet {
+  readonly suggestions: readonly CoordinationDependencySuggestion[];
+  readonly status: string;
 }
 
 /** Lightweight read model used by a single package workspace route. */

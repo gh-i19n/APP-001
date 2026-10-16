@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencySetupStatus;
 import org.i19n.eventorch.shared.BaseEntity;
 
 import java.time.Instant;
@@ -46,5 +47,23 @@ public class CoordinationPlan extends BaseEntity {
 
     @Column(name = "activated_at")
     private Instant activatedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dependency_setup_status", nullable = false, length = 20)
+    private DependencySetupStatus dependencySetupStatus = DependencySetupStatus.NOT_STARTED;
+
+    @Column(name = "dependency_suggestions_json", columnDefinition = "TEXT")
+    private String dependencySuggestionsJson;
+
+    /** Reopens dependency review when the approved work represented by a draft changes. */
+    public boolean invalidateDependencySetup() {
+        if (dependencySetupStatus == DependencySetupStatus.AI_REVIEW
+            || dependencySetupStatus == DependencySetupStatus.COMPLETED) {
+            dependencySetupStatus = DependencySetupStatus.NOT_STARTED;
+            dependencySuggestionsJson = null;
+            return true;
+        }
+        return false;
+    }
 }
 

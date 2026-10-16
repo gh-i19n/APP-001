@@ -42,6 +42,9 @@ public class ServiceDependency extends BaseEntity {
     @Column(nullable = false, length = 20)
     private PackageDependencyStatus status = PackageDependencyStatus.ACTIVE;
 
+    @Column(nullable = false)
+    private boolean blocking = true;
+
     @Column(columnDefinition = "TEXT")
     private String reason;
 }

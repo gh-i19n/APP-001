@@ -30,7 +30,11 @@ import type {
   FieldProvenance,
 } from "../types/corporate-planning";
 import type { DependencyType } from "../types/orchestration";
-import type { ServiceDependency } from "../types/coordination-commercial";
+import type {
+  CoordinationDependencySuggestion,
+  CoordinationDependencySuggestionSet,
+  ServiceDependency,
+} from "../types/coordination-commercial";
 import type {
   CommercialGuardrail,
   CoordinationCommercialWorkspace,
@@ -418,6 +422,7 @@ export class CorporateEventPlanService {
     input: {
       readonly predecessorServiceId: string;
       readonly successorServiceId: string;
+      readonly blocking?: boolean;
       readonly reason: string;
     },
   ): Promise<ServiceDependency> {
@@ -426,6 +431,50 @@ export class CorporateEventPlanService {
       input,
     );
     return unwrap(response?.data, "Unable to create the service dependency.");
+  }
+
+  async generateCoordinationDependencySuggestions(
+    eventId: string,
+  ): Promise<CoordinationDependencySuggestionSet> {
+    const response = await this.http.post<ApiResponse<CoordinationDependencySuggestionSet>>(
+      `/api/v1/events/${eventId}/coordination/dependency-suggestions`, {},
+    );
+    return unwrap(response?.data, "Unable to prepare dependency suggestions.");
+  }
+
+  async getCoordinationDependencySuggestions(
+    eventId: string,
+  ): Promise<CoordinationDependencySuggestionSet> {
+    const response = await this.http.get<ApiResponse<CoordinationDependencySuggestionSet>>(
+      `/api/v1/events/${eventId}/coordination/dependency-suggestions`,
+    );
+    return unwrap(response?.data, "Unable to load dependency suggestions.");
+  }
+
+  async applyCoordinationDependencySuggestions(
+    eventId: string,
+    suggestions: readonly Pick<CoordinationDependencySuggestion,
+      "kind" | "predecessorId" | "successorId" | "blocking" | "reason">[],
+  ): Promise<void> {
+    const response = await this.http.post<ApiResponse<null>>(
+      `/api/v1/events/${eventId}/coordination/dependency-suggestions/apply`,
+      { suggestions },
+    );
+    if (response?.data?.status !== "success") {
+      throw new Error(response?.data?.message ?? "Unable to apply dependency suggestions.");
+    }
+  }
+
+  async setCoordinationDependencySetupStatus(
+    eventId: string,
+    status: "DEFERRED" | "IN_PROGRESS" | "COMPLETED",
+  ): Promise<void> {
+    const response = await this.http.patch<ApiResponse<null>>(
+      `/api/v1/events/${eventId}/coordination/dependency-setup`, { status },
+    );
+    if (response?.data?.status !== "success") {
+      throw new Error(response?.data?.message ?? "Unable to update dependency setup.");
+    }
   }
 
   async setServiceDependencyStatus(

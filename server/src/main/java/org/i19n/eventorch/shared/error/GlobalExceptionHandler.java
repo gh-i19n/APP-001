@@ -4,6 +4,7 @@ import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.planning.application.exception.DependencySuggestionsUnavailableException;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
 import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
@@ -185,6 +186,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(EmailDeliveryException.class)
     public ResponseEntity<ErrorResponse> handleEmailDelivery(EmailDeliveryException exception) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(DependencySuggestionsUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleDependencySuggestionsUnavailable(
+            DependencySuggestionsUnavailableException exception) {
         return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
     }
 

@@ -16,6 +16,7 @@ import {
 } from "@eventorch/ui/components/alert";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Badge } from "@eventorch/ui/components/badge";
+import { Checkbox } from "@eventorch/ui/components/checkbox";
 import { Button } from "@eventorch/ui/components/button";
 import {
   Dialog,
@@ -322,10 +323,12 @@ export function DeliveryPackageWorkspaceDialog({
     useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment);
   const [activeTab, setActiveTab] = useState<PackageWorkspaceTab>(initialTab);
   const [dependencyPredecessorId, setDependencyPredecessorId] = useState("");
+  const [packageDependencyBlocking, setPackageDependencyBlocking] = useState(true);
   const [dependencyReason, setDependencyReason] = useState("");
   const [servicePredecessorId, setServicePredecessorId] = useState("");
   const [serviceSuccessorId, setServiceSuccessorId] = useState("");
   const [serviceDependencyReason, setServiceDependencyReason] = useState("");
+  const [serviceDependencyBlocking, setServiceDependencyBlocking] = useState(true);
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? "",
   );
@@ -427,11 +430,16 @@ export function DeliveryPackageWorkspaceDialog({
       currentTeamMemberId,
       "MANAGE_ASSIGNED_PACKAGE",
     );
-  const canManageCrossPackageDependencies =
-    !confirmedPlanLocked &&
-    canEventAction(authorizationSnapshot, "MANAGE_DEPENDENCIES");
-  const canManageServiceDependencies =
-    canManageCrossPackageDependencies || canManagePackage;
+  const dependencyPackageUnavailable = ["CLOSED", "CANCELLED"]
+    .includes(deliveryPackage.lifecycleStatus);
+  const canManageCrossPackageDependencies = !dependencyPackageUnavailable && canEventAction(
+    authorizationSnapshot,
+    "MANAGE_DEPENDENCIES",
+  );
+  const dependencyPackageLocked = ["READY", "ACTIVE", "DELIVERED", "ACCEPTED"]
+    .includes(deliveryPackage.lifecycleStatus);
+  const canManageServiceDependencies = !dependencyPackageUnavailable &&
+    (canManageCrossPackageDependencies || (!dependencyPackageLocked && canManagePackage));
   const canManagePackageTeam =
     !confirmedPlanLocked &&
     canPackage(
@@ -2311,7 +2319,7 @@ export function DeliveryPackageWorkspaceDialog({
                   title="Configure dependencies for this package"
                   tone="neutral"
                 >
-                  Use this tab to define package handoffs and service order. The
+                  Use this tab to define prerequisites and coordination handoffs. The
                   dependency and timeline view is reference-only.
                 </InlineNotice>
 
@@ -2319,7 +2327,7 @@ export function DeliveryPackageWorkspaceDialog({
                   <CardHeader>
                     <CardTitle>Package dependencies</CardTitle>
                     <CardDescription>
-                      Link this package to the package that must be ready first.
+                      Connect this package to work that must happen first or needs coordination.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className={cn("space-y-5")}>
@@ -2375,9 +2383,11 @@ export function DeliveryPackageWorkspaceDialog({
                                     "mt-1 text-xs text-foreground-muted",
                                   )}
                                 >
-                                  {outgoing
-                                    ? "This package enables the package shown on the right."
-                                    : "This package waits for the package shown on the left."}
+                                  {dependency.blocking
+                                    ? outgoing
+                                      ? "This package must be ready before the package on the right can proceed."
+                                      : "This package waits for the package on the left."
+                                    : "These packages coordinate; neither blocks the other."}
                                 </p>
                                 <p
                                   className={cn(
@@ -2513,8 +2523,7 @@ export function DeliveryPackageWorkspaceDialog({
                   <CardHeader>
                     <CardTitle>Service dependencies</CardTitle>
                     <CardDescription>
-                      Link services in the order they must be ready. Vendors do
-                      not configure dependencies here.
+                      Connect services that must be ready in sequence or need to coordinate. Vendors do not configure these links.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className={cn("space-y-5")}>
@@ -2530,8 +2539,8 @@ export function DeliveryPackageWorkspaceDialog({
                               service.id === dependency.successorServiceId,
                           );
                           const canManageThisServiceDependency =
-                            canManageCrossPackageDependencies ||
-                            (canManagePackage &&
+                            (!dependencyPackageUnavailable && canManageCrossPackageDependencies) ||
+                            (!dependencyPackageLocked && canManagePackage &&
                               predecessor?.packageId === deliveryPackage.id &&
                               successor?.packageId === deliveryPackage.id);
                           return (
@@ -2582,6 +2591,11 @@ export function DeliveryPackageWorkspaceDialog({
                                 >
                                   {dependency.reason ||
                                     "No handoff description recorded."}
+                                </p>
+                                <p className="mt-1 text-xs text-foreground-muted">
+                                  {dependency.blocking
+                                    ? "The first service must be ready before the second can proceed."
+                                    : "These services coordinate; neither blocks the other."}
                                 </p>
                               </div>
                               <div className={cn("flex items-center gap-2")}>
@@ -2645,7 +2659,8 @@ export function DeliveryPackageWorkspaceDialog({
 
       <AppDialog
         className={cn("sm:max-w-lg")}
-        description="Choose the prerequisite package. This package is the dependent item."
+        description="Choose whether the package link is a prerequisite or a coordination handoff."
+        showSeparators={false}
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <MainButton
@@ -2667,14 +2682,15 @@ export function DeliveryPackageWorkspaceDialog({
                     predecessorPackageId: dependencyPredecessorId,
                     successorPackageId: deliveryPackage.id,
                     dependencyType: "FS",
-                    blocking: true,
-                    criticality: "HIGH",
+                    blocking: packageDependencyBlocking,
+                    criticality: packageDependencyBlocking ? "HIGH" : "MEDIUM",
                     reason: dependencyReason.trim(),
                   },
                   {
                     onSuccess: () => {
                       setDependencyPredecessorId("");
                       setDependencyReason("");
+                      setPackageDependencyBlocking(true);
                       setPackageDependencyOpen(false);
                       feedback.success("Package dependency added");
                     },
@@ -2698,6 +2714,7 @@ export function DeliveryPackageWorkspaceDialog({
           if (!next) {
             setDependencyPredecessorId("");
             setDependencyReason("");
+            setPackageDependencyBlocking(true);
           }
         }}
       >
@@ -2705,7 +2722,7 @@ export function DeliveryPackageWorkspaceDialog({
           <div className={cn("grid gap-4 sm:grid-cols-2")}>
             <Field>
               <FieldLabel htmlFor="package-dependency-predecessor">
-                Ready first
+                {packageDependencyBlocking ? "Ready first" : "Coordinating package"}
               </FieldLabel>
               <Select
                 value={dependencyPredecessorId}
@@ -2727,7 +2744,7 @@ export function DeliveryPackageWorkspaceDialog({
             </Field>
             <Field>
               <FieldLabel htmlFor="package-dependency-successor">
-                Waiting on it
+                {packageDependencyBlocking ? "Waiting on it" : "This package"}
               </FieldLabel>
               <Select disabled value={deliveryPackage.id}>
                 <SelectTrigger id="package-dependency-successor">
@@ -2741,14 +2758,26 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </Field>
           </div>
+          <label className={cn("flex items-start gap-3 text-sm text-foreground")}>
+            <Checkbox
+              checked={packageDependencyBlocking}
+              onCheckedChange={(checked) => setPackageDependencyBlocking(checked === true)}
+            />
+            <span>
+              The other package must be ready before this package can proceed.
+              Uncheck it when the teams only need to coordinate.
+            </span>
+          </label>
           <Field>
             <FieldLabel htmlFor="package-dependency-reason">
-              Required handoff
+              Handoff or coordination reason
             </FieldLabel>
             <Textarea
               className={cn("min-h-24")}
               id="package-dependency-reason"
-              placeholder="What must this package provide before the other package can proceed?"
+              placeholder={packageDependencyBlocking
+                ? "What must the other package provide before this one can proceed?"
+                : "What do these package teams need to coordinate?"}
               value={dependencyReason}
               onChange={(event) => setDependencyReason(event.target.value)}
             />
@@ -2758,7 +2787,8 @@ export function DeliveryPackageWorkspaceDialog({
 
       <AppDialog
         className={cn("sm:max-w-lg")}
-        description="Choose what must be ready first and which service depends on it."
+        description="Choose a service prerequisite or coordination handoff."
+        showSeparators={false}
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <MainButton
@@ -2781,6 +2811,7 @@ export function DeliveryPackageWorkspaceDialog({
                   {
                     predecessorServiceId: servicePredecessorId,
                     successorServiceId: serviceSuccessorId,
+                    blocking: serviceDependencyBlocking,
                     reason: serviceDependencyReason.trim(),
                   },
                   {
@@ -2788,6 +2819,7 @@ export function DeliveryPackageWorkspaceDialog({
                       setServicePredecessorId("");
                       setServiceSuccessorId("");
                       setServiceDependencyReason("");
+                      setServiceDependencyBlocking(true);
                       setServiceDependencyOpen(false);
                       feedback.success("Service dependency added");
                     },
@@ -2812,6 +2844,7 @@ export function DeliveryPackageWorkspaceDialog({
             setServicePredecessorId("");
             setServiceSuccessorId("");
             setServiceDependencyReason("");
+            setServiceDependencyBlocking(true);
           }
         }}
       >
@@ -2819,7 +2852,7 @@ export function DeliveryPackageWorkspaceDialog({
           <div className={cn("grid gap-4 sm:grid-cols-2")}>
             <Field>
               <FieldLabel htmlFor="service-dependency-predecessor">
-                Enables
+                {serviceDependencyBlocking ? "Enables" : "Coordinating service"}
               </FieldLabel>
               <Select
                 value={servicePredecessorId}
@@ -2841,7 +2874,7 @@ export function DeliveryPackageWorkspaceDialog({
             </Field>
             <Field>
               <FieldLabel htmlFor="service-dependency-successor">
-                Depends on it
+                {serviceDependencyBlocking ? "Depends on it" : "Other service"}
               </FieldLabel>
               <Select
                 value={serviceSuccessorId}
@@ -2862,6 +2895,16 @@ export function DeliveryPackageWorkspaceDialog({
               </Select>
             </Field>
           </div>
+          <label className={cn("flex items-start gap-3 text-sm text-foreground")}>
+            <Checkbox
+              checked={serviceDependencyBlocking}
+              onCheckedChange={(checked) => setServiceDependencyBlocking(checked === true)}
+            />
+            <span>
+              This service must be ready before the other service can proceed.
+              Uncheck it when the teams only need to coordinate.
+            </span>
+          </label>
           {!selectedDependencyTouchesPackage ? (
             <p className={cn("text-xs text-foreground-muted")}>
               Choose at least one service from {deliveryPackage.name}; this page
@@ -2870,12 +2913,14 @@ export function DeliveryPackageWorkspaceDialog({
           ) : null}
           <Field>
             <FieldLabel htmlFor="service-dependency-reason">
-              Required handoff
+              Handoff or coordination reason
             </FieldLabel>
             <Textarea
               className={cn("min-h-24")}
               id="service-dependency-reason"
-              placeholder="What must this service provide before the other service can proceed?"
+              placeholder={serviceDependencyBlocking
+                ? "What must the first service provide before the other can proceed?"
+                : "What do these service teams need to coordinate?"}
               value={serviceDependencyReason}
               onChange={(event) =>
                 setServiceDependencyReason(event.target.value)

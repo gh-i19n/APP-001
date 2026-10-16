@@ -39,7 +39,7 @@ export interface PackageDependencySuggestion {
   readonly predecessorPackageId: string;
   readonly successorPackageId: string;
   readonly reason: string;
-  readonly confidence: "HIGH" | "MEDIUM";
+  readonly confidence: "HIGH" | "MEDIUM" | "LOW";
 }
 
 /**

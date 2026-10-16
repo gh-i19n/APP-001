@@ -17,6 +17,8 @@ interface AppDialogProps {
   readonly description?: string;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
+  /** Uses spacing alone when a dialog should not show header or footer dividers. */
+  readonly showSeparators?: boolean;
   readonly className?: string;
   /** Overrides the dialog body layout for bounded composite workspaces. */
   readonly bodyClassName?: string;
@@ -33,6 +35,7 @@ export function AppDialog({
   description,
   children,
   footer,
+  showSeparators = true,
   className,
   bodyClassName,
   presentation = "dialog",
@@ -52,7 +55,7 @@ export function AppDialog({
           the title sits directly above the content instead of hard against the
           viewport edge.
         */}
-        <header className={cn("border-b border-border bg-surface")}>
+        <header className={cn("border-b border-border bg-surface", !showSeparators && "border-b-0")}>
           <div className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}>
             <h1
               className={cn(
@@ -67,7 +70,7 @@ export function AppDialog({
           {children}
         </div>
         {footer && (
-          <div className={cn("border-t border-border bg-surface px-8 py-4")}>
+          <div className={cn("border-t border-border bg-surface px-8 py-4", !showSeparators && "border-t-0")}>
             {footer}
           </div>
         )}
@@ -89,6 +92,7 @@ export function AppDialog({
           className={cn(
             "shrink-0 border-b border-border bg-surface p-5",
             contentOnly && "sr-only",
+            !showSeparators && "border-b-0",
           )}
         >
           <DialogTitle
@@ -113,6 +117,7 @@ export function AppDialog({
           <div
             className={cn(
               "shrink-0 border-t border-border bg-surface px-5 py-4",
+              !showSeparators && "border-t-0",
             )}
           >
             {footer}

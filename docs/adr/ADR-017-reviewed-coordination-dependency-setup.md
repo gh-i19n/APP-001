@@ -1,0 +1,42 @@
+# ADR-017: Reviewed Coordination dependency setup
+
+## Status
+
+Accepted
+
+## Context
+
+Package and service handoffs can span packages. After package plans are approved,
+the Lead Planner or another event-wide dependency manager needs a way to record
+those links. A manually chosen setup path must lead to editable package work,
+and AI output cannot silently become an authoritative dependency.
+
+## Decision
+
+- Prompt an event-wide dependency manager once all active package plans are
+  approved. The manager may defer, set links manually in each package's
+  Dependencies tab, or generate an AI suggestion draft.
+- AI suggestions are stored for review. The manager chooses links, can change
+  the blocking flag and handoff reason, and explicitly applies the selection.
+- Review groups package links and service links separately. Each service link
+  identifies both services and their owning packages; search and filters keep
+  larger events navigable, while the footer counts selections across both
+  groups. The link's direction and whether it blocks later work stay visible.
+- Validate current package and service versions and dependency graph rules on
+  the server before applying a draft. Do not use AI output as a direct write.
+- A new package or a return to package planning invalidates a completed setup
+  or saved AI review. The prompt returns after every active package is approved.
+- A completed setup cannot be regenerated through the AI endpoint until the
+  plan is reopened by a scope change. Package assignment does not grant
+  event-wide dependency management.
+- Display blocking prerequisites separately from coordination-only links in
+  package, service, and timeline copy.
+
+## Consequences
+
+- Existing dependency records remain when setup is reopened; the manager
+  reviews the changed scope and adds only missing handoffs.
+- The workflow status records that a review occurred. It does not assert that
+  every package requires a dependency; completing with no links is valid.
+- AI generation and live browser behavior require separate integration
+  verification with a configured provider and an authenticated event.
