@@ -432,6 +432,8 @@ export function useTransitionDeliveryPackageMutation(eventId?: string) {
               ),
               queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.collaboration.activity(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.myWorkOrg(),
             ]
           : [],
     },
@@ -456,6 +458,8 @@ export function useCancelDeliveryPackageMutation(eventId?: string) {
                 eventId,
               ),
               queryKeyRegistry.collaboration.activity(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.myWorkOrg(),
             ]
           : [],
     },
@@ -476,6 +480,8 @@ export function useDeleteDeliveryPackageMutation(eventId?: string) {
               ),
               queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
               queryKeyRegistry.collaboration.activity(eventId),
+              queryKeyRegistry.collaboration.myWork(eventId),
+              queryKeyRegistry.collaboration.myWorkOrg(),
             ]
           : [],
     },

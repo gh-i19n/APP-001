@@ -37,7 +37,7 @@ export function PackageAttentionPanel({
         ? 'warning'
       : summary.state === 'IN_PROGRESS'
         ? 'info'
-        : 'success'
+        : 'info'
   const stateTitle =
     summary.state === 'BLOCKED'
       ? 'Delivery needs attention'
@@ -55,7 +55,7 @@ export function PackageAttentionPanel({
             name={
               summary.state === 'BLOCKED' || summary.state === 'NEEDS_ATTENTION'
                 ? 'Danger'
-                : 'InfoCircle'
+                : 'Info'
             }
             size={16}
           />

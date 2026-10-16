@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { cn } from "@eventorch/ui/lib/utils";
 import {
   Alert,
   AlertDescription,
@@ -143,10 +144,10 @@ export function AddOrganizationMemberDialog({
       {result ? (
         <div className="grid gap-4 py-2">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-success/10 text-success">
+            <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full", result.deliveryStatus === "SENT" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning")}>
               <Icon
                 name={
-                  result.outcome === "DIRECTLY_ADDED" ? "TickCircle" : "Sms"
+                  result.deliveryStatus !== "SENT" ? "Warning2" : result.outcome === "DIRECTLY_ADDED" ? "TickCircle" : "Sms"
                 }
                 size={18}
               />
@@ -167,8 +168,8 @@ export function AddOrganizationMemberDialog({
             </div>
           </div>
           {result.inviteUrl && result.deliveryStatus !== "SENT" ? (
-            <Alert>
-              <Icon name="InfoCircle" size={16} />
+            <Alert variant="info">
+              <Icon name="Info" size={16} />
               <AlertTitle>Share the invitation link</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
                 <span className="break-all">{result.inviteUrl}</span>
@@ -190,8 +191,8 @@ export function AddOrganizationMemberDialog({
           ) : null}
           {result.outcome === "DIRECTLY_ADDED" &&
           result.deliveryStatus !== "SENT" ? (
-            <Alert>
-              <Icon name="InfoCircle" size={16} />
+            <Alert variant="warning">
+              <Icon name="Info" size={16} />
               <AlertTitle>Membership is active</AlertTitle>
               <AlertDescription>
                 The person was added, but the notification email could not be

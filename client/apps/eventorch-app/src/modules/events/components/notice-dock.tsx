@@ -14,7 +14,7 @@ const toneCard: Record<DockNoticeTone, string> = {
   ok: 'border-success/20 bg-success-subtle',
   warn: 'border-warning/20 bg-warning-subtle',
   risk: 'border-danger/20 bg-danger-subtle',
-  info: 'border-primary/20 bg-primary-subtle',
+  info: 'border-info-blue/40 bg-info-blue-subtle',
 }
 
 const toneIcon: Record<DockNoticeTone, AnyIconName> = {
@@ -28,7 +28,7 @@ const toneIconColor: Record<DockNoticeTone, string> = {
   ok: 'text-success',
   warn: 'text-warning',
   risk: 'text-danger',
-  info: 'text-primary',
+  info: 'text-info-blue',
 }
 
 /**

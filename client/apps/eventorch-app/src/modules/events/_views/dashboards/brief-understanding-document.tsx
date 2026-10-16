@@ -694,9 +694,9 @@ export function BriefUnderstandingMeta({
     string,
     'warning' | 'info' | 'danger' | 'success'
   > = {
-    DRAFT: 'warning',
-    UNDER_REVIEW: 'warning',
-    CHANGES_REQUESTED: 'danger',
+    DRAFT: 'info',
+    UNDER_REVIEW: 'info',
+    CHANGES_REQUESTED: 'warning',
     CONFIRMED: 'success',
   }
   if (understanding.status === 'CONFIRMED') {
@@ -732,7 +732,7 @@ export function BriefUnderstandingMeta({
         <Badge
           aria-label='Document status'
           className={cn(compact && 'h-5 px-1.5 text-[11px]')}
-          variant={statusVariant[understanding.status] ?? 'warning'}
+          variant={statusVariant[understanding.status] ?? 'info'}
         >
           {statusLabel[understanding.status] ?? understanding.status}
         </Badge>
@@ -793,7 +793,7 @@ export function BriefUnderstandingReviewPanel({
     changes.length > 0 ? (
       <InlineNotice
         id='client-review-status'
-        icon={<Icon name='Danger' size={14} />}
+        icon={<Icon name='Warning2' size={14} />}
         title='Client changes requested'
         tone='warning'
       >

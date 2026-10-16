@@ -290,7 +290,7 @@ export function EventPromptInput({
         id="brief-input-hint"
         className="flex items-center gap-1.5 text-xs text-foreground-muted"
       >
-        <Icon name="InfoCircle" size={13} />
+        <Icon name="Info" size={13} />
         Eventorch analyzes the brief and prepares a Brief Understanding your
         whole team can review. Press Enter to add a new line.
       </p>

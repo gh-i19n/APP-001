@@ -102,7 +102,7 @@ export function ConceptWorkflowContext({
       {latestApproval?.status === "SENT" ? (
         <InlineNotice
           className="mt-3"
-          icon={<Icon name="Clock" size={15} />}
+          icon={<Icon name="Info" size={15} />}
           title="The Concept is with the client"
           tone="info"
         >

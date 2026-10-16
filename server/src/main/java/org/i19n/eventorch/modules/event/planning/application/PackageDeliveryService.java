@@ -1341,6 +1341,9 @@ public class PackageDeliveryService {
         String title,
         String workName
     ) {
+        // Owner and coordinator selections are proposed while the package is
+        // being planned. Confirmation sends the team its release handoff.
+        if (!deliveryPackage.getLifecycleStatus().releasesAssignedWork()) return;
         collaborationService.notifyUser(
             event,
             assignee.getUserId(),

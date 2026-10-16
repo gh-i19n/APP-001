@@ -226,7 +226,7 @@ export function BriefView() {
             </div>
             {generationPhase !== null || showProgress && (!attempt || attempt.active) ? <PlanGenerationLoader phase={generationPhase ?? 'analyzing'} /> : null}
             {generationPhase === null && showProgress && attempt && !attempt.active && attempt.status !== 'READY_FOR_REVIEW' ? (
-              <InlineNotice title={attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? 'Is this an update or a replacement?' : 'Your source is saved; analysis needs attention'} tone='danger'>
+              <InlineNotice title={attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? 'Is this an update or a replacement?' : 'Your source is saved; analysis needs attention'} tone='warning'>
                 <p>{attempt.message}</p>
                 <div className='mt-4 flex flex-wrap gap-3'>
                   {attempt.errorCode === 'BRIEF_IDENTITY_UNCLEAR' ? (

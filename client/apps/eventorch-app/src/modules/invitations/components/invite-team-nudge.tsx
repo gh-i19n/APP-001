@@ -24,7 +24,7 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
 
   return (
     <>
-      <Alert data-tour="invite-team-nudge">
+      <Alert data-tour="invite-team-nudge" variant="info">
         <AlertDismiss onDismiss={onDismiss} />
         <AlertTitle>Invite your team</AlertTitle>
         <AlertDescription>

@@ -677,10 +677,36 @@ public class EventPermissions {
             .findByIdAndOrganizationId(taskId, tenantContext.getOrganizationId())
             .map(item -> {
                 if (!eventId.equals(item.getEventId())) return false;
+                if ("DELIVERY_PACKAGE_TASK".equals(item.getContextType())) {
+                    if (item.getParentContextId() == null) return false;
+                    var deliveryPackage = coordinationCommercialPort
+                        .findPackageByIdAndEventId(item.getParentContextId(), eventId)
+                        .orElse(null);
+                    if (deliveryPackage == null) return false;
+                    if (!deliveryPackage.getLifecycleStatus().releasesAssignedWork()) {
+                        return canEventAction(
+                            idOrSlug,
+                            EventAuthorizationAction.GOVERN_COORDINATION.name()
+                        ) || canPackageAction(
+                            eventId.toString(),
+                            item.getParentContextId(),
+                            EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW.name()
+                        );
+                    }
+                }
                 if (canEventAction(
                     idOrSlug,
                     EventAuthorizationAction.MANAGE_ASSIGNED_DELIVERY.name())) return true;
-                if (userId.equals(item.getAssignedTo())) return true;
+                if (userId.equals(item.getAssignedTo())) {
+                    if (!"DELIVERY_PACKAGE_TASK".equals(item.getContextType())) return true;
+                    if (item.getAssignedPackageMemberId() != null
+                        && coordinationCommercialPort.findActivePackageTeamMember(
+                            item.getParentContextId(), item.getAssignedPackageMemberId())
+                            .filter(member -> member.getTeamMemberId() != null)
+                            .flatMap(member -> teamMemberRepository.findById(member.getTeamMemberId()))
+                            .map(member -> userId.equals(member.getUserId()))
+                            .orElse(false)) return true;
+                }
                 if (!"DELIVERY_PACKAGE_TASK".equals(item.getContextType())
                     || item.getParentContextId() == null) return false;
                 return canPackageAction(

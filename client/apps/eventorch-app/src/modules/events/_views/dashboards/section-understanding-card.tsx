@@ -462,7 +462,7 @@ export function SectionUnderstandingCard({
               const needsClarification =
                 key === 'dietaryAccommodation' &&
                 dietaryDetailsNeedClarification(value.dietaryAccommodation)
-              const icon = needsClarification ? 'InfoCircle' : factIcon(key)
+              const icon = needsClarification ? 'Warning2' : factIcon(key)
               return (
                 <div
                   className={cn(
@@ -520,7 +520,7 @@ export function SectionUnderstandingCard({
               icon={<Icon name='Info' size={14} />}
               key={key}
               title={fieldLabel(key)}
-              tone='success'
+              tone='info'
             >
               <p className='m-0 text-[13px] leading-relaxed'>
                 {fieldValue as string}

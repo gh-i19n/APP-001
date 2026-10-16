@@ -463,8 +463,8 @@ export function ServiceDeliverablesPanel({
               <p className='mt-1 text-xs text-primary'>{countdown}</p>
             ) : null}
           </TableCell>
-          <TableCell className='px-5 py-4 align-top'>
-            <div className='flex items-start justify-start gap-2'>
+          <TableCell className='px-5 py-4 text-right align-top'>
+            <div className='flex items-start justify-end gap-2'>
               <div className='[&>div]:mt-0'>
                 <DeliverableWorkflowActions
                   canStartWork={canStartWork}

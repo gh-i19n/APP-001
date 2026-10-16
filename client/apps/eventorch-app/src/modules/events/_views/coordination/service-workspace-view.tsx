@@ -662,7 +662,7 @@ export function ServiceWorkspaceView() {
 
                     <CardContent className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
                       {isArchived ? (
-                        <Alert>
+                        <Alert variant="warning">
                           <Icon name="Warning2" size={16} />
                           <AlertTitle>
                             {isCancelled
@@ -1223,8 +1223,8 @@ export function ServiceWorkspaceView() {
                       ) : (
                         <div className="flex flex-col gap-4">
                           {uncosted ? (
-                            <Alert>
-                              <Icon name="WalletMoney" size={16} />
+                            <Alert variant="info">
+                              <Icon name="Info" size={16} />
                               <AlertTitle>
                                 Add a working service estimate
                               </AlertTitle>

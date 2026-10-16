@@ -602,7 +602,7 @@ export function CreateDeliveryPackageDialog({
                     </p>
                   ) : null}
                   {teamError ? (
-                    <Alert>
+                    <Alert variant="warning">
                       <Icon name="Warning2" size={16} />
                       <AlertTitle>Event team could not be loaded</AlertTitle>
                       <AlertDescription>
@@ -618,8 +618,8 @@ export function CreateDeliveryPackageDialog({
                       </AlertDescription>
                     </Alert>
                   ) : !teamLoading && eligiblePackageLeads.length === 0 ? (
-                    <Alert>
-                      <Icon name="People" size={16} />
+                    <Alert variant="info">
+                      <Icon name="Info" size={16} />
                       <AlertTitle>Add a Package Lead first</AlertTitle>
                       <AlertDescription>
                         <p>

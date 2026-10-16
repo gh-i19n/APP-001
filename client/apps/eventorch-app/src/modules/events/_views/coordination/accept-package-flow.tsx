@@ -125,7 +125,7 @@ export function AcceptPackageFlow({
         }}
       >
         <div className={cn("space-y-3")}>
-          <InlineNotice tone="success" title="This package is ready to accept">
+          <InlineNotice tone="info" title="This package is ready to accept">
             Every provider engagement is accepted and every deliverable is
             accepted or waived.
           </InlineNotice>

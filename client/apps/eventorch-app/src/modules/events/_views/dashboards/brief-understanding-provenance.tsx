@@ -157,7 +157,7 @@ export function ProvenanceChips({
         type='button'
         variant='ghost'
       >
-        <Icon className='shrink-0' name='InfoCircle' size={13} />
+        <Icon className='shrink-0' name='Info' size={13} />
         View sources
         <Icon
           className={cn(

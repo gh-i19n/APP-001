@@ -247,16 +247,16 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : review?.status === "CHANGES_REQUESTED" ? (
               <InlineNotice
-                icon={<Icon name="Danger" size={15} />}
+                icon={<Icon name="Warning2" size={15} />}
                 title="The reviewer requested changes"
-                tone="danger"
+                tone="warning"
               >
                 {review.comment ||
                   "Update the Concept package, then assign a fresh review."}
               </InlineNotice>
             ) : review?.status === "PENDING" && review.current ? (
               <InlineNotice
-                icon={<Icon name="Clock" size={15} />}
+                icon={<Icon name="Info" size={15} />}
                 title={
                   isAssignedReviewer
                     ? "Your decision is needed"

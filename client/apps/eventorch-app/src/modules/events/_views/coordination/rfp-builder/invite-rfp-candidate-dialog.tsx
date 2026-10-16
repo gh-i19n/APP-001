@@ -90,8 +90,8 @@ export function InviteRfpCandidateDialog({
             The request will be sent to this address. You can correct the saved contact here.
           </p>
         </Field>
-        <Alert>
-          <Icon name="InfoCircle" size={16} />
+        <Alert variant="info">
+          <Icon name="Info" size={16} />
           <AlertDescription>
             Eventorch emails a private link for this quote request. The supplier can review the scope and submit a quote from a phone without creating a vendor account.
           </AlertDescription>

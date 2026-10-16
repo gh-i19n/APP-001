@@ -49,7 +49,7 @@ export function PlanningStatusBar({
               "Every package is scheduled, but none are linked. Add dependencies between packages so the critical path can be calculated.",
           }
         : {
-            tone: "success" as const,
+            tone: "info" as const,
             message: `${dependencyCount} dependencies mapped across ${packageCount} packages${
               criticalCount ? `, ${criticalCount} on the critical path` : ""
             }.`,

@@ -468,6 +468,12 @@ export function DeliveryPackageWorkspaceDialog({
     authorizationSnapshot,
     "CONFIRM_PACKAGE_PLAN",
   );
+  const taskWorkReleased = [
+    "READY",
+    "ACTIVE",
+    "DELIVERED",
+    "ACCEPTED",
+  ].includes(deliveryPackage.lifecycleStatus);
   const canAcceptOutputs = canPackage(
     authorizationSnapshot,
     deliveryPackage,
@@ -635,12 +641,20 @@ export function DeliveryPackageWorkspaceDialog({
     );
   }
 
-  function renderTaskStatus(task: PackageTask) {
-    if (
-      canManagePackage ||
+  function renderTaskStatus(task: PackageTask, inTable = false) {
+    const canPrepareTask =
+      canGovernPackageLifecycle || canSubmitPackageForReview;
+    const canExecuteTask =
+      canEventAction(authorizationSnapshot, "MANAGE_ASSIGNED_DELIVERY") ||
+      canPackage(
+        authorizationSnapshot,
+        deliveryPackage,
+        currentTeamMemberId,
+        "MANAGE_ASSIGNED_PACKAGE",
+      ) ||
       task.assignedTo === session?.user.id ||
-      task.assignedPackageMemberId === currentPackageMemberId
-    ) {
+      task.assignedPackageMemberId === currentPackageMemberId;
+    if ((taskWorkReleased && canExecuteTask) || (!taskWorkReleased && canPrepareTask)) {
       return (
         <Select
           disabled={updateTask.isPending}
@@ -654,7 +668,12 @@ export function DeliveryPackageWorkspaceDialog({
             updateTaskStatus(task, status);
           }}
         >
-          <SelectTrigger className={cn("h-8! w-40 px-2 text-xs")}>
+          <SelectTrigger
+            className={cn(
+              "h-8! min-w-0 px-2 text-xs",
+              inTable ? "w-full max-w-40" : "w-40",
+            )}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -665,6 +684,10 @@ export function DeliveryPackageWorkspaceDialog({
           </SelectContent>
         </Select>
       );
+    }
+
+    if (!taskWorkReleased) {
+      return <Badge variant="info">Planned</Badge>;
     }
 
     return (
@@ -956,7 +979,7 @@ export function DeliveryPackageWorkspaceDialog({
             <div className={cn("space-y-5 py-5")}>
               {confirmedPlanLocked ? (
                 <InlineNotice
-                  icon={<Icon name="InfoCircle" size={16} />}
+                  icon={<Icon name="Info" size={16} />}
                   title="This package is part of the approved plan"
                   tone="info"
                 >
@@ -1026,7 +1049,7 @@ export function DeliveryPackageWorkspaceDialog({
                       name={
                         hasReviewFeedback || nextReadinessCheck
                           ? "Warning2"
-                          : "TickCircle"
+                          : "Info"
                       }
                       size={16}
                     />
@@ -1043,7 +1066,7 @@ export function DeliveryPackageWorkspaceDialog({
                   tone={
                     hasReviewFeedback || nextReadinessCheck
                       ? "warning"
-                      : "success"
+                      : "info"
                   }
                   actions={
                     nextReadinessCheck ? (
@@ -1343,15 +1366,8 @@ export function DeliveryPackageWorkspaceDialog({
                   aria-labelledby="control-package-heading"
                   className="space-y-5"
                 >
-                  <Alert
-                    className="border-primary/20 bg-primary-subtle"
-                    role="status"
-                  >
-                    <Icon
-                      className="text-primary"
-                      name="InfoCircle"
-                      size={16}
-                    />
+                  <Alert variant="info" role="status">
+                    <Icon name="Info" size={16} />
                     <AlertTitle>This package is managed in Control</AlertTitle>
                     <AlertDescription>
                       The package plan is part of the approved baseline. Use the
@@ -1570,7 +1586,7 @@ export function DeliveryPackageWorkspaceDialog({
                   </p>
                 ) : null}
                 {hasBudgetShortfall ? (
-                  <Alert className="mt-4 border-danger/30 bg-danger-subtle">
+                  <Alert className="mt-4" variant="destructive">
                     <Icon className="text-danger" name="Danger" size={16} />
                     <AlertTitle>Package budget is short</AlertTitle>
                     <AlertDescription>
@@ -1978,6 +1994,12 @@ export function DeliveryPackageWorkspaceDialog({
                       ) : null}
                     </div>
                   </div>
+                  {!taskWorkReleased && deliveryPackage.tasks.length > 0 ? (
+                    <p className="mt-2 text-xs text-foreground-muted">
+                      Task owners are proposed until the Lead Planner approves
+                      this package. Their tasks will then appear in My Work.
+                    </p>
+                  ) : null}
                   {deliveryPackage.tasks.length === 0 ? (
                     <p
                       className={cn("mt-3 text-sm text-foreground-muted")}
@@ -2063,7 +2085,7 @@ export function DeliveryPackageWorkspaceDialog({
                         <TableRow>
                           <TableHead
                             className={
-                              canManagePackage ? "w-[42%] px-5" : "w-[48%] px-5"
+                              canManagePackage ? "w-[36%] px-5" : "w-[39%] px-5"
                             }
                             scope="col"
                           >
@@ -2071,7 +2093,7 @@ export function DeliveryPackageWorkspaceDialog({
                           </TableHead>
                           <TableHead
                             className={
-                              canManagePackage ? "w-[18%] px-5" : "w-[19%] px-5"
+                              canManagePackage ? "w-[17%] px-5" : "w-[20%] px-5"
                             }
                             scope="col"
                           >
@@ -2087,7 +2109,7 @@ export function DeliveryPackageWorkspaceDialog({
                           </TableHead>
                           <TableHead
                             className={
-                              canManagePackage ? "w-[14%] px-5" : "w-[15%] px-5"
+                              canManagePackage ? "w-[21%] px-5" : "w-[23%] px-5"
                             }
                             scope="col"
                           >
@@ -2106,7 +2128,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <TableBody>
                         {deliveryPackage.tasks.map((task) => (
                           <TableRow key={task.id}>
-                            <TableCell className="whitespace-normal px-5 py-4 align-top">
+                            <TableCell className="whitespace-normal px-5 py-4 align-middle">
                               <span className="font-medium text-foreground">
                                 {task.title}
                               </span>
@@ -2117,17 +2139,17 @@ export function DeliveryPackageWorkspaceDialog({
                                 </p>
                               ) : null}
                             </TableCell>
-                            <TableCell className="px-5 py-4 align-top text-foreground-muted">
+                            <TableCell className="px-5 py-4 align-middle text-foreground-muted">
                               {memberName(teamMembers, task.assignedTo)}
                             </TableCell>
-                            <TableCell className="whitespace-nowrap px-5 py-4 align-top text-foreground-muted">
+                            <TableCell className="whitespace-nowrap px-5 py-4 align-middle text-foreground-muted">
                               {formatTaskDueDate(task.dueDate) ?? "No due date"}
                             </TableCell>
-                            <TableCell className="px-5 py-4 align-top">
-                              {renderTaskStatus(task)}
+                            <TableCell className="px-5 py-4 align-middle">
+                              {renderTaskStatus(task, true)}
                             </TableCell>
                             {canManagePackage ? (
-                              <TableCell className="px-5 py-4 text-right align-top">
+                              <TableCell className="px-5 py-4 text-right align-middle">
                                 {renderTaskActions(task)}
                               </TableCell>
                             ) : null}
@@ -3008,8 +3030,8 @@ export function DeliveryPackageWorkspaceDialog({
       >
         <FieldGroup>
           {hasBlockedTask ? (
-            <Alert className="border-danger/30 bg-danger-subtle">
-              <Icon className="text-danger" name="Warning2" size={16} />
+            <Alert variant="destructive">
+              <Icon name="Danger" size={16} />
               <AlertTitle>Blocked work still needs resolution</AlertTitle>
               <AlertDescription>
                 This package remains blocked while a task is blocked. Update the

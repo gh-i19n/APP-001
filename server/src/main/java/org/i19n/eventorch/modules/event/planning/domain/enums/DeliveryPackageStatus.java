@@ -13,6 +13,11 @@ public enum DeliveryPackageStatus {
     DELIVERED,
     ACCEPTED,
     CLOSED,
-    CANCELLED
+    CANCELLED;
+
+    /** A confirmed package can release its proposed tasks to the delivery team. */
+    public boolean releasesAssignedWork() {
+        return this == READY || this == ACTIVE || this == DELIVERED || this == ACCEPTED;
+    }
 }
 

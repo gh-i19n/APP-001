@@ -24,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
@@ -120,6 +122,8 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<Task> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
+        var releasedPackages = new HashMap<PackageReference, Boolean>();
+        var activeAssignments = new HashMap<UUID, Boolean>();
         return mergeAssignedAndReported(
             taskPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
@@ -134,7 +138,7 @@ public class EventCollaborationService {
             )
         ).stream()
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
-            .filter(item -> !belongsToCancelledPackage(item, eventId))
+            .filter(item -> isReleasedWork(item, userId, releasedPackages, activeAssignments))
             .toList();
     }
 
@@ -145,6 +149,8 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<Task> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+        var releasedPackages = new HashMap<PackageReference, Boolean>();
+        var activeAssignments = new HashMap<UUID, Boolean>();
         return mergeAssignedAndReported(
             taskPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
@@ -157,21 +163,37 @@ public class EventCollaborationService {
             )
         ).stream()
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
-            .filter(item -> !belongsToCancelledPackage(item, item.getEventId()))
+            .filter(item -> isReleasedWork(item, userId, releasedPackages, activeAssignments))
             .toList();
     }
 
-    /** Prevents already-completed legacy rows from resurfacing after package archive. */
-    private boolean belongsToCancelledPackage(Task task, UUID eventId) {
-        if (commercialPort == null
-            || !PACKAGE_TASK.equals(task.getContextType())
-            || task.getParentContextId() == null) {
-            return false;
-        }
-        return commercialPort.findPackageByIdAndEventId(task.getParentContextId(), eventId)
-            .map(packageItem -> packageItem.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED)
-            .orElse(true);
+    /** My Work is execution work: draft package assignments stay in the plan. */
+    private boolean isReleasedWork(
+        Task task,
+        UUID userId,
+        Map<PackageReference, Boolean> releasedPackages,
+        Map<UUID, Boolean> activeAssignments
+    ) {
+        if (!PACKAGE_TASK.equals(task.getContextType())) return true;
+        if (commercialPort == null || teamMemberPort == null
+            || task.getParentContextId() == null
+            || task.getAssignedPackageMemberId() == null) return false;
+        var reference = new PackageReference(task.getEventId(), task.getParentContextId());
+        boolean released = releasedPackages.computeIfAbsent(reference, key -> commercialPort
+            .findPackageByIdAndEventId(key.packageId(), key.eventId())
+            .map(item -> item.getLifecycleStatus().releasesAssignedWork())
+            .orElse(false));
+        return released && activeAssignments.computeIfAbsent(
+            task.getAssignedPackageMemberId(), memberId -> commercialPort
+                .findActivePackageTeamMember(task.getParentContextId(), memberId)
+                .filter(member -> member.getTeamMemberId() != null)
+                .flatMap(member -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    member.getTeamMemberId(), task.getEventId()))
+                .map(member -> userId.equals(member.getUserId()))
+                .orElse(false));
     }
+
+    private record PackageReference(UUID eventId, UUID packageId) {}
 
     /** Finds tasks belonging directly to a package or other parent record. */
     @Transactional(readOnly = true)
@@ -508,6 +530,15 @@ public class EventCollaborationService {
         UUID nextPackageMember = assignedPackageMemberId;
         if (PACKAGE_TASK.equals(task.getContextType())) {
             ensurePackageTaskCanChange(event, task);
+            if (!isPackageTaskReleased(task, event.getId())
+                && eventPermissions != null
+                && !eventPermissions.canEventAction(event.getId().toString(), "GOVERN_COORDINATION")
+                && !eventPermissions.canPackageAction(event.getId().toString(),
+                    task.getParentContextId(), "SUBMIT_PACKAGE_FOR_REVIEW")) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                    "This task is planned. The Package Lead can prepare it until the package plan is approved."
+                );
+            }
             if (assignedTo != null && assignedPackageMemberId == null) {
                 throw new IllegalArgumentException(
                     "Assign package work through an active package-team membership."
@@ -617,7 +648,9 @@ public class EventCollaborationService {
             );
         }
         if (saved.getAssignedTo() != null
-            && !saved.getAssignedTo().equals(previousAssignee)) {
+            && !saved.getAssignedTo().equals(previousAssignee)
+            && (!PACKAGE_TASK.equals(saved.getContextType())
+                || isPackageTaskReleased(saved, event.getId()))) {
             notifyUser(
                 event,
                 saved.getAssignedTo(),
@@ -705,6 +738,13 @@ public class EventCollaborationService {
                 "Archived or closed package work cannot be changed."
             );
         }
+    }
+
+    private boolean isPackageTaskReleased(Task task, UUID eventId) {
+        return commercialPort != null && task.getParentContextId() != null
+            && commercialPort.findPackageByIdAndEventId(task.getParentContextId(), eventId)
+                .map(item -> item.getLifecycleStatus().releasesAssignedWork())
+                .orElse(false);
     }
 
     /** Couples package authority to the user who receives My Work and alerts. */

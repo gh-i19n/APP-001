@@ -624,29 +624,21 @@ export function MasterPlanView() {
           !workspaceQuery.isError ? (
             <InlineNotice
               className={cn('mt-6')}
-              icon={<Icon name="Danger" size={16} />}
+              icon={<Icon name="Warning2" size={16} />}
               title="Commercial authority is required"
               tone="warning"
+              actions={eventId ? (
+                <MainButton
+                  href={`/events/${eventId}/concept/commercial`}
+                  size="sm"
+                  variant="outline"
+                >
+                  Open Budget Estimate
+                </MainButton>
+              ) : null}
             >
-              <div
-                className={cn(
-                  'mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted',
-                )}
-              >
-                <span>
-                  Confirm the client target and maximum budget before allocating
-                  money to delivery packages.
-                </span>
-                {eventId ? (
-                  <MainButton
-                    href={`/events/${eventId}/concept/commercial`}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Open Budget Estimate
-                  </MainButton>
-                ) : null}
-              </div>
+              Confirm the client target and maximum budget before allocating
+              money to delivery packages.
             </InlineNotice>
           ) : null}
           <section

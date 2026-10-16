@@ -419,7 +419,7 @@ export function ConceptCommercialGuardrail({
           {currencyMissing || targetAmount == null ? (
             <InlineNotice
               className={cn('mt-5')}
-              icon={<Icon name='InfoCircle' size={14} />}
+              icon={<Icon name='Info' size={14} />}
               title='Complete the commercial facts in the Brief'
               tone='info'
             >
@@ -484,7 +484,7 @@ export function ConceptCommercialGuardrail({
                   id='guardrail-ceiling-help'
                   className='text-xs font-normal text-info/70 flex items-center gap-1'
                 >
-                  <Icon name='InfoCircle' size={14} />
+                  <Icon name='Info' size={14} />
                   <span>
                     The hard limit Coordination must stay within before seeking
                     additional authority.
@@ -510,7 +510,7 @@ export function ConceptCommercialGuardrail({
                 value={assumptions}
               />
               <FieldDescription className='text-xs font-normal text-info/70 flex items-center gap-1'>
-                <Icon name='InfoCircle' size={14} />
+                <Icon name='Info' size={14} />
                 <span>
                   Capture what this authority covers so scope disputes can be
                   resolved against the approved Concept later.
@@ -622,7 +622,7 @@ export function ConceptCommercialGuardrail({
           >
             <Icon
               className={cn('mt-0.5 shrink-0 text-foreground-muted')}
-              name='InfoCircle'
+              name='Info'
               size={14}
             />
             <span>
@@ -698,7 +698,7 @@ export function ConceptCommercialGuardrail({
         {!assumptions.trim() ? (
           <InlineNotice
             className={cn('mt-3')}
-            icon={<Icon name='InfoCircle' size={14} />}
+            icon={<Icon name='Info' size={14} />}
             title='No commercial assumptions recorded'
             tone='info'
           >

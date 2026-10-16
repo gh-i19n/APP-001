@@ -173,14 +173,14 @@ function ReviewStateSummary({
   readonly description: string
   readonly icon: AnyIconName
   readonly title: string
-  readonly tone: 'success' | 'warning'
+  readonly tone: 'success' | 'warning' | 'info'
 }) {
   return (
     <div className={cn('flex min-w-0 items-start gap-3')}>
       <Icon
         className={cn(
           'mt-0.5',
-          tone === 'success' ? 'text-success' : 'text-warning',
+          tone === 'success' ? 'text-success' : tone === 'info' ? 'text-info-blue' : 'text-warning',
         )}
         name={icon}
         size={16}
@@ -269,7 +269,7 @@ function BigIdeaReviewPanel({
   }
 
   if (reviewQuery.isError) {
-    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Review status is unavailable' tone='warning'>
+    return <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Review status is unavailable' tone='warning'>
       <div className='flex flex-wrap items-center gap-3'>
         <span>We could not verify whether a review is already active.</span>
         <MainButton onClick={() => void reviewQuery.refetch()} size='sm' type='button' variant='outline'>Retry</MainButton>
@@ -306,9 +306,9 @@ function BigIdeaReviewPanel({
       ) : pendingRecipients.length > 0 && activeReview && changeRequests.length === 0 ? (
         <ReviewStateSummary
           description={`${approvedCount} of ${review?.recipients.length ?? 0} approved · Waiting for ${formatRecipientNames(pendingRecipients)}.`}
-          icon='Clock'
+          icon='Info'
           title='Awaiting client review'
-          tone='warning'
+          tone='info'
         />
       ) : updatedSinceReview ? (
         <ReviewStateSummary
@@ -320,7 +320,7 @@ function BigIdeaReviewPanel({
       ) : null}
       {changeRequests.length > 0 ? (
         <InlineNotice
-          icon={<Icon name='Danger' size={14} />}
+          icon={<Icon name='Warning2' size={14} />}
           title='Client changes requested'
           tone='warning'
         >
@@ -1134,7 +1134,7 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                   )}
                 >
                   <Icon
-                    name='InfoCircle'
+                    name='Warning2'
                     size={13}
                     className={cn('text-foreground-muted shrink-0 mt-0.5')}
                   />
@@ -1412,7 +1412,7 @@ export function BigIdeaSection({
   }
 
   if (snapshotQuery.isError || authorization.isError || bigIdeaQuery.isError) {
-    return <InlineNotice icon={<Icon name='Danger' size={16} />} title='Could not load the Big Idea' tone='warning'>
+    return <InlineNotice icon={<Icon name='Warning2' size={16} />} title='Could not load the Big Idea' tone='warning'>
       <div className='flex flex-wrap items-center gap-3'>
         <span>Your work has not changed. Try loading it again.</span>
         <MainButton onClick={() => {
@@ -1628,13 +1628,13 @@ export function BigIdeaSection({
 
   return (
     <div className={cn('flex flex-col gap-5')}>
-      {briefHasNewEdits ? <InlineNotice icon={<Icon name='Clock' size={16} />} title='The brief has newer edits' tone='info'>
+      {briefHasNewEdits ? <InlineNotice icon={<Icon name='Info' size={16} />} title='The brief has newer edits' tone='info'>
         This direction can use the current brief draft. Review those edits before sharing it with the client.
       </InlineNotice> : null}
       {bigIdea.status === 'UNDER_REVIEW' && !readOnly ? <p className='m-0 text-xs text-foreground-muted'>
         Editing or regenerating this direction will close the current review. Share the updated version when it is ready.
       </p> : null}
-      {isGenerating ? <InlineNotice icon={<Icon name='Refresh' size={16} />} title='Regenerating the Big Idea' tone='info'>
+      {isGenerating ? <InlineNotice icon={<Icon name='Info' size={16} />} title='Regenerating the Big Idea' tone='info'>
         The current version remains available while the new direction is prepared.
       </InlineNotice> : null}
       {shareAction}

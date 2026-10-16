@@ -580,13 +580,13 @@ export function ConceptApprovalPipeline({
           {packageReady ? (
             <InlineNotice
               className={cn('mt-5')}
-              icon={<Icon name='TickCircle' size={15} />}
+              icon={<Icon name={conceptLocked ? 'TickCircle' : 'Info'} size={15} />}
               title={
                 conceptLocked
                   ? 'Approved baseline locked'
                   : 'Package ready for governance'
               }
-              tone='success'
+              tone={conceptLocked ? 'success' : 'info'}
             >
               {conceptLocked
                 ? 'This is the Concept record Coordination can now plan against.'

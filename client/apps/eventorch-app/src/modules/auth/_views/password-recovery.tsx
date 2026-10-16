@@ -58,7 +58,7 @@ export function ForgotPassword() {
   return (
     <AuthShell title="Reset your password" description="Enter your Eventorch account email. We'll send a link if the account exists." footer={<Link className="font-semibold text-foreground underline underline-offset-4 hover:text-primary" href="/login">Back to sign in</Link>}>
       {sent ? (
-        <Alert role="status">
+        <Alert role="status" variant="info">
           <Icon name="MailOpen" size={18} />
           <AlertTitle>Check your email</AlertTitle>
           <AlertDescription>If an account exists for that address, a reset link is on its way. It expires in 30 minutes. Check your spam folder if it does not arrive.</AlertDescription>

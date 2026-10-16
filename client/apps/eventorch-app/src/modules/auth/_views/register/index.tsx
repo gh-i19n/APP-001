@@ -57,8 +57,8 @@ export function Register() {
             <form onSubmit={submit} noValidate>
               <FieldGroup className="gap-5">
                 {rootError ? (
-                  <Alert variant="destructive" role="alert">
-                    <Icon name="AlertTriangle" size={16} />
+                  <Alert variant={createdWithoutSession ? "info" : "destructive"} role={createdWithoutSession ? "status" : "alert"}>
+                    <Icon name={createdWithoutSession ? "Info" : "AlertTriangle"} size={16} />
                     <AlertTitle>{createdWithoutSession ? "Organization created" : "Could not create organization"}</AlertTitle>
                     <AlertDescription>{rootError} {createdWithoutSession ? <Link className="underline" href="/login">Go to sign in</Link> : null}</AlertDescription>
                   </Alert>

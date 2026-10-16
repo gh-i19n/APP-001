@@ -1,4 +1,5 @@
 import { cn } from "../lib/utils";
+import { Icon } from "../lib/icons/icon";
 import * as React from "react";
 
 type InlineNoticeTone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -35,6 +36,13 @@ const descriptionClasses: Record<InlineNoticeTone, string> = {
   neutral: "text-foreground-muted",
 };
 
+const defaultIcons: Record<Exclude<InlineNoticeTone, "neutral">, "TickCircle" | "Warning2" | "Danger" | "Info"> = {
+  success: "TickCircle",
+  warning: "Warning2",
+  danger: "Danger",
+  info: "Info",
+};
+
 /**
  * Persistent contextual guidance for a page, panel, or dialog. Use transient
  * toasts for the result of an action; use this component when the message or
@@ -55,6 +63,10 @@ function InlineNotice({
   readonly title?: React.ReactNode;
   readonly actions?: React.ReactNode;
 }) {
+  const noticeIcon = icon === undefined && tone !== "neutral"
+    ? <Icon name={defaultIcons[tone]} size={16} />
+    : icon;
+
   return (
     <div
       className={cn(
@@ -66,9 +78,9 @@ function InlineNotice({
       {...properties}
     >
       <div className="flex min-w-0 items-start gap-3">
-        {icon ? (
+        {noticeIcon ? (
           <span className={cn("mt-0.5 shrink-0", iconClasses[tone])}>
-            {icon}
+            {noticeIcon}
           </span>
         ) : null}
         <div className="min-w-0">
@@ -96,7 +108,7 @@ function InlineNotice({
         <div
           className={cn(
             "flex shrink-0 flex-wrap items-center gap-2 sm:justify-end",
-            icon ? "pl-7 sm:pl-0" : undefined,
+            noticeIcon ? "pl-7 sm:pl-0" : undefined,
           )}
         >
           {actions}

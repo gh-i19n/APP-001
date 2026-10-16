@@ -48,6 +48,13 @@ export function getMyPackageResponsibilities(
       (packageMember) => packageMember.teamMemberId === teamMemberId,
     );
     if (!member) return [];
+    if (
+      (deliveryPackage.lifecycleStatus === "DRAFT" ||
+        deliveryPackage.lifecycleStatus === "PLANNED") &&
+      member.role !== "ACCOUNTABLE"
+    ) {
+      return [];
+    }
 
     const ownedTasks = deliveryPackage.tasks.filter(
       (task) =>

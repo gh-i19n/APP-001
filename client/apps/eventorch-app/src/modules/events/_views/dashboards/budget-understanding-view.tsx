@@ -101,7 +101,7 @@ export function BudgetUnderstandingView({
               >
                 <Icon
                   aria-hidden
-                  name={vatIncluded ? 'TickCircle' : 'InfoCircle'}
+                  name={vatIncluded ? 'TickCircle' : 'Warning2'}
                   size={13}
                 />
                 VAT
@@ -166,7 +166,7 @@ export function BudgetUnderstandingView({
         ) : null}
         {source ? (
           <p className='m-0 flex items-center gap-1.5 text-xs text-foreground-muted'>
-            <Icon aria-hidden name='InfoCircle' size={13} />
+            <Icon aria-hidden name='Info' size={13} />
             Budget source: {source}
           </p>
         ) : null}

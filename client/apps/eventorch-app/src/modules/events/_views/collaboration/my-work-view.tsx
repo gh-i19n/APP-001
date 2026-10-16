@@ -309,7 +309,10 @@ export function MyWorkView() {
     (responsibility) => responsibility.deliveryPackage.id === packageFilter,
   );
   const emptyWorkDescription = selectedPackageResponsibility
-    ? statusFilter === "OPEN"
+    ? selectedPackageResponsibility.deliveryPackage.lifecycleStatus === "DRAFT" ||
+      selectedPackageResponsibility.deliveryPackage.lifecycleStatus === "PLANNED"
+      ? "This package is still being prepared. Proposed tasks will appear here after the Lead Planner approves its plan. Open the package to continue setup."
+      : statusFilter === "OPEN"
       ? selectedPackageResponsibility.openTaskCount === 0 &&
         selectedPackageResponsibility.deliverableCount === 0
         ? "No open tasks or deliverables are assigned to you in this package."
@@ -318,7 +321,7 @@ export function MyWorkView() {
     : packageFilter === "EVENT"
       ? `No ${statusFilter === "OPEN" ? "open" : "completed"} event-level work matches this view.`
       : statusFilter === "OPEN"
-        ? "Tasks assigned to you or created by you for this event will appear here."
+        ? "Assigned package tasks appear after the package plan is approved. Event tasks you create appear here immediately."
         : "Completed work for this event will appear here.";
 
   function handleTaskStatusSuccess(status: string) {
@@ -486,6 +489,12 @@ export function MyWorkView() {
                             {responsibility.member.responsibility.trim() ? (
                               <span className="mt-1 block text-xs text-foreground-muted">
                                 {responsibility.member.responsibility.trim()}
+                              </span>
+                            ) : null}
+                            {deliveryPackage.lifecycleStatus === "DRAFT" ||
+                            deliveryPackage.lifecycleStatus === "PLANNED" ? (
+                              <span className="mt-1 block text-xs text-foreground-muted">
+                                Preparing package plan
                               </span>
                             ) : null}
                           </TableCell>

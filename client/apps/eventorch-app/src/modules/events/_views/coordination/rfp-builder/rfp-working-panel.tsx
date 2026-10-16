@@ -331,8 +331,8 @@ export function RfpWorkingPanel({
                 </div>
               ) : null}
               {rfp.responseDeadlineMissed ? (
-                <Alert className={cn("border-danger/30 bg-danger-subtle")}>
-                  <Icon name="Warning2" size={16} />
+                <Alert variant="destructive">
+                  <Icon name="Danger" size={16} />
                   <AlertTitle>No supplier responses</AlertTitle>
                   <AlertDescription>
                     <span className={cn("block")}>

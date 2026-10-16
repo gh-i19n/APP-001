@@ -4,6 +4,7 @@ import { Field, FieldLabel } from "@eventorch/ui/components/field";
 
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
 import { MainButton } from '@eventorch/ui/lib/button/index';
+import { Icon } from '@eventorch/ui/lib/icons/icon';
 import { Checkbox } from '@eventorch/ui/components/checkbox';
 import { Label } from '@eventorch/ui/components/label';
 import {
@@ -220,9 +221,10 @@ export function ConvertOpenItemToRiskModal({
             </div>
           ) : null}
 
-          <Alert className="min-w-0 border-primary-subtle bg-primary-subtle text-primary">
+          <Alert className="min-w-0" variant="info">
+            <Icon name="Info" size={16} />
             <AlertTitle>This closes the open item</AlertTitle>
-            <AlertDescription className="min-w-0 break-words text-primary">
+            <AlertDescription className="min-w-0 break-words">
               After conversion, this item will appear as a risk in the plan&apos;s
               risk graph. To edit or remove it later, open the Risk Register.
             </AlertDescription>

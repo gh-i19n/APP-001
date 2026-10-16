@@ -316,9 +316,9 @@ export function ClientApprovalGate({
             ) : latest &&
             ['CHANGES_REQUESTED', 'REJECTED'].includes(latest.status) ? (
               <InlineNotice
-                icon={<Icon name='Danger' size={15} />}
+                icon={<Icon name={latest.status === 'REJECTED' ? 'Danger' : 'Warning2'} size={15} />}
                 title={STATUS_LABEL[latest.status]}
-                tone='danger'
+                tone={latest.status === 'REJECTED' ? 'danger' : 'warning'}
               >
                 <InlineNoticeDescription className={cn('mt-1')}>
                   {latest.decisionComment ||
