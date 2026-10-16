@@ -451,7 +451,7 @@ export function DependencySetupFlow({
       reviewFilter !== "ALL";
 
     return (
-      <div className="space-y-5">
+      <div className="space-y-9">
         <div className="space-y-4">
           <p className="text-sm text-foreground-muted">
             {kind === "PACKAGE"
@@ -530,12 +530,8 @@ export function DependencySetupFlow({
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-muted">
-          <span>
-            Showing {shown.length} of {matching.length} matching{" "}
-            {kind === "PACKAGE" ? "package" : "service"} links
-          </span>
-          {hasFilters && (
+        {hasFilters && (
+          <div className="flex justify-end">
             <MainButton
               variant="ghost"
               onClick={() => {
@@ -547,8 +543,8 @@ export function DependencySetupFlow({
             >
               Clear filters
             </MainButton>
-          )}
-        </div>
+          </div>
+        )}
         {matching.length === 0 ? (
           <div className="rounded-lg bg-surface-subtle p-5 text-sm text-foreground-muted">
             {typeCount === 0
@@ -731,7 +727,7 @@ export function DependencySetupFlow({
                 variant="pill"
               >
                 <TabsTrigger value="PACKAGE">
-                  <Icon aria-hidden="true" name="Diagram" size={16} />
+                  <Icon aria-hidden="true" name="Briefcase" size={16} />
                   Packages ({packageSuggestionCount})
                 </TabsTrigger>
                 <TabsTrigger value="SERVICE">
