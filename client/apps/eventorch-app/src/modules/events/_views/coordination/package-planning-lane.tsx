@@ -5,7 +5,8 @@ import type { Node, NodeProps } from "@xyflow/react";
 
 export interface PackagePlanningLaneData extends Record<string, unknown> {
   readonly label: string;
-  readonly packageCount: number;
+  readonly packageCount?: number;
+  readonly serviceCount?: number;
   readonly width: number;
   readonly height: number;
   readonly orientation: "LR" | "TB";
@@ -24,15 +25,24 @@ export function PackagePlanningLaneComponent({
     >
       <div
         className={cn(
-          "flex border-border/70 px-3 py-2",
+          "flex min-w-0 gap-2 border-border/70 px-3 py-2",
           data.orientation === "LR"
             ? "h-full w-44 flex-col justify-between border-r"
             : "items-center justify-between border-b",
         )}
       >
-        <p className="text-xs font-semibold text-foreground-muted">{data.label}</p>
-        <p className="text-xs text-foreground-muted">
-          {data.packageCount} package{data.packageCount === 1 ? "" : "s"}
+        <p
+          className={cn(
+            "min-w-0 truncate text-xs font-semibold text-foreground-muted",
+            data.orientation === "LR" ? "w-full" : "flex-1",
+          )}
+        >
+          {data.label}
+        </p>
+        <p className="shrink-0 whitespace-nowrap text-xs text-foreground-muted">
+          {data.packageCount !== undefined
+            ? `${data.packageCount} package${data.packageCount === 1 ? "" : "s"}`
+            : `${data.serviceCount ?? 0} service${data.serviceCount === 1 ? "" : "s"}`}
         </p>
       </div>
     </section>

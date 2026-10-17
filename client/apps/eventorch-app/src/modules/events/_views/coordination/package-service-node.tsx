@@ -9,6 +9,8 @@ import type { ServiceEngagement } from "../../types/coordination-commercial";
 
 export interface PackageServiceNodeData extends Record<string, unknown> {
   readonly service: ServiceEngagement;
+  readonly packageName: string;
+  readonly showPackageContext: boolean;
   readonly dimmed: boolean;
 }
 
@@ -27,12 +29,19 @@ export function PackageServiceNodeComponent({
         position={Position.Top}
         type="target"
       />
+      <Handle
+        className="!size-1.5 !border-surface !bg-primary"
+        position={Position.Bottom}
+        type="source"
+      />
       <div className="flex min-w-0 items-center gap-1.5">
         <Icon className="shrink-0" name="Briefcase" size={11} />
         <p className="truncate text-xs font-medium">{data.service.name}</p>
       </div>
       <p className="mt-0.5 truncate text-xs opacity-70">
-        {data.service.lifecycleStatus.replaceAll("_", " ").toLowerCase()}
+        {data.showPackageContext
+          ? data.packageName
+          : data.service.lifecycleStatus.replaceAll("_", " ").toLowerCase()}
       </p>
     </div>
   );

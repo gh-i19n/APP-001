@@ -112,6 +112,7 @@ import { DependencySetupFlow } from "./dependency-setup-flow";
 import { packageServiceCoordinators } from "./package-team-options";
 
 type WorkspaceMode = "graph" | "timeline";
+type GraphConnectionLayer = "packages" | "services" | "package-services";
 type PlanningFlowNode = PackagePlanningNode | PackagePlanningLane | PackageServiceNode | OverlayNode;
 
 interface PackagePlanningWorkspaceProps {
@@ -139,6 +140,7 @@ const nodeTypes: NodeTypes = {
 const edgeTypes: EdgeTypes = { riskSketch: RiskSketchEdge };
 const NODE_WIDTH = 256;
 const NODE_HEIGHT = 132;
+const SERVICE_NODE_WIDTH = 192;
 const DEPTH_GAP = 80;
 const SIBLING_GAP = 28;
 const CANVAS_PADDING = 24;
@@ -347,6 +349,14 @@ function PackagePlanningCanvas({
   // Highlights are optional; show the full graph normally until the planner
   // chooses a layer to emphasise.
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
+  const [connectionLayers, setConnectionLayers] = useState<GraphConnectionLayer[]>([
+    "packages",
+    "package-services",
+  ]);
+  const showPackageLayer = connectionLayers.includes("packages");
+  const showServiceLayer = connectionLayers.includes("services");
+  const showPackageServices =
+    showPackageLayer && connectionLayers.includes("package-services");
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const [dependencySetupOpen, setDependencySetupOpen] = useState(false);
   const [savedSuggestions, setSavedSuggestions] = useState<readonly CoordinationDependencySuggestion[] | null>(null);
@@ -607,6 +617,7 @@ function PackagePlanningCanvas({
       | OverlayNode
     )[]
   >(() => {
+    const showServices = showServiceLayer || showPackageServices;
     const sorted = [...packages].sort((a, b) => {
       const depth =
         (model.depthByPackageId.get(a.id) ?? 0) -
@@ -634,10 +645,18 @@ function PackagePlanningCanvas({
     let laneOffset = CANVAS_PADDING;
 
     groups.forEach((group) => {
+      const packagesForLayout = group.packages.filter(
+        (item) =>
+          showPackageLayer ||
+          (showServices &&
+            (showServiceLayer || expandedPackageIds.has(item.id)) &&
+            item.serviceEngagements.length > 0),
+      );
+      if (packagesForLayout.length === 0) return;
       const siblingsByDepth = new Map<number, number>();
       const maxDepth = Math.max(
         0,
-        ...group.packages.map(
+        ...packagesForLayout.map(
           (item) => model.depthByPackageId.get(item.id) ?? 0,
         ),
       );
@@ -646,41 +665,41 @@ function PackagePlanningCanvas({
         ...Array.from(
           { length: maxDepth + 1 },
           (_, depth) =>
-            group.packages.filter(
+            packagesForLayout.filter(
               (item) => (model.depthByPackageId.get(item.id) ?? 0) === depth,
             ).length,
         ),
       );
-      // Only packages expanded from the graph reserve service space, so
-      // collapsed packages keep the dependency canvas compact.
-      const serviceStackHeight = group.packages.some((item) =>
-        expandedPackageIds.has(item.id),
-      )
-        ? Math.max(
-            0,
-            ...group.packages.map((item) =>
-              expandedPackageIds.has(item.id)
-                ? item.serviceEngagements.length
-                : 0,
-            ),
-          ) *
-          (SERVICE_NODE_HEIGHT + SERVICE_NODE_GAP)
-        : 0;
+      const visibleServicesFor = (item: DeliveryPackage) =>
+        showServices && (showServiceLayer || expandedPackageIds.has(item.id))
+          ? item.serviceEngagements
+          : [];
+      const serviceStackHeight =
+        Math.max(
+          0,
+          ...packagesForLayout.map((item) => visibleServicesFor(item).length),
+        ) *
+        (SERVICE_NODE_HEIGHT + SERVICE_NODE_GAP);
+      const nodeStackHeight =
+        (showPackageLayer ? NODE_HEIGHT : 0) + serviceStackHeight;
+      const primaryNodeWidth = showPackageLayer
+        ? NODE_WIDTH
+        : SERVICE_NODE_WIDTH;
       const laneWidth =
         orientation === "TB"
           ? CANVAS_PADDING * 2 +
-            widestDepth * NODE_WIDTH +
+            widestDepth * primaryNodeWidth +
             (widestDepth - 1) * SIBLING_GAP
           : LANE_LABEL_WIDTH +
             CANVAS_PADDING +
-            (maxDepth + 1) * (NODE_WIDTH + DEPTH_GAP);
+            (maxDepth + 1) * (primaryNodeWidth + DEPTH_GAP);
       const laneHeight =
         orientation === "TB"
           ? LANE_LABEL_HEIGHT +
             CANVAS_PADDING +
-            (maxDepth + 1) * (NODE_HEIGHT + DEPTH_GAP + serviceStackHeight)
+            (maxDepth + 1) * (nodeStackHeight + DEPTH_GAP)
           : CANVAS_PADDING * 2 +
-            widestDepth * (NODE_HEIGHT + serviceStackHeight) +
+            widestDepth * nodeStackHeight +
             (widestDepth - 1) * SIBLING_GAP;
 
       if (arrangement !== "critical-path") {
@@ -697,7 +716,13 @@ function PackagePlanningCanvas({
           zIndex: -1,
           data: {
             label: group.label,
-            packageCount: group.packages.length,
+            packageCount: showPackageLayer ? group.packages.length : undefined,
+            serviceCount: showPackageLayer
+              ? undefined
+              : packagesForLayout.reduce(
+                  (count, item) => count + visibleServicesFor(item).length,
+                  0,
+                ),
             width: laneWidth,
             height: laneHeight,
             orientation,
@@ -705,7 +730,7 @@ function PackagePlanningCanvas({
         });
       }
 
-      group.packages.forEach((item) => {
+      packagesForLayout.forEach((item) => {
         const depth = model.depthByPackageId.get(item.id) ?? 0;
         const sibling = siblingsByDepth.get(depth) ?? 0;
         siblingsByDepth.set(depth, sibling + 1);
@@ -717,67 +742,70 @@ function PackagePlanningCanvas({
                 x:
                   groupStart +
                   CANVAS_PADDING +
-                  sibling * (NODE_WIDTH + SIBLING_GAP),
+                  sibling * (primaryNodeWidth + SIBLING_GAP),
                 y:
                   (arrangement === "critical-path"
                     ? CANVAS_PADDING
                     : LANE_LABEL_HEIGHT + CANVAS_PADDING) +
-                  depth * (NODE_HEIGHT + DEPTH_GAP + serviceStackHeight),
+                  depth * (nodeStackHeight + DEPTH_GAP),
               }
             : {
                 x:
                   (arrangement === "critical-path"
                     ? CANVAS_PADDING
                     : LANE_LABEL_WIDTH + CANVAS_PADDING) +
-                  depth * (NODE_WIDTH + DEPTH_GAP),
+                  depth * (primaryNodeWidth + DEPTH_GAP),
                 y:
                   groupStart +
                   CANVAS_PADDING +
-                  sibling * (NODE_HEIGHT + SIBLING_GAP + serviceStackHeight),
+                  sibling * (nodeStackHeight + SIBLING_GAP),
               };
-        packageNodes.push({
-          id: item.id,
-          type: "package",
-          position: packagePosition,
-          draggable: false,
-          data: {
-            deliveryPackage: item,
-            critical: model.criticalPackageIds.has(item.id),
-            planningIncomplete: planningIncompletePackageIds.has(item.id),
-            focus: !selectedPackageId
-              ? "default"
-              : selectedPackageId === item.id
-                ? "selected"
-                : relatedPackageIds.has(item.id)
-                  ? "related"
-                  : "dimmed",
-            orientation,
-          },
-        });
-        if (expandedPackageIds.has(item.id)) {
-          item.serviceEngagements.forEach((service, serviceIndex) => {
-            serviceNodes.push({
-              id: `service-${service.id}`,
-              type: "service",
-              position: {
-                x: packagePosition.x + (NODE_WIDTH - 192) / 2,
-                y:
-                  packagePosition.y +
-                  NODE_HEIGHT +
-                  SERVICE_NODE_GAP +
-                  serviceIndex * (SERVICE_NODE_HEIGHT + SERVICE_NODE_GAP),
-              },
-              draggable: false,
-              selectable: true,
-              data: {
-                service,
-                dimmed: selectedServiceId
-                  ? service.id !== selectedServiceId
-                  : !!selectedPackageId && !relatedPackageIds.has(item.id),
-              },
-            });
+        if (showPackageLayer) {
+          packageNodes.push({
+            id: item.id,
+            type: "package",
+            position: packagePosition,
+            draggable: false,
+            data: {
+              deliveryPackage: item,
+              critical: model.criticalPackageIds.has(item.id),
+              planningIncomplete: planningIncompletePackageIds.has(item.id),
+              focus: !selectedPackageId
+                ? "default"
+                : selectedPackageId === item.id
+                  ? "selected"
+                  : relatedPackageIds.has(item.id)
+                    ? "related"
+                    : "dimmed",
+              orientation,
+            },
           });
         }
+        visibleServicesFor(item).forEach((service, serviceIndex) => {
+          serviceNodes.push({
+            id: `service-${service.id}`,
+            type: "service",
+            position: {
+              x:
+                packagePosition.x +
+                (showPackageLayer ? (NODE_WIDTH - SERVICE_NODE_WIDTH) / 2 : 0),
+              y:
+                packagePosition.y +
+                (showPackageLayer ? NODE_HEIGHT + SERVICE_NODE_GAP : 0) +
+                serviceIndex * (SERVICE_NODE_HEIGHT + SERVICE_NODE_GAP),
+            },
+            draggable: false,
+            selectable: true,
+            data: {
+              service,
+              packageName: item.name,
+              showPackageContext: !showPackageLayer,
+              dimmed: selectedServiceId
+                ? service.id !== selectedServiceId
+                : !!selectedPackageId && !relatedPackageIds.has(item.id),
+            },
+          });
+        });
       });
       laneOffset +=
         (orientation === "TB" ? laneWidth : laneHeight) + CANVAS_PADDING;
@@ -830,6 +858,9 @@ function PackagePlanningCanvas({
     return [...laneNodes, ...packageNodes, ...serviceNodes, ...riskNodes];
   }, [
     arrangement,
+    showPackageLayer,
+    showPackageServices,
+    showServiceLayer,
     expandedPackageIds,
     model,
     orientation,
@@ -846,6 +877,9 @@ function PackagePlanningCanvas({
   ]);
 
   const [flowNodes, setFlowNodes] = useState<PlanningFlowNode[]>(nodes);
+  const hasVisibleGraphNodes = nodes.some(
+    (node) => node.type === "package" || node.type === "service" || node.type === "overlay",
+  );
   useEffect(() => setFlowNodes(nodes), [nodes]);
   const handleNodesChange: OnNodesChange<PlanningFlowNode> = (changes) => {
     setFlowNodes((current) => applyNodeChanges<PlanningFlowNode>(changes, current));
@@ -919,7 +953,13 @@ function PackagePlanningCanvas({
         };
       });
     const suggestedEdges = showSuggestions
-      ? visibleSuggestions.map((suggestion) => {
+      ? visibleSuggestions
+        .filter((suggestion) =>
+          connectionLayers.includes(
+            suggestion.kind === "PACKAGE" ? "packages" : "services",
+          ),
+        )
+        .map((suggestion) => {
           const selectionHit =
             (!!selectedPackageId &&
               (suggestion.predecessorPackageId === selectedPackageId ||
@@ -973,7 +1013,8 @@ function PackagePlanningCanvas({
           };
         })
       : [];
-    const riskEdges = overlays.includes("risks")
+    const riskEdges =
+      showPackageLayer && overlays.includes("risks")
       ? packages
           .filter((item) => riskCounts.has(item.id))
           .map((item) => ({
@@ -995,7 +1036,7 @@ function PackagePlanningCanvas({
     // Services are contextual satellites: this thin attachment line shows
     // package membership without presenting the service as a dependency.
     const serviceEdges = packages.flatMap((item) =>
-      expandedPackageIds.has(item.id)
+      showPackageServices && expandedPackageIds.has(item.id)
         ? item.serviceEngagements.map((service) => ({
             id: `package-service-${item.id}-${service.id}`,
             source: item.id,
@@ -1059,14 +1100,18 @@ function PackagePlanningCanvas({
         };
       });
     return [
-      ...persistedEdges,
+      ...(showPackageLayer ? persistedEdges : []),
       ...suggestedEdges,
       ...riskEdges,
-      ...serviceEdges,
-      ...persistedServiceEdges,
+      ...(showPackageServices ? serviceEdges : []),
+      ...(showServiceLayer ? persistedServiceEdges : []),
     ];
   }, [
     dependencies,
+    connectionLayers,
+    showPackageLayer,
+    showPackageServices,
+    showServiceLayer,
     expandedPackageIds,
     model.criticalDependencyIds,
     model.criticalServiceDependencyIds,
@@ -1336,6 +1381,50 @@ function PackagePlanningCanvas({
                   value={overlays}
                 />
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-foreground-muted">Show</span>
+                <ToggleGroup
+                  aria-label="Show graph layers"
+                  className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
+                  onValueChange={(next) => {
+                    const layers = next as GraphConnectionLayer[];
+                    const normalizedLayers = layers.includes("packages")
+                      ? layers
+                      : layers.filter((layer) => layer !== "package-services");
+                    setConnectionLayers(normalizedLayers);
+                    setSelectedPackageId(null);
+                    setSelectedServiceId(null);
+                    setSelectedDependencyId(null);
+                  }}
+                  size="sm"
+                  type="multiple"
+                  value={connectionLayers}
+                  variant="outline"
+                >
+                  <ToggleGroupItem
+                    aria-label="Show package cards and package dependencies"
+                    value="packages"
+                  >
+                    <Icon name="Hierarchy" size={13} />
+                    <span className="text-xs">Packages</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    aria-label="Show service cards and service dependencies"
+                    value="services"
+                  >
+                    <Icon name="Briefcase" size={13} />
+                    <span className="text-xs">Services</span>
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    aria-label="Show services attached to their packages"
+                    disabled={!showPackageLayer}
+                    value="package-services"
+                  >
+                    <Icon name="Element3" size={13} />
+                    <span className="text-xs">Package services</span>
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
             </div>
           ) : null}
         </div>
@@ -1379,7 +1468,7 @@ function PackagePlanningCanvas({
                 onItemClick={(item) => setSelectedPackageId(item.id)}
               />
             ) : (
-              <ReactFlow
+              hasVisibleGraphNodes ? <ReactFlow
                 edges={edges}
                 fitView
                 fitViewOptions={{ maxZoom: 0.9, minZoom: 0.45, padding: 0.18 }}
@@ -1467,7 +1556,15 @@ function PackagePlanningCanvas({
                     ) : null}
                   </div>
                 </Panel>
-              </ReactFlow>
+              </ReactFlow> : (
+                <div className="flex h-full items-center justify-center p-6">
+                  <EmptyState
+                    icon={<Icon name="Diagram" size={24} />}
+                    title="No graph layers selected"
+                    description="Choose Packages, Services, or Package services to show those cards and their connections."
+                  />
+                </div>
+              )
             )}
           </section>
           <PackageInspector
