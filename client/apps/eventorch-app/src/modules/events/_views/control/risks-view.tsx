@@ -14,6 +14,7 @@ import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@eventorch/ui/components/table";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { RiskMatrix, type RiskMatrixPosition } from "./risk-matrix";
 import { useEventAuthorization, useEventRiskActions, useEventRisks, useEventTeamMembers } from "../../hooks/use-planner-event";
@@ -210,30 +211,39 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
       <div className={cn("mt-4 flex gap-2")}><MainButton type="button" size="sm" disabled={saving || team.isPending || team.isError} onClick={save}>Save risk</MainButton>
         <MainButton type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>Cancel</MainButton></div>
     </section> : null}
-    {!risksQuery.isPending && !risksQuery.isError ? <div className={cn("mt-7")}>
-      <RiskMatrix
-        risks={matrixRisks}
-        selectedPosition={matrixPosition}
-        onPositionSelect={setMatrixPosition}
-      />
-    </div> : null}
-    {!risksQuery.isPending && !risksQuery.isError ? <div className={cn("mt-7 space-y-8")}>
-      <RiskSection title={`Signals to review · ${visibleCandidates.length}${matrixPosition ? ` of ${candidates.length}` : ""}`} description="See why each issue was flagged, then add it to the register or dismiss it."
-        risks={visibleCandidates} emptyMessage={matrixPosition ? "No signals to review match this matrix cell." : undefined}
-        canManage={canManage} canAccept={canAccept} personName={personName} packageName={packageName}
-        explainEvidence={explainEvidence} onEdit={edit} onDecide={decide} />
-      <RiskSection title={`In the risk register · ${visibleActive.length}${matrixPosition ? ` of ${active.length}` : ""}`} description="These risks are being managed across Planning, Coordination, and Control."
-        risks={visibleActive} emptyMessage={matrixPosition ? "No registered risks match this matrix cell." : undefined}
-        canManage={canManage} canAccept={canAccept} personName={personName} packageName={packageName}
-        explainEvidence={explainEvidence} onEdit={edit} onDecide={decide} />
-      {historical.length ? <details className={cn("pt-5")}><summary className={cn("cursor-pointer text-sm font-semibold")}>Closed and dismissed · {historical.length}</summary>
-        <div className={cn("mt-4")}><RiskSection title="History" risks={historical} canManage={canManage} canAccept={canAccept}
-          personName={personName} packageName={packageName} explainEvidence={explainEvidence} onEdit={edit} onDecide={decide} /></div></details> : null}
+    {!risksQuery.isPending && !risksQuery.isError ? <div className={cn("mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12")}>
+      <div className={cn("min-w-0 space-y-8 lg:col-span-8")}>
+        <RiskTable
+          title={`Current risks and signals · ${visibleCandidates.length + visibleActive.length}${matrixPosition ? ` of ${matrixRisks.length}` : ""}`}
+          description="Review each signal, then add it to the register or manage an existing risk."
+          risks={[...visibleCandidates, ...visibleActive]}
+          emptyMessage={matrixPosition ? "No current risks match this matrix cell." : "No current signals or registered risks."}
+          canManage={canManage}
+          canAccept={canAccept}
+          personName={personName}
+          packageName={packageName}
+          explainEvidence={explainEvidence}
+          onEdit={edit}
+          onDecide={decide}
+        />
+        {historical.length ? <details className={cn("pt-2")}>
+          <summary className={cn("cursor-pointer text-sm font-semibold")}>Closed and dismissed · {historical.length}</summary>
+          <div className={cn("mt-4")}><RiskTable title="Risk history" risks={historical} canManage={canManage} canAccept={canAccept}
+            personName={personName} packageName={packageName} explainEvidence={explainEvidence} onEdit={edit} onDecide={decide} /></div>
+        </details> : null}
+      </div>
+      <aside className={cn("grid content-start gap-5 lg:col-span-4")}>
+        <RiskMatrix
+          risks={matrixRisks}
+          selectedPosition={matrixPosition}
+          onPositionSelect={setMatrixPosition}
+        />
+      </aside>
     </div> : null}
   </PageContainer>;
 }
 
-function RiskSection({ title, description, risks, emptyMessage, canManage, canAccept, personName, packageName, explainEvidence, onEdit, onDecide }: {
+function RiskTable({ title, description, risks, emptyMessage, canManage, canAccept, personName, packageName, explainEvidence, onEdit, onDecide }: {
   readonly title: string; readonly description?: string; readonly risks: EventRisk[];
   readonly emptyMessage?: string;
   readonly canManage: boolean; readonly canAccept: boolean;
@@ -243,18 +253,38 @@ function RiskSection({ title, description, risks, emptyMessage, canManage, canAc
   readonly onDecide: (risk: EventRisk, status: EventRiskStatus, reason: string) => Promise<boolean>;
 }) {
   const [expandedRiskId, setExpandedRiskId] = useState<string | null>(null);
-  return <section><h2 className={cn("text-lg font-semibold")}>{title}</h2>
+  return <section className={cn("min-w-0")}>
+    <h2 className={cn("text-lg font-semibold")}>{title}</h2>
     {description ? <p className={cn("mt-1 text-sm text-foreground-muted")}>{description}</p> : null}
-    <div className={cn("mt-4 grid gap-3")}>{risks.length ? risks.map((risk) =>
-      <RiskCard key={risk.id} risk={risk} canManage={canManage} canAccept={canAccept}
-        expanded={expandedRiskId === risk.id} onToggle={() => setExpandedRiskId((current) => current === risk.id ? null : risk.id)}
-        onClose={() => setExpandedRiskId(null)} personName={personName} packageName={packageName}
-        explainEvidence={explainEvidence} onEdit={onEdit} onDecide={onDecide} />) :
-      <p className={cn("rounded-lg border border-border bg-surface p-5 text-sm text-foreground-muted")}>{emptyMessage ?? "No risks in this group."}</p>}</div>
+    {risks.length ? <Table aria-label={title} className={cn("mt-4 w-full table-fixed")}>
+      <colgroup>
+        <col className={cn("w-2/5")} />
+        <col className={cn("w-1/4")} />
+        <col className={cn("w-1/12")} />
+        <col className={cn("w-1/12")} />
+        <col className={cn("w-1/6")} />
+      </colgroup>
+      <TableHeader>
+        <TableRow className={cn("border-b-0 bg-surface-subtle hover:bg-surface-subtle")}>
+          <TableHead className={cn("text-xs normal-case tracking-normal")}>Risk</TableHead>
+          <TableHead className={cn("text-xs normal-case tracking-normal")}>Package</TableHead>
+          <TableHead className={cn("text-xs normal-case tracking-normal")}>Likelihood</TableHead>
+          <TableHead className={cn("text-xs normal-case tracking-normal")}>Impact</TableHead>
+          <TableHead className={cn("text-right text-xs normal-case tracking-normal")}>Review</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {risks.map((risk) => <RiskTableRows key={risk.id} risk={risk} canManage={canManage} canAccept={canAccept}
+          expanded={expandedRiskId === risk.id}
+          onToggle={() => setExpandedRiskId((current) => current === risk.id ? null : risk.id)}
+          onClose={() => setExpandedRiskId(null)} personName={personName} packageName={packageName}
+          explainEvidence={explainEvidence} onEdit={onEdit} onDecide={onDecide} />)}
+      </TableBody>
+    </Table> : <p className={cn("mt-4 rounded-lg border border-border bg-surface p-4 text-sm text-foreground-muted")}>{emptyMessage ?? "No risks in this group."}</p>}
   </section>;
 }
 
-function RiskCard({ risk, canManage, canAccept, expanded, onToggle, onClose, personName, packageName, explainEvidence, onEdit, onDecide }: {
+function RiskTableRows({ risk, canManage, canAccept, expanded, onToggle, onClose, personName, packageName, explainEvidence, onEdit, onDecide }: {
   readonly risk: EventRisk; readonly canManage: boolean; readonly canAccept: boolean;
   readonly expanded: boolean; readonly onToggle: () => void; readonly onClose: () => void;
   readonly personName: (id: string | null) => string; readonly packageName: (id: string | null) => string | null;
@@ -288,58 +318,60 @@ function RiskCard({ risk, canManage, canAccept, expanded, onToggle, onClose, per
   const reviewLabel = !canManage || risk.status === "CLOSED" || risk.status === "DISMISSED" ? "View risk"
     : isCandidate ? "Review risk" : "Manage risk";
   const headline = riskQueueHeadline(risk);
-  return <article className={cn("rounded-lg border border-border bg-surface p-4 md:p-5")}>
-    <div className={cn("grid gap-5 lg:grid-cols-[minmax(0,1fr)_14rem]")}>
-      <div className={cn("min-w-0")}>
+  return <>
+    <TableRow className={cn("border-b-0 odd:bg-surface-subtle/50 hover:bg-surface-hover")}>
+      <TableCell className={cn("min-w-0") }>
         <div className={cn("flex flex-wrap items-center gap-2")}>
           <Badge variant="secondary">{statusLabel}</Badge>
-          <span className={cn("text-sm text-foreground-muted")}>{sourceLabel}</span>
+          <span className={cn("text-xs text-foreground-muted")}>{sourceLabel}</span>
         </div>
-        <h3 className={cn("mt-3 max-w-[65ch] break-words text-base font-normal leading-6")}>{headline}</h3>
-        <p className={cn("mt-3 text-sm text-foreground-muted")}>Affects <span className={cn("text-foreground")}>{packageName(risk.affectedPackageId) ?? "the whole event"}</span></p>
-      </div>
-      <div className={cn("flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between lg:flex-col lg:items-end")}>
-        <dl className={cn("flex gap-6 text-sm")}>
-          <div><dt className={cn("text-foreground-muted")}>Likelihood</dt><dd className={cn("mt-1 font-medium capitalize")}>{risk.likelihood.toLowerCase()}</dd></div>
-          <div><dt className={cn("text-foreground-muted")}>Impact</dt><dd className={cn("mt-1 font-medium capitalize")}>{risk.impact.toLowerCase()}</dd></div>
-        </dl>
-        <MainButton type="button" size="sm" variant="outline" className={cn("min-h-11 sm:min-h-8")} aria-expanded={expanded}
+        <p className={cn("mb-0 mt-2 break-words text-sm font-medium leading-5")}>{headline}</p>
+      </TableCell>
+      <TableCell className={cn("break-words text-sm")}>{packageName(risk.affectedPackageId) ?? "Event-wide"}</TableCell>
+      <TableCell className={cn("text-sm capitalize")}>{risk.likelihood.toLowerCase()}</TableCell>
+      <TableCell className={cn("text-sm capitalize")}>{risk.impact.toLowerCase()}</TableCell>
+      <TableCell className={cn("text-right")}>
+        <MainButton type="button" size="sm" variant="outline" className={cn("min-h-11 whitespace-nowrap sm:min-h-8")} aria-expanded={expanded}
           icon={<Icon name={expanded ? "ArrowDown2" : "ArrowRight2"} size={14} />} isRightIconVisible onClick={onToggle}>
-          {expanded ? "Close details" : reviewLabel}
+          {expanded ? "Close" : reviewLabel}
         </MainButton>
-      </div>
-    </div>
-    {expanded ? <section aria-label="Risk details" className={cn("mt-5 rounded-md bg-surface-subtle p-4")}>
-      <div className={cn("flex flex-wrap items-center justify-between gap-3")}>
-        <h4 className={cn("text-sm font-semibold")}>Review context</h4>
-        {canManage && risk.status !== "CLOSED" && risk.status !== "DISMISSED"
-          ? <MainButton type="button" variant="ghost" size="sm" className={cn("min-h-11 sm:min-h-8")} onClick={() => onEdit(risk)}>Edit details</MainButton> : null}
-      </div>
-      {headline !== risk.risk ? <p className={cn("mt-3 max-w-[70ch] text-sm leading-relaxed")}><span className={cn("font-medium")}>Full description: </span>{risk.risk}</p> : null}
-      {risk.evidence ? <p className={cn("mt-3 max-w-[70ch] text-sm leading-relaxed")}><span className={cn("font-medium")}>Why it was flagged: </span>{explainEvidence(risk.evidence)}</p> : null}
-      {risk.confidence ? <p className={cn("mt-2 text-sm text-foreground-muted")}>Signal confidence: <span className={cn("capitalize text-foreground")}>{risk.confidence.toLowerCase()}</span></p> : null}
-      <dl className={cn("mt-4 grid gap-3 text-sm sm:grid-cols-2")}>
-        <div><dt className={cn("text-foreground-muted")}>Owner</dt><dd className={cn("mt-1")}>{personName(risk.ownerUserId)}</dd></div>
-        <div><dt className={cn("text-foreground-muted")}>Next review</dt><dd className={cn("mt-1")}>{risk.reviewDueDate ?? "Not set"}</dd></div>
-        <div><dt className={cn("text-foreground-muted")}>Watch for</dt><dd className={cn("mt-1")}>{risk.triggerCondition ?? "Not set"}</dd></div>
-        {risk.mitigation ? <div><dt className={cn("text-foreground-muted")}>Planned response</dt><dd className={cn("mt-1")}>{risk.mitigation}</dd></div> : null}
-      </dl>
-      {risk.decisions.length ? <details className={cn("mt-4 text-sm text-foreground-muted")}><summary className={cn("cursor-pointer")}>Decision history · {risk.decisions.length}</summary>
-        <ol className={cn("mt-2 grid gap-2")}>{risk.decisions.map((entry, index) => <li key={`${entry.createdAt}-${index}`}>{new Date(entry.createdAt).toLocaleString()}: {entry.fromStatus ?? "Created"} → {entry.toStatus} — {entry.reason}</li>)}</ol></details> : null}
-      {canManage && availableChoices.length ? <div className={cn("mt-5")}>
-        <h5 className={cn("text-sm font-semibold")}>Record your decision</h5>
-        <Field className={cn("mt-3")}>
-          <FieldLabel htmlFor={`risk-decision-${risk.id}`}>Decision note</FieldLabel>
-          <Input id={`risk-decision-${risk.id}`} maxLength={2000} value={reason}
-            onChange={(event) => setReason(event.target.value)} placeholder="Why are you adding, dismissing, or updating this risk?" />
-        </Field>
-        <div className={cn("mt-4 flex flex-wrap gap-2")}>{availableChoices.map((choice) => <MainButton key={choice} type="button"
-          variant={choice === "ACTIVE" && isCandidate ? "primary" : "outline"} size="sm" className={cn("min-h-11 sm:min-h-8")} disabled={pending}
-          onClick={async () => { setPending(true); const saved = await onDecide(risk, choice, reason); setPending(false); if (saved) { setReason(""); onClose(); } }}>
-          {label(choice)}</MainButton>)}</div>
-      </div> : null}
-    </section> : null}
-  </article>;
+      </TableCell>
+    </TableRow>
+    {expanded ? <TableRow className={cn("border-b-0 hover:bg-transparent")}>
+      <TableCell className={cn("bg-surface-subtle px-4 pt-0 pb-4")} colSpan={5}>
+        <section aria-label="Risk details" className={cn("grid gap-4 rounded-md bg-surface-subtle p-3 sm:p-4")}>
+          <div className={cn("flex flex-wrap items-center justify-between gap-3")}>
+            <h3 className={cn("m-0 text-sm font-semibold")}>Review context</h3>
+            {canManage && risk.status !== "CLOSED" && risk.status !== "DISMISSED"
+              ? <MainButton type="button" variant="ghost" size="sm" className={cn("min-h-11 sm:min-h-8")} onClick={() => onEdit(risk)}>Edit details</MainButton> : null}
+          </div>
+          {headline !== risk.risk ? <p className={cn("m-0 max-w-[70ch] text-sm leading-relaxed")}><span className={cn("font-medium")}>Full description: </span>{risk.risk}</p> : null}
+          {risk.evidence ? <p className={cn("m-0 max-w-[70ch] text-sm leading-relaxed")}><span className={cn("font-medium")}>Why it was flagged: </span>{explainEvidence(risk.evidence)}</p> : null}
+          {risk.confidence ? <p className={cn("m-0 text-sm text-foreground-muted")}>Signal confidence: <span className={cn("capitalize text-foreground")}>{risk.confidence.toLowerCase()}</span></p> : null}
+          <dl className={cn("grid gap-3 text-sm sm:grid-cols-2")}>
+            <div><dt className={cn("text-foreground-muted")}>Owner</dt><dd className={cn("mt-1")}>{personName(risk.ownerUserId)}</dd></div>
+            <div><dt className={cn("text-foreground-muted")}>Next review</dt><dd className={cn("mt-1")}>{risk.reviewDueDate ?? "Not set"}</dd></div>
+            <div><dt className={cn("text-foreground-muted")}>Watch for</dt><dd className={cn("mt-1")}>{risk.triggerCondition ?? "Not set"}</dd></div>
+            {risk.mitigation ? <div><dt className={cn("text-foreground-muted")}>Planned response</dt><dd className={cn("mt-1")}>{risk.mitigation}</dd></div> : null}
+          </dl>
+          {risk.decisions.length ? <details className={cn("text-sm text-foreground-muted")}><summary className={cn("cursor-pointer")}>Decision history · {risk.decisions.length}</summary>
+            <ol className={cn("mt-2 grid gap-2")}>{risk.decisions.map((entry, index) => <li key={`${entry.createdAt}-${index}`}>{new Date(entry.createdAt).toLocaleString()}: {entry.fromStatus ?? "Created"} → {entry.toStatus} — {entry.reason}</li>)}</ol></details> : null}
+          {canManage && availableChoices.length ? <div className={cn("grid gap-3")}>
+            <h4 className={cn("m-0 text-sm font-semibold")}>Record your decision</h4>
+            <Field>
+              <FieldLabel htmlFor={`risk-decision-${risk.id}`}>Decision note</FieldLabel>
+              <Input id={`risk-decision-${risk.id}`} maxLength={2000} value={reason}
+                onChange={(event) => setReason(event.target.value)} placeholder="Why are you adding, dismissing, or updating this risk?" />
+            </Field>
+            <div className={cn("flex flex-wrap gap-2")}>{availableChoices.map((choice) => <MainButton key={choice} type="button"
+              variant={choice === "ACTIVE" && isCandidate ? "primary" : "outline"} size="sm" className={cn("min-h-11 sm:min-h-8")} disabled={pending}
+              onClick={async () => { setPending(true); const saved = await onDecide(risk, choice, reason); setPending(false); if (saved) { setReason(""); onClose(); } }}>
+              {label(choice)}</MainButton>)}</div>
+          </div> : null}
+        </section>
+      </TableCell>
+    </TableRow> : null}
+  </>;
 }
 
 export function RisksView({ stage = "control" }: { readonly stage?: "coordination" | "control" }) {
