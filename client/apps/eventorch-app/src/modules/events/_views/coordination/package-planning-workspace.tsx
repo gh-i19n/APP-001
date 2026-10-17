@@ -4,6 +4,13 @@ import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@eventorch/ui/components/select";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -27,12 +34,17 @@ import {
 } from "@xyflow/react";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSession } from "@/lib/session";
 import {
   useCoordinationCommercialWorkspace,
   useGetCoordinationDependencySuggestionsMutation,
+  useAssignPackageDependencyOwnerMutation,
+  useSetPackageDependencyStatusMutation,
+  useSetServiceDependencyStatusMutation,
 } from "../../hooks/use-corporate-plan";
 import {
   useEventAuthorization,
+  useEventTeamMembers,
   useStageReadiness,
 } from "../../hooks/use-planner-event";
 import type {
@@ -41,7 +53,12 @@ import type {
   DeliveryPackage,
   PackageDependencyType,
 } from "../../types/coordination-commercial";
-import { canEventAction } from "../../lib/event-authorization";
+import type { EventTeamMemberResponse } from "../../types/corporate-planning";
+import {
+  canEventAction,
+  canPackage,
+  type EventAuthorizationSnapshot,
+} from "../../lib/event-authorization";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { EventGlobalSearch } from "../dashboards/shared/event-global-search";
 import { EventWorkspaceBreadcrumb } from "../dashboards/shared/event-workspace-breadcrumb";
@@ -83,6 +100,7 @@ import {
   type PackageServiceNode,
 } from "./package-service-node";
 import { DependencySetupFlow } from "./dependency-setup-flow";
+import { packageServiceCoordinators } from "./package-team-options";
 
 type WorkspaceMode = "graph" | "timeline";
 
@@ -158,6 +176,8 @@ export function PackagePlanningWorkspace({
     typeof params.eventId === "string" ? params.eventId : undefined;
   const query = useCoordinationCommercialWorkspace(eventId);
   const authorization = useEventAuthorization(eventId);
+  const team = useEventTeamMembers(eventId);
+  const { data: session } = useSession();
   const readiness = useStageReadiness(eventId, "COORDINATION");
   const workspace = query.data;
   const actor = authorization.data
@@ -169,6 +189,8 @@ export function PackagePlanningWorkspace({
         serviceActions: authorization.data.myServiceActions,
       }
     : null;
+  const currentTeamMemberId =
+    team.data?.find((member) => member.userId === session?.user.id)?.id ?? null;
   const canManageDependencies = canEventAction(
     actor,
     "MANAGE_DEPENDENCIES",
@@ -201,6 +223,9 @@ export function PackagePlanningWorkspace({
       eventStartDate={authorization.data?.startDate ?? null}
       dependencySetupStatus={workspace?.plan?.dependencySetupStatus ?? "NOT_STARTED"}
       canManageDependencies={canSetupDependencies}
+      actor={actor}
+      currentTeamMemberId={currentTeamMemberId}
+      teamMembers={team.data ?? []}
       fullscreen={fullscreen}
       isLoading={query.isLoading}
       isError={query.isError}
@@ -243,6 +268,9 @@ interface PackagePlanningCanvasProps {
   readonly eventId?: string;
   readonly dependencySetupStatus: string;
   readonly canManageDependencies: boolean;
+  readonly actor: EventAuthorizationSnapshot | null;
+  readonly currentTeamMemberId: string | null;
+  readonly teamMembers: readonly EventTeamMemberResponse[];
   /** The event date placeholder scheduling is measured backwards from. */
   readonly eventStartDate: string | null;
   readonly fullscreen: boolean;
@@ -260,6 +288,9 @@ function PackagePlanningCanvas({
   eventId,
   dependencySetupStatus,
   canManageDependencies,
+  actor,
+  currentTeamMemberId,
+  teamMembers,
   eventStartDate,
   fullscreen,
   isLoading,
@@ -290,6 +321,8 @@ function PackagePlanningCanvas({
   const [selectedDependencyId, setSelectedDependencyId] = useState<
     string | null
   >(null);
+  const hasDependencyRecords =
+    dependencies.length > 0 || serviceDependencies.length > 0;
   const [expandedPackageIds, setExpandedPackageIds] = useState<
     ReadonlySet<string>
   >(new Set());
@@ -304,8 +337,17 @@ function PackagePlanningCanvas({
     [packages, dependencies, eventStartDate],
   );
   const loadSuggestions = useGetCoordinationDependencySuggestionsMutation(eventId);
+  const setPackageDependencyStatus = useSetPackageDependencyStatusMutation(eventId);
+  const setServiceDependencyStatus = useSetServiceDependencyStatusMutation(eventId);
+  const assignPackageDependencyOwner = useAssignPackageDependencyOwnerMutation(eventId);
   const { mutate: loadSuggestionDraft, isPending: isLoadingSuggestionDraft } =
     loadSuggestions;
+  useEffect(() => {
+    if (!hasDependencyRecords) return;
+    setShowSuggestions(false);
+    setSavedSuggestions(null);
+    setLoadedSuggestionStatus(null);
+  }, [hasDependencyRecords]);
   // A plan spanning months is unreadable at day granularity — the bars sit far
   // off-screen and the planner sees empty rows. Scale the scale to the plan.
   const timelineGranularity = useMemo(() => {
@@ -972,24 +1014,26 @@ function PackagePlanningCanvas({
           />
           {canManageDependencies ? (
             <>
-              <MainButton
-                aria-pressed={showSuggestions}
-                className="h-7 gap-1 px-2 text-xs"
-                icon={<Icon name="MagicStar" size={13} />}
-                isLeftIconVisible
-                isLoading={isLoadingSuggestionDraft}
-                size="sm"
-                variant={showSuggestions ? "primary" : "outline"}
-                onClick={() => {
-                  const next = !showSuggestions;
-                  setShowSuggestions(next);
-                  if (next && dependencySetupStatus !== "AI_REVIEW") {
-                    setDependencySetupOpen(true);
-                  }
-                }}
-              >
-                Suggestions
-              </MainButton>
+              {!hasDependencyRecords ? (
+                <MainButton
+                  aria-pressed={showSuggestions}
+                  className="h-7 gap-1 px-2 text-xs"
+                  icon={<Icon name="MagicStar" size={13} />}
+                  isLeftIconVisible
+                  isLoading={isLoadingSuggestionDraft}
+                  size="sm"
+                  variant={showSuggestions ? "primary" : "outline"}
+                  onClick={() => {
+                    const next = !showSuggestions;
+                    setShowSuggestions(next);
+                    if (next && dependencySetupStatus !== "AI_REVIEW") {
+                      setDependencySetupOpen(true);
+                    }
+                  }}
+                >
+                  Suggestions
+                </MainButton>
+              ) : null}
               <MainButton
                 className="h-7 gap-1 px-2 text-xs"
                 icon={<Icon name="Diagram" size={13} />}
@@ -998,7 +1042,7 @@ function PackagePlanningCanvas({
                 variant="outline"
                 onClick={() => setDependencySetupOpen(true)}
               >
-                Set up links
+                {hasDependencyRecords ? "Edit package dependency" : "Set up links"}
               </MainButton>
             </>
           ) : null}
@@ -1130,6 +1174,28 @@ function PackagePlanningCanvas({
             selectedDependencyId={selectedDependencyId}
             dependencies={dependencies}
             serviceDependencies={serviceDependencies}
+            canManageDependencies={canManageDependencies}
+            actor={actor}
+            currentTeamMemberId={currentTeamMemberId}
+            teamMembers={teamMembers}
+            onMarkPackageDependencyReady={(dependencyId) =>
+              setPackageDependencyStatus.mutate({ dependencyId, status: "SATISFIED" })
+            }
+            onMarkServiceDependencyReady={(dependencyId) =>
+              setServiceDependencyStatus.mutate({ dependencyId, status: "SATISFIED" })
+            }
+            onAssignPackageDependencyOwner={(dependencyId, ownerPackageMemberId) =>
+              {
+                const dependency = dependencies.find((item) => item.id === dependencyId);
+                if (dependency) {
+                  assignPackageDependencyOwner.mutate({
+                    packageId: dependency.predecessorPackageId,
+                    dependencyId,
+                    ownerPackageMemberId,
+                  });
+                }
+              }
+            }
             suggestions={visibleSuggestions}
             packages={packages}
             expanded={
@@ -1155,6 +1221,8 @@ function PackagePlanningCanvas({
           eventId={eventId}
           open={dependencySetupOpen}
           packages={packages}
+          dependencies={dependencies}
+          serviceDependencies={serviceDependencies}
           status={dependencySetupStatus}
           onOpenChange={(open) => {
             setDependencySetupOpen(open);
@@ -1179,6 +1247,13 @@ interface PackageInspectorProps {
   readonly serviceDependencies: PackagePlanningCanvasProps["serviceDependencies"];
   readonly suggestions: readonly GraphDependencySuggestion[];
   readonly packages: readonly DeliveryPackage[];
+  readonly canManageDependencies: boolean;
+  readonly actor: EventAuthorizationSnapshot | null;
+  readonly currentTeamMemberId: string | null;
+  readonly teamMembers: readonly EventTeamMemberResponse[];
+  readonly onMarkPackageDependencyReady: (dependencyId: string) => void;
+  readonly onMarkServiceDependencyReady: (dependencyId: string) => void;
+  readonly onAssignPackageDependencyOwner: (dependencyId: string, ownerPackageMemberId: string) => void;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
 }
@@ -1193,6 +1268,13 @@ function PackageInspector({
   serviceDependencies,
   suggestions,
   packages,
+  canManageDependencies,
+  actor,
+  currentTeamMemberId,
+  teamMembers,
+  onMarkPackageDependencyReady,
+  onMarkServiceDependencyReady,
+  onAssignPackageDependencyOwner,
   expanded,
   onToggleExpanded,
 }: PackageInspectorProps) {
@@ -1225,6 +1307,9 @@ function PackageInspector({
       packages
         .flatMap((item) => item.serviceEngagements)
         .find((service) => service.id === id)?.name ?? "Unknown service";
+    const canUpdateServiceDependency = Boolean(servicePackage) &&
+      !["READY", "ACTIVE", "DELIVERED", "ACCEPTED", "CLOSED", "CANCELLED"].includes(servicePackage!.lifecycleStatus) &&
+      canPackage(actor, servicePackage!, currentTeamMemberId, "MANAGE_ASSIGNED_PACKAGE");
     return (
       <aside className="absolute inset-0 z-20 h-full min-h-0 overflow-hidden border-l border-border bg-surface sm:relative sm:w-80 sm:shrink-0">
         <ScrollArea className="h-full">
@@ -1274,6 +1359,15 @@ function PackageInspector({
                             ? "fulfilled"
                             : dependency.status.toLowerCase()}
                         </Badge>
+                        {dependency.status === "ACTIVE" && canUpdateServiceDependency ? (
+                          <MainButton
+                            className="h-7 px-2 text-xs"
+                            variant="outline"
+                            onClick={() => onMarkServiceDependencyReady(dependency.id)}
+                          >
+                            Mark ready
+                          </MainButton>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -1503,7 +1597,35 @@ function PackageInspector({
                         ? "fulfilled"
                         : dependency.status.toLowerCase()}
                     </Badge>
+                    {dependency.status === "ACTIVE" && canManageDependencies ? (
+                      <MainButton
+                        className="h-7 px-2 text-xs"
+                        variant="outline"
+                        onClick={() => onMarkPackageDependencyReady(dependency.id)}
+                      >
+                        Mark ready
+                      </MainButton>
+                    ) : null}
                   </div>
+                  {outgoing && dependency.status === "ACTIVE" && canManageDependencies ? (
+                    <Select
+                      value={dependency.ownerPackageMemberId ?? undefined}
+                      onValueChange={(ownerPackageMemberId) =>
+                        onAssignPackageDependencyOwner(dependency.id, ownerPackageMemberId)
+                      }
+                    >
+                      <SelectTrigger className="mt-2 h-8 text-xs">
+                        <SelectValue placeholder="Assign follow-through owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {packageServiceCoordinators(selectedPackage.packageTeam, teamMembers).map((owner) => (
+                          <SelectItem key={owner.packageMemberId} value={owner.packageMemberId}>
+                            {owner.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
                 </div>
               );
             })}

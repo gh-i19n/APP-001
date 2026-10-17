@@ -28,19 +28,24 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
+  useCreatePackageDependencyMutation,
+  useCreateServiceDependencyMutation,
   useApplyCoordinationDependencySuggestionsMutation,
   useGenerateCoordinationDependencySuggestionsMutation,
   useGetCoordinationDependencySuggestionsMutation,
   useSetCoordinationDependencySetupStatusMutation,
+  useSetPackageDependencyStatusMutation,
+  useSetServiceDependencyStatusMutation,
 } from "../../hooks/use-corporate-plan";
 import type {
   CoordinationDependencySuggestion,
   CoordinationDependencySuggestionSet,
   DeliveryPackage,
+  PackageDependency,
+  ServiceDependency,
 } from "../../types/coordination-commercial";
 
 interface DependencySetupFlowProps {
@@ -49,6 +54,10 @@ interface DependencySetupFlowProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly status: string;
   readonly packages: readonly DeliveryPackage[];
+  readonly dependencies?: readonly PackageDependency[];
+  readonly serviceDependencies?: readonly ServiceDependency[];
+  readonly manualOnly?: boolean;
+  readonly allowedServicePackageIds?: readonly string[];
 }
 
 type SuggestionKind = CoordinationDependencySuggestion["kind"];
@@ -62,6 +71,10 @@ export function DependencySetupFlow({
   onOpenChange,
   status,
   packages,
+  dependencies = [],
+  serviceDependencies = [],
+  manualOnly = false,
+  allowedServicePackageIds,
 }: DependencySetupFlowProps) {
   const [suggestions, setSuggestions] = useState<
     readonly CoordinationDependencySuggestion[]
@@ -76,8 +89,21 @@ export function DependencySetupFlow({
   const [showReview, setShowReview] = useState(false);
   const [loadAttempted, setLoadAttempted] = useState(false);
   const [manualStarted, setManualStarted] = useState(false);
-  const [manualSearchTerm, setManualSearchTerm] = useState("");
+  const [manualKind, setManualKind] = useState<SuggestionKind>("PACKAGE");
+  const [manualPredecessorId, setManualPredecessorId] = useState("");
+  const [manualSuccessorId, setManualSuccessorId] = useState("");
+  const [manualBlocking, setManualBlocking] = useState(true);
+  const [manualReason, setManualReason] = useState("");
+  const [manualLinkResult, setManualLinkResult] = useState<{
+    readonly kind: SuggestionKind;
+    readonly from: string;
+    readonly to: string;
+    readonly reason: string;
+    readonly blocking: boolean;
+  } | null>(null);
+  const [manualAddedCount, setManualAddedCount] = useState(0);
   const [reviewKind, setReviewKind] = useState<SuggestionKind>("PACKAGE");
+  const [managedKind, setManagedKind] = useState<SuggestionKind>("PACKAGE");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("ALL");
   const [packageScope, setPackageScope] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
@@ -87,6 +113,15 @@ export function DependencySetupFlow({
   const load = useGetCoordinationDependencySuggestionsMutation(eventId);
   const apply = useApplyCoordinationDependencySuggestionsMutation(eventId);
   const setStatus = useSetCoordinationDependencySetupStatusMutation(eventId);
+  const createPackageDependency = useCreatePackageDependencyMutation(eventId);
+  const createServiceDependency = useCreateServiceDependencyMutation(eventId);
+  const setPackageDependencyStatus = useSetPackageDependencyStatusMutation(eventId);
+  const setServiceDependencyStatus = useSetServiceDependencyStatusMutation(eventId);
+  const currentLinkCount =
+    dependencies.filter((item) => item.status !== "WAIVED").length +
+    serviceDependencies.filter((item) => item.status !== "WAIVED").length;
+  const hasDependencyRecords =
+    dependencies.length > 0 || serviceDependencies.length > 0;
 
   const packageNames = useMemo(
     () => new Map(packages.map((item) => [item.id, item.name])),
@@ -137,7 +172,7 @@ export function DependencySetupFlow({
   );
 
   useEffect(() => {
-    if (!open || status !== "AI_REVIEW") {
+    if (!open || status !== "AI_REVIEW" || hasDependencyRecords) {
       setLoadAttempted(false);
       return;
     }
@@ -148,15 +183,25 @@ export function DependencySetupFlow({
       onError: (error) =>
         feedback.error(error, "Unable to reopen the saved suggestions."),
     });
-  }, [load, loadAttempted, open, openReview, showReview, status]);
+  }, [hasDependencyRecords, load, loadAttempted, open, openReview, showReview, status]);
 
   useEffect(() => {
     if (!open) {
       setShowReview(false);
       setManualStarted(false);
-      setManualSearchTerm("");
+      setManualKind("PACKAGE");
+      setManualPredecessorId("");
+      setManualSuccessorId("");
+      setManualBlocking(true);
+      setManualReason("");
+      setManualLinkResult(null);
+      setManualAddedCount(0);
     }
   }, [open]);
+
+  useEffect(() => {
+    if (manualOnly) setManualKind("SERVICE");
+  }, [manualOnly]);
 
   /** Saves a new AI draft for the planner to inspect before any graph write. */
   const startAi = () =>
@@ -167,16 +212,28 @@ export function DependencySetupFlow({
     });
 
   /** Keeps the dialog open so the planner can choose an editable package. */
-  const startManual = () =>
+  const startManual = () => {
+    const beginManualEntry = () => {
+      setShowReview(false);
+      setManualKind("PACKAGE");
+      setManualPredecessorId("");
+      setManualSuccessorId("");
+      setManualBlocking(true);
+      setManualReason("");
+      setManualLinkResult(null);
+      setManualAddedCount(0);
+      setManualStarted(true);
+    };
+    if (hasDependencyRecords) {
+      beginManualEntry();
+      return;
+    }
     setStatus.mutate("IN_PROGRESS", {
-      onSuccess: () => {
-        setShowReview(false);
-        setManualSearchTerm("");
-        setManualStarted(true);
-      },
+      onSuccess: beginManualEntry,
       onError: (error) =>
         feedback.error(error, "Could not open manual link setup. Try again."),
     });
+  };
 
   /** Remembers that setup was postponed without changing dependency records. */
   const defer = () =>
@@ -187,7 +244,11 @@ export function DependencySetupFlow({
     });
 
   /** Ends manual review, including when no prerequisites were necessary. */
-  const finishManual = () =>
+  const finishManual = () => {
+    if (status === "COMPLETED") {
+      onOpenChange(false);
+      return;
+    }
     setStatus.mutate("COMPLETED", {
       onSuccess: () => {
         onOpenChange(false);
@@ -196,6 +257,15 @@ export function DependencySetupFlow({
       onError: (error) =>
         feedback.error(error, "Could not complete link setup. Try again."),
     });
+  };
+
+  const finishManualSetup = () => {
+    if (manualOnly) {
+      onOpenChange(false);
+      return;
+    }
+    finishManual();
+  };
 
   /** Applies only the reviewed suggestions and their edited handoff details. */
   const applySelected = () => {
@@ -210,8 +280,19 @@ export function DependencySetupFlow({
       }));
     apply.mutate(selected, {
       onSuccess: () => {
-        onOpenChange(false);
-        feedback.success("Selected links added to the event plan.");
+        setStatus.mutate("COMPLETED", {
+          onSuccess: () => {
+            onOpenChange(false);
+            feedback.success("Selected links added to the event plan.");
+          },
+          onError: (error) => {
+            onOpenChange(false);
+            feedback.error(
+              error,
+              "Links were added, but setup could not be marked complete.",
+            );
+          },
+        });
       },
       onError: (error) =>
         feedback.error(
@@ -238,7 +319,11 @@ export function DependencySetupFlow({
     generate.isPending ||
     load.isPending ||
     apply.isPending ||
-    setStatus.isPending;
+    setStatus.isPending ||
+    createPackageDependency.isPending ||
+    createServiceDependency.isPending ||
+    setPackageDependencyStatus.isPending ||
+    setServiceDependencyStatus.isPending;
   /** Resolves a suggested endpoint without losing its owning package. */
   const nameFor = (item: CoordinationDependencySuggestion, id: string) =>
     item.kind === "PACKAGE"
@@ -265,13 +350,132 @@ export function DependencySetupFlow({
     (item) => item.kind === "PACKAGE",
   ).length;
   const serviceSuggestionCount = suggestions.length - packageSuggestionCount;
-  const manualPackages = packages
-    .filter((item) =>
-      item.name
-        .toLocaleLowerCase()
-        .includes(manualSearchTerm.trim().toLocaleLowerCase()),
+  const manualServices = packages
+    .filter(
+      (item) =>
+        !allowedServicePackageIds ||
+        allowedServicePackageIds.includes(item.id),
     )
-    .sort((left, right) => left.name.localeCompare(right.name));
+    .flatMap((item) =>
+      item.serviceEngagements.map((service) => ({
+        id: service.id,
+        name: service.name,
+        packageId: item.id,
+        packageName: item.name,
+      })),
+    )
+    .sort(
+      (left, right) =>
+        left.packageName.localeCompare(right.packageName) ||
+        left.name.localeCompare(right.name),
+    );
+  const isServiceManual =
+    manualOnly || Boolean(allowedServicePackageIds) || manualKind === "SERVICE";
+  const manualDuplicate =
+    !isServiceManual
+      ? dependencies.some(
+          (item) =>
+            item.status !== "WAIVED" &&
+            item.predecessorPackageId === manualPredecessorId &&
+            item.successorPackageId === manualSuccessorId,
+        )
+      : serviceDependencies.some(
+          (item) =>
+            item.status !== "WAIVED" &&
+            item.predecessorServiceId === manualPredecessorId &&
+            item.successorServiceId === manualSuccessorId,
+        );
+
+  const resetManualFields = () => {
+    setManualPredecessorId("");
+    setManualSuccessorId("");
+    setManualBlocking(true);
+    setManualReason("");
+  };
+
+  const addManualLink = () => {
+    const reason = manualReason.trim();
+    if (!manualPredecessorId || !manualSuccessorId || !reason || manualDuplicate)
+      return;
+    const kind: SuggestionKind = isServiceManual ? "SERVICE" : manualKind;
+    const endpointName = (id: string) =>
+      kind === "PACKAGE"
+        ? packageNames.get(id) ?? "Unavailable package"
+        : manualServices.find((item) => item.id === id)?.name ?? "Unavailable service";
+    const result = {
+      kind,
+      from: endpointName(manualPredecessorId),
+      to: endpointName(manualSuccessorId),
+      reason,
+      blocking: manualBlocking,
+    };
+    const recordSuccess = () => {
+      setManualLinkResult(result);
+      setManualAddedCount((count) => count + 1);
+      resetManualFields();
+      feedback.success(`${kind === "PACKAGE" ? "Package" : "Service"} link added.`);
+    };
+    if (kind === "PACKAGE") {
+      createPackageDependency.mutate(
+        {
+          predecessorPackageId: manualPredecessorId,
+          successorPackageId: manualSuccessorId,
+          dependencyType: "FS",
+          blocking: manualBlocking,
+          criticality: manualBlocking ? "HIGH" : "MEDIUM",
+          reason,
+        },
+        {
+          onSuccess: recordSuccess,
+          onError: (error) =>
+            feedback.error(error, "Unable to add this package link."),
+        },
+      );
+      return;
+    }
+    createServiceDependency.mutate(
+      {
+        predecessorServiceId: manualPredecessorId,
+        successorServiceId: manualSuccessorId,
+        blocking: manualBlocking,
+        reason,
+      },
+      {
+        onSuccess: recordSuccess,
+        onError: (error) =>
+          feedback.error(error, "Unable to add this service link."),
+      },
+    );
+  };
+
+  const renderManualSuccess = () => (
+    <div className="space-y-5">
+      <InlineNotice
+        icon={<Icon name="TickCircle" size={16} />}
+        title={`${manualLinkResult?.kind === "PACKAGE" ? "Package" : "Service"} link added`}
+        tone="success"
+        role="status"
+      >
+        {manualLinkResult?.blocking
+          ? `${manualLinkResult.from} must be ready before ${manualLinkResult.to} can proceed.`
+          : `${manualLinkResult?.from} and ${manualLinkResult?.to} are now linked for coordination.`}
+      </InlineNotice>
+      <div className="rounded-lg border border-border bg-surface-subtle p-4">
+        <p className="m-0 text-sm font-medium text-foreground">
+          {manualLinkResult?.from} <span aria-hidden="true">→</span> {manualLinkResult?.to}
+        </p>
+        <p className="m-0 mt-2 text-sm text-foreground-muted">
+          {manualLinkResult?.reason}
+        </p>
+        <p className="m-0 mt-3 text-xs text-foreground-muted">
+          {manualAddedCount} {manualAddedCount === 1 ? "link" : "links"} added during this setup.
+        </p>
+      </div>
+      <p className="m-0 text-sm text-foreground-muted">
+        Add another connection or close when you are done.
+      </p>
+    </div>
+  );
 
   const visibleSuggestionsFor = (kind: SuggestionKind) => {
     const query = searchTerm.trim().toLocaleLowerCase();
@@ -434,6 +638,368 @@ export function DependencySetupFlow({
     </article>
   );
 
+  const renderManualForm = () => {
+    const serviceOnly = manualOnly || Boolean(allowedServicePackageIds);
+    const kind = serviceOnly ? "SERVICE" : manualKind;
+    const predecessorLabel =
+      kind === "PACKAGE"
+        ? manualBlocking
+          ? "Ready first"
+          : "Coordinates with"
+        : manualBlocking
+          ? "Ready first"
+          : "Coordinates with";
+    const successorLabel =
+      manualBlocking ? "Depends on it" : "Also coordinating";
+    const options = kind === "PACKAGE" ? packages : manualServices;
+    const duplicate =
+      kind === "PACKAGE"
+        ? dependencies.some(
+            (item) =>
+              item.status !== "WAIVED" &&
+              item.predecessorPackageId === manualPredecessorId &&
+              item.successorPackageId === manualSuccessorId,
+          )
+        : serviceDependencies.some(
+            (item) =>
+              item.status !== "WAIVED" &&
+              item.predecessorServiceId === manualPredecessorId &&
+              item.successorServiceId === manualSuccessorId,
+          );
+    const exists = manualPredecessorId && manualSuccessorId && duplicate;
+
+    return (
+      <div className="flex flex-col gap-5">
+        <InlineNotice
+          icon={<Icon name="InfoCircle" size={16} />}
+          title="Add package and service links"
+          tone="info"
+        >
+          {currentLinkCount > 0
+            ? `${currentLinkCount} existing link${currentLinkCount === 1 ? " is" : "s are"} already recorded and will be kept. Add another link below.`
+            : "Choose the work that enables the next team, then describe the handoff."}
+        </InlineNotice>
+        {!serviceOnly ? (
+          <Tabs
+            className="gap-4"
+            value={kind}
+            onValueChange={(value) => {
+              setManualKind(value as SuggestionKind);
+              resetManualFields();
+            }}
+          >
+            <TabsList aria-label="Connection type" variant="pill">
+              <TabsTrigger value="PACKAGE">
+                <Icon aria-hidden="true" name="Briefcase" size={16} />
+                Package to package
+              </TabsTrigger>
+              <TabsTrigger value="SERVICE">
+                <Icon aria-hidden="true" name="TaskSquare" size={16} />
+                Service to service
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : null}
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] sm:items-end">
+            <div className="space-y-2">
+              <Label htmlFor="manual-dependency-predecessor">
+                {predecessorLabel}
+              </Label>
+              <Select
+                value={manualPredecessorId}
+                onValueChange={(value) => setManualPredecessorId(value)}
+              >
+                <SelectTrigger
+                  className="w-full"
+                  id="manual-dependency-predecessor"
+                >
+                  <SelectValue
+                    placeholder={kind === "PACKAGE" ? "Choose a package" : "Choose a service"}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {options
+                    .filter((item) => item.id !== manualSuccessorId)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {kind === "SERVICE" && "packageName" in item
+                          ? `${item.name} · ${item.packageName}`
+                          : item.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <span className="hidden justify-center pb-2 text-foreground-muted sm:flex">
+              <Icon aria-hidden="true" name="ChevronRightCircle" size={20} />
+            </span>
+            <div className="space-y-2">
+              <Label htmlFor="manual-dependency-successor">
+                {successorLabel}
+              </Label>
+              <Select
+                value={manualSuccessorId}
+                onValueChange={(value) => setManualSuccessorId(value)}
+              >
+                <SelectTrigger
+                  className="w-full"
+                  id="manual-dependency-successor"
+                >
+                  <SelectValue
+                    placeholder={kind === "PACKAGE" ? "Choose a package" : "Choose a service"}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {options
+                    .filter((item) => item.id !== manualPredecessorId)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {kind === "SERVICE" && "packageName" in item
+                          ? `${item.name} · ${item.packageName}`
+                          : item.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
+            <Checkbox
+              checked={manualBlocking}
+              disabled={isBusy}
+              onCheckedChange={(checked) => setManualBlocking(checked === true)}
+            />
+            <span>
+              The first team must finish this handoff before the second team can
+              proceed.
+            </span>
+          </label>
+          <div className="space-y-2">
+            <Label htmlFor="manual-dependency-reason">
+              What do these teams need to hand off or coordinate?
+            </Label>
+            <Textarea
+              id="manual-dependency-reason"
+              className="min-h-20"
+              disabled={isBusy}
+              placeholder={
+                manualBlocking
+                  ? "Describe what must be ready first."
+                  : "Describe what the teams need to coordinate."
+              }
+              value={manualReason}
+              onChange={(event) => setManualReason(event.target.value)}
+            />
+          </div>
+          {exists ? (
+            <InlineNotice
+              icon={<Icon name="InfoCircle" size={16} />}
+              title="This link already exists"
+              tone="info"
+            >
+              Choose a different pair of packages or services, or review the
+              existing connection in the timeline.
+            </InlineNotice>
+          ) : null}
+          <div className="flex justify-end">
+            <MainButton
+              isDisabled={
+                isBusy ||
+                !manualPredecessorId ||
+                !manualSuccessorId ||
+                !manualReason.trim() ||
+                Boolean(duplicate)
+              }
+              isLoading={
+                createPackageDependency.isPending ||
+                createServiceDependency.isPending
+              }
+              onClick={addManualLink}
+            >
+              Add link
+            </MainButton>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderManagedLink = (
+    kind: SuggestionKind,
+    dependency: PackageDependency | ServiceDependency,
+  ) => {
+    const isPackageLink = kind === "PACKAGE";
+    const predecessorId = isPackageLink
+      ? (dependency as PackageDependency).predecessorPackageId
+      : (dependency as ServiceDependency).predecessorServiceId;
+    const successorId = isPackageLink
+      ? (dependency as PackageDependency).successorPackageId
+      : (dependency as ServiceDependency).successorServiceId;
+    const from = isPackageLink
+      ? packageNames.get(predecessorId) ?? "Unavailable package"
+      : serviceDetails.get(predecessorId)?.name ?? "Unavailable service";
+    const to = isPackageLink
+      ? packageNames.get(successorId) ?? "Unavailable package"
+      : serviceDetails.get(successorId)?.name ?? "Unavailable service";
+    const packageForService = (id: string) => {
+      const packageId = serviceDetails.get(id)?.packageId;
+      return packageNames.get(packageId ?? "") ?? "Unavailable package";
+    };
+    const status = dependency.status;
+    const isActive = status !== "WAIVED";
+    const updateStatus = () => {
+      const nextStatus = isActive ? "WAIVED" : "ACTIVE";
+      const onSuccess = () =>
+        feedback.success(
+          isActive ? "Link marked no longer needed." : "Link restored.",
+        );
+      const onError = (error: unknown) =>
+        feedback.error(error, "Unable to update this link.");
+      if (isPackageLink) {
+        setPackageDependencyStatus.mutate(
+          { dependencyId: dependency.id, status: nextStatus },
+          { onSuccess, onError },
+        );
+      } else {
+        setServiceDependencyStatus.mutate(
+          { dependencyId: dependency.id, status: nextStatus },
+          { onSuccess, onError },
+        );
+      }
+    };
+
+    return (
+      <article
+        className="rounded-lg border border-border bg-surface p-4"
+        key={`${kind}-${dependency.id}`}
+      >
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              {dependency.blocking ? "Must happen first" : "Coordination"}
+            </Badge>
+            <Badge
+              variant={
+                status === "ACTIVE"
+                  ? "warning"
+                  : status === "SATISFIED"
+                    ? "success"
+                    : "secondary"
+              }
+            >
+              {status === "SATISFIED"
+                ? "Ready"
+                : status === "WAIVED"
+                  ? "No longer needed"
+                  : "Active"}
+            </Badge>
+            <MainButton
+              className="ml-auto shrink-0"
+              isDisabled={isBusy}
+              isLoading={
+                isPackageLink
+                  ? setPackageDependencyStatus.isPending
+                  : setServiceDependencyStatus.isPending
+              }
+              size="sm"
+              variant="outline"
+              onClick={updateStatus}
+            >
+              {isActive ? "Mark no longer needed" : "Restore link"}
+            </MainButton>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] sm:items-center">
+            <div className="min-w-0">
+              <p className="m-0 break-words text-sm font-medium text-foreground">
+                {from}
+              </p>
+              {!isPackageLink ? (
+                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs font-normal leading-tight" variant="info">
+                  Package: {packageForService(predecessorId)}
+                </Badge>
+              ) : null}
+            </div>
+            <span className="hidden justify-center sm:flex">
+              <Icon aria-hidden="true" className="text-foreground-muted" name="ChevronRightCircle" size={20} />
+            </span>
+            <div className="min-w-0 sm:text-right">
+              <p className="m-0 break-words text-sm font-medium text-foreground">
+                {to}
+              </p>
+              {!isPackageLink ? (
+                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs font-normal leading-tight" variant="info">
+                  Package: {packageForService(successorId)}
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+          <p className="m-0 text-sm text-foreground-muted">
+            {dependency.reason ?? "No handoff note added."}
+          </p>
+        </div>
+      </article>
+    );
+  };
+
+  const renderManagedLinks = (kind: SuggestionKind) => {
+    const items = kind === "PACKAGE" ? dependencies : serviceDependencies;
+    const shown = items.slice(0, visibleLimit);
+    return items.length ? (
+      <div className="space-y-3">
+        {shown.map((item) => renderManagedLink(kind, item))}
+        {shown.length < items.length ? (
+          <MainButton
+            variant="outline"
+            onClick={() => setVisibleLimit((current) => current + REVIEW_PAGE_SIZE)}
+          >
+            Show more ({items.length - shown.length} remaining)
+          </MainButton>
+        ) : null}
+      </div>
+    ) : (
+      <div className="rounded-lg bg-surface-subtle p-5 text-sm text-foreground-muted">
+        No {kind === "PACKAGE" ? "package" : "service"} links yet. Add one when the teams need to coordinate.
+      </div>
+    );
+  };
+
+  const renderDependencyManager = () => (
+    <div className="flex flex-col gap-5">
+      <InlineNotice
+        icon={<Icon name="InfoCircle" size={16} />}
+        title={
+          currentLinkCount
+            ? `${currentLinkCount} current link${currentLinkCount === 1 ? "" : "s"}`
+            : "No current links"
+        }
+        tone="info"
+      >
+        {currentLinkCount
+          ? "Review links by type. You can mark a link no longer needed without deleting its history, restore it later, or add a corrected link."
+          : "All recorded links are marked no longer needed. Restore one or add a new link to the plan."}
+      </InlineNotice>
+      <Tabs
+        className="gap-4"
+        value={managedKind}
+        onValueChange={(value) => setManagedKind(value as SuggestionKind)}
+      >
+        <TabsList aria-label="Dependency type" variant="pill">
+          <TabsTrigger value="PACKAGE">
+            <Icon aria-hidden="true" name="Briefcase" size={16} />
+            Packages ({dependencies.length})
+          </TabsTrigger>
+          <TabsTrigger value="SERVICE">
+            <Icon aria-hidden="true" name="TaskSquare" size={16} />
+            Services ({serviceDependencies.length})
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="PACKAGE">{renderManagedLinks("PACKAGE")}</TabsContent>
+        <TabsContent value="SERVICE">{renderManagedLinks("SERVICE")}</TabsContent>
+      </Tabs>
+    </div>
+  );
+
   const renderReviewGroup = (kind: SuggestionKind) => {
     const matching = visibleSuggestionsFor(kind);
     const shown = matching.slice(0, visibleLimit);
@@ -582,26 +1148,82 @@ export function DependencySetupFlow({
     );
   };
 
+  const isManagingDependencies =
+    !manualOnly && hasDependencyRecords && !showReview && !manualStarted;
+
   return (
     <AppDialog
-      className={showReview ? "sm:max-w-5xl" : "sm:max-w-3xl"}
+      className={showReview ? "sm:max-w-5xl" : isManagingDependencies ? "sm:max-w-4xl" : "sm:max-w-3xl"}
       showSeparators={false}
       description={
-        showReview
+        manualOnly
+          ? manualLinkResult
+            ? "This service handoff is now part of the event plan."
+            : "Add service handoffs across the packages you manage."
+          : showReview
           ? "Review package and service links. Only selected links are added when you confirm."
-          : "Choose suggested links or add them yourself from a package."
+          : isManagingDependencies
+            ? "Update the package and service links that shape this plan."
+          : manualLinkResult
+            ? "This connection is now part of the event plan."
+            : "Choose suggested package and service links, then review them before they are added."
       }
       open={open}
-      title={showReview ? "Review suggested connections" : "Set up connections"}
+      title={
+        manualOnly
+          ? manualLinkResult ? "Service link added" : "Add service links"
+          : manualLinkResult
+            ? "Connection added"
+          : showReview
+            ? "Review suggested connections"
+            : isManagingDependencies
+            ? "Edit dependencies"
+            : "Set up connections"
+      }
       onOpenChange={(next) => {
-        if (!next && status === "NOT_STARTED") {
+        if (
+          !next &&
+          !manualOnly &&
+          status === "NOT_STARTED" &&
+          !hasDependencyRecords
+        ) {
           defer();
           return;
         }
         onOpenChange(next);
       }}
       footer={
-        showReview ? (
+        manualOnly ? (
+          <div className="flex justify-end gap-2">
+            {manualLinkResult ? (
+              <MainButton
+                variant="outline"
+                onClick={() => setManualLinkResult(null)}
+              >
+                Add another link
+              </MainButton>
+            ) : null}
+            <MainButton onClick={() => onOpenChange(false)}>
+              {manualLinkResult ? "Done" : "Close"}
+            </MainButton>
+          </div>
+        ) : isManagingDependencies ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MainButton
+              isDisabled={isBusy}
+              variant="ghost"
+              onClick={finishManual}
+            >
+              Done
+            </MainButton>
+            <MainButton
+              isDisabled={isBusy}
+              onClick={startManual}
+            >
+              Add a link
+            </MainButton>
+          </div>
+        ) : showReview ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <MainButton
@@ -649,18 +1271,33 @@ export function DependencySetupFlow({
             </div>
           </div>
         ) : status === "IN_PROGRESS" || manualStarted ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <MainButton isDisabled={isBusy} variant="ghost" onClick={defer}>
-              Later
-            </MainButton>
-            <MainButton isDisabled={isBusy} onClick={finishManual}>
-              Mark setup complete
-            </MainButton>
-          </div>
+          manualLinkResult ? (
+            <div className="flex justify-end gap-2">
+              <MainButton
+                isDisabled={isBusy}
+                variant="outline"
+                onClick={() => setManualLinkResult(null)}
+              >
+                Add another link
+              </MainButton>
+              <MainButton isDisabled={isBusy} onClick={finishManualSetup}>
+                Done
+              </MainButton>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <MainButton isDisabled={isBusy} variant="ghost" onClick={() => onOpenChange(false)}>
+                Cancel
+              </MainButton>
+              <MainButton isDisabled={isBusy} onClick={finishManualSetup}>
+                Done
+              </MainButton>
+            </div>
+          )
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <MainButton isDisabled={isBusy} variant="ghost" onClick={defer}>
-              Do this later
+          <MainButton isDisabled={isBusy} variant="ghost" onClick={defer}>
+            Do this later
             </MainButton>
             <div className="flex flex-wrap justify-end gap-2">
               <MainButton
@@ -685,7 +1322,9 @@ export function DependencySetupFlow({
         )
       }
     >
-      {showReview ? (
+      {manualOnly ? (
+        manualLinkResult ? renderManualSuccess() : renderManualForm()
+      ) : showReview ? (
         <div className="flex flex-col gap-5">
           <InlineNotice
             icon={<Icon name="InfoCircle" size={16} />}
@@ -744,56 +1383,10 @@ export function DependencySetupFlow({
             </Tabs>
           )}
         </div>
+      ) : isManagingDependencies ? (
+        renderDependencyManager()
       ) : status === "IN_PROGRESS" || manualStarted ? (
-        <div className="flex flex-col gap-4">
-          <InlineNotice
-            icon={<Icon name="InfoCircle" size={16} />}
-            title="Add connections from a package"
-            tone="info"
-          >
-            Open a package and use its Dependencies tab to connect related work.
-            Come back here when you are done.
-          </InlineNotice>
-          <div className="space-y-2">
-            <Label htmlFor="dependency-manual-search">Find a package</Label>
-            <div className="relative">
-              <Icon
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-3 text-foreground-muted"
-                name="SearchNormal"
-                size={16}
-              />
-              <Input
-                id="dependency-manual-search"
-                className="pl-9"
-                placeholder="Search packages"
-                value={manualSearchTerm}
-                onChange={(event) => setManualSearchTerm(event.target.value)}
-              />
-            </div>
-            <p className="m-0 text-xs text-foreground-muted">
-              Showing {manualPackages.length} of {packages.length} packages
-            </p>
-          </div>
-          {manualPackages.length === 0 && (
-            <p className="m-0 rounded-lg bg-surface-subtle p-4 text-sm text-foreground-muted">
-              No packages match that search. Try another name.
-            </p>
-          )}
-          <div className="grid gap-2 sm:grid-cols-2">
-            {manualPackages.map((item) => (
-              <Link
-                className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle p-3 text-sm font-medium text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                href={`/events/${eventId}/coordination/packages/${item.id}?tab=dependencies`}
-                key={item.id}
-                onClick={() => onOpenChange(false)}
-              >
-                <span className="min-w-0 truncate">{item.name}</span>
-                <Icon aria-hidden="true" name="ArrowRight" size={16} />
-              </Link>
-            ))}
-          </div>
-        </div>
+        manualLinkResult ? renderManualSuccess() : renderManualForm()
       ) : (
         <div className="flex flex-col gap-3 text-sm text-foreground-muted">
           {status === "AI_REVIEW" && load.isError ? (
@@ -814,9 +1407,7 @@ export function DependencySetupFlow({
               Get suggested connections between packages and service teams.
             </li>
             <li>Review each suggestion before it is added.</li>
-            <li>
-              Or add connections yourself from a package’s Dependencies tab.
-            </li>
+            <li>Or add package and service links yourself in this workspace.</li>
           </ul>
         </div>
       )}

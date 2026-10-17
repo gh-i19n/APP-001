@@ -221,7 +221,11 @@ function PackageLeadAttentionPanel({
             </p>
             <MainButton
               className={cn('mt-3')}
-              href={`/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=${nextStep.tab}`}
+              href={
+                nextStep.tab === 'dependencies'
+                  ? `/events/${eventId}/coordination/timeline`
+                  : `/events/${eventId}/coordination/packages/${deliveryPackage.id}?tab=${nextStep.tab}`
+              }
               size="sm"
               variant="outline"
             >
@@ -423,6 +427,12 @@ export function MasterPlanView() {
         item.lifecycleStatus !== 'CANCELLED' &&
         item.lifecycleStatus !== 'CLOSED',
     ) ?? []
+  const activePackageIds = new Set(activePackages.map((item) => item.id))
+  const activeServiceIds = new Set(
+    activePackages.flatMap((item) =>
+      item.serviceEngagements.map((service) => service.id),
+    ),
+  )
   const currentTeamMemberId =
     teamQuery.data?.find((member) => member.userId === session?.user.id)?.id ??
     null
@@ -491,16 +501,28 @@ export function MasterPlanView() {
     activePackages.every((item) =>
       !['DRAFT', 'PLANNED'].includes(item.lifecycleStatus),
     )
+  const hasDependencyRecords =
+    (workspace?.dependencies.some(
+      (item) =>
+        activePackageIds.has(item.predecessorPackageId) &&
+        activePackageIds.has(item.successorPackageId),
+    ) ?? false) ||
+    (workspace?.serviceDependencies.some(
+      (item) =>
+        activeServiceIds.has(item.predecessorServiceId) &&
+        activeServiceIds.has(item.successorServiceId),
+    ) ?? false)
 
   useEffect(() => {
     if (
       allActivePackagePlansApproved &&
       canManageDependencies &&
-      dependencySetupStatus === 'NOT_STARTED'
+      dependencySetupStatus === 'NOT_STARTED' &&
+      !hasDependencyRecords
     ) {
       setDependencySetupOpen(true)
     }
-  }, [allActivePackagePlansApproved, canManageDependencies, dependencySetupStatus])
+  }, [allActivePackagePlansApproved, canManageDependencies, dependencySetupStatus, hasDependencyRecords])
 
   return (
     <DesignShell active="coordination">
@@ -553,7 +575,7 @@ export function MasterPlanView() {
             }
           />
 
-          {allActivePackagePlansApproved && canManageDependencies && dependencySetupStatus && dependencySetupStatus !== 'COMPLETED' ? (
+          {allActivePackagePlansApproved && canManageDependencies && dependencySetupStatus && dependencySetupStatus !== 'COMPLETED' && !hasDependencyRecords ? (
             <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-subtle p-5">
               <div className="flex min-w-0 items-start gap-3">
                 <Icon className="mt-0.5 shrink-0 text-primary" name="Diagram" size={18} />
@@ -589,6 +611,16 @@ export function MasterPlanView() {
               eventId={eventId}
               open={dependencySetupOpen}
               packages={activePackages}
+              dependencies={workspace.dependencies.filter(
+                (item) =>
+                  activePackageIds.has(item.predecessorPackageId) &&
+                  activePackageIds.has(item.successorPackageId),
+              )}
+              serviceDependencies={workspace.serviceDependencies.filter(
+                (item) =>
+                  activeServiceIds.has(item.predecessorServiceId) &&
+                  activeServiceIds.has(item.successorServiceId),
+              )}
               status={dependencySetupStatus}
               onOpenChange={setDependencySetupOpen}
             />

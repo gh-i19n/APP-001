@@ -16,8 +16,6 @@ import {
 } from "@eventorch/ui/components/alert";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Badge } from "@eventorch/ui/components/badge";
-import { Checkbox } from "@eventorch/ui/components/checkbox";
-import { Button } from "@eventorch/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -89,15 +87,10 @@ import {
   useAssignPackageEngagementCoordinatorMutation,
   useCoordinationCommercialWorkspace,
   useCoordinationCommercialPackageWorkspace,
-  useCreatePackageDependencyMutation,
-  useAssignPackageDependencyOwnerMutation,
-  useCreateServiceDependencyMutation,
   useAssignPackageDeliverableOwnerMutation,
   useRequestPackageDeliverableChangesMutation,
   useRemovePackageDeliverableMutation,
   useSetDeliveryPackageHealthMutation,
-  useSetPackageDependencyStatusMutation,
-  useSetServiceDependencyStatusMutation,
   useUpdateDeliveryPackageSetupMutation,
   useSubmitPackageDeliverableMutation,
   useStartPackageDeliverableMutation,
@@ -193,7 +186,7 @@ type PackageWorkspaceTab =
   | "budget"
   | "delivery"
   | "outputs"
-  | "dependencies";
+  | "decisions";
 
 /**
  * Turns the package's existing records into the short checklist an accountable
@@ -230,11 +223,10 @@ export function DeliveryPackageWorkspaceDialog({
   const requestedServiceId = searchParams.get("serviceId");
   const initialTab: PackageWorkspaceTab =
     requestedTab === "decisions"
-      ? "dependencies"
+      ? "decisions"
       : requestedTab === "budget" ||
           requestedTab === "delivery" ||
-          requestedTab === "outputs" ||
-          requestedTab === "dependencies"
+          requestedTab === "outputs"
         ? requestedTab
         : "overview";
   const addTeamMember = useAddPackageTeamMemberMutation(eventId);
@@ -245,14 +237,6 @@ export function DeliveryPackageWorkspaceDialog({
     page,
   );
   const workspace = page ? packageWorkspace : eventWorkspace;
-  const createPackageDependency = useCreatePackageDependencyMutation(eventId);
-  const assignPackageDependencyOwner =
-    useAssignPackageDependencyOwnerMutation(eventId);
-  const createServiceDependency = useCreateServiceDependencyMutation(eventId);
-  const setPackageDependencyStatus =
-    useSetPackageDependencyStatusMutation(eventId);
-  const setServiceDependencyStatus =
-    useSetServiceDependencyStatusMutation(eventId);
   const updateTask = useUpdateTask(eventId);
   const transition = useTransitionDeliveryPackageMutation(eventId);
   const schedule = useScheduleDeliveryPackageMutation(eventId);
@@ -298,8 +282,6 @@ export function DeliveryPackageWorkspaceDialog({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [riskOpen, setRiskOpen] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false);
-  const [packageDependencyOpen, setPackageDependencyOpen] = useState(false);
-  const [serviceDependencyOpen, setServiceDependencyOpen] = useState(false);
   const [targetDatesOpen, setTargetDatesOpen] = useState(false);
   const [reopenPlanOpen, setReopenPlanOpen] = useState(false);
   const [reviewChangesOpen, setReviewChangesOpen] = useState(false);
@@ -322,13 +304,6 @@ export function DeliveryPackageWorkspaceDialog({
   const [setupBudgetTreatment, setSetupBudgetTreatment] =
     useState<PackageBudgetTreatment>(deliveryPackage.budgetTreatment);
   const [activeTab, setActiveTab] = useState<PackageWorkspaceTab>(initialTab);
-  const [dependencyPredecessorId, setDependencyPredecessorId] = useState("");
-  const [packageDependencyBlocking, setPackageDependencyBlocking] = useState(true);
-  const [dependencyReason, setDependencyReason] = useState("");
-  const [servicePredecessorId, setServicePredecessorId] = useState("");
-  const [serviceSuccessorId, setServiceSuccessorId] = useState("");
-  const [serviceDependencyReason, setServiceDependencyReason] = useState("");
-  const [serviceDependencyBlocking, setServiceDependencyBlocking] = useState(true);
   const [targetStartDate, setTargetStartDate] = useState(
     deliveryPackage.targetStartDate ?? "",
   );
@@ -346,14 +321,13 @@ export function DeliveryPackageWorkspaceDialog({
       requestedTab === "budget" ||
       requestedTab === "delivery" ||
       requestedTab === "outputs" ||
-      requestedTab === "dependencies" ||
       requestedTab === "decisions"
     ) {
-      setActiveTab(
-        requestedTab === "decisions" ? "dependencies" : requestedTab,
-      );
+      setActiveTab(requestedTab);
+    } else if (page && requestedTab === "dependencies") {
+      router.replace(`/events/${eventId}/coordination/timeline`);
     }
-  }, []);
+  }, [eventId, page, requestedTab, router]);
   const packageAllocationAmount = deliveryPackage.allocations.reduce(
     (total, item) => total + item.amount,
     0,
@@ -436,10 +410,6 @@ export function DeliveryPackageWorkspaceDialog({
     authorizationSnapshot,
     "MANAGE_DEPENDENCIES",
   );
-  const dependencyPackageLocked = ["READY", "ACTIVE", "DELIVERED", "ACCEPTED"]
-    .includes(deliveryPackage.lifecycleStatus);
-  const canManageServiceDependencies = !dependencyPackageUnavailable &&
-    (canManageCrossPackageDependencies || (!dependencyPackageLocked && canManagePackage));
   const canManagePackageTeam =
     !confirmedPlanLocked &&
     canPackage(
@@ -538,40 +508,6 @@ export function DeliveryPackageWorkspaceDialog({
   const planningPackages = (
     workspace.data?.packages ?? [deliveryPackage]
   ).filter((item) => item.lifecycleStatus !== "CANCELLED");
-  const serviceDependencies = workspace.data?.serviceDependencies ?? [];
-  const packageDependencies = deliveryPackage.dependencies.filter(
-    (dependency) =>
-      dependency.predecessorPackageId === deliveryPackage.id ||
-      dependency.successorPackageId === deliveryPackage.id,
-  );
-  const packageServices = deliveryPackage.serviceEngagements;
-  const packageServiceDependencies = serviceDependencies.filter((dependency) =>
-    packageServices.some(
-      (service) =>
-        service.id === dependency.predecessorServiceId ||
-        service.id === dependency.successorServiceId,
-    ),
-  );
-  const planningServices = planningPackages.flatMap((item) => {
-    const services =
-      "services" in item ? item.services : item.serviceEngagements;
-    return services.map((service) => ({
-      ...service,
-      packageId: item.id,
-      packageName: item.name,
-    }));
-  });
-  const selectedDependencyTouchesPackage = planningServices.some(
-    (service) =>
-      service.packageId === deliveryPackage.id &&
-      (service.id === servicePredecessorId ||
-        service.id === serviceSuccessorId),
-  );
-  const serviceDependencyOptions = canManageCrossPackageDependencies
-    ? planningServices
-    : planningServices.filter(
-        (service) => service.packageId === deliveryPackage.id,
-      );
   const nextReadinessCheck = orderedChecks.find((check) => !check.complete);
   const nextReadinessAction = nextReadinessCheck
     ? readinessActionCopy(nextReadinessCheck, canManageCommercials)
@@ -825,8 +761,12 @@ export function DeliveryPackageWorkspaceDialog({
       else setActiveTab("outputs");
       return;
     }
-    if (code === "DECISIONS" || code === "DEPENDENCIES") {
-      setActiveTab("dependencies");
+    if (code === "DECISIONS") {
+      setActiveTab("decisions");
+      return;
+    }
+    if (code === "DEPENDENCIES") {
+      router.push(`/events/${eventId}/coordination/timeline`);
       return;
     }
     setReadinessOwnerId(accountable?.teamMemberId ?? "");
@@ -1366,7 +1306,7 @@ export function DeliveryPackageWorkspaceDialog({
               <TabsTrigger value="budget">Costs & funding</TabsTrigger>
               <TabsTrigger value="delivery">Services</TabsTrigger>
               <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
-              <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
+              <TabsTrigger value="decisions">Decisions</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
               {coordinationComplete ? (
@@ -2296,7 +2236,7 @@ export function DeliveryPackageWorkspaceDialog({
                 ) : null}
               </div>
             </TabsContent>
-            <TabsContent value="dependencies">
+            <TabsContent value="decisions">
               <div className={cn("space-y-5")}>
                 {deliveryPackage.decisions.length > 0 ? (
                   <PackageDecisionsDependenciesPanel
@@ -2313,621 +2253,15 @@ export function DeliveryPackageWorkspaceDialog({
                     }
                     showDependencies={false}
                   />
-                ) : null}
-                <InlineNotice
-                  icon={<Icon name="Diagram" size={16} />}
-                  title="Configure dependencies for this package"
-                  tone="neutral"
-                >
-                  Use this tab to define prerequisites and coordination handoffs. The
-                  dependency and timeline view is reference-only.
-                </InlineNotice>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Package dependencies</CardTitle>
-                    <CardDescription>
-                      Connect this package to work that must happen first or needs coordination.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className={cn("space-y-5")}>
-                    {packageDependencies.length ? (
-                      <div className={cn("space-y-2")}>
-                        {packageDependencies.map((dependency) => {
-                          const outgoing =
-                            dependency.predecessorPackageId ===
-                            deliveryPackage.id;
-                          const otherPackage = planningPackages.find(
-                            (item) =>
-                              item.id ===
-                              (outgoing
-                                ? dependency.successorPackageId
-                                : dependency.predecessorPackageId),
-                          );
-                          return (
-                            <div
-                              className={cn(
-                                "flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3",
-                              )}
-                              key={dependency.id}
-                            >
-                              <div className={cn("min-w-0")}>
-                                <div
-                                  className={cn(
-                                    "flex min-w-0 items-center gap-2 text-sm font-medium",
-                                  )}
-                                >
-                                  <span className={cn("truncate")}>
-                                    {outgoing
-                                      ? deliveryPackage.name
-                                      : (otherPackage?.name ??
-                                        "Unknown package")}
-                                  </span>
-                                  <Icon
-                                    aria-hidden="true"
-                                    className={cn(
-                                      "shrink-0 text-foreground-muted",
-                                    )}
-                                    name="ArrowRight"
-                                    size={16}
-                                  />
-                                  <span className={cn("truncate")}>
-                                    {outgoing
-                                      ? (otherPackage?.name ??
-                                        "Unknown package")
-                                      : deliveryPackage.name}
-                                  </span>
-                                </div>
-                                <p
-                                  className={cn(
-                                    "mt-1 text-xs text-foreground-muted",
-                                  )}
-                                >
-                                  {dependency.blocking
-                                    ? outgoing
-                                      ? "This package must be ready before the package on the right can proceed."
-                                      : "This package waits for the package on the left."
-                                    : "These packages coordinate; neither blocks the other."}
-                                </p>
-                                <p
-                                  className={cn(
-                                    "mt-1 text-xs text-foreground-muted",
-                                  )}
-                                >
-                                  {dependency.reason ||
-                                    "No handoff description recorded."}
-                                </p>
-                                {outgoing ? (
-                                  <p
-                                    className={cn(
-                                      "mt-1 text-xs text-foreground-muted",
-                                    )}
-                                  >
-                                    Follow-through:{" "}
-                                    {dependency.ownerPackageMemberId
-                                      ? (packageMemberNameById.get(
-                                          dependency.ownerPackageMemberId,
-                                        ) ?? "Former package member")
-                                      : "Not assigned"}
-                                  </p>
-                                ) : null}
-                              </div>
-                              <div className={cn("flex items-center gap-2")}>
-                                {outgoing &&
-                                dependency.status === "ACTIVE" &&
-                                canManagePackage ? (
-                                  <Select
-                                    disabled={
-                                      assignPackageDependencyOwner.isPending
-                                    }
-                                    value={
-                                      dependency.ownerPackageMemberId ??
-                                      undefined
-                                    }
-                                    onValueChange={async (
-                                      ownerPackageMemberId,
-                                    ) => {
-                                      try {
-                                        await assignPackageDependencyOwner.mutateAsync(
-                                          {
-                                            packageId: deliveryPackage.id,
-                                            dependencyId: dependency.id,
-                                            ownerPackageMemberId,
-                                          },
-                                        );
-                                        feedback.success(
-                                          "Dependency owner assigned",
-                                        );
-                                      } catch (error) {
-                                        feedback.error(
-                                          error,
-                                          "Unable to assign the dependency owner.",
-                                        );
-                                      }
-                                    }}
-                                  >
-                                    <SelectTrigger
-                                      className={cn("w-52 text-xs")}
-                                    >
-                                      <SelectValue placeholder="Assign owner" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {serviceCoordinatorOptions.map(
-                                        (coordinator) => (
-                                          <SelectItem
-                                            key={coordinator.packageMemberId}
-                                            value={coordinator.packageMemberId}
-                                          >
-                                            {coordinator.name}
-                                          </SelectItem>
-                                        ),
-                                      )}
-                                    </SelectContent>
-                                  </Select>
-                                ) : null}
-                                <Badge
-                                  variant={
-                                    dependency.status === "SATISFIED"
-                                      ? "success"
-                                      : "outline"
-                                  }
-                                >
-                                  {dependency.status === "SATISFIED"
-                                    ? "Handoff ready"
-                                    : dependency.status === "WAIVED"
-                                      ? "Waived"
-                                      : "Waiting"}
-                                </Badge>
-                                {dependency.status === "ACTIVE" &&
-                                canManageCrossPackageDependencies ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={
-                                      setPackageDependencyStatus.isPending
-                                    }
-                                    onClick={() =>
-                                      setPackageDependencyStatus.mutate({
-                                        dependencyId: dependency.id,
-                                        status: "SATISFIED",
-                                      })
-                                    }
-                                  >
-                                    Mark handoff ready
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className={cn("text-sm text-foreground-muted")}>
-                        No package dependency is configured. This package can
-                        still be on track without a dependency.
-                      </p>
-                    )}
-                    {canManageCrossPackageDependencies ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => setPackageDependencyOpen(true)}
-                      >
-                        <Icon aria-hidden="true" name="Plus" size={16} />
-                        Add package dependency
-                      </Button>
-                    ) : null}
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Service dependencies</CardTitle>
-                    <CardDescription>
-                      Connect services that must be ready in sequence or need to coordinate. Vendors do not configure these links.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className={cn("space-y-5")}>
-                    {packageServiceDependencies.length ? (
-                      <div className={cn("space-y-2")}>
-                        {packageServiceDependencies.map((dependency) => {
-                          const predecessor = planningServices.find(
-                            (service) =>
-                              service.id === dependency.predecessorServiceId,
-                          );
-                          const successor = planningServices.find(
-                            (service) =>
-                              service.id === dependency.successorServiceId,
-                          );
-                          const canManageThisServiceDependency =
-                            (!dependencyPackageUnavailable && canManageCrossPackageDependencies) ||
-                            (!dependencyPackageLocked && canManagePackage &&
-                              predecessor?.packageId === deliveryPackage.id &&
-                              successor?.packageId === deliveryPackage.id);
-                          return (
-                            <div
-                              className={cn(
-                                "flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3",
-                              )}
-                              key={dependency.id}
-                            >
-                              <div className={cn("min-w-0")}>
-                                <div
-                                  className={cn(
-                                    "flex min-w-0 items-center gap-2 text-sm font-medium",
-                                  )}
-                                >
-                                  <span className={cn("truncate")}>
-                                    {predecessor?.name ?? "Unknown service"}
-                                  </span>
-                                  <Icon
-                                    aria-hidden="true"
-                                    className={cn(
-                                      "shrink-0 text-foreground-muted",
-                                    )}
-                                    name="ArrowRight"
-                                    size={16}
-                                  />
-                                  <span className={cn("truncate")}>
-                                    {successor?.name ?? "Unknown service"}
-                                  </span>
-                                </div>
-                                {predecessor &&
-                                successor &&
-                                predecessor.packageId !==
-                                  successor.packageId ? (
-                                  <p
-                                    className={cn(
-                                      "mt-1 text-xs text-foreground-muted",
-                                    )}
-                                  >
-                                    {predecessor.packageName} →{" "}
-                                    {successor.packageName}
-                                  </p>
-                                ) : null}
-                                <p
-                                  className={cn(
-                                    "mt-1 text-xs text-foreground-muted",
-                                  )}
-                                >
-                                  {dependency.reason ||
-                                    "No handoff description recorded."}
-                                </p>
-                                <p className="mt-1 text-xs text-foreground-muted">
-                                  {dependency.blocking
-                                    ? "The first service must be ready before the second can proceed."
-                                    : "These services coordinate; neither blocks the other."}
-                                </p>
-                              </div>
-                              <div className={cn("flex items-center gap-2")}>
-                                <Badge
-                                  variant={
-                                    dependency.status === "SATISFIED"
-                                      ? "success"
-                                      : "outline"
-                                  }
-                                >
-                                  {dependency.status === "SATISFIED"
-                                    ? "fulfilled"
-                                    : dependency.status.toLowerCase()}
-                                </Badge>
-                                {dependency.status === "ACTIVE" &&
-                                canManageThisServiceDependency ? (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={
-                                      setServiceDependencyStatus.isPending
-                                    }
-                                    onClick={() =>
-                                      setServiceDependencyStatus.mutate({
-                                        dependencyId: dependency.id,
-                                        status: "SATISFIED",
-                                      })
-                                    }
-                                  >
-                                    Mark fulfilled
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className={cn("text-sm text-foreground-muted")}>
-                        No service dependency is configured. Services can still
-                        progress independently.
-                      </p>
-                    )}
-                    {canManageServiceDependencies &&
-                    serviceDependencyOptions.length > 1 ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => setServiceDependencyOpen(true)}
-                      >
-                        <Icon aria-hidden="true" name="Plus" size={16} />
-                        Add service dependency
-                      </Button>
-                    ) : null}
-                  </CardContent>
-                </Card>
+                ) : (
+                  <p className={cn("text-sm text-foreground-muted")}>
+                    No package decisions have been recorded yet.
+                  </p>
+                )}
               </div>
             </TabsContent>
           </Tabs>
         </div>
-      </AppDialog>
-
-      <AppDialog
-        className={cn("sm:max-w-lg")}
-        description="Choose whether the package link is a prerequisite or a coordination handoff."
-        showSeparators={false}
-        footer={
-          <div className={cn("flex justify-end gap-2")}>
-            <MainButton
-              variant="ghost"
-              onClick={() => setPackageDependencyOpen(false)}
-            >
-              Cancel
-            </MainButton>
-            <MainButton
-              isDisabled={
-                !dependencyPredecessorId ||
-                !dependencyReason.trim() ||
-                createPackageDependency.isPending
-              }
-              isLoading={createPackageDependency.isPending}
-              onClick={() =>
-                createPackageDependency.mutate(
-                  {
-                    predecessorPackageId: dependencyPredecessorId,
-                    successorPackageId: deliveryPackage.id,
-                    dependencyType: "FS",
-                    blocking: packageDependencyBlocking,
-                    criticality: packageDependencyBlocking ? "HIGH" : "MEDIUM",
-                    reason: dependencyReason.trim(),
-                  },
-                  {
-                    onSuccess: () => {
-                      setDependencyPredecessorId("");
-                      setDependencyReason("");
-                      setPackageDependencyBlocking(true);
-                      setPackageDependencyOpen(false);
-                      feedback.success("Package dependency added");
-                    },
-                    onError: (error) =>
-                      feedback.error(
-                        error,
-                        "Unable to add package dependency.",
-                      ),
-                  },
-                )
-              }
-            >
-              Add dependency
-            </MainButton>
-          </div>
-        }
-        open={packageDependencyOpen}
-        title="Add package dependency"
-        onOpenChange={(next) => {
-          setPackageDependencyOpen(next);
-          if (!next) {
-            setDependencyPredecessorId("");
-            setDependencyReason("");
-            setPackageDependencyBlocking(true);
-          }
-        }}
-      >
-        <FieldGroup>
-          <div className={cn("grid gap-4 sm:grid-cols-2")}>
-            <Field>
-              <FieldLabel htmlFor="package-dependency-predecessor">
-                {packageDependencyBlocking ? "Ready first" : "Coordinating package"}
-              </FieldLabel>
-              <Select
-                value={dependencyPredecessorId}
-                onValueChange={setDependencyPredecessorId}
-              >
-                <SelectTrigger id="package-dependency-predecessor">
-                  <SelectValue placeholder="Choose a package" />
-                </SelectTrigger>
-                <SelectContent>
-                  {planningPackages
-                    .filter((item) => item.id !== deliveryPackage.id)
-                    .map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="package-dependency-successor">
-                {packageDependencyBlocking ? "Waiting on it" : "This package"}
-              </FieldLabel>
-              <Select disabled value={deliveryPackage.id}>
-                <SelectTrigger id="package-dependency-successor">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={deliveryPackage.id}>
-                    {deliveryPackage.name}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <label className={cn("flex items-start gap-3 text-sm text-foreground")}>
-            <Checkbox
-              checked={packageDependencyBlocking}
-              onCheckedChange={(checked) => setPackageDependencyBlocking(checked === true)}
-            />
-            <span>
-              The other package must be ready before this package can proceed.
-              Uncheck it when the teams only need to coordinate.
-            </span>
-          </label>
-          <Field>
-            <FieldLabel htmlFor="package-dependency-reason">
-              Handoff or coordination reason
-            </FieldLabel>
-            <Textarea
-              className={cn("min-h-24")}
-              id="package-dependency-reason"
-              placeholder={packageDependencyBlocking
-                ? "What must the other package provide before this one can proceed?"
-                : "What do these package teams need to coordinate?"}
-              value={dependencyReason}
-              onChange={(event) => setDependencyReason(event.target.value)}
-            />
-          </Field>
-        </FieldGroup>
-      </AppDialog>
-
-      <AppDialog
-        className={cn("sm:max-w-lg")}
-        description="Choose a service prerequisite or coordination handoff."
-        showSeparators={false}
-        footer={
-          <div className={cn("flex justify-end gap-2")}>
-            <MainButton
-              variant="ghost"
-              onClick={() => setServiceDependencyOpen(false)}
-            >
-              Cancel
-            </MainButton>
-            <MainButton
-              isDisabled={
-                !servicePredecessorId ||
-                !serviceSuccessorId ||
-                !selectedDependencyTouchesPackage ||
-                !serviceDependencyReason.trim() ||
-                createServiceDependency.isPending
-              }
-              isLoading={createServiceDependency.isPending}
-              onClick={() =>
-                createServiceDependency.mutate(
-                  {
-                    predecessorServiceId: servicePredecessorId,
-                    successorServiceId: serviceSuccessorId,
-                    blocking: serviceDependencyBlocking,
-                    reason: serviceDependencyReason.trim(),
-                  },
-                  {
-                    onSuccess: () => {
-                      setServicePredecessorId("");
-                      setServiceSuccessorId("");
-                      setServiceDependencyReason("");
-                      setServiceDependencyBlocking(true);
-                      setServiceDependencyOpen(false);
-                      feedback.success("Service dependency added");
-                    },
-                    onError: (error) =>
-                      feedback.error(
-                        error,
-                        "Unable to add service dependency.",
-                      ),
-                  },
-                )
-              }
-            >
-              Add dependency
-            </MainButton>
-          </div>
-        }
-        open={serviceDependencyOpen}
-        title="Add service dependency"
-        onOpenChange={(next) => {
-          setServiceDependencyOpen(next);
-          if (!next) {
-            setServicePredecessorId("");
-            setServiceSuccessorId("");
-            setServiceDependencyReason("");
-            setServiceDependencyBlocking(true);
-          }
-        }}
-      >
-        <FieldGroup>
-          <div className={cn("grid gap-4 sm:grid-cols-2")}>
-            <Field>
-              <FieldLabel htmlFor="service-dependency-predecessor">
-                {serviceDependencyBlocking ? "Enables" : "Coordinating service"}
-              </FieldLabel>
-              <Select
-                value={servicePredecessorId}
-                onValueChange={setServicePredecessorId}
-              >
-                <SelectTrigger id="service-dependency-predecessor">
-                  <SelectValue placeholder="Choose a service" />
-                </SelectTrigger>
-                <SelectContent>
-                  {serviceDependencyOptions
-                    .filter((service) => service.id !== serviceSuccessorId)
-                    .map((service) => (
-                      <SelectItem key={service.id} value={service.id}>
-                        {service.name} · {service.packageName}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="service-dependency-successor">
-                {serviceDependencyBlocking ? "Depends on it" : "Other service"}
-              </FieldLabel>
-              <Select
-                value={serviceSuccessorId}
-                onValueChange={setServiceSuccessorId}
-              >
-                <SelectTrigger id="service-dependency-successor">
-                  <SelectValue placeholder="Choose a service" />
-                </SelectTrigger>
-                <SelectContent>
-                  {serviceDependencyOptions
-                    .filter((service) => service.id !== servicePredecessorId)
-                    .map((service) => (
-                      <SelectItem key={service.id} value={service.id}>
-                        {service.name} · {service.packageName}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <label className={cn("flex items-start gap-3 text-sm text-foreground")}>
-            <Checkbox
-              checked={serviceDependencyBlocking}
-              onCheckedChange={(checked) => setServiceDependencyBlocking(checked === true)}
-            />
-            <span>
-              This service must be ready before the other service can proceed.
-              Uncheck it when the teams only need to coordinate.
-            </span>
-          </label>
-          {!selectedDependencyTouchesPackage ? (
-            <p className={cn("text-xs text-foreground-muted")}>
-              Choose at least one service from {deliveryPackage.name}; this page
-              only adds handoffs connected to this package.
-            </p>
-          ) : null}
-          <Field>
-            <FieldLabel htmlFor="service-dependency-reason">
-              Handoff or coordination reason
-            </FieldLabel>
-            <Textarea
-              className={cn("min-h-24")}
-              id="service-dependency-reason"
-              placeholder={serviceDependencyBlocking
-                ? "What must the first service provide before the other can proceed?"
-                : "What do these service teams need to coordinate?"}
-              value={serviceDependencyReason}
-              onChange={(event) =>
-                setServiceDependencyReason(event.target.value)
-              }
-            />
-          </Field>
-        </FieldGroup>
       </AppDialog>
 
       <AppDialog
