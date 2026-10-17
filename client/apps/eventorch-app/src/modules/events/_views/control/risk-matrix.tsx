@@ -69,7 +69,7 @@ export function RiskMatrix({
   return (
     <section
       aria-labelledby="risk-matrix-title"
-      className={cn("rounded-lg border border-border bg-surface p-4 sm:p-5")}
+      className={cn("rounded-lg border border-border bg-surface p-5 sm:p-6")}
     >
       <div className={cn("flex items-baseline justify-between gap-2")}>
         <h2 className={cn("m-0 text-lg font-semibold")} id="risk-matrix-title">
@@ -79,21 +79,19 @@ export function RiskMatrix({
           {risks.length} plotted
         </span>
       </div>
-      <p className={cn("mb-0 mt-1 text-sm text-foreground-muted")}>
+      <p className={cn("mb-0 mt-2 text-sm leading-6 text-foreground-muted")}>
         Select a populated square to filter the risk table.
       </p>
 
       <div
         aria-label="Risk likelihood and impact matrix"
-        className={cn("mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-2")}
+        className={cn("mt-6 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-2")}
         role="group"
       >
-        <span
-          className={cn("self-center justify-self-center text-xs font-medium text-foreground-muted [writing-mode:vertical-rl] rotate-180")}
-        >
-          Impact
+        <span className={cn("col-start-3 text-center text-xs font-medium text-foreground-muted")}>
+          Likelihood
         </span>
-        <div className={cn("grid grid-cols-4 gap-1 text-center")}>
+        <div className={cn("col-start-3 grid grid-cols-4 gap-2 text-center")}>
           {likelihoodLevels.map((level) => (
             <span
               className={cn("text-xs text-foreground-muted")}
@@ -103,8 +101,12 @@ export function RiskMatrix({
             </span>
           ))}
         </div>
-
-        <div className={cn("grid grid-rows-4 gap-1")}>
+        <span
+          className={cn("row-start-3 self-center justify-self-center text-xs font-medium text-foreground-muted [writing-mode:vertical-rl] rotate-180")}
+        >
+          Impact
+        </span>
+        <div className={cn("row-start-3 grid grid-rows-4 gap-2")}>
           {impactLevels.map((level) => (
             <span
               className={cn("flex items-center text-xs text-foreground-muted")}
@@ -114,7 +116,7 @@ export function RiskMatrix({
             </span>
           ))}
         </div>
-        <div className={cn("grid grid-cols-4 gap-1")}>
+        <div className={cn("row-start-3 grid grid-cols-4 gap-2")}>
           {impactLevels.flatMap((impact) =>
             likelihoodLevels.map((likelihood) => {
               const position = { impact, likelihood };
@@ -161,8 +163,8 @@ export function RiskMatrix({
         </div>
       </div>
 
-      <div className={cn("mt-3 grid gap-3")}>
-        <div aria-label="Exposure bands" className={cn("grid grid-cols-2 gap-x-2 gap-y-1")} role="group">
+      <div className={cn("mt-5 grid gap-4")}>
+        <div aria-label="Exposure bands" className={cn("grid grid-cols-2 gap-x-4 gap-y-2")} role="group">
           {exposureBands.map((band) => (
             <span className={cn("inline-flex items-center gap-1.5 text-xs text-foreground-muted")} key={band}>
               <span aria-hidden="true" className={cn("size-3 rounded-sm border", bandClasses[band])} />

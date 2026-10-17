@@ -211,8 +211,8 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
       <div className={cn("mt-4 flex gap-2")}><MainButton type="button" size="sm" disabled={saving || team.isPending || team.isError} onClick={save}>Save risk</MainButton>
         <MainButton type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>Cancel</MainButton></div>
     </section> : null}
-    {!risksQuery.isPending && !risksQuery.isError ? <div className={cn("mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12")}>
-      <div className={cn("min-w-0 space-y-8 lg:col-span-8")}>
+    {!risksQuery.isPending && !risksQuery.isError ? <div className={cn("mt-8 grid grid-cols-1 gap-8 xl:grid-cols-12")}>
+      <div className={cn("min-w-0 space-y-10 xl:col-span-8")}>
         <RiskTable
           title={`Current risks and signals · ${visibleCandidates.length + visibleActive.length}${matrixPosition ? ` of ${matrixRisks.length}` : ""}`}
           description="Review each signal, then add it to the register or manage an existing risk."
@@ -232,7 +232,7 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
             personName={personName} packageName={packageName} explainEvidence={explainEvidence} onEdit={edit} onDecide={decide} /></div>
         </details> : null}
       </div>
-      <aside className={cn("grid content-start gap-5 lg:col-span-4")}>
+      <aside className={cn("grid content-start gap-6 xl:col-span-4")}>
         <RiskMatrix
           risks={matrixRisks}
           selectedPosition={matrixPosition}
@@ -256,18 +256,16 @@ function RiskTable({ title, description, risks, emptyMessage, canManage, canAcce
   return <section className={cn("min-w-0")}>
     <h2 className={cn("text-lg font-semibold")}>{title}</h2>
     {description ? <p className={cn("mt-1 text-sm text-foreground-muted")}>{description}</p> : null}
-    {risks.length ? <Table aria-label={title} className={cn("mt-4 w-full table-fixed")}>
+    {risks.length ? <Table aria-label={title} className={cn("w-full min-w-2xl table-fixed")} containerClassName={cn("mt-5")}>
       <colgroup>
-        <col className={cn("w-2/5")} />
-        <col className={cn("w-1/4")} />
-        <col className={cn("w-1/12")} />
-        <col className={cn("w-1/12")} />
+        <col className={cn("w-1/2")} />
+        <col className={cn("w-1/6")} />
+        <col className={cn("w-1/6")} />
         <col className={cn("w-1/6")} />
       </colgroup>
       <TableHeader>
         <TableRow className={cn("border-b-0 bg-surface-subtle hover:bg-surface-subtle")}>
-          <TableHead className={cn("text-xs normal-case tracking-normal")}>Risk</TableHead>
-          <TableHead className={cn("text-xs normal-case tracking-normal")}>Package</TableHead>
+          <TableHead className={cn("text-xs normal-case tracking-normal")}>Risk and package</TableHead>
           <TableHead className={cn("text-xs normal-case tracking-normal")}>Likelihood</TableHead>
           <TableHead className={cn("text-xs normal-case tracking-normal")}>Impact</TableHead>
           <TableHead className={cn("text-right text-xs normal-case tracking-normal")}>Review</TableHead>
@@ -320,14 +318,16 @@ function RiskTableRows({ risk, canManage, canAccept, expanded, onToggle, onClose
   const headline = riskQueueHeadline(risk);
   return <>
     <TableRow className={cn("border-b-0 odd:bg-surface-subtle/50 hover:bg-surface-hover")}>
-      <TableCell className={cn("min-w-0") }>
+      <TableCell className={cn("min-w-0 py-5") }>
         <div className={cn("flex flex-wrap items-center gap-2")}>
           <Badge variant="secondary">{statusLabel}</Badge>
           <span className={cn("text-xs text-foreground-muted")}>{sourceLabel}</span>
         </div>
-        <p className={cn("mb-0 mt-2 break-words text-sm font-medium leading-5")}>{headline}</p>
+        <p className={cn("mb-0 mt-3 break-words text-sm font-medium leading-6")}>{headline}</p>
+        <p className={cn("mb-0 mt-2 break-words text-xs text-foreground-muted")}>
+          {packageName(risk.affectedPackageId) ?? "Event-wide"}
+        </p>
       </TableCell>
-      <TableCell className={cn("break-words text-sm")}>{packageName(risk.affectedPackageId) ?? "Event-wide"}</TableCell>
       <TableCell className={cn("text-sm capitalize")}>{risk.likelihood.toLowerCase()}</TableCell>
       <TableCell className={cn("text-sm capitalize")}>{risk.impact.toLowerCase()}</TableCell>
       <TableCell className={cn("text-right")}>
@@ -338,7 +338,7 @@ function RiskTableRows({ risk, canManage, canAccept, expanded, onToggle, onClose
       </TableCell>
     </TableRow>
     {expanded ? <TableRow className={cn("border-b-0 hover:bg-transparent")}>
-      <TableCell className={cn("bg-surface-subtle px-4 pt-0 pb-4")} colSpan={5}>
+      <TableCell className={cn("bg-surface-subtle px-4 pt-0 pb-4")} colSpan={4}>
         <section aria-label="Risk details" className={cn("grid gap-4 rounded-md bg-surface-subtle p-3 sm:p-4")}>
           <div className={cn("flex flex-wrap items-center justify-between gap-3")}>
             <h3 className={cn("m-0 text-sm font-semibold")}>Review context</h3>
