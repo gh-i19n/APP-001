@@ -118,10 +118,21 @@ export type GraphOverlay = "risks" | "blockers";
 const GRAPH_OVERLAYS: readonly {
   readonly value: GraphOverlay;
   readonly label: string;
+  readonly ariaLabel: string;
   readonly icon: AnyIconName;
 }[] = [
-  { value: "risks", label: "Risks", icon: "Danger" },
-  { value: "blockers", label: "Prerequisites", icon: "Diagram" },
+  {
+    value: "risks",
+    label: "Risks",
+    ariaLabel: "Toggle risks overlay",
+    icon: "Danger",
+  },
+  {
+    value: "blockers",
+    label: "Highlight prerequisites",
+    ariaLabel: "Highlight prerequisites in the graph",
+    icon: "Diagram",
+  },
 ];
 
 export function OverlayToggle({
@@ -144,7 +155,7 @@ export function OverlayToggle({
     >
       {GRAPH_OVERLAYS.map((overlay) => (
         <ToggleGroupItem
-          aria-label={`Toggle ${overlay.label} overlay`}
+          aria-label={overlay.ariaLabel}
           className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
           key={overlay.value}
           value={overlay.value}

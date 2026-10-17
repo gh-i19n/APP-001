@@ -704,10 +704,12 @@ function PackagePlanningCanvas({
           (item.predecessorPackageId === selectedPackageId ||
             item.successorPackageId === selectedPackageId);
         const dimmed = !!selectedPackageId && !selectionHit;
-        const emphasizePrerequisite = overlays.includes("blockers") && plannedPrerequisite;
+        const highlightingPrerequisites = overlays.includes("blockers");
+        const emphasizePrerequisite = highlightingPrerequisites && plannedPrerequisite;
         const color = item.status === "SATISFIED"
             ? "var(--foreground-muted)"
             : "var(--primary)";
+        const edgeColor = emphasizePrerequisite ? "var(--warning)" : color;
         const lagDescription = item.lagDays
           ? `, with a ${item.lagDays}-day delay`
           : "";
@@ -723,15 +725,21 @@ function PackagePlanningCanvas({
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color,
+            color: edgeColor,
             width: 12,
             height: 12,
           },
           style: {
-            stroke: color,
+            stroke: edgeColor,
             strokeDasharray: "none",
-            strokeWidth: critical || emphasizePrerequisite ? 2 : 1.5,
-            opacity: dimmed ? 0.2 : item.status === "SATISFIED" ? 0.6 : 1,
+            strokeWidth: emphasizePrerequisite ? 3 : critical ? 2 : 1.5,
+            opacity: dimmed
+              ? 0.2
+              : highlightingPrerequisites && !plannedPrerequisite
+                ? 0.18
+                : item.status === "SATISFIED"
+                  ? 0.6
+                  : 1,
           },
         };
       });
@@ -1144,10 +1152,23 @@ function PackagePlanningCanvas({
                 <Controls position="bottom-right" showInteractive={false} />
                 <Panel position="top-left">
                   <div className="space-y-1.5 rounded-md border border-border bg-surface/90 px-3 py-2 text-xs text-foreground-muted backdrop-blur">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
-                      Planned prerequisite
-                    </div>
+                    {overlays.includes("blockers") ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-block h-0.5 w-5 rounded-full bg-warning" />
+                          Must happen first
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-block h-0.5 w-5 rounded-full bg-foreground-muted" />
+                          Other links
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
+                        Dependency link
+                      </div>
+                    )}
                     {showSuggestions ? (
                       <div className="flex items-center gap-2">
                         <span className="inline-block h-0.5 w-5 border-t border-dashed border-primary-subtle" />
