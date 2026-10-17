@@ -28,13 +28,12 @@ import {
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
   useCreatePackageDependencyMutation,
   useCreateServiceDependencyMutation,
   useApplyCoordinationDependencySuggestionsMutation,
-  useGenerateCoordinationDependencySuggestionsMutation,
   useGetCoordinationDependencySuggestionsMutation,
   useSetCoordinationDependencySetupStatusMutation,
   useSetPackageDependencyStatusMutation,
@@ -57,20 +56,14 @@ interface DependencySetupFlowProps {
   readonly dependencies?: readonly PackageDependency[];
   readonly serviceDependencies?: readonly ServiceDependency[];
   readonly manualOnly?: boolean;
-  readonly startInManualMode?: boolean;
-  readonly startInManageMode?: boolean;
   readonly allowedServicePackageIds?: readonly string[];
 }
 
 type SuggestionKind = CoordinationDependencySuggestion["kind"];
-type ReviewFilter = "ALL" | "SELECTED" | "UNSELECTED";
-const REVIEW_PAGE_SIZE = 20;
+type SuggestionFilter = "ALL" | "SELECTED" | "UNSELECTED";
+const SUGGESTION_PAGE_SIZE = 20;
 
-function suggestionLinkKey(item: CoordinationDependencySuggestion) {
-  return `${item.kind}:${item.predecessorId}:${item.successorId}`;
-}
-
-/** Planner-owned setup and review flow for event-wide package and service links. */
+/** Planner-owned editor for event-wide package and service links. */
 export function DependencySetupFlow({
   eventId,
   open,
@@ -80,8 +73,6 @@ export function DependencySetupFlow({
   dependencies = [],
   serviceDependencies = [],
   manualOnly = false,
-  startInManualMode = false,
-  startInManageMode = false,
   allowedServicePackageIds,
 }: DependencySetupFlowProps) {
   const [suggestions, setSuggestions] = useState<
@@ -94,9 +85,8 @@ export function DependencySetupFlow({
   const [blockingChoices, setBlockingChoices] = useState<
     Readonly<Record<string, boolean>>
   >({});
-  const [showReview, setShowReview] = useState(false);
+  const [showPreparedLinks, setShowPreparedLinks] = useState(false);
   const [loadAttempted, setLoadAttempted] = useState(false);
-  const manualStartHandled = useRef(false);
   const [manualStarted, setManualStarted] = useState(false);
   const [manualKind, setManualKind] = useState<SuggestionKind>("PACKAGE");
   const [manualPredecessorId, setManualPredecessorId] = useState("");
@@ -111,14 +101,12 @@ export function DependencySetupFlow({
     readonly blocking: boolean;
   } | null>(null);
   const [manualAddedCount, setManualAddedCount] = useState(0);
-  const [reviewKind, setReviewKind] = useState<SuggestionKind>("PACKAGE");
+  const [suggestionKind, setSuggestionKind] = useState<SuggestionKind>("PACKAGE");
   const [managedKind, setManagedKind] = useState<SuggestionKind>("PACKAGE");
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("ALL");
+  const [suggestionFilter, setSuggestionFilter] = useState<SuggestionFilter>("ALL");
   const [packageScope, setPackageScope] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
-  const [visibleLimit, setVisibleLimit] = useState(REVIEW_PAGE_SIZE);
-  const generate =
-    useGenerateCoordinationDependencySuggestionsMutation(eventId);
+  const [visibleLimit, setVisibleLimit] = useState(SUGGESTION_PAGE_SIZE);
   const load = useGetCoordinationDependencySuggestionsMutation(eventId);
   const apply = useApplyCoordinationDependencySuggestionsMutation(eventId);
   const setStatus = useSetCoordinationDependencySetupStatusMutation(eventId);
@@ -146,65 +134,72 @@ export function DependencySetupFlow({
     return new Map(items);
   }, [packages]);
 
-  const openReview = useCallback(
-    (
-      result: CoordinationDependencySuggestionSet,
-      preserveSelectedKeys?: ReadonlySet<string>,
-    ) => {
-      setSuggestions(result.suggestions);
+  const displayPreparedLinks = useCallback(
+    (result: CoordinationDependencySuggestionSet) => {
+      const availableSuggestions = result.suggestions.filter((item) =>
+        item.kind === "PACKAGE"
+          ? !dependencies.some(
+              (link) =>
+                link.status !== "WAIVED" &&
+                link.predecessorPackageId === item.predecessorId &&
+                link.successorPackageId === item.successorId,
+            )
+          : !serviceDependencies.some(
+              (link) =>
+                link.status !== "WAIVED" &&
+                link.predecessorServiceId === item.predecessorId &&
+                link.successorServiceId === item.successorId,
+            ),
+      );
+      setSuggestions(availableSuggestions);
       setSelectedIds(
         new Set(
-          result.suggestions
-            .filter((item) =>
-              preserveSelectedKeys
-                ? preserveSelectedKeys.has(suggestionLinkKey(item))
-                : item.confidence !== "LOW",
-            )
+          availableSuggestions
+            .filter((item) => item.confidence !== "LOW")
             .map((item) => item.id),
         ),
       );
       setReasons(
         Object.fromEntries(
-          result.suggestions.map((item) => [item.id, item.reason]),
+          availableSuggestions.map((item) => [item.id, item.reason]),
         ),
       );
       setBlockingChoices(
         Object.fromEntries(
-          result.suggestions.map((item) => [item.id, item.blocking]),
+          availableSuggestions.map((item) => [item.id, item.blocking]),
         ),
       );
-      setReviewKind(
-        result.suggestions.some((item) => item.kind === "PACKAGE")
+      setSuggestionKind(
+        availableSuggestions.some((item) => item.kind === "PACKAGE")
           ? "PACKAGE"
           : "SERVICE",
       );
-      setReviewFilter("ALL");
+      setSuggestionFilter("ALL");
       setPackageScope("ALL");
       setSearchTerm("");
-      setVisibleLimit(REVIEW_PAGE_SIZE);
-      setShowReview(true);
+      setVisibleLimit(SUGGESTION_PAGE_SIZE);
+      setShowPreparedLinks(true);
     },
-    [],
+    [dependencies, serviceDependencies],
   );
 
   useEffect(() => {
-    if (!open || startInManualMode || startInManageMode || status !== "AI_REVIEW") {
+    if (!open || status !== "AI_REVIEW") {
       setLoadAttempted(false);
       return;
     }
-    if (showReview || load.isPending || loadAttempted) return;
+    if (showPreparedLinks || load.isPending || loadAttempted) return;
     setLoadAttempted(true);
     load.mutate(undefined, {
-      onSuccess: (result) => openReview(result),
+      onSuccess: (result) => displayPreparedLinks(result),
       onError: (error) =>
         feedback.error(error, "Unable to reopen the saved suggestions."),
     });
-  }, [load, loadAttempted, open, openReview, showReview, startInManualMode, startInManageMode, status]);
+  }, [load, loadAttempted, open, displayPreparedLinks, showPreparedLinks, status]);
 
   useEffect(() => {
     if (!open) {
-      manualStartHandled.current = false;
-      setShowReview(false);
+      setShowPreparedLinks(false);
       setManualStarted(false);
       setManualKind("PACKAGE");
       setManualPredecessorId("");
@@ -220,26 +215,10 @@ export function DependencySetupFlow({
     if (manualOnly) setManualKind("SERVICE");
   }, [manualOnly]);
 
-  /** Saves a new AI draft for the planner to inspect before any graph write. */
-  const startAi = () => {
-    const preserveSelectedKeys = suggestions.length > 0
-      ? new Set(
-          suggestions
-            .filter((item) => selectedIds.has(item.id))
-            .map(suggestionLinkKey),
-        )
-      : undefined;
-    generate.mutate(undefined, {
-      onSuccess: (result) => openReview(result, preserveSelectedKeys),
-      onError: (error) =>
-        feedback.error(error, "Unable to prepare AI suggestions."),
-    });
-  };
-
   /** Keeps the dialog open so the planner can choose an editable package. */
   const startManual = useCallback(() => {
     const beginManualEntry = () => {
-      setShowReview(false);
+      setShowPreparedLinks(false);
       setManualKind("PACKAGE");
       setManualPredecessorId("");
       setManualSuccessorId("");
@@ -260,12 +239,6 @@ export function DependencySetupFlow({
     });
   }, [hasDependencyRecords, setStatus]);
 
-  useEffect(() => {
-    if (!open || !startInManualMode || manualStartHandled.current) return;
-    manualStartHandled.current = true;
-    startManual();
-  }, [open, startInManualMode, startManual]);
-
   /** Remembers that setup was postponed without changing dependency records. */
   const defer = () =>
     setStatus.mutate("DEFERRED", {
@@ -278,6 +251,17 @@ export function DependencySetupFlow({
   const finishManual = () => {
     if (status === "COMPLETED") {
       onOpenChange(false);
+      return;
+    }
+    if (status === "AI_REVIEW") {
+      apply.mutate([], {
+        onSuccess: () => {
+          onOpenChange(false);
+          feedback.success("Saved dependency links were kept.");
+        },
+        onError: (error) =>
+          feedback.error(error, "Could not finish dependency setup. Try again."),
+      });
       return;
     }
     setStatus.mutate("COMPLETED", {
@@ -347,7 +331,6 @@ export function DependencySetupFlow({
   };
 
   const isBusy =
-    generate.isPending ||
     load.isPending ||
     apply.isPending ||
     setStatus.isPending ||
@@ -382,7 +365,7 @@ export function DependencySetupFlow({
   ).length;
   const serviceSuggestionCount = suggestions.length - packageSuggestionCount;
   const packageCoverageMissing =
-    showReview &&
+    showPreparedLinks &&
     suggestions.length > 0 &&
     packageSuggestionCount === 0 &&
     packages.filter((item) => !["CANCELLED", "CLOSED"].includes(item.lifecycleStatus)).length > 1 &&
@@ -519,9 +502,9 @@ export function DependencySetupFlow({
     return suggestions
       .filter((item) => {
         if (item.kind !== kind) return false;
-        if (reviewFilter === "SELECTED" && !selectedIds.has(item.id))
+        if (suggestionFilter === "SELECTED" && !selectedIds.has(item.id))
           return false;
-        if (reviewFilter === "UNSELECTED" && selectedIds.has(item.id))
+        if (suggestionFilter === "UNSELECTED" && selectedIds.has(item.id))
           return false;
         if (
           packageScope !== "ALL" &&
@@ -988,7 +971,7 @@ export function DependencySetupFlow({
         {shown.length < items.length ? (
           <MainButton
             variant="outline"
-            onClick={() => setVisibleLimit((current) => current + REVIEW_PAGE_SIZE)}
+            onClick={() => setVisibleLimit((current) => current + SUGGESTION_PAGE_SIZE)}
           >
             Show more ({items.length - shown.length} remaining)
           </MainButton>
@@ -1013,7 +996,7 @@ export function DependencySetupFlow({
         tone="info"
       >
         {currentLinkCount
-          ? "Review links by type. You can mark a link no longer needed without deleting its history, restore it later, or add a corrected link."
+          ? "Manage package and service links. You can mark a link no longer needed without deleting its history, restore it later, or add a corrected link."
           : "All recorded links are marked no longer needed. Restore one or add a new link to the plan."}
       </InlineNotice>
       <Tabs
@@ -1037,7 +1020,7 @@ export function DependencySetupFlow({
     </div>
   );
 
-  const renderReviewGroup = (kind: SuggestionKind) => {
+  const renderSuggestionGroup = (kind: SuggestionKind) => {
     const matching = visibleSuggestionsFor(kind);
     const shown = matching.slice(0, visibleLimit);
     const groups = new Map<string, CoordinationDependencySuggestion[]>();
@@ -1051,7 +1034,7 @@ export function DependencySetupFlow({
     const hasFilters =
       searchTerm.trim().length > 0 ||
       packageScope !== "ALL" ||
-      reviewFilter !== "ALL";
+      suggestionFilter !== "ALL";
 
     return (
       <div className="space-y-9">
@@ -1063,7 +1046,7 @@ export function DependencySetupFlow({
           </p>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
             <div className="space-y-2">
-              <Label htmlFor="dependency-review-search">Find a link</Label>
+              <Label htmlFor="dependency-editor-search">Find a link</Label>
               <div className="relative">
                 <Icon
                   aria-hidden="true"
@@ -1072,31 +1055,31 @@ export function DependencySetupFlow({
                   size={16}
                 />
                 <Input
-                  id="dependency-review-search"
+                  id="dependency-editor-search"
                   className="pl-9"
                   placeholder="Search work or reason"
                   value={searchTerm}
                   onChange={(event) => {
                     setSearchTerm(event.target.value);
-                    setVisibleLimit(REVIEW_PAGE_SIZE);
+                    setVisibleLimit(SUGGESTION_PAGE_SIZE);
                   }}
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dependency-review-package">
+              <Label htmlFor="dependency-editor-package">
                 Package involved
               </Label>
               <Select
                 value={packageScope}
                 onValueChange={(value) => {
                   setPackageScope(value);
-                  setVisibleLimit(REVIEW_PAGE_SIZE);
+                  setVisibleLimit(SUGGESTION_PAGE_SIZE);
                 }}
               >
                 <SelectTrigger
                   className="w-full"
-                  id="dependency-review-package"
+                  id="dependency-editor-package"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -1113,15 +1096,15 @@ export function DependencySetupFlow({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dependency-review-filter">Show</Label>
+              <Label htmlFor="dependency-editor-filter">Show</Label>
               <Select
-                value={reviewFilter}
+                value={suggestionFilter}
                 onValueChange={(value) => {
-                  setReviewFilter(value as ReviewFilter);
-                  setVisibleLimit(REVIEW_PAGE_SIZE);
+                  setSuggestionFilter(value as SuggestionFilter);
+                  setVisibleLimit(SUGGESTION_PAGE_SIZE);
                 }}
               >
-                <SelectTrigger className="w-full" id="dependency-review-filter">
+                <SelectTrigger className="w-full" id="dependency-editor-filter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1140,8 +1123,8 @@ export function DependencySetupFlow({
               onClick={() => {
                 setSearchTerm("");
                 setPackageScope("ALL");
-                setReviewFilter("ALL");
-                setVisibleLimit(REVIEW_PAGE_SIZE);
+                setSuggestionFilter("ALL");
+                setVisibleLimit(SUGGESTION_PAGE_SIZE);
               }}
             >
               Clear filters
@@ -1173,7 +1156,7 @@ export function DependencySetupFlow({
               <MainButton
                 variant="outline"
                 onClick={() =>
-                  setVisibleLimit((current) => current + REVIEW_PAGE_SIZE)
+                  setVisibleLimit((current) => current + SUGGESTION_PAGE_SIZE)
                 }
               >
                 Show more ({matching.length - shown.length} remaining)
@@ -1186,24 +1169,24 @@ export function DependencySetupFlow({
   };
 
   const isManagingDependencies =
-    !manualOnly && hasDependencyRecords && !showReview && !manualStarted;
+    !manualOnly && hasDependencyRecords && !showPreparedLinks && !manualStarted;
 
   return (
     <AppDialog
-      className={showReview ? "sm:max-w-5xl" : isManagingDependencies ? "sm:max-w-4xl" : "sm:max-w-3xl"}
+      className={showPreparedLinks ? "sm:max-w-5xl" : isManagingDependencies ? "sm:max-w-4xl" : "sm:max-w-3xl"}
       showSeparators={false}
       description={
         manualOnly
           ? manualLinkResult
             ? "This service handoff is now part of the event plan."
             : "Add service handoffs across the packages you manage."
-          : showReview
-          ? "Review package and service links. Only selected links are added when you confirm."
+          : showPreparedLinks
+          ? "Choose the suggested package and service links to add. Only your selected links become part of the plan."
           : isManagingDependencies
             ? "Update the package and service links that shape this plan."
           : manualLinkResult
             ? "This connection is now part of the event plan."
-            : "Choose suggested package and service links, then review them before they are added."
+            : "Add package and service links to show what must happen first and where teams need to coordinate."
       }
       open={open}
       title={
@@ -1211,8 +1194,10 @@ export function DependencySetupFlow({
           ? manualLinkResult ? "Service link added" : "Add service links"
           : manualLinkResult
             ? "Connection added"
-          : showReview
-            ? "Review suggested connections"
+          : showPreparedLinks
+            ? hasDependencyRecords
+              ? "Edit dependencies"
+              : "Set up dependencies"
             : isManagingDependencies
             ? "Edit dependencies"
             : "Set up package and service dependencies"
@@ -1254,29 +1239,14 @@ export function DependencySetupFlow({
               Done
             </MainButton>
             <div className="flex flex-wrap justify-end gap-2">
-              <MainButton
-                isDisabled={isBusy}
-                isLoading={generate.isPending}
-                variant="outline"
-                onClick={startAi}
-              >
-                Suggest updates with AI
-              </MainButton>
               <MainButton isDisabled={isBusy} onClick={startManual}>
                 Add a link
               </MainButton>
             </div>
           </div>
-        ) : showReview ? (
+        ) : showPreparedLinks ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <MainButton
-                isDisabled={isBusy}
-                variant="ghost"
-                onClick={() => setShowReview(false)}
-              >
-                Back
-              </MainButton>
               <p
                 aria-live="polite"
                 className="m-0 text-xs text-foreground-muted"
@@ -1286,20 +1256,21 @@ export function DependencySetupFlow({
               </p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <MainButton
-                isDisabled={isBusy}
-                isLoading={generate.isPending}
-                variant="outline"
-                onClick={startAi}
-              >
-                {suggestions.length === 0 ? "Try again" : "Regenerate suggestions"}
-              </MainButton>
+              {hasDependencyRecords ? (
+                <MainButton
+                  isDisabled={isBusy}
+                  variant="outline"
+                  onClick={() => setShowPreparedLinks(false)}
+                >
+                  View saved links
+                </MainButton>
+              ) : null}
               <MainButton
                 isDisabled={isBusy}
                 variant="outline"
                 onClick={startManual}
               >
-                Add links yourself
+                Add a link
               </MainButton>
               <MainButton
                 isDisabled={isBusy}
@@ -1349,16 +1320,6 @@ export function DependencySetupFlow({
               >
                 Add links yourself
               </MainButton>
-              <MainButton
-                isDisabled={isBusy}
-                isLoading={generate.isPending}
-                onClick={startAi}
-              >
-                <Icon data-icon="inline-start" name="MagicStar" size={14} />
-                {status === "AI_REVIEW"
-                  ? "Regenerate suggestions"
-                  : "Review AI suggestions"}
-              </MainButton>
             </div>
           </div>
         )
@@ -1366,34 +1327,32 @@ export function DependencySetupFlow({
     >
       {manualOnly ? (
         manualLinkResult ? renderManualSuccess() : renderManualForm()
-      ) : showReview ? (
+      ) : showPreparedLinks ? (
         <div className="flex flex-col gap-5">
           <InlineNotice
             icon={<Icon name="InfoCircle" size={16} />}
-            title="Review package and service links"
+            title="Suggested package and service links"
             tone="info"
           >
-            Some links start selected. Check both tabs and remove any that do
-            not fit. Coordination shares information; a prerequisite holds the
-            second team until the first work is ready.
+            Select the links that belong in the plan. A prerequisite means the
+            second team waits until the first work is ready.
           </InlineNotice>
           {suggestions.some((item) =>
             item.source?.startsWith("RULES_FALLBACK_"),
           ) && (
             <p className="m-0 text-xs text-foreground-muted">
-              Some links were found by checking approved plans after the AI
-              suggestions. They are marked on their cards and start unselected.
+              Some links were identified from approved plan details. They are
+              marked on their cards and start unselected.
             </p>
           )}
           {packageCoverageMissing ? (
             <InlineNotice
               icon={<Icon name="InfoCircle" size={16} />}
-              title="This saved draft has no package links"
+              title="No package links are suggested"
               tone="warning"
             >
-              It contains service links only. Regenerate to recheck handoffs
-              between approved package outcomes and scopes. Nothing is added
-              until you choose it.
+              The draft contains service links only. Add a package link yourself
+              if the approved work needs one. Nothing is added until you choose it.
             </InlineNotice>
           ) : null}
           {suggestions.length === 0 ? (
@@ -1407,10 +1366,10 @@ export function DependencySetupFlow({
           ) : (
             <Tabs
               className="gap-5"
-              value={reviewKind}
+              value={suggestionKind}
               onValueChange={(value) => {
-                setReviewKind(value as SuggestionKind);
-                setVisibleLimit(REVIEW_PAGE_SIZE);
+                setSuggestionKind(value as SuggestionKind);
+                setVisibleLimit(SUGGESTION_PAGE_SIZE);
               }}
             >
               <TabsList
@@ -1428,10 +1387,10 @@ export function DependencySetupFlow({
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="PACKAGE">
-                {renderReviewGroup("PACKAGE")}
+                {renderSuggestionGroup("PACKAGE")}
               </TabsContent>
               <TabsContent value="SERVICE">
-                {renderReviewGroup("SERVICE")}
+                {renderSuggestionGroup("SERVICE")}
               </TabsContent>
             </Tabs>
           )}
@@ -1442,25 +1401,33 @@ export function DependencySetupFlow({
         manualLinkResult ? renderManualSuccess() : renderManualForm()
       ) : (
         <div className="flex flex-col gap-3 text-sm text-foreground-muted">
+          {status === "AI_REVIEW" && load.isPending ? (
+            <InlineNotice
+              icon={<Icon name="InfoCircle" size={16} />}
+              title="Loading the prepared links"
+              tone="info"
+            >
+              Your dependency links have not been changed.
+            </InlineNotice>
+          ) : null}
           {status === "AI_REVIEW" && load.isError ? (
             <InlineNotice
               icon={<Icon name="InfoCircle" size={16} />}
-              title="Suggestions need to be refreshed"
-              tone="info"
+              title="Prepared links could not be loaded"
+              tone="warning"
             >
-              The saved review could not be loaded. Regenerate suggestions or
-              continue manually.
+              No dependency links were changed. Add links manually, or close and
+              reopen this editor to try loading the saved set again.
             </InlineNotice>
           ) : null}
           <p className="m-0">
-            All package plans are approved. Choose how to connect the work:
+            Add the links that connect the work:
           </p>
           <ul className="m-0 list-disc pl-5">
             <li>
-              Get suggested connections between packages and service teams.
+              Link packages when one package&apos;s work affects another.
             </li>
-            <li>Review each suggestion before it is added.</li>
-            <li>Or add package and service links yourself in this workspace.</li>
+            <li>Link services when a specific team handoff matters.</li>
           </ul>
         </div>
       )}

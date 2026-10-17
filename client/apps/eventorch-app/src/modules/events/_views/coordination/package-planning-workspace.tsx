@@ -363,7 +363,6 @@ function PackagePlanningCanvas({
   const [loadedSuggestionStatus, setLoadedSuggestionStatus] = useState<string | null>(null);
   const [suggestionGenerationFailed, setSuggestionGenerationFailed] = useState(false);
   const [suggestionLoadFailed, setSuggestionLoadFailed] = useState(false);
-  const [dependencySetupMode, setDependencySetupMode] = useState<"review" | "manual" | "manage">("review");
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
     null,
   );
@@ -422,8 +421,8 @@ function PackagePlanningCanvas({
     setSuggestionGenerationFailed(false);
     setSuggestionLoadFailed(false);
   }, [eventId]);
-  const requestSuggestionDraft = useCallback((retry = false, openReviewOnSuccess = false) => {
-    if (!eventId || (!retry && attemptedSuggestionScopes.current.has(dependencyScopeKey))) return;
+  const requestSuggestionDraft = useCallback(() => {
+    if (!eventId || attemptedSuggestionScopes.current.has(dependencyScopeKey)) return;
     attemptedSuggestionScopes.current.add(dependencyScopeKey);
     setSuggestionGenerationFailed(false);
     generateSuggestionDraft(undefined, {
@@ -432,10 +431,6 @@ function PackagePlanningCanvas({
         setLoadedSuggestionStatus(`${eventId}:AI_REVIEW`);
         setSuggestionLoadFailed(false);
         setSuggestionGenerationFailed(false);
-        if (openReviewOnSuccess) {
-          setDependencySetupMode("review");
-          setDependencySetupOpen(true);
-        }
       },
       onError: () => setSuggestionGenerationFailed(true),
     });
@@ -456,17 +451,6 @@ function PackagePlanningCanvas({
     setSuggestionLoadFailed(false);
     loadSuggestionDraft(undefined, {
       onSuccess: (result: CoordinationDependencySuggestionSet) => {
-        // Older drafts included guessed links just to fill package/service
-        // categories. Replace those drafts with a fresh AI review before they
-        // are shown on the graph.
-        if (
-          result.suggestions.some((item) =>
-            item.source?.startsWith("RULES_FALLBACK_"),
-          )
-        ) {
-          requestSuggestionDraft(true);
-          return;
-        }
         setSavedSuggestions(result.suggestions);
       },
       onError: () => setSuggestionLoadFailed(true),
@@ -1249,17 +1233,9 @@ function PackagePlanningCanvas({
           className="mx-4 mt-2 w-auto"
           title="Dependency suggestions could not be prepared"
           tone="danger"
-          actions={(
-            <MainButton
-              isLoading={isGeneratingSuggestionDraft}
-              size="sm"
-              onClick={() => requestSuggestionDraft(true, true)}
-            >
-              Try again
-            </MainButton>
-          )}
         >
-          The approved plans and saved dependency links were left unchanged.
+          The approved plans and saved dependency links were left unchanged. Use
+          Set up dependencies to add the links manually.
         </InlineNotice>
       ) : null}
       {suggestionLoadFailed ? (
@@ -1309,33 +1285,6 @@ function PackagePlanningCanvas({
             ) : null}
             {canManageDependencies ? (
               <div className="flex flex-wrap items-center gap-2">
-                {allActivePackagePlansApproved && dependencySetupStatus !== "COMPLETED" ? (
-                  <MainButton
-                    className="h-8 gap-1.5 px-2.5 text-xs"
-                    icon={<Icon name="MagicStar" size={13} />}
-                    isLeftIconVisible
-                    isDisabled={isGeneratingSuggestionDraft || isLoadingSuggestionDraft}
-                    isLoading={isGeneratingSuggestionDraft || isLoadingSuggestionDraft}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      if (dependencySetupStatus === "AI_REVIEW") {
-                        setDependencySetupMode("review");
-                        setDependencySetupOpen(true);
-                      } else {
-                        requestSuggestionDraft(true, true);
-                      }
-                    }}
-                  >
-                    {isGeneratingSuggestionDraft || isLoadingSuggestionDraft
-                      ? "Preparing suggestions"
-                      : suggestionGenerationFailed
-                        ? "Retry suggestions"
-                        : dependencySetupStatus === "AI_REVIEW"
-                          ? "Review suggestions"
-                          : "Get AI suggestions"}
-                  </MainButton>
-                ) : null}
                 <MainButton
                   className="h-8 gap-1.5 px-3 text-xs"
                   icon={<Icon name="Hierarchy" size={14} />}
@@ -1343,7 +1292,6 @@ function PackagePlanningCanvas({
                   size="sm"
                   variant={hasDependencyRecords ? "primary" : "outline"}
                   onClick={() => {
-                    setDependencySetupMode(hasDependencyRecords ? "manage" : "manual");
                     setDependencySetupOpen(true);
                   }}
                 >
@@ -1637,11 +1585,8 @@ function PackagePlanningCanvas({
           dependencies={dependencies}
           serviceDependencies={serviceDependencies}
           status={dependencySetupStatus}
-          startInManualMode={dependencySetupMode === "manual"}
-          startInManageMode={dependencySetupMode === "manage"}
           onOpenChange={(open) => {
             setDependencySetupOpen(open);
-            if (!open) setDependencySetupMode("review");
             if (!open && dependencySetupStatus === "AI_REVIEW") {
               setLoadedSuggestionStatus(null);
             }

@@ -54,7 +54,7 @@ export function PlanningStatusBar({
         ? {
             tone: "info" as const,
             message:
-              "Preparing proposed package and service links from the approved plans. Nothing is added until you review it.",
+              "Preparing package and service links from the approved plans. Nothing is added until you choose the links to keep.",
           }
       : !hasDependencyLinks && suggestionCount === 0
         ? {
@@ -97,7 +97,7 @@ export function PlanningStatusBar({
       ) : null}
       {suggestionCount > 0 ? (
         <InlineNotice tone={suggestionFallbackCount > 0 ? "warning" : "info"}>
-          {`${suggestionCount} proposed package or service link${suggestionCount === 1 ? "" : "s"} ready for review. They are not part of the plan until you add them.`}
+          {`${suggestionCount} suggested package or service link${suggestionCount === 1 ? "" : "s"} ready to choose. They are not part of the plan until you add them.`}
           {suggestionFallbackCount > 0
             ? ` ${suggestionFallbackCount} ${suggestionFallbackCount === 1 ? "uses" : "use"} planning rules because AI did not return enough supported links.`
             : ""}

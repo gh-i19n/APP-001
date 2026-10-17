@@ -582,14 +582,14 @@ export function MasterPlanView() {
                 <div className="min-w-0">
                   <h2 className="m-0 text-sm font-semibold text-foreground">
                     {dependencySetupStatus === 'AI_REVIEW'
-                      ? 'Dependency suggestions are ready to review'
+                      ? 'Suggested dependency links are ready'
                       : dependencySetupStatus === 'IN_PROGRESS'
                         ? 'Dependency setup is in progress'
                         : 'Connect the approved delivery plans'}
                   </h2>
                   <p className="mb-0 mt-1 text-sm text-foreground-muted">
                     {dependencySetupStatus === 'AI_REVIEW'
-                      ? 'Review the proposed package order and cross-package service handoffs before adding them.'
+                      ? 'Open the dependency editor to choose which package and service links belong in the plan.'
                       : dependencySetupStatus === 'IN_PROGRESS'
                         ? 'Continue adding the package and service links that help the teams work in sequence.'
                         : 'Show what must happen first across packages and services, or set the links yourself.'}
@@ -598,7 +598,7 @@ export function MasterPlanView() {
               </div>
               <MainButton onClick={() => setDependencySetupOpen(true)}>
                 {dependencySetupStatus === 'AI_REVIEW'
-                  ? 'Review suggestions'
+                  ? 'Set up dependencies'
                   : dependencySetupStatus === 'IN_PROGRESS'
                     ? 'Continue setup'
                     : 'Set up dependencies'}

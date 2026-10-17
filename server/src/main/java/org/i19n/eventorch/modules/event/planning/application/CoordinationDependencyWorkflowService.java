@@ -99,7 +99,7 @@ public class CoordinationDependencyWorkflowService {
             log.warn("Dependency suggestions could not be prepared: {}",
                 exception.getClass().getSimpleName());
             throw new IllegalStateException(
-                "AI suggestions could not be prepared. Try again or add links yourself.");
+                "Suggested links could not be prepared. Add package and service links yourself.");
         }
 
         List<Suggestion> safeSuggestions = validateSuggestions(
@@ -113,7 +113,8 @@ public class CoordinationDependencyWorkflowService {
             json = mapper.writeValueAsString(new StoredSuggestionDraft(
                 safeSuggestions, draft.packageVersions(), draft.serviceVersions()));
         } catch (Exception exception) {
-            throw new IllegalStateException("The suggestions could not be saved. Retry generation.");
+            throw new IllegalStateException(
+                "Suggested links could not be saved. Add package and service links yourself.");
         }
 
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
@@ -128,7 +129,7 @@ public class CoordinationDependencyWorkflowService {
             if (!packageVersions(currentWorkspace.packages()).equals(draft.packageVersions())
                 || !serviceVersions(currentWorkspace.packages()).equals(draft.serviceVersions())) {
                 throw new IllegalStateException(
-                    "Approved packages changed while suggestions were being prepared. Generate them again.");
+                    "Approved packages changed while links were being prepared. Add the links manually.");
             }
             current.setDependencySuggestionsJson(json);
             current.setDependencySetupStatus(DependencySetupStatus.AI_REVIEW);
@@ -149,12 +150,13 @@ public class CoordinationDependencyWorkflowService {
         try {
             draft = mapper.readValue(plan.getDependencySuggestionsJson(), StoredSuggestionDraft.class);
         } catch (Exception exception) {
-            throw new IllegalStateException("Saved suggestions could not be loaded. Generate them again.");
+            throw new IllegalStateException(
+                "Saved suggested links could not be loaded. Add package and service links manually.");
         }
         if (!packageVersions(workspace.packages()).equals(draft.packageVersions())
             || !serviceVersions(workspace.packages()).equals(draft.serviceVersions())) {
             throw new IllegalStateException(
-                "Package or service plans changed after these suggestions were prepared. Generate them again.");
+                "Package or service plans changed after links were prepared. Add the links manually.");
         }
         return new SuggestionSet(draft.suggestions(), plan.getDependencySetupStatus().name());
     }
@@ -168,18 +170,18 @@ public class CoordinationDependencyWorkflowService {
         requireApprovedPackages(workspace.packages().stream().map(view -> view.deliveryPackage()).toList());
         if (plan.getDependencySetupStatus() != DependencySetupStatus.AI_REVIEW
             || plan.getDependencySuggestionsJson() == null) {
-            throw new IllegalStateException("There is no AI draft to apply. Generate suggestions again.");
+            throw new IllegalStateException("The prepared links are no longer available. Add links manually.");
         }
         StoredSuggestionDraft draft;
         try {
             draft = mapper.readValue(plan.getDependencySuggestionsJson(), StoredSuggestionDraft.class);
         } catch (Exception exception) {
-            throw new IllegalStateException("The saved AI draft is invalid. Generate suggestions again.");
+            throw new IllegalStateException("The saved links are invalid. Add package and service links manually.");
         }
         if (!packageVersions(workspace.packages()).equals(draft.packageVersions())
             || !serviceVersions(workspace.packages()).equals(draft.serviceVersions())) {
             throw new IllegalStateException(
-                "Package or service plans changed after these suggestions were prepared. Generate them again.");
+                "Package or service plans changed after links were prepared. Add the links manually.");
         }
         List<Suggestion> saved = draft.suggestions();
         List<ApplySuggestion> choices = selected == null ? List.of() : selected;
