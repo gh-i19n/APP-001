@@ -22,7 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,7 +30,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /** Owns the reviewable event-wide dependency setup journey. */
 @Service
@@ -39,14 +37,6 @@ import java.util.regex.Pattern;
 public class CoordinationDependencyWorkflowService {
 
     private static final Logger log = LoggerFactory.getLogger(CoordinationDependencyWorkflowService.class);
-    private static final Pattern WORD_SEPARATOR = Pattern.compile("[^a-z0-9]+");
-    private static final Set<String> GENERIC_WORK_WORDS = Set.of(
-        "about", "after", "also", "before", "being", "between", "clear", "complete", "coordinate",
-        "coordination", "delivery", "deliver", "event", "from", "into", "must", "operations", "package",
-        "packages", "plan", "planning", "provide", "ready", "service", "services", "should", "team", "their",
-        "through", "work", "with"
-    );
-
     private final CoordinationCommercialQueryService queryService;
     private final CoordinationCommercialPort commercialPort;
     private final CorporateEventAIPort aiPort;
@@ -58,9 +48,6 @@ public class CoordinationDependencyWorkflowService {
     public SuggestionSet generate(String eventIdOrSlug) {
         var workspace = queryService.getWorkspace(eventIdOrSlug);
         var plan = requirePlan(workspace.coordinationPlan());
-        if (plan.getDependencySetupStatus() == DependencySetupStatus.COMPLETED) {
-            throw new IllegalStateException("Dependency setup is complete. Reopen the plan before generating new suggestions.");
-        }
         requireApprovedPackages(workspace.packages().stream()
             .map(view -> view.deliveryPackage()).toList());
 
@@ -71,6 +58,7 @@ public class CoordinationDependencyWorkflowService {
                 item.getId().toString(), item.getName(), item.getOutcome(), item.getScope(),
                 text(item.getTargetStartDate()), text(item.getTargetEndDate())))
             .toList();
+        boolean requirePackageCoverage = hasEligiblePackagePair(packages, workspace.dependencies());
         var services = workspace.packages().stream()
             .filter(view -> isActivePackage(view.deliveryPackage()))
             .flatMap(view -> view.serviceEngagements().stream()
@@ -95,27 +83,31 @@ public class CoordinationDependencyWorkflowService {
                 "SERVICE", item.getPredecessorServiceId().toString(),
                 item.getSuccessorServiceId().toString(), item.isBlocking(), item.getReason())));
 
-        List<CorporateEventAIPort.CoordinationDependencySuggestion> modelSuggestions = List.of();
-        String fallbackSource = "RULES_FALLBACK_AI_UNAVAILABLE";
+        List<CorporateEventAIPort.CoordinationDependencySuggestion> modelSuggestions;
         try {
-            if (aiPort.available()) {
-                var response = aiPort.suggestCoordinationDependencies(
-                    new CorporateEventAIPort.CoordinationDependencyPrompt(packages, services, existing));
-                if (response != null && response.suggestions() != null) {
-                    modelSuggestions = response.suggestions();
-                    fallbackSource = modelSuggestions.isEmpty()
-                        ? "RULES_FALLBACK_AI_EMPTY" : "RULES_FALLBACK_INCOMPLETE";
-                }
+            if (!aiPort.available()) {
+                throw new IllegalStateException("AI dependency suggestions are unavailable.");
             }
+            var response = aiPort.suggestCoordinationDependencies(
+                new CorporateEventAIPort.CoordinationDependencyPrompt(
+                    packages, services, existing, requirePackageCoverage, false));
+            if (response == null || response.suggestions() == null) {
+                throw new IllegalStateException("AI returned no usable dependency review.");
+            }
+            modelSuggestions = response.suggestions();
         } catch (RuntimeException exception) {
-            log.warn("Dependency suggestions fell back after provider failure: {}",
+            log.warn("Dependency suggestions could not be prepared: {}",
                 exception.getClass().getSimpleName());
+            throw new IllegalStateException(
+                "AI suggestions could not be prepared. Try again or add links yourself.");
         }
 
         List<Suggestion> safeSuggestions = validateSuggestions(
             modelSuggestions, packages, services, workspace.dependencies(), workspace.serviceDependencies());
-        safeSuggestions = ensureSuggestionCoverage(safeSuggestions, fallbackSource, packages, services,
-            workspace.dependencies(), workspace.serviceDependencies());
+        if (requirePackageCoverage && safeSuggestions.stream().noneMatch(item -> "PACKAGE".equals(item.kind()))) {
+            safeSuggestions = retryPackageCoverage(
+                packages, services, existing, modelSuggestions, workspace.dependencies(), workspace.serviceDependencies());
+        }
         String json;
         try {
             json = mapper.writeValueAsString(new StoredSuggestionDraft(
@@ -129,9 +121,6 @@ public class CoordinationDependencyWorkflowService {
         tx.executeWithoutResult(status -> {
             CoordinationPlan current = commercialPort.lockPlanByEventId(workspace.eventId())
                 .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
-            if (current.getDependencySetupStatus() == DependencySetupStatus.COMPLETED) {
-                throw new IllegalStateException("Dependency setup is complete. Reopen the plan before generating new suggestions.");
-            }
             List<org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage> currentPackages =
                 commercialPort.findPackagesByPlanId(current.getId());
             requireApprovedPackages(currentPackages);
@@ -283,163 +272,77 @@ public class CoordinationDependencyWorkflowService {
             String confidence = item.confidence() == null ? "LOW"
                 : item.confidence().trim().toUpperCase(Locale.ROOT);
             if (!Set.of("HIGH", "MEDIUM", "LOW").contains(confidence)) confidence = "LOW";
+            Boolean blocking = blockingDecision(item);
+            if (blocking == null) continue;
             result.add(new Suggestion(UUID.randomUUID().toString(), kind, from, to,
-                item.blocking(), trim(item.reason(), 1000), trim(item.rationale(), 1000), confidence, "AI"));
+                blocking, trim(item.reason(), 1000), trim(item.rationale(), 1000), confidence, "AI"));
         }
         return filterCyclicSuggestions(result, existingPackages, existingServices);
     }
 
-    /** Ensures every eligible work type has at least one honest, review-only recommendation. */
-    private List<Suggestion> ensureSuggestionCoverage(
-        List<Suggestion> suggestions,
-        String fallbackSource,
+    /** Retries a service-only response with an explicit package-level review before saving a draft. */
+    private List<Suggestion> retryPackageCoverage(
         List<CorporateEventAIPort.DependencyPackageCandidate> packages,
         List<CorporateEventAIPort.DependencyServiceCandidate> services,
+        List<CorporateEventAIPort.ExistingDependencyCandidate> existing,
+        List<CorporateEventAIPort.CoordinationDependencySuggestion> initialSuggestions,
         List<PackageDependency> existingPackages,
         List<ServiceDependency> existingServices
     ) {
-        List<Suggestion> result = new ArrayList<>(suggestions);
-        if (result.stream().noneMatch(item -> "PACKAGE".equals(item.kind()))) {
-            addFallbackSuggestion(result, "PACKAGE", fallbackSource, packages, services,
-                existingPackages, existingServices);
+        try {
+            var retry = aiPort.suggestCoordinationDependencies(
+                new CorporateEventAIPort.CoordinationDependencyPrompt(
+                    packages, services, existing, true, true));
+            if (retry != null && retry.suggestions() != null) {
+                List<CorporateEventAIPort.CoordinationDependencySuggestion> combined = new ArrayList<>(
+                    retry.suggestions());
+                combined.addAll(initialSuggestions);
+                List<Suggestion> safe = validateSuggestions(
+                    combined, packages, services, existingPackages, existingServices);
+                if (safe.stream().anyMatch(item -> "PACKAGE".equals(item.kind()))) return safe;
+            }
+        } catch (RuntimeException exception) {
+            log.warn("Package dependency coverage retry failed: {}",
+                exception.getClass().getSimpleName());
         }
-        Map<String, String> packageByService = new HashMap<>();
-        services.forEach(item -> packageByService.put(item.id(), item.packageId()));
-        boolean hasCrossPackageServiceLink = result.stream()
-            .filter(item -> "SERVICE".equals(item.kind()))
-            .anyMatch(item -> !java.util.Objects.equals(
-                packageByService.get(item.predecessorId()), packageByService.get(item.successorId())));
-        if (!hasCrossPackageServiceLink) {
-            addFallbackSuggestion(result, "SERVICE", fallbackSource, packages, services,
-                existingPackages, existingServices);
-        }
-        return List.copyOf(result);
+        throw new IllegalStateException(
+            "The package-link review could not be completed. The saved draft and dependency links were left unchanged. "
+                + "Retry or add a package link manually.");
     }
 
-    /** Adds one low-confidence, non-blocking coordination prompt when a type is missing. */
-    private void addFallbackSuggestion(
-        List<Suggestion> into,
-        String kind,
-        String source,
+    /** Checks whether any active package pair can accept a new directed link without redundancy or a cycle. */
+    private boolean hasEligiblePackagePair(
         List<CorporateEventAIPort.DependencyPackageCandidate> packages,
-        List<CorporateEventAIPort.DependencyServiceCandidate> services,
-        List<PackageDependency> existingPackages,
-        List<ServiceDependency> existingServices
+        List<PackageDependency> dependencies
     ) {
-        List<FallbackPair> pairs = "PACKAGE".equals(kind)
-            ? packageFallbackPairs(packages)
-            : serviceFallbackPairs(services);
-        for (FallbackPair pair : pairs) {
-            Suggestion candidate = new Suggestion(UUID.randomUUID().toString(), kind,
-                pair.predecessorId(), pair.successorId(), false,
-                "Confirm the coordination handoff from " + pair.predecessorName()
-                    + " to " + pair.successorName() + ".",
-                fallbackRationale(source), "LOW", source);
-            if (!hasExisting(kind, candidate.predecessorId(), candidate.successorId(),
-                existingPackages, existingServices)
-                && filterCyclicSuggestions(List.of(candidate), existingPackages, existingServices).size() == 1) {
-                into.add(candidate);
-                return;
+        Map<String, Set<String>> graph = new HashMap<>();
+        dependencies.stream().filter(item -> item.getStatus() != PackageDependencyStatus.WAIVED)
+            .forEach(item -> addEdge(graph,
+                item.getPredecessorPackageId().toString(), item.getSuccessorPackageId().toString()));
+        for (var predecessor : packages) {
+            for (var successor : packages) {
+                if (predecessor.id().equals(successor.id())) continue;
+                boolean alreadyConnected = reachable(
+                    graph, predecessor.id(), successor.id(), new HashSet<>());
+                boolean reverseWouldCycle = reachable(
+                    graph, successor.id(), predecessor.id(), new HashSet<>());
+                if (!alreadyConnected && !reverseWouldCycle) return true;
             }
         }
+        return false;
     }
 
-    private String fallbackRationale(String source) {
-        return switch (source) {
-            case "RULES_FALLBACK_AI_EMPTY" ->
-                "The AI returned no usable links. Eventorch prepared this low-confidence, non-blocking prompt "
-                    + "from the approved work descriptions. Keep it only if the teams need this handoff.";
-            case "RULES_FALLBACK_INCOMPLETE" ->
-                "The AI did not cover this type of handoff. Eventorch prepared this low-confidence, non-blocking "
-                    + "prompt from the approved work descriptions. Keep it only if the teams need this handoff.";
-            default ->
-                "The AI could not prepare a complete set. Eventorch prepared this low-confidence, non-blocking "
-                    + "prompt from the approved work descriptions. Keep it only if the teams need this handoff.";
-        };
-    }
-
-    private List<FallbackPair> packageFallbackPairs(
-        List<CorporateEventAIPort.DependencyPackageCandidate> packages
-    ) {
-        List<FallbackPair> pairs = new ArrayList<>();
-        for (int i = 0; i < packages.size(); i++) {
-            var first = packages.get(i);
-            for (int j = i + 1; j < packages.size(); j++) {
-                var second = packages.get(j);
-                var ordered = orderByDate(first.id(), first.name(), first.targetStartDate(),
-                    second.id(), second.name(), second.targetStartDate());
-                pairs.add(new FallbackPair(ordered.predecessorId(), ordered.predecessorName(),
-                    ordered.successorId(), ordered.successorName(),
-                    similarity(tokens(first.name(), first.outcome(), first.scope()),
-                        tokens(second.name(), second.outcome(), second.scope()))));
-            }
+    /** Normalizes the AI's plain-language relationship label for the review draft. */
+    private Boolean blockingDecision(CorporateEventAIPort.CoordinationDependencySuggestion item) {
+        if (item.relationship() != null) {
+            return switch (item.relationship().trim().toUpperCase(Locale.ROOT)) {
+                case "MUST_HAPPEN_FIRST" -> true;
+                case "COORDINATION_ONLY" -> false;
+                default -> null;
+            };
         }
-        return pairs.stream().sorted(fallbackPairOrder()).toList();
+        return item.blocking();
     }
-
-    private List<FallbackPair> serviceFallbackPairs(
-        List<CorporateEventAIPort.DependencyServiceCandidate> services
-    ) {
-        List<FallbackPair> pairs = new ArrayList<>();
-        for (int i = 0; i < services.size(); i++) {
-            var first = services.get(i);
-            for (int j = i + 1; j < services.size(); j++) {
-                var second = services.get(j);
-                if (java.util.Objects.equals(first.packageId(), second.packageId())) continue;
-                var ordered = orderByDate(first.id(), first.name(), first.targetDeliveryDate(),
-                    second.id(), second.name(), second.targetDeliveryDate());
-                pairs.add(new FallbackPair(ordered.predecessorId(), ordered.predecessorName(),
-                    ordered.successorId(), ordered.successorName(),
-                    similarity(tokens(first.name(), first.description(), first.packageName()),
-                        tokens(second.name(), second.description(), second.packageName()))));
-            }
-        }
-        return pairs.stream().sorted(fallbackPairOrder()).toList();
-    }
-
-    private Comparator<FallbackPair> fallbackPairOrder() {
-        return Comparator.comparingDouble(FallbackPair::similarity).reversed()
-            .thenComparing(FallbackPair::predecessorName)
-            .thenComparing(FallbackPair::successorName);
-    }
-
-    private FallbackPair orderByDate(
-        String firstId, String firstName, String firstDate,
-        String secondId, String secondName, String secondDate
-    ) {
-        String firstOrder = firstDate == null ? "" : firstDate;
-        String secondOrder = secondDate == null ? "" : secondDate;
-        boolean firstBeforeSecond = firstOrder.isEmpty() || secondOrder.isEmpty()
-            ? firstName.compareToIgnoreCase(secondName) <= 0
-            : firstOrder.compareTo(secondOrder) <= 0;
-        return firstBeforeSecond
-            ? new FallbackPair(firstId, firstName, secondId, secondName, 0)
-            : new FallbackPair(secondId, secondName, firstId, firstName, 0);
-    }
-
-    private Set<String> tokens(String... values) {
-        Set<String> result = new HashSet<>();
-        for (String value : values) {
-            if (value == null) continue;
-            for (String token : WORD_SEPARATOR.split(value.toLowerCase(Locale.ROOT))) {
-                if (token.length() >= 4 && !GENERIC_WORK_WORDS.contains(token)) result.add(token);
-            }
-        }
-        return result;
-    }
-
-    private double similarity(Set<String> first, Set<String> second) {
-        if (first.isEmpty() || second.isEmpty()) return 0;
-        Set<String> union = new HashSet<>(first);
-        union.addAll(second);
-        Set<String> intersection = new HashSet<>(first);
-        intersection.retainAll(second);
-        return (double) intersection.size() / union.size();
-    }
-
-    private record FallbackPair(
-        String predecessorId, String predecessorName, String successorId, String successorName, double similarity
-    ) {}
 
     /** Drops only suggestions that would add a cycle, preserving other valid recommendations. */
     private List<Suggestion> filterCyclicSuggestions(

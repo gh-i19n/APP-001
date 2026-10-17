@@ -906,7 +906,7 @@ public class PlanReadinessEvaluator {
     }
 
     private String risksRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/control/risks";
+        return eventId == null ? null : "/events/" + eventId + "/coordination/risks";
     }
 
     private String dependenciesRoute(UUID eventId) {

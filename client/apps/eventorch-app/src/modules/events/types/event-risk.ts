@@ -14,6 +14,7 @@ export interface EventRisk {
   id: string;
   version: number;
   risk: string;
+  headline: string | null;
   likelihood: RiskPriority;
   impact: RiskPriority;
   mitigation: string | null;
@@ -35,6 +36,7 @@ export interface EventRisk {
 
 export interface EventRiskDraft {
   risk: string;
+  headline: string | null;
   likelihood: RiskPriority;
   impact: RiskPriority;
   mitigation: string | null;

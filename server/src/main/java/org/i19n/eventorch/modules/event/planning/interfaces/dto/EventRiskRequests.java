@@ -14,6 +14,7 @@ public final class EventRiskRequests {
 
     public record Create(
         @NotBlank @Size(max = 2000) String risk,
+        @Size(max = 160) String headline,
         @NotNull Priority likelihood,
         @NotNull Priority impact,
         @Size(max = 4000) String mitigation,
@@ -26,6 +27,7 @@ public final class EventRiskRequests {
     public record Update(
         @NotNull Long version,
         @NotBlank @Size(max = 2000) String risk,
+        @Size(max = 160) String headline,
         @NotNull Priority likelihood,
         @NotNull Priority impact,
         @Size(max = 4000) String mitigation,

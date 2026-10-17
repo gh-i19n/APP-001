@@ -1,7 +1,13 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.CoordinationCommercialQueryService;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
@@ -20,7 +26,10 @@ import java.util.function.Predicate;
  * workspace.
  */
 @Component
+@RequiredArgsConstructor
 public class CoordinationReadinessEvaluator {
+    private final CorporateEventPlanRepository plans;
+    private final RiskItemRepository risks;
 
     /**
      * Evaluates portfolio, accountability, commercial, provider, output, and
@@ -28,6 +37,38 @@ public class CoordinationReadinessEvaluator {
      */
     public Result evaluate(CoordinationCommercialQueryService.Workspace workspace) {
         List<PlanningDashboardSnapshotResponse.ReadinessCheck> checks = new ArrayList<>();
+        List<RiskItem> eventRisks = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
+                .map(plan -> risks.findByPlanIdOrderByLikelihoodDescImpactDesc(plan.getId()))
+                .orElseGet(List::of);
+        List<RiskItem> candidates = eventRisks.stream()
+                .filter(risk -> risk.getStatus() == RiskStatus.CANDIDATE)
+                .toList();
+        List<RiskItem> unowned = eventRisks.stream()
+                .filter(risk -> risk.getStatus() != RiskStatus.CANDIDATE
+                        && risk.getStatus() != RiskStatus.DISMISSED
+                        && risk.getStatus() != RiskStatus.CLOSED)
+                .filter(risk -> risk.getOwnerUserId() == null)
+                .toList();
+        List<RiskItem> untreatedHigh = eventRisks.stream()
+                .filter(risk -> risk.getStatus() != RiskStatus.CANDIDATE
+                        && risk.getStatus() != RiskStatus.DISMISSED
+                        && risk.getStatus() != RiskStatus.CLOSED)
+                .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
+                .filter(risk -> risk.getMitigation() == null || risk.getMitigation().isBlank())
+                .toList();
+        String risksRoute = eventRoute(workspace, "/coordination/risks");
+        checks.add(check("RISK_CANDIDATES_REVIEWED", "Review suggested risks",
+                candidates.isEmpty(), candidates.isEmpty()
+                    ? "No risk suggestions await a planner decision."
+                    : candidates.size() + " suggestion(s) need a planner decision.", risksRoute));
+        checks.add(check("RECORDED_RISKS_OWNED", "Assign an owner to every recorded risk",
+                unowned.isEmpty(), unowned.isEmpty()
+                    ? "Every recorded risk has an accountable owner."
+                    : unowned.size() + " risk(s) need an accountable owner.", risksRoute));
+        checks.add(check("HIGH_RISKS_TREATED", "Plan a response to high and critical risks",
+                untreatedHigh.isEmpty(), untreatedHigh.isEmpty()
+                    ? "Every high or critical risk has a treatment."
+                    : untreatedHigh.size() + " high or critical risk(s) need a treatment.", risksRoute));
         List<CoordinationCommercialQueryService.PackageView> activePackages = workspace.packages().stream()
                 .filter(item -> item.deliveryPackage().isActive()
                         && item.deliveryPackage().getLifecycleStatus() != DeliveryPackageStatus.CANCELLED)
@@ -211,7 +252,8 @@ public class CoordinationReadinessEvaluator {
                         checks, "PACKAGE_COST_PLAN_FUNDED", "SERVICE_COSTS_ESTIMATED",
                         "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
                 group("PLAN_ASSURANCE", "4. Resolve planning risks",
-                        checks, "CRITICAL_DECISIONS_RESOLVED"),
+                        checks, "CRITICAL_DECISIONS_RESOLVED", "RISK_CANDIDATES_REVIEWED",
+                        "RECORDED_RISKS_OWNED", "HIGH_RISKS_TREATED"),
                 group("DELIVERY_REVIEW", "5. Review and approve",
                         checks, "PACKAGE_SUBMISSIONS_COMPLETE",
                         "PACKAGE_REVIEWS_COMPLETE"));

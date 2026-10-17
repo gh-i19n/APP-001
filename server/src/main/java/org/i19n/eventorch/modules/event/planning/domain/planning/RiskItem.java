@@ -34,6 +34,9 @@ public class RiskItem extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String risk;
 
+    @Column(length = 160)
+    private String headline;
+
     @Column(name = "risk_code", length = 120)
     private String riskCode;
 

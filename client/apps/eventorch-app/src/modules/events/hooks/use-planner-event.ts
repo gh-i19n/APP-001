@@ -36,12 +36,19 @@ export function useEventRisks(eventId?: string) {
 }
 
 export function useEventRiskActions(eventId: string) {
-  const invalidateQueries = () => [eventRisksKey(eventId)];
+  const invalidateQueries = () => [
+    eventRisksKey(eventId),
+    queryKeyRegistry.events.stageReadiness(eventId, "COORDINATION"),
+    queryKeyRegistry.corporate.dashboardSnapshotByEvent(eventId),
+  ];
   const analyze = useServiceMutation(
     (service) => service.analyzeEventRisks(eventId), { invalidateQueries },
   );
   const suggest = useServiceMutation(
     (service) => service.suggestEventRisks(eventId), { invalidateQueries },
+  );
+  const headlines = useServiceMutation(
+    (service) => service.refreshEventRiskHeadlines(eventId), { invalidateQueries },
   );
   const create = useServiceMutation(
     (service, draft: EventRiskDraft) => service.createEventRisk(eventId, draft), { invalidateQueries },
@@ -54,7 +61,7 @@ export function useEventRiskActions(eventId: string) {
     (service, value: { risk: EventRisk; status: EventRiskStatus; reason: string }) =>
       service.decideEventRisk(eventId, value.risk, value.status, value.reason), { invalidateQueries },
   );
-  return { analyze, suggest, create, update, decide };
+  return { analyze, suggest, headlines, create, update, decide };
 }
 
 const eventRolesKey = (eventId: string) => ["event-roles", eventId] as const;

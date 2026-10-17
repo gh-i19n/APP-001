@@ -29,9 +29,10 @@ and AI output cannot silently become an authoritative dependency.
   the server before applying a draft. Do not use AI output as a direct write.
 - A new package or a return to package planning invalidates a completed setup
   or saved AI review. The prompt returns after every active package is approved.
-- A completed setup cannot be regenerated through the AI endpoint until the
-  plan is reopened by a scope change. Package assignment does not grant
-  event-wide dependency management.
+- A completed setup may be reopened for a new AI review by an event-wide
+  dependency manager. Regeneration creates a review draft only; it does not
+  change saved links. Package assignment does not grant event-wide dependency
+  management.
 - Display blocking prerequisites separately from coordination-only links in
   package, service, and timeline copy.
 

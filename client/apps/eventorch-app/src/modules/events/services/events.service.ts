@@ -83,6 +83,11 @@ export class EventsService {
     return unwrapApiResponse(response?.data, "AI risk suggestions are unavailable.");
   }
 
+  async refreshEventRiskHeadlines(eventId: string): Promise<EventRisk[]> {
+    const response = await this.http.post<ApiResponse<EventRisk[]>>(`/api/v1/events/${eventId}/risks/headlines`, {});
+    return unwrapApiResponse(response?.data, "Unable to prepare risk headlines.");
+  }
+
   async createEventRisk(eventId: string, draft: EventRiskDraft): Promise<EventRisk> {
     const response = await this.http.post<ApiResponse<EventRisk>>(`/api/v1/events/${eventId}/risks`, draft);
     return unwrapApiResponse(response?.data, "Unable to create the risk.");

@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskDecision;
@@ -17,6 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -51,13 +53,13 @@ public class EventRiskService {
     @Transactional
     public EventRiskResponse create(String eventId, EventRiskRequests.Create request) {
         requireManager(eventId);
-        if (request.ownerUserId() == null)
-            throw new IllegalArgumentException("Assign an accountable owner when recording a risk.");
+        requireRiskDetails(request.ownerUserId(), request.impact(), request.mitigation(), request.reviewDueDate(), null);
         CorporateEventPlan plan = requirePlan(eventId);
         validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
         RiskItem item = new RiskItem();
         item.setPlanId(plan.getId());
         item.setRisk(request.risk().trim());
+        item.setHeadline(headline(request.headline()));
         item.setLikelihood(request.likelihood());
         item.setImpact(request.impact());
         item.setMitigation(trim(request.mitigation()));
@@ -65,7 +67,9 @@ public class EventRiskService {
         item.setAffectedPackageId(request.affectedPackageId());
         item.setTriggerCondition(trim(request.triggerCondition()));
         item.setReviewDueDate(request.reviewDueDate());
-        item.setPhase("CONTROL");
+        var coordinationPlan = coordination.getWorkspace(eventId).coordinationPlan();
+        item.setPhase(coordinationPlan != null && coordinationPlan.getLatestBaselineVersion() > 0
+            ? "CONTROL" : "COORDINATION");
         item.setSourceKind("PLANNER");
         item.setStatus(RiskStatus.ACTIVE);
         risks.saveAndFlush(item);
@@ -79,8 +83,13 @@ public class EventRiskService {
         RiskItem item = requireRisk(eventId, riskId);
         requireVersion(item, request.version());
         requireOpen(item);
+        requireRiskDetails(request.ownerUserId(), request.impact(), request.mitigation(), request.reviewDueDate(), item.getStatus());
         validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
-        item.setRisk(request.risk().trim());
+        String updatedRisk = request.risk().trim();
+        String updatedHeadline = request.headline() == null && item.getRisk().equals(updatedRisk)
+            ? item.getHeadline() : headline(request.headline());
+        item.setRisk(updatedRisk);
+        item.setHeadline(updatedHeadline);
         item.setLikelihood(request.likelihood());
         item.setImpact(request.impact());
         item.setMitigation(trim(request.mitigation()));
@@ -104,6 +113,10 @@ public class EventRiskService {
         if (!eventManager && !assignedOwner) throw new AccessDeniedException("Risk treatment is not assigned to you.");
         requireVersion(item, request.version());
         requireOpen(item);
+        if ((item.getStatus() == RiskStatus.MONITORING || item.getStatus() == RiskStatus.ACCEPTED)
+            && request.reviewDueDate() == null) {
+            throw new IllegalArgumentException("Monitoring or accepting a risk needs a next review date.");
+        }
         item.setMitigation(request.mitigation().trim());
         item.setTriggerCondition(trim(request.triggerCondition()));
         item.setReviewDueDate(request.reviewDueDate());
@@ -129,11 +142,14 @@ public class EventRiskService {
         if (!allowed(previous, request.status())) {
             throw new IllegalStateException("This risk cannot move from " + previous + " to " + request.status() + ".");
         }
-        boolean reopening = request.status() == RiskStatus.ACTIVE
-            && (previous == RiskStatus.CLOSED || previous == RiskStatus.DISMISSED);
-        if (!reopening && request.status() != RiskStatus.DISMISSED && request.status() != RiskStatus.CLOSED
+        if (request.status() != RiskStatus.DISMISSED && request.status() != RiskStatus.CLOSED
             && item.getOwnerUserId() == null) {
             throw new IllegalArgumentException("Assign an accountable owner before advancing this risk.");
+        }
+        if (request.status() == RiskStatus.ACTIVE
+            && (item.getImpact() == Priority.HIGH || item.getImpact() == Priority.CRITICAL)
+            && (item.getMitigation() == null || item.getMitigation().isBlank())) {
+            throw new IllegalArgumentException("Add a treatment before adding or reopening a high-impact risk.");
         }
         if (request.status() == RiskStatus.MONITORING &&
             (item.getMitigation() == null || item.getMitigation().isBlank()
@@ -186,6 +202,20 @@ public class EventRiskService {
         }
     }
 
+    private void requireRiskDetails(UUID ownerUserId, Priority impact, String mitigation,
+                                    LocalDate reviewDueDate, RiskStatus status) {
+        if (ownerUserId == null)
+            throw new IllegalArgumentException("Assign an accountable owner before saving this risk.");
+        if ((impact == Priority.HIGH || impact == Priority.CRITICAL)
+            && (mitigation == null || mitigation.isBlank())) {
+            throw new IllegalArgumentException("Add a treatment for high or critical impact risks.");
+        }
+        if ((status == RiskStatus.MONITORING || status == RiskStatus.ACCEPTED)
+            && (mitigation == null || mitigation.isBlank() || reviewDueDate == null)) {
+            throw new IllegalArgumentException("Monitoring or accepting a risk needs a treatment and next review date.");
+        }
+    }
+
     private CorporateEventPlan requirePlan(String eventId) {
         UUID id = coordination.getWorkspace(eventId).eventId();
         return plans.findFirstByEventIdOrderByCreatedAtDesc(id)
@@ -222,5 +252,13 @@ public class EventRiskService {
 
     private String trim(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String headline(String preferred) {
+        if (preferred == null || preferred.isBlank()) return null;
+        String cleaned = RiskHeadlinePolicy.clean(preferred);
+        if (cleaned == null)
+            throw new IllegalArgumentException("Keep the risk headline to 12 words or fewer.");
+        return cleaned;
     }
 }

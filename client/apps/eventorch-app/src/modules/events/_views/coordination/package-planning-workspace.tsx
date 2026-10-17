@@ -4,6 +4,7 @@ import "@xyflow/react/dist/style.css";
 
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import {
   Select,
   SelectContent,
@@ -29,14 +30,19 @@ import {
   MarkerType,
   Panel,
   ReactFlow,
+  applyNodeChanges,
   type Edge,
+  type EdgeTypes,
+  type OnNodesChange,
   type NodeTypes,
+  type XYPosition,
 } from "@xyflow/react";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession } from "@/lib/session";
 import {
   useCoordinationCommercialWorkspace,
+  useGenerateCoordinationDependencySuggestionsMutation,
   useGetCoordinationDependencySuggestionsMutation,
   useAssignPackageDependencyOwnerMutation,
   useSetPackageDependencyStatusMutation,
@@ -95,6 +101,7 @@ import {
 import {
   OVERLAY_W,
   OverlayNodeComponent,
+  RiskSketchEdge,
   type OverlayNode,
 } from "../planning/planning-overlay-node";
 import {
@@ -105,6 +112,7 @@ import { DependencySetupFlow } from "./dependency-setup-flow";
 import { packageServiceCoordinators } from "./package-team-options";
 
 type WorkspaceMode = "graph" | "timeline";
+type PlanningFlowNode = PackagePlanningNode | PackagePlanningLane | PackageServiceNode | OverlayNode;
 
 interface PackagePlanningWorkspaceProps {
   readonly fullscreen?: boolean;
@@ -112,6 +120,8 @@ interface PackagePlanningWorkspaceProps {
 
 interface GraphDependencySuggestion extends PackageDependencySuggestion {
   readonly kind: "PACKAGE" | "SERVICE";
+  readonly blocking: boolean;
+  readonly source?: CoordinationDependencySuggestion["source"];
   readonly sourceNodeId: string;
   readonly targetNodeId: string;
   readonly fromLabel: string;
@@ -126,6 +136,7 @@ const nodeTypes: NodeTypes = {
   overlay: OverlayNodeComponent,
   service: PackageServiceNodeComponent,
 };
+const edgeTypes: EdgeTypes = { riskSketch: RiskSketchEdge };
 const NODE_WIDTH = 256;
 const NODE_HEIGHT = 132;
 const DEPTH_GAP = 80;
@@ -305,7 +316,25 @@ function PackagePlanningCanvas({
 }: PackagePlanningCanvasProps) {
   const eventRisks = useEventRisks(eventId);
   const riskActions = useEventRiskActions(eventId ?? "");
+  const canManageRiskLayout = canEventAction(actor, "MANAGE_RISKS");
   const riskScanStarted = useRef<string | null>(null);
+  const [riskLayout, setRiskLayout] = useState<{
+    eventId: string | null;
+    offsets: Record<string, XYPosition>;
+  }>({ eventId: null, offsets: {} });
+  useEffect(() => {
+    if (!eventId) return;
+    try {
+      const saved = localStorage.getItem(`eventorch:${eventId}:coordination-risk-layout`);
+      const offsets = saved ? JSON.parse(saved) as Record<string, XYPosition> : {};
+      const validOffsets = Object.fromEntries(Object.entries(offsets).filter(([, position]) =>
+        position && Number.isFinite(position.x) && Number.isFinite(position.y),
+      ));
+      setRiskLayout({ eventId, offsets: validOffsets });
+    } catch {
+      setRiskLayout({ eventId, offsets: {} });
+    }
+  }, [eventId]);
   useEffect(() => {
     if (!eventId || !canEventAction(actor, "MANAGE_RISKS") || riskScanStarted.current === eventId) return;
     riskScanStarted.current = eventId;
@@ -315,14 +344,16 @@ function PackagePlanningCanvas({
   const [arrangement, setArrangement] =
     useState<GraphArrangement>("capability");
   const [orientation, setOrientation] = useState<GraphOrientation>("TB");
-  // Overlays are opt-in so the toolbar opens with one clear arrangement and
-  // one clear orientation, rather than making the graph look multiply active.
+  // Highlights are optional; show the full graph normally until the planner
+  // chooses a layer to emphasise.
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const [dependencySetupOpen, setDependencySetupOpen] = useState(false);
   const [savedSuggestions, setSavedSuggestions] = useState<readonly CoordinationDependencySuggestion[] | null>(null);
   const [loadedSuggestionStatus, setLoadedSuggestionStatus] = useState<string | null>(null);
+  const [suggestionGenerationFailed, setSuggestionGenerationFailed] = useState(false);
+  const [suggestionLoadFailed, setSuggestionLoadFailed] = useState(false);
+  const [dependencySetupMode, setDependencySetupMode] = useState<"review" | "manual" | "manage">("review");
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
     null,
   );
@@ -334,9 +365,26 @@ function PackagePlanningCanvas({
   >(null);
   const hasDependencyRecords =
     dependencies.length > 0 || serviceDependencies.length > 0;
-  const [expandedPackageIds, setExpandedPackageIds] = useState<
+  const activePackages = packages.filter((item) => item.lifecycleStatus !== "CANCELLED");
+  const allActivePackagePlansApproved = activePackages.length > 0 && activePackages.every(
+    (item) => !["DRAFT", "PLANNED"].includes(item.lifecycleStatus),
+  );
+  const dependencyScopeKey = useMemo(
+    () => [
+      eventId ?? "",
+      ...packages.map((item) => `${item.id}:${item.version}:${item.serviceEngagements
+        .map((service) => `${service.id}:${service.version}`).sort().join(",")}`).sort(),
+    ].join("|"),
+    [eventId, packages],
+  );
+  const attemptedSuggestionScopes = useRef(new Set<string>());
+  const [collapsedPackageIds, setCollapsedPackageIds] = useState<
     ReadonlySet<string>
   >(new Set());
+  const expandedPackageIds = useMemo(
+    () => new Set(packages.map((item) => item.id).filter((id) => !collapsedPackageIds.has(id))),
+    [collapsedPackageIds, packages],
+  );
   const model = useMemo(
     () =>
       buildPackagePlanningModel(
@@ -344,21 +392,95 @@ function PackagePlanningCanvas({
         dependencies,
         new Date(),
         eventStartDate,
+        serviceDependencies,
       ),
-    [packages, dependencies, eventStartDate],
+    [packages, dependencies, eventStartDate, serviceDependencies],
   );
+  const generateSuggestions = useGenerateCoordinationDependencySuggestionsMutation(eventId);
   const loadSuggestions = useGetCoordinationDependencySuggestionsMutation(eventId);
   const setPackageDependencyStatus = useSetPackageDependencyStatusMutation(eventId);
   const setServiceDependencyStatus = useSetServiceDependencyStatusMutation(eventId);
   const assignPackageDependencyOwner = useAssignPackageDependencyOwnerMutation(eventId);
+  const { mutate: generateSuggestionDraft, isPending: isGeneratingSuggestionDraft } =
+    generateSuggestions;
   const { mutate: loadSuggestionDraft, isPending: isLoadingSuggestionDraft } =
     loadSuggestions;
+  const previousSetupStatus = useRef(dependencySetupStatus);
   useEffect(() => {
-    if (!hasDependencyRecords) return;
-    setShowSuggestions(false);
     setSavedSuggestions(null);
     setLoadedSuggestionStatus(null);
-  }, [hasDependencyRecords]);
+    setSuggestionGenerationFailed(false);
+    setSuggestionLoadFailed(false);
+  }, [eventId]);
+  const requestSuggestionDraft = useCallback((retry = false, openReviewOnSuccess = false) => {
+    if (!eventId || (!retry && attemptedSuggestionScopes.current.has(dependencyScopeKey))) return;
+    attemptedSuggestionScopes.current.add(dependencyScopeKey);
+    setSuggestionGenerationFailed(false);
+    generateSuggestionDraft(undefined, {
+      onSuccess: (result: CoordinationDependencySuggestionSet) => {
+        setSavedSuggestions(result.suggestions);
+        setLoadedSuggestionStatus(`${eventId}:AI_REVIEW`);
+        setSuggestionLoadFailed(false);
+        setSuggestionGenerationFailed(false);
+        if (openReviewOnSuccess) {
+          setDependencySetupMode("review");
+          setDependencySetupOpen(true);
+        }
+      },
+      onError: () => setSuggestionGenerationFailed(true),
+    });
+  }, [dependencyScopeKey, eventId, generateSuggestionDraft]);
+  useEffect(() => {
+    if (
+      !eventId || isLoading || isError || !canManageDependencies ||
+      dependencySetupStatus !== "NOT_STARTED" || !allActivePackagePlansApproved ||
+      attemptedSuggestionScopes.current.has(dependencyScopeKey)
+    ) return;
+    requestSuggestionDraft();
+  }, [allActivePackagePlansApproved, canManageDependencies, dependencyScopeKey, dependencySetupStatus, eventId, isError, isLoading, requestSuggestionDraft]);
+  useEffect(() => {
+    if (!eventId || !canManageDependencies || dependencySetupStatus !== "AI_REVIEW") return;
+    const draftKey = `${eventId}:AI_REVIEW`;
+    if (isLoadingSuggestionDraft || loadedSuggestionStatus === draftKey) return;
+    setLoadedSuggestionStatus(draftKey);
+    setSuggestionLoadFailed(false);
+    loadSuggestionDraft(undefined, {
+      onSuccess: (result: CoordinationDependencySuggestionSet) => {
+        // Older drafts included guessed links just to fill package/service
+        // categories. Replace those drafts with a fresh AI review before they
+        // are shown on the graph.
+        if (
+          result.suggestions.some((item) =>
+            item.source?.startsWith("RULES_FALLBACK_"),
+          )
+        ) {
+          requestSuggestionDraft(true);
+          return;
+        }
+        setSavedSuggestions(result.suggestions);
+      },
+      onError: () => setSuggestionLoadFailed(true),
+    });
+  }, [
+    canManageDependencies,
+    dependencySetupStatus,
+    eventId,
+    isLoadingSuggestionDraft,
+    loadSuggestionDraft,
+    loadedSuggestionStatus,
+    requestSuggestionDraft,
+  ]);
+  useEffect(() => {
+    if (previousSetupStatus.current === "AI_REVIEW" && dependencySetupStatus !== "AI_REVIEW") {
+      setSavedSuggestions(null);
+      setLoadedSuggestionStatus(null);
+      setSuggestionLoadFailed(false);
+    }
+    previousSetupStatus.current = dependencySetupStatus;
+  }, [dependencySetupStatus]);
+  const showSuggestions = dependencySetupStatus === "AI_REVIEW" && savedSuggestions !== null;
+  const blockingSuggestionCount = savedSuggestions?.filter((item) => item.blocking).length ?? 0;
+  const fallbackSuggestionCount = savedSuggestions?.filter((item) => item.source?.startsWith("RULES_FALLBACK_")).length ?? 0;
   // A plan spanning months is unreadable at day granularity — the bars sit far
   // off-screen and the planner sees empty rows. Scale the scale to the plan.
   const timelineGranularity = useMemo(() => {
@@ -384,35 +506,6 @@ function PackagePlanningCanvas({
         : [],
     [eventStartDate],
   );
-  useEffect(() => {
-    if (dependencySetupStatus !== "AI_REVIEW") {
-      setSavedSuggestions(null);
-      setLoadedSuggestionStatus(null);
-      return;
-    }
-    if (
-      !showSuggestions ||
-      !canManageDependencies ||
-      dependencySetupStatus !== "AI_REVIEW" ||
-      !eventId ||
-      isLoadingSuggestionDraft ||
-      loadedSuggestionStatus === dependencySetupStatus
-    ) return;
-    setLoadedSuggestionStatus(dependencySetupStatus);
-    loadSuggestionDraft(undefined, {
-      onSuccess: (result: CoordinationDependencySuggestionSet) =>
-        setSavedSuggestions(result.suggestions),
-      onError: () => setSavedSuggestions([]),
-    });
-  }, [
-    canManageDependencies,
-    dependencySetupStatus,
-    eventId,
-    loadedSuggestionStatus,
-    isLoadingSuggestionDraft,
-    loadSuggestionDraft,
-    showSuggestions,
-  ]);
   const serviceLocations = useMemo(() => {
     const locations = new Map<string, { packageId: string; packageName: string; serviceName: string }>();
     packages.forEach((item) => item.serviceEngagements.forEach((service) => {
@@ -428,6 +521,8 @@ function PackagePlanningCanvas({
           kind: item.kind,
           predecessorPackageId: item.predecessorId,
           successorPackageId: item.successorId,
+          blocking: item.blocking,
+          source: item.source,
           sourceNodeId: item.predecessorId,
           targetNodeId: item.successorId,
           fromLabel: packages.find((pkg) => pkg.id === item.predecessorId)?.name ?? "Package",
@@ -444,6 +539,8 @@ function PackagePlanningCanvas({
         kind: item.kind,
         predecessorPackageId: from.packageId,
         successorPackageId: to.packageId,
+        blocking: item.blocking,
+        source: item.source,
         sourceNodeId: `service-${item.predecessorId}`,
         targetNodeId: `service-${item.successorId}`,
         fromLabel: `${from.serviceName} · ${from.packageName}`,
@@ -464,10 +561,25 @@ function PackagePlanningCanvas({
       const location = serviceLocations.get(id);
       return location ? [location.packageId] : [];
     }));
-    setExpandedPackageIds((current) => new Set([...current, ...packageIds]));
+    setCollapsedPackageIds((current) => {
+      const next = new Set(current);
+      packageIds.forEach((id) => next.delete(id));
+      return next;
+    });
   }, [savedSuggestions, serviceLocations, showSuggestions]);
   const selectedPackage =
     packages.find((item) => item.id === selectedPackageId) ?? null;
+  const riskCounts = useMemo(() => {
+    const counts = new Map<string, { registered: number; candidates: number }>();
+    (eventRisks.data ?? []).forEach((risk) => {
+      if (!risk.affectedPackageId || ["CLOSED", "DISMISSED"].includes(risk.status)) return;
+      const count = counts.get(risk.affectedPackageId) ?? { registered: 0, candidates: 0 };
+      if (risk.status === "CANDIDATE") count.candidates += 1;
+      else count.registered += 1;
+      counts.set(risk.affectedPackageId, count);
+    });
+    return counts;
+  }, [eventRisks.data]);
   const relatedPackageIds = useMemo(() => {
     if (!selectedPackageId) return new Set<string>();
     const related = new Set<string>([selectedPackageId]);
@@ -502,7 +614,7 @@ function PackagePlanningCanvas({
       return depth || a.name.localeCompare(b.name);
     });
     const groups =
-      arrangement === "critical-path"
+        arrangement === "critical-path"
         ? [{ key: "critical-path", label: "Longest dependency chain", packages: sorted }]
         : Object.entries(
             Object.groupBy(sorted, (item) =>
@@ -627,6 +739,7 @@ function PackagePlanningCanvas({
           id: item.id,
           type: "package",
           position: packagePosition,
+          draggable: false,
           data: {
             deliveryPackage: item,
             critical: model.criticalPackageIds.has(item.id),
@@ -670,40 +783,53 @@ function PackagePlanningCanvas({
         (orientation === "TB" ? laneWidth : laneHeight) + CANVAS_PADDING;
     });
 
-    const riskCounts = new Map<string, { registered: number; candidates: number }>();
-    (eventRisks.data ?? []).filter((risk) =>
-      risk.affectedPackageId && !["CLOSED", "DISMISSED"].includes(risk.status),
-    ).forEach((risk) => {
-      const id = risk.affectedPackageId!;
-      const count = riskCounts.get(id) ?? { registered: 0, candidates: 0 };
-      if (risk.status === "CANDIDATE") count.candidates += 1;
-      else count.registered += 1;
-      riskCounts.set(id, count);
-    });
+    const packageYValues = packageNodes.map((node) => node.position.y);
+    const graphMidpointY = packageYValues.length
+      ? (Math.min(...packageYValues) + Math.max(...packageYValues)) / 2
+      : 0;
     const riskNodes: OverlayNode[] = overlays.includes("risks")
       ? packageNodes
           .filter((node) => riskCounts.has(node.id))
-          .map((node) => ({
-            id: `risk-${node.id}`,
-            type: "overlay",
-            position: {
-              x: node.position.x + (NODE_WIDTH - OVERLAY_W) / 2,
-              y: node.position.y - 68,
-            },
-            draggable: false,
-            selectable: false,
-            data: {
-              kind: "risk",
-              title: `${riskCounts.get(node.id)?.registered ?? 0} registered · ${riskCounts.get(node.id)?.candidates ?? 0} to review`,
-              subtitle: `${node.data.deliveryPackage.name} · Open risk review for details`,
-              dimmed: node.data.focus === "dimmed",
-            },
-          }))
+          .map((node) => {
+            // Place callouts toward the nearest outside edge of the graph so
+            // they float clear of cards and do not crowd links between rows.
+            const below = node.position.y <= graphMidpointY;
+            const savedOffset = riskLayout.eventId === eventId
+              ? riskLayout.offsets[node.id]
+              : undefined;
+            const offset = savedOffset ?? {
+              x: (NODE_WIDTH - OVERLAY_W) / 2,
+              y: below ? NODE_HEIGHT + 28 : -112,
+            };
+            const horizontalDistance = offset.x + OVERLAY_W / 2 - NODE_WIDTH / 2;
+            const verticalDistance = offset.y + 28 - NODE_HEIGHT / 2;
+            const attachment = Math.abs(horizontalDistance) > Math.abs(verticalDistance)
+              ? horizontalDistance < 0 ? "right" : "left"
+              : verticalDistance < 0 ? "bottom" : "top";
+            return {
+              id: `risk-${node.id}`,
+              type: "overlay",
+              position: {
+                x: node.position.x + offset.x,
+                y: node.position.y + offset.y,
+              },
+              draggable: canManageRiskLayout,
+              selectable: false,
+              zIndex: 5,
+              data: {
+                kind: "risk",
+                attachment,
+                canDrag: canManageRiskLayout,
+                title: `${riskCounts.get(node.id)?.registered ?? 0} registered · ${riskCounts.get(node.id)?.candidates ?? 0} to review`,
+                subtitle: `${node.data.deliveryPackage.name} · Open risk review for details`,
+                dimmed: node.data.focus === "dimmed",
+              },
+            };
+          })
       : [];
     return [...laneNodes, ...packageNodes, ...serviceNodes, ...riskNodes];
   }, [
     arrangement,
-    eventRisks.data,
     expandedPackageIds,
     model,
     orientation,
@@ -713,7 +839,34 @@ function PackagePlanningCanvas({
     relatedPackageIds,
     selectedPackageId,
     selectedServiceId,
+    riskCounts,
+    riskLayout,
+    eventId,
+    canManageRiskLayout,
   ]);
+
+  const [flowNodes, setFlowNodes] = useState<PlanningFlowNode[]>(nodes);
+  useEffect(() => setFlowNodes(nodes), [nodes]);
+  const handleNodesChange: OnNodesChange<PlanningFlowNode> = (changes) => {
+    setFlowNodes((current) => applyNodeChanges<PlanningFlowNode>(changes, current));
+  };
+  const persistRiskNodePosition = (_event: unknown, node: { id: string; position: XYPosition }) => {
+    if (!eventId || !node.id.startsWith("risk-")) return;
+    const packageId = node.id.slice("risk-".length);
+    const packageNode = nodes.find((item) => item.id === packageId);
+    if (!packageNode) return;
+    const offsets = riskLayout.eventId === eventId ? { ...riskLayout.offsets } : {};
+    offsets[packageId] = {
+      x: node.position.x - packageNode.position.x,
+      y: node.position.y - packageNode.position.y,
+    };
+    setRiskLayout({ eventId, offsets });
+    try {
+      localStorage.setItem(`eventorch:${eventId}:coordination-risk-layout`, JSON.stringify(offsets));
+    } catch {
+      // Dragging still works when browser storage is unavailable.
+    }
+  };
 
   const edges = useMemo<Edge[]>(() => {
     const persistedEdges = dependencies
@@ -776,6 +929,13 @@ function PackagePlanningCanvas({
                 suggestion.targetServiceId === selectedServiceId));
           const dimmed =
             !!(selectedPackageId || selectedServiceId) && !selectionHit;
+          const highlightingPrerequisites = overlays.includes("blockers");
+          const isSuggestedPrerequisite = suggestion.blocking;
+          const emphasizePrerequisite =
+            highlightingPrerequisites && isSuggestedPrerequisite;
+          const edgeColor = isSuggestedPrerequisite
+            ? "var(--warning)"
+            : "var(--primary)";
           return {
             id: suggestion.id,
             source: suggestion.sourceNodeId,
@@ -784,48 +944,51 @@ function PackagePlanningCanvas({
             animated: false,
             interactionWidth: 20,
             data: {
-              description: `Suggested ${suggestion.kind.toLowerCase()} handoff: ${suggestion.reason}`,
+              description: `${suggestion.source?.startsWith("RULES_FALLBACK_") ? "Rule-based planning check" : "AI suggestion"}. ${suggestion.blocking ? "Suggested must happen first" : "Suggested coordination link"}. ${suggestion.reason}`,
             },
             markerEnd: {
               type: MarkerType.ArrowClosed,
-              color: "var(--primary)",
+              color: edgeColor,
               width: 12,
               height: 12,
             },
             style: {
-              stroke: "var(--primary)",
+              stroke: edgeColor,
               strokeDasharray: "6 6",
-              strokeWidth: 1.5,
+              strokeWidth: emphasizePrerequisite
+                ? 3
+                : isSuggestedPrerequisite
+                  ? 2
+                  : 1.5,
               opacity: dimmed
-                ? 0.35
-                : suggestion.confidence === "HIGH"
-                  ? 0.9
-                  : 0.8,
+                ? 0.2
+                : highlightingPrerequisites && !isSuggestedPrerequisite
+                  ? 0.18
+                  : suggestion.confidence === "HIGH"
+                    ? 0.9
+                    : suggestion.confidence === "MEDIUM"
+                      ? 0.75
+                      : 0.55,
             },
           };
         })
       : [];
     const riskEdges = overlays.includes("risks")
       ? packages
-          .filter((item) => item.health === "AT_RISK")
+          .filter((item) => riskCounts.has(item.id))
           .map((item) => ({
             id: `risk-edge-${item.id}`,
             source: `risk-${item.id}`,
             target: item.id,
-            type: "smoothstep",
+            type: "riskSketch",
             style: {
               stroke: "var(--danger)",
-              strokeWidth: 1.5,
+              strokeWidth: 1.75,
+              strokeDasharray: "2 5",
               opacity:
                 selectedPackageId && !relatedPackageIds.has(item.id)
                   ? 0.2
-                  : 0.65,
-            },
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
-              color: "var(--danger)",
-              width: 12,
-              height: 12,
+                  : 0.85,
             },
           }))
       : [];
@@ -857,10 +1020,15 @@ function PackagePlanningCanvas({
         const selected =
           selectedServiceId === item.predecessorServiceId ||
           selectedServiceId === item.successorServiceId;
+        const critical = model.criticalServiceDependencyIds.has(item.id);
+        const plannedPrerequisite = item.status === "ACTIVE" && item.blocking;
+        const emphasizePrerequisite = overlays.includes("blockers") && plannedPrerequisite;
         const color =
           item.status === "SATISFIED"
             ? "var(--foreground-muted)"
-            : "var(--primary)";
+            : emphasizePrerequisite
+              ? "var(--warning)"
+              : "var(--primary)";
         return {
           id: `service-dependency-${item.id}`,
           source: `service-${item.predecessorServiceId}`,
@@ -880,7 +1048,7 @@ function PackagePlanningCanvas({
           },
           style: {
             stroke: color,
-            strokeWidth: selected ? 2 : 1.5,
+            strokeWidth: critical ? 3 : emphasizePrerequisite ? 2.5 : selected ? 2 : 1.5,
             opacity:
               selectedServiceId && !selected
                 ? 0.2
@@ -901,9 +1069,11 @@ function PackagePlanningCanvas({
     dependencies,
     expandedPackageIds,
     model.criticalDependencyIds,
+    model.criticalServiceDependencyIds,
     overlays,
     packages,
     relatedPackageIds,
+    riskCounts,
     selectedPackageId,
     selectedServiceId,
     serviceDependencies,
@@ -947,12 +1117,12 @@ function PackagePlanningCanvas({
     <main
       className={cn(
         "flex min-h-0 w-full flex-col overflow-hidden bg-surface text-foreground",
-        // The application shell uses 25 spacing units for its header and
-        // breadcrumb bar. Subtracting that token-backed height keeps the
-        // canvas controls inside the visible viewport.
+        // The timeline sits below the app header, breadcrumb, and its own
+        // title row. Reserve 32 spacing units so the graph canvas and controls
+        // stay inside the scroll area's available height.
         fullscreen
           ? "min-h-0 flex-1"
-          : "h-[calc(100svh-var(--spacing)*25)]",
+          : "h-[calc(100svh-var(--spacing)*32)]",
       )}
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1022,8 +1192,51 @@ function PackagePlanningCanvas({
           serviceDependencyCount={serviceDependencies.filter((item) => item.status !== "WAIVED").length}
           implausibleCount={model.implausiblePackageIds.size}
           packageCount={packages.length}
+          suggestionCount={showSuggestions ? visibleSuggestions.length : 0}
+          suggestionFallbackCount={showSuggestions ? fallbackSuggestionCount : 0}
+          suggestionsPending={isGeneratingSuggestionDraft || isLoadingSuggestionDraft}
           unscheduledCount={model.provisionalPackageIds.size}
         />
+      ) : null}
+
+      {suggestionGenerationFailed ? (
+        <InlineNotice
+          className="mx-4 mt-2 w-auto"
+          title="Dependency suggestions could not be prepared"
+          tone="danger"
+          actions={(
+            <MainButton
+              isLoading={isGeneratingSuggestionDraft}
+              size="sm"
+              onClick={() => requestSuggestionDraft(true, true)}
+            >
+              Try again
+            </MainButton>
+          )}
+        >
+          The approved plans and saved dependency links were left unchanged.
+        </InlineNotice>
+      ) : null}
+      {suggestionLoadFailed ? (
+        <InlineNotice
+          className="mx-4 mt-2 w-auto"
+          title="Saved suggestions could not be loaded"
+          tone="danger"
+          actions={(
+            <MainButton
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSuggestionLoadFailed(false);
+                setLoadedSuggestionStatus(null);
+              }}
+            >
+              Retry
+            </MainButton>
+          )}
+        >
+          Try again to show the proposals. No dependency links were changed.
+        </InlineNotice>
       ) : null}
 
       {packages.length && mode === "graph" ? (
@@ -1051,24 +1264,31 @@ function PackagePlanningCanvas({
             ) : null}
             {canManageDependencies ? (
               <div className="flex flex-wrap items-center gap-2">
-                {mode === "graph" && !hasDependencyRecords ? (
+                {allActivePackagePlansApproved && dependencySetupStatus !== "COMPLETED" ? (
                   <MainButton
-                    aria-pressed={showSuggestions}
-                    className={cn("h-8 gap-1.5 px-2.5 text-xs", showSuggestions && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground")}
+                    className="h-8 gap-1.5 px-2.5 text-xs"
                     icon={<Icon name="MagicStar" size={13} />}
                     isLeftIconVisible
-                    isLoading={isLoadingSuggestionDraft}
+                    isDisabled={isGeneratingSuggestionDraft || isLoadingSuggestionDraft}
+                    isLoading={isGeneratingSuggestionDraft || isLoadingSuggestionDraft}
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      const next = !showSuggestions;
-                      setShowSuggestions(next);
-                      if (next && dependencySetupStatus !== "AI_REVIEW") {
+                      if (dependencySetupStatus === "AI_REVIEW") {
+                        setDependencySetupMode("review");
                         setDependencySetupOpen(true);
+                      } else {
+                        requestSuggestionDraft(true, true);
                       }
                     }}
                   >
-                    {showSuggestions ? "Hide suggestions" : "Review suggestions"}
+                    {isGeneratingSuggestionDraft || isLoadingSuggestionDraft
+                      ? "Preparing suggestions"
+                      : suggestionGenerationFailed
+                        ? "Retry suggestions"
+                        : dependencySetupStatus === "AI_REVIEW"
+                          ? "Review suggestions"
+                          : "Get AI suggestions"}
                   </MainButton>
                 ) : null}
                 <MainButton
@@ -1076,8 +1296,11 @@ function PackagePlanningCanvas({
                   icon={<Icon name="Hierarchy" size={14} />}
                   isLeftIconVisible
                   size="sm"
-                  variant="primary"
-                  onClick={() => setDependencySetupOpen(true)}
+                  variant={hasDependencyRecords ? "primary" : "outline"}
+                  onClick={() => {
+                    setDependencySetupMode(hasDependencyRecords ? "manage" : "manual");
+                    setDependencySetupOpen(true);
+                  }}
                 >
                   {hasDependencyRecords ? "Edit dependencies" : "Set up dependencies"}
                 </MainButton>
@@ -1163,9 +1386,12 @@ function PackagePlanningCanvas({
                 key={`${arrangement}-${orientation}-${Array.from(expandedPackageIds).sort().join(",")}`}
                 maxZoom={1.4}
                 minZoom={0.3}
-                nodes={nodes}
-                nodesDraggable={false}
+                nodes={flowNodes}
+                nodesDraggable={canManageRiskLayout}
                 nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodesChange={handleNodesChange}
+                onNodeDragStop={persistRiskNodePosition}
                 onEdgeClick={(_event, edge) => {
                   if (edge.data?.serviceMembership === true) return;
                   setSelectedPackageId(null);
@@ -1224,10 +1450,20 @@ function PackagePlanningCanvas({
                       </div>
                     )}
                     {showSuggestions ? (
-                      <div className="flex items-center gap-2">
-                        <span className="inline-block h-0.5 w-5 border-t border-dashed border-primary-subtle" />
-                        Suggested package or service link
-                      </div>
+                      <>
+                        {blockingSuggestionCount > 0 ? (
+                          <div className="flex items-center gap-2">
+                            <span className="inline-block h-0.5 w-5 border-t-2 border-dashed border-warning" />
+                            Suggested must happen first
+                          </div>
+                        ) : null}
+                        {visibleSuggestions.some((item) => !item.blocking) ? (
+                          <div className="flex items-center gap-2">
+                            <span className="inline-block h-0.5 w-5 border-t border-dashed border-primary" />
+                            Suggested coordination link
+                          </div>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 </Panel>
@@ -1285,11 +1521,11 @@ function PackagePlanningCanvas({
             }
             onToggleExpanded={() => {
               if (!selectedPackage) return;
-              setExpandedPackageIds((current) => {
+              setCollapsedPackageIds((current) => {
                 const next = new Set(current);
-                if (next.has(selectedPackage.id))
-                  next.delete(selectedPackage.id);
-                else next.add(selectedPackage.id);
+                if (expandedPackageIds.has(selectedPackage.id))
+                  next.add(selectedPackage.id);
+                else next.delete(selectedPackage.id);
                 return next;
               });
             }}
@@ -1304,8 +1540,11 @@ function PackagePlanningCanvas({
           dependencies={dependencies}
           serviceDependencies={serviceDependencies}
           status={dependencySetupStatus}
+          startInManualMode={dependencySetupMode === "manual"}
+          startInManageMode={dependencySetupMode === "manage"}
           onOpenChange={(open) => {
             setDependencySetupOpen(open);
+            if (!open) setDependencySetupMode("review");
             if (!open && dependencySetupStatus === "AI_REVIEW") {
               setLoadedSuggestionStatus(null);
             }

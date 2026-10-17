@@ -10,6 +10,9 @@ interface PlanningStatusBarProps {
   readonly serviceDependencyCount: number;
   readonly criticalCount: number;
   readonly implausibleCount: number;
+  readonly suggestionCount?: number;
+  readonly suggestionFallbackCount?: number;
+  readonly suggestionsPending?: boolean;
   readonly className?: string;
 }
 
@@ -29,6 +32,9 @@ export function PlanningStatusBar({
   serviceDependencyCount,
   criticalCount,
   implausibleCount,
+  suggestionCount = 0,
+  suggestionFallbackCount = 0,
+  suggestionsPending = false,
   className,
 }: PlanningStatusBarProps) {
   const scheduledCount = packageCount - unscheduledCount;
@@ -44,7 +50,13 @@ export function PlanningStatusBar({
               ? "No package has agreed dates yet. Select a package to set its start and end date — bars shown are placeholders, not a schedule."
               : `${unscheduledCount} of ${packageCount} packages have no agreed dates. Their bars are placeholders until you schedule them.`,
         }
-      : !hasDependencyLinks
+      : !hasDependencyLinks && suggestionsPending
+        ? {
+            tone: "info" as const,
+            message:
+              "Preparing proposed package and service links from the approved plans. Nothing is added until you review it.",
+          }
+      : !hasDependencyLinks && suggestionCount === 0
         ? {
             tone: "info" as const,
             message:
@@ -82,6 +94,14 @@ export function PlanningStatusBar({
       </dl>
       {guidance ? (
         <InlineNotice tone={guidance.tone}>{guidance.message}</InlineNotice>
+      ) : null}
+      {suggestionCount > 0 ? (
+        <InlineNotice tone={suggestionFallbackCount > 0 ? "warning" : "info"}>
+          {`${suggestionCount} proposed package or service link${suggestionCount === 1 ? "" : "s"} ready for review. They are not part of the plan until you add them.`}
+          {suggestionFallbackCount > 0
+            ? ` ${suggestionFallbackCount} ${suggestionFallbackCount === 1 ? "uses" : "use"} planning rules because AI did not return enough supported links.`
+            : ""}
+        </InlineNotice>
       ) : null}
       {implausibleCount > 0 ? (
         <InlineNotice tone="warning">

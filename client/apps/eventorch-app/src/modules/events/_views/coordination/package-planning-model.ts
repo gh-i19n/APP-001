@@ -3,6 +3,7 @@ import type {
   DeliveryPackage,
   PackageDependency,
   PackageScheduleWindow,
+  ServiceDependency,
 } from "../../types/coordination-commercial";
 
 const DAY_MS = 86_400_000;
@@ -15,6 +16,7 @@ const WINDOW_ORDER: readonly PackageScheduleWindow[] = [
 export interface PackagePlanningModel {
   readonly depthByPackageId: ReadonlyMap<string, number>;
   readonly criticalDependencyIds: ReadonlySet<string>;
+  readonly criticalServiceDependencyIds: ReadonlySet<string>;
   readonly criticalPackageIds: ReadonlySet<string>;
   readonly suggestedDependencies: readonly PackageDependencySuggestion[];
   readonly range: GanttRange;
@@ -40,6 +42,14 @@ export interface PackageDependencySuggestion {
   readonly successorPackageId: string;
   readonly reason: string;
   readonly confidence: "HIGH" | "MEDIUM" | "LOW";
+}
+
+interface CriticalPathEdge {
+  readonly id: string;
+  readonly kind: "PACKAGE" | "SERVICE";
+  readonly predecessorPackageId: string;
+  readonly successorPackageId: string;
+  readonly lagDays: number;
 }
 
 /**
@@ -307,8 +317,9 @@ function suggestDependencies(
 
 /**
  * Builds one deterministic graph/timeline projection from package dates and
- * active blocking dependencies. The longest weighted path is highlighted as
- * a dependency chain; it is not a calendar-aware critical path.
+ * active blocking package dependencies and cross-package service handoffs. The
+ * longest duration-weighted path is a planning signal, not a calendar-aware
+ * critical path.
  */
 export function buildPackagePlanningModel(
   packages: readonly DeliveryPackage[],
@@ -320,16 +331,63 @@ export function buildPackagePlanningModel(
    * working on instead of the current month.
    */
   eventDate?: string | null,
+  serviceDependencies: readonly ServiceDependency[] = [],
 ): PackagePlanningModel {
   const packageById = new Map(packages.map((item) => [item.id, item] as const));
-  const activeEdges = dependencies.filter(
+  const servicePackageById = new Map(
+    packages.flatMap((item) => item.serviceEngagements
+      .filter((service) => !["CLOSED", "CANCELLED"].includes(service.lifecycleStatus))
+      .map((service) => [service.id, item.id] as const)),
+  );
+  const activePackageEdges: CriticalPathEdge[] = dependencies.filter(
     (edge) =>
       edge.status === "ACTIVE" &&
       edge.blocking &&
       packageById.has(edge.predecessorPackageId) &&
       packageById.has(edge.successorPackageId),
-  );
-  const incoming = new Map<string, PackageDependency[]>();
+  ).map((edge) => ({
+    id: edge.id,
+    kind: "PACKAGE",
+    predecessorPackageId: edge.predecessorPackageId,
+    successorPackageId: edge.successorPackageId,
+    lagDays: edge.lagDays,
+  }));
+  const activeServiceEdges: CriticalPathEdge[] = serviceDependencies.flatMap((edge) => {
+    if (edge.status !== "ACTIVE" || !edge.blocking) return [];
+    const predecessorPackageId = servicePackageById.get(edge.predecessorServiceId);
+    const successorPackageId = servicePackageById.get(edge.successorServiceId);
+    if (
+      !predecessorPackageId || !successorPackageId ||
+      predecessorPackageId === successorPackageId
+    ) return [];
+    return [{
+      id: edge.id,
+      kind: "SERVICE",
+      predecessorPackageId,
+      successorPackageId,
+      lagDays: 0,
+    }];
+  });
+  // A service handoff becomes a package-level path segment for this summary.
+  // Keep that projection acyclic: two independent service handoffs can point
+  // in opposite directions between the same packages without the package
+  // plans themselves forming a true cycle.
+  const activeEdges = [...activePackageEdges];
+  activeServiceEdges.forEach((candidate) => {
+    const reachable = new Set<string>();
+    const pending = [candidate.successorPackageId];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      if (current === candidate.predecessorPackageId) return;
+      if (reachable.has(current)) continue;
+      reachable.add(current);
+      activeEdges
+        .filter((edge) => edge.predecessorPackageId === current)
+        .forEach((edge) => pending.push(edge.successorPackageId));
+    }
+    activeEdges.push(candidate);
+  });
+  const incoming = new Map<string, CriticalPathEdge[]>();
   activeEdges.forEach((edge) => {
     incoming.set(edge.successorPackageId, [
       ...(incoming.get(edge.successorPackageId) ?? []),
@@ -339,7 +397,7 @@ export function buildPackagePlanningModel(
 
   const depthByPackageId = new Map<string, number>();
   const scoreByPackageId = new Map<string, number>();
-  const previousEdgeByPackageId = new Map<string, PackageDependency>();
+  const previousEdgeByPackageId = new Map<string, CriticalPathEdge>();
   const visiting = new Set<string>();
 
   /** Computes graph depth and longest duration-weighted path for one package. */
@@ -348,7 +406,7 @@ export function buildPackagePlanningModel(
     visiting.add(packageId);
     let bestScore = 0;
     let bestDepth = 0;
-    let bestEdge: PackageDependency | undefined;
+    let bestEdge: CriticalPathEdge | undefined;
     for (const edge of incoming.get(packageId) ?? []) {
       visit(edge.predecessorPackageId);
       const candidate =
@@ -372,17 +430,21 @@ export function buildPackagePlanningModel(
   packages.forEach((item) => visit(item.id));
   const criticalPackageIds = new Set<string>();
   const criticalDependencyIds = new Set<string>();
+  const criticalServiceDependencyIds = new Set<string>();
   let cursor = [...scoreByPackageId.entries()].sort(
     (a, b) => b[1] - a[1],
   )[0]?.[0];
-  while (cursor) {
+  const pathVisited = new Set<string>();
+  while (cursor && !pathVisited.has(cursor)) {
+    pathVisited.add(cursor);
     criticalPackageIds.add(cursor);
     const edge = previousEdgeByPackageId.get(cursor);
     if (!edge) break;
-    criticalDependencyIds.add(edge.id);
+    if (edge.kind === "PACKAGE") criticalDependencyIds.add(edge.id);
+    else criticalServiceDependencyIds.add(edge.id);
     cursor = edge.predecessorPackageId;
   }
-  if (criticalDependencyIds.size === 0) {
+  if (criticalDependencyIds.size === 0 && criticalServiceDependencyIds.size === 0) {
     criticalPackageIds.clear();
   }
 
@@ -427,6 +489,7 @@ export function buildPackagePlanningModel(
     depthByPackageId,
     criticalDependencyIds,
     criticalPackageIds,
+    criticalServiceDependencyIds,
     suggestedDependencies: suggestDependencies(packages, dependencies),
     range: {
       start: new Date(rangeStart.getTime() - 2 * DAY_MS),

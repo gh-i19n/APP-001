@@ -31,6 +31,7 @@ public class BaselineCoordinationService {
 
     private final CoordinationCommercialQueryService queryService;
     private final CoordinationReadinessEvaluator readinessEvaluator;
+    private final EventRiskAnalysisService riskAnalysis;
     private final CoordinationCommercialPort commercialPort;
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
@@ -43,6 +44,7 @@ public class BaselineCoordinationService {
     @Transactional
     public BaselineResult baseline(String eventIdOrSlug) {
         Event event = requireEvent(eventIdOrSlug);
+        riskAnalysis.analyze(eventIdOrSlug);
         CoordinationCommercialQueryService.Workspace workspace = queryService.getWorkspace(eventIdOrSlug);
         CoordinationReadinessEvaluator.Result readiness = readinessEvaluator.evaluate(workspace);
         if (!readiness.ready()) {

@@ -41,6 +41,13 @@ public class EventRiskController {
         return list(eventId);
     }
 
+    @PostMapping("/headlines")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
+    public ResponseEntity<ApiResponse<List<EventRiskResponse>>> refreshHeadlines(@PathVariable String eventId) {
+        analysis.refreshHeadlines(eventId);
+        return list(eventId);
+    }
+
     @PostMapping
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_RISKS')")
     public ResponseEntity<ApiResponse<EventRiskResponse>> create(@PathVariable String eventId,

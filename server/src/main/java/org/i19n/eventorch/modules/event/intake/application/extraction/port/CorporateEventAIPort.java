@@ -41,6 +41,9 @@ public interface CorporateEventAIPort {
     /** Optional AI candidate pass. Only the risk application service can validate or save its output. */
     default EventRiskSuggestions suggestEventRisks(EventRiskPrompt prompt) { return null; }
 
+    /** Writes short, outcome-first labels for existing risks without changing their descriptions. */
+    default EventRiskHeadlines summarizeEventRisks(EventRiskHeadlinePrompt prompt) { return null; }
+
     record EventRiskPrompt(List<DependencyPackageCandidate> packages,
                            List<ExistingDependencyCandidate> dependencies,
                            List<ControlExceptionCandidate> controlExceptions) {}
@@ -49,15 +52,25 @@ public interface CorporateEventAIPort {
 
     record EventRiskSuggestions(List<EventRiskSuggestion> suggestions) {}
 
-    record EventRiskSuggestion(String packageId, String risk, String evidence,
+    record EventRiskSuggestion(String packageId, String risk, String headline, String evidence,
                                String triggerCondition, String mitigation,
                                String likelihood, String impact, String confidence) {}
+
+    record EventRiskHeadlinePrompt(List<EventRiskHeadlineInput> risks) {}
+
+    record EventRiskHeadlineInput(String id, String risk, String evidence) {}
+
+    record EventRiskHeadlines(List<EventRiskHeadline> headlines) {}
+
+    record EventRiskHeadline(String id, String headline) {}
 
     /** Approved work and existing links supplied to an AI provider. */
     record CoordinationDependencyPrompt(
         List<DependencyPackageCandidate> packages,
         List<DependencyServiceCandidate> services,
-        List<ExistingDependencyCandidate> existingDependencies
+        List<ExistingDependencyCandidate> existingDependencies,
+        boolean requirePackageCoverage,
+        boolean packageCoverageRetry
     ) {}
 
     /** The package facts relevant to sequencing work. */
@@ -80,7 +93,7 @@ public interface CorporateEventAIPort {
         String targetDeliveryDate
     ) {}
 
-    /** A saved link the provider must avoid duplicating or contradicting. */
+    /** A saved link the provider may flag for reviewed reclassification. */
     record ExistingDependencyCandidate(
         String kind,
         String predecessorId,
@@ -97,7 +110,8 @@ public interface CorporateEventAIPort {
         String kind,
         String predecessorId,
         String successorId,
-        boolean blocking,
+        String relationship,
+        Boolean blocking,
         String reason,
         String rationale,
         String confidence

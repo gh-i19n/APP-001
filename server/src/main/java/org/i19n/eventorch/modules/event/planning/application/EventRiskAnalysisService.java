@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
@@ -86,9 +87,10 @@ public class EventRiskAnalysisService {
             item.setSourceKey(key);
             item.setSourceKind("AI_SUGGESTION");
             item.setAffectedPackageId(packageId);
-            item.setPhase("CONTROL");
+            item.setPhase(riskPhase(workspace.coordinationPlan()));
             item.setStatus(RiskStatus.CANDIDATE);
             item.setRisk(suggestion.risk().strip());
+            item.setHeadline(RiskHeadlinePolicy.clean(suggestion.headline()));
             item.setEvidence(suggestion.evidence().strip());
             item.setTriggerCondition(suggestion.triggerCondition());
             item.setMitigation(suggestion.mitigation());
@@ -100,11 +102,49 @@ public class EventRiskAnalysisService {
         }
     }
 
+    /** Summarizes older and long-form risks in batches while preserving their recorded descriptions. */
+    public void refreshHeadlines(String eventId) {
+        var workspace = coordination.getWorkspace(eventId);
+        var plan = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
+            .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
+        var missing = risks.findByPlanIdOrderByLikelihoodDescImpactDesc(plan.getId()).stream()
+            .filter(item -> item.getHeadline() == null || item.getHeadline().isBlank())
+            .toList();
+        if (missing.isEmpty()) return;
+        if (!aiPort.available()) throw new IllegalStateException("Risk headlines are unavailable right now.");
+        for (int start = 0; start < missing.size(); start += 20) {
+            var batch = missing.subList(start, Math.min(start + 20, missing.size()));
+            var input = batch.stream().map(item -> new CorporateEventAIPort.EventRiskHeadlineInput(
+                item.getId().toString(), item.getRisk(), item.getEvidence())).toList();
+            var result = aiPort.summarizeEventRisks(new CorporateEventAIPort.EventRiskHeadlinePrompt(input));
+            if (result == null || result.headlines() == null)
+                throw new IllegalStateException("Some risk headlines could not be generated. Risk descriptions are unchanged.");
+            var byId = batch.stream().collect(Collectors.toMap(RiskItem::getId, Function.identity()));
+            for (var suggestion : result.headlines()) {
+                if (suggestion == null || suggestion.id() == null) continue;
+                UUID id;
+                try { id = UUID.fromString(suggestion.id()); }
+                catch (IllegalArgumentException ignored) { continue; }
+                var original = byId.get(id);
+                String headline = RiskHeadlinePolicy.clean(suggestion.headline());
+                if (original == null || headline == null) continue;
+                risks.findByIdAndPlanId(id, plan.getId()).ifPresent(current -> {
+                    if ((current.getHeadline() == null || current.getHeadline().isBlank())
+                        && current.getRisk().equals(original.getRisk())) {
+                        current.setHeadline(headline);
+                        risks.save(current);
+                    }
+                });
+            }
+        }
+    }
+
     @Transactional
     public void analyze(String eventId) {
         var workspace = coordination.getWorkspace(eventId);
         var plan = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
             .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
+        String phase = riskPhase(workspace.coordinationPlan());
         Map<UUID, DeliveryPackage> packages = workspace.packages().stream()
             .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
             .collect(Collectors.toMap(DeliveryPackage::getId, Function.identity()));
@@ -114,7 +154,7 @@ public class EventRiskAnalysisService {
             if (!item.isActive() || item.getHealth() == PackageHealth.ON_TRACK) continue;
             boolean blocked = item.getHealth() == PackageHealth.BLOCKED;
             observed.add("PACKAGE_HEALTH:" + item.getId());
-            signal(plan.getId(), "PACKAGE_HEALTH:" + item.getId(), "DELIVERY_HEALTH",
+            signal(plan.getId(), phase, "PACKAGE_HEALTH:" + item.getId(), "DELIVERY_HEALTH",
                 item.getId(), item.getId(),
                 item.getName() + (blocked ? " is blocked" : " may miss its delivery outcome"),
                 "Package health: " + item.getHealth() + ". " + safe(item.getHealthReason()),
@@ -132,7 +172,7 @@ public class EventRiskAnalysisService {
             boolean unhealthy = before.getHealth() != PackageHealth.ON_TRACK;
             if (unhealthy) {
                 observed.add("HANDOFF_HEALTH:" + link.getId());
-                signal(plan.getId(), "HANDOFF_HEALTH:" + link.getId(), "DEPENDENCY_GRAPH",
+                signal(plan.getId(), phase, "HANDOFF_HEALTH:" + link.getId(), "DEPENDENCY_GRAPH",
                     link.getId(), after.getId(),
                     after.getName() + " may be delayed by " + before.getName(),
                     "Active blocking link from " + before.getName() + " to " + after.getName()
@@ -146,7 +186,7 @@ public class EventRiskAnalysisService {
                 && before.getTargetStartDate() != null && after.getTargetEndDate() != null
                 && before.getTargetStartDate().isAfter(after.getTargetEndDate())) {
                 observed.add("HANDOFF_DATES:" + link.getId());
-                signal(plan.getId(), "HANDOFF_DATES:" + link.getId(), "DEPENDENCY_GRAPH",
+                signal(plan.getId(), phase, "HANDOFF_DATES:" + link.getId(), "DEPENDENCY_GRAPH",
                     link.getId(), after.getId(),
                     "Planned handoff to " + after.getName() + " cannot fit the target windows",
                     before.getName() + " starts " + before.getTargetStartDate() + " after "
@@ -161,7 +201,7 @@ public class EventRiskAnalysisService {
                 || exception.severity() != ControlExceptionEvaluator.Severity.CRITICAL) continue;
             String key = "CONTROL:" + exception.type() + ":" + exception.entityId();
             observed.add(key);
-            signal(plan.getId(), key, "CONTROL_EXCEPTION", exception.entityId(),
+            signal(plan.getId(), phase, key, "CONTROL_EXCEPTION", exception.entityId(),
                 "DELIVERY_PACKAGE".equals(exception.entityType()) ? exception.entityId() : null,
                 "Unresolved control exception may affect delivery: " + exception.title(),
                 exception.type() + ": " + exception.detail(),
@@ -187,7 +227,7 @@ public class EventRiskAnalysisService {
             });
     }
 
-    private void signal(UUID planId, String key, String sourceKind, UUID sourceId,
+    private void signal(UUID planId, String phase, String key, String sourceKind, UUID sourceId,
                         UUID affectedPackageId, String title, String evidence, String trigger,
                         Priority likelihood, Priority impact, String confidence) {
         String fingerprint = UUID.nameUUIDFromBytes(evidence.getBytes(StandardCharsets.UTF_8)).toString();
@@ -203,7 +243,7 @@ public class EventRiskAnalysisService {
             item.setRisk(title);
             item.setLikelihood(likelihood);
             item.setImpact(impact);
-            item.setPhase("CONTROL");
+            item.setPhase(phase);
             item.setStatus(RiskStatus.CANDIDATE);
             item.setSourceKind(sourceKind);
             item.setSourceKey(key);
@@ -222,6 +262,11 @@ public class EventRiskAnalysisService {
 
     private String safe(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private String riskPhase(CoordinationPlan coordinationPlan) {
+        return coordinationPlan != null && coordinationPlan.getLatestBaselineVersion() > 0
+            ? "CONTROL" : "COORDINATION";
     }
 
     private String date(java.time.LocalDate value) { return value == null ? null : value.toString(); }

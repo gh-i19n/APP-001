@@ -16,6 +16,7 @@ public record EventRiskResponse(
     UUID id,
     long version,
     String risk,
+    String headline,
     Priority likelihood,
     Priority impact,
     String mitigation,
@@ -41,7 +42,7 @@ public record EventRiskResponse(
 
     public static EventRiskResponse from(RiskItem item, List<RiskDecision> history) {
         return new EventRiskResponse(
-            item.getId(), item.getVersion(), item.getRisk(), item.getLikelihood(),
+            item.getId(), item.getVersion(), item.getRisk(), item.getHeadline(), item.getLikelihood(),
             item.getImpact(), item.getMitigation(), item.getStatus(), item.getSourceKind(),
             item.getSourceId(), item.getAffectedPackageId(), item.getOwnerUserId(),
             item.getEvidence(), item.getTriggerCondition(), item.getReviewDueDate(),

@@ -44,6 +44,7 @@ interface StageGateViewProperties {
   readonly gatePanel?: ReactNode;
   /** Hides generic lifecycle controls when a domain gate owns the journey. */
   readonly showLifecycleControls?: boolean;
+  readonly gateCheckPending?: boolean;
 }
 
 const statusLabels: Record<StageStatus, string> = {
@@ -72,6 +73,7 @@ export function StageGateView({
   gateOwner,
   gatePanel,
   showLifecycleControls = true,
+  gateCheckPending = false,
 }: StageGateViewProperties) {
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
@@ -368,6 +370,7 @@ export function StageGateView({
                   isMutating ||
                   readiness.isLoading ||
                   readiness.isError ||
+                  gateCheckPending ||
                   !ready
                 }
                 onClick={() =>
