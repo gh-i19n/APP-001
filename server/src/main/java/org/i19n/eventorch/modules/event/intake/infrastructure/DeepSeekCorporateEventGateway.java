@@ -1370,6 +1370,20 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
     }
 
 
+    @Override
+    public EventRiskSuggestions suggestEventRisks(EventRiskPrompt prompt) {
+        if (!available() || prompt == null) return null;
+        try {
+            String input = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(input, EventRiskAiPrompt.SYSTEM, 0.15, 4096);
+            if (content == null || content.isBlank()) return null;
+            return objectMapper.readValue(content, EventRiskSuggestions.class);
+        } catch (Exception e) {
+            log.warn("Event risk suggestions failed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     /** Asks this provider for reviewed dependency candidates, without writing graph links. */
     @Override
     public CoordinationDependencySuggestions suggestCoordinationDependencies(

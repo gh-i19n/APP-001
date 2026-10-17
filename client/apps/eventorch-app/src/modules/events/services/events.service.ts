@@ -26,6 +26,7 @@ import type { CloseoutChecklistDto } from "../types/closeout";
 import type { ControlCentreDto } from "../types/control";
 import type { ConceptReopenImpact } from "../types/approval";
 import type { EventCustomRole, EventRoleAssignment, EventRoleCatalogue, EventRoleDraft } from "../types/event-roles";
+import type { EventRisk, EventRiskDraft, EventRiskStatus } from "../types/event-risk";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
 
 export interface EventListParameters {
@@ -66,6 +67,40 @@ const toQueryParameters = (
 
 export class EventsService {
   constructor(private readonly http: HttpAdapter) {}
+
+  async listEventRisks(eventId: string): Promise<EventRisk[]> {
+    const response = await this.http.get<ApiResponse<EventRisk[]>>(`/api/v1/events/${eventId}/risks`);
+    return unwrapApiResponse(response?.data, "Unable to load event risks.");
+  }
+
+  async analyzeEventRisks(eventId: string): Promise<EventRisk[]> {
+    const response = await this.http.post<ApiResponse<EventRisk[]>>(`/api/v1/events/${eventId}/risks/analyze`, {});
+    return unwrapApiResponse(response?.data, "Unable to analyze event risks.");
+  }
+
+  async suggestEventRisks(eventId: string): Promise<EventRisk[]> {
+    const response = await this.http.post<ApiResponse<EventRisk[]>>(`/api/v1/events/${eventId}/risks/analyze-ai`, {});
+    return unwrapApiResponse(response?.data, "AI risk suggestions are unavailable.");
+  }
+
+  async createEventRisk(eventId: string, draft: EventRiskDraft): Promise<EventRisk> {
+    const response = await this.http.post<ApiResponse<EventRisk>>(`/api/v1/events/${eventId}/risks`, draft);
+    return unwrapApiResponse(response?.data, "Unable to create the risk.");
+  }
+
+  async updateEventRisk(eventId: string, risk: EventRisk, draft: EventRiskDraft): Promise<EventRisk> {
+    const response = await this.http.patch<ApiResponse<EventRisk>>(`/api/v1/events/${eventId}/risks/${risk.id}`, {
+      ...draft, version: risk.version,
+    });
+    return unwrapApiResponse(response?.data, "Unable to update the risk.");
+  }
+
+  async decideEventRisk(eventId: string, risk: EventRisk, status: EventRiskStatus, reason: string): Promise<EventRisk> {
+    const response = await this.http.post<ApiResponse<EventRisk>>(`/api/v1/events/${eventId}/risks/${risk.id}/decisions`, {
+      version: risk.version, status, reason,
+    });
+    return unwrapApiResponse(response?.data, "Unable to record the risk decision.");
+  }
 
   async getEventRoles(eventId: string): Promise<EventRoleCatalogue> {
     const response = await this.http.get<ApiResponse<EventRoleCatalogue>>(`/api/v1/events/${eventId}/roles`);

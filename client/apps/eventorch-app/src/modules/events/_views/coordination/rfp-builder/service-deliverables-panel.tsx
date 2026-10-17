@@ -348,6 +348,7 @@ export interface ServiceDeliverablesPanelProps {
   readonly pending: boolean
   /** Enables a local Cards/Table switch in the package workspace. */
   readonly allowLayoutSwitch?: boolean
+  readonly defaultLayout?: 'cards' | 'table'
 }
 
 /**
@@ -380,8 +381,9 @@ export function ServiceDeliverablesPanel({
   onRemove,
   pending,
   allowLayoutSwitch = false,
+  defaultLayout = 'cards',
 }: ServiceDeliverablesPanelProps) {
-  const [layout, setLayout] = useState<'cards' | 'table'>('cards')
+  const [layout, setLayout] = useState<'cards' | 'table'>(defaultLayout)
 
   const items = deliverables.map((deliverable) => {
     const due = formatDate(deliverable.dueDate)

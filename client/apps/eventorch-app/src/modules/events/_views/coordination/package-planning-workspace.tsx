@@ -44,6 +44,8 @@ import {
 } from "../../hooks/use-corporate-plan";
 import {
   useEventAuthorization,
+  useEventRiskActions,
+  useEventRisks,
   useEventTeamMembers,
   useStageReadiness,
 } from "../../hooks/use-planner-event";
@@ -301,6 +303,14 @@ function PackagePlanningCanvas({
   serviceDependencies,
   planningIncompletePackageIds,
 }: PackagePlanningCanvasProps) {
+  const eventRisks = useEventRisks(eventId);
+  const riskActions = useEventRiskActions(eventId ?? "");
+  const riskScanStarted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!eventId || !canEventAction(actor, "MANAGE_RISKS") || riskScanStarted.current === eventId) return;
+    riskScanStarted.current = eventId;
+    riskActions.analyze.mutateAsync(undefined).catch(() => { /* The register shows a retry action. */ });
+  }, [actor, eventId, riskActions.analyze]);
   const [mode, setMode] = useState<WorkspaceMode>("graph");
   const [arrangement, setArrangement] =
     useState<GraphArrangement>("capability");
@@ -660,9 +670,19 @@ function PackagePlanningCanvas({
         (orientation === "TB" ? laneWidth : laneHeight) + CANVAS_PADDING;
     });
 
+    const riskCounts = new Map<string, { registered: number; candidates: number }>();
+    (eventRisks.data ?? []).filter((risk) =>
+      risk.affectedPackageId && !["CLOSED", "DISMISSED"].includes(risk.status),
+    ).forEach((risk) => {
+      const id = risk.affectedPackageId!;
+      const count = riskCounts.get(id) ?? { registered: 0, candidates: 0 };
+      if (risk.status === "CANDIDATE") count.candidates += 1;
+      else count.registered += 1;
+      riskCounts.set(id, count);
+    });
     const riskNodes: OverlayNode[] = overlays.includes("risks")
       ? packageNodes
-          .filter((node) => node.data.deliveryPackage.health === "AT_RISK")
+          .filter((node) => riskCounts.has(node.id))
           .map((node) => ({
             id: `risk-${node.id}`,
             type: "overlay",
@@ -674,8 +694,8 @@ function PackagePlanningCanvas({
             selectable: false,
             data: {
               kind: "risk",
-              title: `${node.data.deliveryPackage.name} at risk`,
-              subtitle: "Package health requires planner attention",
+              title: `${riskCounts.get(node.id)?.registered ?? 0} registered · ${riskCounts.get(node.id)?.candidates ?? 0} to review`,
+              subtitle: `${node.data.deliveryPackage.name} · Open risk review for details`,
               dimmed: node.data.focus === "dimmed",
             },
           }))
@@ -683,6 +703,7 @@ function PackagePlanningCanvas({
     return [...laneNodes, ...packageNodes, ...serviceNodes, ...riskNodes];
   }, [
     arrangement,
+    eventRisks.data,
     expandedPackageIds,
     model,
     orientation,
@@ -969,14 +990,12 @@ function PackagePlanningCanvas({
             onValueChange={(value) => value && setMode(value as WorkspaceMode)}
           >
             <ToggleGroupItem
-              className="data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
               value="graph"
             >
               <Icon name="Diagram" size={14} />
               Graph
             </ToggleGroupItem>
             <ToggleGroupItem
-              className="data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
               value="timeline"
             >
               <Icon name="Calendar" size={14} />
@@ -1007,21 +1026,22 @@ function PackagePlanningCanvas({
         />
       ) : null}
 
-      {packages.length ? (
+      {packages.length && mode === "graph" ? (
         <div className="z-10 shrink-0 border-b border-border bg-surface px-4 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {mode === "graph" ? (
               <MainButton
                 aria-expanded={viewOptionsOpen}
+                aria-pressed={viewOptionsOpen}
                 aria-controls={viewOptionsOpen ? "planning-view-options" : undefined}
-                className="h-8 gap-1.5 px-2.5 text-xs"
+                className={cn("h-8 gap-1.5 px-2.5 text-xs", viewOptionsOpen && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground")}
                 icon={<Icon name="Settings" size={14} />}
                 isLeftIconVisible
                 size="sm"
                 variant="outline"
                 onClick={() => setViewOptionsOpen((open) => !open)}
               >
-                View options
+                {viewOptionsOpen ? "Hide options" : "View options"}
                 {overlays.length || arrangement !== "capability" || orientation !== "TB" ? (
                   <span className="ml-1 rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] text-foreground-muted">
                     {[overlays.length, arrangement !== "capability", orientation !== "TB"].filter(Boolean).length} active
@@ -1034,12 +1054,12 @@ function PackagePlanningCanvas({
                 {mode === "graph" && !hasDependencyRecords ? (
                   <MainButton
                     aria-pressed={showSuggestions}
-                    className="h-8 gap-1.5 px-2.5 text-xs"
+                    className={cn("h-8 gap-1.5 px-2.5 text-xs", showSuggestions && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground")}
                     icon={<Icon name="MagicStar" size={13} />}
                     isLeftIconVisible
                     isLoading={isLoadingSuggestionDraft}
                     size="sm"
-                    variant={showSuggestions ? "primary" : "outline"}
+                    variant="outline"
                     onClick={() => {
                       const next = !showSuggestions;
                       setShowSuggestions(next);
@@ -1065,26 +1085,29 @@ function PackagePlanningCanvas({
             ) : null}
           </div>
           {mode === "graph" && viewOptionsOpen ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-subtle p-2" id="planning-view-options">
+            <div className="-mx-4 mt-2 flex flex-wrap items-start gap-x-4 gap-y-3 border-t border-border px-6 pt-2" id="planning-view-options">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-foreground-muted">Group</span>
+                <span className="text-xs font-medium text-foreground-muted">Group</span>
                 <ArrangementToggle
+                  activeStyle="default"
                   className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
                   onChange={setArrangement}
                   value={arrangement}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-foreground-muted">Flow</span>
+                <span className="text-xs font-medium text-foreground-muted">Flow</span>
                 <OrientationToggle
+                  activeStyle="default"
                   className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:px-2.5"
                   onChange={setOrientation}
                   value={orientation}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-foreground-muted">Highlight</span>
+                <span className="text-xs font-medium text-foreground-muted">Highlight</span>
                 <OverlayToggle
+                  activeStyle="default"
                   className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
                   onChange={setOverlays}
                   value={overlays}

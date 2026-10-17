@@ -38,6 +38,21 @@ public interface CorporateEventAIPort {
         return null;
     }
 
+    /** Optional AI candidate pass. Only the risk application service can validate or save its output. */
+    default EventRiskSuggestions suggestEventRisks(EventRiskPrompt prompt) { return null; }
+
+    record EventRiskPrompt(List<DependencyPackageCandidate> packages,
+                           List<ExistingDependencyCandidate> dependencies,
+                           List<ControlExceptionCandidate> controlExceptions) {}
+
+    record ControlExceptionCandidate(String type, String title, String detail) {}
+
+    record EventRiskSuggestions(List<EventRiskSuggestion> suggestions) {}
+
+    record EventRiskSuggestion(String packageId, String risk, String evidence,
+                               String triggerCondition, String mitigation,
+                               String likelihood, String impact, String confidence) {}
+
     /** Approved work and existing links supplied to an AI provider. */
     record CoordinationDependencyPrompt(
         List<DependencyPackageCandidate> packages,

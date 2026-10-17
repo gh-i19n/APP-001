@@ -6,6 +6,10 @@ import {
 } from "@eventorch/ui/components/toggle-group";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import type { AnyIconName } from "@eventorch/ui/lib/icons/types";
+import { cn } from "@eventorch/ui/lib/utils";
+
+const solidActiveClassName =
+  "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground";
 
 /** How service nodes are grouped and emphasised on the planning graph canvas. */
 export type GraphArrangement = "capability" | "timeline" | "critical-path";
@@ -21,10 +25,12 @@ export const GRAPH_ARRANGEMENTS: readonly {
 ];
 
 export function ArrangementToggle({
+  activeStyle = "solid",
   className,
   onChange,
   value,
 }: {
+  readonly activeStyle?: "default" | "solid";
   readonly className?: string;
   readonly onChange: (value: GraphArrangement) => void;
   readonly value: GraphArrangement;
@@ -44,7 +50,7 @@ export function ArrangementToggle({
       {GRAPH_ARRANGEMENTS.map((arrangement) => (
         <ToggleGroupItem
           aria-label={`Arrange by ${arrangement.label}`}
-          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
+          className={cn("px-3", activeStyle === "solid" && solidActiveClassName)}
           key={arrangement.value}
           value={arrangement.value}
         >
@@ -80,10 +86,12 @@ const GRAPH_ORIENTATIONS: readonly {
 ];
 
 export function OrientationToggle({
+  activeStyle = "solid",
   className,
   onChange,
   value,
 }: {
+  readonly activeStyle?: "default" | "solid";
   readonly className?: string;
   readonly onChange: (value: GraphOrientation) => void;
   readonly value: GraphOrientation;
@@ -103,7 +111,7 @@ export function OrientationToggle({
       {GRAPH_ORIENTATIONS.map((orientation) => (
         <ToggleGroupItem
           aria-label={orientation.ariaLabel}
-          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
+          className={cn("px-3", activeStyle === "solid" && solidActiveClassName)}
           key={orientation.value}
           value={orientation.value}
         >
@@ -138,10 +146,12 @@ const GRAPH_OVERLAYS: readonly {
 ];
 
 export function OverlayToggle({
+  activeStyle = "solid",
   className,
   onChange,
   value,
 }: {
+  readonly activeStyle?: "default" | "solid";
   readonly className?: string;
   readonly onChange: (value: GraphOverlay[]) => void;
   readonly value: readonly GraphOverlay[];
@@ -159,7 +169,7 @@ export function OverlayToggle({
       {GRAPH_OVERLAYS.map((overlay) => (
         <ToggleGroupItem
           aria-label={overlay.ariaLabel}
-          className="px-3 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground"
+          className={cn("px-3", activeStyle === "solid" && solidActiveClassName)}
           key={overlay.value}
           value={overlay.value}
         >

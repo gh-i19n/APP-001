@@ -1387,12 +1387,18 @@ public class CorporatePlanGenerationService {
                 risk.setId(UUID.randomUUID());
                 risk.setPlanId(planId);
                 risk.setRiskCode(def.id());
+                risk.setSourceKind("GENERATED");
                 risk.setCreatedAt(Instant.now());
             }
-            risk.setRisk(def.risk());
-            risk.setLikelihood(parsePriority(def.likelihood()));
-            risk.setImpact(parsePriority(def.impact()));
-            risk.setMitigation(def.mitigation());
+            boolean plannerReviewed = risk.getOwnerUserId() != null
+                || risk.getDecisionReason() != null
+                || risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.ACTIVE;
+            if (!plannerReviewed) {
+                risk.setRisk(def.risk());
+                risk.setLikelihood(parsePriority(def.likelihood()));
+                risk.setImpact(parsePriority(def.impact()));
+                risk.setMitigation(def.mitigation());
+            }
             risk.setLinkedServiceIdsJson(serialize(def.linkedServiceIds()));
             risk.setPhase("PLANNING");
             risk.setUpdatedAt(Instant.now());
@@ -1400,7 +1406,10 @@ public class CorporatePlanGenerationService {
         }
 
         for (RiskItem existing : existingByCode.values()) {
-            if (!derivedCodes.contains(existing.getRiskCode())) {
+            if (!derivedCodes.contains(existing.getRiskCode())
+                && existing.getOwnerUserId() == null
+                && existing.getDecisionReason() == null
+                && existing.getStatus() == org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.ACTIVE) {
                 generationStore.deleteRiskItem(existing);
             }
         }

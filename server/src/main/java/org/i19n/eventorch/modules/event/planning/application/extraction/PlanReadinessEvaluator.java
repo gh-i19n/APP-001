@@ -475,6 +475,9 @@ public class PlanReadinessEvaluator {
                 || issue.getSeverity() == PlanningIssue.PlanningIssueSeverity.MEDIUM)
             .toList();
         List<RiskItem> severeRisksWithoutMitigation = safeList(context.risks()).stream()
+            .filter(risk -> risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CANDIDATE
+                && risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.DISMISSED
+                && risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CLOSED)
             .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
             .filter(risk -> risk.getMitigation() == null || risk.getMitigation().isBlank())
             .toList();

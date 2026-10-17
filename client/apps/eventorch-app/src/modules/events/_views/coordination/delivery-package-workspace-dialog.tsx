@@ -259,7 +259,7 @@ export function DeliveryPackageWorkspaceDialog({
   const [initialDeliverableServiceId, setInitialDeliverableServiceId] =
     useState<string | undefined>(requestedServiceId ?? undefined);
   const [taskToEdit, setTaskToEdit] = useState<string | null>(null);
-  const [tasksLayout, setTasksLayout] = useState<"cards" | "table">("cards");
+  const [tasksLayout, setTasksLayout] = useState<"cards" | "table">("table");
   const [taskToBlock, setTaskToBlock] = useState<PackageTask | null>(null);
   const [blockedReason, setBlockedReason] = useState("");
   const [deliverableToEdit, setDeliverableToEdit] = useState<string | null>(
@@ -2116,6 +2116,7 @@ export function DeliveryPackageWorkspaceDialog({
                 */}
                 <ServiceDeliverablesPanel
                   allowLayoutSwitch
+                  defaultLayout="table"
                   canAcceptOutputs={coordinationComplete && canAcceptOutputs}
                   canManageDelivery={canManageDelivery}
                   currentPackageMemberId={

@@ -139,6 +139,9 @@ public record ControlCentreResponse(
         if ("BUDGET".equals(exception.entityType())) {
             return root + "/budget";
         }
+        if ("RISK_ITEM".equals(exception.entityType())) {
+            return root + "/control/risks";
+        }
         return root + "/control/centre";
     }
 

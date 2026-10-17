@@ -1,0 +1,236 @@
+package org.i19n.eventorch.modules.event.planning.application;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
+import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDependencyStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DependencyType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Finds explainable signals in current delivery state and reviewed graph links. */
+@Service
+@RequiredArgsConstructor
+public class EventRiskAnalysisService {
+    private final CoordinationCommercialQueryService coordination;
+    private final CorporateEventPlanRepository plans;
+    private final RiskItemRepository risks;
+    private final CorporateEventAIPort aiPort;
+    private final ControlCentreService controlCentre;
+
+    /** AI enriches the inbox, never the authoritative risk register. */
+    public void analyzeAi(String eventId) {
+        var workspace = coordination.getWorkspace(eventId);
+        var plan = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
+            .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
+        if (!aiPort.available()) throw new IllegalStateException("Risk suggestions are unavailable right now.");
+        var packageFacts = workspace.packages().stream()
+            .map(view -> view.deliveryPackage())
+            .filter(DeliveryPackage::isActive)
+            .map(item -> new CorporateEventAIPort.DependencyPackageCandidate(
+                item.getId().toString(), item.getName(), item.getOutcome(), item.getScope(),
+                date(item.getTargetStartDate()), date(item.getTargetEndDate())))
+            .toList();
+        var linkFacts = workspace.dependencies().stream()
+            .filter(item -> item.getStatus() == PackageDependencyStatus.ACTIVE)
+            .map(item -> new CorporateEventAIPort.ExistingDependencyCandidate(
+                "PACKAGE", item.getPredecessorPackageId().toString(),
+                item.getSuccessorPackageId().toString(), item.isBlocking(), item.getReason()))
+            .toList();
+        var controlFacts = controlCentre.getControlCentre(eventId).report().exceptions().stream()
+            .filter(item -> !item.type().startsWith("RISK_"))
+            .limit(30)
+            .map(item -> new CorporateEventAIPort.ControlExceptionCandidate(
+                item.type(), item.title(), item.detail()))
+            .toList();
+        CorporateEventAIPort.EventRiskSuggestions result = aiPort.suggestEventRisks(
+            new CorporateEventAIPort.EventRiskPrompt(packageFacts, linkFacts, controlFacts));
+        if (result == null || result.suggestions() == null)
+            throw new IllegalStateException("Risk suggestions could not be generated. Existing risks are unchanged.");
+        var validIds = packageFacts.stream().map(CorporateEventAIPort.DependencyPackageCandidate::id)
+            .collect(Collectors.toSet());
+        for (var suggestion : result.suggestions().stream().limit(8).toList()) {
+            if (suggestion == null || suggestion.risk() == null || suggestion.risk().isBlank()
+                || suggestion.evidence() == null || suggestion.evidence().isBlank()
+                || suggestion.packageId() == null || !validIds.contains(suggestion.packageId())) continue;
+            Priority likelihood = priority(suggestion.likelihood());
+            Priority impact = priority(suggestion.impact());
+            if (likelihood == null || impact == null) continue;
+            UUID packageId = UUID.fromString(suggestion.packageId());
+            String normalized = suggestion.risk().strip().toLowerCase(java.util.Locale.ROOT);
+            String key = "AI:" + UUID.nameUUIDFromBytes((packageId + ":" + normalized)
+                .getBytes(StandardCharsets.UTF_8));
+            RiskItem item = risks.findByPlanIdAndSourceKey(plan.getId(), key).orElse(null);
+            if (item != null) continue;
+            item = new RiskItem();
+            item.setPlanId(plan.getId());
+            item.setSourceKey(key);
+            item.setSourceKind("AI_SUGGESTION");
+            item.setAffectedPackageId(packageId);
+            item.setPhase("CONTROL");
+            item.setStatus(RiskStatus.CANDIDATE);
+            item.setRisk(suggestion.risk().strip());
+            item.setEvidence(suggestion.evidence().strip());
+            item.setTriggerCondition(suggestion.triggerCondition());
+            item.setMitigation(suggestion.mitigation());
+            item.setLikelihood(likelihood);
+            item.setImpact(impact);
+            item.setConfidence(confidence(suggestion.confidence()));
+            item.setLastObservedAt(Instant.now());
+            risks.save(item);
+        }
+    }
+
+    @Transactional
+    public void analyze(String eventId) {
+        var workspace = coordination.getWorkspace(eventId);
+        var plan = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
+            .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
+        Map<UUID, DeliveryPackage> packages = workspace.packages().stream()
+            .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
+            .collect(Collectors.toMap(DeliveryPackage::getId, Function.identity()));
+        Set<String> observed = new HashSet<>();
+
+        for (DeliveryPackage item : packages.values()) {
+            if (!item.isActive() || item.getHealth() == PackageHealth.ON_TRACK) continue;
+            boolean blocked = item.getHealth() == PackageHealth.BLOCKED;
+            observed.add("PACKAGE_HEALTH:" + item.getId());
+            signal(plan.getId(), "PACKAGE_HEALTH:" + item.getId(), "DELIVERY_HEALTH",
+                item.getId(), item.getId(),
+                item.getName() + (blocked ? " is blocked" : " may miss its delivery outcome"),
+                "Package health: " + item.getHealth() + ". " + safe(item.getHealthReason()),
+                "Package health remains " + item.getHealth() + ".",
+                blocked ? Priority.HIGH : Priority.MEDIUM,
+                blocked ? Priority.HIGH : Priority.MEDIUM,
+                blocked ? "HIGH" : "MEDIUM");
+        }
+
+        for (PackageDependency link : workspace.dependencies()) {
+            if (link.getStatus() != PackageDependencyStatus.ACTIVE || !link.isBlocking()) continue;
+            DeliveryPackage before = packages.get(link.getPredecessorPackageId());
+            DeliveryPackage after = packages.get(link.getSuccessorPackageId());
+            if (before == null || after == null || !before.isActive() || !after.isActive()) continue;
+            boolean unhealthy = before.getHealth() != PackageHealth.ON_TRACK;
+            if (unhealthy) {
+                observed.add("HANDOFF_HEALTH:" + link.getId());
+                signal(plan.getId(), "HANDOFF_HEALTH:" + link.getId(), "DEPENDENCY_GRAPH",
+                    link.getId(), after.getId(),
+                    after.getName() + " may be delayed by " + before.getName(),
+                    "Active blocking link from " + before.getName() + " to " + after.getName()
+                        + "; predecessor health is " + before.getHealth() + ". "
+                        + safe(before.getHealthReason()) + " " + safe(link.getReason()),
+                    "The predecessor is not ready when the successor needs to start.",
+                    before.getHealth() == PackageHealth.BLOCKED ? Priority.HIGH : Priority.MEDIUM,
+                    link.getCriticality(), "HIGH");
+            }
+            if (link.getDependencyType() == DependencyType.FS
+                && before.getTargetStartDate() != null && after.getTargetEndDate() != null
+                && before.getTargetStartDate().isAfter(after.getTargetEndDate())) {
+                observed.add("HANDOFF_DATES:" + link.getId());
+                signal(plan.getId(), "HANDOFF_DATES:" + link.getId(), "DEPENDENCY_GRAPH",
+                    link.getId(), after.getId(),
+                    "Planned handoff to " + after.getName() + " cannot fit the target windows",
+                    before.getName() + " starts " + before.getTargetStartDate() + " after "
+                        + after.getName() + " is due " + after.getTargetEndDate()
+                        + ". Confirm the target windows and handoff with the planner.",
+                    "Predecessor work has not started before the successor target ends.",
+                    Priority.MEDIUM, link.getCriticality(), "MEDIUM");
+            }
+        }
+        for (var exception : controlCentre.getControlCentre(eventId).report().exceptions()) {
+            if (exception.type().startsWith("RISK_")
+                || exception.severity() != ControlExceptionEvaluator.Severity.CRITICAL) continue;
+            String key = "CONTROL:" + exception.type() + ":" + exception.entityId();
+            observed.add(key);
+            signal(plan.getId(), key, "CONTROL_EXCEPTION", exception.entityId(),
+                "DELIVERY_PACKAGE".equals(exception.entityType()) ? exception.entityId() : null,
+                "Unresolved control exception may affect delivery: " + exception.title(),
+                exception.type() + ": " + exception.detail(),
+                "The control exception remains unresolved at the next review.",
+                Priority.MEDIUM,
+                exception.severity() == ControlExceptionEvaluator.Severity.CRITICAL
+                    ? Priority.HIGH : Priority.MEDIUM,
+                "HIGH");
+        }
+        risks.findByPlanIdOrderByLikelihoodDescImpactDesc(plan.getId()).stream()
+            .filter(item -> item.getStatus() == RiskStatus.CANDIDATE)
+            .filter(item -> "DELIVERY_HEALTH".equals(item.getSourceKind())
+                || "DEPENDENCY_GRAPH".equals(item.getSourceKind())
+                || "CONTROL_EXCEPTION".equals(item.getSourceKind()))
+            .filter(item -> observed.stream().noneMatch(key -> item.getSourceKey().equals(key)
+                || item.getSourceKey().startsWith(key + ":")))
+            .filter(item -> item.getEvidence() != null
+                && !item.getEvidence().startsWith("This signal is no longer present."))
+            .forEach(item -> {
+                item.setEvidence("This signal is no longer present. Last observed: " + item.getEvidence());
+                item.setConfidence("LOW");
+                risks.save(item);
+            });
+    }
+
+    private void signal(UUID planId, String key, String sourceKind, UUID sourceId,
+                        UUID affectedPackageId, String title, String evidence, String trigger,
+                        Priority likelihood, Priority impact, String confidence) {
+        String fingerprint = UUID.nameUUIDFromBytes(evidence.getBytes(StandardCharsets.UTF_8)).toString();
+        RiskItem item = risks.findByPlanIdAndSourceKey(planId, key).orElse(null);
+        if (item != null && item.getStatus() == RiskStatus.DISMISSED) {
+            if (fingerprint.equals(item.getSourceFingerprint())) return;
+            key += ":" + fingerprint;
+            item = risks.findByPlanIdAndSourceKey(planId, key).orElse(null);
+        }
+        if (item == null) {
+            item = new RiskItem();
+            item.setPlanId(planId);
+            item.setRisk(title);
+            item.setLikelihood(likelihood);
+            item.setImpact(impact);
+            item.setPhase("CONTROL");
+            item.setStatus(RiskStatus.CANDIDATE);
+            item.setSourceKind(sourceKind);
+            item.setSourceKey(key);
+            item.setSourceId(sourceId);
+            item.setAffectedPackageId(affectedPackageId);
+            item.setTriggerCondition(trigger);
+            item.setConfidence(confidence);
+        }
+        if (!fingerprint.equals(item.getSourceFingerprint()) || !evidence.equals(item.getEvidence())) {
+            item.setEvidence(evidence);
+            item.setSourceFingerprint(fingerprint);
+            item.setLastObservedAt(Instant.now());
+            risks.save(item);
+        }
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private String date(java.time.LocalDate value) { return value == null ? null : value.toString(); }
+
+    private Priority priority(String value) {
+        try { return Priority.valueOf(value); } catch (Exception ignored) { return null; }
+    }
+
+    private String confidence(String value) {
+        return List.of("LOW", "MEDIUM", "HIGH").contains(value) ? value : "LOW";
+    }
+}

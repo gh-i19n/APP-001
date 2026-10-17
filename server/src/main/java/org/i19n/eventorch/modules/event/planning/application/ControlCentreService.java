@@ -18,6 +18,9 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStat
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +51,8 @@ public class ControlCentreService {
     private final CoordinationCommercialPort commercialPort;
     private final EventTeamMemberPort teamMemberPort;
     private final ProcurementPort procurementPort;
+    private final CorporateEventPlanRepository plans;
+    private final RiskItemRepository risks;
 
     public record ControlCentreData(
         ControlExceptionEvaluator.ControlExceptionReport report,
@@ -147,6 +152,27 @@ public class ControlCentreService {
             .forEach(allExceptions::add);
         latestBaseline.ifPresent(baseline ->
             allExceptions.addAll(baselineComparator.compare(baseline, coordination)));
+        plans.findFirstByEventIdOrderByCreatedAtDesc(event.getId()).ifPresent(plan ->
+            risks.findByPlanIdOrderByLikelihoodDescImpactDesc(plan.getId()).stream()
+                .filter(risk -> risk.getStatus() == RiskStatus.ESCALATED
+                    || risk.getStatus() == RiskStatus.REALIZED
+                    || (risk.getStatus() != RiskStatus.CANDIDATE
+                        && risk.getStatus() != RiskStatus.DISMISSED
+                        && risk.getStatus() != RiskStatus.CLOSED
+                        && risk.getReviewDueDate() != null
+                        && risk.getReviewDueDate().isBefore(LocalDate.now())))
+                .map(risk -> new ControlExceptionEvaluator.ControlException(
+                    risk.getStatus() == RiskStatus.REALIZED ? "RISK_REALIZED"
+                        : risk.getStatus() == RiskStatus.ESCALATED ? "RISK_ESCALATED" : "RISK_REVIEW_OVERDUE",
+                    risk.getStatus() == RiskStatus.REALIZED || risk.getStatus() == RiskStatus.ESCALATED
+                        ? ControlExceptionEvaluator.Severity.CRITICAL
+                        : ControlExceptionEvaluator.Severity.WARNING,
+                    risk.getRisk(),
+                    risk.getStatus() == RiskStatus.REALIZED ? "Risk has occurred. Review the response and owner."
+                        : risk.getStatus() == RiskStatus.ESCALATED ? "Escalated risk needs a planner decision."
+                        : "Risk review is overdue.",
+                    "RISK_ITEM", risk.getId(), risk.getAffectedPackageId(), risk.getReviewDueDate()))
+                .forEach(allExceptions::add));
         ControlExceptionEvaluator.ControlExceptionReport report =
             exceptionEvaluator.report(allExceptions);
         BaselineAudit baselineAudit = latestBaseline.map(baseline -> new BaselineAudit(

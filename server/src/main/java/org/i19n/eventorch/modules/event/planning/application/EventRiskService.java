@@ -1,0 +1,226 @@
+package org.i19n.eventorch.modules.event.planning.application;
+
+import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
+import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskDecision;
+import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskDecisionRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventRiskRequests;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventRiskResponse;
+import org.i19n.eventorch.shared.TenantContext;
+import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/** Owns human decisions and the durable event risk register. */
+@Service
+@RequiredArgsConstructor
+public class EventRiskService {
+    private final CorporateEventPlanRepository plans;
+    private final RiskItemRepository risks;
+    private final RiskDecisionRepository decisions;
+    private final EventTeamMemberRepository teamMembers;
+    private final CoordinationCommercialQueryService coordination;
+    private final EventPermissions permissions;
+    private final TenantContext tenantContext;
+
+    @Transactional(readOnly = true)
+    public List<EventRiskResponse> list(String eventId) {
+        CorporateEventPlan plan = requirePlan(eventId);
+        List<RiskItem> items = risks.findByPlanIdOrderByLikelihoodDescImpactDesc(plan.getId());
+        if (items.isEmpty()) return List.of();
+        var history = decisions.findByRiskItemIdInOrderByCreatedAtDesc(
+                items.stream().map(RiskItem::getId).toList()).stream()
+            .collect(Collectors.groupingBy(RiskDecision::getRiskItemId));
+        return items.stream().map(item -> EventRiskResponse.from(item,
+            history.getOrDefault(item.getId(), List.of()))).toList();
+    }
+
+    @Transactional
+    public EventRiskResponse create(String eventId, EventRiskRequests.Create request) {
+        requireManager(eventId);
+        if (request.ownerUserId() == null)
+            throw new IllegalArgumentException("Assign an accountable owner when recording a risk.");
+        CorporateEventPlan plan = requirePlan(eventId);
+        validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
+        RiskItem item = new RiskItem();
+        item.setPlanId(plan.getId());
+        item.setRisk(request.risk().trim());
+        item.setLikelihood(request.likelihood());
+        item.setImpact(request.impact());
+        item.setMitigation(trim(request.mitigation()));
+        item.setOwnerUserId(request.ownerUserId());
+        item.setAffectedPackageId(request.affectedPackageId());
+        item.setTriggerCondition(trim(request.triggerCondition()));
+        item.setReviewDueDate(request.reviewDueDate());
+        item.setPhase("CONTROL");
+        item.setSourceKind("PLANNER");
+        item.setStatus(RiskStatus.ACTIVE);
+        risks.saveAndFlush(item);
+        record(item, null, RiskStatus.ACTIVE, "Planner recorded this risk.");
+        return response(item);
+    }
+
+    @Transactional
+    public EventRiskResponse update(String eventId, UUID riskId, EventRiskRequests.Update request) {
+        requireManager(eventId);
+        RiskItem item = requireRisk(eventId, riskId);
+        requireVersion(item, request.version());
+        requireOpen(item);
+        validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
+        item.setRisk(request.risk().trim());
+        item.setLikelihood(request.likelihood());
+        item.setImpact(request.impact());
+        item.setMitigation(trim(request.mitigation()));
+        item.setOwnerUserId(request.ownerUserId());
+        item.setAffectedPackageId(request.affectedPackageId());
+        item.setTriggerCondition(trim(request.triggerCondition()));
+        item.setReviewDueDate(request.reviewDueDate());
+        risks.saveAndFlush(item);
+        return response(item);
+    }
+
+    @Transactional
+    public EventRiskResponse updateTreatment(String eventId, UUID riskId,
+                                            EventRiskRequests.Treatment request) {
+        RiskItem item = requireRisk(eventId, riskId);
+        boolean eventManager = permissions.canEventAction(eventId, "MANAGE_RISKS");
+        boolean assignedOwner = Objects.equals(item.getOwnerUserId(), tenantContext.getUserId())
+            && item.getAffectedPackageId() != null
+            && permissions.canPackageAction(eventId, item.getAffectedPackageId(),
+                "MANAGE_ASSIGNED_DELIVERY");
+        if (!eventManager && !assignedOwner) throw new AccessDeniedException("Risk treatment is not assigned to you.");
+        requireVersion(item, request.version());
+        requireOpen(item);
+        item.setMitigation(request.mitigation().trim());
+        item.setTriggerCondition(trim(request.triggerCondition()));
+        item.setReviewDueDate(request.reviewDueDate());
+        if (item.getStatus() == RiskStatus.ACTIVE) {
+            RiskStatus previous = item.getStatus();
+            item.setStatus(RiskStatus.TREATING);
+            record(item, previous, item.getStatus(), "Treatment started.");
+        }
+        risks.saveAndFlush(item);
+        return response(item);
+    }
+
+    @Transactional
+    public EventRiskResponse decide(String eventId, UUID riskId, EventRiskRequests.Decision request) {
+        requireManager(eventId);
+        if (request.status() == RiskStatus.ACCEPTED
+            && !permissions.canEventAction(eventId, "APPROVE_PLAN")) {
+            throw new AccessDeniedException("Only the Lead Planner can accept residual risk.");
+        }
+        RiskItem item = requireRisk(eventId, riskId);
+        requireVersion(item, request.version());
+        RiskStatus previous = item.getStatus();
+        if (!allowed(previous, request.status())) {
+            throw new IllegalStateException("This risk cannot move from " + previous + " to " + request.status() + ".");
+        }
+        boolean reopening = request.status() == RiskStatus.ACTIVE
+            && (previous == RiskStatus.CLOSED || previous == RiskStatus.DISMISSED);
+        if (!reopening && request.status() != RiskStatus.DISMISSED && request.status() != RiskStatus.CLOSED
+            && item.getOwnerUserId() == null) {
+            throw new IllegalArgumentException("Assign an accountable owner before advancing this risk.");
+        }
+        if (request.status() == RiskStatus.MONITORING &&
+            (item.getMitigation() == null || item.getMitigation().isBlank()
+                || item.getReviewDueDate() == null)) {
+            throw new IllegalArgumentException("Monitoring needs a treatment and next review date.");
+        }
+        if (request.status() == RiskStatus.ACCEPTED && (item.getReviewDueDate() == null
+            || item.getMitigation() == null || item.getMitigation().isBlank())) {
+            throw new IllegalArgumentException("Accepted residual risk needs treatment and a next review date.");
+        }
+        item.setStatus(request.status());
+        item.setDecisionReason(request.reason().trim());
+        risks.saveAndFlush(item);
+        record(item, previous, item.getStatus(), request.reason().trim());
+        return response(item);
+    }
+
+    private boolean allowed(RiskStatus from, RiskStatus to) {
+        if (from == to) return false;
+        return switch (from) {
+            case CANDIDATE -> EnumSet.of(RiskStatus.ACTIVE, RiskStatus.DISMISSED).contains(to);
+            case ACTIVE, TREATING, MONITORING, ESCALATED -> EnumSet.of(
+                RiskStatus.TREATING, RiskStatus.MONITORING, RiskStatus.ESCALATED,
+                RiskStatus.REALIZED, RiskStatus.ACCEPTED, RiskStatus.CLOSED).contains(to);
+            case REALIZED -> to == RiskStatus.CLOSED;
+            case ACCEPTED -> to == RiskStatus.ACTIVE || to == RiskStatus.CLOSED;
+            case CLOSED, DISMISSED -> to == RiskStatus.ACTIVE;
+        };
+    }
+
+    private void requireOpen(RiskItem item) {
+        if (item.getStatus() == RiskStatus.CLOSED || item.getStatus() == RiskStatus.DISMISSED)
+            throw new IllegalStateException("Reopen this risk before editing it.");
+    }
+
+    private void requireVersion(RiskItem item, Long version) {
+        if (version == null || item.getVersion() != version)
+            throw new IllegalStateException("Risk changed since you opened it. Reload and review the latest version.");
+    }
+
+    private void validateOwnerAndPackage(String eventId, UUID ownerUserId, UUID packageId) {
+        var workspace = coordination.getWorkspace(eventId);
+        if (packageId != null && workspace.packages().stream()
+            .noneMatch(view -> packageId.equals(view.deliveryPackage().getId()))) {
+            throw new IllegalArgumentException("Affected package is not in this event.");
+        }
+        if (ownerUserId != null && teamMembers.findByUserIdAndEventId(ownerUserId,
+            workspace.eventId()).isEmpty()) {
+            throw new IllegalArgumentException("Risk owner must belong to this event team.");
+        }
+    }
+
+    private CorporateEventPlan requirePlan(String eventId) {
+        UUID id = coordination.getWorkspace(eventId).eventId();
+        return plans.findFirstByEventIdOrderByCreatedAtDesc(id)
+            .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
+    }
+
+    private RiskItem requireRisk(String eventId, UUID riskId) {
+        CorporateEventPlan plan = requirePlan(eventId);
+        return risks.findByIdAndPlanId(riskId, plan.getId())
+            .orElseThrow(() -> new NoSuchElementException("Risk not found in this event."));
+    }
+
+    private void requireManager(String eventId) {
+        if (!permissions.canEventAction(eventId, "MANAGE_RISKS"))
+            throw new AccessDeniedException("You cannot manage event risks.");
+    }
+
+    private void record(RiskItem risk, RiskStatus from, RiskStatus to, String reason) {
+        RiskDecision decision = new RiskDecision();
+        decision.setId(UUID.randomUUID());
+        decision.setRiskItemId(risk.getId());
+        decision.setActorUserId(tenantContext.getUserId());
+        decision.setFromStatus(from);
+        decision.setToStatus(to);
+        decision.setReason(reason);
+        decision.setCreatedAt(Instant.now());
+        decisions.save(decision);
+    }
+
+    private EventRiskResponse response(RiskItem item) {
+        return EventRiskResponse.from(item,
+            decisions.findByRiskItemIdOrderByCreatedAtDesc(item.getId()));
+    }
+
+    private String trim(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+}

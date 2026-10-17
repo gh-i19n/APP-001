@@ -19,10 +19,43 @@ import type {
   UpdateTeamMemberPayload,
 } from "../types/corporate-planning";
 import type { EventCustomRole, EventRoleDraft } from "../types/event-roles";
+import type { EventRisk, EventRiskDraft, EventRiskStatus } from "../types/event-risk";
 import { invalidateBudgetData } from "./use-budget";
 
 const { useServiceMutation, useServiceQuery } =
   createServiceHooks<EventsService>(dependencies.EVENTS_SERVICE);
+
+const eventRisksKey = (eventId: string) => ["event-risks", eventId] as const;
+
+export function useEventRisks(eventId?: string) {
+  return useServiceQuery(
+    eventRisksKey(eventId ?? "none"),
+    (service) => service.listEventRisks(eventId!),
+    { enabled: Boolean(eventId), staleTime: 15_000, retry: false },
+  );
+}
+
+export function useEventRiskActions(eventId: string) {
+  const invalidateQueries = () => [eventRisksKey(eventId)];
+  const analyze = useServiceMutation(
+    (service) => service.analyzeEventRisks(eventId), { invalidateQueries },
+  );
+  const suggest = useServiceMutation(
+    (service) => service.suggestEventRisks(eventId), { invalidateQueries },
+  );
+  const create = useServiceMutation(
+    (service, draft: EventRiskDraft) => service.createEventRisk(eventId, draft), { invalidateQueries },
+  );
+  const update = useServiceMutation(
+    (service, value: { risk: EventRisk; draft: EventRiskDraft }) =>
+      service.updateEventRisk(eventId, value.risk, value.draft), { invalidateQueries },
+  );
+  const decide = useServiceMutation(
+    (service, value: { risk: EventRisk; status: EventRiskStatus; reason: string }) =>
+      service.decideEventRisk(eventId, value.risk, value.status, value.reason), { invalidateQueries },
+  );
+  return { analyze, suggest, create, update, decide };
+}
 
 const eventRolesKey = (eventId: string) => ["event-roles", eventId] as const;
 

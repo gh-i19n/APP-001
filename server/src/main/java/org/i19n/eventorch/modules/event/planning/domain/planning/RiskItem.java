@@ -10,8 +10,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
 import org.i19n.eventorch.shared.BaseEntity;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -50,4 +53,44 @@ public class RiskItem extends BaseEntity {
 
     @Column(nullable = false, length = 20)
     private String phase;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private RiskStatus status = RiskStatus.ACTIVE;
+
+    @Column(name = "source_kind", length = 40)
+    private String sourceKind;
+
+    @Column(name = "source_key", length = 240)
+    private String sourceKey;
+
+    @Column(name = "source_id")
+    private UUID sourceId;
+
+    @Column(name = "affected_package_id")
+    private UUID affectedPackageId;
+
+    @Column(name = "owner_user_id")
+    private UUID ownerUserId;
+
+    @Column(columnDefinition = "TEXT")
+    private String evidence;
+
+    @Column(name = "trigger_condition", columnDefinition = "TEXT")
+    private String triggerCondition;
+
+    @Column(name = "review_due_date")
+    private LocalDate reviewDueDate;
+
+    @Column(name = "decision_reason", columnDefinition = "TEXT")
+    private String decisionReason;
+
+    @Column(length = 10)
+    private String confidence;
+
+    @Column(name = "source_fingerprint", length = 64)
+    private String sourceFingerprint;
+
+    @Column(name = "last_observed_at")
+    private Instant lastObservedAt;
 }

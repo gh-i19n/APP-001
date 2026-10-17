@@ -91,7 +91,11 @@ public class PlanningDashboardSnapshotService {
         List<ServiceRequirement> services = data.services();
         List<DeliveryPackage> packages = data.packages();
         List<DependencyEdge> dependencies = data.dependencies();
-        List<RiskItem> risks = data.risks();
+        List<RiskItem> risks = data.risks().stream()
+            .filter(item -> item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CANDIDATE
+                && item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.DISMISSED
+                && item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CLOSED)
+            .toList();
         List<PlannerAssumption> assumptions = data.assumptions();
         List<PlanObjective> objectives = data.objectives();
         BriefUnderstandingResponse understanding = briefUnderstandingService.get(planId);
