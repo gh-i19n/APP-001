@@ -2,6 +2,7 @@ export {
   Home,
   User,
   Diagram,
+  Hierarchy,
   Eye,
   Edit,
   EyeSlash,

@@ -6,7 +6,8 @@ import { cn } from "@eventorch/ui/lib/utils";
 interface PlanningStatusBarProps {
   readonly packageCount: number;
   readonly unscheduledCount: number;
-  readonly dependencyCount: number;
+  readonly packageDependencyCount: number;
+  readonly serviceDependencyCount: number;
   readonly criticalCount: number;
   readonly implausibleCount: number;
   readonly className?: string;
@@ -24,15 +25,16 @@ interface PlanningStatusBarProps {
 export function PlanningStatusBar({
   packageCount,
   unscheduledCount,
-  dependencyCount,
+  packageDependencyCount,
+  serviceDependencyCount,
   criticalCount,
   implausibleCount,
   className,
 }: PlanningStatusBarProps) {
   const scheduledCount = packageCount - unscheduledCount;
 
-  // The next action is ordered by what blocks the most downstream planning:
-  // real dates first, then the sequence between packages.
+  const hasDependencyLinks =
+    packageDependencyCount + serviceDependencyCount > 0;
   const guidance =
     unscheduledCount > 0
       ? {
@@ -42,18 +44,13 @@ export function PlanningStatusBar({
               ? "No package has agreed dates yet. Select a package to set its start and end date — bars shown are placeholders, not a schedule."
               : `${unscheduledCount} of ${packageCount} packages have no agreed dates. Their bars are placeholders until you schedule them.`,
         }
-      : dependencyCount === 0
+      : !hasDependencyLinks
         ? {
             tone: "info" as const,
             message:
-              "Every package is scheduled, but none are linked. Add dependencies between packages so the critical path can be calculated.",
+              "No dependency links yet. Add package links to map the critical path, or service links to coordinate handoffs.",
           }
-        : {
-            tone: "info" as const,
-            message: `${dependencyCount} dependencies mapped across ${packageCount} packages${
-              criticalCount ? `, ${criticalCount} on the critical path` : ""
-            }.`,
-          };
+        : null;
 
   return (
     <div
@@ -69,9 +66,23 @@ export function PlanningStatusBar({
           value={`${scheduledCount} of ${packageCount}`}
           muted={scheduledCount === 0}
         />
-        <PlanningStat label="Dependencies" value={String(dependencyCount)} />
+        <PlanningStat
+          label="Package links"
+          value={String(packageDependencyCount)}
+        />
+        <PlanningStat
+          label="Service links"
+          value={String(serviceDependencyCount)}
+        />
+        <PlanningStat
+          label="Critical path"
+          value={`${criticalCount} ${criticalCount === 1 ? "package" : "packages"}`}
+          muted={criticalCount === 0}
+        />
       </dl>
-      <InlineNotice tone={guidance.tone}>{guidance.message}</InlineNotice>
+      {guidance ? (
+        <InlineNotice tone={guidance.tone}>{guidance.message}</InlineNotice>
+      ) : null}
       {implausibleCount > 0 ? (
         <InlineNotice tone="warning">
           {implausibleCount === 1

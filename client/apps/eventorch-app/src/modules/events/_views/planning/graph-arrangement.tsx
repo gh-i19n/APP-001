@@ -31,6 +31,7 @@ export function ArrangementToggle({
 }) {
   return (
     <ToggleGroup
+      aria-label="Arrange graph"
       className={className}
       onValueChange={(next) => {
         if (next) onChange(next as GraphArrangement);
@@ -89,6 +90,7 @@ export function OrientationToggle({
 }) {
   return (
     <ToggleGroup
+      aria-label="Set graph flow direction"
       className={className}
       onValueChange={(next) => {
         if (next) onChange(next as GraphOrientation);
@@ -129,8 +131,8 @@ const GRAPH_OVERLAYS: readonly {
   },
   {
     value: "blockers",
-    label: "Highlight prerequisites",
-    ariaLabel: "Highlight prerequisites in the graph",
+    label: "Must happen first",
+    ariaLabel: "Highlight links that must happen first",
     icon: "Diagram",
   },
 ];
@@ -146,6 +148,7 @@ export function OverlayToggle({
 }) {
   return (
     <ToggleGroup
+      aria-label="Highlight graph information"
       className={className}
       onValueChange={(next) => onChange(next as GraphOverlay[])}
       size="sm"

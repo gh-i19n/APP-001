@@ -33,7 +33,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession } from "@/lib/session";
 import {
   useCoordinationCommercialWorkspace,
@@ -248,9 +248,9 @@ export function PackagePlanningWorkspace({
   return fullscreen ? (
     <div className="flex h-svh min-h-0 flex-col overflow-hidden bg-surface">
       <header className="shrink-0 px-4 py-2">
-        <EventGlobalSearch className="mx-auto" />
+        <EventGlobalSearch />
       </header>
-      <PageContainer className="shrink-0 pb-3 pt-4">
+      <PageContainer className="mx-0 shrink-0 pb-3 pt-4">
         <EventWorkspaceBreadcrumb
           active="coordination"
           eventId={eventId}
@@ -309,6 +309,7 @@ function PackagePlanningCanvas({
   // one clear orientation, rather than making the graph look multiply active.
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const [dependencySetupOpen, setDependencySetupOpen] = useState(false);
   const [savedSuggestions, setSavedSuggestions] = useState<readonly CoordinationDependencySuggestion[] | null>(null);
   const [loadedSuggestionStatus, setLoadedSuggestionStatus] = useState<string | null>(null);
@@ -816,6 +817,8 @@ function PackagePlanningCanvas({
             source: item.id,
             target: `service-${service.id}`,
             type: "smoothstep",
+            selectable: false,
+            data: { serviceMembership: true },
             style: {
               stroke: "var(--primary-subtle)",
               strokeWidth: 0.75,
@@ -996,63 +999,98 @@ function PackagePlanningCanvas({
       {packages.length ? (
         <PlanningStatusBar
           criticalCount={model.criticalPackageIds.size}
-          dependencyCount={dependencies.length}
+          packageDependencyCount={dependencies.filter((item) => item.status !== "WAIVED").length}
+          serviceDependencyCount={serviceDependencies.filter((item) => item.status !== "WAIVED").length}
           implausibleCount={model.implausiblePackageIds.size}
           packageCount={packages.length}
           unscheduledCount={model.provisionalPackageIds.size}
         />
       ) : null}
 
-      {packages.length && mode === "graph" ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-2">
-          <ArrangementToggle
-            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2"
-            onChange={setArrangement}
-            value={arrangement}
-          />
-          <OrientationToggle
-            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:px-2"
-            onChange={setOrientation}
-            value={orientation}
-          />
-          <OverlayToggle
-            className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2"
-            onChange={setOverlays}
-            value={overlays}
-          />
-          {canManageDependencies ? (
-            <>
-              {!hasDependencyRecords ? (
-                <MainButton
-                  aria-pressed={showSuggestions}
-                  className="h-7 gap-1 px-2 text-xs"
-                  icon={<Icon name="MagicStar" size={13} />}
-                  isLeftIconVisible
-                  isLoading={isLoadingSuggestionDraft}
-                  size="sm"
-                  variant={showSuggestions ? "primary" : "outline"}
-                  onClick={() => {
-                    const next = !showSuggestions;
-                    setShowSuggestions(next);
-                    if (next && dependencySetupStatus !== "AI_REVIEW") {
-                      setDependencySetupOpen(true);
-                    }
-                  }}
-                >
-                  Suggestions
-                </MainButton>
-              ) : null}
+      {packages.length ? (
+        <div className="z-10 shrink-0 border-b border-border bg-surface px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {mode === "graph" ? (
               <MainButton
-                className="h-7 gap-1 px-2 text-xs"
-                icon={<Icon name="Diagram" size={13} />}
+                aria-expanded={viewOptionsOpen}
+                aria-controls={viewOptionsOpen ? "planning-view-options" : undefined}
+                className="h-8 gap-1.5 px-2.5 text-xs"
+                icon={<Icon name="Settings" size={14} />}
                 isLeftIconVisible
                 size="sm"
                 variant="outline"
-                onClick={() => setDependencySetupOpen(true)}
+                onClick={() => setViewOptionsOpen((open) => !open)}
               >
-                {hasDependencyRecords ? "Edit package dependency" : "Set up links"}
+                View options
+                {overlays.length || arrangement !== "capability" || orientation !== "TB" ? (
+                  <span className="ml-1 rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] text-foreground-muted">
+                    {[overlays.length, arrangement !== "capability", orientation !== "TB"].filter(Boolean).length} active
+                  </span>
+                ) : null}
               </MainButton>
-            </>
+            ) : null}
+            {canManageDependencies ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {mode === "graph" && !hasDependencyRecords ? (
+                  <MainButton
+                    aria-pressed={showSuggestions}
+                    className="h-8 gap-1.5 px-2.5 text-xs"
+                    icon={<Icon name="MagicStar" size={13} />}
+                    isLeftIconVisible
+                    isLoading={isLoadingSuggestionDraft}
+                    size="sm"
+                    variant={showSuggestions ? "primary" : "outline"}
+                    onClick={() => {
+                      const next = !showSuggestions;
+                      setShowSuggestions(next);
+                      if (next && dependencySetupStatus !== "AI_REVIEW") {
+                        setDependencySetupOpen(true);
+                      }
+                    }}
+                  >
+                    {showSuggestions ? "Hide suggestions" : "Review suggestions"}
+                  </MainButton>
+                ) : null}
+                <MainButton
+                  className="h-8 gap-1.5 px-3 text-xs"
+                  icon={<Icon name="Hierarchy" size={14} />}
+                  isLeftIconVisible
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setDependencySetupOpen(true)}
+                >
+                  {hasDependencyRecords ? "Edit dependencies" : "Set up dependencies"}
+                </MainButton>
+              </div>
+            ) : null}
+          </div>
+          {mode === "graph" && viewOptionsOpen ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-subtle p-2" id="planning-view-options">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-foreground-muted">Group</span>
+                <ArrangementToggle
+                  className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
+                  onChange={setArrangement}
+                  value={arrangement}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-foreground-muted">Flow</span>
+                <OrientationToggle
+                  className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:px-2.5"
+                  onChange={setOrientation}
+                  value={orientation}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-foreground-muted">Highlight</span>
+                <OverlayToggle
+                  className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
+                  onChange={setOverlays}
+                  value={overlays}
+                />
+              </div>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -1106,6 +1144,7 @@ function PackagePlanningCanvas({
                 nodesDraggable={false}
                 nodeTypes={nodeTypes}
                 onEdgeClick={(_event, edge) => {
+                  if (edge.data?.serviceMembership === true) return;
                   setSelectedPackageId(null);
                   setSelectedServiceId(null);
                   setSelectedDependencyId((current) =>
@@ -1123,15 +1162,7 @@ function PackagePlanningCanvas({
                   } else {
                     setSelectedServiceId(null);
                     const packageId = node.id;
-                    setSelectedPackageId((current) =>
-                      current === packageId ? null : packageId,
-                    );
-                    setExpandedPackageIds((current) => {
-                      const next = new Set(current);
-                      if (next.has(packageId)) next.delete(packageId);
-                      else next.add(packageId);
-                      return next;
-                    });
+                    setSelectedPackageId(packageId);
                   }
                 }}
                 onPaneClick={() => {
@@ -1217,6 +1248,11 @@ function PackagePlanningCanvas({
                 }
               }
             }
+            onClose={() => {
+              setSelectedPackageId(null);
+              setSelectedServiceId(null);
+              setSelectedDependencyId(null);
+            }}
             suggestions={visibleSuggestions}
             packages={packages}
             expanded={
@@ -1275,16 +1311,17 @@ interface PackageInspectorProps {
   readonly onMarkPackageDependencyReady: (dependencyId: string) => void;
   readonly onMarkServiceDependencyReady: (dependencyId: string) => void;
   readonly onAssignPackageDependencyOwner: (dependencyId: string, ownerPackageMemberId: string) => void;
+  readonly onClose: () => void;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
 }
 
 /** Provides focused package and dependency reference without mutating the plan. */
 function PackageInspector({
-  selectedPackage,
+  selectedPackage: currentPackage,
   planningIncomplete,
-  selectedService,
-  selectedDependencyId,
+  selectedService: currentService,
+  selectedDependencyId: currentDependencyId,
   dependencies,
   serviceDependencies,
   suggestions,
@@ -1296,17 +1333,88 @@ function PackageInspector({
   onMarkPackageDependencyReady,
   onMarkServiceDependencyReady,
   onAssignPackageDependencyOwner,
+  onClose,
   expanded,
   onToggleExpanded,
 }: PackageInspectorProps) {
+  const currentSelection = {
+    selectedPackage: currentPackage,
+    selectedService: currentService,
+    selectedDependencyId: currentDependencyId,
+  };
+  const hasPackageDependency = dependencies.some(
+    (item) => item.id === currentDependencyId,
+  );
+  const hasServiceDependency = serviceDependencies.some(
+    (item) =>
+      item.id === currentDependencyId ||
+      `service-dependency-${item.id}` === currentDependencyId,
+  );
+  const hasSuggestion = suggestions.some(
+    (item) => item.id === currentDependencyId,
+  );
+  const hasSelection = Boolean(
+    currentPackage ||
+      currentService ||
+      hasPackageDependency ||
+      hasServiceDependency ||
+      hasSuggestion,
+  );
+  const lastSelection = useRef<typeof currentSelection | null>(null);
+  if (hasSelection) lastSelection.current = currentSelection;
+
+  const displayedSelection = hasSelection
+    ? currentSelection
+    : lastSelection.current;
+  const selectedPackage = displayedSelection?.selectedPackage ?? null;
+  const selectedService = displayedSelection?.selectedService ?? null;
+  const selectedDependencyId = displayedSelection?.selectedDependencyId ?? null;
+  const [keepContentMounted, setKeepContentMounted] = useState(hasSelection);
+
+  useEffect(() => {
+    if (hasSelection) {
+      setKeepContentMounted(true);
+      return;
+    }
+    if (!keepContentMounted) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const timeout = window.setTimeout(
+      () => setKeepContentMounted(false),
+      reducedMotion ? 0 : 300,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [hasSelection, keepContentMounted]);
+
   const selectedDependency = dependencies.find(
     (item) => item.id === selectedDependencyId,
+  );
+  const selectedServiceDependency = serviceDependencies.find(
+    (item) =>
+      item.id === selectedDependencyId ||
+      `service-dependency-${item.id}` === selectedDependencyId,
   );
   const selectedSuggestion = suggestions.find(
     (item) => item.id === selectedDependencyId,
   );
+  const inspectorClassName = cn(
+    "absolute inset-0 z-20 flex h-full min-h-0 justify-end overflow-hidden border-l border-border bg-surface transition-[width,opacity] duration-300 ease-in-out motion-reduce:transition-none sm:relative sm:inset-auto sm:z-auto sm:shrink-0",
+    hasSelection
+      ? "w-full opacity-100 sm:w-80"
+      : "pointer-events-none w-full border-l-0 opacity-0 sm:w-0",
+  );
   const packageName = (id: string) =>
     packages.find((item) => item.id === id)?.name ?? "Unknown package";
+  const serviceName = (id: string) =>
+    packages
+      .flatMap((item) => item.serviceEngagements)
+      .find((service) => service.id === id)?.name ?? "Unknown service";
+
+  if (!keepContentMounted) {
+    return <aside aria-hidden="true" className={inspectorClassName} />;
+  }
 
   if (!selectedPackage && selectedService) {
     const servicePackage = packages.find((item) =>
@@ -1324,23 +1432,28 @@ function PackageInspector({
         item.sourceServiceId === selectedService.id ||
         item.targetServiceId === selectedService.id,
     );
-    const serviceName = (id: string) =>
-      packages
-        .flatMap((item) => item.serviceEngagements)
-        .find((service) => service.id === id)?.name ?? "Unknown service";
     const canUpdateServiceDependency = Boolean(servicePackage) &&
       !["READY", "ACTIVE", "DELIVERED", "ACCEPTED", "CLOSED", "CANCELLED"].includes(servicePackage!.lifecycleStatus) &&
       canPackage(actor, servicePackage!, currentTeamMemberId, "MANAGE_ASSIGNED_PACKAGE");
     return (
-      <aside className="absolute inset-0 z-20 h-full min-h-0 overflow-hidden border-l border-border bg-surface sm:relative sm:w-80 sm:shrink-0">
-        <ScrollArea className="h-full">
+      <aside
+        aria-hidden={!hasSelection}
+        className={inspectorClassName}
+        inert={!hasSelection}
+      >
+        <ScrollArea className="h-full sm:w-80 sm:shrink-0">
           <div className="p-4">
-            <p className="truncate font-mono text-xs text-foreground-muted">
-              {servicePackage?.name ?? "Service"}
-            </p>
-            <h2 className="mt-1 text-sm font-semibold">
-              {selectedService.name}
-            </h2>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-mono text-xs text-foreground-muted">
+                  {servicePackage?.name ?? "Service"}
+                </p>
+                <h2 className="mt-1 text-sm font-semibold">
+                  {selectedService.name}
+                </h2>
+              </div>
+              <InspectorCloseButton onClick={onClose} />
+            </div>
             <p className="mt-1 text-xs text-foreground-muted">
               Service dependency planning
             </p>
@@ -1433,11 +1546,17 @@ function PackageInspector({
 
   if (!selectedPackage) {
     return (
-      <aside className="relative z-20 hidden h-full min-h-0 w-80 shrink-0 overflow-hidden border-l border-border bg-surface sm:block">
-        <ScrollArea className="h-full">
+      <aside
+        aria-hidden={!hasSelection}
+        className={inspectorClassName}
+        inert={!hasSelection}
+      >
+        <ScrollArea className="h-full sm:w-80 sm:shrink-0">
           <div className="p-4">
             {selectedDependency ? (
-              <DependencyInspectorSummary
+              <InspectorDetail
+                onClose={onClose}
+                title="Package dependency"
                 description={`${dependencyTypeLabel(selectedDependency.dependencyType)}${
                   selectedDependency.lagDays
                     ? `, with a ${selectedDependency.lagDays}-day delay`
@@ -1447,23 +1566,25 @@ function PackageInspector({
                 status={selectedDependency.status.toLowerCase()}
                 to={packageName(selectedDependency.successorPackageId)}
               />
+            ) : selectedServiceDependency ? (
+              <InspectorDetail
+                onClose={onClose}
+                title="Service dependency"
+                description={selectedServiceDependency.reason ?? "Service handoff"}
+                from={serviceName(selectedServiceDependency.predecessorServiceId)}
+                status={selectedServiceDependency.status.toLowerCase()}
+                to={serviceName(selectedServiceDependency.successorServiceId)}
+              />
             ) : selectedSuggestion ? (
-              <DependencyInspectorSummary
+              <InspectorDetail
+                onClose={onClose}
+                title="Suggested link"
                 description={selectedSuggestion.reason}
                 from={selectedSuggestion.fromLabel}
                 status={`${selectedSuggestion.confidence.toLowerCase()} confidence suggestion`}
                 to={selectedSuggestion.toLabel}
               />
-            ) : (
-              <>
-                <h2 className="text-xs font-semibold">Next step</h2>
-                <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
-                  Choose a package or connector to review its schedule,
-                  dependency relationship, and operational impact. Changes are
-                  made from the package workspace.
-                </p>
-              </>
-            )}
+            ) : null}
           </div>
         </ScrollArea>
       </aside>
@@ -1481,8 +1602,12 @@ function PackageInspector({
       item.successorPackageId === selectedPackage.id,
   );
   return (
-    <aside className="absolute inset-0 z-20 h-full min-h-0 overflow-hidden border-l border-border bg-surface sm:relative sm:w-80 sm:shrink-0">
-      <ScrollArea className="h-full">
+    <aside
+      aria-hidden={!hasSelection}
+      className={inspectorClassName}
+      inert={!hasSelection}
+    >
+      <ScrollArea className="h-full sm:w-80 sm:shrink-0">
         <div className="p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -1493,12 +1618,15 @@ function PackageInspector({
                 {selectedPackage.name}
               </h2>
             </div>
-            <Badge
-              className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
-              variant="outline"
-            >
-              {packageProgress(selectedPackage)}%
-            </Badge>
+            <div className="flex shrink-0 items-center gap-2">
+              <Badge
+                className="h-5 px-1.5 py-0 text-xs font-normal"
+                variant="outline"
+              >
+                {packageProgress(selectedPackage)}%
+              </Badge>
+              <InspectorCloseButton onClick={onClose} />
+            </div>
           </div>
 
           <MainButton
@@ -1545,18 +1673,6 @@ function PackageInspector({
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="shrink-0 text-foreground-muted">Delivery</dt>
-              <dd className="truncate text-right font-medium">
-                {DELIVERY_STRATEGY_LABELS[selectedPackage.deliveryStrategy]}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="shrink-0 text-foreground-muted">Budget</dt>
-              <dd className="truncate text-right font-medium">
-                {BUDGET_TREATMENT_LABELS[selectedPackage.budgetTreatment]}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
               <dt className="shrink-0 text-foreground-muted">Target</dt>
               <dd className="truncate text-right font-medium">
                 {packageDate(selectedPackage.targetStartDate)} –{" "}
@@ -1581,13 +1697,30 @@ function PackageInspector({
                 /{selectedPackage.deliverables.length} outputs
               </dd>
             </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="shrink-0 text-foreground-muted">Schedule</dt>
-              <dd className="truncate text-right font-medium">
-                {PACKAGE_SCHEDULE_WINDOW_LABELS[selectedPackage.scheduleWindow]}
-              </dd>
-            </div>
           </dl>
+          <details className="mt-2 rounded-md bg-surface-subtle px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium">More package details</summary>
+            <dl className="mt-3 space-y-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="shrink-0 text-foreground-muted">Delivery</dt>
+                <dd className="truncate text-right font-medium">
+                  {DELIVERY_STRATEGY_LABELS[selectedPackage.deliveryStrategy]}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="shrink-0 text-foreground-muted">Budget</dt>
+                <dd className="truncate text-right font-medium">
+                  {BUDGET_TREATMENT_LABELS[selectedPackage.budgetTreatment]}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="shrink-0 text-foreground-muted">Schedule</dt>
+                <dd className="truncate text-right font-medium">
+                  {PACKAGE_SCHEDULE_WINDOW_LABELS[selectedPackage.scheduleWindow]}
+                </dd>
+              </div>
+            </dl>
+          </details>
           <InspectorSection
             title={`Dependencies (${relatedDependencies.length})`}
           >
@@ -1701,28 +1834,50 @@ function PackageInspector({
  * Explains a selected connector in the stable inspector instead of rendering
  * a tooltip over the graph, where pointer movement can make content flicker.
  */
-function DependencyInspectorSummary({
+function InspectorDetail({
   description,
   from,
   status,
   to,
+  title,
+  onClose,
 }: {
+  readonly title: string;
   readonly description: string;
   readonly from: string;
   readonly status: string;
   readonly to: string;
+  readonly onClose: () => void;
 }) {
   return (
     <div>
-      <p className="font-mono text-xs text-foreground-muted">Dependency</p>
-      <h2 className="mt-1 text-sm font-semibold">
-        {from} → {to}
-      </h2>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-foreground-muted">{title}</p>
+          <h2 className="mt-1 text-sm font-semibold">{from}</h2>
+          <p className="mt-1 text-xs text-foreground-muted">to {to}</p>
+        </div>
+        <InspectorCloseButton onClick={onClose} />
+      </div>
       <p className="mt-3 text-xs leading-relaxed text-foreground-muted">
         {description}
       </p>
       <p className="mt-3 text-xs capitalize text-foreground-muted">{status}</p>
     </div>
+  );
+}
+
+function InspectorCloseButton({ onClick }: { readonly onClick: () => void }) {
+  return (
+    <MainButton
+      ariaLabel="Close details"
+      className="size-8 shrink-0"
+      icon={<Icon name="X" size={14} />}
+      isIconOnly
+      size="icon"
+      variant="ghost"
+      onClick={onClick}
+    />
   );
 }
 
