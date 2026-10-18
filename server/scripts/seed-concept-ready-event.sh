@@ -520,7 +520,7 @@ EVENT_BODY="$(jq -n \
         eventType: "CORPORATE_EVENT",
         venueName: "The Brewery",
         venueAddress: "52 Chiswell Street, London EC1Y 4SD, United Kingdom",
-        timezone: "Europe/London",
+        timezone: "Africa/Lagos",
         startDate: "2027-03-16",
         endDate: "2027-03-18",
         attendeeCount: 320,

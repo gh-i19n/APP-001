@@ -125,7 +125,7 @@ BEGIN
             'eventName', v_name,
             'eventType', 'CORPORATE_EVENT',
             'dates', jsonb_build_array('2027-03-16', '2027-03-18'),
-            'timezone', 'Europe/London'
+            'timezone', 'Africa/Lagos'
         ),
         'audience', jsonb_build_object(
             'attendanceRange', '320 on-site delegates',
@@ -208,7 +208,7 @@ BEGIN
            event_type = 'CORPORATE_EVENT',
            venue_name = 'The Brewery',
            venue_address = '52 Chiswell Street, London EC1Y 4SD, United Kingdom',
-           timezone = 'Europe/London',
+           timezone = 'Africa/Lagos',
            start_date = DATE '2027-03-16',
            end_date = DATE '2027-03-18',
            attendee_count = 320,
