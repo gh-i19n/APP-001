@@ -1,6 +1,7 @@
 package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
@@ -16,6 +17,7 @@ import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFound
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
 import org.i19n.eventorch.shared.email.EmailDeliveryException;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,7 +36,10 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final ApplicationTime applicationTime;
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {
@@ -224,6 +229,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message,
             List<ErrorResponse.ErrorDetail> details) {
-        return ResponseEntity.status(status).body(ErrorResponse.of(message, details));
+        return ResponseEntity.status(status).body(ErrorResponse.of(message, details, applicationTime.now()));
     }
 }

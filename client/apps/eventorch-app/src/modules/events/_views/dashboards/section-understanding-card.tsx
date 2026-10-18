@@ -5,7 +5,8 @@ import { Badge } from '@eventorch/ui/components/badge'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
-import { cn, formatDateRange, formatNumber } from '@eventorch/ui/lib/utils'
+import { cn, formatNumber } from '@eventorch/ui/lib/utils'
+import { formatDateRange } from '@eventorch/ui/lib/utils/date-time'
 import { UnderstandingFieldList, hasValue } from './understanding-field-list'
 import {
   dietaryAccommodationDisplay,

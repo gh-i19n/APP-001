@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService.ImpactContext;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanImpactAnalyzer;
@@ -17,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,6 +26,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class EventChangeService {
+
+    private final ApplicationTime applicationTime;
 
     private final EventRepository eventRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
@@ -83,7 +85,7 @@ public class EventChangeService {
         List<PlanPatch> patches = planPatchRepository.findByBatchIdAndStatusNot(batchId, PlanPatch.PatchStatus.REJECTED);
         patches.forEach(p -> {
             p.setStatus(PlanPatch.PatchStatus.REJECTED);
-            p.setUpdatedAt(Instant.now());
+            p.setUpdatedAt(applicationTime.now());
         });
         planPatchRepository.saveAll(patches);
 

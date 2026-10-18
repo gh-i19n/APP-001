@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
@@ -31,6 +32,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class BigIdeaGenerationService {
+
+    private final ApplicationTime applicationTime;
 
     private static final Set<String> EDITABLE_TEXT_FIELDS = Set.of(
         "businessObjective", "singleMindedProposition", "bigIdea", "theme", "tagline",
@@ -82,7 +85,7 @@ public class BigIdeaGenerationService {
         BigIdea bigIdea = new BigIdea(
             "GENERATED",
             newVersion,
-            Instant.now().toString(),
+            applicationTime.now().toString(),
             generated.lockedSections(),
             generated.businessObjective(),
             generated.businessContext(),
@@ -321,7 +324,7 @@ public class BigIdeaGenerationService {
         }
 
         int versionNumber = plan.getLatestBigIdeaVersionNumber() + 1;
-        Instant approvedAt = Instant.now();
+        Instant approvedAt = applicationTime.now();
 
         BigIdeaVersion version = new BigIdeaVersion();
         version.setPlanId(planId);

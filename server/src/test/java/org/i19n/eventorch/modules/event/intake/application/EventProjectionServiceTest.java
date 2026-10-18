@@ -25,7 +25,7 @@ class EventProjectionServiceTest {
         mock(EventFieldMetadataRepository.class);
 
     private final EventProjectionService service =
-        new EventProjectionService(metadataRepository, new BriefDateNormalizer());
+        new EventProjectionService(null, metadataRepository, new BriefDateNormalizer());
 
     @Test
     void explicitBriefFieldsDoNotOverrideManualEventValues() {

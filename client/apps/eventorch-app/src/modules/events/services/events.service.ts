@@ -28,6 +28,7 @@ import type { ConceptReopenImpact } from "../types/approval";
 import type { EventCustomRole, EventRoleAssignment, EventRoleCatalogue, EventRoleDraft } from "../types/event-roles";
 import type { EventRisk, EventRiskDraft, EventRiskStatus } from "../types/event-risk";
 import { buildPlannerBlueprint, PlannerEventSource } from "../lib/setup/mapper";
+import { unwrapRiskDecisionResponse } from "./event-risk-api-response";
 
 export interface EventListParameters {
   readonly page?: number;
@@ -104,7 +105,7 @@ export class EventsService {
     const response = await this.http.post<ApiResponse<EventRisk>>(`/api/v1/events/${eventId}/risks/${risk.id}/decisions`, {
       version: risk.version, status, reason,
     });
-    return unwrapApiResponse(response?.data, "Unable to record the risk decision.");
+    return unwrapRiskDecisionResponse(response?.data);
   }
 
   async getEventRoles(eventId: string): Promise<EventRoleCatalogue> {

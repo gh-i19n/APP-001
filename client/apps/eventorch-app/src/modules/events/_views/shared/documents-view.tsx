@@ -23,6 +23,8 @@ import {
 } from "@eventorch/ui/components/table";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -42,10 +44,8 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
+function formatDate(value: string, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
+  return formatViewerDate(value, undefined, viewerTime ?? undefined) ?? "Time unavailable";
 }
 
 function DocumentRow({
@@ -55,6 +55,7 @@ function DocumentRow({
   readonly document: EventDocumentDto;
   readonly eventId: string;
 }) {
+  const viewerTime = useViewerDateTimeContext();
   return (
     <TableRow className="group hover:bg-surface-subtle">
       <TableCell className="min-w-[20rem] py-4">
@@ -70,7 +71,7 @@ function DocumentRow({
               {document.filename}
             </span>
             <span className="mt-1 block truncate text-xs text-foreground-muted/70">
-              Uploaded {formatDate(document.uploadedAt)}
+              Uploaded {formatDate(document.uploadedAt, viewerTime)}
             </span>
           </span>
         </Link>

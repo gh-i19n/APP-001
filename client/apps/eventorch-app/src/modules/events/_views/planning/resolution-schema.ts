@@ -1,4 +1,9 @@
 import { formatCurrency } from "@eventorch/ui/lib/utils";
+import {
+  asCalendarDate,
+  calendarDateFromInstant,
+  formatViewerCalendarDate,
+} from "@eventorch/ui/lib/utils/date-time";
 import type {
   PlanningIssueAnswerControl,
   PlanningIssueAnswerValueType,
@@ -98,13 +103,17 @@ export function coerceResolutionValue(
   }
   if (valueType === "DATE") {
     const text = String(rawValue).trim();
-    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (dateOnly) return text;
-    const isoDateTime = /^(\d{4})-(\d{2})-(\d{2})T/.exec(text);
-    if (isoDateTime) return text.slice(0, 10);
-    const value = new Date(text);
-    if (Number.isNaN(value.getTime())) throw new Error("Enter a valid date.");
-    return value.toISOString().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      const normalized = asCalendarDate(text);
+      if (normalized) return normalized;
+      throw new Error("Enter a valid calendar date.");
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+      const normalized = calendarDateFromInstant(text);
+      if (normalized) return normalized;
+      throw new Error("Enter a date only, or use a timestamp with a timezone.");
+    }
+    throw new Error("Enter a date in YYYY-MM-DD format.");
   }
   return String(rawValue);
 }
@@ -126,16 +135,13 @@ export function formatResolutionAnswerValue(
     const text = String(value);
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
     if (dateOnly) {
-      return new Intl.DateTimeFormat("en", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }).format(
-        new Date(
-          Number(dateOnly[1]),
-          Number(dateOnly[2]) - 1,
-          Number(dateOnly[3]),
-        ),
+      return formatViewerCalendarDate(
+        `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}`,
+        {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        },
       );
     }
   }

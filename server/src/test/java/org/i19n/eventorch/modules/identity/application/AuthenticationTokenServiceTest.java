@@ -41,7 +41,7 @@ class AuthenticationTokenServiceTest {
 
     private AuthenticationTokenService newService() {
         return new AuthenticationTokenService(
-            jwt, refreshTokenRepository, userRepository, organizationRepository, membershipService);
+            null, jwt, refreshTokenRepository, userRepository, organizationRepository, membershipService);
     }
 
     private User user(UUID id) {

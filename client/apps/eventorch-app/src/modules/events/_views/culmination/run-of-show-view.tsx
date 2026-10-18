@@ -6,6 +6,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { useParams } from "next/navigation";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
   ScheduleEmptyState,
@@ -14,6 +15,7 @@ import {
 import { LiveTasksPanel } from "./live-tasks-panel";
 
 export function RunOfShowView() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -56,7 +58,7 @@ export function RunOfShowView() {
                             {item.label}
                           </p>
                           <p className="mt-1 text-xs text-foreground-muted">
-                            {formatScheduleDateRange(item.start, item.end)}
+                            {formatScheduleDateRange(item.start, item.end, viewerTime)}
                             {item.critical ? " · Critical path" : ""}
                           </p>
                         </div>

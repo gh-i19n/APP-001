@@ -2,6 +2,8 @@
 
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { useParams } from "next/navigation";
 import { useEventActivity } from "../../hooks/use-collaboration";
 import { useOrganizationMembers } from "../../hooks/use-planner-event";
@@ -10,6 +12,7 @@ import { PageContainer } from "@eventorch/ui/components/page-container";
 
 /** Shows the durable operational history recorded across the event lifecycle. */
 export function ActivityView() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -69,10 +72,7 @@ export function ActivityView() {
                           ? `${actor.firstName} ${actor.lastName}`.trim()
                           : "Event collaborator"}
                         {" · "}
-                        {new Intl.DateTimeFormat(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        }).format(new Date(entry.createdAt))}
+                        {formatViewerDateTime(entry.createdAt, undefined, viewerTime) ?? "Time unavailable"}
                       </p>
                     </div>
                   </li>

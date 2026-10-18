@@ -153,11 +153,11 @@ export function useEventList(
   );
 }
 
-export function useEventPortfolioSnapshot(asOf: string) {
+export function useEventPortfolioSnapshot(asOf: string | null) {
   return useServiceQuery(
-    queryKeyRegistry.events.portfolioSnapshot(asOf),
-    (service) => service.getPortfolioSnapshot(asOf),
-    { staleTime: 30_000 },
+    queryKeyRegistry.events.portfolioSnapshot(asOf ?? 'timezone-unresolved'),
+    (service) => service.getPortfolioSnapshot(asOf!),
+    { enabled: Boolean(asOf), staleTime: 30_000 },
   );
 }
 

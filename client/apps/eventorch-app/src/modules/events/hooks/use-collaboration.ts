@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { dependencies } from "@/lib/tools/dependencies";
@@ -9,6 +10,7 @@ import type {
   AddPackageCommentPayload,
   AddTeamCommentPayload,
   CreateTaskPayload,
+  NotificationFeedOptions,
   UpdateTaskPayload,
 } from "../types/collaboration";
 
@@ -351,13 +353,19 @@ export function useDeletePackageComment(eventId?: string, packageId?: string) {
   );
 }
 
-export function useEventNotifications(eventId?: string) {
+export function useEventNotifications(
+  eventId?: string,
+  options: NotificationFeedOptions = {},
+) {
+  const page = options.page ?? 0;
+  const size = options.size ?? 8;
+  const unreadOnly = options.unreadOnly ?? false;
   const queryKey = eventId
-    ? queryKeyRegistry.collaboration.notifications(eventId)
-    : queryKeyRegistry.notifications.list();
+    ? [...queryKeyRegistry.collaboration.notifications(eventId), page, size, unreadOnly]
+    : queryKeyRegistry.notifications.list(page, size, unreadOnly);
   return useServiceQuery(
     queryKey,
-    (service) => service.getNotifications(eventId),
+    (service) => service.getNotifications(eventId, { page, size, unreadOnly }),
     { refetchInterval: 60_000 },
   );
 }
@@ -371,28 +379,46 @@ export function useEventTasks(eventId?: string, stage?: string) {
 }
 
 export function useMarkNotificationRead(eventId?: string) {
+  const queryClient = useQueryClient();
   return useServiceMutation(
     (service, notificationId: string) =>
       service.markNotificationRead(eventId, notificationId),
     {
       invalidateQueries: () => [
-        eventId
-          ? queryKeyRegistry.collaboration.notifications(eventId)
-          : queryKeyRegistry.notifications.list(),
+        queryKeyRegistry.notifications.all(),
+        ...(eventId ? [queryKeyRegistry.collaboration.notifications(eventId)] : []),
       ],
+      onSuccess: async () => {
+        if (!eventId) {
+          await queryClient.invalidateQueries({
+            predicate: (query) =>
+              query.queryKey[0] === "collaboration" &&
+              query.queryKey[2] === "notifications",
+          });
+        }
+      },
     },
   );
 }
 
 export function useMarkAllNotificationsRead(eventId?: string) {
+  const queryClient = useQueryClient();
   return useServiceMutation(
     (service) => service.markAllNotificationsRead(eventId),
     {
       invalidateQueries: () => [
-        eventId
-          ? queryKeyRegistry.collaboration.notifications(eventId)
-          : queryKeyRegistry.notifications.list(),
+        queryKeyRegistry.notifications.all(),
+        ...(eventId ? [queryKeyRegistry.collaboration.notifications(eventId)] : []),
       ],
+      onSuccess: async () => {
+        if (!eventId) {
+          await queryClient.invalidateQueries({
+            predicate: (query) =>
+              query.queryKey[0] === "collaboration" &&
+              query.queryKey[2] === "notifications",
+          });
+        }
+      },
     },
   );
 }

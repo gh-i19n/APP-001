@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
@@ -17,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,6 +30,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class EventRiskService {
+
+    private final ApplicationTime applicationTime;
     private final CorporateEventPlanRepository plans;
     private final RiskItemRepository risks;
     private final RiskDecisionRepository decisions;
@@ -241,7 +243,7 @@ public class EventRiskService {
         decision.setFromStatus(from);
         decision.setToStatus(to);
         decision.setReason(reason);
-        decision.setCreatedAt(Instant.now());
+        decision.setCreatedAt(applicationTime.now());
         decisions.save(decision);
     }
 

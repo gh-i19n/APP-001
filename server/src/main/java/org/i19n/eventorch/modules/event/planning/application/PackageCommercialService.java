@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
@@ -14,14 +14,14 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEn
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
  * validated through the canonical CommercialPositionCalculator.
  */
 @Service
-@RequiredArgsConstructor
 public class PackageCommercialService {
 
     private static final String PACKAGE_ENTITY = "DELIVERY_PACKAGE";
@@ -46,6 +45,85 @@ public class PackageCommercialService {
     private final EventCollaborationService collaborationService;
     private final CommercialPositionCalculator positionCalculator;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
+
+    @Autowired
+    public PackageCommercialService(
+        CoordinationCommercialPort commercialPort,
+        EventCollaborationPort eventPort,
+        EventCollaborationService collaborationService,
+        CommercialPositionCalculator positionCalculator,
+        TenantContext tenantContext,
+        ApplicationTime applicationTime
+    ) {
+        this.commercialPort = commercialPort;
+        this.eventPort = eventPort;
+        this.collaborationService = collaborationService;
+        this.positionCalculator = positionCalculator;
+        this.tenantContext = tenantContext;
+        this.applicationTime = applicationTime;
+    }
+
+    /** Compatibility constructor for focused tests using the prior signature. */
+    public PackageCommercialService(
+        CoordinationCommercialPort commercialPort,
+        EventCollaborationPort eventPort,
+        EventCollaborationService collaborationService,
+        CommercialPositionCalculator positionCalculator,
+        TenantContext tenantContext
+    ) {
+        this(commercialPort, eventPort, collaborationService, positionCalculator,
+            tenantContext, ApplicationTime.systemUtc());
+    }
+
+    /** Routes a submitted supplier quote to the service and package planners who own its review. */
+    @Transactional
+    public int notifySupplierQuoteReceived(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        ServiceEngagement engagement,
+        String supplierName
+    ) {
+        Set<UUID> packageMemberIds = new HashSet<>();
+        if (engagement.getCoordinatorPackageMemberId() != null) {
+            packageMemberIds.add(engagement.getCoordinatorPackageMemberId());
+        }
+        commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
+            .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .map(member -> member.getId())
+            .forEach(packageMemberIds::add);
+
+        String body = (supplierName == null || supplierName.isBlank()
+            ? "A supplier" : supplierName.trim())
+            + " submitted a quote for " + engagement.getName() + ".";
+        int notified = collaborationService.notifyPackageTeamMembers(
+            event,
+            deliveryPackage.getId(),
+            packageMemberIds,
+            null,
+            "SUPPLIER_QUOTE_RECEIVED",
+            "Supplier quote received",
+            body,
+            "SERVICE_ENGAGEMENT",
+            engagement.getId()
+        );
+        if (notified > 0) return notified;
+
+        UUID leadPlannerId = event.getLeadPlannerId() != null
+            ? event.getLeadPlannerId()
+            : event.getCreatedBy();
+        collaborationService.notifyUser(
+            event,
+            leadPlannerId,
+            null,
+            "SUPPLIER_QUOTE_RECEIVED",
+            "Supplier quote received",
+            body,
+            "SERVICE_ENGAGEMENT",
+            engagement.getId()
+        );
+        return leadPlannerId == null ? 0 : 1;
+    }
 
     /** Allocates authorised capacity to a package without recording spend. */
     @Transactional
@@ -232,7 +310,7 @@ public class PackageCommercialService {
         validateInvoiceCapacityOnApproval(invoice, engagement, budget);
         invoice.setStatus(CommercialLedgerStatus.APPROVED);
         invoice.setApprovedBy(tenantContext.getUserId());
-        invoice.setApprovedAt(Instant.now());
+        invoice.setApprovedAt(applicationTime.now());
         CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(invoice);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
@@ -268,7 +346,7 @@ public class PackageCommercialService {
         invoice.setStatus(CommercialLedgerStatus.REJECTED);
         invoice.setDescription("Correction requested: " + reason.trim());
         invoice.setApprovedBy(tenantContext.getUserId());
-        invoice.setApprovedAt(Instant.now());
+        invoice.setApprovedAt(applicationTime.now());
         CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(invoice);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
@@ -329,7 +407,7 @@ public class PackageCommercialService {
         if (entry.getStatus() == CommercialLedgerStatus.APPROVED
             || entry.getStatus() == CommercialLedgerStatus.POSTED) {
             entry.setApprovedBy(actorId);
-            entry.setApprovedAt(Instant.now());
+            entry.setApprovedAt(applicationTime.now());
         }
         CommercialLedgerEntry saved = commercialPort.saveLedgerEntry(entry);
         collaborationService.trackPackageActivity(
@@ -500,6 +578,7 @@ public class PackageCommercialService {
             .toList();
         planningEntries.forEach(entry ->
             commercialPort.saveLedgerEntry(cancellationReversal(
+                event,
                 entry,
                 reason,
                 budget.getCurrency()
@@ -529,6 +608,7 @@ public class PackageCommercialService {
 
     /** Builds the append-only reversal that neutralizes one estimate or quote. */
     private CommercialLedgerEntry cancellationReversal(
+        Event event,
         CommercialLedgerEntry original,
         String reason,
         String currency
@@ -546,10 +626,10 @@ public class PackageCommercialService {
         reversal.setCurrency(currency);
         reversal.setReference(original.getReference());
         reversal.setDescription("Closed when package was cancelled: " + reason.trim());
-        reversal.setEffectiveDate(LocalDate.now());
+        reversal.setEffectiveDate(applicationTime.todayForEvent(event));
         reversal.setCreatedBy(tenantContext.getUserId());
         reversal.setApprovedBy(tenantContext.getUserId());
-        reversal.setApprovedAt(Instant.now());
+        reversal.setApprovedAt(applicationTime.now());
         return reversal;
     }
 

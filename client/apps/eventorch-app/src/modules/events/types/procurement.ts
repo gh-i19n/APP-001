@@ -40,6 +40,13 @@ export interface ProcurementRfp {
   readonly responseDeadline: string | null;
   /** Server-calculated: the RFP deadline passed without any proposal. */
   readonly responseDeadlineMissed: boolean;
+  /** Explicitly identifies when the event timezone is needed to evaluate a deadline. */
+  readonly responseDeadlineState:
+    | "NO_DEADLINE"
+    | "OPEN"
+    | "OVERDUE"
+    | "EVENT_TIMEZONE_REQUIRED"
+    | "NOT_EVALUATED";
   readonly status:
     | "DRAFT"
     | "ISSUED"

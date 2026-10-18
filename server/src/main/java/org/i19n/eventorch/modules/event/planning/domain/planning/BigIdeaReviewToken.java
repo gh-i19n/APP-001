@@ -63,14 +63,14 @@ public class BigIdeaReviewToken {
     private UUID createdBy;
 
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     @Version
     @Column(name = "version", nullable = false)
     private long version;
 
-    public boolean isExpired() {
-        return expiresAt != null && expiresAt.isBefore(Instant.now());
+    public boolean isExpired(Instant now) {
+        return expiresAt != null && expiresAt.isBefore(now);
     }
 
     public boolean isPending() {

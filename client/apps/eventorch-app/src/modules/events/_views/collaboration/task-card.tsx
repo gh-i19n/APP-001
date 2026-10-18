@@ -1,6 +1,7 @@
 import { Badge } from "@eventorch/ui/components/badge";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { cn } from "@eventorch/ui/lib/utils";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import type { TaskDto } from "../../types/collaboration";
 import {
   formatWorkDate,
@@ -14,9 +15,14 @@ interface TaskCardProps {
   readonly contextLabel?: string;
 }
 
-function statusHint(item: TaskDto): { label: string; variant: "danger" | "warning" | "success" | "info" } | null {
+function statusHint(
+  item: TaskDto,
+): { label: string; variant: "danger" | "warning" | "success" | "info" } | null {
   if (item.status === "BLOCKED") return { label: "Blocked", variant: "danger" };
   if (item.status === "DONE") return { label: "Done", variant: "success" };
+  if (item.dueDate && item.deadlineStatusAvailable !== true) {
+    return { label: "Event timezone needed", variant: "info" };
+  }
   if (isWorkOverdue(item)) return { label: "Overdue", variant: "warning" };
   if (item.status === "IN_PROGRESS") return { label: "In progress", variant: "info" };
   return null;
@@ -28,8 +34,9 @@ export function TaskCard({
   onSelect,
   contextLabel,
 }: TaskCardProps) {
+  const viewerTime = useViewerDateTimeContext();
   const hint = statusHint(item);
-  const dueLabel = formatWorkDate(item.dueDate);
+  const dueLabel = formatWorkDate(item.dueDate, viewerTime);
 
   return (
     <MainButton

@@ -8,6 +8,11 @@ import {
   CardTitle,
 } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
+import {
+  asCalendarDate,
+  calculateDaysBetween,
+  formatViewerCalendarDate,
+} from '@eventorch/ui/lib/utils/date-time'
 import Link from 'next/link'
 import { getEventLifecyclePath } from '../../lib/event-routing'
 import {
@@ -20,15 +25,11 @@ interface UpcomingEventsProps {
   readonly asOf: string
 }
 
-const MS_PER_DAY = 1000 * 60 * 60 * 24
-
 /** Calculates whole calendar days so the countdown does not drift with the current time of day. */
-function daysUntil(startDate: string, asOf: string): number {
-  const dayNumber = (date: string) => {
-    const [year, month, day] = date.split('-').map(Number)
-    return Date.UTC(year, month - 1, day)
-  }
-  return Math.round((dayNumber(startDate) - dayNumber(asOf)) / MS_PER_DAY)
+function daysUntil(startDate: string, asOf: string): number | null {
+  const start = asCalendarDate(startDate)
+  const today = asCalendarDate(asOf)
+  return start && today ? calculateDaysBetween(today, start) : null
 }
 
 /** Shows the nearest dated events as a quiet timeline instead of duplicating full event cards. */
@@ -70,7 +71,12 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
               item.name && item.name !== 'Drafting event…'
                 ? item.name
                 : 'Untitled event'
-            const start = new Date(`${item.startDate}T00:00:00`)
+            const day = formatViewerCalendarDate(item.startDate, {
+              day: 'numeric',
+            })
+            const month = formatViewerCalendarDate(item.startDate, {
+              month: 'short',
+            })
 
             return (
               <li key={item.id}>
@@ -84,10 +90,10 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
                 >
                   <div className='w-14 shrink-0 text-center'>
                     <span className='block text-xl font-semibold text-foreground'>
-                      {start.getDate()}
+                      {day}
                     </span>
                     <span className='block text-[10px] font-medium uppercase tracking-[0.08em] text-foreground-muted'>
-                      {start.toLocaleDateString(undefined, { month: 'short' })}
+                      {month}
                     </span>
                   </div>
                   <div className='min-w-0 flex-1'>
@@ -97,7 +103,9 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
                     <div className='mt-1 text-xs text-foreground-muted'>
                       {typeLabel} ·{' '}
                       <span>
-                        {days === 0
+                        {days === null
+                          ? 'Date unavailable'
+                          : days === 0
                           ? 'Today'
                           : `${days} day${days === 1 ? '' : 's'} away`}
                       </span>

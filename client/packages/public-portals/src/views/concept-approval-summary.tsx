@@ -1,3 +1,5 @@
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
+
 interface ConceptApprovalObjective {
   readonly text: string;
   readonly target: string | null;
@@ -72,16 +74,12 @@ function formatEventLine(
 ): string | null {
   const parts: string[] = [];
   if (snapshot.startDate) {
-    const displayDate = (value: string) => {
-      const date = new Date(`${value.slice(0, 10)}T12:00:00`);
-      return Number.isNaN(date.getTime())
-        ? value
-        : new Intl.DateTimeFormat("en-GB", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          }).format(date);
-    };
+    const displayDate = (value: string) =>
+      formatViewerCalendarDate(value.slice(0, 10), {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }) ?? value;
     const range =
       snapshot.endDate && snapshot.endDate !== snapshot.startDate
         ? `${displayDate(snapshot.startDate)} – ${displayDate(snapshot.endDate)}`

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Button } from "@eventorch/ui/components/button";
@@ -50,9 +51,7 @@ function statusVariant(status: VendorRequestStatus) {
 }
 
 function formatDate(value: string | null): string | null {
-  if (!value) return null;
-  const dateValue = value.length === 10 ? `${value}T12:00:00` : value;
-  return new Date(dateValue).toLocaleDateString("en-GB", {
+  return formatViewerDate(value, {
     day: "numeric",
     month: "long",
     year: "numeric",

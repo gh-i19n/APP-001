@@ -1,19 +1,15 @@
 "use client";
 
 import { MainButton } from "@eventorch/ui/lib/button/index";
+import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
 import type { EventRisk, RiskPriority } from "../../types/event-risk";
 
-const likelihoodLevels: readonly RiskPriority[] = [
-  "LOW",
-  "MEDIUM",
-  "HIGH",
-  "CRITICAL",
-];
-const impactLevels = [...likelihoodLevels].reverse();
+const likelihoodLevels: readonly RiskPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+const impactLevels: readonly RiskPriority[] = [...likelihoodLevels].reverse();
+const exposureBands = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 
-type ExposureBand = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-const exposureBands: readonly ExposureBand[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+type ExposureBand = (typeof exposureBands)[number];
 
 const levelScore: Record<RiskPriority, number> = {
   LOW: 1,
@@ -23,10 +19,10 @@ const levelScore: Record<RiskPriority, number> = {
 };
 
 const bandClasses: Record<ExposureBand, string> = {
-  LOW: "border-success/40 bg-success-subtle hover:bg-success-subtle",
-  MEDIUM: "border-info-blue/40 bg-info-blue-subtle hover:bg-info-blue-subtle",
-  HIGH: "border-warning/40 bg-warning-subtle hover:bg-warning-subtle",
-  CRITICAL: "border-danger/40 bg-danger-subtle hover:bg-danger-subtle",
+  LOW: "bg-success-subtle text-foreground hover:bg-success-subtle",
+  MEDIUM: "bg-info-blue-subtle text-foreground hover:bg-info-blue-subtle",
+  HIGH: "bg-warning-subtle text-foreground hover:bg-warning-subtle",
+  CRITICAL: "bg-danger-subtle text-foreground hover:bg-danger-subtle",
 };
 
 export interface RiskMatrixPosition {
@@ -52,7 +48,7 @@ function formatLevel(level: RiskPriority): string {
   return level.charAt(0) + level.slice(1).toLowerCase();
 }
 
-function samePosition(
+function matchesPosition(
   first: RiskMatrixPosition | null,
   second: RiskMatrixPosition,
 ): boolean {
@@ -64,134 +60,124 @@ export function RiskMatrix({
   selectedPosition,
   onPositionSelect,
 }: RiskMatrixProperties) {
-  const hasRisks = risks.length > 0;
-
   return (
     <section
       aria-labelledby="risk-matrix-title"
-      className={cn("rounded-lg border border-border bg-surface p-5 sm:p-6")}
+      className={cn("rounded-lg border border-border bg-surface p-4 sm:p-5")}
     >
-      <div className={cn("flex items-baseline justify-between gap-2")}>
-        <h2 className={cn("m-0 text-lg font-semibold")} id="risk-matrix-title">
-          Risk matrix
-        </h2>
+      <div className={cn("flex items-center justify-between gap-3")}>
+        <div className={cn("flex items-center gap-2")}>
+          <Icon name="Diagram" size={16} />
+          <h2 className={cn("m-0 text-sm font-semibold")} id="risk-matrix-title">
+            Risk matrix
+          </h2>
+        </div>
         <span className={cn("shrink-0 text-xs text-foreground-muted")}>
           {risks.length} plotted
         </span>
       </div>
-      <p className={cn("mb-0 mt-2 text-sm leading-6 text-foreground-muted")}>
-        Select a populated square to filter the risk table.
-      </p>
 
-      <div
-        aria-label="Risk likelihood and impact matrix"
-        className={cn("mt-6 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-2")}
-        role="group"
-      >
-        <span className={cn("col-start-3 text-center text-xs font-medium text-foreground-muted")}>
-          Likelihood
-        </span>
-        <div className={cn("col-start-3 grid grid-cols-4 gap-2 text-center")}>
-          {likelihoodLevels.map((level) => (
-            <span
-              className={cn("text-xs text-foreground-muted")}
-              key={level}
-            >
-              {formatLevel(level)}
-            </span>
-          ))}
-        </div>
-        <span
-          className={cn("row-start-3 self-center justify-self-center text-xs font-medium text-foreground-muted [writing-mode:vertical-rl] rotate-180")}
+        <div
+          aria-label="Risk likelihood and impact matrix"
+          className={cn("mt-5 grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2")}
+          role="group"
         >
-          Impact
-        </span>
-        <div className={cn("row-start-3 grid grid-rows-4 gap-2")}>
-          {impactLevels.map((level) => (
-            <span
-              className={cn("flex items-center text-xs text-foreground-muted")}
-              key={level}
-            >
-              {formatLevel(level)}
-            </span>
-          ))}
-        </div>
-        <div className={cn("row-start-3 grid grid-cols-4 gap-2")}>
-          {impactLevels.flatMap((impact) =>
-            likelihoodLevels.map((likelihood) => {
-              const position = { impact, likelihood };
-              const cellRisks = risks.filter(
-                (risk) =>
-                  risk.impact === impact && risk.likelihood === likelihood,
-              );
-              const band = exposureBand(impact, likelihood);
-              const selected = samePosition(selectedPosition, position);
+          <span className={cn("self-end text-xs font-medium text-foreground-muted")}>
+            Impact
+          </span>
+          <span className={cn("text-center text-xs font-medium text-foreground-muted")}>
+            Likelihood
+          </span>
+          <span aria-hidden="true" />
+          <div className={cn("grid min-w-0 grid-cols-4 gap-1 text-center text-xs text-foreground-muted")}>
+            {likelihoodLevels.map((level) => (
+              <span key={level}>{formatLevel(level)}</span>
+            ))}
+          </div>
+          <div className={cn("grid w-14 grid-rows-4 items-center gap-1 text-xs text-foreground-muted sm:w-16")}>
+            {impactLevels.map((impact) => (
+              <span key={impact}>
+                {formatLevel(impact)}
+              </span>
+            ))}
+          </div>
+          <div className={cn("grid min-w-0 grid-cols-4 gap-1")}>
+            {impactLevels.flatMap((impact) =>
+              likelihoodLevels.map((likelihood) => {
+                const position = { impact, likelihood };
+                const cellRisks = risks.filter(
+                  (risk) => risk.impact === impact && risk.likelihood === likelihood,
+                );
+                const band = exposureBand(impact, likelihood);
+                const selected = matchesPosition(selectedPosition, position);
+                const cellLabel = `${cellRisks.length} ${cellRisks.length === 1 ? "risk" : "risks"}, ${formatLevel(band)} exposure, ${formatLevel(impact)} impact and ${formatLevel(likelihood)} likelihood`;
+                const cellClasses = cn(
+                  "relative flex h-14 min-h-0 w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-sm border border-border p-0 sm:h-16 md:h-20",
+                  bandClasses[band],
+                  selected && "z-10 ring-2 ring-inset ring-primary",
+                );
 
-              return cellRisks.length ? (
-                <MainButton
-                  aria-label={`${cellRisks.length} ${cellRisks.length === 1 ? "risk" : "risks"}, ${formatLevel(band)} exposure, ${formatLevel(impact)} impact and ${formatLevel(likelihood)} likelihood`}
-                  aria-pressed={selected}
-                  className={cn(
-                    "h-auto min-h-0 w-full aspect-square justify-center rounded-md border p-0 text-base font-semibold",
-                    bandClasses[band],
-                    selected && "ring-2 ring-primary",
-                  )}
-                  title={`${cellRisks.length} ${cellRisks.length === 1 ? "risk" : "risks"} · ${formatLevel(impact)} impact · ${formatLevel(likelihood)} likelihood · ${formatLevel(band)} exposure`}
-                  key={`${impact}-${likelihood}`}
-                  onClick={() =>
-                    onPositionSelect(selected ? null : position)
-                  }
-                  variant="ghost"
-                >
-                  {cellRisks.length}
-                </MainButton>
-              ) : (
-                <div
-                  aria-label={`No risks, ${formatLevel(band)} exposure, ${formatLevel(impact)} impact and ${formatLevel(likelihood)} likelihood`}
-                  className={cn(
-                    "aspect-square rounded-md border",
-                    bandClasses[band],
-                  )}
-                  key={`${impact}-${likelihood}`}
-                  role="img"
-                >
-                  <span className={cn("sr-only")}>No risks</span>
-                </div>
-              );
-            }),
-          )}
+                return cellRisks.length ? (
+                  <MainButton
+                    key={`${impact}-${likelihood}`}
+                    type="button"
+                    variant="ghost"
+                    aria-label={cellLabel}
+                    aria-pressed={selected}
+                    className={cn(cellClasses, "text-base font-semibold")}
+                    title={`${cellRisks.length} ${cellRisks.length === 1 ? "risk" : "risks"} · ${formatLevel(impact)} impact · ${formatLevel(likelihood)} likelihood`}
+                    onClick={() => onPositionSelect(selected ? null : position)}
+                  >
+                    <span className={cn("tabular-nums")}>{cellRisks.length}</span>
+                    <span className={cn("text-xs font-normal")}>{cellRisks.length === 1 ? "risk" : "risks"}</span>
+                  </MainButton>
+                ) : (
+                  <div
+                    key={`${impact}-${likelihood}`}
+                    aria-label={cellLabel}
+                    role="img"
+                    className={cn(cellClasses)}
+                  />
+                );
+              }),
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className={cn("mt-5 grid gap-4")}>
-        <div aria-label="Exposure bands" className={cn("grid grid-cols-2 gap-x-4 gap-y-2")} role="group">
-          {exposureBands.map((band) => (
-            <span className={cn("inline-flex items-center gap-1.5 text-xs text-foreground-muted")} key={band}>
-              <span aria-hidden="true" className={cn("size-3 rounded-sm border", bandClasses[band])} />
-              {formatLevel(band)} exposure
-            </span>
-          ))}
+        <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3")}>
+          <div
+            aria-label="Exposure bands"
+            className={cn("flex flex-wrap items-center gap-x-5 gap-y-2")}
+            role="group"
+          >
+            {exposureBands.map((band) => (
+              <span className={cn("inline-flex items-center gap-2 text-xs text-foreground-muted")} key={band}>
+                <span aria-hidden="true" className={cn("size-3 rounded-sm border border-border", bandClasses[band])} />
+                {formatLevel(band)} exposure
+              </span>
+            ))}
+          </div>
+          <div className={cn("flex flex-wrap items-center gap-3")}>
+            <p aria-live="polite" className={cn("m-0 text-xs text-foreground-muted")}>
+              {selectedPosition
+                ? `Showing risks with ${formatLevel(selectedPosition.impact)} impact and ${formatLevel(selectedPosition.likelihood)} likelihood.`
+                : risks.length
+                  ? "Select a count to filter the risks below."
+                  : "New risks will appear here."}
+            </p>
+            {selectedPosition ? (
+              <MainButton
+                className={cn("min-h-11 sm:min-h-8")}
+                onClick={() => onPositionSelect(null)}
+                size="sm"
+                variant="ghost"
+              >
+                Clear filter
+              </MainButton>
+            ) : null}
+          </div>
+
         </div>
-        <div className={cn("flex flex-wrap items-center justify-between gap-2")}>
-          <p aria-live="polite" className={cn("m-0 text-xs text-foreground-muted")}>
-            {selectedPosition
-              ? `Showing ${formatLevel(selectedPosition.impact)} impact and ${formatLevel(selectedPosition.likelihood)} likelihood.`
-              : hasRisks
-                ? "Color shows exposure from likelihood × impact."
-                : "New signals and recorded risks will appear here."}
-          </p>
-          {selectedPosition ? (
-            <MainButton
-              className={cn("h-auto min-h-11 px-2 py-1 sm:min-h-8")}
-              onClick={() => onPositionSelect(null)}
-              size="sm"
-              variant="ghost"
-            >
-              Clear matrix filter
-            </MainButton>
-          ) : null}
-        </div>
-      </div>
     </section>
   );
 }

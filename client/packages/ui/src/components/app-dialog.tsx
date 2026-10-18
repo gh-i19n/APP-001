@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import {
 interface AppDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   readonly title: string;
   readonly description?: string;
   readonly children: ReactNode;
@@ -31,6 +32,7 @@ interface AppDialogProps {
 export function AppDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   title,
   description,
   children,
@@ -82,6 +84,7 @@ export function AppDialog({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         hideClose={contentOnly}
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           "flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0",
           contentOnly && "rounded-none border-transparent bg-transparent shadow-none",

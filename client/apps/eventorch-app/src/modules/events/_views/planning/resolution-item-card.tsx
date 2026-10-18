@@ -1276,7 +1276,7 @@ export function ResolutionItemCard({
               {gapLabel !== null && gapClass !== null && (
                 <span
                   className={cn(
-                    'inline-flex items-center rounded px-1.5 py-px text-xs font-medium',
+                    'inline-flex items-center rounded px-1.5 py-px text-xs font-light',
                     gapClass,
                   )}
                 >
@@ -1286,7 +1286,7 @@ export function ResolutionItemCard({
               {itemLabel !== null && (
                 <span
                   className={cn(
-                    'inline-flex items-center rounded bg-surface-subtle px-1.5 py-px text-xs font-medium text-foreground-muted',
+                    'inline-flex items-center rounded bg-surface-subtle px-1.5 py-px text-xs font-light text-foreground-muted',
                   )}
                 >
                   {itemLabel}
@@ -1297,7 +1297,7 @@ export function ResolutionItemCard({
         {item.overdue ? (
           <span
             className={cn(
-              'mt-0.5 inline-block rounded-full bg-danger-subtle px-1.5 py-px text-xs font-semibold text-danger',
+              'mt-0.5 inline-block rounded-full bg-danger-subtle px-1.5 py-px text-xs font-light text-danger',
             )}
           >
             Overdue

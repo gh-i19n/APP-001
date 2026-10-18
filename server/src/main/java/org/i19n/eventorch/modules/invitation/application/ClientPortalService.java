@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.planning.BigIdeaReviewToken;
 import org.i19n.eventorch.modules.invitation.domain.enums.PortalAudience;
 import org.i19n.eventorch.modules.invitation.domain.model.ExternalPortalAccess;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class ClientPortalService {
     private final CorporateEventPlanPort planPort;
     private final BigIdeaReviewTokenPort reviewTokenPort;
     private final EventCollaborationService collaborationService;
+    private final ApplicationTime applicationTime;
 
     private static final String BRIEF_UNDERSTANDING = "BRIEF_UNDERSTANDING";
     private static final String BIG_IDEA = "BIG_IDEA";
@@ -160,7 +162,7 @@ public class ClientPortalService {
             approval.getDecision(),
             approval.getDecisionComment(),
             approval.getSnapshotJson(),
-            approval.isExpired(),
+            approval.isExpired(applicationTime.now()),
             approval.getSubjectType(),
             yours.map(r -> r.getDecision()).orElse(null),
             yours.map(r -> r.getDecidedAt()).orElse(null),
@@ -213,7 +215,7 @@ public class ClientPortalService {
             token.getStatus(),
             token.getClientComment(),
             token.getExpiresAt(),
-            token.isExpired()
+            token.isExpired(applicationTime.now())
         );
     }
 }

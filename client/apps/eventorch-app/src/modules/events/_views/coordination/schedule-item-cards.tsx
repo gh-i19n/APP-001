@@ -4,6 +4,8 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerDateRange, type DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 
 export interface ScheduleCardItem {
   readonly id: string;
@@ -14,15 +16,12 @@ export interface ScheduleCardItem {
   readonly critical?: boolean;
 }
 
-export function formatScheduleDateRange(start: Date, end: Date): string {
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  const startLabel = formatter.format(start);
-  const endLabel = formatter.format(end);
-  return startLabel === endLabel ? startLabel : `${startLabel} - ${endLabel}`;
+export function formatScheduleDateRange(
+  start: Date,
+  end: Date,
+  viewerTime?: DateTimeContext | null,
+): string {
+  return formatViewerDateRange(start, end, viewerTime);
 }
 
 /**
@@ -37,6 +36,7 @@ export function ScheduleItemCard({
   readonly eventId: string | undefined;
   readonly item: ScheduleCardItem;
 }) {
+  const viewerTime = useViewerDateTimeContext();
   return (
     <Card className="border border-border bg-surface py-4">
       <CardContent className="px-4">
@@ -45,7 +45,7 @@ export function ScheduleItemCard({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">{item.label}</p>
             <p className="mt-1 text-xs text-foreground-muted">
-              {formatScheduleDateRange(item.start, item.end)}
+              {formatScheduleDateRange(item.start, item.end, viewerTime)}
               {item.critical ? " · Critical path" : ""}
             </p>
             <p className="mt-2 text-xs text-foreground-muted">

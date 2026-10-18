@@ -145,10 +145,10 @@ export function ClientContactPicker({
         <div className="flex flex-wrap gap-1.5">
           {value.map((contact, index) => (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-light"
               key={contact.email}
             >
-              <span className="font-medium text-foreground">{contact.name}</span>
+              <span className="font-light text-foreground">{contact.name}</span>
               <span className="text-foreground-muted text-xs">{contact.role}</span>
               <MainButton
                 ariaLabel={`Remove ${contact.name}`}

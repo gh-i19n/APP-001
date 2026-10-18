@@ -1,5 +1,7 @@
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import Link from "next/link";
 import type { BriefDocumentVersion } from "../../types/corporate-planning";
 
@@ -15,12 +17,12 @@ const sourceLabel: Record<BriefDocumentVersion["source"], string> = {
 };
 
 /** Formats a source timestamp as concise evidence metadata. */
-function formatVersionDate(createdAt: string): string {
-  return new Intl.DateTimeFormat("en-US", {
+function formatVersionDate(createdAt: string, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
+  return formatViewerDate(createdAt, {
     month: "short",
     day: "numeric",
     year: "numeric",
-  }).format(new Date(createdAt));
+  }, viewerTime) ?? "Time unavailable";
 }
 
 /**
@@ -33,6 +35,7 @@ export function BriefSourceVersionRow({
   eventId,
   version,
 }: BriefSourceVersionRowProps) {
+  const viewerTime = useViewerDateTimeContext();
   const content = (
     <>
       <span className={cn("flex min-w-0 items-start gap-3 sm:w-64 sm:shrink-0")}>
@@ -44,7 +47,7 @@ export function BriefSourceVersionRow({
             {current ? "Current source" : `Version ${version.versionNumber}`}
           </span>
           <span className={cn("mt-1 block text-xs text-foreground-muted")}>
-            {sourceLabel[version.source]} · {formatVersionDate(version.createdAt)}
+            {sourceLabel[version.source]} · {formatVersionDate(version.createdAt, viewerTime)}
           </span>
         </span>
       </span>

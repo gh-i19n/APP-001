@@ -15,6 +15,7 @@ import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { feedback } from "@/lib/tools/feedback";
 import { useState } from "react";
 import { useUpdateTask } from "../../hooks/use-collaboration";
@@ -38,6 +39,7 @@ export function AdHocTaskDetail({
   readonly packageHref?: string;
   readonly onStatusChangeSuccess?: (status: string) => void;
 }) {
+  const viewerTime = useViewerDateTimeContext();
   const updateTask = useUpdateTask(eventId);
   const done = item.status === "DONE";
   const blocked = item.status === "BLOCKED";
@@ -53,7 +55,7 @@ export function AdHocTaskDetail({
     item.description ?? "",
   );
   const [editDueDate, setEditDueDate] = useState(item.dueDate ?? "");
-  const dueLabel = formatWorkDate(item.dueDate);
+  const dueLabel = formatWorkDate(item.dueDate, viewerTime);
 
   /** Updates the shared task state and keeps the failure step actionable. */
   function setStatus(status: string, reason?: string) {

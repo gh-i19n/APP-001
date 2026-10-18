@@ -39,6 +39,7 @@ export interface ControlCentreDto {
   readonly exceptions: readonly ControlExceptionDto[];
   readonly criticalCount: number;
   readonly warningCount: number;
+  readonly eventTimezoneConfigured: boolean;
   readonly financials: ControlFinancialSummaryDto;
   readonly baseline: {
     readonly version: number;

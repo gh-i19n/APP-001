@@ -4,6 +4,8 @@ import type {
   DeliveryPackage,
   PackageTeamMember,
 } from "../../types/coordination-commercial";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
+import type { DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
 
 export interface PackageResponsibilitySummary {
   readonly deliveryPackage: DeliveryPackage;
@@ -194,21 +196,16 @@ export function groupMyWorkByPackage(
 /** Formats a task due date for planner-facing copy. */
 export function formatWorkDate(
   value: string | null | undefined,
+  viewerTime?: DateTimeContext | null,
 ): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-    date,
-  );
+  return formatViewerDate(value, undefined, viewerTime);
 }
 
 /** Incomplete work whose due date is before today. */
 export function isWorkOverdue(
-  item: Pick<TaskDto, "dueDate" | "status">,
+  item: Partial<Pick<TaskDto, "dueDate" | "status" | "overdue">>,
 ): boolean {
-  if (!item.dueDate || item.status === "DONE") return false;
-  return new Date(item.dueDate) < new Date(new Date().toDateString());
+  return item.overdue === true;
 }
 
 /** Compact source label for a queue row. */
@@ -233,7 +230,9 @@ function workRank(item: TaskDto): number {
 }
 
 /** Blocked and overdue work first; completed work last. */
-export function sortMyWork(items: readonly TaskDto[]): readonly TaskDto[] {
+export function sortMyWork(
+  items: readonly TaskDto[],
+): readonly TaskDto[] {
   return [...items].sort((left, right) => {
     const rankDelta = workRank(left) - workRank(right);
     if (rankDelta !== 0) return rankDelta;

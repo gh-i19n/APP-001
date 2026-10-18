@@ -16,6 +16,7 @@ import {
 } from "@eventorch/ui/components/sidebar";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { usePathname, useRouter } from "next/navigation";
 import { useEventList } from "../hooks/use-planner-event";
 import { mapPathToEvent } from "../lib/event-routing";
@@ -31,11 +32,11 @@ const formatEventDate = (event: EventApiListItem): string => {
 
   if (!date) return "Date not set";
 
-  return new Intl.DateTimeFormat("en-US", {
+  return formatViewerCalendarDate(date, {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).format(new Date(`${date}T00:00:00`));
+  }) ?? date;
 };
 
 /**

@@ -14,12 +14,12 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,13 +42,14 @@ public class PlanningIssueResolutionService {
     private final EventCollaborationService collaborationService;
     private final EventPermissions eventPermissions;
     private final ConceptBaselineService conceptBaselineService;
+    private final ApplicationTime applicationTime;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
     public List<PlanningIssueResponse> getIssues(UUID eventId) {
         return issueRepository.findByEventIdOrderByCreatedAtDesc(eventId).stream()
             .map(this::ensureSchema)
-            .map(PlanningIssueResponse::from)
+            .map(this::toResponse)
             .toList();
     }
 
@@ -57,7 +58,7 @@ public class PlanningIssueResolutionService {
         return issueRepository.findByEventIdAndStatusOrderBySeverityAscCreatedAtAsc(
             eventId, PlanningIssue.PlanningIssueStatus.OPEN).stream()
             .map(this::ensureSchema)
-            .map(PlanningIssueResponse::from)
+            .map(this::toResponse)
             .toList();
     }
 
@@ -165,7 +166,7 @@ public class PlanningIssueResolutionService {
                 ? patchApplier.apply(patch)
                 : PlanPatch.PatchStatus.GENERATED;
             patch.setStatus(status);
-            if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(Instant.now());
+            if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(applicationTime.now());
             if (status != PlanPatch.PatchStatus.APPLIED) allApplied = false;
             patchRepository.savePatch(patch);
         }
@@ -181,7 +182,7 @@ public class PlanningIssueResolutionService {
                 : PlanningIssue.PlanningIssueStatus.ANSWERED);
         issue.setResolvedBy(resolvedBy);
         if (allApplied || isClientResponse || (governanceActor && isBriefClarification)) {
-            issue.setResolvedAt(Instant.now());
+            issue.setResolvedAt(applicationTime.now());
         }
         issueRepository.saveIssue(issue);
         Event event = eventRepository.findEventById(eventId)
@@ -206,7 +207,7 @@ public class PlanningIssueResolutionService {
         }
 
         return new ResolutionResult(
-            PlanningIssueResponse.from(issue),
+            toResponse(issue),
             patches,
             getOpenIssueCount(eventId),
             issue.getStatus() == PlanningIssue.PlanningIssueStatus.RESOLVED
@@ -265,7 +266,7 @@ public class PlanningIssueResolutionService {
             if (patch.getStatus() == PlanPatch.PatchStatus.GENERATED) {
                 PlanPatch.PatchStatus status = patchApplier.apply(patch);
                 patch.setStatus(status);
-                if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(Instant.now());
+                if (status == PlanPatch.PatchStatus.APPLIED) patch.setAppliedAt(applicationTime.now());
                 patchRepository.savePatch(patch);
             }
         }
@@ -274,13 +275,13 @@ public class PlanningIssueResolutionService {
         if (!applied) throw new IllegalStateException("One or more proposed changes could not be applied.");
         issue.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
         issue.setResolvedBy(approvedBy);
-        issue.setResolvedAt(Instant.now());
+        issue.setResolvedAt(applicationTime.now());
         PlanningIssue saved = issueRepository.saveIssue(issue);
         if (saved.isBriefClarification()) {
             briefUnderstandingService.applyResolvedClarifications(eventId);
         }
         synchronize(saved, parseActorId(approvedBy), "CLARIFICATION_APPROVED", "Concept change approved");
-        return new ResolutionResult(PlanningIssueResponse.from(saved), patches,
+        return new ResolutionResult(toResponse(saved), patches,
             getOpenIssueCount(eventId), briefFieldConflict
                 ? applyToEventDetails
                     ? "Brief conflict approved and the selected value was applied to event details."
@@ -357,7 +358,7 @@ public class PlanningIssueResolutionService {
         issue.setResolvedAt(null);
         PlanningIssue saved = issueRepository.saveIssue(issue);
         synchronize(saved, parseActorId(rejectedBy), "CLARIFICATION_REJECTED", "Concept change rejected");
-        return PlanningIssueResponse.from(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -376,10 +377,10 @@ public class PlanningIssueResolutionService {
             throw new IllegalArgumentException("Only an open or client-pending question can be dismissed.");
         }
         issue.setStatus(PlanningIssue.PlanningIssueStatus.DISMISSED);
-        issue.setResolvedAt(Instant.now());
+        issue.setResolvedAt(applicationTime.now());
         PlanningIssue saved = issueRepository.saveIssue(issue);
         synchronize(saved, actorId, "CLARIFICATION_DISMISSED", "Clarification dismissed");
-        return PlanningIssueResponse.from(saved);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -398,7 +399,14 @@ public class PlanningIssueResolutionService {
         issue.setResolvedBy(null);
         PlanningIssue saved = issueRepository.saveIssue(issue);
         synchronize(saved, actorId, "CLARIFICATION_REOPENED", "Clarification reopened");
-        return PlanningIssueResponse.from(saved);
+        return toResponse(saved);
+    }
+
+    private PlanningIssueResponse toResponse(PlanningIssue issue) {
+        var eventToday = eventRepository.findEventById(issue.getEventId())
+            .flatMap(applicationTime::todayForEventIfKnown)
+            .orElse(null);
+        return PlanningIssueResponse.from(issue, eventToday);
     }
 
     private PlanningIssue ensureSchema(PlanningIssue issue) {

@@ -14,7 +14,8 @@ import {
   SelectValue,
 } from '@eventorch/ui/components/select'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
-import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
+import { cn } from '@eventorch/ui/lib/utils'
+import { formatDateRange } from '@eventorch/ui/lib/utils/date-time'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { DeleteEventDialog } from '../../components/delete-event-dialog'
@@ -53,19 +54,12 @@ import {
   TableRow,
 } from '@eventorch/ui/components/table'
 import { Badge } from '@eventorch/ui/components/badge'
+import { viewerTodayCalendarDate } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 
 const PORTFOLIO_SIZE = 100
 const PAGE_SIZE = 20
 const SEARCH_DEBOUNCE_MS = 250
-
-function localDateToday(): string {
-  const today = new Date()
-  return [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-')
-}
 
 const stageOptions: { label: string; value: LifecycleStatus }[] = [
   { label: 'Concept', value: 'CONCEPT' },
@@ -81,9 +75,9 @@ function displayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
 }
 
-function isPastEvent(item: EventApiListItem, asOf: string): boolean {
+function isPastEvent(item: EventApiListItem, asOf: string | null): boolean {
   const lastEventDate = item.endDate ?? item.startDate
-  return Boolean(lastEventDate && lastEventDate < asOf)
+  return Boolean(lastEventDate && asOf && lastEventDate < asOf)
 }
 
 function canManageEventFromDirectory(item: EventApiListItem): boolean {
@@ -211,7 +205,8 @@ function EventDirectorySkeleton() {
 
 /** The organisation-level events workspace: orient, find an event, and act on portfolio signals. */
 export function EventListView() {
-  const asOf = localDateToday()
+  const viewerTime = useViewerDateTimeContext()
+  const asOf = viewerTodayCalendarDate(new Date(), viewerTime)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [stageFilter, setStageFilter] = useState<LifecycleStatus | null>(null)
@@ -239,12 +234,14 @@ export function EventListView() {
     page,
     size: PAGE_SIZE,
   })
+  const portfolioSnapshot = useEventPortfolioSnapshot(asOf)
   const {
     data: snapshot,
-    isLoading: isSnapshotLoading,
+    isLoading: isPortfolioLoading,
     isError: isSnapshotError,
     refetch: refetchSnapshot,
-  } = useEventPortfolioSnapshot(asOf)
+  } = portfolioSnapshot
+  const isSnapshotLoading = !asOf || isPortfolioLoading
   const {
     data: recentEvents,
     isLoading: areRecentEventsLoading,

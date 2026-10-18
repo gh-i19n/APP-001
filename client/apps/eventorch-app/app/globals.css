@@ -5,6 +5,11 @@
 @source "../src/**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
+/* Status tags use light text throughout the Eventorch application. */
+[data-slot="badge"] {
+  font-weight: 300 !important;
+}
+
 html,
 body {
   max-width: 100%;

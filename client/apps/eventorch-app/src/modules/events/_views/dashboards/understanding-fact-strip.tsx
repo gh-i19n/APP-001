@@ -1,5 +1,6 @@
 import { NumericText } from "@eventorch/ui/components/numeric-text";
-import { cn, formatCurrency, formatDateRange } from "@eventorch/ui/lib/utils";
+import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
+import { formatDateRange } from "@eventorch/ui/lib/utils/date-time";
 import type { PlanningSnapshotOverview } from "../../types/corporate-planning";
 
 /**

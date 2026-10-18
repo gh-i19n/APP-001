@@ -1,4 +1,5 @@
 import type { GanttItem, GanttLane, GanttRange } from "@eventorch/ui/lib/gantt";
+import { calendarDateToLocalDate } from "@eventorch/ui/lib/utils/date-time";
 import type {
   DeliveryPackage,
   PackageDependency,
@@ -138,9 +139,9 @@ const DEPENDENCY_RULES: readonly DependencyRule[] = [
   },
 ];
 
-/** Parses a date-only API value at local midnight so bars do not shift by timezone. */
+/** Converts a date-only API value to the local calendar date used by the timeline. */
 function parseDate(value: string | null): Date | null {
-  return value ? new Date(`${value}T00:00:00`) : null;
+  return calendarDateToLocalDate(value);
 }
 
 /** Returns the scheduled package duration, with one day as the honest fallback. */

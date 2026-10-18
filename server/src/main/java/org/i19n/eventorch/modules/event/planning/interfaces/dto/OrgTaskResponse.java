@@ -34,6 +34,8 @@ public record OrgTaskResponse(
     UUID assignedPackageMemberId,
     UUID reportedBy,
     LocalDate dueDate,
+    boolean overdue,
+    boolean deadlineStatusAvailable,
     Instant completedAt,
     Instant createdAt,
     Instant updatedAt,
@@ -63,6 +65,12 @@ public record OrgTaskResponse(
             item.getAssignedPackageMemberId(),
             item.getReportedBy(),
             item.getDueDate(),
+            item.getDueDate() != null
+                && enriched.eventToday() != null
+                && !"DONE".equals(item.getStatus())
+                && !"CANCELLED".equals(item.getStatus())
+                && item.getDueDate().isBefore(enriched.eventToday()),
+            enriched.eventToday() != null,
             item.getCompletedAt(),
             item.getCreatedAt(),
             item.getUpdatedAt(),

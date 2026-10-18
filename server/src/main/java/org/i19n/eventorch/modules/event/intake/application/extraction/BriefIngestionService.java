@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.application.extraction;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.BriefAnalysisPipeline;
@@ -26,7 +27,6 @@ import org.i19n.eventorch.modules.event.intake.application.EventProjectionServic
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +37,8 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 @Slf4j
 public class BriefIngestionService {
+
+    private final ApplicationTime applicationTime;
 
     private final BriefDocumentRepository documentRepository;
     private final BriefAnalysisRepository analysisRepository;
@@ -72,8 +74,8 @@ public class BriefIngestionService {
         analysis.setAssumptionsJson(serialize(result.assumptions()));
         analysis.setMissingFieldsJson(serialize(result.clarificationQuestions()));
         analysis.setStatus("COMPLETE");
-        analysis.setStartedAt(Instant.now());
-        analysis.setCompletedAt(Instant.now());
+        analysis.setStartedAt(applicationTime.now());
+        analysis.setCompletedAt(applicationTime.now());
         analysisRepository.save(analysis);
 
         CorporateEventPlan plan = planRepository
@@ -103,7 +105,7 @@ public class BriefIngestionService {
 
         if (result.classification() != null && !result.classification().isCorporateEvent()) {
             plan.setStatus(EventPlanStatus.UNSUPPORTED_EVENT_TYPE);
-            plan.setUpdatedAt(Instant.now());
+            plan.setUpdatedAt(applicationTime.now());
             planRepository.save(plan);
             throw new IllegalStateException(
                 result.classification().rejectionMessage() != null
@@ -113,7 +115,7 @@ public class BriefIngestionService {
         }
 
         plan.setStatus(EventPlanStatus.NEEDS_PLANNER_REVIEW);
-        plan.setUpdatedAt(Instant.now());
+        plan.setUpdatedAt(applicationTime.now());
         planRepository.save(plan);
 
         Event event=eventRepository.findById(eventId).orElseThrow();
@@ -217,8 +219,8 @@ public class BriefIngestionService {
             pa.setAssumption(item.assumption());
             pa.setBasis(item.basis());
             pa.setNeedsReview(false);
-            pa.setCreatedAt(Instant.now());
-            pa.setUpdatedAt(Instant.now());
+            pa.setCreatedAt(applicationTime.now());
+            pa.setUpdatedAt(applicationTime.now());
             assumptionRepository.save(pa);
         }
     }

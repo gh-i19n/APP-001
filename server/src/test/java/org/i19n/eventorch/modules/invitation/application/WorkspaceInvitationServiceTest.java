@@ -43,7 +43,7 @@ class WorkspaceInvitationServiceTest {
 
     private WorkspaceInvitationService newService() {
         return new WorkspaceInvitationService(
-            invitationRepository, eventRepository, teamMemberRepository, null, null, userRepository,
+            null, invitationRepository, eventRepository, teamMemberRepository, null, null, userRepository,
             passwordEncoder, authTokenService, emailService, membershipService,
             collaborationService);
     }

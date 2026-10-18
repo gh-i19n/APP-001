@@ -15,14 +15,18 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkCommen
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -66,6 +70,7 @@ public class EventCollaborationService {
     private final EventPermissions eventPermissions;
     private final CoordinationCommercialPort commercialPort;
     private final EventTeamMemberPort teamMemberPort;
+    private final ApplicationTime applicationTime;
 
     /** Production constructor with the event authorization policy. */
     @Autowired
@@ -78,7 +83,8 @@ public class EventCollaborationService {
         org.springframework.context.ApplicationEventPublisher eventPublisher,
         EventPermissions eventPermissions,
         CoordinationCommercialPort commercialPort,
-        EventTeamMemberPort teamMemberPort
+        EventTeamMemberPort teamMemberPort,
+        ApplicationTime applicationTime
     ) {
         this.conversationPort = conversationPort;
         this.taskPort = taskPort;
@@ -89,6 +95,7 @@ public class EventCollaborationService {
         this.eventPermissions = eventPermissions;
         this.commercialPort = commercialPort;
         this.teamMemberPort = teamMemberPort;
+        this.applicationTime = applicationTime;
     }
 
     /**
@@ -112,7 +119,8 @@ public class EventCollaborationService {
             eventPublisher,
             null,
             null,
-            null
+            null,
+            ApplicationTime.systemUtc()
         );
     }
 
@@ -609,7 +617,7 @@ public class EventCollaborationService {
                 );
             }
             task.setStatus(normalizedStatus);
-            task.setCompletedAt("DONE".equals(normalizedStatus) ? Instant.now() : null);
+            task.setCompletedAt("DONE".equals(normalizedStatus) ? applicationTime.now() : null);
             task.setBlockedReason(
                 "BLOCKED".equals(normalizedStatus) ? blockedReason.trim() : null
             );
@@ -949,6 +957,37 @@ public class EventCollaborationService {
         createNotification(event, recipientId, type, title, body, entityType, entityId);
     }
 
+    /** Notifies only the active, account-backed members explicitly assigned to a package. */
+    @Transactional
+    public int notifyPackageTeamMembers(
+        Event event,
+        UUID packageId,
+        Collection<UUID> packageMemberIds,
+        UUID actorId,
+        String type,
+        String title,
+        String body,
+        String entityType,
+        UUID entityId
+    ) {
+        if (commercialPort == null || teamMemberPort == null || packageMemberIds == null) {
+            return 0;
+        }
+        Set<UUID> recipients = new LinkedHashSet<>();
+        for (UUID packageMemberId : packageMemberIds) {
+            if (packageMemberId == null) continue;
+            commercialPort.findActivePackageTeamMember(packageId, packageMemberId)
+                .flatMap(packageMember -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    packageMember.getTeamMemberId(), event.getId()))
+                .map(member -> member.getUserId())
+                .filter(userId -> userId != null && !userId.equals(actorId))
+                .ifPresent(recipients::add);
+        }
+        recipients.forEach(recipientId -> notifyUser(
+            event, recipientId, actorId, type, title, body, entityType, entityId));
+        return recipients.size();
+    }
+
     @Transactional(readOnly = true)
     public List<ActivityEntry> listActivity(UUID organizationId, UUID eventId) {
         return activityPort.findTop100ByOrganizationIdAndEventIdOrderByCreatedAtDesc(
@@ -965,47 +1004,97 @@ public class EventCollaborationService {
     ) {
         return notificationPort
             .findTop100ByOrganizationIdAndEventIdAndRecipientIdOrderByCreatedAtDesc(
-            organizationId,
-            eventId,
-            userId
-        );
+                organizationId, eventId, userId);
     }
 
     @Transactional(readOnly = true)
     public List<UserNotification> listNotifications(UUID organizationId, UUID userId) {
-        return notificationPort
-            .findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
-                organizationId,
-                userId
-            );
+        return notificationPort.findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
+            organizationId, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public UserNotificationFeed listNotifications(
+        UUID organizationId,
+        UUID eventId,
+        UUID userId,
+        int page,
+        int size,
+        boolean unreadOnly
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.clamp(size, 1, 50);
+        var pageable = PageRequest.of(
+            safePage,
+            safeSize,
+            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
+        var result = unreadOnly
+            ? notificationPort.findByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
+                organizationId, eventId, userId, pageable)
+            : notificationPort.findByOrganizationIdAndEventIdAndRecipientId(
+                organizationId, eventId, userId, pageable);
+        long unreadCount = notificationPort.countByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
+            organizationId, eventId, userId);
+        return new UserNotificationFeed(
+            result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
+            unreadCount, result.hasNext(), result.hasPrevious(),
+            notificationEventNames(organizationId, userId, result.getContent()));
+    }
+
+    @Transactional(readOnly = true)
+    public UserNotificationFeed listNotifications(
+        UUID organizationId,
+        UUID userId,
+        int page,
+        int size,
+        boolean unreadOnly
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.clamp(size, 1, 50);
+        var pageable = PageRequest.of(
+            safePage,
+            safeSize,
+            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
+        var result = unreadOnly
+            ? notificationPort.findByOrganizationIdAndRecipientIdAndReadAtIsNull(
+                organizationId, userId, pageable)
+            : notificationPort.findByOrganizationIdAndRecipientId(
+                organizationId, userId, pageable);
+        long unreadCount = notificationPort.countByOrganizationIdAndRecipientIdAndReadAtIsNull(
+            organizationId, userId);
+        return new UserNotificationFeed(
+            result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
+            unreadCount, result.hasNext(), result.hasPrevious(),
+            notificationEventNames(organizationId, userId, result.getContent()));
+    }
+
+    private Map<UUID, String> notificationEventNames(
+        UUID organizationId,
+        UUID userId,
+        List<UserNotification> notifications
+    ) {
+        var eventIds = new LinkedHashSet<UUID>();
+        notifications.forEach(notification -> eventIds.add(notification.getEventId()));
+        if (eventIds.isEmpty()) return Map.of();
+
+        var names = new HashMap<UUID, String>();
+        notificationPort.findEventNamesByOrganizationIdAndRecipientIdAndEventIdIn(
+            organizationId, userId, eventIds
+        ).forEach(item -> names.put(item.eventId(), item.eventName()));
+        return names;
     }
 
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID eventId, UUID userId) {
-        List<UserNotification> unread = notificationPort
-            .findByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
-                organizationId,
-                eventId,
-                userId
-            );
-        Instant now = Instant.now();
-        for (UserNotification notification : unread) {
-            notification.setReadAt(now);
-            notificationPort.saveNotification(notification);
-        }
-        return unread.size();
+        return notificationPort.markEventUnreadAsRead(
+            organizationId, eventId, userId, applicationTime.now());
     }
 
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID userId) {
-        List<UserNotification> unread = notificationPort
-            .findByOrganizationIdAndRecipientIdAndReadAtIsNull(organizationId, userId);
-        Instant now = Instant.now();
-        for (UserNotification notification : unread) {
-            notification.setReadAt(now);
-            notificationPort.saveNotification(notification);
-        }
-        return unread.size();
+        return notificationPort.markUnreadAsRead(organizationId, userId, applicationTime.now());
     }
 
     @Transactional
@@ -1022,7 +1111,7 @@ public class EventCollaborationService {
             throw new IllegalArgumentException("Notification does not belong to this event.");
         }
         if (notification.getReadAt() == null) {
-            notification.setReadAt(Instant.now());
+            notification.setReadAt(applicationTime.now());
         }
         return notificationPort.saveNotification(notification);
     }
@@ -1037,7 +1126,7 @@ public class EventCollaborationService {
             .findByIdAndOrganizationIdAndRecipientId(notificationId, organizationId, userId)
             .orElseThrow(() -> new NoSuchElementException("Notification not found."));
         if (notification.getReadAt() == null) {
-            notification.setReadAt(Instant.now());
+            notification.setReadAt(applicationTime.now());
         }
         return notificationPort.saveNotification(notification);
     }

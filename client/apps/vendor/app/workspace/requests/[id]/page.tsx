@@ -101,8 +101,12 @@ export default function SupplierRequestPage() {
             </div>
           </div> : <div className="rounded-lg border border-border bg-surface p-5" role="status">
             <h2 className="m-0 flex items-center gap-2 text-base font-semibold" id="response-heading"><Icon name="TickCircle" size={17} />
-              {request.data.responseStatus === "RESPONDED" ? "Quote sent" : request.data.responseStatus === "DECLINED" ? "Request declined" : "Responses closed"}</h2>
-            <p className="mb-0 mt-2 text-sm text-foreground-muted">Your request history remains available in the workspace.</p>
+              {request.data.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED" ? "Waiting for event timezone" : request.data.responseStatus === "RESPONDED" ? "Quote sent" : request.data.responseStatus === "DECLINED" ? "Request declined" : "Responses closed"}</h2>
+            <p className="mb-0 mt-2 text-sm text-foreground-muted">
+              {request.data.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED"
+                ? "The planning team needs to set the event timezone before the system can confirm whether this deadline is still open."
+                : "Your request history remains available in the workspace."}
+            </p>
           </div>}
         </section>
       </div>

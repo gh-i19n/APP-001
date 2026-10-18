@@ -1,10 +1,11 @@
 import {
   cn,
   formatCurrency,
-  formatDateRange,
-  formatDateTime,
   formatNumber,
 } from "@eventorch/ui/lib/utils";
+import { formatDateRange, formatDateTime } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
+import type { DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
 
 interface UnderstandingFieldListProperties {
   readonly value: Record<string, unknown>;
@@ -53,10 +54,10 @@ export function hasValue(value: unknown): boolean {
 }
 
 /** Formats raw scalar values with the application's date and number rules. */
-function formatScalar(value: unknown): string {
+function formatScalar(value: unknown, viewerTime: DateTimeContext | null): string {
   if (typeof value === "number") return formatNumber(value);
   if (typeof value === "string") {
-    if (ISO_DATETIME_PATTERN.test(value)) return formatDateTime(value);
+    if (ISO_DATETIME_PATTERN.test(value)) return formatDateTime(value, viewerTime);
     if (ISO_DATE_PATTERN.test(value)) return formatDateRange(value, value);
     if (NUMERIC_PATTERN.test(value)) {
       const numeric = Number(value);
@@ -68,10 +69,11 @@ function formatScalar(value: unknown): string {
 
 /** Renders one already-normalized scalar without inventing presentation state. */
 function ScalarValue({ value }: { readonly value: unknown }) {
+  const viewerTime = useViewerDateTimeContext();
   if (typeof value === "boolean") {
     return <span>{value ? "Yes" : "No"}</span>;
   }
-  return <span>{formatScalar(value)}</span>;
+  return <span>{formatScalar(value, viewerTime)}</span>;
 }
 
 /**

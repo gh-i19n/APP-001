@@ -39,7 +39,7 @@ export function useEventStream(eventId: string | undefined) {
       }
       if (topic === "notification") {
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
-        invalidate(queryKeyRegistry.notifications.list());
+        invalidate(queryKeyRegistry.notifications.all());
         invalidate(["collaboration", eventId, "leadership"]);
         invalidate(["collaboration", eventId, "team"]);
         invalidate(queryKeyRegistry.events.all);
@@ -75,7 +75,7 @@ export function useEventStream(eventId: string | undefined) {
         invalidate(["collaboration", eventId, "package"]);
         invalidate(queryKeyRegistry.collaboration.activity(eventId));
         invalidate(queryKeyRegistry.collaboration.notifications(eventId));
-        invalidate(queryKeyRegistry.notifications.list());
+        invalidate(queryKeyRegistry.notifications.all());
         return;
       }
       // Event-wide change: refresh the collaboration + planning surfaces.

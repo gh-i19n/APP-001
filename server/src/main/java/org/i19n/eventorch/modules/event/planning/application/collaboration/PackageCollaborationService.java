@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application.collaboration;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.port.ActivityEntryPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ConversationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
@@ -44,6 +45,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class PackageCollaborationService {
+
+    private final ApplicationTime applicationTime;
 
     public static final String PACKAGE = "DELIVERY_PACKAGE";
     public static final String TASK = "DELIVERY_PACKAGE_TASK";
@@ -198,7 +201,7 @@ public class PackageCollaborationService {
             throw new IllegalStateException("A removed comment cannot be edited.");
         }
         comment.setBody(requireBody(body));
-        comment.setEditedAt(Instant.now());
+        comment.setEditedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
@@ -225,7 +228,7 @@ public class PackageCollaborationService {
         rejectTeamComment(event, deliveryPackage, comment);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
-        if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
+        if (comment.getDeletedAt() == null) comment.setDeletedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), deliveryPackage.getId(),
@@ -350,7 +353,7 @@ public class PackageCollaborationService {
             throw new IllegalStateException("A removed comment cannot be edited.");
         }
         comment.setBody(requireBody(body));
-        comment.setEditedAt(Instant.now());
+        comment.setEditedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         return toView(saved, conversation, List.of());
     }
@@ -370,7 +373,7 @@ public class PackageCollaborationService {
         requireLeadershipAccess(event, deliveryPackage);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
-        if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
+        if (comment.getDeletedAt() == null) comment.setDeletedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         return toView(saved, conversation, List.of());
     }
@@ -472,7 +475,7 @@ public class PackageCollaborationService {
             throw new IllegalStateException("A removed comment cannot be edited.");
         }
         comment.setBody(requireBody(body));
-        comment.setEditedAt(Instant.now());
+        comment.setEditedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         return toView(saved, conversation, List.of());
     }
@@ -492,7 +495,7 @@ public class PackageCollaborationService {
         requireTeamViewAccess(event, deliveryPackage);
         requireAuthor(comment);
         requireCurrentVersion(comment, expectedVersion);
-        if (comment.getDeletedAt() == null) comment.setDeletedAt(Instant.now());
+        if (comment.getDeletedAt() == null) comment.setDeletedAt(applicationTime.now());
         WorkComment saved = commentPort.saveComment(comment);
         return toView(saved, conversation, List.of());
     }
@@ -941,7 +944,7 @@ public class PackageCollaborationService {
         DeliveryPackage deliveryPackage,
         List<MentionedMember> mentions
     ) {
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         List<PackageCommentMention> entities = mentions.stream().map(item -> {
             PackageCommentMention mention = new PackageCommentMention();
             mention.setCommentId(comment.getId());

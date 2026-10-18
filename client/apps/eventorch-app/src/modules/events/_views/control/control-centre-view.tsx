@@ -2,6 +2,7 @@
 
 
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerCalendarDate, formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Card, CardContent } from "@eventorch/ui/components/card";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
@@ -9,6 +10,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatCurrency } from "@eventorch/ui/lib/utils";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useControlCentre, useEventAuthorization } from "../../hooks/use-planner-event";
@@ -16,6 +18,7 @@ import { canEventAction } from "../../lib/event-authorization";
 import type { ControlCentreDto, ControlExceptionDto } from "../../types/control";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { PageContainer } from "@eventorch/ui/components/page-container";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 
 function exceptionHref(
   eventId: string,
@@ -48,13 +51,15 @@ const TYPE_LABELS: Record<string, string> = {
   SUPPLIER_RFP_OVERDUE: "Supplier appointment overdue",
 };
 
-function displayDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+function displayDate(
+  value: string,
+  viewerTime: ReturnType<typeof useViewerDateTimeContext>,
+): string {
+  return formatViewerCalendarDate(value, {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  }, viewerTime) ?? value;
 }
 
 function ExceptionRow({
@@ -64,6 +69,7 @@ function ExceptionRow({
   readonly eventId: string;
   readonly exception: ControlExceptionDto;
 }) {
+  const viewerTime = useViewerDateTimeContext();
   const critical = exception.severity === "CRITICAL";
   return (
     <li>
@@ -85,7 +91,7 @@ function ExceptionRow({
             </Badge>
             {exception.dueDate ? (
               <span className="font-mono text-xs text-foreground-muted">
-                due {exception.dueDate}
+                due {displayDate(exception.dueDate, viewerTime)}
               </span>
             ) : null}
             {exception.reapprovalRequired ? (
@@ -153,6 +159,7 @@ export function ControlCentreView() {
 }
 
 function ControlCentreContent({ eventId }: { readonly eventId: string | undefined }) {
+  const viewerTime = useViewerDateTimeContext();
   const centre = useControlCentre(eventId);
   const exceptions = centre.data?.exceptions ?? [];
   const financials = centre.data?.financials;
@@ -205,6 +212,11 @@ function ControlCentreContent({ eventId }: { readonly eventId: string | undefine
             title="Control Centre"
             description="Track delivery against the approved plan after Coordination handover."
           />
+          {centre.data.eventTimezoneConfigured ? null : (
+            <InlineNotice className="mt-4" tone="warning" title="Event timezone not set">
+              Date-based overdue checks and event-start-based automatic acceptance cannot be evaluated until this event has a timezone.
+            </InlineNotice>
+          )}
           <EmptyState
             actions={
               <MainButton href={`/events/${eventId}/coordination/master-plan`} variant="outline">
@@ -231,10 +243,15 @@ function ControlCentreContent({ eventId }: { readonly eventId: string | undefine
             title="Control Centre"
             description="Monitor supplier appointments and material exceptions against the approved delivery plan."
           />
+          {centre.data?.eventTimezoneConfigured === false ? (
+            <InlineNotice className="mt-4" tone="warning" title="Event timezone not set">
+              Date-based overdue checks and event-start-based automatic acceptance cannot be evaluated until this event has a timezone.
+            </InlineNotice>
+          ) : null}
           {baseline ? (
             <p className="m-0 mt-3 text-xs text-foreground-muted">
               Baseline v{baseline.version} approved by {baseline.approverName}{" "}
-              on {new Date(baseline.approvedAt).toLocaleString()}.
+              on {formatViewerDateTime(baseline.approvedAt, undefined, viewerTime) ?? "Time unavailable"}.
               {baseline.acceptedExceptionCount > 0
                 ? ` Accepted exceptions: ${baseline.acceptedExceptionCount}.`
                 : null}
@@ -392,12 +409,12 @@ function ControlCentreContent({ eventId }: { readonly eventId: string | undefine
                                     {service.responseDeadline ? (
                                       <p className="m-0 mt-1.5 text-xs text-foreground-muted">
                                         RFP responses due{" "}
-                                        {displayDate(service.responseDeadline)}
+                                        {displayDate(service.responseDeadline, viewerTime)}
                                       </p>
                                     ) : service.targetDeliveryDate ? (
                                       <p className="m-0 mt-1.5 text-xs text-foreground-muted">
                                         Service required{" "}
-                                        {displayDate(service.targetDeliveryDate)}
+                                        {displayDate(service.targetDeliveryDate, viewerTime)}
                                       </p>
                                     ) : null}
                                   </div>

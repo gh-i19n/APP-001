@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
@@ -25,7 +26,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +33,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class WorkspaceInvitationService {
+
+    private final ApplicationTime applicationTime;
 
     private final WorkspaceInvitationRepository invitationRepository;
     private final EventRepository eventRepository;
@@ -110,7 +112,7 @@ public class WorkspaceInvitationService {
     public WorkspaceInvitation getByToken(String token) {
         WorkspaceInvitation invitation = invitationRepository.findByToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Invitation not found"));
-        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("Invitation is no longer valid");
         }
         return invitation;
@@ -129,7 +131,7 @@ public class WorkspaceInvitationService {
         if (!"PENDING".equals(invitation.getStatus())) {
             throw new IllegalStateException("Invitation already used");
         }
-        if (invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("Invitation has expired");
         }
 

@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
@@ -44,6 +45,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class VendorPortalService {
+
+    private final ApplicationTime applicationTime;
 
     private final ExternalPortalAccessService portalAccessService;
     private final org.i19n.eventorch.modules.invitation.application.port.ProviderInvitationPort invitationPort;
@@ -291,7 +294,7 @@ public class VendorPortalService {
         }
         ServiceRequirement service = serviceRequirementPort.findServiceRequirementById(invitation.getServiceRequirementId())
             .orElseThrow(() -> new IllegalArgumentException("Service requirement not found"));
-        invitation.respond(InvitationStatus.ACCEPTED, invitationStateMachine, Instant.now());
+        invitation.respond(InvitationStatus.ACCEPTED, invitationStateMachine, applicationTime.now());
         invitationPort.saveInvitation(invitation);
 
         Proposal proposal = new Proposal();
@@ -304,7 +307,7 @@ public class VendorPortalService {
         proposal.setProposedScope(command.proposedScope());
         proposal.setTerms(command.terms());
         proposal.setStatus(ProposalStatus.SUBMITTED);
-        proposal.setSubmittedAt(Instant.now());
+        proposal.setSubmittedAt(applicationTime.now());
         Proposal saved = proposalPort.saveProposal(proposal);
 
         UUID eventId = eventIdFor(service);
@@ -332,7 +335,7 @@ public class VendorPortalService {
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new IllegalStateException("Only pending requests can be declined");
         }
-        invitation.respond(InvitationStatus.DECLINED, invitationStateMachine, Instant.now());
+        invitation.respond(InvitationStatus.DECLINED, invitationStateMachine, applicationTime.now());
         invitationPort.saveInvitation(invitation);
         events.publishEvent(new ProviderDeclinedEvent(
             invitation.getServiceRequirementId(),

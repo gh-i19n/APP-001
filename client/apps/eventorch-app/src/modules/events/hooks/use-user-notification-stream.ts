@@ -22,7 +22,12 @@ export function useUserNotificationStream(enabled = true) {
 
     const invalidatePersonalWorkspace = () => {
       void queryClient.invalidateQueries({
-        queryKey: queryKeyRegistry.notifications.list(),
+        queryKey: queryKeyRegistry.notifications.all(),
+      });
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "collaboration" &&
+          query.queryKey[2] === "notifications",
       });
       void queryClient.invalidateQueries({ queryKey: queryKeyRegistry.events.all });
       void queryClient.invalidateQueries({

@@ -930,7 +930,7 @@ function TagList({
     <div className={cn('flex flex-wrap gap-1.5', className)}>
       {items.map((item) => (
         <span
-          className={cn('inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-xs text-foreground')}
+          className={cn('inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-xs font-light text-foreground')}
           key={item}
         >
           {item}
@@ -945,7 +945,7 @@ function AvoidTag({ text }: { readonly text: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-md bg-danger/8 px-2 py-0.5 text-xs text-danger',
+        'inline-flex items-center gap-1 rounded-md bg-danger/8 px-2 py-0.5 text-xs font-light text-danger',
       )}
     >
       <Icon name='CloseCircle' size={10} />

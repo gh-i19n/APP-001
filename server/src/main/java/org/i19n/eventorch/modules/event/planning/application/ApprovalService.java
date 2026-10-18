@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +29,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ApprovalService {
+
+    private final ApplicationTime applicationTime;
 
     private final ApprovalRepository approvalRepository;
     private final ApprovalRecipientRepository recipientRepository;
@@ -90,7 +93,7 @@ public class ApprovalService {
     public boolean hasPendingApproval(UUID eventId, ApprovalSubjectType subjectType) {
         return approvalRepository.findByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.SENT)
                 .stream()
-                .anyMatch(approval -> !approval.isExpired());
+                .anyMatch(approval -> !approval.isExpired(applicationTime.now()));
     }
 
     @Transactional(readOnly = true)
@@ -240,8 +243,9 @@ public class ApprovalService {
                         ? conceptApprovalSnapshotService.buildSnapshotJson(a.getEventId())
                         : snapshotJson);
         a.setStatus(ApprovalStatus.SENT);
-        a.setSentAt(Instant.now());
-        a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+        Instant sentAt = applicationTime.now();
+        a.setSentAt(sentAt);
+        a.setExpiresAt(sentAt.plus(30, ChronoUnit.DAYS));
         Approval saved = approvalRepository.save(a);
 
         seedPrimaryRecipientRow(saved);
@@ -368,7 +372,7 @@ public class ApprovalService {
 
         recipient.setDecision(decision);
         recipient.setDecisionComment(comment);
-        recipient.setDecidedAt(Instant.now());
+        recipient.setDecidedAt(applicationTime.now());
         recipientRepository.save(recipient);
 
         boolean settles = !"APPROVED".equals(decision)
@@ -448,7 +452,7 @@ public class ApprovalService {
     }
 
     private void validateDecisionState(Approval approval, String decision, String comment) {
-        if (approval.isExpired()) {
+        if (approval.isExpired(applicationTime.now())) {
             throw new IllegalStateException("This approval link has expired");
         }
         if (!approval.isPending()) {

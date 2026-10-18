@@ -4,7 +4,8 @@ import { Badge } from '@eventorch/ui/components/badge'
 import { Card, CardContent, CardHeader } from '@eventorch/ui/components/card'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
-import { cn, formatDateRange } from '@eventorch/ui/lib/utils'
+import { cn } from '@eventorch/ui/lib/utils'
+import { formatDateRange } from '@eventorch/ui/lib/utils/date-time'
 import type { EventIdentity } from '../../types/corporate-planning'
 
 interface EventIdentityUnderstandingViewProperties {
@@ -91,7 +92,7 @@ export function EventIdentityUnderstandingView({
           ) : null}
         </div>
         {identity.eventType ? (
-          <Badge className='shrink-0 font-normal text-foreground-muted' variant='secondary'>
+          <Badge className='shrink-0 text-foreground-muted' variant='secondary'>
             {identity.eventType}
           </Badge>
         ) : null}

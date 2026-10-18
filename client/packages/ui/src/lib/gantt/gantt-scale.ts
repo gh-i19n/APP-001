@@ -2,9 +2,9 @@ import {
   eachDayOfInterval,
   eachMonthOfInterval,
   eachWeekOfInterval,
-  format,
   isWeekend,
 } from 'date-fns';
+import { formatPickerCalendarDate, type DateTimeContext } from '../utils/date-time';
 
 import type { GanttGranularity, GanttItem, GanttRange } from './gantt-types';
 
@@ -43,7 +43,11 @@ export interface AxisTick {
   readonly isWeekend: boolean;
 }
 
-export function axisTicks(range: GanttRange, granularity: GanttGranularity): AxisTick[] {
+export function axisTicks(
+  range: GanttRange,
+  granularity: GanttGranularity,
+  viewerTime?: DateTimeContext | null,
+): AxisTick[] {
   if (range.end.getTime() <= range.start.getTime()) return [];
   const interval = { start: range.start, end: range.end };
   // Exclusive end: a tick sits at the start of each cell; the cell at the very
@@ -57,8 +61,8 @@ export function axisTicks(range: GanttRange, granularity: GanttGranularity): Axi
       .map((date) => ({
         key: date.toISOString(),
         leftPct: fractionForDate(date, range) * 100,
-        label: format(date, 'MMM'),
-        sublabel: format(date, 'yyyy'),
+        label: formatPickerCalendarDate(date, viewerTime, { month: 'short' }) ?? '',
+        sublabel: formatPickerCalendarDate(date, viewerTime, { year: 'numeric' }) ?? '',
         isWeekend: false,
       }));
   }
@@ -69,8 +73,8 @@ export function axisTicks(range: GanttRange, granularity: GanttGranularity): Axi
       .map((date) => ({
         key: date.toISOString(),
         leftPct: fractionForDate(date, range) * 100,
-        label: format(date, 'MMM'),
-        sublabel: format(date, 'dd'),
+        label: formatPickerCalendarDate(date, viewerTime, { month: 'short' }) ?? '',
+        sublabel: formatPickerCalendarDate(date, viewerTime, { day: '2-digit' }) ?? '',
         isWeekend: false,
       }));
   }
@@ -80,8 +84,8 @@ export function axisTicks(range: GanttRange, granularity: GanttGranularity): Axi
     .map((date) => ({
       key: date.toISOString(),
       leftPct: fractionForDate(date, range) * 100,
-      label: format(date, 'EEE'),
-      sublabel: format(date, 'dd'),
+      label: formatPickerCalendarDate(date, viewerTime, { weekday: 'short' }) ?? '',
+      sublabel: formatPickerCalendarDate(date, viewerTime, { day: '2-digit' }) ?? '',
       isWeekend: isWeekend(date),
     }));
 }

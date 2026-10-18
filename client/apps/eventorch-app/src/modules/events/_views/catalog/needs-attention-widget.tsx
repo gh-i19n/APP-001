@@ -13,6 +13,7 @@ import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
+import { calendarDaysUntilViewerDate } from '@eventorch/ui/lib/utils/date-time'
 import Link from 'next/link'
 import { useUnassignedIssuesAcrossOrg } from '../../hooks/use-collaboration'
 import type { OrgPlanningIssueDto } from '../../types/collaboration'
@@ -55,12 +56,7 @@ interface EventAccumulator {
 const DATE_RISK_WINDOW_DAYS = 14
 
 function daysUntil(dateString: string): number {
-  const msPerDay = 1000 * 60 * 60 * 24
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(dateString)
-  target.setHours(0, 0, 0, 0)
-  return Math.round((target.getTime() - today.getTime()) / msPerDay)
+  return calendarDaysUntilViewerDate(dateString) ?? 0
 }
 
 function eventDisplayName(name: string | null): string {

@@ -31,11 +31,11 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +64,7 @@ public class DeliveryPackageCommandService {
     private final CoordinationInitializationService initializationService;
     private final PackageWorkflowNotificationService packageNotifications;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
 
     @Autowired
     public DeliveryPackageCommandService(
@@ -76,7 +77,8 @@ public class DeliveryPackageCommandService {
         PackageDeliveryService packageDeliveryService,
         CoordinationInitializationService initializationService,
         PackageWorkflowNotificationService packageNotifications,
-        TenantContext tenantContext
+        TenantContext tenantContext,
+        ApplicationTime applicationTime
     ) {
         this.commercialPort = commercialPort;
         this.eventPort = eventPort;
@@ -88,6 +90,7 @@ public class DeliveryPackageCommandService {
         this.initializationService = initializationService;
         this.packageNotifications = packageNotifications;
         this.tenantContext = tenantContext;
+        this.applicationTime = applicationTime;
     }
 
     /** Compatibility constructor for focused command tests that do not exercise notifications. */
@@ -104,7 +107,8 @@ public class DeliveryPackageCommandService {
     ) {
         this(commercialPort, eventPort, teamMemberPort, collaborationService,
             packageDependencyGraphValidator, packageCommercialService, packageDeliveryService,
-            initializationService, null, tenantContext);
+            initializationService, null, tenantContext,
+            ApplicationTime.systemUtc());
     }
 
     /**
@@ -508,10 +512,10 @@ public class DeliveryPackageCommandService {
         }
         if (target == DeliveryPackageStatus.ACCEPTED) {
             ensurePackageCanBeAccepted(deliveryPackage);
-            deliveryPackage.setAcceptedAt(Instant.now());
+            deliveryPackage.setAcceptedAt(applicationTime.now());
         }
         if (target == DeliveryPackageStatus.CLOSED) {
-            deliveryPackage.setClosedAt(Instant.now());
+            deliveryPackage.setClosedAt(applicationTime.now());
         }
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackPackageActivity(
@@ -606,7 +610,7 @@ public class DeliveryPackageCommandService {
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
             .forEach(item -> {
                 item.setStatus("CANCELLED");
-                item.setCompletedAt(Instant.now());
+                item.setCompletedAt(applicationTime.now());
                 collaborationService.saveTask(item);
             });
     }
@@ -622,7 +626,7 @@ public class DeliveryPackageCommandService {
                 item.setStatus(PackageDecisionStatus.WAIVED);
                 item.setResolution("Package cancelled: " + cancellationReason);
                 item.setResolvedBy(tenantContext.getUserId());
-                item.setResolvedAt(Instant.now());
+                item.setResolvedAt(applicationTime.now());
                 commercialPort.saveDecision(item);
             });
         commercialPort.findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId()).stream()
@@ -747,7 +751,7 @@ public class DeliveryPackageCommandService {
         // Scheduling is operational work; an archived package cannot be
         // re-placed on the timeline.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
-        validateSchedule(command.targetStartDate(), command.targetEndDate());
+        validateSchedule(event, command.targetStartDate(), command.targetEndDate());
         validatePreparationStartsBeforeEvent(event, command.targetStartDate());
         validateReadinessOutsideEvent(event, command.targetEndDate());
         if (command.scheduleWindow() == null) {
@@ -1144,7 +1148,7 @@ public class DeliveryPackageCommandService {
         decision.setStatus(status);
         decision.setResolution(resolution.trim());
         decision.setResolvedBy(tenantContext.getUserId());
-        decision.setResolvedAt(Instant.now());
+        decision.setResolvedAt(applicationTime.now());
         PackageDecision saved = commercialPort.saveDecision(decision);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), packageId,
@@ -1217,7 +1221,7 @@ public class DeliveryPackageCommandService {
         if (current != null) {
             assertMembershipCanEnd(event, deliveryPackage, current);
             current.setActive(false);
-            current.setEndedAt(Instant.now());
+            current.setEndedAt(applicationTime.now());
             commercialPort.savePackageTeamMember(current);
             deactivatedExisting = true;
         }
@@ -1235,7 +1239,7 @@ public class DeliveryPackageCommandService {
         member.setTeamMemberId(teamMemberId);
         member.setRole(role);
         member.setResponsibility(responsibility.trim());
-        member.setJoinedAt(Instant.now());
+        member.setJoinedAt(applicationTime.now());
         return commercialPort.savePackageTeamMember(member);
     }
 
@@ -1468,7 +1472,7 @@ public class DeliveryPackageCommandService {
             throw new IllegalArgumentException(
                 "The Package Lead must have an active Eventorch account.");
         }
-        validateSchedule(command.targetStartDate(), command.targetEndDate());
+        validateSchedule(event, command.targetStartDate(), command.targetEndDate());
         validatePreparationStartsBeforeEvent(event, command.targetStartDate());
         validateReadinessOutsideEvent(event, command.targetEndDate());
         validateInitialEstimateCapacity(command);
@@ -1642,10 +1646,11 @@ public class DeliveryPackageCommandService {
 
     /** Keeps all schedule commands using the same date-order rule. */
     private void validateSchedule(
+        Event event,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate
     ) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = applicationTime.todayForEvent(event);
         if (targetStartDate != null && targetStartDate.isBefore(today)) {
             throw new IllegalArgumentException("Package preparation cannot start in the past.");
         }

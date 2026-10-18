@@ -28,13 +28,15 @@ public record TaskResponse(
     UUID assignedPackageMemberId,
     UUID reportedBy,
     LocalDate dueDate,
+    boolean overdue,
+    boolean deadlineStatusAvailable,
     Instant completedAt,
     Instant createdAt,
     Instant updatedAt,
     long version
 ) {
-    /** Copies persisted task state without exposing the JPA entity itself. */
-    public static TaskResponse from(Task item) {
+    /** Maps overdue state only when the owning event's local date is known. */
+    public static TaskResponse from(Task item, LocalDate eventToday) {
         return new TaskResponse(
             item.getId(),
             item.getEventId(),
@@ -56,6 +58,12 @@ public record TaskResponse(
             item.getAssignedPackageMemberId(),
             item.getReportedBy(),
             item.getDueDate(),
+            item.getDueDate() != null
+                && eventToday != null
+                && !"DONE".equals(item.getStatus())
+                && !"CANCELLED".equals(item.getStatus())
+                && item.getDueDate().isBefore(eventToday),
+            eventToday != null,
             item.getCompletedAt(),
             item.getCreatedAt(),
             item.getUpdatedAt(),

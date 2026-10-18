@@ -1,4 +1,5 @@
 import type { PackageSubmissionCheckCode } from "../../types/coordination-commercial";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 
 export type PackageReadinessCode =
   | PackageSubmissionCheckCode
@@ -74,9 +75,9 @@ export function isOutsideEventWindow(
 
 /** Formats one event-window bound for planner-facing copy. */
 export function formatEventWindowDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return formatViewerCalendarDate(value, {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  }) ?? value;
 }

@@ -2,11 +2,11 @@ package org.i19n.eventorch.modules.event.planning.application.extraction;
 
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
@@ -25,13 +25,18 @@ import java.util.Optional;
  *       no cap is needed).</li>
  * </ul>
  *
- * <p>This is a subsystem component: stateless, no repository access. Callers load
- * the deliverable and its event and pass them in. Timezone is simplified to UTC
- * start-of-day for the event-start cap; that is intentional and precise enough
- * for a day-granularity deadline.
+ * <p>This is a subsystem component with no repository access. Callers load the
+ * deliverable and event context and pass them in. The event-start cap uses the
+ * event's configured timezone; without that zone the cap remains unresolved.
  */
 @Component
 public class DeemedAcceptanceEvaluator {
+
+    private final ApplicationTime applicationTime;
+
+    public DeemedAcceptanceEvaluator(ApplicationTime applicationTime) {
+        this.applicationTime = applicationTime;
+    }
 
     private static final int EVENT_DAY_WINDOW_HOURS = 24;
 
@@ -41,8 +46,13 @@ public class DeemedAcceptanceEvaluator {
      * disabled, or never submitted).
      *
      * @param eventStart the event's start date, or null when unknown (no cap)
+     * @param eventTimezone the event's timezone, needed for the pre-event cap
      */
-    public Optional<Instant> deemedDeadline(PackageDeliverable deliverable, LocalDate eventStart) {
+    public Optional<Instant> deemedDeadline(
+        PackageDeliverable deliverable,
+        LocalDate eventStart,
+        String eventTimezone
+    ) {
         if (deliverable.getStatus() != PackageDeliverableStatus.SUBMITTED
             || !deliverable.isDeemedAcceptanceEnabled()
             || deliverable.getSubmittedAt() == null) {
@@ -59,7 +69,10 @@ public class DeemedAcceptanceEvaluator {
                 if (eventStart == null) {
                     yield Optional.of(byDays); // no cap available
                 }
-                Instant cap = eventStart.atStartOfDay(ZoneOffset.UTC).toInstant();
+                if (eventTimezone == null || eventTimezone.isBlank()) {
+                    yield Optional.empty();
+                }
+                Instant cap = applicationTime.startOfEventDay(eventStart, eventTimezone);
                 // Submitted at or after event start: the cap is already in the
                 // past, so fall back to the plain N-day window.
                 yield Optional.of(cap.isBefore(submitted) ? byDays : earliest(byDays, cap));
@@ -71,8 +84,13 @@ public class DeemedAcceptanceEvaluator {
      * Whether this deliverable's deemed window has elapsed as of {@code now} —
      * i.e. the sweep should auto-accept it.
      */
-    public boolean isDue(PackageDeliverable deliverable, LocalDate eventStart, Instant now) {
-        return deemedDeadline(deliverable, eventStart)
+    public boolean isDue(
+        PackageDeliverable deliverable,
+        LocalDate eventStart,
+        String eventTimezone,
+        Instant now
+    ) {
+        return deemedDeadline(deliverable, eventStart, eventTimezone)
             .map(deadline -> !now.isBefore(deadline))
             .orElse(false);
     }

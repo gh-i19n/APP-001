@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ApprovalRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ public class ConceptBaselineService {
     private final CorporateEventPlanPort planPort;
     private final ApprovalRepository approvalRepository;
     private final EventRepository eventRepository;
+    private final ApplicationTime applicationTime;
 
     @Transactional
     public void requireEditableEvent(UUID eventId) {
@@ -38,7 +40,7 @@ public class ConceptBaselineService {
             .findByEventIdAndSubjectTypeAndStatus(
                 eventId, ApprovalSubjectType.EVENT_PLAN, ApprovalStatus.SENT)
             .stream()
-            .anyMatch(approval -> !approval.isExpired());
+            .anyMatch(approval -> !approval.isExpired(applicationTime.now()));
         if (awaitingClient) {
             throw new IllegalStateException(
                 "The Concept is with the client. Withdraw the approval request before making changes.");

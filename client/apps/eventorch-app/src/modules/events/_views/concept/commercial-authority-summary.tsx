@@ -2,7 +2,9 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn, formatCurrency, formatDateTime } from "@eventorch/ui/lib/utils";
+import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
+import { formatDateTime } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import type { CommercialGuardrail } from "../../types/coordination-commercial";
 
 interface CommercialAuthoritySummaryProps {
@@ -25,6 +27,7 @@ export function CommercialAuthoritySummary({
   reopening,
   onAmend,
 }: CommercialAuthoritySummaryProps) {
+  const viewerTime = useViewerDateTimeContext();
   const headroom =
     guardrail.targetAmount == null
       ? null
@@ -67,7 +70,7 @@ export function CommercialAuthoritySummary({
             </h2>
             <p className={cn("mt-1 text-xs text-foreground-muted/70")}>
               {guardrail.confirmedAt
-                ? `Confirmed ${formatDateTime(guardrail.confirmedAt)}`
+                ? `Confirmed ${formatDateTime(guardrail.confirmedAt, viewerTime)}`
                 : "Recorded on the Concept baseline"}
             </p>
           </div>

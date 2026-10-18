@@ -16,6 +16,8 @@ import { Textarea } from '@eventorch/ui/components/textarea'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { DatePicker } from '@eventorch/ui/lib/inputs'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerCalendarDate } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 import { useState } from 'react'
 import { feedback } from '@/lib/tools/feedback'
 import {
@@ -49,12 +51,12 @@ interface PackageDecisionsDependenciesPanelProps {
 }
 
 /** Formats an ISO date for compact planner-facing responsibility rows. */
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDate(value: string, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
+  return formatViewerCalendarDate(value, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(new Date(value))
+  }, viewerTime) ?? '\u2014'
 }
 
 /**
@@ -72,6 +74,7 @@ export function PackageDecisionsDependenciesPanel({
   packageNameById,
   showDependencies = true,
 }: PackageDecisionsDependenciesPanelProps) {
+  const viewerTime = useViewerDateTimeContext()
   const createDecision = useCreatePackageDecisionMutation(eventId)
   const assignDecisionOwner = useAssignPackageDecisionOwnerMutation(eventId)
   const resolveDecision = useResolvePackageDecisionMutation(eventId)
@@ -87,7 +90,7 @@ export function PackageDecisionsDependenciesPanel({
     (decision) => decision.status === 'OPEN',
   )
   const overdueDecisions = openDecisions.filter(
-    (decision) => decision.dueDate < new Date().toISOString().slice(0, 10),
+    (decision) => decision.overdue === true,
   )
 
   /** Opens a clean create journey without carrying fields from an earlier attempt. */
@@ -204,7 +207,7 @@ export function PackageDecisionsDependenciesPanel({
                     </div>
                     <span className={cn('shrink-0 text-xs text-foreground-muted')}>
                       {decision.status === 'OPEN'
-                        ? `Needed ${formatDate(decision.dueDate)}`
+                        ? `Needed ${formatDate(decision.dueDate, viewerTime)}`
                         : decision.status.toLowerCase()}
                     </span>
                   </div>

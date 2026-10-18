@@ -1,6 +1,5 @@
 "use client";
 
-import { format, parseISO, isValid } from "date-fns";
 import { Calendar } from "../../../components/calendar";
 import {
   Popover,
@@ -8,7 +7,13 @@ import {
   PopoverTrigger,
 } from "../../../components/popover";
 import { Icon } from "../../icons/icon";
-import { cn } from "../../utils";
+import {
+  calendarDateFromLocalDate,
+  calendarDateToLocalDate,
+  cn,
+  formatPickerCalendarDate,
+} from "../../utils";
+import { useViewerDateTimeContext } from "../../utils/viewer-time-provider";
 import type { AnyIconName } from "../../icons/types";
 import type { FocusEventHandler, Ref } from "react";
 
@@ -31,18 +36,12 @@ export interface DatePickerProps {
 }
 
 const CALENDAR_ICON: AnyIconName = "Calendar";
-const DISPLAY_FORMAT = "MMM d, yyyy";
-const VALUE_FORMAT = "yyyy-MM-dd";
-
 function toDate(value: string | undefined): Date | undefined {
-  if (!value) return undefined;
-  const parsed = parseISO(value);
-  return isValid(parsed) ? parsed : undefined;
+  return calendarDateToLocalDate(value) ?? undefined;
 }
 
 function toString(date: Date | undefined): string {
-  if (!date) return "";
-  return format(date, VALUE_FORMAT);
+  return calendarDateFromLocalDate(date) ?? "";
 }
 
 /** Renders a token-backed date field with the same surface states as other inputs. */
@@ -61,6 +60,7 @@ export function DatePicker({
   ariaDescribedBy,
   className,
 }: DatePickerProps) {
+  const viewerTime = useViewerDateTimeContext();
   const selected = toDate(value);
   const minimumDate = toDate(minDate);
   const disabledDates: Array<{ before: Date } | { from: Date; to: Date }> = [
@@ -100,7 +100,7 @@ export function DatePicker({
             className="shrink-0 text-foreground-muted"
           />
           <span className="truncate">
-            {selected ? format(selected, DISPLAY_FORMAT) : placeholder}
+            {selected ? formatPickerCalendarDate(selected, viewerTime) ?? placeholder : placeholder}
           </span>
         </button>
       </PopoverTrigger>

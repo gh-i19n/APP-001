@@ -1,6 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPort;
@@ -28,11 +28,11 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRou
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -46,7 +46,6 @@ import java.util.UUID;
  * package-scoped planning work while keeping those state machines separate.
  */
 @Service
-@RequiredArgsConstructor
 public class PackageDeliveryService {
 
     private static final String PACKAGE_ENTITY = "DELIVERY_PACKAGE";
@@ -61,6 +60,50 @@ public class PackageDeliveryService {
     private final EventDocumentService documentService;
     private final PackageCommercialService packageCommercialService;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
+
+    @Autowired
+    public PackageDeliveryService(
+        CoordinationCommercialPort commercialPort,
+        ProcurementPort procurementPort,
+        EventCollaborationPort eventPort,
+        EventTeamMemberPort teamMemberPort,
+        EventCollaborationService collaborationService,
+        AdvanceDeliveryLifecycleService advanceLifecycle,
+        EventDocumentService documentService,
+        PackageCommercialService packageCommercialService,
+        TenantContext tenantContext,
+        ApplicationTime applicationTime
+    ) {
+        this.commercialPort = commercialPort;
+        this.procurementPort = procurementPort;
+        this.eventPort = eventPort;
+        this.teamMemberPort = teamMemberPort;
+        this.collaborationService = collaborationService;
+        this.advanceLifecycle = advanceLifecycle;
+        this.documentService = documentService;
+        this.packageCommercialService = packageCommercialService;
+        this.tenantContext = tenantContext;
+        this.applicationTime = applicationTime;
+    }
+
+    /** Compatibility constructor for focused tests using the previous service signature. */
+    public PackageDeliveryService(
+        CoordinationCommercialPort commercialPort,
+        ProcurementPort procurementPort,
+        EventCollaborationPort eventPort,
+        EventTeamMemberPort teamMemberPort,
+        EventCollaborationService collaborationService,
+        AdvanceDeliveryLifecycleService advanceLifecycle,
+        EventDocumentService documentService,
+        PackageCommercialService packageCommercialService,
+        TenantContext tenantContext
+    ) {
+        this(commercialPort, procurementPort, eventPort, teamMemberPort,
+            collaborationService, advanceLifecycle, documentService,
+            packageCommercialService, tenantContext,
+            ApplicationTime.systemUtc());
+    }
 
     /** Adds an external provider relationship only to a strategy that permits one. */
     @Transactional
@@ -271,10 +314,10 @@ public class PackageDeliveryService {
         validateEngagementTransition(engagement.getLifecycleStatus(), targetStatus);
         engagement.setLifecycleStatus(targetStatus);
         if (targetStatus == ServiceEngagementStatus.ACCEPTED) {
-            engagement.setAcceptedAt(Instant.now());
+            engagement.setAcceptedAt(applicationTime.now());
         }
         if (targetStatus == ServiceEngagementStatus.CLOSED) {
-            engagement.setClosedAt(Instant.now());
+            engagement.setClosedAt(applicationTime.now());
         }
         if (targetStatus == ServiceEngagementStatus.CANCELLED) {
             engagement.setActive(false);
@@ -431,7 +474,7 @@ public class PackageDeliveryService {
                     engagement.getDirectBookingAmount(), budget.getCurrency(),
                     "DIRECT-BOOKING-OFFER:" + engagement.getDirectBookingOfferDocumentId(),
                     "Direct booking offer from " + engagement.getDirectBookingProviderName(),
-                    java.time.LocalDate.now()));
+                    applicationTime.todayForEvent(event)));
             packageCommercialService.appendEntry(
                 event.getId().toString(), packageId,
                 new PackageCommercialService.AppendLedgerEntryCommand(
@@ -440,13 +483,13 @@ public class PackageDeliveryService {
                     engagement.getDirectBookingAmount(), budget.getCurrency(),
                     "DIRECT-BOOKING-APPROVAL:" + engagement.getDirectBookingOfferDocumentId(),
                     "Lead Planner approved direct booking with " + engagement.getDirectBookingProviderName(),
-                    java.time.LocalDate.now()));
+                    applicationTime.todayForEvent(event)));
         }
         engagement.setDirectBookingStatus(
             approved ? DirectBookingStatus.APPROVED : DirectBookingStatus.REJECTED);
         engagement.setDirectBookingDecisionReason(approved ? null : reason.trim());
         engagement.setDirectBookingReviewedBy(tenantContext.getUserId());
-        engagement.setDirectBookingReviewedAt(Instant.now());
+        engagement.setDirectBookingReviewedAt(applicationTime.now());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(event, packageId, engagementId,
             approved ? "DIRECT_BOOKING_APPROVED" : "DIRECT_BOOKING_REJECTED",
@@ -553,7 +596,7 @@ public class PackageDeliveryService {
                 "Mark the service delivered before confirming its completion check.");
         }
         engagement.setLifecycleStatus(ServiceEngagementStatus.ACCEPTED);
-        engagement.setAcceptedAt(Instant.now());
+        engagement.setAcceptedAt(applicationTime.now());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
         track(
             event,
@@ -951,7 +994,7 @@ public class PackageDeliveryService {
             deliverable.getStatus(), PackageDeliverableStatus.ACCEPTED);
         deliverable.setStatus(PackageDeliverableStatus.ACCEPTED);
         deliverable.setAcceptedBy(tenantContext.getUserId());
-        deliverable.setAcceptedAt(Instant.now());
+        deliverable.setAcceptedAt(applicationTime.now());
         deliverable.setAcceptanceMethod(DeliverableAcceptanceMethod.EXPLICIT);
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
@@ -1067,7 +1110,7 @@ public class PackageDeliveryService {
         validateDeliverableTransition(
             deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
         deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
-        deliverable.setSubmittedAt(Instant.now());
+        deliverable.setSubmittedAt(applicationTime.now());
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);
         track(
             event,
@@ -1113,7 +1156,7 @@ public class PackageDeliveryService {
         }
         validateDeliverableTransition(deliverable.getStatus(), PackageDeliverableStatus.SUBMITTED);
         deliverable.setStatus(PackageDeliverableStatus.SUBMITTED);
-        deliverable.setSubmittedAt(Instant.now());
+        deliverable.setSubmittedAt(applicationTime.now());
         deliverable.setSubmissionEvidenceUrl(trimToNull(evidenceUrl));
         deliverable.setSubmissionNote(trimToNull(note));
         PackageDeliverable saved = commercialPort.saveDeliverable(deliverable);

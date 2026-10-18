@@ -1,4 +1,5 @@
 import type { Option } from "@eventorch/ui/lib/inputs";
+import { formatTimeZoneOffset } from "@eventorch/ui/lib/utils/date-time";
 
 const COMMON_TIMEZONES = [
   "Africa/Abidjan",
@@ -33,27 +34,7 @@ function getSupportedTimezones(): string[] {
 }
 
 function offsetFor(timezone: string): { minutes: number; label: string } {
-  try {
-    const parts = new Intl.DateTimeFormat("en", {
-      timeZone: timezone,
-      timeZoneName: "longOffset",
-    }).formatToParts(new Date());
-    const rawOffset = parts.find((part) => part.type === "timeZoneName")?.value;
-    const match = rawOffset?.match(/^GMT(?:(?<sign>[+-])(?<hours>\d{1,2}):(?<minutes>\d{2}))?$/);
-    if (match?.groups) {
-      const sign = match.groups.sign === "-" ? -1 : 1;
-      const hours = Number(match.groups.hours ?? 0);
-      const minutes = Number(match.groups.minutes ?? 0);
-      const totalMinutes = sign * (hours * 60 + minutes);
-      const absoluteHours = String(Math.floor(Math.abs(totalMinutes) / 60)).padStart(2, "0");
-      const absoluteMinutes = String(Math.abs(totalMinutes) % 60).padStart(2, "0");
-      const offsetLabel = `${totalMinutes < 0 ? "-" : "+"}${absoluteHours}:${absoluteMinutes}`;
-      return { minutes: totalMinutes, label: `(GMT ${offsetLabel})` };
-    }
-  } catch {
-    // A browser with incomplete Intl timezone data falls back to UTC ordering.
-  }
-  return { minutes: 0, label: "(GMT +00:00)" };
+  return formatTimeZoneOffset(timezone);
 }
 
 const TIMEZONES = [...new Set([...getSupportedTimezones(), "UTC"])].map((timezone) => ({

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Icon } from "../lib/icons/icon";
 import { MainButton } from "../lib/button";
+import { calendarDateToLocalDate } from "../lib/utils/date-time";
 
 interface TimeLeft {
   days: number;
@@ -12,7 +13,9 @@ interface TimeLeft {
 }
 
 function computeTimeLeft(startDate: string): TimeLeft | null {
-  const target = new Date(startDate + "T00:00:00Z").getTime();
+  const localStartDate = calendarDateToLocalDate(startDate);
+  if (!localStartDate) return null;
+  const target = localStartDate.getTime();
   const diff = target - Date.now();
   if (diff <= 0) return null;
   return {

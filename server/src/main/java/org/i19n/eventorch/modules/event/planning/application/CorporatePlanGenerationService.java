@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.CapabilityPlan;
 import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.TaskDefinition;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogListResponse;
@@ -37,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -66,6 +66,8 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 @Slf4j
 public class CorporatePlanGenerationService {
+
+    private final ApplicationTime applicationTime;
 
     private static final String COORDINATION_CATALOG_VERSION = "corporate-event-catalog-v2";
 
@@ -142,10 +144,10 @@ public class CorporatePlanGenerationService {
 
         PlanningPlanGeneration proposal = buildCoordinationProposal(plan);
         plan.setCoordinationProposalFromConceptLockedAt(event.getConceptLockedAt());
-        plan.setCoordinationProposedAt(Instant.now());
+        plan.setCoordinationProposedAt(applicationTime.now());
         plan.setCoordinationProposalCatalogVersion(COORDINATION_CATALOG_VERSION);
         plan.setCoordinationProposalJson(serialize(proposal));
-        plan.setUpdatedAt(Instant.now());
+        plan.setUpdatedAt(applicationTime.now());
         generationStore.savePlan(plan);
         return proposal;
     }
@@ -358,7 +360,7 @@ public class CorporatePlanGenerationService {
         syncEventServiceCount(plan.getEventId(), generatedPlan.effectiveServices().size());
 
         plan.setCoordinationGeneratedFromConceptLockedAt(event.getConceptLockedAt());
-        plan.setCoordinationGeneratedAt(Instant.now());
+        plan.setCoordinationGeneratedAt(applicationTime.now());
         plan.setCoordinationCatalogVersion(COORDINATION_CATALOG_VERSION);
         // Record the budget these lanes were derived from, so a later edit to it
         // is detectable as drift rather than passing as "same Concept, nothing
@@ -383,7 +385,7 @@ public class CorporatePlanGenerationService {
                             : null);
         }
         plan.setStatus(EventPlanStatus.PLANNING_READY);
-        plan.setUpdatedAt(Instant.now());
+        plan.setUpdatedAt(applicationTime.now());
         generationStore.savePlan(plan);
 
         return generatedPlan;
@@ -491,8 +493,8 @@ public class CorporatePlanGenerationService {
         }
 
         plan.setStatus(EventPlanStatus.PLANNING_APPROVED);
-        plan.setApprovedAt(Instant.now());
-        plan.setUpdatedAt(Instant.now());
+        plan.setApprovedAt(applicationTime.now());
+        plan.setUpdatedAt(applicationTime.now());
         generationStore.savePlan(plan);
 
         return plan;
@@ -627,7 +629,7 @@ public class CorporatePlanGenerationService {
         if (existing.isPresent()) {
             ServiceRequirement sr = existing.get();
             sr.setActive(true);
-            sr.setUpdatedAt(Instant.now());
+            sr.setUpdatedAt(applicationTime.now());
             return generationStore.saveService(sr);
         }
 
@@ -657,8 +659,8 @@ public class CorporatePlanGenerationService {
         sr.setSuggestedOwnerRole(service.defaultOwnerRole());
         sr.setRiskIfMissing(service.riskIfMissing());
         sr.setActive(true);
-        sr.setCreatedAt(Instant.now());
-        sr.setUpdatedAt(Instant.now());
+        sr.setCreatedAt(applicationTime.now());
+        sr.setUpdatedAt(applicationTime.now());
         return generationStore.saveService(sr);
     }
 
@@ -674,7 +676,7 @@ public class CorporatePlanGenerationService {
                 .filter(sr -> capability == null || sr.getCapabilityType() == capability)
                 .ifPresent(sr -> {
                     sr.setActive(false);
-                    sr.setUpdatedAt(Instant.now());
+                    sr.setUpdatedAt(applicationTime.now());
                     generationStore.saveService(sr);
                 });
     }
@@ -746,7 +748,7 @@ public class CorporatePlanGenerationService {
                         "Service requirement not found: " + serviceRequirementId));
         requireEditablePlan(requirement.getPlanId());
         requirement.setTiming(timing);
-        requirement.setUpdatedAt(Instant.now());
+        requirement.setUpdatedAt(applicationTime.now());
         return generationStore.saveService(requirement);
     }
 
@@ -797,7 +799,7 @@ public class CorporatePlanGenerationService {
             }
         }
 
-        sr.setUpdatedAt(Instant.now());
+        sr.setUpdatedAt(applicationTime.now());
         return generationStore.saveService(sr);
     }
 
@@ -833,8 +835,8 @@ public class CorporatePlanGenerationService {
         sr.setDescription(description);
         sr.setSuggestedOwnerRole(suggestedOwnerRole);
         sr.setActive(true);
-        sr.setCreatedAt(Instant.now());
-        sr.setUpdatedAt(Instant.now());
+        sr.setCreatedAt(applicationTime.now());
+        sr.setUpdatedAt(applicationTime.now());
         return generationStore.saveService(sr);
     }
 
@@ -871,8 +873,8 @@ public class CorporatePlanGenerationService {
         copy.setSuggestedOwnerRole(original.getSuggestedOwnerRole());
         copy.setSubtypeSpecific(original.isSubtypeSpecific());
         copy.setActive(true);
-        copy.setCreatedAt(Instant.now());
-        copy.setUpdatedAt(Instant.now());
+        copy.setCreatedAt(applicationTime.now());
+        copy.setUpdatedAt(applicationTime.now());
         return generationStore.saveService(copy);
     }
 
@@ -886,7 +888,7 @@ public class CorporatePlanGenerationService {
             throw new IllegalArgumentException("Service does not belong to plan: " + planId);
         }
         sr.setActive(false);
-        sr.setUpdatedAt(Instant.now());
+        sr.setUpdatedAt(applicationTime.now());
         generationStore.saveService(sr);
     }
 
@@ -969,8 +971,8 @@ public class CorporatePlanGenerationService {
                 ? reason.trim()
                 : downstream.getServiceName() + " depends on " + upstream.getServiceName() + ".");
         edge.setPhase("PLANNING");
-        edge.setCreatedAt(Instant.now());
-        edge.setUpdatedAt(Instant.now());
+        edge.setCreatedAt(applicationTime.now());
+        edge.setUpdatedAt(applicationTime.now());
         return generationStore.saveDependencyEdge(edge);
     }
 
@@ -1143,7 +1145,7 @@ public class CorporatePlanGenerationService {
             } else {
                 refreshGeneratedProvenance(sr, def);
             }
-            sr.setUpdatedAt(Instant.now());
+            sr.setUpdatedAt(applicationTime.now());
             generationStore.saveService(sr);
         }
 
@@ -1188,7 +1190,7 @@ public class CorporatePlanGenerationService {
         // Promote the primary funding line to the real foreign key so the
         // service and its budget are linked without the planner having to
         // wire them together by hand afterwards.
-        sr.setCreatedAt(Instant.now());
+        sr.setCreatedAt(applicationTime.now());
         refreshGeneratedProvenance(sr, def);
         return sr;
     }
@@ -1242,7 +1244,7 @@ public class CorporatePlanGenerationService {
                 continue;
             }
             sr.setStatus(ServiceRequirementStatus.NEEDS_REVIEW);
-            sr.setUpdatedAt(Instant.now());
+            sr.setUpdatedAt(applicationTime.now());
             generationStore.saveService(sr);
         }
     }
@@ -1320,7 +1322,7 @@ public class CorporatePlanGenerationService {
                 edge.setId(UUID.randomUUID());
                 edge.setPlanId(planId);
                 edge.setDependencyCode(def.id());
-                edge.setCreatedAt(Instant.now());
+                edge.setCreatedAt(applicationTime.now());
             }
             edge.setFromNode(def.fromNode());
             edge.setFromType(parseDependencyNodeType(def.fromType()));
@@ -1332,7 +1334,7 @@ public class CorporatePlanGenerationService {
             edge.setCriticality(parsePriority(def.criticality()));
             edge.setReason(def.reason());
             edge.setPhase(def.phase() != null ? def.phase() : "PLANNING");
-            edge.setUpdatedAt(Instant.now());
+            edge.setUpdatedAt(applicationTime.now());
             generationStore.saveDependencyEdge(edge);
         }
 
@@ -1388,7 +1390,7 @@ public class CorporatePlanGenerationService {
                 risk.setPlanId(planId);
                 risk.setRiskCode(def.id());
                 risk.setSourceKind("GENERATED");
-                risk.setCreatedAt(Instant.now());
+                risk.setCreatedAt(applicationTime.now());
             }
             boolean plannerReviewed = risk.getOwnerUserId() != null
                 || risk.getDecisionReason() != null
@@ -1401,7 +1403,7 @@ public class CorporatePlanGenerationService {
             }
             risk.setLinkedServiceIdsJson(serialize(def.linkedServiceIds()));
             risk.setPhase("PLANNING");
-            risk.setUpdatedAt(Instant.now());
+            risk.setUpdatedAt(applicationTime.now());
             generationStore.saveRiskItem(risk);
         }
 

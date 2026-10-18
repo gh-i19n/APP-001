@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.providermgmt.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.CorporateEventPlanPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
@@ -17,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +25,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ProviderAssignmentService {
+
+    private final ApplicationTime applicationTime;
 
     private final ProviderAssignmentPort assignmentPort;
     private final ProviderCatalogPort providerCatalogPort;
@@ -59,7 +61,7 @@ public class ProviderAssignmentService {
         assignment.setEndDate(endDate);
         assignment.setInvitationId(invitationId);
         assignment.setAssignedBy(tenantContext.getUserId());
-        assignment.setAssignedAt(Instant.now());
+        assignment.setAssignedAt(applicationTime.now());
         assignment.setStatus("PROPOSED");
         ProviderAssignment saved = assignmentPort.saveAssignment(assignment);
         collaborationService.trackActivity(

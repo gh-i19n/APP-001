@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
@@ -17,7 +18,6 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskI
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.HashSet;
@@ -32,6 +32,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class EventRiskAnalysisService {
+
+    private final ApplicationTime applicationTime;
     private final CoordinationCommercialQueryService coordination;
     private final CorporateEventPlanRepository plans;
     private final RiskItemRepository risks;
@@ -97,7 +99,7 @@ public class EventRiskAnalysisService {
             item.setLikelihood(likelihood);
             item.setImpact(impact);
             item.setConfidence(confidence(suggestion.confidence()));
-            item.setLastObservedAt(Instant.now());
+            item.setLastObservedAt(applicationTime.now());
             risks.save(item);
         }
     }
@@ -255,7 +257,7 @@ public class EventRiskAnalysisService {
         if (!fingerprint.equals(item.getSourceFingerprint()) || !evidence.equals(item.getEvidence())) {
             item.setEvidence(evidence);
             item.setSourceFingerprint(fingerprint);
-            item.setLastObservedAt(Instant.now());
+            item.setLastObservedAt(applicationTime.now());
             risks.save(item);
         }
     }

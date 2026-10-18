@@ -202,7 +202,7 @@ export function EventPromptInput({
               type="file"
             />
             {uploadedFile ? (
-              <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs text-primary">
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-primary-subtle px-2 py-0.5 text-xs font-light text-primary">
                 <Icon name="DocumentText" size={12} />
                 <span className="truncate">{uploadedFile.name}</span>
                 <MainButton

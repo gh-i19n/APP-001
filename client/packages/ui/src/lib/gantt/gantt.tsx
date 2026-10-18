@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import type { GanttStatic, Scale, Task } from "dhtmlx-gantt";
 
 import { cn } from "../utils";
+import { formatViewerDateTime } from "../utils/date-time";
+import { useViewerDateTimeContext } from "../utils/viewer-time-provider";
 import type {
   GanttGranularity,
   GanttItem,
@@ -52,11 +54,11 @@ function normaliseEndDate(start: Date, end: Date): Date {
   return end.getTime() > start.getTime() ? end : addDays(start, 1);
 }
 
-function formatShortDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
+function formatShortDate(date: Date, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
+  return formatViewerDateTime(date, {
     month: "short",
     day: "numeric",
-  }).format(date);
+  }, viewerTime) ?? "—";
 }
 
 function durationDays(start: Date, end: Date): number {
@@ -91,10 +93,10 @@ function sortedItems(
   });
 }
 
-function dateRangeLabel(item: GanttItem): string {
+function dateRangeLabel(item: GanttItem, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
   // Placeholder bars must not print invented dates as if they were agreed.
   if (item.provisional) return "Not scheduled";
-  return `${formatShortDate(item.start)}-${formatShortDate(item.end)} · ${durationDays(item.start, item.end)}d`;
+  return `${formatShortDate(item.start, viewerTime)}-${formatShortDate(item.end, viewerTime)} · ${durationDays(item.start, item.end)}d`;
 }
 
 function taskState(
@@ -120,7 +122,10 @@ function gridCellTemplate(task: EventorchTask): string {
   );
 }
 
-function scalesFor(granularity: GanttGranularity): [Scale, Scale] {
+function scalesFor(
+  granularity: GanttGranularity,
+  viewerTime: ReturnType<typeof useViewerDateTimeContext>,
+): [Scale, Scale] {
   if (granularity === "month") {
     return [
       { unit: "year", step: 1, format: "%Y" },
@@ -135,7 +140,7 @@ function scalesFor(granularity: GanttGranularity): [Scale, Scale] {
         unit: "week",
         step: 1,
         format: (date: Date) =>
-          `${formatShortDate(date)}-${formatShortDate(addDays(date, 6))}`,
+          `${formatShortDate(date, viewerTime)}-${formatShortDate(addDays(date, 6), viewerTime)}`,
       },
     ];
   }
@@ -157,6 +162,7 @@ function configureGantt(
   rowHeight: number,
   laneColumnLabel: string,
   gridWidth: number,
+  viewerTime: ReturnType<typeof useViewerDateTimeContext>,
 ) {
   gantt.plugins({ marker: true, tooltip: true });
   gantt.config.readonly = true;
@@ -187,7 +193,7 @@ function configureGantt(
     granularity === "day" ? 38 : granularity === "week" ? 92 : 118;
   gantt.config.start_date = range.start;
   gantt.config.end_date = addDays(range.end, 1);
-  gantt.config.scales = scalesFor(granularity);
+  gantt.config.scales = scalesFor(granularity, viewerTime);
 
   gantt.templates.task_class = (_start, _end, task) => {
     const eventorchTask = task as EventorchTask;
@@ -237,6 +243,7 @@ export function Gantt({
   laneWidth = 260,
   className,
 }: GanttProps) {
+  const viewerTime = useViewerDateTimeContext();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const ganttRef = useRef<GanttStatic | null>(null);
   const orderedItems = useMemo(() => sortedItems(lanes, items), [lanes, items]);
@@ -261,7 +268,7 @@ export function Gantt({
           readonly: true,
           eoLabel: item.label,
           eoLaneLabel: laneLabelById.get(item.laneId) ?? "",
-          eoDateRange: dateRangeLabel(item),
+          eoDateRange: dateRangeLabel(item, viewerTime),
           eoTone: item.tone ?? "neutral",
           eoState: taskState(selectedItemId, item.id),
           eoCritical: item.critical ?? false,
@@ -269,7 +276,7 @@ export function Gantt({
           eoProvisional: item.provisional ?? false,
         }),
       ),
-    [orderedItems, selectedItemId, laneLabelById],
+    [orderedItems, selectedItemId, laneLabelById, viewerTime],
   );
 
   useEffect(() => {
@@ -292,6 +299,7 @@ export function Gantt({
         rowHeight,
         laneColumnLabel,
         laneWidth,
+        viewerTime,
       );
       const clickEventId = gantt.attachEvent("onTaskClick", (id: string) => {
         const item = itemById.get(String(id));
@@ -337,6 +345,7 @@ export function Gantt({
     range,
     rowHeight,
     tasks,
+    viewerTime,
   ]);
 
   if (lanes.length === 0 || items.length === 0) {

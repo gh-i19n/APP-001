@@ -3,6 +3,7 @@
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { useState } from "react";
 import { MainButton } from "@eventorch/ui/lib/button";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -54,10 +55,7 @@ const DECISION_CONFIG: Record<
 };
 
 function formatDate(value: string | null): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-GB", {
+  return formatViewerDate(value, {
     day: "numeric",
     month: "long",
     year: "numeric",

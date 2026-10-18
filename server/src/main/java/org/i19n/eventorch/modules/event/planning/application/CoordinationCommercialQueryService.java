@@ -24,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionSta
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ public class CoordinationCommercialQueryService {
     private final EventCollaborationService collaborationService;
     private final CommercialPositionCalculator positionCalculator;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
 
     /** Returns the complete commercial workspace without creating missing state. */
     @Transactional(readOnly = true)
@@ -91,6 +93,8 @@ public class CoordinationCommercialQueryService {
             event.getId(),
             event.getSlug(),
             event.getStartDate(),
+            event.getTimezone(),
+            applicationTime.todayForEventIfKnown(event).orElse(null),
             guardrail,
             plan,
             budget,
@@ -144,7 +148,8 @@ public class CoordinationCommercialQueryService {
                     commercialPort.findActiveEngagementsByPackageId(item.getId())))
                 .toList();
         return new PackageWorkspace(
-            event.getId(), event.getStartDate(), guardrail, plan, budget,
+            event.getId(), event.getStartDate(), event.getTimezone(),
+            applicationTime.todayForEventIfKnown(event).orElse(null), guardrail, plan, budget,
             packageOptions, packageView, dependencies, serviceDependencies);
     }
 
@@ -262,6 +267,8 @@ public class CoordinationCommercialQueryService {
     public record PackageWorkspace(
         UUID eventId,
         LocalDate eventStartDate,
+        String eventTimezone,
+        LocalDate eventToday,
         CommercialGuardrail guardrail,
         CoordinationPlan coordinationPlan,
         CommercialBudget commercialBudget,
@@ -269,13 +276,30 @@ public class CoordinationCommercialQueryService {
         PackageView packageView,
         List<PackageDependency> dependencies,
         List<ServiceDependency> serviceDependencies
-    ) {}
+    ) {
+        public PackageWorkspace(
+            UUID eventId,
+            LocalDate eventStartDate,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            List<PackageOption> packages,
+            PackageView packageView,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventStartDate, null, null, guardrail, coordinationPlan,
+                commercialBudget, packages, packageView, dependencies, serviceDependencies);
+        }
+    }
 
     /** Read model for the complete event-level Coordination commercial workspace. */
     public record Workspace(
         UUID eventId,
         String eventSlug,
         LocalDate eventStartDate,
+        String eventTimezone,
+        LocalDate eventToday,
         CommercialGuardrail guardrail,
         CoordinationPlan coordinationPlan,
         CommercialBudget commercialBudget,
@@ -298,7 +322,7 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, guardrail, coordinationPlan,
                 commercialBudget, commercialPosition, ledgerEntries, packages,
                 dependencies, List.of());
         }
@@ -315,7 +339,7 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, guardrail, coordinationPlan,
                 commercialBudget, null, List.of(), packages, dependencies, List.of());
         }
     }

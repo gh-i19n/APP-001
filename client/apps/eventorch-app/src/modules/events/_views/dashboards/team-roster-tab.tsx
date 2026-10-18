@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { MainButton } from '@eventorch/ui/lib/button'
+import { isTimestampBeforeNow } from '@eventorch/ui/lib/utils/date-time'
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
 import {
   Select,
@@ -343,7 +344,7 @@ function MemberRow({
 }
 
 function isPendingExpired(inv: WorkspaceInvitationDetails): boolean {
-  return new Date(inv.expiresAt) < new Date()
+  return isTimestampBeforeNow(inv.expiresAt)
 }
 
 function PendingInvitationRow({

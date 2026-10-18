@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingPort;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefUnderstandingVersionPort;
@@ -39,6 +40,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class BriefUnderstandingService {
+
+    private final ApplicationTime applicationTime;
 
     private final BriefUnderstandingPort understandingRepository;
     private final org.i19n.eventorch.modules.event.intake.application.port.BriefAttemptStore attempts;
@@ -250,7 +253,7 @@ public class BriefUnderstandingService {
                 normalization);
 
         understanding.setDraftJson(serialize(merged));
-        Instant confirmedAt = Instant.now();
+        Instant confirmedAt = applicationTime.now();
         int versionNumber = understanding.getLatestVersionNumber() + 1;
 
         BriefUnderstandingVersion version = new BriefUnderstandingVersion();

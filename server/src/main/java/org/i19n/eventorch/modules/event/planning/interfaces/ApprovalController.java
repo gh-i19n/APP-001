@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,6 +36,7 @@ public class ApprovalController {
     private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
     private final TenantContext tenantContext;
     private final ConceptCoordinationHandoverService handoverService;
+    private final ApplicationTime applicationTime;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
@@ -192,6 +194,6 @@ public class ApprovalController {
     // ── Mapper ───────────────────────────────────────────────────────────────
 
     private ApprovalResponse toResponse(Approval a) {
-        return ApprovalResponse.from(a, approvalService.recipientsOf(a.getId()));
+        return ApprovalResponse.from(a, approvalService.recipientsOf(a.getId()), applicationTime.now());
     }
 }

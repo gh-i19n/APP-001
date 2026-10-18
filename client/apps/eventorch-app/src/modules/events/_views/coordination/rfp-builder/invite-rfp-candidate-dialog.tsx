@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@eventorch/ui/components/alert";
 import { Input } from "@eventorch/ui/components/input";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { useEffect, useState } from "react";
 import type { ProcurementRfp, RfpCandidate } from "../../../types/procurement";
 
@@ -60,18 +61,18 @@ export function InviteRfpCandidateDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <div className="space-y-1">
+        <div className="flex flex-col">
           <p className="m-0 text-sm font-medium text-foreground">{rfp?.title}</p>
-          <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-foreground-muted">
+          <p className="my-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground-muted">
             {rfp?.scope}
           </p>
           {rfp?.responseDeadline ? (
             <p className="m-0 text-xs text-foreground-muted">
-              Quote requested by {new Date(`${rfp.responseDeadline}T12:00:00`).toLocaleDateString("en-GB", {
+              Quote requested by {formatViewerCalendarDate(rfp.responseDeadline, {
                 day: "numeric",
                 month: "long",
                 year: "numeric",
-              })}
+              }) ?? rfp.responseDeadline}
             </p>
           ) : null}
         </div>

@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.CoordinationReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
@@ -28,6 +29,8 @@ import java.util.NoSuchElementException;
 @Service
 @RequiredArgsConstructor
 public class BaselineCoordinationService {
+
+    private final ApplicationTime applicationTime;
 
     private final CoordinationCommercialQueryService queryService;
     private final CoordinationReadinessEvaluator readinessEvaluator;
@@ -70,7 +73,7 @@ public class BaselineCoordinationService {
         baseline.setVersionNumber(version);
         baseline.setSnapshotJson(writeSnapshot(workspace));
         baseline.setBaselinedBy(tenantContext.getUserId());
-        baseline.setBaselinedAt(Instant.now());
+        baseline.setBaselinedAt(applicationTime.now());
         CommercialBaselineVersion saved = commercialPort.saveBaselineVersion(baseline);
 
         plan.setLatestBaselineVersion(version);

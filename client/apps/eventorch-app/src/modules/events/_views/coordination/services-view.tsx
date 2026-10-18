@@ -16,6 +16,7 @@ import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerCalendarDate } from '@eventorch/ui/lib/utils/date-time'
 import { useParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { useSession } from '@/lib/session'
@@ -54,14 +55,11 @@ function formatMoney(
 
 /** Turns an ISO date into a short, human month/day/year. Returns null if absent. */
 function formatDate(iso: string | null): string | null {
-  if (!iso) return null
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return null
-  return new Intl.DateTimeFormat(undefined, {
+  return formatViewerCalendarDate(iso, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(parsed)
+  })
 }
 
 const PHASE_BADGE_VARIANT: Record<

@@ -28,6 +28,8 @@ import java.util.UUID;
  */
 public record CoordinationCommercialWorkspaceResponse(
     UUID eventId,
+    String eventTimezone,
+    boolean eventTimezoneConfigured,
     CommercialGuardrailDto guardrail,
     CoordinationPlanDto plan,
     CommercialBudgetDto budget,
@@ -45,6 +47,8 @@ public record CoordinationCommercialWorkspaceResponse(
     ) {
         return new CoordinationCommercialWorkspaceResponse(
             workspace.eventId(),
+            workspace.eventTimezone(),
+            workspace.eventToday() != null,
             CommercialGuardrailDto.from(workspace.guardrail()),
             CoordinationPlanDto.from(workspace.coordinationPlan()),
             CommercialBudgetDto.from(workspace.commercialBudget()),
@@ -54,7 +58,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 : List.of(),
             workspace.packages().stream()
                 .map(view -> DeliveryPackageDto.from(
-                    view, workspace.eventStartDate(), deemedAcceptanceEvaluator))
+                    view, workspace.eventStartDate(), workspace.eventTimezone(),
+                    workspace.eventToday(), deemedAcceptanceEvaluator))
                 .toList(),
             workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
             workspace.serviceDependencies().stream().map(ServiceDependencyDto::from).toList()
@@ -64,6 +69,8 @@ public record CoordinationCommercialWorkspaceResponse(
     /** Scoped response for a single package route. */
     public record PackageWorkspaceResponse(
         UUID eventId,
+        String eventTimezone,
+        boolean eventTimezoneConfigured,
         CommercialGuardrailDto guardrail,
         CoordinationPlanDto plan,
         CommercialBudgetDto budget,
@@ -79,6 +86,8 @@ public record CoordinationCommercialWorkspaceResponse(
         ) {
             return new PackageWorkspaceResponse(
                 workspace.eventId(),
+                workspace.eventTimezone(),
+                workspace.eventToday() != null,
                 CommercialGuardrailDto.from(workspace.guardrail()),
                 CoordinationPlanDto.from(workspace.coordinationPlan()),
                 CommercialBudgetDto.from(workspace.commercialBudget()),
@@ -86,6 +95,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 DeliveryPackageDto.from(
                     workspace.packageView(),
                     workspace.eventStartDate(),
+                    workspace.eventTimezone(),
+                    workspace.eventToday(),
                     deemedAcceptanceEvaluator),
                 workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
                 workspace.serviceDependencies().stream()
@@ -228,11 +239,13 @@ public record CoordinationCommercialWorkspaceResponse(
         static DeliveryPackageDto from(
             CoordinationCommercialQueryService.PackageView view,
             java.time.LocalDate eventStart,
+            String eventTimezone,
+            java.time.LocalDate eventToday,
             DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
         ) {
             DeliveryPackage item = view.deliveryPackage();
             PackageAttentionDto attention = PackageAttentionDto.from(
-                view.tasks(), view.decisions(), view.dependencies(), item.getId());
+                view.tasks(), view.decisions(), view.dependencies(), item.getId(), eventToday);
             String effectiveHealth = "BLOCKED".equals(attention.state())
                 ? PackageHealth.BLOCKED.name()
                 : item.getHealth().name();
@@ -261,10 +274,11 @@ public record CoordinationCommercialWorkspaceResponse(
                 view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
                 view.deliverables().stream()
                     .map(deliverable -> PackageDeliverableDto.from(
-                        deliverable, eventStart, deemedAcceptanceEvaluator))
+                        deliverable, eventStart, eventTimezone, deemedAcceptanceEvaluator))
                     .toList(),
                 view.tasks().stream().map(PackageTaskDto::from).toList(),
-                view.decisions().stream().map(PackageDecisionDto::from).toList(),
+                view.decisions().stream()
+                    .map(decision -> PackageDecisionDto.from(decision, eventToday)).toList(),
                 view.dependencies().stream().map(PackageDependencyDto::from).toList(),
                 PackageCommercialPositionDto.from(view.commercialPosition()),
                 attention,
@@ -326,7 +340,8 @@ public record CoordinationCommercialWorkspaceResponse(
             List<Task> tasks,
             List<PackageDecision> decisions,
             List<PackageDependency> dependencies,
-            UUID packageId
+            UUID packageId,
+            java.time.LocalDate eventToday
         ) {
             int completed = count(tasks, "DONE");
             int inProgress = count(tasks, "IN_PROGRESS");
@@ -342,7 +357,9 @@ public record CoordinationCommercialWorkspaceResponse(
                 .toList();
             boolean overdueDecision = decisions.stream()
                 .anyMatch(item -> "OPEN".equals(item.getStatus().name())
-                    && item.getDueDate().isBefore(java.time.LocalDate.now()));
+                    && eventToday != null
+                    && item.getDueDate() != null
+                    && item.getDueDate().isBefore(eventToday));
             boolean unownedDependency = dependencies.stream()
                 .anyMatch(item -> item.getPredecessorPackageId().equals(packageId)
                     && "ACTIVE".equals(item.getStatus().name())
@@ -471,13 +488,14 @@ public record CoordinationCommercialWorkspaceResponse(
         String context,
         UUID ownerPackageMemberId,
         java.time.LocalDate dueDate,
+        boolean overdue,
         String status,
         String resolution,
         UUID resolvedBy,
         java.time.Instant resolvedAt
     ) {
         /** Maps the decision without interpreting its planner-entered outcome. */
-        static PackageDecisionDto from(PackageDecision item) {
+        static PackageDecisionDto from(PackageDecision item, java.time.LocalDate eventToday) {
             return new PackageDecisionDto(
                 item.getId(),
                 item.getVersion(),
@@ -485,6 +503,10 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getContext(),
                 item.getOwnerPackageMemberId(),
                 item.getDueDate(),
+                "OPEN".equals(item.getStatus().name())
+                    && eventToday != null
+                    && item.getDueDate() != null
+                    && item.getDueDate().isBefore(eventToday),
                 item.getStatus().name(),
                 item.getResolution(),
                 item.getResolvedBy(),
@@ -680,6 +702,7 @@ public record CoordinationCommercialWorkspaceResponse(
         static PackageDeliverableDto from(
             PackageDeliverable item,
             java.time.LocalDate eventStart,
+            String eventTimezone,
             DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
         ) {
             return new PackageDeliverableDto(
@@ -700,7 +723,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.isDeemedAcceptanceEnabled(),
                 item.getDeemedAcceptanceDays(),
                 item.getAcceptanceMethod() == null ? null : item.getAcceptanceMethod().name(),
-                deemedAcceptanceEvaluator.deemedDeadline(item, eventStart).orElse(null)
+                deemedAcceptanceEvaluator.deemedDeadline(item, eventStart, eventTimezone).orElse(null)
             );
         }
     }

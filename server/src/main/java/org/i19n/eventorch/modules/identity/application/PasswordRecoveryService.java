@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.identity.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.domain.model.PasswordResetToken;
 import org.i19n.eventorch.modules.identity.infrastructure.PasswordResetTokenRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.RefreshTokenRepository;
@@ -27,6 +28,8 @@ import java.util.Locale;
 @RequiredArgsConstructor
 @Slf4j
 public class PasswordRecoveryService {
+
+    private final ApplicationTime applicationTime;
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(30);
     private static final Duration REQUEST_COOLDOWN = Duration.ofMinutes(1);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -52,7 +55,7 @@ public class PasswordRecoveryService {
     public void requestReset(String email) {
         if (!available()) throw new IllegalStateException("Password recovery email is unavailable.");
         userRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT)).ifPresent(user -> {
-            Instant now = Instant.now();
+            Instant now = applicationTime.now();
             boolean coolingDown = resetTokenRepository.findFirstByUserIdOrderByCreatedAtDesc(user.getId())
                 .map(last -> last.getCreatedAt().isAfter(now.minus(REQUEST_COOLDOWN)))
                 .orElse(false);
@@ -89,7 +92,7 @@ public class PasswordRecoveryService {
         var found = resetTokenRepository.findByTokenHashForUpdate(hash(token));
         if (found.isEmpty()) return false;
         PasswordResetToken reset = found.get();
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         if (reset.getConsumedAt() != null || !reset.getExpiresAt().isAfter(now)) return false;
         var user = userRepository.findByIdForUpdate(reset.getUserId()).orElse(null);
         if (user == null) return false;

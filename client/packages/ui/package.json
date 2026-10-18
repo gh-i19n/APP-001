@@ -19,6 +19,8 @@
     "./lib/button": "./src/lib/button/index.tsx",
     "./lib/button/index": "./src/lib/button/index.tsx",
     "./lib/data-table": "./src/lib/data-table/index.ts",
+    "./lib/utils/date-time": "./src/lib/utils/date-time.ts",
+    "./lib/utils/viewer-time-provider": "./src/lib/utils/viewer-time-provider.tsx",
     "./lib/data-table/*": [
       "./src/lib/data-table/*.ts",
       "./src/lib/data-table/*.tsx"

@@ -21,6 +21,7 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
@@ -28,7 +29,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -58,6 +58,7 @@ public class BriefUnderstandingReviewService {
     private final ExternalPortalAccessService externalPortalAccessService;
     private final ApplicationEventPublisher eventPublisher;
     private final EventCollaborationService collaborationService;
+    private final ApplicationTime applicationTime;
 
     @Value("${eventorch.client-portal-url:http://localhost:3004}")
     private String clientPortalUrl;
@@ -119,7 +120,8 @@ public class BriefUnderstandingReviewService {
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
             token.setClientName(recipient.getName());
             token.setClientEmail(recipient.getEmail());
-            token.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+            token.setExpiresAt(applicationTime.now().plus(30, ChronoUnit.DAYS));
+            token.setCreatedAt(applicationTime.now());
             token.setCreatedBy(createdBy);
             return token;
         }).toList();
@@ -168,7 +170,7 @@ public class BriefUnderstandingReviewService {
             understandingService.deserializeSnapshot(token.getSnapshotJson()),
             token.getStatus(),
             token.getClientComment(),
-            token.isExpired(),
+            token.isExpired(applicationTime.now()),
             clarificationQuestions(plan.getEventId())
         );
     }
@@ -181,7 +183,7 @@ public class BriefUnderstandingReviewService {
         Map<UUID, Map<String, Object>> answers
     ) {
         BigIdeaReviewToken token = requireToken(tokenValue);
-        if (token.isExpired()) {
+        if (token.isExpired(applicationTime.now())) {
             throw new IllegalStateException("This review link has expired.");
         }
         if (!token.isPending()) {
@@ -215,7 +217,7 @@ public class BriefUnderstandingReviewService {
 
         token.setStatus(decision);
         token.setClientComment(comment == null ? null : comment.trim());
-        token.setReviewedAt(Instant.now());
+        token.setReviewedAt(applicationTime.now());
         tokenRepository.saveAndFlush(token);
         // Push the client's decision to every planner watching the event.
         eventPublisher.publishEvent(RealtimeSignal.review(plan.getEventId()));
@@ -279,7 +281,7 @@ public class BriefUnderstandingReviewService {
         List<BriefUnderstandingReviewStatusResponse.Recipient> recipients = tokens.stream()
             .map(t -> new BriefUnderstandingReviewStatusResponse.Recipient(
                 t.getStatus(), t.getClientName(), t.getClientEmail(),
-                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired()))
+                t.getClientComment(), t.getExpiresAt().toString(), t.isExpired(applicationTime.now())))
             .toList();
         return new BriefUnderstandingReviewStatusResponse(tokens.getFirst().getBatchId(), recipients);
     }
@@ -294,10 +296,13 @@ public class BriefUnderstandingReviewService {
     }
 
     private List<PlanningIssueResponse> clarificationQuestions(UUID eventId) {
+        var eventToday = eventRepository.findById(eventId)
+            .flatMap(applicationTime::todayForEventIfKnown)
+            .orElse(null);
         return issueRepository.findByEventIdOrderByCreatedAtDesc(eventId)
             .stream()
             .filter(this::isClarificationQuestion)
-            .map(PlanningIssueResponse::from)
+            .map(issue -> PlanningIssueResponse.from(issue, eventToday))
             .toList();
     }
 

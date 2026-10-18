@@ -2,6 +2,8 @@ import type {
   LeadershipViewerRole,
   MessageThread,
 } from "../../types/collaboration";
+import { formatConversationDateTime, formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
+import type { DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
 
 export interface ThreadPackageInput {
   readonly id: string;
@@ -179,33 +181,20 @@ export function sortThreadComments<T extends ThreadCommentInput>(
  * Shows clock time for today’s activity and a compact date otherwise. The
  * caller supplies `now` so the boundary is deterministic in tests.
  */
-export function formatConversationTime(value: string, now: Date = new Date()): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  if (
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  ) {
-    return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(date);
-  }
-  if (date.getFullYear() === now.getFullYear()) {
-    return new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-    }).format(date);
-  }
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+export function formatConversationTime(
+  value: string,
+  now: Date = new Date(),
+  context?: DateTimeContext | null,
+): string {
+  return formatConversationDateTime(value, now, context) ?? "Time unavailable";
 }
 
 /** Formats a full timestamp for an individual chat message. */
-export function formatMessageTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
+export function formatMessageTime(value: string, context?: DateTimeContext | null): string {
+  return formatViewerDateTime(value, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(date);
+  }, context ?? undefined) ?? "Time unavailable";
 }
 
 export interface PackageAttentionInput {

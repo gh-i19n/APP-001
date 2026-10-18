@@ -1,4 +1,5 @@
 import type { GanttItem, GanttLane, GanttRange, GanttTone } from '@eventorch/ui/lib/gantt';
+import { asIsoInstant, calendarDateToLocalDate } from '@eventorch/ui/lib/utils/date-time';
 
 import type {
   EventCapability,
@@ -72,12 +73,9 @@ export interface Schedule {
 
 function parseEventDate(value: string | null): Date | null {
   if (!value) return null;
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (dateOnly) {
-    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return calendarDateToLocalDate(value);
+  const instant = asIsoInstant(value);
+  return instant ? new Date(instant) : null;
 }
 
 function serviceTone(service: SchedulableService): GanttTone {

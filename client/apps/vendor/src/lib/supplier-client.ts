@@ -1,3 +1,5 @@
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
+
 export interface SupplierProfile {
   organizationId: string;
   businessName: string;
@@ -16,6 +18,9 @@ export interface SupplierRequestSummary {
   eventDate: string | null;
   title: string;
   responseDeadline: string | null;
+  eventTimezone?: string | null;
+  eventTimezoneConfigured?: boolean;
+  responseDeadlineState?: string;
   status: string;
   invitedAt: string;
 }
@@ -30,6 +35,9 @@ export interface SupplierRequest {
   evaluationCriteria: string;
   preferredCurrency: string | null;
   responseDeadline: string | null;
+  eventTimezone?: string | null;
+  eventTimezoneConfigured?: boolean;
+  responseDeadlineState?: string;
   responseStatus: string;
   canRespond: boolean;
 }
@@ -59,7 +67,7 @@ export async function supplierApi<T>(path: string, options?: RequestInit): Promi
 
 export function displayDate(value: string | null) {
   if (!value) return "No deadline set";
-  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", {
+  return formatViewerCalendarDate(value.slice(0, 10), {
     day: "numeric", month: "short", year: "numeric",
-  });
+  }) ?? value;
 }

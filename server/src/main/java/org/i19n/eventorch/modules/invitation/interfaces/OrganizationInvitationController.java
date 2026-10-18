@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.invitation.interfaces;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.domain.model.OrgRole;
 import org.i19n.eventorch.modules.invitation.application.OrganizationInvitationService;
 import org.i19n.eventorch.modules.invitation.domain.OrganizationInvitation;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,6 +31,8 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class OrganizationInvitationController {
+
+    private final ApplicationTime applicationTime;
 
     private final OrganizationInvitationService invitationService;
     private final TenantContext tenantContext;
@@ -112,7 +114,7 @@ public class OrganizationInvitationController {
         String inviteUrl
     ) {
         String status = "PENDING".equals(invitation.getStatus())
-            && invitation.getExpiresAt().isBefore(Instant.now()) ? "EXPIRED" : invitation.getStatus();
+            && invitation.getExpiresAt().isBefore(applicationTime.now()) ? "EXPIRED" : invitation.getStatus();
         return OrganizationInvitationResponse.from(
             invitation, organizationName, inviterName, status, inviteUrl);
     }

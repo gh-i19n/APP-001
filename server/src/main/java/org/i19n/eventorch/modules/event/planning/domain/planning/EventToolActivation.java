@@ -32,7 +32,7 @@ public class EventToolActivation extends BaseEntity {
     private UUID activatedBy;
 
     @Column(name = "activated_at", nullable = false)
-    private Instant activatedAt = Instant.now();
+    private Instant activatedAt;
 
     @Column(nullable = false)
     private boolean active = true;

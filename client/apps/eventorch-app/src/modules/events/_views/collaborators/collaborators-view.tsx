@@ -22,8 +22,11 @@ import {
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 
 export function CollaboratorsView() {
+  const viewerTime = useViewerDateTimeContext();
   const { data: session } = useSession();
   const membersQuery = useOrganizationMembers();
   const { data: members = [], isLoading } = membersQuery;
@@ -111,7 +114,7 @@ export function CollaboratorsView() {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface-subtle p-3" key={invitation.id}>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{invitation.email}</p>
-                  <p className="text-xs text-foreground-muted">{invitation.orgRole === "ORG_ADMIN" ? "Admin" : "Member"} · {invitation.status === "PENDING" ? `Expires ${new Date(invitation.expiresAt).toLocaleDateString()}` : invitation.status.toLowerCase()}</p>
+                  <p className="text-xs text-foreground-muted">{invitation.orgRole === "ORG_ADMIN" ? "Admin" : "Member"} · {invitation.status === "PENDING" ? `Expires ${formatViewerDate(invitation.expiresAt, { dateStyle: "medium" }, viewerTime) ?? "Date unavailable"}` : invitation.status.toLowerCase()}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant={invitation.status === "PENDING" || invitation.status === "EXPIRED" ? "warning" : "secondary"}>{invitation.status === "PENDING" ? invitation.deliveryStatus === "SENT" ? "Email sent" : "Needs sharing" : invitation.status}</Badge>

@@ -3,6 +3,9 @@
 
 import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { Input } from "@eventorch/ui/components/input";
+import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Switch } from "@eventorch/ui/components/switch";
 import { MainButton } from "@eventorch/ui/lib/button/index";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
@@ -11,6 +14,7 @@ import {
   useUpdateNotificationPreferencesMutation,
 } from "../../hooks/use-notification-preferences";
 import type { NotificationPreferences } from "../../services/notification-preferences.service";
+import { feedback } from "@/lib/tools/feedback";
 
 interface RowProps {
   readonly id: string;
@@ -84,7 +88,7 @@ function Section({ title, description, children }: SectionProps) {
 }
 
 export function NotificationPreferencesForm() {
-  const { data, isLoading } = useNotificationPreferences();
+  const { data, isLoading, isError, refetch } = useNotificationPreferences();
   const update = useUpdateNotificationPreferencesMutation();
 
   const [prefs, setPrefs] = useState<NotificationPreferences>({
@@ -108,29 +112,62 @@ export function NotificationPreferencesForm() {
     setPrefs((prev) => ({ ...prev, ...patch }));
     setDirty(true);
     setSaved(false);
+    update.reset();
   }
 
   async function handleSave() {
-    await update.mutateAsync(prefs);
-    setDirty(false);
-    setSaved(true);
+    try {
+      await update.mutateAsync(prefs);
+      setDirty(false);
+      setSaved(true);
+      feedback.success("Email preferences saved");
+    } catch (error) {
+      feedback.error(error, "Couldn't save your email preferences.");
+    }
   }
 
   if (isLoading) {
     return (
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-16 rounded-xl bg-surface animate-pulse" />
+          <Skeleton key={i} className="h-16 rounded-xl" />
         ))}
       </div>
     );
   }
 
+  if (isError || !data) {
+    return (
+      <Alert variant="destructive">
+        <Icon name="Danger" />
+        <AlertTitle>Email preferences could not load</AlertTitle>
+        <AlertDescription>
+          <span>Your saved choices are unchanged. Try loading them again.</span>
+          <MainButton
+            onClick={() => void refetch()}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Try again
+          </MainButton>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   return (
     <div>
+      <Alert className="mb-6" variant="info">
+        <Icon name="InfoCircle" />
+        <AlertTitle>Email notifications</AlertTitle>
+        <AlertDescription>
+          These choices control email only. In-app alerts stay in your notification bell.
+        </AlertDescription>
+      </Alert>
       <Section
         title="Assignments"
-        description="Notifications triggered when open items are assigned or escalated."
+        description="Email sent when open items are assigned or escalated."
       >
         <PreferenceRow
           id="notify-assignment"
@@ -152,7 +189,7 @@ export function NotificationPreferencesForm() {
 
       <Section
         title="Deadlines"
-        description="Daily reminders sent at 8 AM when items you own are at risk or overdue."
+        description="Daily email reminders at 8 AM for items you own that are at risk or overdue."
       >
         <PreferenceRow
           id="notify-approaching"
@@ -166,9 +203,10 @@ export function NotificationPreferencesForm() {
             className={cn("mt-3 flex items-center gap-3 transition-opacity duration-160", prefs.notifyOnApproachingDeadline ? "opacity-100" : "opacity-40 pointer-events-none")}
           >
             <span className="text-xs text-foreground-muted">Send</span>
-            <input
+            <Input
               id="deadline-days"
               type="number"
+              variant="surface"
               min={1}
               max={7}
               value={prefs.deadlineWarningDays}
@@ -181,7 +219,7 @@ export function NotificationPreferencesForm() {
                   ),
                 })
               }
-              className="w-12 rounded-md border border-border bg-surface px-2 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-foreground disabled:opacity-40"
+              className="h-8 w-16 px-2 text-center tabular-nums"
             />
             <span className="text-xs text-foreground-muted">days before the due date</span>
           </div>
@@ -213,6 +251,15 @@ export function NotificationPreferencesForm() {
           {update.isPending ? "Saving…" : "Save preferences"}
         </MainButton>
       </div>
+      {update.isError ? (
+        <Alert className="mt-4" variant="destructive">
+          <Icon name="Danger" />
+          <AlertTitle>Preferences were not saved</AlertTitle>
+          <AlertDescription>
+            Your previous settings are still in place. Review your connection and try again.
+          </AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   );
 }

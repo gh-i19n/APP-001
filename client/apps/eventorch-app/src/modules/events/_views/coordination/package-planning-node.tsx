@@ -51,7 +51,7 @@ export function PackagePlanningNodeComponent({
           </h3>
         </div>
         <Badge
-          className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
+          className="h-5 shrink-0 px-1.5 py-0 text-xs"
           variant={
             data.planningIncomplete && item.health === "ON_TRACK"
               ? "warning"

@@ -23,6 +23,13 @@ import type {
 import { initialsFromName, normaliseRiskLevel } from "./design-utils";
 import { humanize } from "../../../lib/humanize";
 import { buildSchedule } from "../../planning/scheduling-engine";
+import {
+  calendarDaysUntilViewerDate,
+  formatViewerCalendarDate,
+  isCalendarDateBeforeViewerToday,
+} from "@eventorch/ui/lib/utils/date-time";
+import type { DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 
 function generateServiceCode(name: string, id: string): string {
   const alpha = name.toUpperCase().replace(/[^A-Z]/g, "");
@@ -88,37 +95,26 @@ function formatBudget(
   }).format(amount);
 }
 
-function computeDaysToGo(startDate: string | null | undefined): number | null {
-  if (!startDate) return null;
-  const start = new Date(startDate + "T00:00:00Z");
-  const now = new Date();
-  const diff = start.getTime() - now.getTime();
-  if (diff <= 0) return null;
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
-
-function computeDaysToGoLegacy(dateRange: string): number | null {
-  const parts = dateRange.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/);
-  if (!parts) return null;
-  const start = new Date(parts[0]);
-  const now = new Date();
-  const diff = start.getTime() - now.getTime();
-  if (diff <= 0) return null;
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+function computeDaysToGo(
+  startDate: string | null | undefined,
+  viewerTime: DateTimeContext | null,
+): number | null {
+  const days = calendarDaysUntilViewerDate(startDate, new Date(), viewerTime);
+  return days === null || days <= 0 ? null : days;
 }
 
 function formatDateRange(
   startDate: string | null | undefined,
   endDate: string | null | undefined,
+  viewerTime: DateTimeContext | null,
 ): string | null {
   if (!startDate && !endDate) return null;
   const fmt = (d: string) =>
-    new Intl.DateTimeFormat("en-US", {
+    formatViewerCalendarDate(d, {
       month: "short",
       day: "numeric",
       year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(d + "T00:00:00Z"));
+    }, viewerTime) ?? d;
   if (startDate && endDate && startDate !== endDate)
     return `${fmt(startDate)} - ${fmt(endDate)}`;
   return fmt(startDate ?? endDate ?? "");
@@ -366,6 +362,7 @@ function buildDependencyEdges(
 function buildData(
   snapshot: PlanningDashboardSnapshot,
   blueprint?: EventBlueprint | null,
+  viewerTime?: DateTimeContext | null,
 ): EventorchData {
   const services = buildServices(snapshot);
   const capabilities = buildCapabilities(snapshot, services);
@@ -397,7 +394,7 @@ function buildData(
         const lastEventDate =
           snapshot.overview.endDate ?? snapshot.overview.startDate;
         if (!lastEventDate) return false;
-        return lastEventDate < new Date().toISOString().slice(0, 10);
+        return isCalendarDateBeforeViewerToday(lastEventDate, new Date(), viewerTime);
       })(),
       venue:
         buildVenueDisplay(
@@ -416,16 +413,13 @@ function buildData(
         formatDateRange(
           snapshot.overview.startDate,
           snapshot.overview.endDate,
+          viewerTime ?? null,
         ) ??
         (blueprint?.dateRange && !blueprint.fallbackFields.includes("dateRange")
           ? blueprint.dateRange
           : null),
       timezone: snapshot.overview.timezone ?? null,
-      daysToGo:
-        computeDaysToGo(snapshot.overview.startDate) ??
-        (blueprint?.dateRange && !blueprint.fallbackFields.includes("dateRange")
-          ? computeDaysToGoLegacy(blueprint.dateRange)
-          : null),
+      daysToGo: computeDaysToGo(snapshot.overview.startDate, viewerTime ?? null),
       attendees:
         snapshot.overview.attendeeCount !== null
           ? snapshot.overview.attendeeCount
@@ -517,6 +511,7 @@ function buildData(
 }
 
 export function useEventorchDesignData() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{ readonly eventId?: string }>();
   const eventId =
     typeof params.eventId === "string" ? params.eventId : undefined;
@@ -528,7 +523,7 @@ export function useEventorchDesignData() {
   return useMemo(
     () => ({
       data: snapshot.data
-        ? buildData(snapshot.data, blueprint.data)
+        ? buildData(snapshot.data, blueprint.data, viewerTime)
         : null,
       eventId,
       eventStatus: blueprint.data?.status ?? null,
@@ -552,6 +547,7 @@ export function useEventorchDesignData() {
       snapshot.isFetching,
       refetchSnapshot,
       blueprint.data,
+      viewerTime,
       blueprint.isFetching,
       blueprint.isError,
       refetchBlueprint,

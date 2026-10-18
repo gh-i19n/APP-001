@@ -1,5 +1,6 @@
 import { NotificationPreferencesForm } from "@/modules/events/_views/settings/notification-preferences-form";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { MainButton } from "@eventorch/ui/lib/button/index";
 
 export default function NotificationPreferencesPage() {
   return (
@@ -7,8 +8,13 @@ export default function NotificationPreferencesPage() {
       <PageHeader
         className="border-b border-border pb-6"
         eyebrow="Account"
-        title="Notification preferences"
-        description="Choose which planning events trigger an email so you stay informed without noise."
+        title="Email preferences"
+        description="Choose which planning events trigger email. In-app alerts remain in your notification bell."
+        actions={
+          <MainButton href="/notifications" size="sm" variant="outline">
+            Open notification inbox
+          </MainButton>
+        }
       />
       <div className="mt-8 max-w-3xl">
         <NotificationPreferencesForm />

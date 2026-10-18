@@ -17,6 +17,8 @@ import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { PageEyebrow, PropertyLabel } from "@eventorch/ui/components/typography";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -35,11 +37,11 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDate(value: string, viewerTime: ReturnType<typeof useViewerDateTimeContext>): string {
+  return formatViewerDateTime(value, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }, viewerTime) ?? "Time unavailable";
 }
 
 type DocumentBlock =
@@ -250,6 +252,7 @@ function DocumentBlockView({
 }
 
 export function DocumentViewerView() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{
     readonly eventId?: string;
     readonly documentId?: string;
@@ -330,7 +333,7 @@ export function DocumentViewerView() {
                   </Badge>
                   <span>{formatSize(doc.sizeBytes)}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Added {formatDate(doc.uploadedAt)}</span>
+                  <span>Added {formatDate(doc.uploadedAt, viewerTime)}</span>
                 </span>
               }
               title={

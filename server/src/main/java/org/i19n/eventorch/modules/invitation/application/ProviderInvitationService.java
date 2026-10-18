@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.invitation.application.port.ProviderInvitationPort;
 import org.i19n.eventorch.modules.invitation.domain.enums.InvitationStatus;
 import org.i19n.eventorch.modules.invitation.domain.service.InvitationStatusStateMachine;
@@ -21,7 +22,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +32,8 @@ import java.util.UUID;
 @Slf4j
 public class ProviderInvitationService {
 
+    private final ApplicationTime applicationTime;
+
     private final ProviderInvitationPort invitationPort;
     private final ServiceRequirementPort serviceRequirementPort;
     private final CorporateEventPlanPort planPort;
@@ -41,7 +43,6 @@ public class ProviderInvitationService {
     private final InvitationStatusStateMachine stateMachine;
     private final TenantContext tenantContext;
     private final ApplicationEventPublisher events;
-    private final Clock clock;
 
     @Value("${eventorch.invitations.ttl:PT72H}")
     private Duration invitationTtl;
@@ -65,7 +66,7 @@ public class ProviderInvitationService {
             .orElseThrow(() -> new IllegalArgumentException("Plan not found for service requirement: " + serviceRequirementId));
         Event event = eventPort.findEventById(plan.getEventId())
             .orElseThrow(() -> new IllegalArgumentException("Event not found for service requirement: " + serviceRequirementId));
-        Instant now = Instant.now(clock);
+        Instant now = applicationTime.now();
         ProviderInvitation invitation = new ProviderInvitation();
         invitation.setOrganizationId(tenantContext.getOrganizationId());
         invitation.setServiceRequirementId(serviceRequirementId);

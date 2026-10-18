@@ -258,6 +258,7 @@ export interface PackageDecision {
   readonly context: string | null;
   readonly ownerPackageMemberId: string;
   readonly dueDate: string;
+  readonly overdue?: boolean;
   readonly status: PackageDecisionStatus;
   readonly resolution: string | null;
   readonly resolvedBy: string | null;
@@ -352,6 +353,8 @@ export interface ServiceDependency {
 
 export interface CoordinationCommercialWorkspace {
   readonly eventId: string;
+  readonly eventTimezone: string | null;
+  readonly eventTimezoneConfigured: boolean;
   readonly guardrail: CommercialGuardrail | null;
   readonly plan: {
     readonly id: string;
@@ -397,6 +400,8 @@ export interface CoordinationDependencySuggestionSet {
 /** Lightweight read model used by a single package workspace route. */
 export interface CoordinationCommercialPackageWorkspace {
   readonly eventId: string;
+  readonly eventTimezone: string | null;
+  readonly eventTimezoneConfigured: boolean;
   readonly guardrail: CommercialGuardrail | null;
   readonly plan: CoordinationCommercialWorkspace["plan"];
   readonly budget: CoordinationCommercialWorkspace["budget"];

@@ -11,12 +11,14 @@ import { NotificationBell } from "../_views/collaboration/notification-bell";
 interface EventCatalogShellProperties {
   readonly children: ReactNode;
   readonly contentClassName: string;
+  readonly notificationEventId?: string;
 }
 
 /** Shared application header and page frame for the event catalog journeys. */
 export function EventCatalogShell({
   children,
   contentClassName,
+  notificationEventId,
 }: EventCatalogShellProperties) {
   const { data: session } = useSession();
   const logout = useLogout();
@@ -36,7 +38,7 @@ export function EventCatalogShell({
         </Link>
         <div className="flex items-center gap-3">
           <OrgSwitcher />
-          <NotificationBell eventId={undefined} />
+          <NotificationBell eventId={notificationEventId} />
           <UserMenu
             email={session?.user?.employee?.email}
             name={userName}

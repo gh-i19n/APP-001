@@ -15,7 +15,8 @@ public record ControlCentreResponse(
     int warningCount,
     FinancialSummary financials,
     BaselineSummary baseline,
-    List<SupplierAssuranceItem> supplierServices
+    List<SupplierAssuranceItem> supplierServices,
+    boolean eventTimezoneConfigured
 ) {
     public record ControlExceptionItem(
         String type,
@@ -107,7 +108,8 @@ public record ControlCentreResponse(
                     "/events/" + data.eventSlug() + "/coordination/packages/"
                         + item.deliveryPackageId() + "?tab=delivery"
                 ))
-                .toList()
+                .toList(),
+            data.eventTimezoneConfigured()
         );
     }
 

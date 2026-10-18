@@ -12,6 +12,9 @@ import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button/index'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerDate } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
+import type { DateTimeContext } from '@eventorch/ui/lib/utils/date-time'
 import {
   useConceptApprovalSummary,
   useSendConceptApprovalMutation,
@@ -57,11 +60,8 @@ const STATUS_LABEL: Record<ApprovalStatus, string> = {
 }
 
 /** Formats a server timestamp as a compact audit date. */
-function formatDate(value: string | null): string | null {
-  if (!value) return null
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-    new Date(value),
-  )
+function formatDate(value: string | null, viewerTime: DateTimeContext | null): string | null {
+  return formatViewerDate(value, undefined, viewerTime ?? undefined)
 }
 
 /** Maps an individual client decision to the icon used in its audit row. */
@@ -114,6 +114,7 @@ export function ClientApprovalGate({
   conceptLocked,
   canManageApproval,
 }: ClientApprovalGateProperties) {
+  const viewerTime = useViewerDateTimeContext()
   const summaryQuery = useConceptApprovalSummary(eventId)
   const sendConceptApproval = useSendConceptApprovalMutation(eventId)
   const withdrawApproval = useWithdrawApprovalMutation(eventId)
@@ -203,8 +204,8 @@ export function ClientApprovalGate({
                     ) ? (
                       <span className={cn('text-xs font-medium', decision.className)}>
                         {decision.label}
-                        {formatDate(recipient.decidedAt)
-                          ? ` · ${formatDate(recipient.decidedAt)}`
+                        {formatDate(recipient.decidedAt, viewerTime)
+                          ? ` · ${formatDate(recipient.decidedAt, viewerTime)}`
                           : ''}
                       </span>
                     ) : null}
@@ -219,12 +220,12 @@ export function ClientApprovalGate({
                 >
                   {latest.dueDate ? (
                     <p className={cn('m-0')}>
-                      Response due {formatDate(latest.dueDate)}
+                      Response due {formatDate(latest.dueDate, viewerTime)}
                     </p>
                   ) : null}
                   {latest.expiresAt ? (
                     <p className={cn('m-0 sm:ml-auto')}>
-                      Link expires {formatDate(latest.expiresAt)}
+                      Link expires {formatDate(latest.expiresAt, viewerTime)}
                     </p>
                   ) : null}
                 </div>

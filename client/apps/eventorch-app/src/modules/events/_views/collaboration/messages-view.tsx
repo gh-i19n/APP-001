@@ -10,6 +10,7 @@ import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { useQueries } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "next/navigation";
@@ -108,6 +109,7 @@ function MessageBubble({
   readonly onConfirmDelete: (input: DeleteInput) => Promise<unknown>;
   readonly onReply: (comment: PackageCommentDto) => void;
 }) {
+  const viewerTime = useViewerDateTimeContext();
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -152,7 +154,7 @@ function MessageBubble({
       <li className={cn("flex justify-center")}>
         <p
           className={cn(
-            "rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs italic text-foreground-muted",
+            "rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-light italic text-foreground-muted",
           )}
         >
           This message was removed by its author.
@@ -182,7 +184,7 @@ function MessageBubble({
             isMine ? "text-right" : "text-left",
           )}
         >
-          {isMine ? "You" : authorName} · {formatMessageTime(comment.createdAt)}
+          {isMine ? "You" : authorName} · {formatMessageTime(comment.createdAt, viewerTime)}
           {comment.editedAt ? " · edited" : ""}
         </p>
         <div
@@ -331,6 +333,7 @@ function MessageBubble({
  * opens directly into the single thread they may access.
  */
 export function MessagesView() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{ readonly eventId?: string }>();
   const searchParams = useSearchParams();
   const eventId =
@@ -907,6 +910,8 @@ export function MessagesView() {
                                 {conversation.latestAt
                                   ? formatConversationTime(
                                       conversation.latestAt,
+                                      new Date(),
+                                      viewerTime,
                                     )
                                   : conversation.packageCode}
                               </span>

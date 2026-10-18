@@ -12,6 +12,8 @@ import { Skeleton } from '@eventorch/ui/components/skeleton'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerDate } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 import Link from 'next/link'
 import {
   useMyIssuesAcrossOrg,
@@ -29,29 +31,12 @@ interface OpenItemRow {
   readonly href: string
   readonly dueDate: string | null
   readonly overdue: boolean
+  readonly deadlineStatusAvailable: boolean
 }
 
 /** Normalises draft placeholder names for planner-facing rows. */
 function eventDisplayName(name: string | null): string {
   return name && name !== 'Drafting event…' ? name : 'Untitled event'
-}
-
-/** Returns whether an unfinished task has passed its due date. */
-function isTaskOverdue(item: OrgTaskDto): boolean {
-  if (!item.dueDate || item.status === 'DONE') return false
-  return new Date(item.dueDate) < new Date(new Date().toDateString())
-}
-
-/** Returns whether an unresolved planning issue has passed its due date. */
-function isIssueOverdue(issue: OrgPlanningIssueDto): boolean {
-  if (
-    !issue.dueDate ||
-    issue.status === 'RESOLVED' ||
-    issue.status === 'DISMISSED'
-  ) {
-    return false
-  }
-  return new Date(issue.dueDate) < new Date(new Date().toDateString())
 }
 
 /** Adapts cross-event work into the shared compact row model. */
@@ -62,7 +47,8 @@ function taskToRow(item: OrgTaskDto): OpenItemRow {
     eventName: eventDisplayName(item.eventName),
     href: `/events/${item.eventSlug ?? item.eventId}/my-work`,
     dueDate: item.dueDate,
-    overdue: isTaskOverdue(item),
+    overdue: item.overdue === true,
+    deadlineStatusAvailable: item.deadlineStatusAvailable === true,
   }
 }
 
@@ -74,12 +60,17 @@ function issueToRow(issue: OrgPlanningIssueDto): OpenItemRow {
     eventName: eventDisplayName(issue.eventName),
     href: `/events/${issue.eventSlug ?? issue.eventId}/concept/open-questions`,
     dueDate: issue.dueDate,
-    overdue: isIssueOverdue(issue),
+    overdue: issue.overdue === true,
+    deadlineStatusAvailable: issue.deadlineStatusAvailable === true,
   }
 }
 
 /** Renders a single assigned item with event and due-date context. */
 function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
+  const viewerTime = useViewerDateTimeContext()
+  const dueDate = row.dueDate
+    ? formatViewerDate(row.dueDate, undefined, viewerTime)
+    : null
   return (
     <li>
       <Link
@@ -105,7 +96,7 @@ function OpenItemRowView({ row }: { readonly row: OpenItemRow }) {
             {row.overdue
               ? ' · Overdue'
               : row.dueDate
-                ? ` · Due ${row.dueDate}`
+                ? ` · Due ${dueDate ?? '—'}${row.deadlineStatusAvailable ? '' : ' · Event timezone unavailable'}`
                 : ''}
           </span>
         </span>

@@ -8,15 +8,15 @@ import { SupplierAccountShell } from "../../src/components/supplier-account-shel
 import { displayDate, supplierApi, type SupplierRequestSummary } from "../../src/lib/supplier-client";
 
 function isOpen(request: SupplierRequestSummary) {
-  const today = new Date();
-  const localDate = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0")].join("-");
-  return (request.status === "INVITED" || request.status === "DELIVERY_FAILED")
-    && (!request.responseDeadline || request.responseDeadline.slice(0, 10) >= localDate);
+  const active = request.status === "INVITED" || request.status === "DELIVERY_FAILED";
+  return active && (!request.responseDeadline || request.responseDeadlineState === "OPEN");
 }
 
 function statusText(request: SupplierRequestSummary) {
-  if (request.status === "INVITED" || request.status === "DELIVERY_FAILED") return isOpen(request) ? "Awaiting your quote" : "Response deadline passed";
+  if (request.status === "INVITED" || request.status === "DELIVERY_FAILED") {
+    if (request.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED") return "Deadline timezone needed";
+    return isOpen(request) ? "Awaiting your quote" : "Response deadline passed";
+  }
   const status = request.status;
   if (status === "RESPONDED") return "Quote sent";
   if (status === "DECLINED") return "Declined";

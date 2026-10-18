@@ -25,6 +25,7 @@ import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { useState, type FormEvent } from "react";
 import { useEffect } from "react";
 import Link from "next/link";
@@ -40,14 +41,11 @@ import {
 
 function formatDate(value: string | null) {
   if (!value) return null;
-  return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(
-    "en-GB",
-    {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    },
-  );
+  return formatViewerCalendarDate(value.slice(0, 10), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 const COMMON_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
@@ -516,10 +514,15 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                 ) : (
                   <Alert role="status">
                     <Icon name="InfoCircle" size={17} />
-                    <AlertTitle>This request is closed</AlertTitle>
+                    <AlertTitle>
+                      {request.data.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED"
+                        ? "Waiting for the event timezone"
+                        : "This request is closed"}
+                    </AlertTitle>
                     <AlertDescription>
-                      The planning team is no longer accepting quotes for this
-                      request.
+                      {request.data.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED"
+                        ? "The planning team needs to set the event timezone before the system can confirm whether this deadline is still open. Contact your planner for an update."
+                        : "The planning team is no longer accepting quotes for this request."}
                     </AlertDescription>
                   </Alert>
                 )}

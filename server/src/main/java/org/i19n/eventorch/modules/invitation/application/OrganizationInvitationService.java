@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
 import org.i19n.eventorch.modules.identity.application.OrganizationMemberService;
@@ -20,7 +21,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +29,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class OrganizationInvitationService {
+
+    private final ApplicationTime applicationTime;
 
     public record SendResult(
         String outcome,
@@ -85,7 +87,7 @@ public class OrganizationInvitationService {
         invitation.setOrgRole(requestedRole.name());
         invitation.setToken(UUID.randomUUID().toString().replace("-", ""));
         invitation.setStatus("PENDING");
-        invitation.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
+        invitation.setExpiresAt(applicationTime.now().plus(7, ChronoUnit.DAYS));
         invitation = invitationRepository.saveAndFlush(invitation);
         String delivery = emailService.send(invitation, organization, inviterName);
         invitation.setDeliveryStatus(delivery);
@@ -109,9 +111,9 @@ public class OrganizationInvitationService {
         if (!"PENDING".equals(invitation.getStatus())) {
             throw new IllegalStateException("Only pending invitations can be resent.");
         }
-        if (invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (invitation.getExpiresAt().isBefore(applicationTime.now())) {
             invitation.setToken(UUID.randomUUID().toString().replace("-", ""));
-            invitation.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
+            invitation.setExpiresAt(applicationTime.now().plus(7, ChronoUnit.DAYS));
         }
         Organization organization = requireOrganization(organizationId);
         String delivery = emailService.send(invitation, organization,
@@ -139,7 +141,7 @@ public class OrganizationInvitationService {
     public OrganizationInvitation getByToken(String token) {
         OrganizationInvitation invitation = invitationRepository.findByToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Organization invitation not found."));
-        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("This organization invitation is expired or no longer valid.");
         }
         return invitation;
@@ -152,7 +154,7 @@ public class OrganizationInvitationService {
         if (!"PENDING".equals(invitation.getStatus())) {
             throw new IllegalStateException("This organization invitation has already been used.");
         }
-        if (invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("This organization invitation has expired. Ask an admin to resend it.");
         }
 

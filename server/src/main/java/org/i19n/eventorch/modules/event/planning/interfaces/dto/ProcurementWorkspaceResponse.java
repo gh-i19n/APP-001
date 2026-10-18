@@ -13,7 +13,12 @@ import java.util.List;
 import java.util.UUID;
 
 /** Public response for the new package-centred RFP workspace. */
-public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
+public record ProcurementWorkspaceResponse(
+    UUID eventId,
+    String eventTimezone,
+    boolean eventTimezoneConfigured,
+    List<RfpDto> rfps
+) {
 
     /** Maps the application read model without exposing JPA entities. */
     public static ProcurementWorkspaceResponse from(
@@ -21,7 +26,9 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
     ) {
         return new ProcurementWorkspaceResponse(
             workspace.eventId(),
-            workspace.rfps().stream().map(RfpDto::from).toList());
+            workspace.eventTimezone(),
+            workspace.eventToday() != null,
+            workspace.rfps().stream().map(item -> RfpDto.from(item, workspace.eventToday())).toList());
     }
 
     /** One RFP with its shortlist and proposals. */
@@ -34,6 +41,7 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
         String evaluationCriteria,
         LocalDate responseDeadline,
         boolean responseDeadlineMissed,
+        String responseDeadlineState,
         String status,
         Instant issuedAt,
         Instant awardedAt,
@@ -43,8 +51,18 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
         List<ProposalDto> proposals
     ) {
         /** Maps one procurement round and its children. */
-        static RfpDto from(ProcurementService.RfpView view) {
+        static RfpDto from(ProcurementService.RfpView view, LocalDate eventToday) {
             ProcurementRfp item = view.rfp();
+            boolean hasDeadline = item.getResponseDeadline() != null;
+            boolean deadlineActive = item.getStatus() == ProcurementRfpStatus.ISSUED
+                || item.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED;
+            boolean deadlineMissed = hasDeadline && eventToday != null
+                && item.getResponseDeadline().isBefore(eventToday)
+                && view.proposals().isEmpty();
+            String deadlineState = !hasDeadline ? "NO_DEADLINE"
+                : eventToday == null
+                    ? deadlineActive ? "EVENT_TIMEZONE_REQUIRED" : "NOT_EVALUATED"
+                    : item.getResponseDeadline().isBefore(eventToday) ? "OVERDUE" : "OPEN";
             return new RfpDto(
                 item.getId(),
                 item.getDeliveryPackageId(),
@@ -53,10 +71,8 @@ public record ProcurementWorkspaceResponse(UUID eventId, List<RfpDto> rfps) {
                 item.getScope(),
                 item.getEvaluationCriteria(),
                 item.getResponseDeadline(),
-                item.getStatus() == ProcurementRfpStatus.ISSUED
-                    && item.getResponseDeadline() != null
-                    && item.getResponseDeadline().isBefore(LocalDate.now())
-                    && view.proposals().isEmpty(),
+                item.getStatus() == ProcurementRfpStatus.ISSUED && deadlineMissed,
+                deadlineState,
                 item.getStatus().name(),
                 item.getIssuedAt(),
                 item.getAwardedAt(),

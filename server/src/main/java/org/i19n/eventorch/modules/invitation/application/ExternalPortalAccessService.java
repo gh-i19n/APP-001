@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.port.EventClientContactPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -21,6 +22,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ExternalPortalAccessService {
+
+    private final ApplicationTime applicationTime;
 
     private final ExternalPortalAccessPort accessPort;
     private final EventCollaborationPort eventPort;
@@ -64,7 +67,7 @@ public class ExternalPortalAccessService {
             .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
         EventClientContact contact = clientContactPort.findByIdAndEventId(clientContactId, eventId)
             .orElseThrow(() -> new IllegalArgumentException("Client contact not found: " + clientContactId));
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         ExternalPortalAccess access = accessPort
             .findByEventIdAndAudienceAndClientContactId(eventId, PortalAudience.CLIENT, clientContactId)
             .orElseGet(() -> newClientAccess(event, contact, now));
@@ -88,7 +91,7 @@ public class ExternalPortalAccessService {
             .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
         Provider provider = providerPort.findByIdAndOrganizationId(providerId, event.getOrganizationId())
             .orElseThrow(() -> new IllegalArgumentException("Provider not found: " + providerId));
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         ExternalPortalAccess access = accessPort
             .findByEventIdAndAudienceAndProviderId(eventId, PortalAudience.VENDOR, providerId)
             .orElseGet(() -> newVendorAccess(event, provider, now));
@@ -121,7 +124,7 @@ public class ExternalPortalAccessService {
         if (!eventId.equals(access.getEventId()) || access.getAudience() != PortalAudience.CLIENT) {
             throw new IllegalArgumentException("Portal access does not belong to this event");
         }
-        access.revoke(Instant.now());
+        access.revoke(applicationTime.now());
         return accessPort.savePortalAccess(access);
     }
 
@@ -135,14 +138,14 @@ public class ExternalPortalAccessService {
     @Transactional
     public ExternalPortalAccess activate(String token, PortalAudience audience) {
         ExternalPortalAccess access = loadByToken(token, audience);
-        access.activate(Instant.now());
+        access.activate(applicationTime.now());
         return accessPort.savePortalAccess(access);
     }
 
     @Transactional
     public ExternalPortalAccess touch(String token, PortalAudience audience) {
         ExternalPortalAccess access = loadByToken(token, audience);
-        access.touch(Instant.now());
+        access.touch(applicationTime.now());
         return accessPort.savePortalAccess(access);
     }
 

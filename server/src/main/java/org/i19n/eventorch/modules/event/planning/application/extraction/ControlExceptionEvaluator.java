@@ -1,5 +1,6 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction;
 
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
@@ -8,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,6 +30,18 @@ import java.util.stream.Collectors;
  */
 @Component
 public class ControlExceptionEvaluator {
+
+    private final ApplicationTime applicationTime;
+
+    @Autowired
+    public ControlExceptionEvaluator(ApplicationTime applicationTime) {
+        this.applicationTime = applicationTime;
+    }
+
+    /** Keeps the evaluator's lightweight direct-construction seam for non-Spring callers. */
+    public ControlExceptionEvaluator() {
+        this(ApplicationTime.systemUtc());
+    }
 
     /** Overcommitment beyond this share of the allocation is critical. */
     private static final BigDecimal CRITICAL_VARIANCE_RATIO = new BigDecimal("0.05");
@@ -117,7 +131,7 @@ public class ControlExceptionEvaluator {
                 ));
                 continue;
             }
-            if (task.getDueDate() != null && task.getDueDate().isBefore(today)) {
+            if (today != null && task.getDueDate() != null && task.getDueDate().isBefore(today)) {
                 out.add(new ControlException(
                     "OVERDUE_TASK", overdueSeverity(task.getPriority()),
                     "Overdue task: " + task.getTitle(),
@@ -141,7 +155,7 @@ public class ControlExceptionEvaluator {
                 || deliverable.getStatus() == PackageDeliverableStatus.WAIVED) continue;
             String packageName = packageNames.get(deliverable.getDeliveryPackageId());
             String scope = packageName == null ? "" : " · " + packageName;
-            if (deliverable.getDueDate() != null && deliverable.getDueDate().isBefore(today)) {
+            if (today != null && deliverable.getDueDate() != null && deliverable.getDueDate().isBefore(today)) {
                 out.add(new ControlException(
                     "OVERDUE_DELIVERABLE", Severity.CRITICAL,
                     "Overdue deliverable: " + deliverable.getName(),
@@ -171,7 +185,7 @@ public class ControlExceptionEvaluator {
                 ));
                 continue;
             }
-            if (item.getDueDate() != null && item.getDueDate().isBefore(today)) {
+            if (today != null && item.getDueDate() != null && item.getDueDate().isBefore(today)) {
                 out.add(new ControlException(
                     "OVERDUE_TASK", overdueSeverity(item.getPriority()),
                     "Overdue task: " + item.getTitle(),
@@ -207,7 +221,7 @@ public class ControlExceptionEvaluator {
     ) {
         for (Approval approval : approvals) {
             if (approval.getStatus() == ApprovalStatus.EXPIRED
-                || (approval.isPending() && approval.isExpired())) {
+                || (approval.isPending() && approval.isExpired(applicationTime.now()))) {
                 out.add(new ControlException(
                     "APPROVAL_EXPIRED", Severity.WARNING,
                     "Approval expired: " + approval.getTitle(),
@@ -217,6 +231,7 @@ public class ControlExceptionEvaluator {
                 continue;
             }
             if (approval.isPending()
+                && today != null
                 && approval.getDueDate() != null
                 && approval.getDueDate().isBefore(today)) {
                 out.add(new ControlException(

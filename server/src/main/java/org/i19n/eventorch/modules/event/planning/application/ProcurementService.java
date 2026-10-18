@@ -28,6 +28,7 @@ import org.i19n.eventorch.shared.email.EventorchEmailTemplateRenderer;
 import org.i19n.eventorch.modules.providermgmt.application.port.ProviderCatalogPort;
 import org.i19n.eventorch.modules.providermgmt.domain.model.Provider;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +62,7 @@ public class ProcurementService {
     private final TenantContext tenantContext;
     private final EmailDeliveryPort emailDeliveryPort;
     private final PlatformTransactionManager transactionManager;
+    private final ApplicationTime applicationTime;
 
     private static final SecureRandom INVITATION_RANDOM = new SecureRandom();
 
@@ -77,7 +79,9 @@ public class ProcurementService {
                 procurementPort.findCandidatesByRfpId(rfp.getId()),
                 procurementPort.findProposalsByRfpId(rfp.getId())))
             .toList();
-        return new ProcurementWorkspace(event.getId(), rfps);
+        return new ProcurementWorkspace(
+            event.getId(), event.getTimezone(),
+            applicationTime.todayForEventIfKnown(event).orElse(null), rfps);
     }
 
     /** Creates an RFP draft beneath an external service need, without inviting vendors yet. */
@@ -190,8 +194,9 @@ public class ProcurementService {
         if (rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
             throw new IllegalStateException("Only an RFP awaiting responses can have its deadline extended.");
         }
-        if (responseDeadline == null || !responseDeadline.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("Choose a new response deadline after today.");
+        if (responseDeadline == null
+            || !responseDeadline.isAfter(applicationTime.todayForEvent(event))) {
+            throw new IllegalArgumentException("Choose a new response deadline after today in the event timezone.");
         }
         if (!procurementPort.findProposalsByRfpId(rfpId).isEmpty()) {
             throw new IllegalStateException("Responses have been received. Review them instead of extending the deadline.");
@@ -212,7 +217,7 @@ public class ProcurementService {
         if (candidates.isEmpty()) {
             throw new IllegalStateException("Shortlist at least one vendor before issuing the RFP.");
         }
-        Instant issuedAt = Instant.now();
+        Instant issuedAt = applicationTime.now();
         rfp.setStatus(ProcurementRfpStatus.ISSUED);
         rfp.setIssuedAt(issuedAt);
         return procurementPort.saveRfp(rfp);
@@ -257,8 +262,7 @@ public class ProcurementService {
             && rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED) {
             throw new IllegalStateException("Issue the RFP before inviting suppliers.");
         }
-        if (rfp.getResponseDeadline() != null
-            && rfp.getResponseDeadline().isBefore(LocalDate.now())) {
+        if (applicationTime.deadlineHasPassed(rfp.getResponseDeadline(), event)) {
             throw new IllegalStateException("The quote deadline has passed. Extend it before inviting suppliers.");
         }
         RfpCandidate candidate = procurementPort.findCandidateByIdAndRfpId(candidateId, rfpId)
@@ -277,7 +281,7 @@ public class ProcurementService {
         }
 
         String token = newInvitationToken();
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         boolean recipientChanged = candidate.getContactEmail() != null
             && !candidate.getContactEmail().equalsIgnoreCase(normalizedRecipientEmail);
         if (recipientChanged) {
@@ -290,8 +294,8 @@ public class ProcurementService {
         }
         Instant expiresAt = now.plus(Duration.ofDays(14));
         if (rfp.getResponseDeadline() != null) {
-            Instant deadlineExpiry = rfp.getResponseDeadline().plusDays(1)
-                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+            Instant deadlineExpiry = applicationTime.startOfEventDay(
+                rfp.getResponseDeadline().plusDays(1), event);
             if (deadlineExpiry.isAfter(expiresAt)) expiresAt = deadlineExpiry;
         }
         String quoteUrl = vendorPortalUrl.replaceAll("/$", "") + "/quote/" + token;
@@ -360,7 +364,7 @@ public class ProcurementService {
     public PublicQuoteRequest getQuoteRequest(String token) {
         RfpCandidate candidate = loadInvitationCandidate(token);
         if (candidate.getInvitationOpenedAt() == null) {
-            candidate.setInvitationOpenedAt(Instant.now());
+            candidate.setInvitationOpenedAt(applicationTime.now());
             procurementPort.saveCandidate(candidate);
         }
         return toPublicQuoteRequest(candidate);
@@ -371,18 +375,22 @@ public class ProcurementService {
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
         Event event = eventPort.findEventById(rfp.getEventId())
             .orElseThrow(() -> new NoSuchElementException("Event not found."));
+        boolean active = rfp.getStatus() == ProcurementRfpStatus.ISSUED
+            || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED;
+        String deadlineState = responseDeadlineState(rfp.getResponseDeadline(), event, active);
         return new PublicQuoteRequest(
             candidate.getProviderName(), event.getName(), event.getStartDate(), event.getVenueAddress(),
             rfp.getTitle(), rfp.getScope(), rfp.getEvaluationCriteria(),
             commercialPort.findBudgetByEventId(event.getId())
                 .map(CommercialBudget::getCurrency).orElse(null),
-            rfp.getResponseDeadline(), candidate.getStatus().name(),
+            rfp.getResponseDeadline(), event.getTimezone(),
+            applicationTime.hasValidEventTimezone(event),
+            deadlineState,
+            candidate.getStatus().name(),
             (candidate.getStatus() == RfpCandidateStatus.INVITED
                 || candidate.getStatus() == RfpCandidateStatus.DELIVERY_FAILED)
-                && (rfp.getStatus() == ProcurementRfpStatus.ISSUED
-                    || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED)
-                && (rfp.getResponseDeadline() == null
-                    || !rfp.getResponseDeadline().isBefore(LocalDate.now())));
+                && active
+                && (rfp.getResponseDeadline() == null || "OPEN".equals(deadlineState)));
     }
 
     /** Records a proposal submitted through the supplier's scoped email link. */
@@ -395,14 +403,21 @@ public class ProcurementService {
     private RfpProposal submitCandidateQuote(RfpCandidate candidate, RecordProposalCommand command) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        Event event = eventPort.findEventById(rfp.getEventId())
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+        DeliveryPackage deliveryPackage = commercialPort
+            .findPackageByIdAndEventId(rfp.getDeliveryPackageId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("The package for this quote request was not found."));
+        ServiceEngagement engagement = commercialPort
+            .findEngagementByIdAndPackageId(rfp.getServiceEngagementId(), deliveryPackage.getId())
+            .orElseThrow(() -> new NoSuchElementException("The service for this quote request was not found."));
         if ((candidate.getStatus() != RfpCandidateStatus.INVITED
             && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED)
             || (rfp.getStatus() != ProcurementRfpStatus.ISSUED
                 && rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED)) {
             throw new IllegalStateException("This quote request is no longer accepting responses.");
         }
-        if (rfp.getResponseDeadline() != null
-            && rfp.getResponseDeadline().isBefore(LocalDate.now())) {
+        if (applicationTime.deadlineHasPassed(rfp.getResponseDeadline(), event)) {
             throw new IllegalStateException("The quote deadline has passed.");
         }
         if (command.amount() == null || command.amount().signum() <= 0
@@ -420,10 +435,12 @@ public class ProcurementService {
         proposal.setValidUntil(command.validUntil());
         RfpProposal saved = procurementPort.saveProposal(proposal);
         candidate.setStatus(RfpCandidateStatus.RESPONDED);
-        candidate.setRespondedAt(Instant.now());
+        candidate.setRespondedAt(applicationTime.now());
         procurementPort.saveCandidate(candidate);
         rfp.setStatus(ProcurementRfpStatus.RESPONSES_RECEIVED);
         procurementPort.saveRfp(rfp);
+        packageCommercialService.notifySupplierQuoteReceived(
+            event, deliveryPackage, engagement, candidate.getProviderName());
         return saved;
     }
 
@@ -443,12 +460,13 @@ public class ProcurementService {
                 && rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED)) {
             throw new IllegalStateException("This quote request is no longer accepting responses.");
         }
-        if (rfp.getResponseDeadline() != null
-            && rfp.getResponseDeadline().isBefore(LocalDate.now())) {
+        Event event = eventPort.findEventById(rfp.getEventId())
+            .orElseThrow(() -> new NoSuchElementException("Event not found."));
+        if (applicationTime.deadlineHasPassed(rfp.getResponseDeadline(), event)) {
             throw new IllegalStateException("The quote deadline has passed.");
         }
         candidate.setStatus(RfpCandidateStatus.DECLINED);
-        candidate.setRespondedAt(Instant.now());
+        candidate.setRespondedAt(applicationTime.now());
         candidate.setResponseNote(trimToNull(note));
         procurementPort.saveCandidate(candidate);
     }
@@ -494,8 +512,19 @@ public class ProcurementService {
                 return new SupplierQuoteRequestSummary(candidate.getId(), event.getId(), event.getName(),
                     event.getStartDate(),
                     rfp.getTitle(), rfp.getResponseDeadline(), candidate.getStatus().name(),
-                    candidate.getInvitedAt());
+                    candidate.getInvitedAt(), event.getTimezone(),
+                    applicationTime.hasValidEventTimezone(event),
+                    responseDeadlineState(rfp.getResponseDeadline(), event,
+                        rfp.getStatus() == ProcurementRfpStatus.ISSUED
+                            || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED));
             }).toList();
+    }
+
+    private String responseDeadlineState(LocalDate deadline, Event event, boolean active) {
+        if (deadline == null) return "NO_DEADLINE";
+        LocalDate eventToday = applicationTime.todayForEventIfKnown(event).orElse(null);
+        if (eventToday == null) return active ? "EVENT_TIMEZONE_REQUIRED" : "NOT_EVALUATED";
+        return deadline.isBefore(eventToday) ? "OVERDUE" : "OPEN";
     }
 
     @Transactional(readOnly = true)
@@ -526,7 +555,7 @@ public class ProcurementService {
         RfpCandidate candidate = procurementPort.findCandidateByInvitationTokenHash(hashInvitationToken(token))
             .orElseThrow(() -> new NoSuchElementException("This quote request link is invalid or expired."));
         if (candidate.getInvitationExpiresAt() == null
-            || !candidate.getInvitationExpiresAt().isAfter(Instant.now())) {
+            || !candidate.getInvitationExpiresAt().isAfter(applicationTime.now())) {
             throw new NoSuchElementException("This quote request link has expired.");
         }
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
@@ -586,7 +615,7 @@ public class ProcurementService {
         proposal.setValidUntil(command.validUntil());
         RfpProposal saved = procurementPort.saveProposal(proposal);
         candidate.setStatus(RfpCandidateStatus.RESPONDED);
-        candidate.setRespondedAt(Instant.now());
+        candidate.setRespondedAt(applicationTime.now());
         procurementPort.saveCandidate(candidate);
         rfp.setStatus(ProcurementRfpStatus.RESPONSES_RECEIVED);
         procurementPort.saveRfp(rfp);
@@ -649,9 +678,9 @@ public class ProcurementService {
             requireEngagement(rfp.getDeliveryPackageId(), rfp.getServiceEngagementId());
         proposal.setStatus(RfpProposalStatus.AWARDED);
         rfp.setStatus(ProcurementRfpStatus.AWARDED);
-        rfp.setAwardedAt(Instant.now());
+        rfp.setAwardedAt(applicationTime.now());
         rfp.setAwardApprovedBy(tenantContext.getUserId());
-        rfp.setAwardApprovedAt(Instant.now());
+        rfp.setAwardApprovedAt(applicationTime.now());
         engagement.setProviderId(candidate.getProviderId());
         engagement.setSelectedProposalId(proposal.getId());
         engagement.setLifecycleStatus(ServiceEngagementStatus.AWARDED);
@@ -691,7 +720,7 @@ public class ProcurementService {
                 proposal.getCurrency(),
                 "RFP-PROPOSAL:" + proposal.getId(),
                 proposal.getDeliverySummary(),
-                LocalDate.now()
+                applicationTime.todayForEvent(event)
             )
         );
     }
@@ -725,7 +754,7 @@ public class ProcurementService {
                 proposal.getCurrency(),
                 "RFP-AWARD:" + proposal.getId(),
                 "Awarded supplier proposal",
-                LocalDate.now()
+                applicationTime.todayForEvent(event)
             )
         );
     }
@@ -838,6 +867,9 @@ public class ProcurementService {
         String evaluationCriteria,
         String preferredCurrency,
         LocalDate responseDeadline,
+        String eventTimezone,
+        boolean eventTimezoneConfigured,
+        String responseDeadlineState,
         String responseStatus,
         boolean canRespond
     ) {}
@@ -850,7 +882,10 @@ public class ProcurementService {
         String title,
         LocalDate responseDeadline,
         String status,
-        Instant invitedAt
+        Instant invitedAt,
+        String eventTimezone,
+        boolean eventTimezoneConfigured,
+        String responseDeadlineState
     ) {}
 
     /** Read model for one RFP and its vendor responses. */
@@ -861,5 +896,10 @@ public class ProcurementService {
     ) {}
 
     /** Read model for the complete event procurement workspace. */
-    public record ProcurementWorkspace(UUID eventId, List<RfpView> rfps) {}
+    public record ProcurementWorkspace(
+        UUID eventId,
+        String eventTimezone,
+        LocalDate eventToday,
+        List<RfpView> rfps
+    ) {}
 }

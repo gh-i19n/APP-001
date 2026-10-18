@@ -10,7 +10,8 @@ import { Field, FieldLabel } from '@eventorch/ui/components/field'
 import { MainButton } from '@eventorch/ui/lib/button'
 import { Badge } from '@eventorch/ui/components/badge'
 import { UserAvatarProfile } from '@eventorch/ui/lib/utils/user-avatar-profile'
-import { formatTimestamp } from '@eventorch/ui/lib/utils'
+import { formatTimestamp } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 
 /**
  * Wraps the "Identity info" card with a single Edit/Cancel toggle in its
@@ -49,6 +50,7 @@ function EditorShell({
 }
 
 export function ProfileView() {
+  const viewerTime = useViewerDateTimeContext()
   const { data: profile, isLoading, isError } = useUserProfile()
   const updateMutation = useUpdateUserProfileMutation()
   const [editing, setEditing] = useState(false)
@@ -197,7 +199,7 @@ export function ProfileView() {
           <div className='flex items-center justify-between pt-3'>
             <span className='text-xs text-foreground-muted'>Member since</span>
             <span className='text-sm font-medium text-foreground'>
-              {formatTimestamp(profile.createdAt)}
+              {formatTimestamp(profile.createdAt, '-', viewerTime)}
             </span>
           </div>
           <div className='flex items-center justify-between pt-3'>

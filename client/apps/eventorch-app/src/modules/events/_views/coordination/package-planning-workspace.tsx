@@ -23,6 +23,8 @@ import {
 import { Gantt } from "@eventorch/ui/lib/gantt";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
+import { calendarDateToLocalDate } from "@eventorch/ui/lib/utils/date-time";
 import {
   Background,
   BackgroundVariant,
@@ -161,11 +163,11 @@ function packageProgress(item: DeliveryPackage): number {
 
 function packageDate(value: string | null): string {
   if (!value) return "Not set";
-  return new Intl.DateTimeFormat(undefined, {
+  return formatViewerCalendarDate(value, {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(new Date(`${value}T00:00:00`));
+  }) ?? value;
 }
 
 /** Formats a dependency type in language used by production planners. */
@@ -235,6 +237,7 @@ export function PackagePlanningWorkspace({
   const content = (
     <PackagePlanningCanvas
       eventId={eventId}
+      eventTimezoneConfigured={workspace?.eventTimezoneConfigured ?? null}
       eventStartDate={authorization.data?.startDate ?? null}
       dependencySetupStatus={workspace?.plan?.dependencySetupStatus ?? "NOT_STARTED"}
       canManageDependencies={canSetupDependencies}
@@ -288,6 +291,7 @@ interface PackagePlanningCanvasProps {
   readonly teamMembers: readonly EventTeamMemberResponse[];
   /** The event date placeholder scheduling is measured backwards from. */
   readonly eventStartDate: string | null;
+  readonly eventTimezoneConfigured: boolean | null;
   readonly fullscreen: boolean;
   readonly isLoading: boolean;
   readonly isError: boolean;
@@ -307,6 +311,7 @@ function PackagePlanningCanvas({
   currentTeamMemberId,
   teamMembers,
   eventStartDate,
+  eventTimezoneConfigured,
   fullscreen,
   isLoading,
   isError,
@@ -487,17 +492,19 @@ function PackagePlanningCanvas({
   // The event date is the fixed point every package is planned against, so the
   // timeline marks it explicitly rather than leaving the planner to infer it.
   const eventMilestones = useMemo(
-    () =>
-      eventStartDate
+    () => {
+      const eventDate = calendarDateToLocalDate(eventStartDate);
+      return eventDate
         ? [
             {
               id: "event-date",
-              date: new Date(`${eventStartDate}T00:00:00`),
+              date: eventDate,
               label: "Event date",
               tone: "accent" as const,
             },
           ]
-        : [],
+        : [];
+    },
     [eventStartDate],
   );
   const serviceLocations = useMemo(() => {
@@ -1228,6 +1235,17 @@ function PackagePlanningCanvas({
         />
       ) : null}
 
+      {eventTimezoneConfigured === false ? (
+        <InlineNotice
+          className="mx-4 mt-2 w-auto"
+          title="Event timezone is missing"
+          tone="warning"
+        >
+          Date-only overdue checks and event-start-based automatic acceptance
+          cannot be evaluated safely until a planner sets the event timezone.
+        </InlineNotice>
+      ) : null}
+
       {suggestionGenerationFailed ? (
         <InlineNotice
           className="mx-4 mt-2 w-auto"
@@ -1277,7 +1295,7 @@ function PackagePlanningCanvas({
               >
                 {viewOptionsOpen ? "Hide options" : "View options"}
                 {overlays.length || arrangement !== "capability" || orientation !== "TB" ? (
-                  <span className="ml-1 rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] text-foreground-muted">
+                  <span className="ml-1 rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] font-light text-foreground-muted">
                     {[overlays.length, arrangement !== "capability", orientation !== "TB"].filter(Boolean).length} active
                   </span>
                 ) : null}
@@ -1709,6 +1727,8 @@ function PackageInspector({
       ? "w-full opacity-100 sm:w-80"
       : "pointer-events-none w-full border-l-0 opacity-0 sm:w-0",
   );
+  const inspectorScrollAreaClassName =
+    "h-full w-full min-w-0 sm:w-80 sm:shrink-0 [&_[data-slot=scroll-area-viewport]>div]:!block [&_[data-slot=scroll-area-viewport]>div]:!w-full [&_[data-slot=scroll-area-viewport]>div]:!min-w-0";
   const packageName = (id: string) =>
     packages.find((item) => item.id === id)?.name ?? "Unknown package";
   const serviceName = (id: string) =>
@@ -1745,14 +1765,14 @@ function PackageInspector({
         className={inspectorClassName}
         inert={!hasSelection}
       >
-        <ScrollArea className="h-full sm:w-80 sm:shrink-0">
-          <div className="p-4">
+        <ScrollArea className={inspectorScrollAreaClassName}>
+          <div className="w-full min-w-0 max-w-full p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-mono text-xs text-foreground-muted">
                   {servicePackage?.name ?? "Service"}
                 </p>
-                <h2 className="mt-1 text-sm font-semibold">
+                <h2 className="mt-1 break-words text-sm font-semibold">
                   {selectedService.name}
                 </h2>
               </div>
@@ -1768,10 +1788,10 @@ function PackageInspector({
                     dependency.predecessorServiceId === selectedService.id;
                   return (
                     <div
-                      className="rounded-md border border-border bg-surface p-2.5"
+                      className="min-w-0 max-w-full rounded-md border border-border bg-surface p-2.5"
                       key={dependency.id}
                     >
-                      <p className="text-xs font-medium">
+                      <p className="break-words text-xs font-medium">
                         {dependency.blocking
                           ? outgoing ? "Enables" : "Waiting on"
                           : "Coordinates with"}{" "}
@@ -1781,7 +1801,7 @@ function PackageInspector({
                             : dependency.predecessorServiceId,
                         )}
                       </p>
-                      <p className="mt-1 text-xs text-foreground-muted">
+                      <p className="mt-1 break-words text-xs text-foreground-muted">
                         {dependency.reason ??
                           "No handoff description recorded."}
                       </p>
@@ -1822,13 +1842,13 @@ function PackageInspector({
               {relatedSuggestions.length ? (
                 relatedSuggestions.map((suggestion) => (
                   <div
-                    className="rounded-md border border-warning/30 bg-warning/8 p-2.5"
+                    className="min-w-0 max-w-full rounded-md border border-warning/30 bg-warning/8 p-2.5"
                     key={suggestion.id}
                   >
-                    <p className="text-xs font-medium">
+                    <p className="break-words text-xs font-medium">
                       {suggestion.fromLabel} → {suggestion.toLabel}
                     </p>
-                    <p className="mt-1 text-xs text-foreground-muted">
+                    <p className="mt-1 break-words text-xs text-foreground-muted">
                       {suggestion.reason}
                     </p>
                     <Badge className="mt-2" variant="warning">
@@ -1855,8 +1875,8 @@ function PackageInspector({
         className={inspectorClassName}
         inert={!hasSelection}
       >
-        <ScrollArea className="h-full sm:w-80 sm:shrink-0">
-          <div className="p-4">
+        <ScrollArea className={inspectorScrollAreaClassName}>
+          <div className="w-full min-w-0 max-w-full p-4">
             {selectedDependency ? (
               <InspectorDetail
                 onClose={onClose}
@@ -1911,20 +1931,20 @@ function PackageInspector({
       className={inspectorClassName}
       inert={!hasSelection}
     >
-      <ScrollArea className="h-full sm:w-80 sm:shrink-0">
-        <div className="p-4">
+      <ScrollArea className={inspectorScrollAreaClassName}>
+        <div className="w-full min-w-0 max-w-full p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate font-mono text-xs text-foreground-muted">
                 {selectedPackage.packageCode}
               </p>
-              <h2 className="mt-1 line-clamp-3 text-sm font-semibold">
+              <h2 className="mt-1 line-clamp-3 break-words text-sm font-semibold">
                 {selectedPackage.name}
               </h2>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Badge
-                className="h-5 px-1.5 py-0 text-xs font-normal"
+                className="h-5 px-1.5 py-0 text-xs"
                 variant="outline"
               >
                 {packageProgress(selectedPackage)}%
@@ -1950,7 +1970,7 @@ function PackageInspector({
               <dt className="shrink-0 text-foreground-muted">Planning</dt>
               <dd className="truncate text-right font-medium">
                 <Badge
-                  className="h-5 px-1.5 py-0 text-xs font-normal"
+                  className="h-5 px-1.5 py-0 text-xs"
                   variant={planningIncomplete ? "warning" : "success"}
                 >
                   {planningIncomplete
@@ -1963,7 +1983,7 @@ function PackageInspector({
               <dt className="shrink-0 text-foreground-muted">Health</dt>
               <dd className="truncate text-right font-medium">
                 <Badge
-                  className="h-5 px-1.5 py-0 text-xs font-normal"
+                  className="h-5 px-1.5 py-0 text-xs"
                   variant={
                     selectedPackage.health === "BLOCKED"
                       ? "danger"
@@ -2036,17 +2056,17 @@ function PackageInspector({
                 : dependency.predecessorPackageId;
               return (
                 <div
-                  className="rounded-md border border-border bg-surface p-2.5"
+                  className="min-w-0 max-w-full rounded-md border border-border bg-surface p-2.5"
                   key={dependency.id}
                 >
-                  <p className="text-xs font-medium">
+                  <p className="break-words text-xs font-medium">
                     {dependency.blocking
                       ? outgoing ? "Enables" : "Waiting on"
                       : "Coordinates with"} {packageName(otherId)}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <Badge
-                      className="h-5 px-1.5 py-0 text-xs font-normal"
+                      className="h-5 px-1.5 py-0 text-xs"
                       variant={
                         dependency.status === "ACTIVE" ? "warning" : "success"
                       }
@@ -2101,19 +2121,19 @@ function PackageInspector({
                     className="rounded-md border border-warning/30 bg-warning/8 p-2.5"
                     key={suggestion.id}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium">
+                    <div className="flex min-w-0 items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-xs font-medium">
                           {suggestion.kind === "SERVICE"
                             ? `${suggestion.fromLabel} → ${suggestion.toLabel}`
                             : `${outgoing ? "May block" : "May be blocked by"} ${outgoing ? suggestion.toLabel : suggestion.fromLabel}`}
                         </p>
-                        <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
+                        <p className="mt-1 break-words text-xs leading-relaxed text-foreground-muted">
                           {suggestion.reason}
                         </p>
                       </div>
                       <Badge
-                        className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
+                        className="h-5 shrink-0 px-1.5 py-0 text-xs"
                         variant="warning"
                       >
                         {suggestion.confidence.toLowerCase()}
@@ -2156,14 +2176,14 @@ function InspectorDetail({
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-xs text-foreground-muted">{title}</p>
-          <h2 className="mt-1 text-sm font-semibold">{from}</h2>
-          <p className="mt-1 text-xs text-foreground-muted">to {to}</p>
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-mono text-xs text-foreground-muted">{title}</p>
+          <h2 className="mt-1 break-words text-sm font-semibold">{from}</h2>
+          <p className="mt-1 break-words text-xs text-foreground-muted">to {to}</p>
         </div>
         <InspectorCloseButton onClick={onClose} />
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-foreground-muted">
+      <p className="mt-3 break-words text-xs leading-relaxed text-foreground-muted">
         {description}
       </p>
       <p className="mt-3 text-xs capitalize text-foreground-muted">{status}</p>

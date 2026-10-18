@@ -10,10 +10,10 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
 import org.i19n.eventorch.modules.identity.application.NotificationPreferenceService;
 import org.i19n.eventorch.modules.identity.domain.model.UserNotificationPreference;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -27,6 +27,7 @@ public class PlanningIssueAssignmentService {
     private final NotificationPreferenceService preferenceService;
     private final PlanningIssueNotificationService notificationService;
     private final EventCollaborationService collaborationService;
+    private final ApplicationTime applicationTime;
 
     @Transactional
     public PlanningIssueResponse assign(
@@ -42,7 +43,7 @@ public class PlanningIssueAssignmentService {
 
         issue.setAssignedTo(assigneeId);
         issue.setAssignedBy(assignedBy);
-        issue.setAssignedAt(Instant.now());
+        issue.setAssignedAt(applicationTime.now());
         PlanningIssue saved = issueRepository.saveIssue(issue);
         var event = eventRepository.findEventById(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
@@ -60,7 +61,8 @@ public class PlanningIssueAssignmentService {
             notificationService.notifyAssigned(saved, assignee, event);
         }
 
-        return PlanningIssueResponse.from(saved);
+        return PlanningIssueResponse.from(
+            saved, applicationTime.todayForEventIfKnown(event).orElse(null));
     }
 
     @Transactional
@@ -79,7 +81,8 @@ public class PlanningIssueAssignmentService {
             "CLARIFICATION_UNASSIGNED",
             "Clarification unassigned"
         );
-        return PlanningIssueResponse.from(saved);
+        return PlanningIssueResponse.from(
+            saved, applicationTime.todayForEventIfKnown(event).orElse(null));
     }
 
     private PlanningIssue findIssue(UUID eventId, UUID issueId) {

@@ -6,6 +6,7 @@ import { ReactNode } from "react";
 import { SessionProvider } from "@/lib/session";
 import { ReactQueryProvider } from "@/lib/react-query/query-provider";
 import { Toaster } from "@eventorch/ui/components/sonner";
+import { ViewerTimeProvider } from "@eventorch/ui/lib/utils/viewer-time-provider";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -16,15 +17,17 @@ export function Providers({ children }: { children: ReactNode }) {
       disableTransitionOnChange
     >
       <SessionProvider>
-        <ReactQueryProvider>
-          {children}
-          {/*
-            Keep the Toaster inside React Query as well as ThemeProvider. Toast
-            descriptions can contain rich React content from existing
-            InlineNotice call sites, including mutation-driven controls.
-          */}
-          <Toaster />
-        </ReactQueryProvider>
+        <ViewerTimeProvider>
+          <ReactQueryProvider>
+            {children}
+            {/*
+              Keep the Toaster inside React Query as well as ThemeProvider. Toast
+              descriptions can contain rich React content from existing
+              InlineNotice call sites, including mutation-driven controls.
+            */}
+            <Toaster />
+          </ReactQueryProvider>
+        </ViewerTimeProvider>
       </SessionProvider>
     </ThemeProvider>
   );

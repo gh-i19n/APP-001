@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.ExtractionStatus;
@@ -20,7 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -34,6 +34,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class EventProjectionService {
+
+    private final ApplicationTime applicationTime;
 
     private final EventFieldMetadataRepository fieldMetadataRepository;
     private final BriefDateNormalizer dateNormalizer;
@@ -226,7 +228,7 @@ public class EventProjectionService {
         metadata.setConfirmationStatus(EventFieldMetadata.ConfirmationStatus.CONFIRMED);
         metadata.setSourceBriefId(documentId);
         metadata.setSourceEvidence("Planner reviewed this value against the updated brief.");
-        metadata.setUpdatedAtMeta(Instant.now());
+        metadata.setUpdatedAtMeta(applicationTime.now());
         fieldMetadataRepository.save(metadata);
     }
 
@@ -565,7 +567,7 @@ public class EventProjectionService {
         metadata.setSourceEvidence(field.sourceSection() != null
             ? field.sourceSection() + ": " + (field.sourceText() != null ? field.sourceText() : "")
             : field.sourceText());
-        metadata.setUpdatedAtMeta(Instant.now());
+        metadata.setUpdatedAtMeta(applicationTime.now());
         collector.add(metadata);
     }
 

@@ -75,7 +75,7 @@ class ApprovalServiceTest {
 
     private ApprovalService newService() {
         return new ApprovalService(
-                approvalRepository,
+                null, approvalRepository,
                 recipientRepository,
                 clientContactRepository,
                 externalPortalAccessService,

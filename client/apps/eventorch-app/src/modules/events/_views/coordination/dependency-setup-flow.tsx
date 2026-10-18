@@ -548,7 +548,7 @@ export function DependencySetupFlow({
           onCheckedChange={(checked) => updateSelection(item, checked)}
         />
         <div className="min-w-0 flex-1 space-y-4">
-          <Badge className="h-5 px-2 font-normal" variant="secondary">
+          <Badge className="h-5 px-2" variant="secondary">
             {item.source?.startsWith("RULES_FALLBACK_")
               ? "Found from approved plans"
               : "AI suggestion"}
@@ -566,7 +566,7 @@ export function DependencySetupFlow({
               </p>
               {item.kind === "SERVICE" && (
                 <Badge
-                  className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs font-normal leading-tight text-info-blue"
+                  className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs leading-tight text-info-blue"
                   variant="info"
                 >
                   Package: {packageNameFor(item, item.predecessorId)}
@@ -590,7 +590,7 @@ export function DependencySetupFlow({
               </p>
               {item.kind === "SERVICE" && (
                 <Badge
-                  className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs font-normal leading-tight text-info-blue"
+                  className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs leading-tight text-info-blue"
                   variant="info"
                 >
                   Package: {packageNameFor(item, item.successorId)}
@@ -935,7 +935,7 @@ export function DependencySetupFlow({
                 {from}
               </p>
               {!isPackageLink ? (
-                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs font-normal leading-tight" variant="info">
+                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs leading-tight" variant="info">
                   Package: {packageForService(predecessorId)}
                 </Badge>
               ) : null}
@@ -948,7 +948,7 @@ export function DependencySetupFlow({
                 {to}
               </p>
               {!isPackageLink ? (
-                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs font-normal leading-tight" variant="info">
+                <Badge className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs leading-tight" variant="info">
                   Package: {packageForService(successorId)}
                 </Badge>
               ) : null}

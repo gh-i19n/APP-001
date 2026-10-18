@@ -16,6 +16,8 @@ import type {
   PackageCommentDto,
   PackageLeadershipDto,
   PackageTeamDto,
+  NotificationFeedOptions,
+  UserNotificationFeedDto,
 } from "../types/collaboration";
 
 function unwrap<T>(response: ApiResponse<T> | undefined, message: string): T {
@@ -255,12 +257,18 @@ export class CollaborationService {
 
   async getNotifications(
     eventId?: string,
-  ): Promise<readonly UserNotificationDto[]> {
+    options: NotificationFeedOptions = {},
+  ): Promise<UserNotificationFeedDto> {
+    const params = new URLSearchParams({
+      page: String(options.page ?? 0),
+      size: String(options.size ?? 25),
+      unreadOnly: String(options.unreadOnly ?? false),
+    });
     const path = eventId
-      ? `/api/v1/events/${eventId}/collaboration/notifications`
-      : "/api/v1/notifications";
+      ? `/api/v1/events/${eventId}/collaboration/notifications?${params}`
+      : `/api/v1/notifications?${params}`;
     const response = await this.http.get<
-      ApiResponse<readonly UserNotificationDto[]>
+      ApiResponse<UserNotificationFeedDto>
     >(path);
     return unwrap(response?.data, "Unable to load notifications.");
   }

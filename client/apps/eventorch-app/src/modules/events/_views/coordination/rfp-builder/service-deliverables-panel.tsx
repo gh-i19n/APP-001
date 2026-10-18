@@ -2,6 +2,9 @@
 
 import { MainButton } from '@eventorch/ui/lib/button'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerCalendarDate } from '@eventorch/ui/lib/utils/date-time'
+import { calendarDaysUntilViewerInstant, type DateTimeContext } from '@eventorch/ui/lib/utils/date-time'
+import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import {
   ToggleGroup,
@@ -43,31 +46,29 @@ import {
 import type { PackageMemberOption } from '../package-team-options'
 
 /** Turns an ISO date into a short human month/day/year, or null if absent. */
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.getTime())) return null
-  return new Intl.DateTimeFormat(undefined, {
+function formatDate(iso: string | null, viewerTime: DateTimeContext | null): string | null {
+  return formatViewerCalendarDate(iso, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(parsed)
+  }, viewerTime)
 }
 
 /**
  * Renders the human-friendly countdown to a submitted deliverable's automatic
  * acceptance. Returns null when there is nothing to count down to (not
  * submitted, or deemed-acceptance is off). "Today"/"tomorrow" read more
- * naturally than "in 0 days"; a past deadline reads as imminent because the
- * daily sweep has not run yet.
+ * naturally than "in 0 days"; overdue deadlines are stated explicitly.
  */
-function deemedCountdown(iso: string | null): string | null {
+function deemedCountdown(
+  iso: string | null,
+  viewerTime: DateTimeContext | null,
+): string | null {
   if (!iso) return null
-  const deadline = new Date(iso)
-  if (Number.isNaN(deadline.getTime())) return null
-  const msPerDay = 1000 * 60 * 60 * 24
-  const days = Math.ceil((deadline.getTime() - Date.now()) / msPerDay)
-  if (days <= 0) return 'Auto-accepts today'
+  const days = calendarDaysUntilViewerInstant(iso, new Date(), viewerTime)
+  if (days === null) return null
+  if (days < 0) return 'Auto-acceptance is overdue'
+  if (days === 0) return 'Auto-accepts today'
   if (days === 1) return 'Auto-accepts tomorrow'
   return `Auto-accepts in ${days} days`
 }
@@ -384,12 +385,13 @@ export function ServiceDeliverablesPanel({
   defaultLayout = 'cards',
 }: ServiceDeliverablesPanelProps) {
   const [layout, setLayout] = useState<'cards' | 'table'>(defaultLayout)
+  const viewerTime = useViewerDateTimeContext()
 
   const items = deliverables.map((deliverable) => {
-    const due = formatDate(deliverable.dueDate)
+    const due = formatDate(deliverable.dueDate, viewerTime)
     const countdown =
       deliverable.status === 'SUBMITTED'
-        ? deemedCountdown(deliverable.deemedDeadline)
+        ? deemedCountdown(deliverable.deemedDeadline, viewerTime)
         : null
     // Which state transitions the row offers, from the backend's guard:
     // submit from not-yet-submitted; accept/request-changes only once

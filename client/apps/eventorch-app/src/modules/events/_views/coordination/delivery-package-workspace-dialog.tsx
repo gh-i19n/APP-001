@@ -1,6 +1,7 @@
 "use client";
 
 import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import {
@@ -171,14 +172,11 @@ function memberName(
 }
 
 function formatTaskDueDate(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, {
+  return formatViewerCalendarDate(value, {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(date);
+  });
 }
 
 type PackageWorkspaceTab =
@@ -2239,6 +2237,16 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
             <TabsContent value="decisions">
               <div className={cn("space-y-5")}>
+                {workspace.data?.eventTimezoneConfigured === false ? (
+                  <InlineNotice
+                    title="Event timezone is missing"
+                    tone="warning"
+                  >
+                    Overdue decision checks and event-start-based automatic
+                    acceptance cannot be evaluated safely until a planner sets
+                    the event timezone.
+                  </InlineNotice>
+                ) : null}
                 {deliveryPackage.decisions.length > 0 ? (
                   <PackageDecisionsDependenciesPanel
                     eventId={eventId}

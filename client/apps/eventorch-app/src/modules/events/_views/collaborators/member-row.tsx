@@ -58,7 +58,7 @@ export function MemberRow({
         <div className="text-xs text-foreground-muted truncate">{member.email}</div>
       </div>
       <span
-        className={cn("inline-flex items-center h-5 px-2 rounded-full text-xs font-medium shrink-0", ORG_ROLE_BADGE_CLASS[member.role] ?? "bg-surface-subtle border border-border text-foreground-muted")}
+        className={cn("inline-flex items-center h-5 px-2 rounded-full text-xs font-light shrink-0", ORG_ROLE_BADGE_CLASS[member.role] ?? "bg-surface-subtle border border-border text-foreground-muted")}
       >
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>

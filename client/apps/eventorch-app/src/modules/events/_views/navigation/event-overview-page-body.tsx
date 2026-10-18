@@ -9,6 +9,7 @@ import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import type { AnyIconName } from '@eventorch/ui/lib/icons/types'
 import { cn } from '@eventorch/ui/lib/utils'
+import { formatViewerCalendarDate } from '@eventorch/ui/lib/utils/date-time'
 import { EventActionGuard } from '../../components/event-permission-guard'
 import { stageEntryHref, type EventStageSlug } from '../../lib/event-navigation'
 import type {
@@ -22,13 +23,11 @@ import type { EventOverviewNextStep } from './event-overview-next-step'
 
 function formatPlanningDeadline(value: string | null): string | null {
   if (!value) return null
-  const date = new Date(`${value.slice(0, 10)}T12:00:00`)
-  if (Number.isNaN(date.getTime())) return null
-  return new Intl.DateTimeFormat(undefined, {
+  return formatViewerCalendarDate(value.slice(0, 10), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(date)
+  })
 }
 
 interface EventOverviewPageBodyProps {

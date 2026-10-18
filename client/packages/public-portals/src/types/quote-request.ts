@@ -8,6 +8,9 @@ export interface QuoteRequestInvitation {
   readonly evaluationCriteria: string;
   readonly preferredCurrency: string | null;
   readonly responseDeadline: string | null;
+  readonly eventTimezone?: string | null;
+  readonly eventTimezoneConfigured?: boolean;
+  readonly responseDeadlineState?: string;
   readonly responseStatus: "INVITED" | "RESPONDED" | "DECLINED" | string;
   readonly canRespond: boolean;
 }

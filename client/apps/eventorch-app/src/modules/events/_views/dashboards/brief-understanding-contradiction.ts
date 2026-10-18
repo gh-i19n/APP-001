@@ -1,8 +1,5 @@
-import {
-  formatDateRange,
-  formatDateTime,
-  formatNumber,
-} from "@eventorch/ui/lib/utils";
+import { formatNumber } from "@eventorch/ui/lib/utils";
+import { formatDateRange, formatDateTime } from "@eventorch/ui/lib/utils/date-time";
 
 const contradictionFieldLabels: Record<string, string> = {
   "eventIdentity.eventName": "Event name",

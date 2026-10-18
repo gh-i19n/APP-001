@@ -48,7 +48,7 @@ public class EventFieldMetadata extends BaseEntity {
     private UUID updatedBy;
 
     @Column(name = "updated_at_meta")
-    private Instant updatedAtMeta = Instant.now();
+    private Instant updatedAtMeta;
 
     public enum ValueSource {
         BRIEF_EXPLICIT,

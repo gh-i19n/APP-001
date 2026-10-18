@@ -174,7 +174,10 @@ export function MyWorkView() {
     [packages],
   );
 
-  const items = useMemo(() => sortMyWork(myWork.data ?? []), [myWork.data]);
+  const items = useMemo(
+    () => sortMyWork(myWork.data ?? []),
+    [myWork.data],
+  );
 
   const packageResponsibilities = useMemo(
     () =>

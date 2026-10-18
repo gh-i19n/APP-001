@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ConceptReviewStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -11,7 +12,6 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +25,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ConceptInternalReviewService {
+
+    private final ApplicationTime applicationTime;
 
     private final ConceptInternalReviewRepository reviewRepository;
     private final EventTeamMemberRepository teamMemberRepository;
@@ -100,7 +102,7 @@ public class ConceptInternalReviewService {
         if (!isCurrent(review)) {
             review.setStatus(ConceptReviewStatus.SUPERSEDED);
             review.setComment("The Concept changed after this review was requested; request a fresh review.");
-            review.setDecidedAt(Instant.now());
+            review.setDecidedAt(applicationTime.now());
             return reviewRepository.save(review);
         }
         ConceptReviewStatus status = switch (decision) {
@@ -113,7 +115,7 @@ public class ConceptInternalReviewService {
         }
         review.setStatus(status);
         review.setComment(comment);
-        review.setDecidedAt(Instant.now());
+        review.setDecidedAt(applicationTime.now());
         ConceptInternalReview saved = reviewRepository.save(review);
 
         eventRepository.findById(review.getEventId()).ifPresent(event ->

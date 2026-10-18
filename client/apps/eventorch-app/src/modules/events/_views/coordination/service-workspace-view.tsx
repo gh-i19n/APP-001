@@ -34,6 +34,8 @@ import {
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { cn } from "@eventorch/ui/lib/utils";
+import { formatViewerDate, formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -71,7 +73,7 @@ import type {
   ServiceEngagement,
   ServiceSourcingRoute,
 } from "../../types/coordination-commercial";
-import type { RfpCandidate } from "../../types/procurement";
+import type { RfpCandidate, RfpProposal } from "../../types/procurement";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import {
   DELIVERABLE_STATUS_LABELS,
@@ -102,21 +104,36 @@ function formatMoney(
   }).format(amount ?? 0);
 }
 
-/** Turns an ISO date into a short human month/day/year, or null if absent. */
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, {
+/** Formats a calendar date without shifting it, or an instant for this viewer. */
+function formatDate(
+  iso: string | null,
+  viewerTime: ReturnType<typeof useViewerDateTimeContext>,
+): string | null {
+  return formatViewerDate(iso, {
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(parsed);
+  }, viewerTime);
+}
+
+/** Formats an audit timestamp in the viewer's local timezone, including its zone. */
+function formatActivityTimestamp(
+  iso: string | null,
+  viewerTime: ReturnType<typeof useViewerDateTimeContext>,
+): string | null {
+  return formatViewerDateTime(iso, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }, viewerTime);
 }
 
 const COMMERCIAL_ENTRY_LABELS: Readonly<Record<string, string>> = {
   SUPPLIER_QUOTE: "Vendor quote",
-  COMMITMENT: "Approved commitment",
+  COMMITMENT: "Commitment",
   INVOICE: "Invoice",
   PAYMENT: "Payment",
   CREDIT: "Credit",
@@ -179,6 +196,171 @@ function commercialEntryLabel(entry: CommercialLedgerEntry): string {
   return COMMERCIAL_ENTRY_LABELS[entry.entryType] ?? entry.entryType;
 }
 
+type CommercialBadgeVariant = "danger" | "secondary" | "success" | "warning";
+
+interface CommercialEntryStatus {
+  readonly label: string;
+  readonly variant: CommercialBadgeVariant;
+}
+
+function commercialEntryStatus(
+  entry: CommercialLedgerEntry,
+  proposalStatus: RfpProposal["status"] | undefined,
+  superseded: boolean,
+): CommercialEntryStatus {
+  if (entry.entryType === "SUPPLIER_QUOTE") {
+    if (superseded) return { label: "Superseded", variant: "secondary" };
+    if (proposalStatus === "AWARDED") {
+      return { label: "Awarded", variant: "success" };
+    }
+    if (proposalStatus === "RECOMMENDED") {
+      return { label: "Recommended", variant: "warning" };
+    }
+    if (proposalStatus === "UNDER_REVIEW") {
+      return { label: "Under review", variant: "warning" };
+    }
+    if (proposalStatus === "REJECTED") {
+      return { label: "Not selected", variant: "danger" };
+    }
+    if (proposalStatus === "RECEIVED") {
+      return { label: "Received", variant: "secondary" };
+    }
+    return { label: "Quote recorded", variant: "secondary" };
+  }
+
+  if (entry.entryType === "COMMITMENT") {
+    const isRfpAward = entry.reference?.startsWith("RFP-AWARD:") ?? false;
+    if (entry.status === "APPROVED") {
+      return {
+        label: isRfpAward ? "Award approved" : "Commitment approved",
+        variant: "success",
+      };
+    }
+    if (entry.status === "PENDING_APPROVAL") {
+      return {
+        label: isRfpAward
+          ? "Award awaiting approval"
+          : "Commitment awaiting approval",
+        variant: "warning",
+      };
+    }
+    if (entry.status === "POSTED") {
+      return {
+        label: isRfpAward ? "Award posted" : "Commitment posted",
+        variant: "success",
+      };
+    }
+  }
+
+  const label =
+    COMMERCIAL_STATUS_LABELS[entry.status] ??
+    entry.status.replaceAll("_", " ").toLowerCase();
+  const variant: CommercialBadgeVariant =
+    entry.status === "APPROVED" || entry.status === "POSTED"
+      ? "success"
+      : entry.status === "PENDING_APPROVAL"
+        ? "warning"
+        : entry.status === "REVERSED"
+          ? "danger"
+          : "secondary";
+  return { label, variant };
+}
+
+function proposalIdFromCommercialReference(
+  reference: string | null,
+): string | null {
+  return reference?.match(/^RFP-(?:PROPOSAL|AWARD):(.+)$/)?.[1] ?? null;
+}
+
+interface CommercialProposalDetails {
+  readonly proposal: RfpProposal;
+  readonly supplierName?: string;
+  readonly respondedAt: string | null;
+  readonly awardApprovedAt: string | null;
+}
+
+function commercialActivityAt(
+  entry: CommercialLedgerEntry,
+  proposalDetailsById: ReadonlyMap<string, CommercialProposalDetails>,
+): string | null {
+  const proposalId = proposalIdFromCommercialReference(entry.reference);
+  const proposalDetails = proposalId
+    ? proposalDetailsById.get(proposalId)
+    : undefined;
+
+  if (entry.entryType === "SUPPLIER_QUOTE" && proposalDetails?.respondedAt) {
+    return proposalDetails.respondedAt;
+  }
+  if (
+    entry.entryType === "COMMITMENT" &&
+    entry.reference?.startsWith("RFP-AWARD:") &&
+    proposalDetails?.awardApprovedAt
+  ) {
+    return proposalDetails.awardApprovedAt;
+  }
+  return entry.createdAt;
+}
+
+function commercialActivityLabel(
+  entry: CommercialLedgerEntry,
+  proposalDetails: CommercialProposalDetails | undefined,
+): string {
+  if (entry.entryType === "SUPPLIER_QUOTE" && proposalDetails?.respondedAt) {
+    return "Received";
+  }
+  if (
+    entry.entryType === "COMMITMENT" &&
+    entry.reference?.startsWith("RFP-AWARD:") &&
+    proposalDetails?.awardApprovedAt
+  ) {
+    return "Award approved";
+  }
+  return "Recorded";
+}
+
+function quoteRelationshipText(
+  entry: CommercialLedgerEntry,
+  supplierName: string | undefined,
+  proposalStatus: RfpProposal["status"] | undefined,
+  supersedingEntry: CommercialLedgerEntry | undefined,
+  supersedingSupplierName: string | undefined,
+  awarded: boolean,
+): string | null {
+  if (entry.entryType === "SUPPLIER_QUOTE") {
+    if (supersedingEntry) {
+      const nextSupplier = supersedingSupplierName
+        ? `${supersedingSupplierName}'s`
+        : "a later";
+      return `Replaced by ${nextSupplier} quote for ${formatMoney(
+        supersedingEntry.amount,
+        supersedingEntry.currency,
+      )}.`;
+    }
+    if (awarded) {
+      return "Selected for award; the related commitment is shown as its own record.";
+    }
+    if (proposalStatus === "RECOMMENDED") {
+      return "Recommended for award; Lead Planner approval is still pending.";
+    }
+    if (proposalStatus === "UNDER_REVIEW") return "Proposal is under review.";
+    if (proposalStatus === "RECEIVED")
+      return "Proposal received; not yet reviewed.";
+    if (proposalStatus === "REJECTED") return "This proposal was not selected.";
+    return supplierName ? `Quote submitted by ${supplierName}.` : null;
+  }
+
+  if (
+    entry.entryType === "COMMITMENT" &&
+    entry.reference?.startsWith("RFP-AWARD:")
+  ) {
+    return supplierName
+      ? `Formal award commitment for ${supplierName}'s selected quote.`
+      : "Formal commitment for the awarded supplier quote.";
+  }
+
+  return null;
+}
+
 function displayCommercialReference(reference: string | null): string {
   if (!reference) return "No reference";
   return reference.replace(
@@ -193,6 +375,7 @@ function displayCommercialReference(reference: string | null): string {
  * summary, the chosen sourcing route, delivery actions, and commercial history.
  */
 export function ServiceWorkspaceView() {
+  const viewerTime = useViewerDateTimeContext();
   const params = useParams<{
     readonly eventId?: string;
     readonly serviceId?: string;
@@ -283,12 +466,51 @@ export function ServiceWorkspaceView() {
       (item) => item.serviceEngagementId === serviceId,
     ) ?? null;
 
+  const proposalDetailsById = useMemo(() => {
+    const details = new Map<string, CommercialProposalDetails>();
+    const serviceRfps = (procurement.data?.rfps ?? []).filter(
+      (item) => item.serviceEngagementId === serviceId,
+    );
+
+    for (const serviceRfp of serviceRfps) {
+      const candidateDetailsById = new Map(
+        serviceRfp.candidates.map((candidate) => [candidate.id, candidate]),
+      );
+      for (const proposal of serviceRfp.proposals) {
+        const candidate = candidateDetailsById.get(proposal.candidateId);
+        details.set(proposal.id, {
+          proposal,
+          supplierName: candidate?.providerName,
+          respondedAt: candidate?.respondedAt ?? null,
+          awardApprovedAt: serviceRfp.awardApprovedAt,
+        });
+      }
+    }
+
+    return details;
+  }, [procurement.data?.rfps, serviceId]);
+
   const commercialTrail = useMemo(
     () =>
-      (commercial.data?.ledgerEntries ?? []).filter(
-        (entry) => entry.serviceEngagementId === serviceId,
-      ),
-    [commercial.data?.ledgerEntries, serviceId],
+      (commercial.data?.ledgerEntries ?? [])
+        .filter((entry) => entry.serviceEngagementId === serviceId)
+        .sort((first, second) => {
+          const firstActivityAt = Date.parse(
+            commercialActivityAt(first, proposalDetailsById) ?? "",
+          );
+          const secondActivityAt = Date.parse(
+            commercialActivityAt(second, proposalDetailsById) ?? "",
+          );
+          const firstTimestamp = Number.isNaN(firstActivityAt)
+            ? Number.NEGATIVE_INFINITY
+            : firstActivityAt;
+          const secondTimestamp = Number.isNaN(secondActivityAt)
+            ? Number.NEGATIVE_INFINITY
+            : secondActivityAt;
+          if (firstTimestamp === secondTimestamp) return 0;
+          return firstTimestamp > secondTimestamp ? -1 : 1;
+        }),
+    [commercial.data?.ledgerEntries, proposalDetailsById, serviceId],
   );
 
   // Resolve package scoped service coordinators to their current team names.
@@ -401,7 +623,7 @@ export function ServiceWorkspaceView() {
       (engagement.estimatedAmount <= 0 && !allowsNoCost)),
   );
   const targetDate = engagement
-    ? formatDate(engagement.targetDeliveryDate)
+    ? formatDate(engagement.targetDeliveryDate, viewerTime)
     : null;
   const sourcingComplete = Boolean(
     engagement &&
@@ -1180,8 +1402,8 @@ export function ServiceWorkspaceView() {
                                     (member) =>
                                       member.userId === rfp.awardApprovedBy,
                                   )?.name ?? "Lead Planner"}
-                                  {formatDate(rfp.awardApprovedAt)
-                                    ? " · " + formatDate(rfp.awardApprovedAt)
+                                  {formatDate(rfp.awardApprovedAt, viewerTime)
+                                    ? " · " + formatDate(rfp.awardApprovedAt, viewerTime)
                                     : ""}
                                 </p>
                               ) : rfp?.status === "AWARDED" ? (
@@ -1263,6 +1485,7 @@ export function ServiceWorkspaceView() {
                             showIdentity={false}
                             showScope={false}
                             showStatusHeading={false}
+                            proposalReviewMode="dialog"
                             onAward={(rfpId, proposalId) =>
                               awardProposal.mutate(
                                 { rfpId, proposalId },
@@ -1517,7 +1740,7 @@ export function ServiceWorkspaceView() {
                                   </dt>
                                   <dd className="m-0 mt-1 text-sm font-medium text-foreground">
                                     <NumericText>
-                                      {formatDate(deliverable.dueDate) ??
+                                  {formatDate(deliverable.dueDate, viewerTime) ??
                                         "Not set"}
                                     </NumericText>
                                   </dd>
@@ -1543,8 +1766,8 @@ export function ServiceWorkspaceView() {
                         Commercial record
                       </CardTitle>
                       <CardDescription>
-                        Quotes, approvals, commitments and payments linked to
-                        this service.
+                        Supplier quotes, award commitments and other financial
+                        records for this service, newest first.
                       </CardDescription>
                       <CardAction className="col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
                         <MainButton
@@ -1576,69 +1799,151 @@ export function ServiceWorkspaceView() {
                         </div>
                       ) : (
                         <ol className="m-0 flex list-none flex-col gap-3 p-0">
-                          {commercialTrail.map((entry) => (
-                            <li
-                              className="grid gap-3 rounded-lg bg-surface-subtle p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                              key={entry.id}
-                            >
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-semibold text-foreground">
-                                    {commercialEntryLabel(entry)}
-                                  </span>
-                                  <Badge
-                                    variant={
-                                      entry.status === "APPROVED" ||
-                                      entry.status === "POSTED"
-                                        ? "success"
-                                        : entry.status === "PENDING_APPROVAL"
-                                          ? "warning"
-                                          : "secondary"
-                                    }
-                                  >
-                                    {COMMERCIAL_STATUS_LABELS[entry.status] ??
-                                      entry.status
-                                        .replaceAll("_", " ")
-                                        .toLowerCase()}
-                                  </Badge>
-                                </div>
-                                <p
-                                  aria-label={
-                                    entry.reference
-                                      ? "Reference " + entry.reference
-                                      : "No reference"
-                                  }
-                                  className="m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted"
-                                  title={entry.reference ?? undefined}
-                                >
-                                  {displayCommercialReference(entry.reference)}
-                                </p>
-                              </div>
-                              <div className="sm:text-right">
-                                <p className="m-0 text-sm font-semibold tabular-nums text-foreground">
-                                  {entry.amount == null ? (
-                                    <span className="text-foreground-muted">
-                                      Amount not recorded
+                          {commercialTrail.map((entry) => {
+                            const proposalId =
+                              proposalIdFromCommercialReference(
+                                entry.reference,
+                              );
+                            const proposalDetails = proposalId
+                              ? proposalDetailsById.get(proposalId)
+                              : undefined;
+                            const supplierName = proposalDetails?.supplierName;
+                            const supersedingEntry = commercialTrail.find(
+                              (candidate) =>
+                                candidate.supersedesEntryId === entry.id,
+                            );
+                            const supersedingProposalId =
+                              proposalIdFromCommercialReference(
+                                supersedingEntry?.reference ?? null,
+                              );
+                            const supersedingSupplierName =
+                              supersedingProposalId
+                                ? proposalDetailsById.get(supersedingProposalId)
+                                    ?.supplierName
+                                : undefined;
+                            const awarded = commercialTrail.some(
+                              (candidate) =>
+                                candidate.entryType === "COMMITMENT" &&
+                                candidate.parentEntryId === entry.id,
+                            );
+                            const status = commercialEntryStatus(
+                              entry,
+                              proposalDetails?.proposal.status,
+                              Boolean(supersedingEntry),
+                            );
+                            const relationshipText = quoteRelationshipText(
+                              entry,
+                              supplierName,
+                              proposalDetails?.proposal.status,
+                              supersedingEntry,
+                              supersedingSupplierName,
+                              awarded,
+                            );
+                            const label =
+                              entry.entryType === "SUPPLIER_QUOTE" &&
+                              supplierName
+                                ? `Vendor quote · ${supplierName}`
+                                : entry.entryType === "COMMITMENT" &&
+                                    entry.reference?.startsWith("RFP-AWARD:") &&
+                                    supplierName
+                                  ? `Award commitment · ${supplierName}`
+                                  : commercialEntryLabel(entry);
+                            const activityAt = commercialActivityAt(
+                              entry,
+                              proposalDetailsById,
+                            );
+                            const activityLabel = commercialActivityLabel(
+                              entry,
+                              proposalDetails,
+                            );
+                            const activityTimestamp = formatActivityTimestamp(
+                              activityAt,
+                              viewerTime,
+                            );
+                            const activityDate = formatDate(activityAt, viewerTime);
+                            const effectiveDate = formatDate(
+                              entry.effectiveDate,
+                              viewerTime,
+                            );
+
+                            return (
+                              <li
+                                className="grid gap-3 rounded-lg bg-surface-subtle p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                                key={entry.id}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-semibold text-foreground">
+                                      {label}
                                     </span>
-                                  ) : (
-                                    <NumericText>
-                                      {formatMoney(
-                                        entry.amount,
-                                        entry.currency,
-                                      )}
-                                    </NumericText>
-                                  )}
-                                </p>
-                                <p className="m-0 mt-1 text-xs text-foreground-muted">
-                                  <NumericText>
-                                    {formatDate(entry.effectiveDate) ??
-                                      formatDate(entry.createdAt) ??
-                                      "Date not recorded"}
-                                  </NumericText>
-                                </p>
-                              </div>
-                            </li>
-                          ))}
+                                    <Badge variant={status.variant}>
+                                      {status.label}
+                                    </Badge>
+                                  </div>
+                                  {relationshipText ? (
+                                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                      {relationshipText}
+                                    </p>
+                                  ) : null}
+                                  <p
+                                    aria-label={
+                                      entry.reference
+                                        ? "Reference " + entry.reference
+                                        : "No reference"
+                                    }
+                                    className="m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted"
+                                    title={entry.reference ?? undefined}
+                                  >
+                                    {displayCommercialReference(
+                                      entry.reference,
+                                    )}
+                                  </p>
+                                </div>
+                                <div className="sm:text-right">
+                                  <p className="m-0 text-sm font-semibold tabular-nums text-foreground">
+                                    {entry.amount == null ? (
+                                      <span className="text-foreground-muted">
+                                        Amount not recorded
+                                      </span>
+                                    ) : (
+                                      <NumericText>
+                                        {formatMoney(
+                                          entry.amount,
+                                          entry.currency,
+                                        )}
+                                      </NumericText>
+                                    )}
+                                  </p>
+                                  <p className="m-0 mt-1 text-xs text-foreground-muted">
+                                    {activityTimestamp ? (
+                                      <>
+                                        {activityLabel}{" "}
+                                        <time
+                                          dateTime={activityAt ?? undefined}
+                                        >
+                                          <NumericText>
+                                            {activityTimestamp}
+                                          </NumericText>
+                                        </time>
+                                      </>
+                                    ) : (
+                                      <NumericText>
+                                        {effectiveDate ??
+                                          activityDate ??
+                                          "Date not recorded"}
+                                      </NumericText>
+                                    )}
+                                  </p>
+                                  {effectiveDate &&
+                                  activityDate !== effectiveDate ? (
+                                    <p className="m-0 mt-1 text-xs text-foreground-muted">
+                                      Effective {effectiveDate}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </li>
+                            );
+                          })}
                         </ol>
                       )}
                     </CardContent>

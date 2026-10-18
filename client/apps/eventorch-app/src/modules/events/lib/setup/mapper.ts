@@ -1,4 +1,5 @@
 import { eventBlueprint } from "./data";
+import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import type {
   EventApiDetail,
   EventApiListItem,
@@ -18,11 +19,11 @@ const eventTypeLabels: Record<EventType, string> = {
 };
 
 const formatDisplayDate = (date: string): string =>
-  new Intl.DateTimeFormat("en-US", {
+  formatViewerCalendarDate(date, {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).format(new Date(`${date}T00:00:00`));
+  }) ?? date;
 
 const formatDateRange = (
   startDate: string | null,

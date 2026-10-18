@@ -92,8 +92,9 @@ export const queryKeyRegistry = {
   },
 
   notifications: {
-    list: () => ["notifications"] as const,
-    unreadCount: () => ["notifications", "unread-count"] as const,
+    all: () => ["notifications"] as const,
+    list: (page = 0, size = 8, unreadOnly = false) =>
+      ["notifications", "list", page, size, unreadOnly] as const,
   },
 
   collaboration: {

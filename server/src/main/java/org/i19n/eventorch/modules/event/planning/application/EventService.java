@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
@@ -49,7 +50,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -57,6 +57,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class EventService {
+
+    private final ApplicationTime applicationTime;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "startDate", "updatedAt", "createdAt");
     private static final Pattern UUID_PATTERN =
@@ -410,7 +412,7 @@ public class EventService {
         audit.setEventName(event.getName());
         audit.setEventStatus(event.getStatus().name());
         audit.setDeletedBy(tenantContext.getUserId());
-        audit.setDeletedAt(Instant.now());
+        audit.setDeletedAt(applicationTime.now());
         audit.setReason("Event deleted by an authorized organization member.");
         eventDeletionAuditRepository.save(audit);
     }

@@ -24,6 +24,8 @@ import {
 } from "@eventorch/ui/components/tabs";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { viewerTodayCalendarDate } from "@eventorch/ui/lib/utils/date-time";
+import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -86,13 +88,6 @@ interface CreateDeliveryPackageDialogProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
-function currentLocalDate(): string {
-  const date = new Date();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 function formatCurrency(amount: number, currency: string): string {
   return new Intl.NumberFormat(undefined, {
     style: "currency",
@@ -125,7 +120,8 @@ export function CreateDeliveryPackageDialog({
   const authorization = useEventAuthorization(eventId);
   const eventStart = authorization.data?.startDate ?? null;
   const eventEnd = authorization.data?.endDate ?? null;
-  const today = currentLocalDate();
+  const viewerTime = useViewerDateTimeContext();
+  const today = viewerTodayCalendarDate(new Date(), viewerTime) ?? undefined;
   const [name, setName] = useState("");
   const [outcome, setOutcome] = useState("");
   const [scope, setScope] = useState("");

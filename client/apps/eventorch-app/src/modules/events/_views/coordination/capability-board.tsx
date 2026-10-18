@@ -199,7 +199,7 @@ export function CapabilityBoard({
                                 <p className='m-0 text-sm font-medium text-foreground'>
                                   {task.title}
                                 </p>
-                                <span className='rounded-full border border-border px-2 py-0.5 text-xs text-foreground-muted'>
+                                <span className='rounded-full border border-border px-2 py-0.5 text-xs font-light text-foreground-muted'>
                                   {task.status.toLowerCase()}
                                 </span>
                                 <span className='text-xs text-foreground-muted'>

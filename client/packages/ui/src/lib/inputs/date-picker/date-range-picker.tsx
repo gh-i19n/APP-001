@@ -1,6 +1,5 @@
 'use client';
 
-import { format, parseISO, isValid } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Calendar } from '../../../components/calendar';
 import {
@@ -9,7 +8,13 @@ import {
   PopoverTrigger,
 } from '../../../components/popover';
 import { Icon } from '../../icons/icon';
-import { cn } from '../../utils';
+import {
+  calendarDateFromLocalDate,
+  calendarDateToLocalDate,
+  cn,
+  formatPickerCalendarDate,
+} from '../../utils';
+import { useViewerDateTimeContext } from '../../utils/viewer-time-provider';
 import type { AnyIconName } from '../../icons/types';
 
 export interface DateRangePickerProps {
@@ -21,18 +26,12 @@ export interface DateRangePickerProps {
 }
 
 const CALENDAR_ICON: AnyIconName = 'Calendar';
-const DISPLAY_FORMAT = 'MMM d, yyyy';
-const VALUE_FORMAT = 'yyyy-MM-dd';
-
 function toDate(value: string | undefined): Date | undefined {
-  if (!value) return undefined;
-  const parsed = parseISO(value);
-  return isValid(parsed) ? parsed : undefined;
+  return calendarDateToLocalDate(value) ?? undefined;
 }
 
 function toString(date: Date | undefined): string {
-  if (!date) return '';
-  return format(date, VALUE_FORMAT);
+  return calendarDateFromLocalDate(date) ?? '';
 }
 
 function toDateRange(value: { from: string; to: string } | undefined): DateRange | undefined {
@@ -51,12 +50,13 @@ export function DateRangePicker({
   disabled = false,
   className,
 }: DateRangePickerProps) {
+  const viewerTime = useViewerDateTimeContext();
   const selected = toDateRange(value);
   const displayText =
     selected?.from && selected?.to
-      ? `${format(selected.from, DISPLAY_FORMAT)} - ${format(selected.to, DISPLAY_FORMAT)}`
+      ? `${formatPickerCalendarDate(selected.from, viewerTime)} - ${formatPickerCalendarDate(selected.to, viewerTime)}`
       : selected?.from
-        ? format(selected.from, DISPLAY_FORMAT)
+        ? formatPickerCalendarDate(selected.from, viewerTime) ?? placeholder
         : placeholder;
 
   return (

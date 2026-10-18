@@ -17,6 +17,10 @@ export interface TaskDto {
   readonly assignedPackageMemberId: string | null;
   readonly reportedBy: string | null;
   readonly dueDate: string | null;
+  /** Server evaluation in the owning event's timezone. */
+  readonly overdue?: boolean;
+  /** False when the event timezone is missing or invalid. */
+  readonly deadlineStatusAvailable?: boolean;
   readonly completedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -47,6 +51,8 @@ export interface OrgPlanningIssueDto {
   readonly status: string;
   readonly assignedTo: string | null;
   readonly dueDate: string | null;
+  readonly overdue?: boolean;
+  readonly deadlineStatusAvailable?: boolean;
   readonly createdAt: string;
 }
 
@@ -195,6 +201,23 @@ export interface UserNotificationDto {
   readonly body: string;
   readonly entityType: string;
   readonly entityId: string;
+  readonly eventName?: string | null;
   readonly readAt: string | null;
   readonly createdAt: string;
+}
+
+export interface UserNotificationFeedDto {
+  readonly items: readonly UserNotificationDto[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly unreadCount: number;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
+}
+
+export interface NotificationFeedOptions {
+  readonly page?: number;
+  readonly size?: number;
+  readonly unreadOnly?: boolean;
 }

@@ -77,7 +77,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       );
     }
     return (
-      <Badge variant="outline" className="max-w-40 gap-1.5 px-2.5 py-1.5 font-medium text-foreground-muted" aria-label={`Active organization: ${activeName}`}>
+      <Badge variant="outline" className="max-w-40 gap-1.5 px-2.5 py-1.5 text-foreground-muted" aria-label={`Active organization: ${activeName}`}>
         <Icon name="Building2" size={14} className="shrink-0" />
         <span className="truncate">{activeName}</span>
       </Badge>
