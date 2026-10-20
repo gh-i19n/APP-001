@@ -48,6 +48,7 @@ interface DesignShellProperties {
   readonly active: EventorchSectionId
   readonly breadcrumbContext?: EventBreadcrumbContext
   readonly children: ReactNode | ((data: EventorchData) => ReactNode)
+  readonly showBreadcrumb?: boolean
 }
 
 /** Converts server stage state into the compact lifecycle switcher's view model. */
@@ -86,6 +87,7 @@ export function DesignShell({
   active,
   breadcrumbContext,
   children,
+  showBreadcrumb = true,
 }: DesignShellProperties) {
   const router = useRouter()
   const pathname = usePathname()
@@ -230,28 +232,32 @@ export function DesignShell({
           {typeof children !== 'function' ? (
             <div className={cn('flex w-full')}>
               <div className={cn('min-w-0 flex-1')}>
-                <PageContainer className={cn('pb-0 pt-4')}>
-                  <EventWorkspaceBreadcrumb
-                    active={active}
-                    context={breadcrumbContext}
-                    eventId={eventId}
-                    eventName={designData?.event.name ?? 'Event'}
-                  />
-                </PageContainer>
+                {showBreadcrumb ? (
+                  <PageContainer className={cn('pb-0 pt-4')}>
+                    <EventWorkspaceBreadcrumb
+                      active={active}
+                      context={breadcrumbContext}
+                      eventId={eventId}
+                      eventName={designData?.event.name ?? 'Event'}
+                    />
+                  </PageContainer>
+                ) : null}
                 {children}
               </div>
             </div>
           ) : designData ? (
             <div className={cn('flex w-full')}>
               <div className={cn('min-w-0 flex-1')}>
-                <PageContainer className={cn('pb-0 pt-4')}>
-                  <EventWorkspaceBreadcrumb
-                    active={active}
-                    context={breadcrumbContext}
-                    eventId={eventId}
-                    eventName={designData.event.name}
-                  />
-                </PageContainer>
+                {showBreadcrumb ? (
+                  <PageContainer className={cn('pb-0 pt-4')}>
+                    <EventWorkspaceBreadcrumb
+                      active={active}
+                      context={breadcrumbContext}
+                      eventId={eventId}
+                      eventName={designData.event.name}
+                    />
+                  </PageContainer>
+                ) : null}
                 {children(designData)}
               </div>
             </div>
@@ -259,14 +265,16 @@ export function DesignShell({
             <section
               className={cn('flex w-full flex-col py-10')}
             >
-              <PageContainer className={cn('mb-6 pb-0 pt-4')}>
-                <EventWorkspaceBreadcrumb
-                  active={active}
-                  context={breadcrumbContext}
-                  eventId={eventId}
-                  eventName='Event'
-                />
-              </PageContainer>
+              {showBreadcrumb ? (
+                <PageContainer className={cn('mb-6 pb-0 pt-4')}>
+                  <EventWorkspaceBreadcrumb
+                    active={active}
+                    context={breadcrumbContext}
+                    eventId={eventId}
+                    eventName='Event'
+                  />
+                </PageContainer>
+              ) : null}
               <PageContainer className={cn('pt-0')}>
                 <EmptyState
                   className='min-h-96 border-0 bg-surface'

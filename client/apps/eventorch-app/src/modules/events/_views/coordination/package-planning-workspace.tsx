@@ -12,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@eventorch/ui/components/select";
-import { PageContainer } from "@eventorch/ui/components/page-container";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
@@ -71,7 +70,6 @@ import {
 } from "../../lib/event-authorization";
 import { DesignShell } from "../dashboards/shared/design-shell";
 import { EventGlobalSearch } from "../dashboards/shared/event-global-search";
-import { EventWorkspaceBreadcrumb } from "../dashboards/shared/event-workspace-breadcrumb";
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
@@ -268,17 +266,12 @@ export function PackagePlanningWorkspace({
       <header className="shrink-0 px-4 py-2">
         <EventGlobalSearch />
       </header>
-      <PageContainer className="mx-0 shrink-0 pb-3 pt-4">
-        <EventWorkspaceBreadcrumb
-          active="coordination"
-          eventId={eventId}
-          eventName={authorization.data?.name ?? "Event"}
-        />
-      </PageContainer>
       {content}
     </div>
   ) : (
-    <DesignShell active="coordination">{content}</DesignShell>
+    <DesignShell active="coordination" showBreadcrumb={false}>
+      {content}
+    </DesignShell>
   );
 }
 
