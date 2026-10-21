@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeyRegistry } from "@/lib/react-query/query-keys";
 import { createServiceHooks } from "@/lib/react-query/use-service-query";
@@ -50,6 +51,19 @@ export function useEventRiskActions(eventId: string) {
   const headlines = useServiceMutation(
     (service) => service.refreshEventRiskHeadlines(eventId), { invalidateQueries },
   );
+  const suggestRisks = suggest.mutateAsync;
+  const refreshHeadlines = headlines.mutateAsync;
+  const suggestWithAi = useCallback(async () => {
+    const suggestedRisks = await suggestRisks(undefined);
+    try {
+      return {
+        risks: await refreshHeadlines(undefined),
+        headlinesRefreshed: true,
+      };
+    } catch {
+      return { risks: suggestedRisks, headlinesRefreshed: false };
+    }
+  }, [refreshHeadlines, suggestRisks]);
   const create = useServiceMutation(
     (service, draft: EventRiskDraft) => service.createEventRisk(eventId, draft), { invalidateQueries },
   );
@@ -61,7 +75,7 @@ export function useEventRiskActions(eventId: string) {
     (service, value: { risk: EventRisk; status: EventRiskStatus; reason: string }) =>
       service.decideEventRisk(eventId, value.risk, value.status, value.reason), { invalidateQueries },
   );
-  return { analyze, suggest, headlines, create, update, decide };
+  return { analyze, suggest, headlines, suggestWithAi, create, update, decide };
 }
 
 const eventRolesKey = (eventId: string) => ["event-roles", eventId] as const;

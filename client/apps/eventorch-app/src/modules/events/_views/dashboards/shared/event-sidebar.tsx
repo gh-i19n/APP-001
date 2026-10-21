@@ -22,6 +22,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OrgSwitcher } from "@/modules/auth/components/org-switcher";
 import { NoticeDock } from "../../../components/notice-dock";
+import { useEventRisks } from "../../../hooks/use-planner-event";
 import { SidebarEventSwitcher } from "./sidebar-event-switcher";
 import {
   EVENT_LIFECYCLE_NAVIGATION,
@@ -35,6 +36,7 @@ import {
 } from "../../../lib/event-navigation";
 import type { EventStageStates } from "../../../types/orchestration";
 import type { EventorchSectionId } from "./design-types";
+import { currentRiskCount } from "../../control/risk-presentation";
 
 interface EventSidebarProperties {
   readonly eventId: string | undefined;
@@ -135,6 +137,8 @@ function NavItem({
   isActive,
   onNavigate,
   badge,
+  badgeDescription,
+  badgeTone = "danger",
 }: {
   readonly href: string;
   readonly icon: AnyIconName;
@@ -142,6 +146,8 @@ function NavItem({
   readonly isActive: boolean;
   readonly onNavigate: () => void;
   readonly badge?: number;
+  readonly badgeDescription?: string;
+  readonly badgeTone?: "danger" | "neutral";
 }) {
   return (
     <SidebarMenuItem>
@@ -158,7 +164,11 @@ function NavItem({
         <Link
           href={href}
           onClick={onNavigate}
-          aria-label={label}
+          aria-label={
+            badge !== undefined && badgeDescription
+              ? `${label}, ${badgeDescription}`
+              : label
+          }
           aria-current={isActive ? "page" : undefined}
           className="group w-full"
         >
@@ -175,13 +185,15 @@ function NavItem({
       </SidebarMenuButton>
       {badge !== undefined ? (
         <SidebarMenuBadge
-          aria-label={`${badge} brief contradictions`}
-          className={cn('right-2 min-w-5 rounded-full border border-danger bg-danger px-1.5 text-[11px] font-light text-danger-foreground',
-            // The sidebar primitive forces dark badge text on the active row;
-            // this keeps the count white in both states.
-            'peer-data-[active=true]/menu-button:text-danger-foreground!')}
+          aria-hidden="true"
+          className={cn(
+            "right-2 min-w-5 rounded-full border px-1.5 text-xs font-light",
+            badgeTone === "danger"
+              ? "border-danger bg-danger text-danger-foreground peer-data-[active=true]/menu-button:text-danger-foreground!"
+              : "border-sidebar-border bg-sidebar text-sidebar-foreground",
+          )}
         >
-          {badge}
+          {badge > 99 ? "99+" : badge}
         </SidebarMenuBadge>
       ) : null}
     </SidebarMenuItem>
@@ -236,6 +248,8 @@ export function EventSidebar({
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const isSettings = active === "settings";
+  const risksQuery = useEventRisks(eventId);
+  const currentRisks = currentRiskCount(risksQuery.data ?? []);
 
   /** Closes the off-canvas navigation after a mobile destination is chosen. */
   const handleNavigate = () => {
@@ -373,6 +387,16 @@ export function EventSidebar({
                     eventId !== undefined &&
                     isNavigationPathActive(pathname, href, section.exact);
                   const sectionIcon = sectionIconById[section.id];
+                  const badge =
+                    section.id === "risks"
+                      ? currentRisks > 0
+                        ? currentRisks
+                        : undefined
+                      : section.id === "open-questions" &&
+                          openQuestionCount !== undefined &&
+                          openQuestionCount > 0
+                        ? openQuestionCount
+                        : undefined;
                   return (
                     <NavItem
                       key={section.id}
@@ -381,13 +405,13 @@ export function EventSidebar({
                       label={section.label}
                       isActive={sectionIsActive}
                       onNavigate={handleNavigate}
-                      badge={
-                        section.id === "open-questions" &&
-                        openQuestionCount !== undefined &&
-                        openQuestionCount > 0
-                          ? openQuestionCount
-                          : undefined
+                      badge={badge}
+                      badgeDescription={
+                        section.id === "risks"
+                          ? `${currentRisks} current risks`
+                          : `${openQuestionCount ?? 0} brief contradictions`
                       }
+                      badgeTone={section.id === "risks" ? "neutral" : "danger"}
                     />
                   );
                 })}

@@ -30,6 +30,12 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
+import { canEventAction } from "../../lib/event-authorization";
+import { startRiskSuggestionsAfterDependencyDraft } from "../../lib/event-risk-workflows";
+import {
+  useEventAuthorization,
+  useEventRiskActions,
+} from "../../hooks/use-planner-event";
 import {
   useCreatePackageDependencyMutation,
   useCreateServiceDependencyMutation,
@@ -112,6 +118,20 @@ export function DependencySetupFlow({
   const [visibleLimit, setVisibleLimit] = useState(SUGGESTION_PAGE_SIZE);
   const load = useGetCoordinationDependencySuggestionsMutation(eventId);
   const generate = useGenerateCoordinationDependencySuggestionsMutation(eventId);
+  const riskActions = useEventRiskActions(eventId);
+  const authorization = useEventAuthorization(eventId);
+  const canManageRisks = canEventAction(
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
+        }
+      : null,
+    "MANAGE_RISKS",
+  );
   const apply = useApplyCoordinationDependencySuggestionsMutation(eventId);
   const setStatus = useSetCoordinationDependencySetupStatusMutation(eventId);
   const createPackageDependency = useCreatePackageDependencyMutation(eventId);
@@ -249,7 +269,7 @@ export function DependencySetupFlow({
   }, [hasDependencyRecords, manualStarted, setStatus, status]);
 
   /** Returns to the saved draft; a new draft can only be prepared before manual editing starts. */
-  const reviewAiSuggestions = () => {
+  const reviewAiSuggestions = async () => {
     if (status === "AI_REVIEW") {
       if (preparedLinksLoaded) {
         const availableSuggestions = suggestions.filter((item) =>
@@ -302,14 +322,19 @@ export function DependencySetupFlow({
       return;
     }
 
-    generate.mutate(undefined, {
-      onSuccess: (result) => displayPreparedLinks(result),
-      onError: (error) =>
-        feedback.error(
-          error,
-          "Could not prepare AI suggestions. Your manual entry is still available.",
-        ),
-    });
+    try {
+      const result = await generate.mutateAsync(undefined);
+      displayPreparedLinks(result);
+      startRiskSuggestionsAfterDependencyDraft(
+        canManageRisks,
+        riskActions.suggestWithAi,
+      );
+    } catch (error) {
+      feedback.error(
+        error,
+        "Could not prepare AI suggestions. Your manual entry is still available.",
+      );
+    }
   };
 
   /** Remembers that setup was postponed without changing dependency records. */

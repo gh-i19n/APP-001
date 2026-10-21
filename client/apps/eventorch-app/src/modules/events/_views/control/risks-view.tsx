@@ -138,14 +138,20 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
           icon={<Icon name="MagicStar" size={15} />} isLeftIconVisible
           onClick={async () => {
             try {
-              await actions.suggest.mutateAsync(undefined);
+              const result = await actions.suggestWithAi();
+              const pending = result.risks.filter(
+                (risk) =>
+                  riskQueueHeadline(risk) ===
+                  "Summary pending — review the full risk",
+              ).length;
+              if (pending > 0) {
+                toast.warning(`${pending} risk ${pending === 1 ? "headline still needs" : "headlines still need"} review.`);
+              } else if (!result.headlinesRefreshed) {
+                toast.warning("AI suggestions are ready. Some risk headlines could not be prepared.");
+              } else {
+                toast.success("AI suggestions and headlines are ready for review.");
+              }
             } catch { toast.error("AI suggestions are unavailable. Existing risks remain available."); return; }
-            try {
-              const updated = await actions.headlines.mutateAsync(undefined);
-              const pending = updated.filter((risk) => riskQueueHeadline(risk) === "Summary pending — review the full risk").length;
-              if (pending > 0) toast.warning(`${pending} risk ${pending === 1 ? "headline still needs" : "headlines still need"} review.`);
-              else toast.success("AI suggestions and headlines are ready for review.");
-            } catch { toast.warning("Suggestions are ready. Some risk headlines could not be prepared."); }
           }}>
           {actions.suggest.isPending || actions.headlines.isPending ? "Reviewing…" : "Suggest with AI"}</MainButton>
       </div>

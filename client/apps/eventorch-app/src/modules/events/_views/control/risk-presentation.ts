@@ -2,6 +2,13 @@ import type { EventRisk, EventRiskStatus, RiskPriority } from "../../types/event
 
 export const riskPriorities: readonly RiskPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
+/** Counts current risks that still need review or management, excluding history. */
+export function currentRiskCount(risks: readonly EventRisk[]): number {
+  return risks.filter(
+    (risk) => risk.status !== "CLOSED" && risk.status !== "DISMISSED",
+  ).length;
+}
+
 export function riskQueueHeadline(risk: EventRisk): string {
   return risk.headline || "Summary pending — review the full risk";
 }
