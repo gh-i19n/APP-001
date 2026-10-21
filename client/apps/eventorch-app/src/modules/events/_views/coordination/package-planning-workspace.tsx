@@ -5,13 +5,6 @@ import "@xyflow/react/dist/style.css";
 import { Badge } from "@eventorch/ui/components/badge";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/components/select";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { ScrollArea } from "@eventorch/ui/components/scroll-area";
@@ -41,6 +34,7 @@ import {
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession } from "@/lib/session";
+import { feedback } from "@/lib/tools/feedback";
 import {
   useCoordinationCommercialWorkspace,
   useGenerateCoordinationDependencySuggestionsMutation,
@@ -74,6 +68,7 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
+  PACKAGE_DEPENDENCY_STATUS_LABELS,
   PACKAGE_SCHEDULE_WINDOW_LABELS,
   PACKAGE_STATUS_LABELS,
 } from "./planner-language";
@@ -110,6 +105,7 @@ import {
 } from "./package-service-node";
 import { DependencySetupFlow } from "./dependency-setup-flow";
 import { packageServiceCoordinators } from "./package-team-options";
+import { PackageDependencyHandoffCard } from "./package-dependency-handoff-card";
 
 type WorkspaceMode = "graph" | "timeline";
 type GraphConnectionLayer = "packages" | "services" | "package-services";
@@ -1146,12 +1142,11 @@ function PackagePlanningCanvas({
     <main
       className={cn(
         "flex min-h-0 w-full flex-col overflow-hidden bg-surface text-foreground",
-        // The timeline sits below the app header, breadcrumb, and its own
-        // title row. Reserve 32 spacing units so the graph canvas and controls
-        // stay inside the scroll area's available height.
+        // This route hides the breadcrumb, so only the 56px app header and its
+        // 1px border sit above the timeline workspace.
         fullscreen
           ? "min-h-0 flex-1"
-          : "h-[calc(100svh-var(--spacing)*32)]",
+          : "h-[calc(100svh-var(--spacing)*14-1px)]",
       )}
     >
       <header className="flex shrink-0 flex-col gap-3 border-b border-border bg-surface px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1477,7 +1472,11 @@ function PackagePlanningCanvas({
                   size={1}
                   variant={BackgroundVariant.Dots}
                 />
-                <Controls position="bottom-right" showInteractive={false} />
+                <Controls
+                  position="bottom-right"
+                  showInteractive={false}
+                  style={{ bottom: 8 }}
+                />
                 <Panel position="top-left">
                   <div className="space-y-1.5 rounded-md border border-border bg-surface/90 px-3 py-2 text-xs text-foreground-muted backdrop-blur">
                     {overlays.includes("blockers") ? (
@@ -1545,24 +1544,45 @@ function PackagePlanningCanvas({
             actor={actor}
             currentTeamMemberId={currentTeamMemberId}
             teamMembers={teamMembers}
-            onMarkPackageDependencyReady={(dependencyId) =>
-              setPackageDependencyStatus.mutate({ dependencyId, status: "SATISFIED" })
-            }
+            onRecordPackageDependencyFulfillment={async (dependencyId, note) => {
+              const dependency = dependencies.find((item) => item.id === dependencyId);
+              if (!dependency) return false;
+              try {
+                await setPackageDependencyStatus.mutateAsync({
+                  dependencyId,
+                  status: "SATISFIED",
+                  fulfillmentNote: note,
+                  packageIds: [
+                    dependency.predecessorPackageId,
+                    dependency.successorPackageId,
+                  ],
+                });
+                feedback.success("Handoff recorded as fulfilled.");
+                return true;
+              } catch (error) {
+                feedback.error(error, "Unable to record this handoff as fulfilled.");
+                return false;
+              }
+            }}
             onMarkServiceDependencyReady={(dependencyId) =>
               setServiceDependencyStatus.mutate({ dependencyId, status: "SATISFIED" })
             }
-            onAssignPackageDependencyOwner={(dependencyId, ownerPackageMemberId) =>
-              {
-                const dependency = dependencies.find((item) => item.id === dependencyId);
-                if (dependency) {
-                  assignPackageDependencyOwner.mutate({
-                    packageId: dependency.predecessorPackageId,
-                    dependencyId,
-                    ownerPackageMemberId,
-                  });
-                }
+            onAssignPackageDependencyOwner={async (dependencyId, ownerPackageMemberId) => {
+              const dependency = dependencies.find((item) => item.id === dependencyId);
+              if (!dependency) return false;
+              try {
+                await assignPackageDependencyOwner.mutateAsync({
+                  packageId: dependency.predecessorPackageId,
+                  dependencyId,
+                  ownerPackageMemberId,
+                });
+                feedback.success("Handoff owner updated.");
+                return true;
+              } catch (error) {
+                feedback.error(error, "Unable to update the handoff owner.");
+                return false;
               }
-            }
+            }}
             onClose={() => {
               setSelectedPackageId(null);
               setSelectedServiceId(null);
@@ -1623,9 +1643,15 @@ interface PackageInspectorProps {
   readonly actor: EventAuthorizationSnapshot | null;
   readonly currentTeamMemberId: string | null;
   readonly teamMembers: readonly EventTeamMemberResponse[];
-  readonly onMarkPackageDependencyReady: (dependencyId: string) => void;
+  readonly onRecordPackageDependencyFulfillment: (
+    dependencyId: string,
+    note: string,
+  ) => Promise<boolean>;
   readonly onMarkServiceDependencyReady: (dependencyId: string) => void;
-  readonly onAssignPackageDependencyOwner: (dependencyId: string, ownerPackageMemberId: string) => void;
+  readonly onAssignPackageDependencyOwner: (
+    dependencyId: string,
+    ownerPackageMemberId: string,
+  ) => Promise<boolean>;
   readonly onClose: () => void;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
@@ -1645,7 +1671,7 @@ function PackageInspector({
   actor,
   currentTeamMemberId,
   teamMembers,
-  onMarkPackageDependencyReady,
+  onRecordPackageDependencyFulfillment,
   onMarkServiceDependencyReady,
   onAssignPackageDependencyOwner,
   onClose,
@@ -1800,15 +1826,16 @@ function PackageInspector({
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <Badge
+                          className="font-normal"
                           variant={
                             dependency.status === "ACTIVE"
                               ? "warning"
-                              : "success"
+                              : dependency.status === "SATISFIED"
+                                ? "success"
+                                : "secondary"
                           }
                         >
-                          {dependency.status === "SATISFIED"
-                            ? "fulfilled"
-                            : dependency.status.toLowerCase()}
+                          {PACKAGE_DEPENDENCY_STATUS_LABELS[dependency.status]}
                         </Badge>
                         {dependency.status === "ACTIVE" && canUpdateServiceDependency ? (
                           <MainButton
@@ -2039,7 +2066,7 @@ function PackageInspector({
             </dl>
           </details>
           <InspectorSection
-            title={`Dependencies (${relatedDependencies.length})`}
+            title={`Work links (${relatedDependencies.length})`}
           >
             {relatedDependencies.map((dependency) => {
               const outgoing =
@@ -2047,57 +2074,50 @@ function PackageInspector({
               const otherId = outgoing
                 ? dependency.successorPackageId
                 : dependency.predecessorPackageId;
+              const sourcePackage = packages.find(
+                (item) => item.id === dependency.predecessorPackageId,
+              );
+              const ownerOptions = sourcePackage
+                ? packageServiceCoordinators(sourcePackage.packageTeam, teamMembers)
+                : [];
+              const owner = ownerOptions.find(
+                (option) => option.packageMemberId === dependency.ownerPackageMemberId,
+              ) ?? null;
+              const ownerTeamMember = sourcePackage?.packageTeam.find(
+                (member) => member.id === dependency.ownerPackageMemberId,
+              );
+              const ownerPerson = ownerTeamMember
+                ? teamMembers.find((member) => member.id === ownerTeamMember.teamMemberId)
+                : null;
+              const canManageOwner = Boolean(
+                canManageDependencies ||
+                  (outgoing && sourcePackage &&
+                    sourcePackage.lifecycleStatus !== "CLOSED" &&
+                    sourcePackage.lifecycleStatus !== "CANCELLED" &&
+                    canPackage(
+                      actor,
+                      sourcePackage,
+                      currentTeamMemberId,
+                      "MANAGE_ASSIGNED_PACKAGE",
+                    )),
+              );
               return (
-                <div
-                  className="min-w-0 max-w-full rounded-md border border-border bg-surface p-2.5"
+                <PackageDependencyHandoffCard
                   key={dependency.id}
-                >
-                  <p className="break-words text-xs font-medium">
-                    {dependency.blocking
-                      ? outgoing ? "Enables" : "Waiting on"
-                      : "Coordinates with"} {packageName(otherId)}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <Badge
-                      className="h-5 px-1.5 py-0 text-xs"
-                      variant={
-                        dependency.status === "ACTIVE" ? "warning" : "success"
-                      }
-                    >
-                      {dependency.status === "SATISFIED"
-                        ? "fulfilled"
-                        : dependency.status.toLowerCase()}
-                    </Badge>
-                    {dependency.status === "ACTIVE" && canManageDependencies ? (
-                      <MainButton
-                        className="h-7 px-2 text-xs"
-                        variant="outline"
-                        onClick={() => onMarkPackageDependencyReady(dependency.id)}
-                      >
-                        Mark ready
-                      </MainButton>
-                    ) : null}
-                  </div>
-                  {outgoing && dependency.status === "ACTIVE" && canManageDependencies ? (
-                    <Select
-                      value={dependency.ownerPackageMemberId ?? undefined}
-                      onValueChange={(ownerPackageMemberId) =>
-                        onAssignPackageDependencyOwner(dependency.id, ownerPackageMemberId)
-                      }
-                    >
-                      <SelectTrigger className="mt-2 h-8 text-xs">
-                        <SelectValue placeholder="Assign follow-through owner" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {packageServiceCoordinators(selectedPackage.packageTeam, teamMembers).map((owner) => (
-                          <SelectItem key={owner.packageMemberId} value={owner.packageMemberId}>
-                            {owner.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : null}
-                </div>
+                  canManageOwner={canManageOwner}
+                  canRecordFulfillment={canManageDependencies}
+                  counterpartName={packageName(otherId)}
+                  dependency={dependency}
+                  onAssignOwner={(ownerPackageMemberId) =>
+                    onAssignPackageDependencyOwner(dependency.id, ownerPackageMemberId)
+                  }
+                  onRecordFulfillment={(note) =>
+                    onRecordPackageDependencyFulfillment(dependency.id, note)
+                  }
+                  outgoing={outgoing}
+                  ownerName={owner?.name ?? ownerPerson?.name ?? null}
+                  ownerOptions={ownerOptions}
+                />
               );
             })}
           </InspectorSection>

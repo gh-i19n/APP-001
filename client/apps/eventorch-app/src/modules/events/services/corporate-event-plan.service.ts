@@ -562,12 +562,13 @@ export class CorporateEventPlanService {
     eventId: string,
     dependencyId: string,
     status: PackageDependencyStatus,
+    fulfillmentNote?: string,
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<
       ApiResponse<{ readonly id: string }>
     >(
       `/api/v1/events/${eventId}/coordination/package-dependencies/${dependencyId}/status`,
-      { status },
+      { status, ...(fulfillmentNote === undefined ? {} : { fulfillmentNote }) },
     );
     return unwrap(response?.data, "Unable to update the package dependency.");
   }

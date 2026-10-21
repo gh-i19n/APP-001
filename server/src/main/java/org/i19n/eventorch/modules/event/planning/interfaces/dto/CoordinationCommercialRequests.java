@@ -190,7 +190,10 @@ public final class CoordinationCommercialRequests {
     public record ResolvePackageDecision(@NotBlank String resolution) {}
 
     /** Changes whether a dependency is still active in the package graph. */
-    public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
+    public record SetPackageDependencyStatus(
+        @NotNull PackageDependencyStatus status,
+        @Size(max = 1000) String fulfillmentNote
+    ) {}
 
     /** Reserves one funding source against a package. */
     public record CreateAllocation(

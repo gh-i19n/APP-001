@@ -89,7 +89,8 @@ public final class CoordinationCommercialMutationResponse {
         int lagDays,
         boolean blocking,
         String criticality,
-        String status
+        String status,
+        String fulfillmentNote
     ) {
         /** Maps one package dependency into the small mutation response. */
         public static Dependency from(PackageDependency item) {
@@ -103,7 +104,8 @@ public final class CoordinationCommercialMutationResponse {
                 item.getLagDays(),
                 item.isBlocking(),
                 item.getCriticality().name(),
-                item.getStatus().name()
+                item.getStatus().name(),
+                item.getFulfillmentNote()
             );
         }
     }

@@ -69,4 +69,8 @@ public class PackageDependency extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String reason;
+
+    /** Planner note recorded when the enabling handoff is confirmed complete. */
+    @Column(name = "fulfillment_note", columnDefinition = "TEXT")
+    private String fulfillmentNote;
 }

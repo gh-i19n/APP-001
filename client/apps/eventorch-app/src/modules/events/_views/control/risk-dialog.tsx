@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FieldSet } from "@eventorch/ui/components/field";
 import { MainButton } from "@eventorch/ui/lib/button/index";
@@ -103,6 +103,7 @@ interface RiskDialogProperties extends Omit<
   RiskEditFieldsProperties,
   "draft" | "onChange"
 > {
+  readonly packageLeadOwnersReady: boolean;
   readonly risk: EventRisk | "new";
   readonly canManage: boolean;
   readonly canAccept: boolean;
@@ -127,6 +128,8 @@ export function RiskDialog({
   canAccept,
   personName,
   packageName,
+  packageLeadOwners,
+  packageLeadOwnersReady,
   explainEvidence,
   onClose,
   onSave,
@@ -152,12 +155,41 @@ export function RiskDialog({
         ? savedRisk
         : risk;
   const editing = mode !== "review" && canManage;
+  const defaultedPackageIds = useRef(new Set<string>());
   const canEdit =
     canManage &&
     currentRisk?.status !== "CLOSED" &&
     currentRisk?.status !== "DISMISSED";
   const choices =
     currentRisk && canManage ? riskDecisionChoices(currentRisk, canAccept) : [];
+
+  useEffect(() => {
+    const packageId = draft.affectedPackageId;
+    if (
+      !editing ||
+      !packageLeadOwnersReady ||
+      !packageId ||
+      defaultedPackageIds.current.has(packageId)
+    ) {
+      return;
+    }
+
+    defaultedPackageIds.current.add(packageId);
+    const packageLeadUserId = packageLeadOwners[packageId];
+    if (!draft.ownerUserId && packageLeadUserId) {
+      setDraft((current) =>
+        current.ownerUserId || current.affectedPackageId !== packageId
+          ? current
+          : { ...current, ownerUserId: packageLeadUserId },
+      );
+    }
+  }, [
+    draft.affectedPackageId,
+    draft.ownerUserId,
+    editing,
+    packageLeadOwners,
+    packageLeadOwnersReady,
+  ]);
 
   const save = async () => {
     if (pending || !canManage) return;
@@ -254,7 +286,15 @@ export function RiskDialog({
                   onClick={() => {
                     if (currentRisk) {
                       setEditSource(currentRisk);
-                      setDraft(draftFromRisk(currentRisk));
+                      const editDraft = draftFromRisk(currentRisk);
+                      const packageLeadUserId = currentRisk.affectedPackageId
+                        ? packageLeadOwners[currentRisk.affectedPackageId]
+                        : undefined;
+                      setDraft(
+                        !editDraft.ownerUserId && packageLeadUserId
+                          ? { ...editDraft, ownerUserId: packageLeadUserId }
+                          : editDraft,
+                      );
                       setMode("edit");
                     }
                   }}
@@ -305,7 +345,12 @@ export function RiskDialog({
           }}
         >
           <FieldSet disabled={pending}>
-            <RiskEditFields {...editFields} draft={draft} onChange={setDraft} />
+            <RiskEditFields
+              {...editFields}
+              packageLeadOwners={packageLeadOwners}
+              draft={draft}
+              onChange={setDraft}
+            />
           </FieldSet>
         </form>
       ) : currentRisk ? (

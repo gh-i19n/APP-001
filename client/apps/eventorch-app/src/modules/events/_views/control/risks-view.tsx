@@ -69,6 +69,17 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
   const visibleActive = active.filter(matchesMatrixPosition);
   const people = (team.data ?? []).filter((person) => person.userId);
   const packages = workspace.data?.packages ?? [];
+  const packageLeadOwners = Object.fromEntries(
+    packages.flatMap((deliveryPackage) => {
+      const packageLead = deliveryPackage.packageTeam.find(
+        (member) => member.role === "ACCOUNTABLE",
+      );
+      const leadUserId = team.data?.find(
+        (member) => member.id === packageLead?.teamMemberId,
+      )?.userId;
+      return leadUserId ? [[deliveryPackage.id, leadUserId]] : [];
+    }),
+  );
   const personName = (id: string | null) => people.find((person) => person.userId === id)?.name ?? "Unassigned";
   const packageName = (id: string | null) => packages.find((item) => item.id === id)?.name ?? null;
   const explainEvidence = (evidence: string) => {
@@ -162,7 +173,9 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
       canManage={canManage} canAccept={canAccept} personName={personName} packageName={packageName}
       explainEvidence={explainEvidence} onClose={closeRisk} onSave={save} onDecide={decide}
       people={people.flatMap((person) => person.userId ? [{ id: person.userId, name: person.name }] : [])}
-      packages={packages} teamLoading={team.isPending} teamError={team.isError} onRetryTeam={() => { void team.refetch(); }} /> : null}
+      packages={packages} packageLeadOwners={packageLeadOwners}
+      packageLeadOwnersReady={workspace.isSuccess && team.isSuccess}
+      teamLoading={team.isPending} teamError={team.isError} onRetryTeam={() => { void team.refetch(); }} /> : null}
   </PageContainer>;
 }
 

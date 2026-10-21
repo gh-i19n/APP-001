@@ -16,12 +16,13 @@ export interface RiskEditFieldsProperties {
   readonly onChange: (draft: EventRiskDraft) => void;
   readonly people: readonly { readonly id: string; readonly name: string }[];
   readonly packages: readonly { readonly id: string; readonly name: string }[];
+  readonly packageLeadOwners: Readonly<Record<string, string>>;
   readonly teamLoading: boolean;
   readonly teamError: boolean;
   readonly onRetryTeam: () => void;
 }
 
-export function RiskEditFields({ draft, onChange, people, packages, teamLoading, teamError, onRetryTeam }: RiskEditFieldsProperties) {
+export function RiskEditFields({ draft, onChange, people, packages, packageLeadOwners, teamLoading, teamError, onRetryTeam }: RiskEditFieldsProperties) {
   return (
     <FieldGroup className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2")}>
       <Field className={cn("sm:col-span-2")}>
@@ -49,7 +50,23 @@ export function RiskEditFields({ draft, onChange, people, packages, teamLoading,
       <Field>
         <FieldLabel id="risk-package-label">Affected package</FieldLabel>
         <Select value={draft.affectedPackageId ?? "__event__"}
-          onValueChange={(value) => onChange({ ...draft, affectedPackageId: value === "__event__" ? null : value })}>
+          onValueChange={(value) => {
+            const affectedPackageId = value === "__event__" ? null : value;
+            const previousLead = draft.affectedPackageId
+              ? packageLeadOwners[draft.affectedPackageId]
+              : undefined;
+            const ownerFollowsPackageLead =
+              !draft.ownerUserId || draft.ownerUserId === previousLead;
+            onChange({
+              ...draft,
+              affectedPackageId,
+              ownerUserId: ownerFollowsPackageLead
+                ? affectedPackageId
+                  ? packageLeadOwners[affectedPackageId] ?? null
+                  : null
+                : draft.ownerUserId,
+            });
+          }}>
           <SelectTrigger aria-labelledby="risk-package-label" className={cn("w-full")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectGroup>
             <SelectItem value="__event__">Event-wide</SelectItem>

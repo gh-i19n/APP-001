@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.ProcurementPor
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPermission;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventAuthorizationAction;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
@@ -430,6 +431,41 @@ public class EventPermissions {
             idOrSlug,
             dependency.getPredecessorServiceId(),
             dependency.getSuccessorServiceId());
+    }
+
+    /**
+     * Package owners may assign only the handoff owned by their package;
+     * event dependency managers retain authority across the full graph.
+     */
+    @Transactional(readOnly = true)
+    public boolean canAssignPackageDependencyOwner(
+        String idOrSlug,
+        UUID packageId,
+        UUID dependencyId
+    ) {
+        UUID eventId = resolveEventId(idOrSlug);
+        if (eventId == null || packageId == null || dependencyId == null) return false;
+        var dependency = coordinationCommercialPort
+            .findDependencyByIdAndEventId(dependencyId, eventId)
+            .orElse(null);
+        if (dependency == null || !packageId.equals(dependency.getPredecessorPackageId())) {
+            return false;
+        }
+        var sourcePackage = coordinationCommercialPort
+            .findPackageByIdAndEventId(packageId, eventId)
+            .orElse(null);
+        if (sourcePackage == null
+            || sourcePackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED
+            || sourcePackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
+            return false;
+        }
+        return canEventAction(
+            idOrSlug,
+            EventAuthorizationAction.MANAGE_DEPENDENCIES.name())
+            || canPackageAction(
+                idOrSlug,
+                packageId,
+                EventAuthorizationAction.MANAGE_ASSIGNED_PACKAGE.name());
     }
 
     /** Allows submission only to the signed-in active package member who owns the output. */

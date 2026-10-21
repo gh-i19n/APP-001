@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskDecision;
@@ -55,9 +56,11 @@ public class EventRiskService {
     @Transactional
     public EventRiskResponse create(String eventId, EventRiskRequests.Create request) {
         requireManager(eventId);
-        requireRiskDetails(request.ownerUserId(), request.impact(), request.mitigation(), request.reviewDueDate(), null);
+        UUID ownerUserId = resolveOwnerUserId(
+            eventId, request.ownerUserId(), request.affectedPackageId());
+        requireRiskDetails(ownerUserId, request.impact(), request.mitigation(), request.reviewDueDate(), null);
         CorporateEventPlan plan = requirePlan(eventId);
-        validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
+        validateOwnerAndPackage(eventId, ownerUserId, request.affectedPackageId());
         RiskItem item = new RiskItem();
         item.setPlanId(plan.getId());
         item.setRisk(request.risk().trim());
@@ -65,7 +68,7 @@ public class EventRiskService {
         item.setLikelihood(request.likelihood());
         item.setImpact(request.impact());
         item.setMitigation(trim(request.mitigation()));
-        item.setOwnerUserId(request.ownerUserId());
+        item.setOwnerUserId(ownerUserId);
         item.setAffectedPackageId(request.affectedPackageId());
         item.setTriggerCondition(trim(request.triggerCondition()));
         item.setReviewDueDate(request.reviewDueDate());
@@ -85,8 +88,10 @@ public class EventRiskService {
         RiskItem item = requireRisk(eventId, riskId);
         requireVersion(item, request.version());
         requireOpen(item);
-        requireRiskDetails(request.ownerUserId(), request.impact(), request.mitigation(), request.reviewDueDate(), item.getStatus());
-        validateOwnerAndPackage(eventId, request.ownerUserId(), request.affectedPackageId());
+        UUID ownerUserId = resolveOwnerUserId(
+            eventId, request.ownerUserId(), request.affectedPackageId());
+        requireRiskDetails(ownerUserId, request.impact(), request.mitigation(), request.reviewDueDate(), item.getStatus());
+        validateOwnerAndPackage(eventId, ownerUserId, request.affectedPackageId());
         String updatedRisk = request.risk().trim();
         String updatedHeadline = request.headline() == null && item.getRisk().equals(updatedRisk)
             ? item.getHeadline() : headline(request.headline());
@@ -95,7 +100,7 @@ public class EventRiskService {
         item.setLikelihood(request.likelihood());
         item.setImpact(request.impact());
         item.setMitigation(trim(request.mitigation()));
-        item.setOwnerUserId(request.ownerUserId());
+        item.setOwnerUserId(ownerUserId);
         item.setAffectedPackageId(request.affectedPackageId());
         item.setTriggerCondition(trim(request.triggerCondition()));
         item.setReviewDueDate(request.reviewDueDate());
@@ -202,6 +207,22 @@ public class EventRiskService {
             workspace.eventId()).isEmpty()) {
             throw new IllegalArgumentException("Risk owner must belong to this event team.");
         }
+    }
+
+    /** Defaults package-linked risks to that package's accountable lead. */
+    private UUID resolveOwnerUserId(String eventId, UUID requestedOwnerUserId, UUID packageId) {
+        if (requestedOwnerUserId != null || packageId == null) return requestedOwnerUserId;
+
+        var workspace = coordination.getWorkspace(eventId);
+        return workspace.packages().stream()
+            .filter(view -> packageId.equals(view.deliveryPackage().getId()))
+            .flatMap(view -> view.packageTeam().stream())
+            .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .findFirst()
+            .flatMap(lead -> teamMembers.findByIdAndEventId(
+                lead.getTeamMemberId(), workspace.eventId()))
+            .map(member -> member.getUserId())
+            .orElse(null);
     }
 
     private void requireRiskDetails(UUID ownerUserId, Priority impact, String mitigation,

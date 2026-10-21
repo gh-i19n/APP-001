@@ -56,6 +56,7 @@ export function RiskList({
         </>
       ) : (
         <EmptyState
+          icon={<Icon name="Danger" size={20} />}
           title="No risks in this group"
           description="Risks matching this group and the matrix filter will appear here."
           align="start"

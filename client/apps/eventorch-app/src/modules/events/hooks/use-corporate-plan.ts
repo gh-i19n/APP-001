@@ -786,18 +786,29 @@ export function useSetPackageDependencyStatusMutation(eventId?: string) {
       input: {
         readonly dependencyId: string;
         readonly status: PackageDependencyStatus;
+        readonly fulfillmentNote?: string;
+        readonly packageIds?: readonly string[];
       },
     ) =>
       service.setPackageDependencyStatus(
         eventId!,
         input.dependencyId,
         input.status,
+        input.fulfillmentNote,
       ),
     {
-      invalidateQueries: () =>
-        eventId
-          ? [queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId)]
-          : [],
+      invalidateQueries: (_data, input) => {
+        if (!eventId) return [];
+        return [
+          queryKeyRegistry.planning.coordinationCommercialWorkspace(eventId),
+          ...(input.packageIds ?? []).map((packageId) =>
+            queryKeyRegistry.planning.coordinationCommercialPackageWorkspace(
+              eventId,
+              packageId,
+            ),
+          ),
+        ];
+      },
     },
   );
 }

@@ -86,9 +86,9 @@ export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
   PackageDependencyStatus,
   string
 > = {
-  ACTIVE: "Planned prerequisite",
-  SATISFIED: "Satisfied",
-  WAIVED: "Waived",
+  ACTIVE: "Awaiting handoff",
+  SATISFIED: "Handoff fulfilled",
+  WAIVED: "No longer needed",
 };
 
 /** Describes each provider step in the language of sourcing and delivery. */

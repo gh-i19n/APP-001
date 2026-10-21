@@ -339,6 +339,7 @@ export interface PackageDependency {
   readonly criticality: string;
   readonly status: PackageDependencyStatus;
   readonly reason: string | null;
+  readonly fulfillmentNote?: string | null;
 }
 
 export interface ServiceDependency {

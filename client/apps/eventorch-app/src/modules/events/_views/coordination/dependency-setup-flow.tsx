@@ -34,6 +34,7 @@ import {
   useCreatePackageDependencyMutation,
   useCreateServiceDependencyMutation,
   useApplyCoordinationDependencySuggestionsMutation,
+  useGenerateCoordinationDependencySuggestionsMutation,
   useGetCoordinationDependencySuggestionsMutation,
   useSetCoordinationDependencySetupStatusMutation,
   useSetPackageDependencyStatusMutation,
@@ -46,6 +47,7 @@ import type {
   PackageDependency,
   ServiceDependency,
 } from "../../types/coordination-commercial";
+import { PACKAGE_DEPENDENCY_STATUS_LABELS } from "./planner-language";
 
 interface DependencySetupFlowProps {
   readonly eventId: string;
@@ -86,6 +88,7 @@ export function DependencySetupFlow({
     Readonly<Record<string, boolean>>
   >({});
   const [showPreparedLinks, setShowPreparedLinks] = useState(false);
+  const [preparedLinksLoaded, setPreparedLinksLoaded] = useState(false);
   const [loadAttempted, setLoadAttempted] = useState(false);
   const [manualStarted, setManualStarted] = useState(false);
   const [manualKind, setManualKind] = useState<SuggestionKind>("PACKAGE");
@@ -108,6 +111,7 @@ export function DependencySetupFlow({
   const [searchTerm, setSearchTerm] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(SUGGESTION_PAGE_SIZE);
   const load = useGetCoordinationDependencySuggestionsMutation(eventId);
+  const generate = useGenerateCoordinationDependencySuggestionsMutation(eventId);
   const apply = useApplyCoordinationDependencySuggestionsMutation(eventId);
   const setStatus = useSetCoordinationDependencySetupStatusMutation(eventId);
   const createPackageDependency = useCreatePackageDependencyMutation(eventId);
@@ -178,6 +182,7 @@ export function DependencySetupFlow({
       setPackageScope("ALL");
       setSearchTerm("");
       setVisibleLimit(SUGGESTION_PAGE_SIZE);
+      setPreparedLinksLoaded(true);
       setShowPreparedLinks(true);
     },
     [dependencies, serviceDependencies],
@@ -200,6 +205,7 @@ export function DependencySetupFlow({
   useEffect(() => {
     if (!open) {
       setShowPreparedLinks(false);
+      setPreparedLinksLoaded(false);
       setManualStarted(false);
       setManualKind("PACKAGE");
       setManualPredecessorId("");
@@ -215,20 +221,23 @@ export function DependencySetupFlow({
     if (manualOnly) setManualKind("SERVICE");
   }, [manualOnly]);
 
-  /** Keeps the dialog open so the planner can choose an editable package. */
+  /** Switches to manual entry without discarding a saved AI review. */
   const startManual = useCallback(() => {
     const beginManualEntry = () => {
       setShowPreparedLinks(false);
-      setManualKind("PACKAGE");
-      setManualPredecessorId("");
-      setManualSuccessorId("");
-      setManualBlocking(true);
-      setManualReason("");
-      setManualLinkResult(null);
-      setManualAddedCount(0);
+      if (!manualStarted) {
+        setManualKind("PACKAGE");
+        setManualPredecessorId("");
+        setManualSuccessorId("");
+        setManualBlocking(true);
+        setManualReason("");
+        setManualLinkResult(null);
+        setManualAddedCount(0);
+      }
       setManualStarted(true);
     };
-    if (hasDependencyRecords) {
+    // Keep the saved AI draft available when the planner switches to manual entry.
+    if (status === "AI_REVIEW" || hasDependencyRecords) {
       beginManualEntry();
       return;
     }
@@ -237,7 +246,71 @@ export function DependencySetupFlow({
       onError: (error) =>
         feedback.error(error, "Could not open manual link setup. Try again."),
     });
-  }, [hasDependencyRecords, setStatus]);
+  }, [hasDependencyRecords, manualStarted, setStatus, status]);
+
+  /** Returns to the saved draft; a new draft can only be prepared before manual editing starts. */
+  const reviewAiSuggestions = () => {
+    if (status === "AI_REVIEW") {
+      if (preparedLinksLoaded) {
+        const availableSuggestions = suggestions.filter((item) =>
+          item.kind === "PACKAGE"
+            ? !dependencies.some(
+                (link) =>
+                  link.status !== "WAIVED" &&
+                  link.predecessorPackageId === item.predecessorId &&
+                  link.successorPackageId === item.successorId,
+              )
+            : !serviceDependencies.some(
+                (link) =>
+                  link.status !== "WAIVED" &&
+                  link.predecessorServiceId === item.predecessorId &&
+                  link.successorServiceId === item.successorId,
+              ),
+        );
+        const availableIds = new Set(availableSuggestions.map((item) => item.id));
+        setSuggestions(availableSuggestions);
+        setSelectedIds(
+          (current) => new Set([...current].filter((id) => availableIds.has(id))),
+        );
+        setReasons((current) =>
+          Object.fromEntries(
+            Object.entries(current).filter(([id]) => availableIds.has(id)),
+          ),
+        );
+        setBlockingChoices((current) =>
+          Object.fromEntries(
+            Object.entries(current).filter(([id]) => availableIds.has(id)),
+          ),
+        );
+        setSuggestionKind((current) =>
+          availableSuggestions.some((item) => item.kind === current) ||
+          availableSuggestions.length === 0
+            ? current
+            : availableSuggestions[0].kind,
+        );
+        setShowPreparedLinks(true);
+        return;
+      }
+      load.mutate(undefined, {
+        onSuccess: (result) => displayPreparedLinks(result),
+        onError: (error) =>
+          feedback.error(
+            error,
+            "Could not load AI suggestions. Your manual entry is still available.",
+          ),
+      });
+      return;
+    }
+
+    generate.mutate(undefined, {
+      onSuccess: (result) => displayPreparedLinks(result),
+      onError: (error) =>
+        feedback.error(
+          error,
+          "Could not prepare AI suggestions. Your manual entry is still available.",
+        ),
+    });
+  };
 
   /** Remembers that setup was postponed without changing dependency records. */
   const defer = () =>
@@ -332,6 +405,7 @@ export function DependencySetupFlow({
 
   const isBusy =
     load.isPending ||
+    generate.isPending ||
     apply.isPending ||
     setStatus.isPending ||
     createPackageDependency.isPending ||
@@ -691,6 +765,24 @@ export function DependencySetupFlow({
     return (
       <div className="flex flex-col gap-5">
         <InlineNotice
+          actions={
+            !manualOnly &&
+            (status === "AI_REVIEW" || status === "NOT_STARTED" || status === "DEFERRED") ? (
+              <MainButton
+                icon={<Icon name="MagicStar" size={16} />}
+                isDisabled={isBusy}
+                isLeftIconVisible
+                isLoading={load.isPending || generate.isPending}
+                size="sm"
+                variant="outline"
+                onClick={reviewAiSuggestions}
+              >
+                {status === "AI_REVIEW"
+                  ? "Review saved AI suggestions"
+                  : "Get AI suggestions"}
+              </MainButton>
+            ) : undefined
+          }
           icon={<Icon name="InfoCircle" size={16} />}
           title="Add package and service links"
           tone="info"
@@ -896,10 +988,11 @@ export function DependencySetupFlow({
       >
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">
+            <Badge className="font-normal" variant="outline">
               {dependency.blocking ? "Must happen first" : "Coordination"}
             </Badge>
             <Badge
+              className="font-normal"
               variant={
                 status === "ACTIVE"
                   ? "warning"
@@ -908,11 +1001,7 @@ export function DependencySetupFlow({
                     : "secondary"
               }
             >
-              {status === "SATISFIED"
-                ? "Ready"
-                : status === "WAIVED"
-                  ? "No longer needed"
-                  : "Active"}
+              {PACKAGE_DEPENDENCY_STATUS_LABELS[status]}
             </Badge>
             <MainButton
               className="ml-auto shrink-0"
@@ -1268,9 +1357,12 @@ export function DependencySetupFlow({
               <MainButton
                 isDisabled={isBusy}
                 variant="outline"
-                onClick={startManual}
+                onClick={() => {
+                  if (manualStarted) setShowPreparedLinks(false);
+                  else startManual();
+                }}
               >
-                Add a link
+                {manualStarted ? "Return to manual entry" : "Add a link"}
               </MainButton>
               <MainButton
                 isDisabled={isBusy}

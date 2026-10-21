@@ -402,12 +402,6 @@ export function DeliveryPackageWorkspaceDialog({
       currentTeamMemberId,
       "MANAGE_ASSIGNED_PACKAGE",
     );
-  const dependencyPackageUnavailable = ["CLOSED", "CANCELLED"]
-    .includes(deliveryPackage.lifecycleStatus);
-  const canManageCrossPackageDependencies = !dependencyPackageUnavailable && canEventAction(
-    authorizationSnapshot,
-    "MANAGE_DEPENDENCIES",
-  );
   const canManagePackageTeam =
     !confirmedPlanLocked &&
     canPackage(
@@ -2252,7 +2246,6 @@ export function DeliveryPackageWorkspaceDialog({
                     eventId={eventId}
                     deliveryPackage={deliveryPackage}
                     canManagePackage={canManagePackage}
-                    canManageDependencies={canManageCrossPackageDependencies}
                     coordinators={serviceCoordinatorOptions}
                     ownerNameById={packageMemberNameById}
                     packageNameById={

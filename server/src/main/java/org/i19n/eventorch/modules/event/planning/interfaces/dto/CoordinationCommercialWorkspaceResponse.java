@@ -444,7 +444,8 @@ public record CoordinationCommercialWorkspaceResponse(
         boolean blocking,
         String criticality,
         String status,
-        String reason
+        String reason,
+        String fulfillmentNote
     ) {
         /** Maps one package graph edge into its API shape. */
         static PackageDependencyDto from(PackageDependency item) {
@@ -459,7 +460,8 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.isBlocking(),
                 item.getCriticality().name(),
                 item.getStatus().name(),
-                item.getReason()
+                item.getReason(),
+                item.getFulfillmentNote()
             );
         }
     }

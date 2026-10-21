@@ -3,6 +3,7 @@
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 
 import { AppDialog } from '@eventorch/ui/components/app-dialog'
+import { Badge } from '@eventorch/ui/components/badge'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { Input } from '@eventorch/ui/components/input'
 import {
@@ -22,16 +23,15 @@ import { useState } from 'react'
 import { feedback } from '@/lib/tools/feedback'
 import {
   useAssignPackageDecisionOwnerMutation,
-  useAssignPackageDependencyOwnerMutation,
   useCreatePackageDecisionMutation,
   useResolvePackageDecisionMutation,
-  useSetPackageDependencyStatusMutation,
 } from '../../hooks/use-corporate-plan'
 import type {
   DeliveryPackage,
   PackageDecision,
 } from '../../types/coordination-commercial'
 import type { PackageMemberOption } from './package-team-options'
+import { PACKAGE_DEPENDENCY_STATUS_LABELS } from './planner-language'
 
 type DecisionDialogState =
   | { readonly kind: 'create' }
@@ -43,7 +43,6 @@ interface PackageDecisionsDependenciesPanelProps {
   readonly eventId: string
   readonly deliveryPackage: DeliveryPackage
   readonly canManagePackage: boolean
-  readonly canManageDependencies: boolean
   readonly coordinators: readonly PackageMemberOption[]
   readonly ownerNameById: ReadonlyMap<string, string>
   readonly packageNameById: ReadonlyMap<string, string>
@@ -68,7 +67,6 @@ export function PackageDecisionsDependenciesPanel({
   eventId,
   deliveryPackage,
   canManagePackage,
-  canManageDependencies,
   coordinators,
   ownerNameById,
   packageNameById,
@@ -78,8 +76,6 @@ export function PackageDecisionsDependenciesPanel({
   const createDecision = useCreatePackageDecisionMutation(eventId)
   const assignDecisionOwner = useAssignPackageDecisionOwnerMutation(eventId)
   const resolveDecision = useResolvePackageDecisionMutation(eventId)
-  const assignDependencyOwner = useAssignPackageDependencyOwnerMutation(eventId)
-  const setDependencyStatus = useSetPackageDependencyStatusMutation(eventId)
   const [dialog, setDialog] = useState<DecisionDialogState>(null)
   const [title, setTitle] = useState('')
   const [context, setContext] = useState('')
@@ -148,9 +144,7 @@ export function PackageDecisionsDependenciesPanel({
   }
 
   const mutationPending =
-    assignDecisionOwner.isPending ||
-    assignDependencyOwner.isPending ||
-    setDependencyStatus.isPending
+    assignDecisionOwner.isPending
 
   return (
     <section className={cn('space-y-8')}>
@@ -308,82 +302,43 @@ export function PackageDecisionsDependenciesPanel({
               return (
                 <article className={cn('rounded-lg bg-surface-subtle p-4 border border-border')} key={dependency.id}>
                   <div className={cn('flex items-start justify-between gap-3')}>
-                    <div>
+                    <div className={cn('min-w-0')}>
                       <p className={cn('m-0 text-sm font-medium text-foreground')}>
-                        {outgoing ? 'Enables' : 'Waiting for'}{' '}
+                        {dependency.blocking
+                          ? outgoing ? 'Provides work needed by' : 'Waiting for work from'
+                          : 'Coordinates with'}{' '}
                         {packageNameById.get(otherPackageId) ?? 'another package'}
                       </p>
                       <p className={cn('m-0 mt-1 text-xs text-foreground-muted')}>
-                        {dependency.reason ?? 'No dependency condition was recorded.'}
+                        <span className={cn('font-medium text-foreground-muted')}>
+                          Handoff requirement:{' '}
+                        </span>
+                        {dependency.reason?.trim() || 'No handoff requirement was recorded.'}
                       </p>
                     </div>
-                    <span className={cn('shrink-0 text-xs text-foreground-muted')}>
-                      {dependency.status.toLowerCase()}
-                    </span>
+                    <Badge
+                      className={cn('h-5 shrink-0 px-1.5 py-0 text-xs font-normal')}
+                      variant={
+                        dependency.status === 'ACTIVE'
+                          ? 'warning'
+                          : dependency.status === 'SATISFIED'
+                            ? 'success'
+                            : 'secondary'
+                      }
+                    >
+                      {PACKAGE_DEPENDENCY_STATUS_LABELS[dependency.status]}
+                    </Badge>
                   </div>
 
-                  <div className={cn('mt-3')}>
-                    {outgoing && dependency.status === 'ACTIVE' && canManagePackage ? (
-                      <Select
-                        disabled={mutationPending}
-                        value={dependency.ownerPackageMemberId ?? undefined}
-                        onValueChange={(nextOwnerId) =>
-                          assignDependencyOwner.mutate(
-                            {
-                              packageId: deliveryPackage.id,
-                              dependencyId: dependency.id,
-                              ownerPackageMemberId: nextOwnerId,
-                            },
-                            {
-                              onError: (error) => feedback.error(
-                                error,
-                                'Unable to reassign dependency follow-through.',
-                              ),
-                            },
-                          )
-                        }
-                      >
-                        <SelectTrigger className={cn('w-full text-xs')}>
-                          <SelectValue placeholder='Choose follow-through owner' />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {coordinators.map((coordinator) => (
-                            <SelectItem key={coordinator.packageMemberId} value={coordinator.packageMemberId}>
-                              {coordinator.name} — {coordinator.responsibility}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p className={cn('m-0 text-xs text-foreground-muted')}>
-                        Follow-through: {dependency.ownerPackageMemberId
-                          ? ownerNameById.get(dependency.ownerPackageMemberId) ?? 'Enabling service coordinator'
-                          : 'Not assigned'}
-                      </p>
-                    )}
-                  </div>
-
-                  {dependency.status === 'ACTIVE' && canManageDependencies ? (
-                    <div className={cn('mt-3 flex justify-end')}>
-                      <MainButton
-                        isDisabled={setDependencyStatus.isPending || !dependency.ownerPackageMemberId}
-                        size='sm'
-                        variant='outline'
-                        onClick={() =>
-                          setDependencyStatus.mutate(
-                            { dependencyId: dependency.id, status: 'SATISFIED' },
-                            {
-                              onError: (error) => feedback.error(
-                                error,
-                                'Unable to satisfy this dependency.',
-                              ),
-                            },
-                          )
-                        }
-                      >
-                        Mark satisfied
-                      </MainButton>
-                    </div>
+                  <p className={cn('m-0 mt-3 text-xs text-foreground-muted')}>
+                    Handoff owner: {dependency.ownerPackageMemberId
+                      ? ownerNameById.get(dependency.ownerPackageMemberId) ?? 'Former package member'
+                      : 'Not assigned'}
+                  </p>
+                  {dependency.fulfillmentNote ? (
+                    <p className={cn('m-0 mt-2 break-words text-xs leading-relaxed text-foreground-muted')}>
+                      Planner note: {dependency.fulfillmentNote}
+                    </p>
                   ) : null}
                 </article>
               )

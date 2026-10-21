@@ -242,7 +242,7 @@ public class DeliveryPackageController {
 
     /** Reassigns dependency follow-through within its enabling package team. */
     @PatchMapping("/packages/{packageId}/dependencies/{dependencyId}/owner")
-    @PreAuthorize("@eventPerms.canPackageAction(#eventId, #packageId, 'MANAGE_ASSIGNED_PACKAGE')")
+    @PreAuthorize("@eventPerms.canAssignPackageDependencyOwner(#eventId, #packageId, #dependencyId)")
     public ResponseEntity<ApiResponse<CoordinationCommercialMutationResponse.Dependency>>
     assignDependencyOwner(
         @PathVariable String eventId,
@@ -267,7 +267,8 @@ public class DeliveryPackageController {
     ) {
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.Dependency.from(
-                commandService.setDependencyStatus(eventId, dependencyId, request.status()))));
+                commandService.setDependencyStatus(
+                    eventId, dependencyId, request.status(), request.fulfillmentNote()))));
     }
 
     /** Freezes the executable plan and moves the event into Control atomically. */

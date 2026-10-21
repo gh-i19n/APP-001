@@ -980,6 +980,17 @@ public class DeliveryPackageCommandService {
         UUID dependencyId,
         PackageDependencyStatus status
     ) {
+        return setDependencyStatus(eventIdOrSlug, dependencyId, status, null);
+    }
+
+    /** Records dependency state and requires a planner note for fulfillment. */
+    @Transactional
+    public PackageDependency setDependencyStatus(
+        String eventIdOrSlug,
+        UUID dependencyId,
+        PackageDependencyStatus status,
+        String fulfillmentNote
+    ) {
         Event event = requireEvent(eventIdOrSlug);
         CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
         if (status == null) throw new IllegalArgumentException("Dependency status is required.");
@@ -998,10 +1009,22 @@ public class DeliveryPackageCommandService {
                 dependency.getPredecessorPackageId(),
                 dependency.getSuccessorPackageId());
         }
-        if (status == PackageDependencyStatus.SATISFIED
-            && dependency.getOwnerPackageMemberId() == null) {
-            throw new IllegalStateException(
-                "Assign the enabling package member before satisfying this dependency.");
+        if (status == PackageDependencyStatus.SATISFIED) {
+            if (dependency.getOwnerPackageMemberId() == null) {
+                throw new IllegalStateException(
+                    "Assign the enabling package member before recording this handoff as fulfilled.");
+            }
+            String note = trimToNull(fulfillmentNote);
+            if (note == null) {
+                throw new IllegalArgumentException(
+                    "Add a note describing the completed handoff before marking it fulfilled.");
+            }
+            if (note.length() > 1000) {
+                throw new IllegalArgumentException("The fulfillment note must be 1000 characters or fewer.");
+            }
+            dependency.setFulfillmentNote(note);
+        } else {
+            dependency.setFulfillmentNote(null);
         }
         dependency.setStatus(status);
         PackageDependency saved = commercialPort.saveDependency(dependency);
@@ -1034,7 +1057,10 @@ public class DeliveryPackageCommandService {
         UUID ownerPackageMemberId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage predecessor = requireMutablePackage(event, packageId);
+        // Handoff ownership is an operational coordination field. A confirmed
+        // plan may still need its team to carry that work through, so only
+        // closed or archived packages are immutable here.
+        DeliveryPackage predecessor = requireDependencyPackage(event, packageId);
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
