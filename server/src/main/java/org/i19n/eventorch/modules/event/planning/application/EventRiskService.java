@@ -151,7 +151,13 @@ public class EventRiskService {
         }
         if (request.status() != RiskStatus.DISMISSED && request.status() != RiskStatus.CLOSED
             && item.getOwnerUserId() == null) {
-            throw new IllegalArgumentException("Assign an accountable owner before advancing this risk.");
+            UUID packageLeadUserId = resolveOwnerUserId(
+                eventId, null, item.getAffectedPackageId());
+            if (packageLeadUserId == null) {
+                throw new IllegalArgumentException(
+                    "Assign an accountable owner before advancing this risk.");
+            }
+            item.setOwnerUserId(packageLeadUserId);
         }
         if (request.status() == RiskStatus.ACTIVE
             && (item.getImpact() == Priority.HIGH || item.getImpact() == Priority.CRITICAL)

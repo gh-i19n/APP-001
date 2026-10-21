@@ -12,10 +12,12 @@ journey without seeing related risk candidates.
 
 ## Decision
 
-- After a new AI dependency draft is successfully prepared, start the existing
-  AI risk suggestion workflow for the event when the current user has
-  `MANAGE_RISKS` access. Do not run it when a saved dependency draft is merely
-  reopened, when links are entered manually, or when a draft fails to prepare.
+- After the planner applies one or more links from an AI dependency draft,
+  start the existing AI risk suggestion workflow for the event when the current
+  user has `MANAGE_RISKS` access. Run it after saving so the risk review can
+  consider the links that were actually approved. Do not run it when a saved
+  dependency draft is merely reopened, when links are entered manually, when no
+  suggested links are selected, or when applying the links fails.
 - Keep the permission boundary unchanged. `MANAGE_DEPENDENCIES` alone does not
   grant permission to create risk suggestions. The existing risk endpoint
   remains the authorization boundary.
@@ -30,8 +32,9 @@ journey without seeing related risk candidates.
 
 ## Consequences
 
-- A successful dependency AI pass also starts a risk AI pass for authorized
-  planners, reducing the chance that related delivery risks are missed.
+- Applying AI-suggested links also starts a risk AI pass for authorized
+  planners, reducing the chance that related delivery risks are missed and
+  ensuring the risk review sees the saved links.
 - Dependency setup can finish even if risk suggestions are unavailable; the
   planner can retry from Risks without losing dependency suggestions.
 - The additional AI pass uses the existing risk suggestion endpoint and its

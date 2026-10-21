@@ -55,13 +55,21 @@ export function useEventRiskActions(eventId: string) {
   const refreshHeadlines = headlines.mutateAsync;
   const suggestWithAi = useCallback(async () => {
     const suggestedRisks = await suggestRisks(undefined);
+    const candidateCount = suggestedRisks.filter(
+      (risk) => risk.status === "CANDIDATE",
+    ).length;
     try {
       return {
         risks: await refreshHeadlines(undefined),
         headlinesRefreshed: true,
+        candidateCount,
       };
     } catch {
-      return { risks: suggestedRisks, headlinesRefreshed: false };
+      return {
+        risks: suggestedRisks,
+        headlinesRefreshed: false,
+        candidateCount,
+      };
     }
   }, [refreshHeadlines, suggestRisks]);
   const create = useServiceMutation(

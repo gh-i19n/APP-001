@@ -20,7 +20,7 @@ import { canEventAction } from "../../lib/event-authorization";
 import type { EventRisk, EventRiskDraft, EventRiskStatus } from "../../types/event-risk";
 
 const openStatuses: EventRiskStatus[] = ["ACTIVE", "TREATING", "MONITORING", "ESCALATED", "REALIZED", "ACCEPTED"];
-function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly stage: "coordination" | "control" }) {
+function RiskRegister({ eventId }: { readonly eventId: string }) {
   const risksQuery = useEventRisks(eventId);
   const authorization = useEventAuthorization(eventId);
   const team = useEventTeamMembers(eventId);
@@ -121,10 +121,6 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
   };
 
   return <PageContainer as="section" className={cn("pb-12 pt-6")}>
-    {stage === "coordination" ? <div className={cn("mb-4")}>
-      <MainButton href={`/events/${eventId}/coordination/readiness`} icon={<Icon name="ArrowLeft" size={15} />}
-        isLeftIconVisible variant="ghost" size="sm">Back to readiness</MainButton>
-    </div> : null}
     <PageHeader title="Risk review"
       description="Review issues the software finds. Add relevant ones to the risk register and assign an owner."
       />
@@ -187,5 +183,5 @@ function RiskRegister({ eventId, stage }: { readonly eventId: string; readonly s
 
 export function RisksView({ stage = "control" }: { readonly stage?: "coordination" | "control" }) {
   const params = useParams<{ eventId: string }>();
-  return <DesignShell active={stage}><RiskRegister eventId={params.eventId} stage={stage} /></DesignShell>;
+  return <DesignShell active={stage}><RiskRegister eventId={params.eventId} /></DesignShell>;
 }

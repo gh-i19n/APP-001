@@ -59,7 +59,7 @@ export function RiskList({
           icon={<Icon name="Danger" size={20} />}
           title="No risks in this group"
           description="Risks matching this group and the matrix filter will appear here."
-          align="start"
+          align="center"
         />
       )}
     </section>

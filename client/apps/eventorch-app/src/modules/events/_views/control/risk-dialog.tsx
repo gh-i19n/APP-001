@@ -59,13 +59,18 @@ function getDecisionRequirements(
   risk: EventRisk,
   status: EventRiskStatus,
   note: string,
+  effectiveOwnerUserId: string | null,
 ) {
   const noteError = note.trim()
     ? null
     : "Add a decision note explaining why you chose this option.";
   const issues: string[] = [];
 
-  if (status !== "DISMISSED" && status !== "CLOSED" && !risk.ownerUserId) {
+  if (
+    status !== "DISMISSED" &&
+    status !== "CLOSED" &&
+    !effectiveOwnerUserId
+  ) {
     issues.push(
       "Assign an accountable owner in Edit details before advancing this risk.",
     );
@@ -154,6 +159,11 @@ export function RiskDialog({
       : savedRisk && savedRisk.version >= risk.version
         ? savedRisk
         : risk;
+  const currentOwnerUserId =
+    currentRisk?.ownerUserId ??
+    (currentRisk?.affectedPackageId
+      ? packageLeadOwners[currentRisk.affectedPackageId]
+      : null);
   const editing = mode !== "review" && canManage;
   const defaultedPackageIds = useRef(new Set<string>());
   const canEdit =
@@ -210,7 +220,12 @@ export function RiskDialog({
   const decide = async () => {
     if (!currentRisk || !decision || !choices.includes(decision) || pending)
       return;
-    const requirements = getDecisionRequirements(currentRisk, decision, note);
+    const requirements = getDecisionRequirements(
+      currentRisk,
+      decision,
+      note,
+      currentOwnerUserId ?? null,
+    );
     setNoteError(requirements.noteError);
     setDecisionErrors(requirements.issues);
     if (requirements.noteError)
@@ -356,7 +371,7 @@ export function RiskDialog({
       ) : currentRisk ? (
         <RiskReviewContent
           risk={currentRisk}
-          personName={personName(currentRisk.ownerUserId)}
+          personName={personName(currentOwnerUserId ?? null)}
           packageName={packageName(currentRisk.affectedPackageId)}
           evidence={
             currentRisk.evidence ? explainEvidence(currentRisk.evidence) : null

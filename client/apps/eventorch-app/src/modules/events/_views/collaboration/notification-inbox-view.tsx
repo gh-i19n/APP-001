@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, AlertDescription, AlertTitle } from "@eventorch/ui/components/alert";
+import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { Skeleton } from "@eventorch/ui/components/skeleton";
@@ -12,6 +13,7 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
 } from "../../hooks/use-collaboration";
+import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { EventCatalogShell } from "../../components/event-catalog-shell";
 import {
   NotificationFeedItem,
@@ -24,6 +26,7 @@ const PAGE_SIZE = 25;
 export function NotificationInboxView() {
   const searchParams = useSearchParams();
   const eventId = searchParams.get("eventId") || undefined;
+  const eventDetails = useEventAuthorization(eventId);
   const [page, setPage] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const feed = useEventNotifications(eventId, {
@@ -34,6 +37,10 @@ export function NotificationInboxView() {
   const markRead = useMarkNotificationRead(eventId);
   const markAllRead = useMarkAllNotificationsRead(eventId);
   const data = feed.data;
+  const eventName =
+    eventDetails.data?.name ??
+    data?.items.find((notification) => notification.eventName)?.eventName ??
+    "Event";
 
   useEffect(() => {
     if (!feed.isFetching && data?.items.length === 0 && page > 0) {
@@ -111,13 +118,24 @@ export function NotificationInboxView() {
       contentClassName="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-10"
       notificationEventId={eventId}
     >
+      {eventId ? (
+        <BreadcrumbTrail
+          ariaLabel="Notification navigation"
+          className="mb-4 min-w-0 max-w-full overflow-x-auto"
+          items={[
+            { label: "Events", href: "/events" },
+            { label: eventName, href: `/events/${eventId}/overview` },
+            { label: "Notifications" },
+          ]}
+        />
+      ) : null}
       <PageHeader
         description={
           eventId
             ? "Updates and decisions for this event, in one place."
             : "Updates and decisions across the events you work on."
         }
-        eyebrow={eventId ? "This event" : "Your workspace"}
+        eyebrow={eventId ? undefined : "Your workspace"}
         title="Notifications"
       />
       {toolbar}
@@ -147,7 +165,6 @@ export function NotificationInboxView() {
           </Alert>
         ) : !data?.items.length ? (
           <EmptyState
-            align="start"
             className="bg-surface"
             description={
               unreadOnly

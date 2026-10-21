@@ -63,7 +63,6 @@ import {
   type EventAuthorizationSnapshot,
 } from "../../lib/event-authorization";
 import { DesignShell } from "../dashboards/shared/design-shell";
-import { startRiskSuggestionsAfterDependencyDraft } from "../../lib/event-risk-workflows";
 import { EventGlobalSearch } from "../dashboards/shared/event-global-search";
 import {
   BUDGET_TREATMENT_LABELS,
@@ -426,19 +425,13 @@ function PackagePlanningCanvas({
         setLoadedSuggestionStatus(`${eventId}:AI_REVIEW`);
         setSuggestionLoadFailed(false);
         setSuggestionGenerationFailed(false);
-        startRiskSuggestionsAfterDependencyDraft(
-          canManageRiskLayout,
-          riskActions.suggestWithAi,
-        );
       },
       onError: () => setSuggestionGenerationFailed(true),
     });
   }, [
-    canManageRiskLayout,
     dependencyScopeKey,
     eventId,
     generateSuggestionDraft,
-    riskActions.suggestWithAi,
   ]);
   useEffect(() => {
     if (

@@ -31,7 +31,7 @@ import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { canEventAction } from "../../lib/event-authorization";
-import { startRiskSuggestionsAfterDependencyDraft } from "../../lib/event-risk-workflows";
+import { startRiskSuggestionsAfterDependenciesApplied } from "../../lib/event-risk-workflows";
 import {
   useEventAuthorization,
   useEventRiskActions,
@@ -325,10 +325,6 @@ export function DependencySetupFlow({
     try {
       const result = await generate.mutateAsync(undefined);
       displayPreparedLinks(result);
-      startRiskSuggestionsAfterDependencyDraft(
-        canManageRisks,
-        riskActions.suggestWithAi,
-      );
     } catch (error) {
       feedback.error(
         error,
@@ -393,6 +389,12 @@ export function DependencySetupFlow({
       }));
     apply.mutate(selected, {
       onSuccess: () => {
+        if (selected.length > 0) {
+          startRiskSuggestionsAfterDependenciesApplied(
+            canManageRisks,
+            riskActions.suggestWithAi,
+          );
+        }
         setStatus.mutate("COMPLETED", {
           onSuccess: () => {
             onOpenChange(false);
@@ -1321,7 +1323,8 @@ export function DependencySetupFlow({
           !next &&
           !manualOnly &&
           status === "NOT_STARTED" &&
-          !hasDependencyRecords
+          !hasDependencyRecords &&
+          !generate.isPending
         ) {
           defer();
           return;
@@ -1426,8 +1429,8 @@ export function DependencySetupFlow({
           )
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
-          <MainButton isDisabled={isBusy} variant="ghost" onClick={defer}>
-            Do this later
+            <MainButton isDisabled={isBusy} variant="ghost" onClick={defer}>
+              Do this later
             </MainButton>
             <div className="flex flex-wrap justify-end gap-2">
               <MainButton
@@ -1436,6 +1439,17 @@ export function DependencySetupFlow({
                 onClick={startManual}
               >
                 Add links yourself
+              </MainButton>
+              <MainButton
+                icon={<Icon name="MagicStar" size={16} />}
+                isDisabled={isBusy}
+                isLeftIconVisible
+                isLoading={generate.isPending}
+                onClick={reviewAiSuggestions}
+              >
+                {status === "AI_REVIEW"
+                  ? "Review saved AI suggestions"
+                  : "Get AI suggestions"}
               </MainButton>
             </div>
           </div>
@@ -1537,8 +1551,28 @@ export function DependencySetupFlow({
               reopen this editor to try loading the saved set again.
             </InlineNotice>
           ) : null}
+          {generate.isPending ? (
+            <InlineNotice
+              icon={<Icon name="MagicStar" size={16} />}
+              title="Getting AI suggestions"
+              tone="info"
+            >
+              The approved plans are being reviewed. You will choose which
+              suggested links to add.
+            </InlineNotice>
+          ) : null}
+          {generate.isError && !generate.isPending ? (
+            <InlineNotice
+              icon={<Icon name="Warning2" size={16} />}
+              title="AI suggestions are unavailable"
+              tone="warning"
+            >
+              No links were added. Try again, or add the links yourself.
+            </InlineNotice>
+          ) : null}
           <p className="m-0">
-            Add the links that connect the work:
+            AI can suggest links from the approved plans. Review each one before
+            it is added.
           </p>
           <ul className="m-0 list-disc pl-5">
             <li>
