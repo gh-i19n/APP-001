@@ -4,6 +4,7 @@ import org.i19n.eventorch.modules.event.planning.application.CoordinationCommerc
 import org.i19n.eventorch.modules.event.planning.application.extraction.CommercialPositionCalculator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.DeemedAcceptanceEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PackageSubmissionReadinessEvaluator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageConditionEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
@@ -17,7 +18,6 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeci
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
-import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 
 import java.util.List;
@@ -212,6 +212,7 @@ public record CoordinationCommercialWorkspaceResponse(
         String lifecycleStatus,
         String health,
         String healthReason,
+        List<PackageConditionSignalDto> conditionSignals,
         String reviewFeedback,
         String budgetTreatment,
         String reportingCategory,
@@ -247,11 +248,15 @@ public record CoordinationCommercialWorkspaceResponse(
             DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
         ) {
             DeliveryPackage item = view.deliveryPackage();
+            var condition = PackageConditionEvaluator.evaluate(
+                item,
+                view.serviceEngagements(),
+                view.deliverables(),
+                view.tasks(),
+                view.decisions(),
+                eventToday);
             PackageAttentionDto attention = PackageAttentionDto.from(
                 view.tasks(), view.decisions(), view.dependencies(), item.getId(), eventToday);
-            String effectiveHealth = "BLOCKED".equals(attention.state())
-                ? PackageHealth.BLOCKED.name()
-                : item.getHealth().name();
             var submissionReadiness = PackageSubmissionReadinessEvaluator.evaluate(view, eventStart);
             return new DeliveryPackageDto(
                 item.getId(),
@@ -262,8 +267,13 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getScope(),
                 item.getDeliveryStrategy().name(),
                 item.getLifecycleStatus().name(),
-                effectiveHealth,
+                condition.health().name(),
                 item.getHealthReason(),
+                condition.signals().stream()
+                    .map(signal -> new PackageConditionSignalDto(
+                        signal.sourceType(), signal.sourceId(), signal.title(), signal.detail(),
+                        signal.tab(), signal.severity().name()))
+                    .toList(),
                 item.getReviewFeedback(),
                 item.getBudgetTreatment().name(),
                 item.getReportingCategory(),
@@ -292,6 +302,16 @@ public record CoordinationCommercialWorkspaceResponse(
             );
         }
     }
+
+    /** A child record that currently raises this package's condition. */
+    public record PackageConditionSignalDto(
+        String sourceType,
+        UUID sourceId,
+        String title,
+        String detail,
+        String tab,
+        String severity
+    ) {}
 
     /** Canonical package-specific checks used by both the UI and submit guard. */
     public record PackageSubmissionReadinessDto(

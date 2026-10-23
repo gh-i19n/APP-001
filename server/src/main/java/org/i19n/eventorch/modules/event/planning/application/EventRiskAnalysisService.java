@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.i19n.eventorch.modules.event.planning.application.extraction.ControlExceptionEvaluator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageConditionEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import java.util.HashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -147,20 +149,30 @@ public class EventRiskAnalysisService {
         var plan = plans.findFirstByEventIdOrderByCreatedAtDesc(workspace.eventId())
             .orElseThrow(() -> new NoSuchElementException("This event has no planning record yet."));
         String phase = riskPhase(workspace.coordinationPlan());
-        Map<UUID, DeliveryPackage> packages = workspace.packages().stream()
+        Map<UUID, CoordinationCommercialQueryService.PackageView> packageViews = workspace.packages().stream()
+            .collect(Collectors.toMap(view -> view.deliveryPackage().getId(), Function.identity()));
+        Map<UUID, PackageConditionEvaluator.Assessment> conditions = new HashMap<>();
+        packageViews.values().forEach(view -> conditions.put(
+            view.deliveryPackage().getId(),
+            PackageConditionEvaluator.evaluate(
+                view.deliveryPackage(), view.serviceEngagements(), view.deliverables(),
+                view.tasks(), view.decisions(), workspace.eventToday())));
+        Map<UUID, DeliveryPackage> packages = packageViews.values().stream()
             .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
             .collect(Collectors.toMap(DeliveryPackage::getId, Function.identity()));
         Set<String> observed = new HashSet<>();
 
         for (DeliveryPackage item : packages.values()) {
-            if (!item.isActive() || item.getHealth() == PackageHealth.ON_TRACK) continue;
-            boolean blocked = item.getHealth() == PackageHealth.BLOCKED;
+            PackageConditionEvaluator.Assessment condition = conditions.get(item.getId());
+            if (!item.isActive() || condition == null
+                || condition.health() == PackageHealth.ON_TRACK) continue;
+            boolean blocked = condition.health() == PackageHealth.BLOCKED;
             observed.add("PACKAGE_HEALTH:" + item.getId());
             signal(plan.getId(), phase, "PACKAGE_HEALTH:" + item.getId(), "DELIVERY_HEALTH",
                 item.getId(), item.getId(),
                 item.getName() + (blocked ? " is blocked" : " may miss its delivery outcome"),
-                "Package health: " + item.getHealth() + ". " + safe(item.getHealthReason()),
-                "Package health remains " + item.getHealth() + ".",
+                "Package condition: " + condition.health() + ". " + condition.summary(item),
+                "Package condition remains " + condition.health() + ".",
                 blocked ? Priority.HIGH : Priority.MEDIUM,
                 blocked ? Priority.HIGH : Priority.MEDIUM,
                 blocked ? "HIGH" : "MEDIUM");
@@ -171,17 +183,20 @@ public class EventRiskAnalysisService {
             DeliveryPackage before = packages.get(link.getPredecessorPackageId());
             DeliveryPackage after = packages.get(link.getSuccessorPackageId());
             if (before == null || after == null || !before.isActive() || !after.isActive()) continue;
-            boolean unhealthy = before.getHealth() != PackageHealth.ON_TRACK;
+            PackageConditionEvaluator.Assessment predecessorCondition = conditions.get(before.getId());
+            boolean unhealthy = predecessorCondition != null
+                && predecessorCondition.health() != PackageHealth.ON_TRACK;
             if (unhealthy) {
                 observed.add("HANDOFF_HEALTH:" + link.getId());
                 signal(plan.getId(), phase, "HANDOFF_HEALTH:" + link.getId(), "DEPENDENCY_GRAPH",
                     link.getId(), after.getId(),
                     after.getName() + " may be delayed by " + before.getName(),
                     "Active blocking link from " + before.getName() + " to " + after.getName()
-                        + "; predecessor health is " + before.getHealth() + ". "
-                        + safe(before.getHealthReason()) + " " + safe(link.getReason()),
+                        + "; predecessor condition is " + predecessorCondition.health() + ". "
+                        + predecessorCondition.summary(before) + " " + safe(link.getReason()),
                     "The predecessor is not ready when the successor needs to start.",
-                    before.getHealth() == PackageHealth.BLOCKED ? Priority.HIGH : Priority.MEDIUM,
+                    predecessorCondition.health() == PackageHealth.BLOCKED
+                        ? Priority.HIGH : Priority.MEDIUM,
                     link.getCriticality(), "HIGH");
             }
             if (link.getDependencyType() == DependencyType.FS

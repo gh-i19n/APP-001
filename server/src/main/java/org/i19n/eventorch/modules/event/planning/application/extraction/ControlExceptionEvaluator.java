@@ -4,10 +4,15 @@ import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DirectBookingStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -81,19 +86,116 @@ public class ControlExceptionEvaluator {
         List<Approval> approvals,
         FinancialTotals financials
     ) {
+        return evaluate(today, packages, List.of(), deliverables, packageTasks,
+            adHocTasks, approvals, financials);
+    }
+
+    /** Evaluates the same package service commitments used in Coordination condition. */
+    public ControlExceptionReport evaluate(
+        LocalDate today,
+        List<DeliveryPackage> packages,
+        List<ServiceEngagement> engagements,
+        List<PackageDeliverable> deliverables,
+        List<Task> packageTasks,
+        List<Task> adHocTasks,
+        List<Approval> approvals,
+        FinancialTotals financials
+    ) {
+        return evaluate(today, packages, engagements, deliverables, packageTasks,
+            List.of(), adHocTasks, approvals, financials);
+    }
+
+    /** Includes overdue package decisions with the same condition rules used by the workspace. */
+    public ControlExceptionReport evaluate(
+        LocalDate today,
+        List<DeliveryPackage> packages,
+        List<ServiceEngagement> engagements,
+        List<PackageDeliverable> deliverables,
+        List<Task> packageTasks,
+        List<PackageDecision> decisions,
+        List<Task> adHocTasks,
+        List<Approval> approvals,
+        FinancialTotals financials
+    ) {
         List<ControlException> exceptions = new ArrayList<>();
         Map<UUID, String> packageNames = safe(packages).stream()
             .collect(Collectors.toMap(DeliveryPackage::getId,
                 DeliveryPackage::getName, (a, b) -> a));
 
+        collectServiceExceptions(exceptions, safe(engagements), packageNames, today);
         collectTaskExceptions(exceptions, safe(packageTasks), packageNames, today);
         collectDeliverableExceptions(exceptions, safe(deliverables), packageNames, today);
+        collectDecisionExceptions(exceptions, safe(decisions), packageNames, today);
         collectTaskExceptions(exceptions, safe(adHocTasks), today);
         collectPackageExceptions(exceptions, safe(packages));
         collectApprovalExceptions(exceptions, safe(approvals), today);
         collectBudgetVariance(exceptions, financials);
 
         return report(exceptions);
+    }
+
+    private void collectDecisionExceptions(
+        List<ControlException> out,
+        List<PackageDecision> decisions,
+        Map<UUID, String> packageNames,
+        LocalDate today
+    ) {
+        for (PackageDecision decision : decisions) {
+            if (decision.getStatus() != PackageDecisionStatus.OPEN
+                || today == null
+                || decision.getDueDate() == null
+                || !decision.getDueDate().isBefore(today)) continue;
+            String packageName = packageNames.get(decision.getDeliveryPackageId());
+            String scope = packageName == null ? "" : " · " + packageName;
+            out.add(new ControlException(
+                "OVERDUE_PACKAGE_DECISION", Severity.WARNING,
+                "Package decision overdue: " + decision.getTitle(),
+                "Decision due " + decision.getDueDate() + scope,
+                "PACKAGE_DECISION", decision.getId(), decision.getDeliveryPackageId(),
+                decision.getDueDate()
+            ));
+        }
+    }
+
+    /** Flags a failed booking or an uncommitted supplier after its due date. */
+    private void collectServiceExceptions(
+        List<ControlException> out,
+        List<ServiceEngagement> engagements,
+        Map<UUID, String> packageNames,
+        LocalDate today
+    ) {
+        for (ServiceEngagement service : engagements) {
+            ServiceEngagementStatus status = service.getLifecycleStatus();
+            if (status == ServiceEngagementStatus.CANCELLED) continue;
+            boolean rejectedBooking = service.getDirectBookingStatus()
+                == DirectBookingStatus.REJECTED
+                && !PackageConditionEvaluator.hasConfirmedArrangement(status);
+            boolean overdueCommitment = !PackageConditionEvaluator.hasConfirmedArrangement(status)
+                && today != null
+                && service.getTargetDeliveryDate() != null
+                && service.getTargetDeliveryDate().isBefore(today);
+            if (!rejectedBooking && !overdueCommitment) continue;
+            String packageName = packageNames.get(service.getDeliveryPackageId());
+            String scope = packageName == null ? "" : " · " + packageName;
+            String detail = rejectedBooking
+                ? (service.getDirectBookingDecisionReason() == null
+                    || service.getDirectBookingDecisionReason().isBlank()
+                    ? "The direct booking was rejected. Confirm another provider arrangement."
+                    : service.getDirectBookingDecisionReason().trim())
+                : "Provider terms were not confirmed by " + service.getTargetDeliveryDate() + ".";
+            out.add(new ControlException(
+                rejectedBooking ? "SERVICE_ARRANGEMENT_REJECTED" : "SERVICE_COMMITMENT_OVERDUE",
+                Severity.WARNING,
+                rejectedBooking
+                    ? "Provider arrangement rejected: " + service.getName()
+                    : "Provider terms overdue: " + service.getName(),
+                detail + scope,
+                "SERVICE_ENGAGEMENT",
+                service.getId(),
+                service.getDeliveryPackageId(),
+                service.getTargetDeliveryDate()
+            ));
+        }
     }
 
     /** Normalizes ordering and counts after other Control detectors add exceptions. */
@@ -201,16 +303,19 @@ public class ControlExceptionEvaluator {
         List<DeliveryPackage> packages
     ) {
         for (DeliveryPackage deliveryPackage : packages) {
-            if (deliveryPackage.getHealth() == PackageHealth.BLOCKED) {
-                out.add(new ControlException(
-                    "PACKAGE_BLOCKED", Severity.CRITICAL,
-                    "Package blocked: " + deliveryPackage.getName(),
-                    deliveryPackage.getHealthReason() == null
-                        ? "The delivery package is marked blocked."
-                        : deliveryPackage.getHealthReason(),
-                    "DELIVERY_PACKAGE", deliveryPackage.getId(), deliveryPackage.getId(), null
-                ));
-            }
+            if (deliveryPackage.getHealth() == PackageHealth.ON_TRACK) continue;
+            boolean blocked = deliveryPackage.getHealth() == PackageHealth.BLOCKED;
+            out.add(new ControlException(
+                blocked ? "PACKAGE_BLOCKED" : "PACKAGE_AT_RISK",
+                blocked ? Severity.CRITICAL : Severity.WARNING,
+                (blocked ? "Package blocked: " : "Package needs attention: ")
+                    + deliveryPackage.getName(),
+                deliveryPackage.getHealthReason() == null
+                    ? blocked ? "The delivery package is marked blocked."
+                        : "The delivery package is marked as needing attention."
+                    : deliveryPackage.getHealthReason(),
+                "DELIVERY_PACKAGE", deliveryPackage.getId(), deliveryPackage.getId(), null
+            ));
         }
     }
 

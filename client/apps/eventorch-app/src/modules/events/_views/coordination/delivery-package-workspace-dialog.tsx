@@ -100,6 +100,7 @@ import type {
   DeliveryPackage,
   DeliveryStrategy,
   PackageBudgetTreatment,
+  PackageConditionSignal,
   PackageDeliverable,
   PackageTask,
   PackageHealth,
@@ -175,6 +176,61 @@ function formatTaskDueDate(value: string | null | undefined): string | null {
     month: "short",
     year: "numeric",
   });
+}
+
+/** Shows each child record behind package condition and opens its workspace tab. */
+function PackageConditionIssueList({
+  signals,
+  onReview,
+}: {
+  readonly signals: readonly PackageConditionSignal[];
+  readonly onReview: (signal: PackageConditionSignal) => void;
+}) {
+  if (signals.length === 0) return null;
+
+  return (
+    <ul className="m-0 grid list-none gap-2 p-0">
+      {signals.map((signal) => (
+        <li
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface-muted p-3"
+          key={`${signal.sourceType}-${signal.sourceId}`}
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <Icon
+              className={
+                signal.severity === "BLOCKED"
+                  ? "mt-0.5 text-danger"
+                  : "mt-0.5 text-warning"
+              }
+              name={signal.severity === "BLOCKED" ? "Danger" : "Warning2"}
+              size={14}
+            />
+            <div className="min-w-0">
+              <p className="m-0 text-sm font-medium">{signal.title}</p>
+              <p className="m-0 mt-1 text-xs text-foreground-muted">
+                {signal.detail}
+              </p>
+            </div>
+          </div>
+          <MainButton
+            icon={<Icon name="ArrowRight2" size={14} />}
+            isRightIconVisible
+            onClick={() => onReview(signal)}
+            size="sm"
+            variant="ghost"
+          >
+            {signal.sourceType === "SERVICE"
+              ? "Review service"
+              : signal.sourceType === "DELIVERABLE"
+                ? "Review output"
+                : signal.sourceType === "DECISION"
+                  ? "Review decision"
+                  : "Review task"}
+          </MainButton>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type PackageWorkspaceTab =
@@ -490,6 +546,10 @@ export function DeliveryPackageWorkspaceDialog({
         "SERVICE_COVERAGE",
       ],
     },
+    {
+      title: "Confirm provider services",
+      codes: ["SERVICE_OUTPUTS", "SERVICE_COMMITMENT"],
+    },
     { title: "Assign people & organise work", codes: ["OWNER", "TASK_PLAN"] },
     {
       title: "Plan costs & funding",
@@ -510,7 +570,11 @@ export function DeliveryPackageWorkspaceDialog({
   ).filter((item) => item.lifecycleStatus !== "CANCELLED");
   const nextReadinessCheck = orderedChecks.find((check) => !check.complete);
   const nextReadinessAction = nextReadinessCheck
-    ? readinessActionCopy(nextReadinessCheck, canManageCommercials)
+    ? readinessActionCopy(
+        nextReadinessCheck,
+        canManageCommercials,
+        canManageDelivery,
+      )
     : null;
   const currentPlanningStep = planningSteps.find((step) =>
     step.codes.some((code) =>
@@ -534,6 +598,14 @@ export function DeliveryPackageWorkspaceDialog({
   const budgetShortfallAmount = Math.abs(packageBudgetHeadroom);
   const hasBlockedTask = deliveryPackage.tasks.some(
     (task) => task.status === "BLOCKED",
+  );
+  const primaryConditionSignal = deliveryPackage.conditionSignals?.[0];
+  const primaryConditionSource =
+    primaryConditionSignal?.sourceType === "DELIVERABLE"
+      ? "output"
+      : primaryConditionSignal?.sourceType.toLowerCase();
+  const hasChildConditionSignals = Boolean(
+    deliveryPackage.conditionSignals?.length,
   );
 
   /** Fires the open reason-decision (request changes / waive) with its reason. */
@@ -678,6 +750,13 @@ export function DeliveryPackageWorkspaceDialog({
     );
   }
 
+  function reviewConditionSignal(signal: PackageConditionSignal) {
+    setActiveTab(signal.tab);
+    if (signal.sourceType === "SERVICE" && canManageDelivery) {
+      setServiceToEdit(signal.sourceId);
+    }
+  }
+
   function openReadinessCheck(code: PackageReadinessCode) {
     if (code === "COST_ESTIMATES") {
       const service = deliveryPackage.serviceEngagements.find(
@@ -734,6 +813,24 @@ export function DeliveryPackageWorkspaceDialog({
         setRecordKind("deliverable");
       } else {
         setActiveTab("outputs");
+      }
+      return;
+    }
+    if (code === "SERVICE_COMMITMENT") {
+      const unconfirmedService = deliveryPackage.serviceEngagements.find(
+        (engagement) =>
+          ![
+            "CONTRACTED",
+            "IN_DELIVERY",
+            "DELIVERED",
+            "ACCEPTED",
+            "CLOSED",
+          ].includes(engagement.lifecycleStatus),
+      );
+      if (unconfirmedService && canManageDelivery) {
+        setServiceToEdit(unconfirmedService.id);
+      } else {
+        setActiveTab("delivery");
       }
       return;
     }
@@ -1374,23 +1471,41 @@ export function DeliveryPackageWorkspaceDialog({
                             {deliveryPackage.healthReason}
                           </p>
                         ) : null}
+                        <PackageConditionIssueList
+                          onReview={reviewConditionSignal}
+                          signals={deliveryPackage.conditionSignals ?? []}
+                        />
                       </CardHeader>
                       <CardContent className="flex shrink-0 flex-wrap gap-2 p-0">
                         {deliveryPackage.health === "BLOCKED" ? (
                           <MainButton
                             icon={<Icon name="TaskSquare" size={14} />}
                             isLeftIconVisible
-                            onClick={() => setActiveTab("outputs")}
+                            onClick={() =>
+                              primaryConditionSignal
+                                ? reviewConditionSignal(primaryConditionSignal)
+                                : setActiveTab("outputs")
+                            }
                             variant="primary"
                           >
-                            Review blocked work
+                            {primaryConditionSignal?.severity === "BLOCKED"
+                              ? primaryConditionSignal.sourceType === "SERVICE"
+                                ? "Review blocked service"
+                                : "Review blocked work"
+                              : "Review package condition"}
                           </MainButton>
                         ) : deliveryPackage.health === "AT_RISK" ? (
                           <MainButton
-                            onClick={() => setActiveTab("delivery")}
+                            onClick={() =>
+                              primaryConditionSignal
+                                ? reviewConditionSignal(primaryConditionSignal)
+                                : setActiveTab("delivery")
+                            }
                             variant="primary"
                           >
-                            Review services
+                            {primaryConditionSignal
+                              ? `Review ${primaryConditionSource}`
+                              : "Review package"}
                           </MainButton>
                         ) : (
                           <MainButton
@@ -1424,6 +1539,35 @@ export function DeliveryPackageWorkspaceDialog({
                 </section>
               ) : (
                 <>
+                  {deliveryPackage.health !== "ON_TRACK" ? (
+                    <Alert
+                      variant={
+                        deliveryPackage.health === "BLOCKED"
+                          ? "destructive"
+                          : "warning"
+                      }
+                    >
+                      <Icon
+                        name={
+                          deliveryPackage.health === "BLOCKED"
+                            ? "Danger"
+                            : "Warning2"
+                        }
+                        size={16}
+                      />
+                      <AlertTitle>
+                        Package condition: {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
+                      </AlertTitle>
+                      <AlertDescription>
+                        {deliveryPackage.healthReason ??
+                          "Review the related package records to resolve this condition."}
+                      </AlertDescription>
+                      <PackageConditionIssueList
+                        onReview={reviewConditionSignal}
+                        signals={deliveryPackage.conditionSignals ?? []}
+                      />
+                    </Alert>
+                  ) : null}
                   <Accordion
                     collapsible
                     type="single"
@@ -1462,6 +1606,7 @@ export function DeliveryPackageWorkspaceDialog({
                                 const actionCopy = readinessActionCopy(
                                   check,
                                   canManageCommercials,
+                                  canManageDelivery,
                                 );
                                 return (
                                   <li
@@ -2441,6 +2586,17 @@ export function DeliveryPackageWorkspaceDialog({
               <AlertDescription>
                 This package remains blocked while a task is blocked. Update the
                 task status in Work &amp; outputs after the issue is resolved.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {!hasBlockedTask && hasChildConditionSignals ? (
+            <Alert variant="warning">
+              <Icon name="Warning2" size={16} />
+              <AlertTitle>Related package work still needs attention</AlertTitle>
+              <AlertDescription>
+                Package condition is calculated from its services, tasks,
+                outputs, and decisions. Clearing the reported package condition
+                will not clear an issue in those records.
               </AlertDescription>
             </Alert>
           ) : null}

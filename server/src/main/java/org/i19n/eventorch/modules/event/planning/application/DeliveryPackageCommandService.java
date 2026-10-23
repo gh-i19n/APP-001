@@ -717,7 +717,7 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " is " + saved.getHealth()
+            saved.getName() + " was reported as " + saved.getHealth()
                 + (saved.getHealthReason() == null ? "" : ": " + saved.getHealthReason()),
             null
         );
@@ -1640,6 +1640,15 @@ public class DeliveryPackageCommandService {
 
     /** Ensures sign-off has no unfinished output, decision, or package blocker. */
     private void ensurePackageCanBeAccepted(DeliveryPackage deliveryPackage) {
+        boolean unfinishedService = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> item.getLifecycleStatus() != ServiceEngagementStatus.ACCEPTED
+                && item.getLifecycleStatus() != ServiceEngagementStatus.CLOSED
+                && item.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED);
+        if (unfinishedService) {
+            throw new IllegalStateException(
+                "Complete or cancel every provider service before accepting the package.");
+        }
         boolean incomplete = commercialPort
             .findDeliverablesByPackageId(deliveryPackage.getId()).stream()
             .anyMatch(item -> item.getStatus() != PackageDeliverableStatus.ACCEPTED

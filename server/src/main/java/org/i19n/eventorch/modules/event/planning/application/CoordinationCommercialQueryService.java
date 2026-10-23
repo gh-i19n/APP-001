@@ -222,6 +222,7 @@ public class CoordinationCommercialQueryService {
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED;
         boolean engagementsDone = engagements.stream()
             .allMatch(item -> item.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
+                || item.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
                 || item.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED);
         boolean deliverablesDone = !deliverables.isEmpty() && deliverables.stream()
             .allMatch(item -> item.getStatus() == PackageDeliverableStatus.ACCEPTED

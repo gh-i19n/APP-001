@@ -127,10 +127,16 @@ public class ControlCentreService {
                 .map(CoordinationCommercialQueryService.PackageView::deliveryPackage)
                 .toList(),
             coordination.packages().stream()
+                .flatMap(item -> item.serviceEngagements().stream())
+                .toList(),
+            coordination.packages().stream()
                 .flatMap(item -> item.deliverables().stream())
                 .toList(),
             coordination.packages().stream()
                 .flatMap(item -> item.tasks().stream())
+                .toList(),
+            coordination.packages().stream()
+                .flatMap(item -> item.decisions().stream())
                 .toList(),
             adHocItems,
             approvalService.listByEvent(event.getId()),

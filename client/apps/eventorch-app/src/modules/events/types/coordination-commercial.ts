@@ -36,6 +36,7 @@ export type PackageSubmissionCheckCode =
   | "TARGET_DATE"
   | "OUTPUT"
   | "SERVICE_OUTPUTS"
+  | "SERVICE_COMMITMENT"
   | "PROVIDER"
   | "SERVICE_COVERAGE"
   | "COST_ESTIMATES"
@@ -317,6 +318,16 @@ export interface PackageAttention {
   readonly items: readonly PackageAttentionTask[];
 }
 
+/** A live child record that currently raises the package's condition. */
+export interface PackageConditionSignal {
+  readonly sourceType: "SERVICE" | "DELIVERABLE" | "TASK" | "DECISION";
+  readonly sourceId: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly tab: "delivery" | "outputs" | "decisions";
+  readonly severity: Exclude<PackageHealth, "ON_TRACK">;
+}
+
 export interface DeliveryPackage {
   readonly id: string;
   readonly version: number;
@@ -328,6 +339,7 @@ export interface DeliveryPackage {
   readonly lifecycleStatus: DeliveryPackageStatus;
   readonly health: PackageHealth;
   readonly healthReason: string | null;
+  readonly conditionSignals?: readonly PackageConditionSignal[];
   /** Outstanding instructions from the Lead Planner after a review return. */
   readonly reviewFeedback: string | null;
   readonly budgetTreatment: PackageBudgetTreatment;
