@@ -467,7 +467,7 @@ export function MasterPlanView() {
       return nextStep ? [{ deliveryPackage, nextStep }] : []
     },
   )
-  const visibleDeliveryRisks = (
+  const visibleBlockedPackages = (
     canApprovePlan ? activePackages : currentPackageLeadPackages
   ).filter(
     (deliveryPackage) =>
@@ -573,7 +573,7 @@ export function MasterPlanView() {
             }
             description={
               coordinationComplete
-                ? 'This approved package plan is the baseline for Control. Review changes, delivery risks, and supplier progress there.'
+                ? 'This approved package plan is the baseline for Control. Review changes, open event risks, and supplier progress there.'
                 : stageStates !== null && !conceptComplete
                   ? 'Approve the Concept and open Coordination before creating delivery packages.'
                   : canApprovePlan
@@ -882,15 +882,15 @@ export function MasterPlanView() {
             ) : null}
           </section>
 
-          {!coordinationComplete && visibleDeliveryRisks.length > 0 && eventId ? (
+          {!coordinationComplete && visibleBlockedPackages.length > 0 && eventId ? (
             <InlineNotice
               className={cn('mt-5')}
               icon={<Icon name="Warning2" size={16} />}
-              title={`${visibleDeliveryRisks.length} ${visibleDeliveryRisks.length === 1 ? 'package has' : 'packages have'} a reported delivery block`}
+              title={`${visibleBlockedPackages.length} ${visibleBlockedPackages.length === 1 ? 'package has' : 'packages have'} blocked work`}
               tone="warning"
               actions={
                 <MainButton
-                  href={`/events/${eventId}/coordination/packages/${visibleDeliveryRisks[0].id}?tab=outputs`}
+                  href={`/events/${eventId}/coordination/packages/${visibleBlockedPackages[0].id}?tab=outputs`}
                   size="sm"
                   variant="outline"
                 >
@@ -898,7 +898,7 @@ export function MasterPlanView() {
                 </MainButton>
               }
             >
-              Reported blocked health or tasks are tracked as delivery risks. They do not count as unfinished plan checks.
+              Packages or tasks marked Blocked appear here for follow-up. They do not count as unfinished plan checks.
             </InlineNotice>
           ) : null}
 

@@ -36,7 +36,6 @@ export type PackageSubmissionCheckCode =
   | "TARGET_DATE"
   | "OUTPUT"
   | "SERVICE_OUTPUTS"
-  | "SERVICE_COMMITMENT"
   | "PROVIDER"
   | "SERVICE_COVERAGE"
   | "COST_ESTIMATES"

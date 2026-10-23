@@ -29,7 +29,6 @@ export interface PackageReadinessCheck {
 export function readinessActionCopy(
   check: PackageReadinessCheck,
   canManageCommercials: boolean,
-  canManageDelivery = true,
 ): Pick<PackageReadinessCheck, "label" | "actionLabel" | "detail"> {
   if (check.code === "ALLOCATION" && !canManageCommercials) {
     return {
@@ -37,15 +36,6 @@ export function readinessActionCopy(
       actionLabel: "Review package budget",
       detail:
         "Ask the Lead Planner or financial owner to agree the package spending limit before supplier requirements can be estimated.",
-    };
-  }
-
-  if (check.code === "SERVICE_COMMITMENT" && !canManageDelivery) {
-    return {
-      label: "Provider terms need confirmation",
-      actionLabel: "Contact the service coordinator",
-      detail:
-        "Ask the assigned service coordinator to confirm the provider arrangement and agreed terms before this package is submitted.",
     };
   }
 

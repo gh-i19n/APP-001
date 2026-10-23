@@ -82,7 +82,7 @@ function eventRoleStep(
       : {
           title: "Coordinate delivery work",
           description:
-            "Review package progress, dependencies, and delivery risks across the event.",
+            "Review package progress, dependencies, and open event risks.",
           action: "Open Coordination",
           href: `/events/${eventId}/coordination/master-plan`,
         };
@@ -447,7 +447,7 @@ export function coordinationRoleNextStep({
     return {
       title: "Monitor package delivery",
       description:
-        "No package plan is waiting for approval. Review progress and delivery risks across the event.",
+        "No package plan is waiting for approval. Review package progress and open event risks.",
       action: "Open Coordination",
       href: `/events/${eventId}/coordination/master-plan`,
     };

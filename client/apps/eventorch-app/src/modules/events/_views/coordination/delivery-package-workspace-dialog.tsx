@@ -547,8 +547,8 @@ export function DeliveryPackageWorkspaceDialog({
       ],
     },
     {
-      title: "Confirm provider services",
-      codes: ["SERVICE_OUTPUTS", "SERVICE_COMMITMENT"],
+      title: "Define service handoffs",
+      codes: ["SERVICE_OUTPUTS"],
     },
     { title: "Assign people & organise work", codes: ["OWNER", "TASK_PLAN"] },
     {
@@ -570,11 +570,7 @@ export function DeliveryPackageWorkspaceDialog({
   ).filter((item) => item.lifecycleStatus !== "CANCELLED");
   const nextReadinessCheck = orderedChecks.find((check) => !check.complete);
   const nextReadinessAction = nextReadinessCheck
-    ? readinessActionCopy(
-        nextReadinessCheck,
-        canManageCommercials,
-        canManageDelivery,
-      )
+    ? readinessActionCopy(nextReadinessCheck, canManageCommercials)
     : null;
   const currentPlanningStep = planningSteps.find((step) =>
     step.codes.some((code) =>
@@ -816,24 +812,6 @@ export function DeliveryPackageWorkspaceDialog({
       }
       return;
     }
-    if (code === "SERVICE_COMMITMENT") {
-      const unconfirmedService = deliveryPackage.serviceEngagements.find(
-        (engagement) =>
-          ![
-            "CONTRACTED",
-            "IN_DELIVERY",
-            "DELIVERED",
-            "ACCEPTED",
-            "CLOSED",
-          ].includes(engagement.lifecycleStatus),
-      );
-      if (unconfirmedService && canManageDelivery) {
-        setServiceToEdit(unconfirmedService.id);
-      } else {
-        setActiveTab("delivery");
-      }
-      return;
-    }
     if (code === "PROVIDER") {
       const requiresService =
         deliveryPackage.deliveryStrategy === "EXTERNAL" ||
@@ -986,7 +964,7 @@ export function DeliveryPackageWorkspaceDialog({
                       {canManagePackage ? (
                         <DropdownMenuItem onSelect={() => setRiskOpen(true)}>
                           <Icon name="Warning2" size={14} />
-                          Update delivery risk
+                          Update package condition
                         </DropdownMenuItem>
                       ) : null}
                       <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
@@ -1445,7 +1423,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <CardHeader className="min-w-0 flex-1 gap-2 p-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <CardTitle id="control-package-heading">
-                            Current delivery status
+                            Package condition
                           </CardTitle>
                           <Badge
                             variant={
@@ -1461,10 +1439,10 @@ export function DeliveryPackageWorkspaceDialog({
                         </div>
                         <CardDescription>
                           {deliveryPackage.health === "ON_TRACK"
-                            ? "Work is progressing against the approved plan."
+                            ? "No package issue is currently recorded."
                             : deliveryPackage.health === "AT_RISK"
-                              ? "Work needs attention. Review affected services and tasks."
-                              : "Delivery is blocked. Review blocked work and its recovery action."}
+                              ? "One or more package items need attention."
+                              : "A package item is blocked. Review the item and its recovery step."}
                         </CardDescription>
                         {deliveryPackage.healthReason ? (
                           <p className="m-0 text-sm text-foreground">
@@ -1606,7 +1584,6 @@ export function DeliveryPackageWorkspaceDialog({
                                 const actionCopy = readinessActionCopy(
                                   check,
                                   canManageCommercials,
-                                  canManageDelivery,
                                 );
                                 return (
                                   <li
@@ -2540,7 +2517,7 @@ export function DeliveryPackageWorkspaceDialog({
 
       <AppDialog
         className={cn("sm:max-w-md")}
-        description="Record the current delivery condition. This does not change the package plan or stage."
+        description="Record whether package work is on track, needs attention, or blocked. This does not change the plan or package stage."
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <MainButton variant="ghost" onClick={() => setRiskOpen(false)}>
@@ -2562,20 +2539,20 @@ export function DeliveryPackageWorkspaceDialog({
                   {
                     onSuccess: () => {
                       setRiskOpen(false);
-                      feedback.success("Delivery risk updated");
+                      feedback.success("Package condition updated");
                     },
                     onError: (error) =>
-                      feedback.error(error, "Unable to update delivery risk."),
+                      feedback.error(error, "Unable to update package condition."),
                   },
                 )
               }
             >
-              Save risk update
+              Save package condition
             </MainButton>
           </div>
         }
         open={riskOpen}
-        title="Update delivery risk"
+        title="Update package condition"
         onOpenChange={setRiskOpen}
       >
         <FieldGroup>
@@ -2601,7 +2578,7 @@ export function DeliveryPackageWorkspaceDialog({
             </Alert>
           ) : null}
           <Field>
-            <FieldLabel>Delivery risk</FieldLabel>
+            <FieldLabel>Package condition</FieldLabel>
             <Select
               value={riskDraft}
               onValueChange={(health) => setRiskDraft(health as PackageHealth)}

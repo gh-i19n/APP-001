@@ -101,12 +101,6 @@ public final class PackageSubmissionReadinessEvaluator {
         add(checks, "SERVICE_OUTPUTS", "Define each service handoff", "Link a deliverable to each provider service or record its completion check.", "delivery",
             serviceHandoffsDefined);
 
-        boolean serviceCommitmentsReady = engagements.stream().allMatch(item ->
-            PackageConditionEvaluator.hasConfirmedArrangement(item.getLifecycleStatus()));
-        add(checks, "SERVICE_COMMITMENT", "Confirm provider terms",
-            "Confirm the supplier or provider arrangement and agreed terms for every required service before submitting this package.", "delivery",
-            serviceCommitmentsReady);
-
         boolean requiresService = deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
             || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID;
         boolean needsServiceCoordinator = engagements.stream()

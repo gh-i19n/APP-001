@@ -1315,11 +1315,6 @@ function PackagePlanningCanvas({
                 onClick={() => setViewOptionsOpen((open) => !open)}
               >
                 {viewOptionsOpen ? "Hide options" : "View options"}
-                {overlays.length || arrangement !== "capability" || orientation !== "TB" ? (
-                  <span className="ml-1 rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] font-light text-foreground-muted">
-                    {[overlays.length, arrangement !== "capability", orientation !== "TB"].filter(Boolean).length} active
-                  </span>
-                ) : null}
               </MainButton>
             ) : null}
             {canManageDependencies ? (
