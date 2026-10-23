@@ -169,6 +169,7 @@ public class PackageDeliveryService {
             ? deliveryPackage.getTargetEndDate()
             : command.targetDeliveryDate();
         validatePreparationDueDate(deliveryPackage, serviceReadyBy);
+        validateServiceDeliverableDates(serviceReadyBy, command.deliverables());
         engagement.setTargetDeliveryDate(serviceReadyBy);
         engagement.setScheduleWindow(command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
@@ -643,7 +644,7 @@ public class PackageDeliveryService {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         ServiceEngagement engagement = commercialPort
-            .findEngagementByIdAndPackageId(engagementId, packageId)
+            .lockEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
             || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
@@ -680,6 +681,8 @@ public class PackageDeliveryService {
                 ? engagement.getTargetDeliveryDate()
                 : deliveryPackage.getTargetEndDate();
         validatePreparationDueDate(deliveryPackage, serviceReadyBy);
+        validateServiceDeliverableDates(
+            deliveryPackage, engagementId, serviceReadyBy, command.deliverables());
         validateActiveRfpDeadline(engagementId, serviceReadyBy);
         // Exclude this engagement's stored amount so a re-estimate is not counted twice.
         validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount(), engagementId);
@@ -758,6 +761,82 @@ public class PackageDeliveryService {
                     item.ownerPackageMemberId(), item.dueDate(), item.timingProfile(),
                     item.deemedAcceptanceEnabled(), item.deemedAcceptanceDays()));
         }
+    }
+
+    /**
+     * A service cannot be marked ready before any output it must hand over.
+     * When editing a service, validate the complete effective output set: the
+     * edit command contains only changed rows, so unchanged and already
+     * submitted outputs still constrain the service date.
+     */
+    private void validateServiceDeliverableDates(
+        DeliveryPackage deliveryPackage,
+        UUID engagementId,
+        java.time.LocalDate serviceReadyBy,
+        List<ServiceDeliverableCommand> changes
+    ) {
+        List<ServiceDeliverableCommand> requestedChanges = changes == null
+            ? List.of() : changes;
+        for (PackageDeliverable existing : commercialPort
+            .findDeliverablesByPackageId(deliveryPackage.getId())) {
+            if (!engagementId.equals(existing.getServiceEngagementId())
+                || existing.getStatus() == PackageDeliverableStatus.WAIVED) {
+                continue;
+            }
+            ServiceDeliverableCommand change = requestedChanges.stream()
+                .filter(item -> item != null && existing.getId().equals(item.id()))
+                .findFirst()
+                .orElse(null);
+            java.time.LocalDate dueDate = change == null
+                ? existing.getDueDate() : change.dueDate();
+            validateServiceDeliverableDate(serviceReadyBy, dueDate);
+        }
+        validateNewServiceDeliverableDates(serviceReadyBy, requestedChanges.stream()
+            .filter(item -> item != null && item.id() == null)
+            .map(ServiceDeliverableCommand::dueDate)
+            .toList());
+    }
+
+    private void validateServiceDeliverableDates(
+        java.time.LocalDate serviceReadyBy,
+        List<ServiceDeliverableCommand> deliverables
+    ) {
+        if (deliverables == null) return;
+        for (ServiceDeliverableCommand item : deliverables) {
+            if (item == null) {
+                throw new IllegalArgumentException("A service deliverable is required.");
+            }
+            validateServiceDeliverableDate(serviceReadyBy, item.dueDate());
+        }
+    }
+
+    private void validateNewServiceDeliverableDates(
+        java.time.LocalDate serviceReadyBy,
+        List<java.time.LocalDate> dueDates
+    ) {
+        for (java.time.LocalDate dueDate : dueDates) {
+            validateServiceDeliverableDate(serviceReadyBy, dueDate);
+        }
+    }
+
+    private void validateServiceDeliverableDate(
+        java.time.LocalDate serviceReadyBy,
+        java.time.LocalDate deliverableDueDate
+    ) {
+        if (deliverableDueDate != null && serviceReadyBy != null
+            && deliverableDueDate.isAfter(serviceReadyBy)) {
+            throw new IllegalArgumentException(
+                "A service deliverable must be due on or before the service ready-by date.");
+        }
+    }
+
+    private java.time.LocalDate serviceReadyBy(
+        DeliveryPackage deliveryPackage,
+        ServiceEngagement engagement
+    ) {
+        return engagement.getTargetDeliveryDate() == null
+            ? deliveryPackage.getTargetEndDate()
+            : engagement.getTargetDeliveryDate();
     }
 
     /** Assigns a service coordinator without requiring unrelated service fields. */
@@ -869,11 +948,13 @@ public class PackageDeliveryService {
         );
         validatePreparationDueDate(deliveryPackage, command.dueDate());
         if (command.serviceEngagementId() != null) {
-            commercialPort.findEngagementByIdAndPackageId(
+            ServiceEngagement engagement = commercialPort.lockEngagementByIdAndPackageId(
                     command.serviceEngagementId(),
                     deliveryPackage.getId())
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Service engagement does not belong to this package."));
+            validateServiceDeliverableDate(
+                serviceReadyBy(deliveryPackage, engagement), command.dueDate());
         }
         PackageDeliverable deliverable = new PackageDeliverable();
         deliverable.setDeliveryPackageId(deliveryPackage.getId());
@@ -944,10 +1025,12 @@ public class PackageDeliveryService {
             throw new IllegalArgumentException("Deemed acceptance days must be at least 1.");
         }
         if (command.serviceEngagementId() != null) {
-            commercialPort.findEngagementByIdAndPackageId(
+            ServiceEngagement engagement = commercialPort.lockEngagementByIdAndPackageId(
                     command.serviceEngagementId(), packageId)
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Service engagement does not belong to this package."));
+            validateServiceDeliverableDate(
+                serviceReadyBy(deliveryPackage, engagement), command.dueDate());
         }
         UUID previousOwnerId = deliverable.getOwnerPackageMemberId();
         PackageTaskOwner owner = requirePackageTaskOwner(

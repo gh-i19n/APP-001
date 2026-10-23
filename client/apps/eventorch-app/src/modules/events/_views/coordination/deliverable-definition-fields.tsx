@@ -101,6 +101,8 @@ interface DeliverableDefinitionFieldsProps {
   readonly preparationStartDate?: string | null;
   readonly readyByDate?: string | null;
   readonly eventStartDate?: string | null;
+  /** Set when this output belongs to a service; its due date cannot be later. */
+  readonly serviceReadyByDate?: string | null;
 }
 
 /** Shared output definition for package outputs and provider-service outputs. */
@@ -112,13 +114,26 @@ export function DeliverableDefinitionFields({
   preparationStartDate,
   readyByDate,
   eventStartDate,
+  serviceReadyByDate,
 }: DeliverableDefinitionFieldsProps) {
-  const latestAllowedDate = packageReadinessDateLimit(readyByDate, eventStartDate);
+  const packageLatestAllowedDate = packageReadinessDateLimit(readyByDate, eventStartDate);
+  const hasServiceDateConstraint = serviceReadyByDate !== undefined;
+  const latestAllowedDate = hasServiceDateConstraint
+    ? serviceReadyByDate && packageLatestAllowedDate
+      ? serviceReadyByDate < packageLatestAllowedDate
+        ? serviceReadyByDate
+        : packageLatestAllowedDate
+      : serviceReadyByDate ?? null
+    : packageLatestAllowedDate;
+  const serviceDateMissing = hasServiceDateConstraint && !serviceReadyByDate;
   const outsideReadinessWindow = Boolean(
     value.dueDate &&
       preparationStartDate &&
-      latestAllowedDate &&
-      (value.dueDate < preparationStartDate || value.dueDate > latestAllowedDate),
+      packageLatestAllowedDate &&
+      (value.dueDate < preparationStartDate || value.dueDate > packageLatestAllowedDate),
+  );
+  const afterServiceReadyBy = Boolean(
+    serviceReadyByDate && value.dueDate && value.dueDate > serviceReadyByDate,
   );
   const update = <K extends keyof DeliverableDraft>(
     key: K,
@@ -180,9 +195,10 @@ export function DeliverableDefinitionFields({
           disabled={
             !preparationStartDate ||
             !latestAllowedDate ||
-            preparationStartDate > latestAllowedDate
+            preparationStartDate > latestAllowedDate ||
+            serviceDateMissing
           }
-          maxDate={latestAllowedDate}
+          maxDate={latestAllowedDate ?? undefined}
           minDate={preparationStartDate ?? undefined}
           onChange={(date) => update("dueDate", date)}
           placeholder="Select date"
@@ -197,6 +213,14 @@ export function DeliverableDefinitionFields({
         ) : outsideReadinessWindow ? (
           <InlineNotice title="Due date is outside the readiness window" tone="warning">
             {`Choose a date from ${formatEventWindowDate(preparationStartDate)} through ${formatEventWindowDate(latestAllowedDate)}. All package work must be ready before the event starts.`}
+          </InlineNotice>
+        ) : serviceDateMissing ? (
+          <InlineNotice title="Set the service ready-by date first" tone="warning">
+            A service deliverable must be due on or before its service ready-by date.
+          </InlineNotice>
+        ) : afterServiceReadyBy ? (
+          <InlineNotice title="Due date is after the service ready-by date" tone="warning">
+            Choose a date on or before {formatEventWindowDate(serviceReadyByDate!)}.
           </InlineNotice>
         ) : null}
       </Field>

@@ -124,6 +124,16 @@ export function AddPackageRecordDialog({
       latestAllowedReadyDate &&
       packagePreparationStartDate <= latestAllowedReadyDate,
   );
+  const linkedService = initialServiceEngagementId
+    ? serviceEngagements.find((service) => service.id === initialServiceEngagementId)
+    : undefined;
+  const linkedServiceReadyByDate = linkedService?.targetDeliveryDate ?? packageReadyByDate;
+  const linkedServiceDueDateLimit =
+    linkedServiceReadyByDate && latestAllowedReadyDate
+      ? linkedServiceReadyByDate < latestAllowedReadyDate
+        ? linkedServiceReadyByDate
+        : latestAllowedReadyDate
+      : null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [completionCheck, setCompletionCheck] = useState("");
@@ -204,6 +214,37 @@ export function AddPackageRecordDialog({
       (serviceReadyByDate < packagePreparationStartDate! ||
         serviceReadyByDate > latestAllowedReadyDate!),
   );
+  const serviceDateBeforeDeliverable = Boolean(
+    kind === "engagement" &&
+      hasServiceDeliverable &&
+      serviceReadyByDate &&
+      serviceDeliverable.dueDate &&
+      serviceReadyByDate < serviceDeliverable.dueDate,
+  );
+  const linkedServiceReadyByOutsidePackageWindow = Boolean(
+    kind === "deliverable" &&
+      initialServiceEngagementId &&
+      (!linkedServiceReadyByDate ||
+        !packageWindowIsSet ||
+        linkedServiceReadyByDate < packagePreparationStartDate! ||
+        linkedServiceReadyByDate > latestAllowedReadyDate!),
+  );
+  const deliverableDateAfterService = Boolean(
+    kind === "deliverable" &&
+      initialServiceEngagementId &&
+      linkedServiceReadyByDate &&
+      date &&
+      date > linkedServiceReadyByDate,
+  );
+  const serviceReadyByMinimum =
+    hasServiceDeliverable &&
+    serviceDeliverable.dueDate &&
+    packagePreparationStartDate &&
+    latestAllowedReadyDate &&
+    serviceDeliverable.dueDate >= packagePreparationStartDate &&
+    serviceDeliverable.dueDate <= latestAllowedReadyDate
+      ? serviceDeliverable.dueDate
+      : packagePreparationStartDate;
 
   /**
    * Clears the shared draft after any successful child-record command. Every
@@ -281,10 +322,12 @@ export function AddPackageRecordDialog({
         !serviceReadyByDate ||
         serviceReadyByDate < packagePreparationStartDate ||
         serviceReadyByDate > latestAllowedReadyDate ||
+        serviceDateBeforeDeliverable ||
         (hasServiceDeliverable &&
           (!serviceDeliverable.dueDate ||
             serviceDeliverable.dueDate < packagePreparationStartDate ||
-            serviceDeliverable.dueDate > latestAllowedReadyDate))
+            serviceDeliverable.dueDate > latestAllowedReadyDate ||
+            serviceDeliverable.dueDate > serviceReadyByDate))
       ) {
         return;
       }
@@ -314,7 +357,9 @@ export function AddPackageRecordDialog({
         !latestAllowedReadyDate ||
         !date ||
         date < packagePreparationStartDate ||
-        date > latestAllowedReadyDate
+        date > latestAllowedReadyDate ||
+        linkedServiceReadyByOutsidePackageWindow ||
+        deliverableDateAfterService
       ) {
         return;
       }
@@ -388,7 +433,8 @@ export function AddPackageRecordDialog({
                 (kind === "engagement" &&
                   (!packageWindowIsSet ||
                     !serviceReadyByDate ||
-                    serviceDateOutsidePackageWindow)) ||
+                    serviceDateOutsidePackageWindow ||
+                    serviceDateBeforeDeliverable)) ||
                 (kind === "engagement" &&
                   hasServiceDeliverable &&
                   !validDeliverableDraft(serviceDeliverable)) ||
@@ -398,7 +444,8 @@ export function AddPackageRecordDialog({
                     !serviceDeliverable.dueDate ||
                     serviceDeliverable.dueDate < packagePreparationStartDate! ||
                     !latestAllowedReadyDate ||
-                    serviceDeliverable.dueDate > latestAllowedReadyDate)) ||
+                    serviceDeliverable.dueDate > latestAllowedReadyDate ||
+                    serviceDeliverable.dueDate > serviceReadyByDate)) ||
                 (kind === "engagement" &&
                   !hasServiceDeliverable &&
                   !completionCheck.trim()) ||
@@ -407,7 +454,9 @@ export function AddPackageRecordDialog({
                     !deliverableOwnerId ||
                     !date ||
                     !packageWindowIsSet ||
-                    dateOutsidePackageWindow)) ||
+                    dateOutsidePackageWindow ||
+                    linkedServiceReadyByOutsidePackageWindow ||
+                    deliverableDateAfterService)) ||
                 (kind === "task" &&
                   (!date || !packageWindowIsSet || dateOutsidePackageWindow)) ||
                 ((kind === "allocation" || kind === "ledger") &&
@@ -800,11 +849,13 @@ export function AddPackageRecordDialog({
               <DatePicker
                 disabled={
                   (kind === "task" || kind === "deliverable") &&
-                  !packageWindowIsSet
+                  (!packageWindowIsSet || linkedServiceReadyByOutsidePackageWindow)
                 }
                 maxDate={
                   kind === "task" || kind === "deliverable"
-                    ? latestAllowedReadyDate
+                    ? kind === "deliverable" && initialServiceEngagementId
+                      ? linkedServiceDueDateLimit ?? undefined
+                      : latestAllowedReadyDate ?? undefined
                     : undefined
                 }
                 minDate={
@@ -829,6 +880,14 @@ export function AddPackageRecordDialog({
                   {formatEventWindowDate(latestAllowedReadyDate!)}. Package
                   work must be ready before the event begins.
                 </InlineNotice>
+              ) : linkedServiceReadyByOutsidePackageWindow ? (
+                <InlineNotice title="Set a valid service ready-by date first" tone="warning">
+                  This service must be ready within the package window before its deliverable can be scheduled.
+                </InlineNotice>
+              ) : deliverableDateAfterService ? (
+                <InlineNotice title="Due date is after the service ready-by date" tone="warning">
+                  Choose a date on or before {formatEventWindowDate(linkedServiceReadyByDate!)}.
+                </InlineNotice>
               ) : null}
             </Field>
           ) : null}
@@ -841,7 +900,7 @@ export function AddPackageRecordDialog({
                 disabled={!packageWindowIsSet}
                 id="package-record-service-ready-by"
                 maxDate={latestAllowedReadyDate}
-                minDate={packagePreparationStartDate ?? undefined}
+                minDate={serviceReadyByMinimum ?? undefined}
                 onChange={setServiceReadyByDate}
                 placeholder="Choose when this service must be ready"
                 value={serviceReadyByDate}
@@ -856,6 +915,10 @@ export function AddPackageRecordDialog({
                   {" through "}
                   {formatEventWindowDate(latestAllowedReadyDate!)}. Finish
                   service preparation before the event begins.
+                </InlineNotice>
+              ) : serviceDateBeforeDeliverable ? (
+                <InlineNotice title="Service date is before its deliverable due date" tone="warning">
+                  Set the service date to {formatEventWindowDate(serviceDeliverable.dueDate)} or later, or move the deliverable earlier.
                 </InlineNotice>
               ) : (
                 <p className="m-0 text-xs text-foreground-muted">
@@ -890,6 +953,7 @@ export function AddPackageRecordDialog({
                   preparationStartDate={packagePreparationStartDate}
                   readyByDate={packageReadyByDate}
                   eventStartDate={eventStartDate}
+                  serviceReadyByDate={serviceReadyByDate || null}
                   idPrefix="new-service-deliverable"
                   onChange={setServiceDeliverable}
                   ownerOptions={taskAssignees}

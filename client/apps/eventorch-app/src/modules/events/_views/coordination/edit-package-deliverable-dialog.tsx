@@ -36,6 +36,7 @@ interface EditPackageDeliverableDialogProps {
   readonly packageReadyByDate: string | null;
   readonly eventStartDate: string | null;
   readonly deliverable: PackageDeliverable | null;
+  readonly serviceReadyByDate?: string | null;
   readonly ownerOptions: readonly PackageMemberOption[];
   readonly onOpenChange: (open: boolean) => void;
 }
@@ -48,6 +49,7 @@ export function EditPackageDeliverableDialog({
   packageReadyByDate,
   eventStartDate,
   deliverable,
+  serviceReadyByDate,
   ownerOptions,
   onOpenChange,
 }: EditPackageDeliverableDialogProps) {
@@ -67,6 +69,16 @@ export function EditPackageDeliverableDialog({
     packageReadyByDate,
     eventStartDate,
   );
+  const hasServiceDateConstraint = Boolean(deliverable?.serviceEngagementId);
+  const effectiveServiceReadyByDate = hasServiceDateConstraint
+    ? serviceReadyByDate ?? packageReadyByDate
+    : null;
+  const latestAllowedDueDate =
+    hasServiceDateConstraint && effectiveServiceReadyByDate && latestAllowedReadyDate
+      ? effectiveServiceReadyByDate < latestAllowedReadyDate
+        ? effectiveServiceReadyByDate
+        : latestAllowedReadyDate
+      : latestAllowedReadyDate;
   const packageWindowIsSet = Boolean(
     packagePreparationStartDate &&
       latestAllowedReadyDate &&
@@ -76,6 +88,19 @@ export function EditPackageDeliverableDialog({
     dueDate &&
       packageWindowIsSet &&
       (dueDate < packagePreparationStartDate! || dueDate > latestAllowedReadyDate!),
+  );
+  const dueAfterServiceReadyBy = Boolean(
+    hasServiceDateConstraint &&
+      effectiveServiceReadyByDate &&
+      dueDate &&
+      dueDate > effectiveServiceReadyByDate,
+  );
+  const serviceReadyByOutsidePackageWindow = Boolean(
+    hasServiceDateConstraint &&
+      (!effectiveServiceReadyByDate ||
+        !packageWindowIsSet ||
+        effectiveServiceReadyByDate < packagePreparationStartDate! ||
+        effectiveServiceReadyByDate > latestAllowedReadyDate!),
   );
 
   useEffect(() => {
@@ -103,7 +128,9 @@ export function EditPackageDeliverableDialog({
       !latestAllowedReadyDate ||
       !dueDate ||
       dueDate < packagePreparationStartDate ||
-      dueDate > latestAllowedReadyDate
+      dueDate > latestAllowedReadyDate ||
+      serviceReadyByOutsidePackageWindow ||
+      dueAfterServiceReadyBy
     ) {
       return;
     }
@@ -139,6 +166,8 @@ export function EditPackageDeliverableDialog({
     !dueDate ||
     !packageWindowIsSet ||
     dueOutsidePackageWindow ||
+    serviceReadyByOutsidePackageWindow ||
+    dueAfterServiceReadyBy ||
     !deemedDays ||
     Number.isNaN(Number(deemedDays)) ||
     Number(deemedDays) < 1;
@@ -233,8 +262,8 @@ export function EditPackageDeliverableDialog({
           <Field>
             <FieldLabel>Due date</FieldLabel>
             <DatePicker
-              disabled={!packageWindowIsSet}
-              maxDate={latestAllowedReadyDate}
+              disabled={!packageWindowIsSet || serviceReadyByOutsidePackageWindow}
+              maxDate={latestAllowedDueDate ?? undefined}
               minDate={packagePreparationStartDate ?? undefined}
               onChange={setDueDate}
               placeholder="Select date"
@@ -247,6 +276,14 @@ export function EditPackageDeliverableDialog({
             ) : dueOutsidePackageWindow ? (
               <InlineNotice title="Due date is outside the package window" tone="warning">
                 {`Choose a date from ${formatEventWindowDate(packagePreparationStartDate!)} through ${formatEventWindowDate(latestAllowedReadyDate!)}. Package preparation must finish before the event starts.`}
+              </InlineNotice>
+            ) : serviceReadyByOutsidePackageWindow ? (
+              <InlineNotice title="Set a valid service ready-by date first" tone="warning">
+                This service must be ready within the package window before its deliverable can be scheduled.
+              </InlineNotice>
+            ) : dueAfterServiceReadyBy ? (
+              <InlineNotice title="Due date is after the service ready-by date" tone="warning">
+                Choose a date on or before {formatEventWindowDate(effectiveServiceReadyByDate!)}.
               </InlineNotice>
             ) : null}
           </Field>

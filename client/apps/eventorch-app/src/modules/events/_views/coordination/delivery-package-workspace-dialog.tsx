@@ -3033,6 +3033,13 @@ export function DeliveryPackageWorkspaceDialog({
         packageId={deliveryPackage.id}
         packagePreparationStartDate={deliveryPackage.targetStartDate}
         packageReadyByDate={deliveryPackage.targetEndDate}
+        serviceReadyByDate={deliveryPackage.serviceEngagements.find(
+          (service) =>
+            service.id ===
+            deliveryPackage.deliverables.find(
+              (item) => item.id === deliverableToEdit,
+            )?.serviceEngagementId,
+        )?.targetDeliveryDate}
         onOpenChange={(next) => {
           if (!next) setDeliverableToEdit(null);
         }}

@@ -2,6 +2,7 @@
 
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
@@ -121,6 +122,52 @@ export function EditProviderServiceDialog({
       draft.dueDate < packagePreparationStartDate ||
       draft.dueDate > latestAllowedReadyDate,
   );
+  const linkedServiceDeliverables = engagement
+    ? deliverables.filter(
+        (item) =>
+          item.serviceEngagementId === engagement.id &&
+          item.status !== "WAIVED" &&
+          !removedDeliverableIds.includes(item.id),
+      )
+    : [];
+  const linkedServiceDeliverableDates = [
+    ...linkedServiceDeliverables.map(
+      (item) =>
+        deliverableDrafts.find((draft) => draft.id === item.id)?.dueDate ??
+        item.dueDate ??
+        "",
+    ),
+    ...deliverableDrafts.filter((draft) => !draft.id).map((draft) => draft.dueDate),
+  ];
+  const latestLinkedDeliverableDate = linkedServiceDeliverableDates
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? null;
+  const serviceDateBeforeDeliverable = Boolean(
+    serviceReadyByDate &&
+      latestLinkedDeliverableDate &&
+      serviceReadyByDate < latestLinkedDeliverableDate,
+  );
+  const deliverableDraftAfterService = deliverableDrafts.some(
+    (draft) =>
+      Boolean(draft.dueDate && serviceReadyByDate && draft.dueDate > serviceReadyByDate),
+  );
+  const linkedDeliverableOutsidePackageWindow = linkedServiceDeliverableDates.some(
+    (date) =>
+      !date ||
+      !packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      date < packagePreparationStartDate ||
+      date > latestAllowedReadyDate,
+  );
+  const serviceReadyByMinimum =
+    latestLinkedDeliverableDate &&
+    packagePreparationStartDate &&
+    latestAllowedReadyDate &&
+    latestLinkedDeliverableDate >= packagePreparationStartDate &&
+    latestLinkedDeliverableDate <= latestAllowedReadyDate
+      ? latestLinkedDeliverableDate
+      : packagePreparationStartDate;
 
   /** Reloads the selected service each time the planner opens the editor. */
   useEffect(() => {
@@ -183,7 +230,10 @@ export function EditProviderServiceDialog({
       !serviceReadyByDate ||
       serviceReadyByDate < packagePreparationStartDate ||
       serviceReadyByDate > latestAllowedReadyDate ||
-      deliverableDraftOutsideReadinessWindow
+      deliverableDraftOutsideReadinessWindow ||
+      linkedDeliverableOutsidePackageWindow ||
+      serviceDateBeforeDeliverable ||
+      deliverableDraftAfterService
     ) {
       return;
     }
@@ -245,6 +295,9 @@ export function EditProviderServiceDialog({
               !serviceScheduleWindow ||
               serviceDateOutsidePackageWindow ||
               deliverableDraftOutsideReadinessWindow ||
+              linkedDeliverableOutsidePackageWindow ||
+              serviceDateBeforeDeliverable ||
+              deliverableDraftAfterService ||
               (!completionCheck.trim() &&
                 deliverableDrafts.length === 0 &&
                 otherDeliverables.length === 0) ||
@@ -359,7 +412,7 @@ export function EditProviderServiceDialog({
             disabled={!packageWindowIsSet}
             id="edit-provider-service-ready-by"
             maxDate={latestAllowedReadyDate}
-            minDate={packagePreparationStartDate ?? undefined}
+            minDate={serviceReadyByMinimum ?? undefined}
             onChange={setServiceReadyByDate}
             placeholder="Choose when this service must be ready"
             value={serviceReadyByDate}
@@ -375,6 +428,10 @@ export function EditProviderServiceDialog({
               {formatEventWindowDate(latestAllowedReadyDate!)}. Preparation
               must finish before the event begins.
             </p>
+          ) : serviceDateBeforeDeliverable ? (
+            <InlineNotice title="Service date is before a deliverable due date" tone="warning">
+              Set this service date to {formatEventWindowDate(latestLinkedDeliverableDate!)} or later, or move its deliverables earlier.
+            </InlineNotice>
           ) : (
             <p className="m-0 text-xs text-foreground-muted">
               This service can have its own readiness date, as long as it falls
@@ -437,6 +494,7 @@ export function EditProviderServiceDialog({
                 preparationStartDate={packagePreparationStartDate}
                 readyByDate={packageReadyByDate}
                 eventStartDate={eventStartDate}
+                serviceReadyByDate={serviceReadyByDate}
                 value={draft}
               />
             </div>
