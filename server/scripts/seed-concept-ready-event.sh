@@ -9,8 +9,8 @@
 #   4. Ensure the registered supplier directory has at least ten suppliers in
 #      every supported category.
 #   5. Use the real guardrail, internal-review, client-approval, stage, budget,
-#      Coordination, package-task, and procurement endpoints to prepare ten
-#      useful packages before the event, including event-day and closeout plans.
+#      Coordination, package-task, and procurement endpoints to prepare and
+#      submit ten useful package plans for review before the event.
 #
 # Usage:
 #   ./server/scripts/seed-concept-ready-event.sh
@@ -18,8 +18,8 @@
 #
 # Requires the local API and Postgres to be running. The script does not flush
 # the database. It creates a new event unless SEED_EVENT_ID is set, and fills
-# supplier categories to at least ten registered profiles each. RFPs remain
-# in draft; no supplier
+# supplier categories to at least ten registered profiles each. Package plans
+# are submitted for Lead Planner review. RFPs remain in draft; no supplier
 # invitations are sent.
 #
 # All seeded planning-team accounts are forced back to password 0000000000 on
@@ -33,12 +33,12 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
     cat <<'USAGE'
 Usage: ./server/scripts/seed-concept-ready-event.sh [event-name]
 
-Creates a local demo event from Concept through Coordination, ensures at least
-ten registered suppliers in each category, and prepares one unissued draft RFP.
-It never flushes the database or removes unrelated data. Each run creates a
-new event unless SEED_EVENT_ID is set. Requires the local backend and Postgres,
-plus curl, jq, and Docker
-or psql on PATH.
+Creates a local demo event from Concept through Coordination, submits its ten
+package plans for Lead Planner review, ensures at least ten registered
+suppliers in each category, and prepares one unissued draft RFP. It never
+flushes the database or removes unrelated data. Each run creates a new event
+unless SEED_EVENT_ID is set. Requires the local backend and Postgres, plus
+curl, jq, and Docker or psql on PATH.
 
 Optional environment variables: API_BASE, DB_USER, DB_NAME, DB_CONTAINER,
 COMPOSE_PROJECT_NAME, OWNER_EMAIL,
@@ -69,6 +69,8 @@ SEED_EVENT_ID="${SEED_EVENT_ID:-}"
 SEED_STEP="preflight"
 trap 'echo "error: seed stopped during ${SEED_STEP}${EVENT_ID:+ for event ${EVENT_ID}}; the event is incomplete." >&2' ERR
 TASKS_SEEDED=0
+PACKAGES_SUBMITTED_FOR_REVIEW=0
+SEEDED_PACKAGE_IDS=()
 AUDIO_VISUAL_PACKAGE_ID=""
 AUDIO_VISUAL_ENGAGEMENT_ID=""
 
@@ -788,13 +790,14 @@ create_delivery_package() {
     fi
 
     # Schedule and service changes are correctly locked once a package plan is
-    # confirmed. Reopen only this seeded package through the event-governance
-    # API; leave it in PLANNED so the revised details still need review.
+    # confirmed. Reopen only this seeded package through the lifecycle API;
+    # leave it in PLANNED so the revised details still need review.
     local package_status
     package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
     if [[ "${package_status}" == "READY" ]]; then
         api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
             "$(jq -n '{status:"PLANNED",note:"Reopened by the local seed to refresh the package readiness plan; review the updated plan before confirming it again."}')" >/dev/null
+        package_status="PLANNED"
     fi
 
     package_workspace="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
@@ -900,9 +903,22 @@ create_delivery_package() {
         AUDIO_VISUAL_ENGAGEMENT_ID="${engagement_id}"
     fi
 
-    # Keep populated packages in DRAFT until provider terms are genuinely
-    # confirmed. A draft RFP or shortlist is not an agreed supplier arrangement,
-    # and the package submission API correctly rejects that transition.
+    # Package submission reviews planning completeness. Supplier sourcing and
+    # agreed terms remain in the service flow and can still affect package
+    # condition; they are not prerequisites for submitting the package plan.
+    if [[ "${package_status}" == "DRAFT" ]]; then
+        local package_lead_token
+        package_lead_token="$(login "${lead_email}")"
+        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${package_lead_token}" \
+            "$(jq -n '{status:"PLANNED",note:"Submitted by the local seed for Lead Planner review."}')" >/dev/null
+        package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
+    fi
+    if [[ "${package_status}" != "PLANNED" ]]; then
+        echo "error: seeded package '${name}' is ${package_status}; expected PLANNED for review." >&2
+        return 1
+    fi
+    PACKAGES_SUBMITTED_FOR_REVIEW=$((PACKAGES_SUBMITTED_FOR_REVIEW + 1))
+    SEEDED_PACKAGE_IDS+=("${package_id}")
 }
 
 # Readiness dates describe when the package and its services are prepared and
@@ -1100,6 +1116,17 @@ if [[ "${PACKAGE_COUNT}" -lt 10 || "${SERVICE_COVERAGE_COUNT}" -lt 1 ]]; then
     echo "error: seeded event must have at least ten packages and explicitly classified event coverage for provider services." >&2
     exit 1
 fi
+if [[ "${PACKAGES_SUBMITTED_FOR_REVIEW}" -ne 10 ]]; then
+    echo "error: expected ten seeded package plans submitted for Lead Planner review; found ${PACKAGES_SUBMITTED_FOR_REVIEW}." >&2
+    exit 1
+fi
+for package_id in "${SEEDED_PACKAGE_IDS[@]}"; do
+    package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
+    if [[ "${package_status}" != "PLANNED" ]]; then
+        echo "error: seeded package ${package_id} is ${package_status}; expected PLANNED for review." >&2
+        exit 1
+    fi
+done
 if [[ "${PACKAGE_INVALID_WINDOW_COUNT}" -ne 0 || "${PACKAGE_COVERAGE_MISMATCH_COUNT}" -ne 0 || "${SERVICE_INVALID_WINDOW_COUNT}" -ne 0 || "${READINESS_WORK_WINDOW_MISMATCH_COUNT}" -ne 0 ]]; then
     echo "error: every package readiness window must end before the event, and all service, task, and output dates must fit inside that window." >&2
     exit 1
@@ -1116,6 +1143,7 @@ echo "  Event ID:   ${EVENT_ID}"
 echo "  Event slug: ${EVENT_SLUG}"
 echo "  Plan ID:    ${PLAN_ID}"
 echo "  Active packages: ${PACKAGE_COUNT}, with all readiness work due before the event"
+echo "  Package review: ${PACKAGES_SUBMITTED_FOR_REVIEW} seeded plans submitted to the Lead Planner"
 echo "  Owner:      ${OWNER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Reviewer:   ${REVIEWER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Planners:   ${#PLANNER_EMAILS[@]} seeded accounts; all use the same password"

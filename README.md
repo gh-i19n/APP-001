@@ -65,6 +65,8 @@ budgets, service engagements, deliverables, and assigned package tasks. It also
 ensures there are at least ten registered supplier profiles in each supported
 category, then prepares a draft AV RFP with one supplier shortlisted. The RFP
 is not issued, so the script does not invite vendors or send supplier emails.
+All ten package plans are submitted for Lead Planner review; supplier terms
+remain in the service procurement workflow and do not block plan submission.
 The client approval step uses a reserved `example.com` address by default;
 set `CLIENT_APPROVER_EMAIL` only when you intentionally want a real recipient.
 If a run stops partway through, set `SEED_EVENT_ID` to the ID it printed and
