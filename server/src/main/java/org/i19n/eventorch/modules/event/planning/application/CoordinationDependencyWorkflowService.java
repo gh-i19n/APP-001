@@ -230,12 +230,12 @@ public class CoordinationDependencyWorkflowService {
         requireApprovedPackages(workspace.packages().stream().map(view -> view.deliveryPackage()).toList());
         CoordinationPlan plan = commercialPort.lockPlanByEventId(workspace.eventId())
             .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+        if (plan.getDependencySetupStatus() == DependencySetupStatus.COMPLETED) {
+            throw new IllegalStateException("Dependency setup is already complete.");
+        }
         if (next == DependencySetupStatus.COMPLETED
             && plan.getDependencySetupStatus() != DependencySetupStatus.IN_PROGRESS) {
             throw new IllegalStateException("Start manual dependency setup before marking it complete.");
-        }
-        if (plan.getDependencySetupStatus() == DependencySetupStatus.COMPLETED) {
-            throw new IllegalStateException("Dependency setup is already complete.");
         }
         plan.setDependencySetupStatus(next);
         if (next == DependencySetupStatus.IN_PROGRESS) plan.setDependencySuggestionsJson(null);

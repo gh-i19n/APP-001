@@ -104,8 +104,8 @@ public class ServiceEngagement extends BaseEntity {
 
     /** Where this service work sits relative to the event. */
     @Enumerated(EnumType.STRING)
-    @Column(name = "schedule_window", nullable = false, length = 20)
-    private PackageScheduleWindow scheduleWindow = PackageScheduleWindow.PRE_EVENT;
+    @Column(name = "schedule_window", length = 20)
+    private PackageScheduleWindow scheduleWindow;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;

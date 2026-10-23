@@ -20,11 +20,8 @@ import type {
   ServiceDeliverableInput,
 } from "../../types/coordination-commercial";
 import type { PackageMemberOption } from "./package-team-options";
-import { DELIVERABLE_TIMING_LABELS } from "./planner-language";
-import {
-  formatEventWindowDate,
-  isOutsideEventWindow,
-} from "./package-readiness-action";
+import { formatEventWindowDate } from "./package-readiness-action";
+import { packageReadinessDateLimit } from "./package-schedule-phase";
 
 export interface DeliverableDraft {
   readonly id?: string;
@@ -73,6 +70,7 @@ export function validDeliverableDraft(draft: DeliverableDraft): boolean {
     draft.name.trim() &&
     draft.acceptanceCriteria.trim() &&
     draft.ownerPackageMemberId &&
+    draft.dueDate &&
     (!draft.deemedAcceptanceEnabled || (Number.isInteger(days) && days >= 1)),
   );
 }
@@ -87,7 +85,7 @@ export function serviceDeliverableInput(
     acceptanceCriteria: draft.acceptanceCriteria.trim(),
     ownerPackageMemberId: draft.ownerPackageMemberId,
     dueDate: draft.dueDate || undefined,
-    timingProfile: draft.timingProfile,
+    timingProfile: "PRE_EVENT",
     deemedAcceptanceEnabled: draft.deemedAcceptanceEnabled,
     deemedAcceptanceDays: draft.deemedAcceptanceEnabled
       ? Number(draft.deemedAcceptanceDays)
@@ -100,8 +98,9 @@ interface DeliverableDefinitionFieldsProps {
   readonly onChange: (value: DeliverableDraft) => void;
   readonly ownerOptions: readonly PackageMemberOption[];
   readonly idPrefix: string;
-  readonly eventStart?: string | null;
-  readonly eventEnd?: string | null;
+  readonly preparationStartDate?: string | null;
+  readonly readyByDate?: string | null;
+  readonly eventStartDate?: string | null;
 }
 
 /** Shared output definition for package outputs and provider-service outputs. */
@@ -110,12 +109,17 @@ export function DeliverableDefinitionFields({
   onChange,
   ownerOptions,
   idPrefix,
-  eventStart,
-  eventEnd,
+  preparationStartDate,
+  readyByDate,
+  eventStartDate,
 }: DeliverableDefinitionFieldsProps) {
-  const outsideEventWindow =
-    Boolean(eventStart && eventEnd) &&
-    isOutsideEventWindow(value.dueDate, eventStart!, eventEnd!);
+  const latestAllowedDate = packageReadinessDateLimit(readyByDate, eventStartDate);
+  const outsideReadinessWindow = Boolean(
+    value.dueDate &&
+      preparationStartDate &&
+      latestAllowedDate &&
+      (value.dueDate < preparationStartDate || value.dueDate > latestAllowedDate),
+  );
   const update = <K extends keyof DeliverableDraft>(
     key: K,
     next: DeliverableDraft[K],
@@ -170,45 +174,32 @@ export function DeliverableDefinitionFields({
           </SelectContent>
         </Select>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-timing`}>
-            When is this due?
-          </FieldLabel>
-          <Select
-            value={value.timingProfile}
-            onValueChange={(timing) =>
-              update("timingProfile", timing as PackageScheduleWindow)
-            }
-          >
-            <SelectTrigger id={`${idPrefix}-timing`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(DELIVERABLE_TIMING_LABELS).map(
-                ([timing, label]) => (
-                  <SelectItem key={timing} value={timing}>
-                    {label}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-date`}>Due date</FieldLabel>
-          <DatePicker
-            onChange={(date) => update("dueDate", date)}
-            placeholder="Select date"
-            value={value.dueDate}
-          />
-          {outsideEventWindow && eventStart && eventEnd ? (
-            <InlineNotice title="Outside the event window" tone="warning">
-              {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). Confirm the date is intentional.`}
-            </InlineNotice>
-          ) : null}
-        </Field>
-      </div>
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-date`}>Due date</FieldLabel>
+        <DatePicker
+          disabled={
+            !preparationStartDate ||
+            !latestAllowedDate ||
+            preparationStartDate > latestAllowedDate
+          }
+          maxDate={latestAllowedDate}
+          minDate={preparationStartDate ?? undefined}
+          onChange={(date) => update("dueDate", date)}
+          placeholder="Select date"
+          value={value.dueDate}
+        />
+        {!preparationStartDate ||
+        !latestAllowedDate ||
+        preparationStartDate > latestAllowedDate ? (
+          <InlineNotice title="Set the package readiness window first" tone="warning">
+            Set the package window and event start date before scheduling an output.
+          </InlineNotice>
+        ) : outsideReadinessWindow ? (
+          <InlineNotice title="Due date is outside the readiness window" tone="warning">
+            {`Choose a date from ${formatEventWindowDate(preparationStartDate)} through ${formatEventWindowDate(latestAllowedDate)}. All package work must be ready before the event starts.`}
+          </InlineNotice>
+        ) : null}
+      </Field>
       <Field orientation="horizontal">
         <div className="min-w-0 flex-1">
           <Label htmlFor={`${idPrefix}-deemed`}>

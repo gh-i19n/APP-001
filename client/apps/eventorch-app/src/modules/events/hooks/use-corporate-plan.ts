@@ -137,6 +137,25 @@ export function useShortlistRfpVendorMutation(eventId?: string) {
   );
 }
 
+/** Removes an uninvited supplier from one RFP shortlist. */
+export function useRemoveShortlistedRfpVendorMutation(eventId?: string) {
+  return useServiceMutation(
+    (
+      service,
+      input: { readonly rfpId: string; readonly candidateId: string },
+    ) =>
+      service.removeShortlistedRfpVendor(
+        eventId!,
+        input.rfpId,
+        input.candidateId,
+      ),
+    {
+      invalidateQueries: () =>
+        eventId ? [queryKeyRegistry.planning.procurement(eventId)] : [],
+    },
+  );
+}
+
 /** Extends the response window for an RFP that has not received a proposal. */
 export function useExtendProcurementRfpDeadlineMutation(eventId?: string) {
   return useServiceMutation(
@@ -535,7 +554,7 @@ export function useUpdateDeliveryPackageSetupMutation(eventId?: string) {
   );
 }
 
-/** Updates package target dates and timeline window in the canonical workspace. */
+/** Updates package preparation dates; event coverage is derived from services. */
 export function useScheduleDeliveryPackageMutation(eventId?: string) {
   return useServiceMutation(
     (
@@ -544,7 +563,6 @@ export function useScheduleDeliveryPackageMutation(eventId?: string) {
         readonly packageId: string;
         readonly targetStartDate?: string;
         readonly targetEndDate?: string;
-        readonly scheduleWindow: PackageScheduleWindow;
       },
     ) => service.scheduleDeliveryPackage(eventId!, input.packageId, input),
     {

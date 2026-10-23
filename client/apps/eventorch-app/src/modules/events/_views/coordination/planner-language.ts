@@ -70,15 +70,15 @@ export const PACKAGE_HEALTH_LABELS: Record<PackageHealth, string> = {
   BLOCKED: "Blocked",
 };
 
-/** Places Coordination packages on the practical event-time timeline. */
+/** Describes when a Coordination package supports event operations. */
 export const PACKAGE_SCHEDULE_WINDOW_LABELS: Record<
   PackageScheduleWindow,
   string
 > = {
-  PRE_EVENT: "Before event",
-  HYBRID: "Before event + event day",
-  EVENT_DAY: "Event day",
-  POST_EVENT: "After event",
+  PRE_EVENT: "Pre-event",
+  EVENT_DAY: "During event",
+  POST_EVENT: "Post-event",
+  HYBRID: "Across phases",
 };
 
 /** Explains graph-edge status without exposing enum naming to planners. */

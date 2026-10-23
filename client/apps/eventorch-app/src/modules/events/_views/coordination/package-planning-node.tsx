@@ -7,8 +7,8 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { DeliveryPackage } from "../../types/coordination-commercial";
 import {
   PACKAGE_HEALTH_LABELS,
-  PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
+import { packageEventCoverageLabel } from "./package-schedule-phase";
 
 export interface PackagePlanningNodeData extends Record<string, unknown> {
   readonly deliveryPackage: DeliveryPackage;
@@ -63,7 +63,9 @@ export function PackagePlanningNodeComponent({
           }
         >
           {data.planningIncomplete && item.health === "ON_TRACK"
-            ? "Planning incomplete"
+            ? item.lifecycleStatus === "READY"
+              ? "Review required"
+              : "Planning incomplete"
             : PACKAGE_HEALTH_LABELS[item.health]}
         </Badge>
       </div>
@@ -75,7 +77,12 @@ export function PackagePlanningNodeComponent({
         <span aria-hidden className="text-border-strong">
           ·
         </span>
-        <span>{PACKAGE_SCHEDULE_WINDOW_LABELS[item.scheduleWindow]}</span>
+        <span>
+          Supports: {packageEventCoverageLabel(
+            item.scheduleWindow,
+            item.serviceEngagements,
+          )}
+        </span>
       </div>
       <div className="mt-2.5 flex justify-end">
         <div className="flex flex-wrap justify-end gap-1">

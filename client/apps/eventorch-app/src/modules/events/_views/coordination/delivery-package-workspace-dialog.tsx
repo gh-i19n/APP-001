@@ -51,10 +51,6 @@ import {
   TabsTrigger,
 } from "@eventorch/ui/components/tabs";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/components/toggle-group";
-import {
   Table,
   TableBody,
   TableCaption,
@@ -107,7 +103,6 @@ import type {
   PackageDeliverable,
   PackageTask,
   PackageHealth,
-  PackageScheduleWindow,
 } from "../../types/coordination-commercial";
 import { AcceptPackageFlow } from "./accept-package-flow";
 import { PackageDecisionsDependenciesPanel } from "./package-decisions-dependencies-panel";
@@ -124,7 +119,6 @@ import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
-  PACKAGE_SCHEDULE_WINDOW_LABELS,
   serviceStatusLabel,
 } from "./planner-language";
 import { CancelProviderServiceDialog } from "./cancel-provider-service-dialog";
@@ -145,6 +139,10 @@ import {
   type PackageReadinessCheck,
   type PackageReadinessCode,
 } from "./package-readiness-action";
+import {
+  latestPackageReadyDate,
+  packageEventCoverageLabel,
+} from "./package-schedule-phase";
 
 interface DeliveryPackageWorkspaceDialogProps {
   readonly eventId: string;
@@ -308,8 +306,10 @@ export function DeliveryPackageWorkspaceDialog({
   const [targetEndDate, setTargetEndDate] = useState(
     deliveryPackage.targetEndDate ?? "",
   );
-  const [scheduleWindow, setScheduleWindow] = useState<PackageScheduleWindow>(
-    deliveryPackage.scheduleWindow,
+  const eventStart = authorization.data?.startDate ?? null;
+  const latestReadyDate = latestPackageReadyDate(eventStart);
+  const readinessWindowCrossesEvent = Boolean(
+    eventStart && targetEndDate && targetEndDate >= eventStart,
   );
 
   useEffect(() => {
@@ -358,8 +358,7 @@ export function DeliveryPackageWorkspaceDialog({
     "GBP";
   const hasUnsavedTargetDates =
     targetStartDate !== (deliveryPackage.targetStartDate ?? "") ||
-    targetEndDate !== (deliveryPackage.targetEndDate ?? "") ||
-    scheduleWindow !== deliveryPackage.scheduleWindow;
+    targetEndDate !== (deliveryPackage.targetEndDate ?? "");
   const hasUnsavedSetup =
     setupDeliveryStrategy !== deliveryPackage.deliveryStrategy ||
     setupBudgetTreatment !== deliveryPackage.budgetTreatment;
@@ -385,6 +384,9 @@ export function DeliveryPackageWorkspaceDialog({
   const isCurrentPackageLead =
     accountable?.teamMemberId === currentTeamMemberId;
   const confirmedPlanLocked = deliveryPackage.lifecycleStatus === "READY";
+  const approvedPlanNeedsReview =
+    confirmedPlanLocked &&
+    deliveryPackage.submissionReadiness?.readyToSubmit === false;
   const authorizationSnapshot = authorization.data
     ? {
         role: authorization.data.myEventRole,
@@ -480,7 +482,13 @@ export function DeliveryPackageWorkspaceDialog({
   const planningSteps: { title: string; codes: PackageReadinessCode[] }[] = [
     {
       title: "Define requirements & dates",
-      codes: ["DELIVERY_APPROACH", "TARGET_DATE", "OUTPUT", "PROVIDER"],
+      codes: [
+        "DELIVERY_APPROACH",
+        "TARGET_DATE",
+        "OUTPUT",
+        "PROVIDER",
+        "SERVICE_COVERAGE",
+      ],
     },
     { title: "Assign people & organise work", codes: ["OWNER", "TASK_PLAN"] },
     {
@@ -698,6 +706,14 @@ export function DeliveryPackageWorkspaceDialog({
       setTargetDatesOpen(true);
       return;
     }
+    if (code === "SERVICE_COVERAGE") {
+      const service = deliveryPackage.serviceEngagements.find(
+        (item) => !item.scheduleWindow,
+      );
+      if (service && canManageDelivery) setServiceToEdit(service.id);
+      else setActiveTab("delivery");
+      return;
+    }
     if (code === "OUTPUT" || code === "OUTPUT_DEFINED") {
       if (deliveryPackage.deliverables.length === 0) {
         setInitialDeliverableServiceId(undefined);
@@ -796,7 +812,10 @@ export function DeliveryPackageWorkspaceDialog({
   useEffect(() => {
     setTargetStartDate(deliveryPackage.targetStartDate ?? "");
     setTargetEndDate(deliveryPackage.targetEndDate ?? "");
-  }, [deliveryPackage.targetEndDate, deliveryPackage.targetStartDate]);
+  }, [
+    deliveryPackage.targetEndDate,
+    deliveryPackage.targetStartDate,
+  ]);
   useEffect(() => {
     setRiskDraft(deliveryPackage.health);
     setRiskReason(deliveryPackage.healthReason ?? "");
@@ -882,7 +901,7 @@ export function DeliveryPackageWorkspaceDialog({
                           onSelect={() => setTargetDatesOpen(true)}
                         >
                           <Icon name="Calendar" size={14} />
-                          Package schedule
+                          Package readiness window
                         </DropdownMenuItem>
                       ) : null}
                       {confirmedPlanLocked && canGovernPackageLifecycle ? (
@@ -917,7 +936,17 @@ export function DeliveryPackageWorkspaceDialog({
             </CardHeader>
 
             <div className={cn("space-y-5 py-5")}>
-              {confirmedPlanLocked ? (
+              {approvedPlanNeedsReview ? (
+                <InlineNotice
+                  icon={<Icon name="Warning2" size={16} />}
+                  title="Approved plan needs review"
+                  tone="warning"
+                >
+                  Current readiness checks no longer pass for this approved
+                  package. A Lead Planner must reopen it before its preparation
+                  dates or service event coverage can be corrected.
+                </InlineNotice>
+              ) : confirmedPlanLocked ? (
                 <InlineNotice
                   icon={<Icon name="Info" size={16} />}
                   title="This package is part of the approved plan"
@@ -1224,7 +1253,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <Icon name="Calendar" size={16} />
                     </span>
                     <dt className={cn("min-w-0 text-sm text-foreground-muted")}>
-                      Target window
+                      Package readiness window
                     </dt>
                   </div>
                   <dd
@@ -1253,7 +1282,7 @@ export function DeliveryPackageWorkspaceDialog({
                       <Icon name="Clock" size={16} />
                     </span>
                     <dt className={cn("min-w-0 text-sm text-foreground-muted")}>
-                      Schedule
+                      Event coverage
                     </dt>
                   </div>
                   <dd
@@ -1261,11 +1290,10 @@ export function DeliveryPackageWorkspaceDialog({
                       "mt-6 wrap-break-word text-base font-semibold tracking-tight text-foreground",
                     )}
                   >
-                    {
-                      PACKAGE_SCHEDULE_WINDOW_LABELS[
-                        deliveryPackage.scheduleWindow
-                      ]
-                    }
+                    {packageEventCoverageLabel(
+                      deliveryPackage.scheduleWindow,
+                      deliveryPackage.serviceEngagements,
+                    )}
                   </dd>
                 </dl>
               </div>
@@ -1880,7 +1908,7 @@ export function DeliveryPackageWorkspaceDialog({
             </TabsContent>
 
             <TabsContent value="outputs">
-              <div className={cn("flex flex-col gap-[4.5rem]")}>
+              <div className={cn("flex flex-col gap-8")}>
                 <section>
                   <div
                     className={cn(
@@ -1892,39 +1920,36 @@ export function DeliveryPackageWorkspaceDialog({
                     </h3>
                     <div className={cn("flex flex-wrap items-center gap-2")}>
                       {deliveryPackage.tasks.length > 0 ? (
-                        <ToggleGroup
-                          aria-label="Tasks layout"
-                          type="single"
-                          size="sm"
-                          variant="outline"
-                          value={tasksLayout}
-                          onValueChange={(value) => {
-                            if (value === "cards" || value === "table")
-                              setTasksLayout(value);
-                          }}
-                        >
-                          <ToggleGroupItem
-                            aria-label="Tasks card layout"
-                            value="cards"
-                            className="gap-2 px-3"
-                          >
-                            <Icon name="Element3" size={14} />
-                            <span>Cards</span>
-                          </ToggleGroupItem>
-                          <ToggleGroupItem
-                            aria-label="Tasks table layout"
-                            value="table"
-                            className="gap-2 px-3"
-                          >
-                            <Icon name="FileSpreadsheet" size={14} />
-                            <span>Table</span>
-                          </ToggleGroupItem>
-                        </ToggleGroup>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <MainButton
+                              aria-label="Task view"
+                              icon={<Icon name="Element3" size={14} />}
+                              isLeftIconVisible
+                              size="sm"
+                              variant="outline"
+                            >
+                              View
+                            </MainButton>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onSelect={() => setTasksLayout("cards")}
+                            >
+                              Cards
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => setTasksLayout("table")}
+                            >
+                              Table
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       ) : null}
                       {canManageDelivery ? (
                         <MainButton
                           size="sm"
-                          variant="primary"
+                          variant="default"
                           icon={<Icon name="Add" size={12} />}
                           isLeftIconVisible
                           onClick={() => setRecordKind("task")}
@@ -2132,7 +2157,7 @@ export function DeliveryPackageWorkspaceDialog({
                     canManageDelivery ? (
                       <MainButton
                         size="sm"
-                        variant="primary"
+                        variant="default"
                         icon={<Icon name="Add" size={12} />}
                         isLeftIconVisible
                         onClick={() => {
@@ -2142,9 +2167,7 @@ export function DeliveryPackageWorkspaceDialog({
                           setRecordKind("deliverable");
                         }}
                       >
-                        {requestedServiceId
-                          ? "Add deliverable for this service"
-                          : "Add package-level deliverable"}
+                        Add deliverable
                       </MainButton>
                     ) : null
                   }
@@ -2244,6 +2267,7 @@ export function DeliveryPackageWorkspaceDialog({
                 {deliveryPackage.decisions.length > 0 ? (
                   <PackageDecisionsDependenciesPanel
                     eventId={eventId}
+                    eventStartDate={eventStart}
                     deliveryPackage={deliveryPackage}
                     canManagePackage={canManagePackage}
                     coordinators={serviceCoordinatorOptions}
@@ -2798,7 +2822,7 @@ export function DeliveryPackageWorkspaceDialog({
       </AppDialog>
 
       <AppDialog
-        description="Set the package delivery window."
+        description="Set the preparation dates for this package. Services, tasks, and outputs must be ready within this window, which ends before the event."
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <MainButton
@@ -2806,7 +2830,6 @@ export function DeliveryPackageWorkspaceDialog({
               onClick={() => {
                 setTargetStartDate(deliveryPackage.targetStartDate ?? "");
                 setTargetEndDate(deliveryPackage.targetEndDate ?? "");
-                setScheduleWindow(deliveryPackage.scheduleWindow);
                 setTargetDatesOpen(false);
               }}
             >
@@ -2816,7 +2839,11 @@ export function DeliveryPackageWorkspaceDialog({
               <MainButton
                 isDisabled={
                   !hasUnsavedTargetDates ||
+                  !targetStartDate ||
+                  !targetEndDate ||
                   schedule.isPending ||
+                  readinessWindowCrossesEvent ||
+                  !eventStart ||
                   (!!targetStartDate &&
                     !!targetEndDate &&
                     targetEndDate < targetStartDate)
@@ -2828,12 +2855,11 @@ export function DeliveryPackageWorkspaceDialog({
                       packageId: deliveryPackage.id,
                       targetStartDate: targetStartDate || undefined,
                       targetEndDate: targetEndDate || undefined,
-                      scheduleWindow,
                     },
                     {
                       onSuccess: () => {
                         setTargetDatesOpen(false);
-                        feedback.success("Package schedule updated");
+                        feedback.success("Package readiness window updated");
                       },
                       onError: (error) =>
                         feedback.error(
@@ -2850,69 +2876,58 @@ export function DeliveryPackageWorkspaceDialog({
           </div>
         }
         open={targetDatesOpen}
-        title="Package schedule"
+        title="Package readiness window"
         onOpenChange={(next) => {
           setTargetDatesOpen(next);
           if (!next) {
             setTargetStartDate(deliveryPackage.targetStartDate ?? "");
             setTargetEndDate(deliveryPackage.targetEndDate ?? "");
-            setScheduleWindow(deliveryPackage.scheduleWindow);
           }
         }}
       >
         <FieldGroup className={cn("gap-4")}>
           <Field>
-            <FieldLabel>Start date</FieldLabel>
+            <FieldLabel>Preparation starts</FieldLabel>
             <DatePicker
               className={cn("w-full border-border bg-surface")}
               disabled={!canManagePackage}
+              maxDate={latestReadyDate}
               onChange={setTargetStartDate}
               placeholder="Select start date"
               value={targetStartDate}
             />
           </Field>
           <Field>
-            <FieldLabel>End date</FieldLabel>
+            <FieldLabel>Ready by</FieldLabel>
             <DatePicker
               className={cn("w-full border-border bg-surface")}
               disabled={!canManagePackage}
+              maxDate={latestReadyDate}
               onChange={setTargetEndDate}
               placeholder="Select end date"
               value={targetEndDate}
             />
           </Field>
-          <Field>
-            <FieldLabel>Schedule placement</FieldLabel>
-            <Select
-              disabled={!canManagePackage}
-              value={scheduleWindow}
-              onValueChange={(value) =>
-                setScheduleWindow(value as PackageScheduleWindow)
-              }
-            >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue placeholder="Choose schedule placement" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                  ([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-            <p className={cn("text-xs text-foreground-muted")}>
-              Choose when this package operates: before the event, on the event
-              day, both, or after the event.
-            </p>
-          </Field>
+          {!eventStart ? (
+            <InlineNotice title="Add the event start date first" tone="warning">
+              Package and service arrangements need a readiness deadline before
+              the event begins.
+            </InlineNotice>
+          ) : readinessWindowCrossesEvent ? (
+            <InlineNotice title="Ready-by date must be before the event" tone="warning">
+              Choose a ready-by date before {formatEventWindowDate(eventStart)}.
+              Service dates may be earlier, but every service must fit inside
+              the package window and be ready before the event begins.
+            </InlineNotice>
+          ) : null}
         </FieldGroup>
       </AppDialog>
 
       <AddPackageRecordDialog
         eventId={eventId}
+        eventStartDate={eventStart}
+        packagePreparationStartDate={deliveryPackage.targetStartDate}
+        packageReadyByDate={deliveryPackage.targetEndDate}
         kind={
           recordKind === "allocation" || recordKind === "ledger"
             ? canManageCommercials && !confirmedPlanLocked
@@ -2939,6 +2954,9 @@ export function DeliveryPackageWorkspaceDialog({
       />
       <EditPackageTaskDialog
         eventId={eventId}
+        eventStartDate={eventStart}
+        packagePreparationStartDate={deliveryPackage.targetStartDate}
+        packageReadyByDate={deliveryPackage.targetEndDate}
         open={Boolean(taskToEdit)}
         onOpenChange={(next) => {
           if (!next) setTaskToEdit(null);
@@ -3010,8 +3028,11 @@ export function DeliveryPackageWorkspaceDialog({
           ) ?? null
         }
         eventId={eventId}
+        eventStartDate={eventStart}
         ownerOptions={taskAssigneeOptions}
         packageId={deliveryPackage.id}
+        packagePreparationStartDate={deliveryPackage.targetStartDate}
+        packageReadyByDate={deliveryPackage.targetEndDate}
         onOpenChange={(next) => {
           if (!next) setDeliverableToEdit(null);
         }}
@@ -3191,8 +3212,11 @@ export function DeliveryPackageWorkspaceDialog({
             ) ?? null
           }
           eventId={eventId}
+          eventStartDate={eventStart}
           ownerOptions={taskAssigneeOptions}
           packageId={deliveryPackage.id}
+          packagePreparationStartDate={deliveryPackage.targetStartDate}
+          packageReadyByDate={deliveryPackage.targetEndDate}
           onOpenChange={(next) => {
             if (!next) setServiceToEdit(null);
           }}

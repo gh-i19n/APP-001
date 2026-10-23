@@ -26,6 +26,8 @@ export interface DatePickerProps {
   placeholder?: string;
   /** Prevents selecting dates before this ISO calendar date. */
   minDate?: string;
+  /** Prevents selecting dates after this ISO calendar date. */
+  maxDate?: string;
   /** Prevents selecting each inclusive ISO calendar-date range. */
   disabledDateRanges?: readonly { from: string; to: string }[];
   disabled?: boolean;
@@ -53,6 +55,7 @@ export function DatePicker({
   triggerRef,
   placeholder = "Pick a date",
   minDate,
+  maxDate,
   disabledDateRanges = [],
   disabled = false,
   required = false,
@@ -63,8 +66,12 @@ export function DatePicker({
   const viewerTime = useViewerDateTimeContext();
   const selected = toDate(value);
   const minimumDate = toDate(minDate);
-  const disabledDates: Array<{ before: Date } | { from: Date; to: Date }> = [
+  const maximumDate = toDate(maxDate);
+  const disabledDates: Array<
+    { before: Date } | { after: Date } | { from: Date; to: Date }
+  > = [
     ...(minimumDate ? [{ before: minimumDate }] : []),
+    ...(maximumDate ? [{ after: maximumDate }] : []),
     ...disabledDateRanges.flatMap((range) => {
       const from = toDate(range.from);
       const to = toDate(range.to);

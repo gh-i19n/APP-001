@@ -2,11 +2,11 @@
 
 import { Field, FieldLabel } from "@eventorch/ui/components/field";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
+import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
-import { DatePicker } from "@eventorch/ui/lib/inputs";
 import { cn } from "@eventorch/ui/lib/utils";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import {
@@ -22,7 +22,6 @@ import {
   useRemovePackageDeliverableMutation,
   useUpdatePackageEngagementMutation,
 } from "../../hooks/use-corporate-plan";
-import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type {
   PackageDeliverable,
   PackageScheduleWindow,
@@ -30,6 +29,8 @@ import type {
 } from "../../types/coordination-commercial";
 import type { PackageMemberOption } from "./package-team-options";
 import { PACKAGE_SCHEDULE_WINDOW_LABELS } from "./planner-language";
+import { formatEventWindowDate } from "./package-readiness-action";
+import { packageReadinessDateLimit } from "./package-schedule-phase";
 import {
   DeliverableDefinitionFields,
   deliverableDraftFrom,
@@ -42,6 +43,9 @@ import {
 interface EditProviderServiceDialogProps {
   readonly eventId: string;
   readonly packageId: string;
+  readonly packagePreparationStartDate: string | null;
+  readonly packageReadyByDate: string | null;
+  readonly eventStartDate: string | null;
   readonly engagement: ServiceEngagement | null;
   readonly deliverables: readonly PackageDeliverable[];
   readonly coordinators: readonly PackageMemberOption[];
@@ -66,6 +70,9 @@ interface EditProviderServiceDialogProps {
 export function EditProviderServiceDialog({
   eventId,
   packageId,
+  packagePreparationStartDate,
+  packageReadyByDate,
+  eventStartDate,
   engagement,
   deliverables,
   coordinators,
@@ -75,7 +82,6 @@ export function EditProviderServiceDialog({
 }: EditProviderServiceDialogProps) {
   const update = useUpdatePackageEngagementMutation(eventId);
   const removeDeliverable = useRemovePackageDeliverableMutation(eventId);
-  const authorization = useEventAuthorization(eventId);
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
   const [completionCheck, setCompletionCheck] = useState("");
@@ -88,11 +94,33 @@ export function EditProviderServiceDialog({
     DeliverableDraft[]
   >([]);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("");
   const [coordinatorId, setCoordinatorId] = useState("");
-  const [scheduleWindow, setScheduleWindow] =
-    useState<PackageScheduleWindow>("PRE_EVENT");
+  const [serviceReadyByDate, setServiceReadyByDate] = useState("");
+  const [serviceScheduleWindow, setServiceScheduleWindow] = useState<PackageScheduleWindow | "">("");
   const initializedEngagementId = useRef<string | null>(null);
+  const latestAllowedReadyDate = packageReadinessDateLimit(
+    packageReadyByDate,
+    eventStartDate,
+  );
+  const packageWindowIsSet = Boolean(
+    packagePreparationStartDate &&
+      latestAllowedReadyDate &&
+      packagePreparationStartDate <= latestAllowedReadyDate,
+  );
+  const serviceDateOutsidePackageWindow = Boolean(
+    serviceReadyByDate &&
+      packageWindowIsSet &&
+      (serviceReadyByDate < packagePreparationStartDate! ||
+        serviceReadyByDate > latestAllowedReadyDate!),
+  );
+  const deliverableDraftOutsideReadinessWindow = deliverableDrafts.some(
+    (draft) =>
+      !draft.dueDate ||
+      !packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      draft.dueDate < packagePreparationStartDate ||
+      draft.dueDate > latestAllowedReadyDate,
+  );
 
   /** Reloads the selected service each time the planner opens the editor. */
   useEffect(() => {
@@ -123,10 +151,12 @@ export function EditProviderServiceDialog({
         ? ""
         : String(engagement.estimatedAmount),
     );
-    setDate(engagement.targetDeliveryDate ?? "");
     setCoordinatorId(engagement.coordinatorPackageMemberId ?? "");
-    setScheduleWindow(engagement.scheduleWindow);
-  }, [currentPackageMemberId, deliverables, engagement]);
+    setServiceReadyByDate(
+      engagement.targetDeliveryDate ?? packageReadyByDate ?? "",
+    );
+    setServiceScheduleWindow(engagement.scheduleWindow ?? "");
+  }, [currentPackageMemberId, deliverables, engagement, packageReadyByDate]);
 
   const otherDeliverables = engagement
     ? deliverables.filter(
@@ -136,7 +166,6 @@ export function EditProviderServiceDialog({
           !deliverableDrafts.some((draft) => draft.id === item.id),
       )
     : [];
-
   function changeDeliverable(index: number, draft: DeliverableDraft) {
     setDeliverableDrafts((current) =>
       current.map((item, position) => (position === index ? draft : item)),
@@ -145,7 +174,19 @@ export function EditProviderServiceDialog({
 
   /** Saves the corrected detail, leaving lifecycle and vendor state untouched. */
   function submit() {
-    if (!engagement) return;
+    if (
+      !engagement ||
+      !serviceScheduleWindow ||
+      !packageWindowIsSet ||
+      !packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      !serviceReadyByDate ||
+      serviceReadyByDate < packagePreparationStartDate ||
+      serviceReadyByDate > latestAllowedReadyDate ||
+      deliverableDraftOutsideReadinessWindow
+    ) {
+      return;
+    }
     const changedDeliverables = deliverableDrafts.filter((draft) => {
       if (!draft.id) return true;
       const original = deliverables.find((item) => item.id === draft.id);
@@ -163,8 +204,8 @@ export function EditProviderServiceDialog({
         completionCheck: completionCheck.trim() || undefined,
         estimatedAmount: Number(amount),
         coordinatorPackageMemberId: coordinatorId,
-        targetDeliveryDate: date || undefined,
-        scheduleWindow,
+        targetDeliveryDate: serviceReadyByDate,
+        scheduleWindow: serviceScheduleWindow || undefined,
         deliverables: changedDeliverables.map(serviceDeliverableInput),
       },
       {
@@ -199,6 +240,11 @@ export function EditProviderServiceDialog({
               Number.isNaN(Number(amount)) ||
               Number(amount) < 0 ||
               !coordinatorId ||
+              !packageWindowIsSet ||
+              !serviceReadyByDate ||
+              !serviceScheduleWindow ||
+              serviceDateOutsidePackageWindow ||
+              deliverableDraftOutsideReadinessWindow ||
               (!completionCheck.trim() &&
                 deliverableDrafts.length === 0 &&
                 otherDeliverables.length === 0) ||
@@ -280,25 +326,15 @@ export function EditProviderServiceDialog({
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="edit-provider-service-date">
-            Target delivery date
-          </FieldLabel>
-          <DatePicker
-            onChange={setDate}
-            placeholder="Select date"
-            value={date}
-          />
-        </Field>
-        <Field>
-          <FieldLabel>Schedule placement</FieldLabel>
+          <FieldLabel>Event coverage</FieldLabel>
           <Select
-            value={scheduleWindow}
+            value={serviceScheduleWindow}
             onValueChange={(value) =>
-              setScheduleWindow(value as PackageScheduleWindow)
+              setServiceScheduleWindow(value as PackageScheduleWindow)
             }
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue placeholder="Choose when this service supports the event" />
             </SelectTrigger>
             <SelectContent>
               {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
@@ -310,6 +346,41 @@ export function EditProviderServiceDialog({
               )}
             </SelectContent>
           </Select>
+          <p className="m-0 text-xs text-foreground-muted">
+            Event coverage describes when the service is needed. Its readiness
+            date must remain inside the package preparation window.
+          </p>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="edit-provider-service-ready-by">
+            Service ready by
+          </FieldLabel>
+          <DatePicker
+            disabled={!packageWindowIsSet}
+            id="edit-provider-service-ready-by"
+            maxDate={latestAllowedReadyDate}
+            minDate={packagePreparationStartDate ?? undefined}
+            onChange={setServiceReadyByDate}
+            placeholder="Choose when this service must be ready"
+            value={serviceReadyByDate}
+          />
+          {!packageWindowIsSet ? (
+            <p className="m-0 text-xs text-danger">
+              Set the package readiness window and event start date before dating this service.
+            </p>
+          ) : serviceDateOutsidePackageWindow ? (
+            <p className="m-0 text-xs text-danger">
+              Choose a date from {formatEventWindowDate(packagePreparationStartDate!)}
+              {" through "}
+              {formatEventWindowDate(latestAllowedReadyDate!)}. Preparation
+              must finish before the event begins.
+            </p>
+          ) : (
+            <p className="m-0 text-xs text-foreground-muted">
+              This service can have its own readiness date, as long as it falls
+              within the package window and no later than {formatEventWindowDate(latestAllowedReadyDate!)}.
+            </p>
+          )}
         </Field>
         <section aria-label="Service deliverables" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -360,11 +431,12 @@ export function EditProviderServiceDialog({
                 </div>
               ) : null}
               <DeliverableDefinitionFields
-                eventEnd={authorization.data?.endDate}
-                eventStart={authorization.data?.startDate}
                 idPrefix={`edit-service-output-${draft.id ?? index}`}
                 onChange={(next) => changeDeliverable(index, next)}
                 ownerOptions={ownerOptions}
+                preparationStartDate={packagePreparationStartDate}
+                readyByDate={packageReadyByDate}
+                eventStartDate={eventStartDate}
                 value={draft}
               />
             </div>

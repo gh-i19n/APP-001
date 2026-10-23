@@ -75,8 +75,13 @@ import {
 import { PlanningStatusBar } from "./planning-status-bar";
 import {
   buildPackagePlanningModel,
+  PACKAGE_SCHEDULE_WINDOW_ORDER,
+  UNSCHEDULED_PACKAGE_LANE_ID,
   type PackageDependencySuggestion,
 } from "./package-planning-model";
+import {
+  packageEventCoverageLabel,
+} from "./package-schedule-phase";
 import {
   PackagePlanningNodeComponent,
   type PackagePlanningNode,
@@ -338,14 +343,13 @@ function PackagePlanningCanvas({
   }, [actor, eventId, riskActions.analyze]);
   const [mode, setMode] = useState<WorkspaceMode>("graph");
   const [arrangement, setArrangement] =
-    useState<GraphArrangement>("capability");
+    useState<GraphArrangement>("timeline");
   const [orientation, setOrientation] = useState<GraphOrientation>("TB");
   // Highlights are optional; show the full graph normally until the planner
   // chooses a layer to emphasise.
   const [overlays, setOverlays] = useState<GraphOverlay[]>([]);
   const [connectionLayers, setConnectionLayers] = useState<GraphConnectionLayer[]>([
     "packages",
-    "package-services",
   ]);
   const showPackageLayer = connectionLayers.includes("packages");
   const showServiceLayer = connectionLayers.includes("services");
@@ -609,20 +613,45 @@ function PackagePlanningCanvas({
       return depth || a.name.localeCompare(b.name);
     });
     const groups =
-        arrangement === "critical-path"
-        ? [{ key: "critical-path", label: "Longest dependency chain", packages: sorted }]
-        : Object.entries(
-            Object.groupBy(sorted, (item) =>
-              arrangement === "timeline"
-                ? PACKAGE_SCHEDULE_WINDOW_LABELS[item.scheduleWindow]
-                : (item.reportingCategory ??
-                  item.deliveryStrategy.replaceAll("_", " ").toLowerCase()),
-            ),
-          ).map(([key, items]) => ({
-            key,
-            label: key,
-            packages: items ?? [],
-          }));
+      arrangement === "critical-path"
+        ? [
+            {
+              key: "critical-path",
+              label: "Longest dependency chain",
+              packages: sorted,
+            },
+          ]
+        : arrangement === "timeline"
+          ? [
+              ...PACKAGE_SCHEDULE_WINDOW_ORDER.flatMap((window) => {
+                const label = PACKAGE_SCHEDULE_WINDOW_LABELS[window];
+                const windowPackages = sorted.filter(
+                  (item) => item.scheduleWindow === window,
+                );
+                return windowPackages.length > 0
+                  ? [{ key: label, label, packages: windowPackages }]
+                  : [];
+              }),
+              ...(sorted.some((item) => item.scheduleWindow === null)
+                ? [{
+                    key: UNSCHEDULED_PACKAGE_LANE_ID,
+                    label: "Coverage not set",
+                    packages: sorted.filter((item) => item.scheduleWindow === null),
+                  }]
+                : []),
+            ]
+          : Object.entries(
+              Object.groupBy(
+                sorted,
+                (item) =>
+                  item.reportingCategory ??
+                  item.deliveryStrategy.replaceAll("_", " ").toLowerCase(),
+              ),
+            ).map(([key, items]) => ({
+              key,
+              label: key,
+              packages: items ?? [],
+            }));
     const packageNodes: PackagePlanningNode[] = [];
     const serviceNodes: PackageServiceNode[] = [];
     const laneNodes: PackagePlanningLane[] = [];
@@ -1169,7 +1198,7 @@ function PackagePlanningCanvas({
               Timeline & dependencies
             </h1>
             <p className="text-xs text-foreground-muted">
-              Sequence outcomes, review dependencies, and protect the event date.
+              Group packages by event coverage; readiness dates must stay before the event.
             </p>
           </div>
         </div>
@@ -1998,7 +2027,9 @@ function PackageInspector({
                   variant={planningIncomplete ? "warning" : "success"}
                 >
                   {planningIncomplete
-                    ? "Planning incomplete"
+                    ? selectedPackage.lifecycleStatus === "READY"
+                      ? "Review required"
+                      : "Planning incomplete"
                     : PACKAGE_STATUS_LABELS[selectedPackage.lifecycleStatus]}
                 </Badge>
               </dd>
@@ -2021,7 +2052,7 @@ function PackageInspector({
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="shrink-0 text-foreground-muted">Target</dt>
+              <dt className="shrink-0 text-foreground-muted">Readiness window</dt>
               <dd className="truncate text-right font-medium">
                 {packageDate(selectedPackage.targetStartDate)} –{" "}
                 {packageDate(selectedPackage.targetEndDate)}
@@ -2062,9 +2093,12 @@ function PackageInspector({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="shrink-0 text-foreground-muted">Schedule</dt>
+                <dt className="shrink-0 text-foreground-muted">Event coverage</dt>
                 <dd className="truncate text-right font-medium">
-                  {PACKAGE_SCHEDULE_WINDOW_LABELS[selectedPackage.scheduleWindow]}
+                  {packageEventCoverageLabel(
+                    selectedPackage.scheduleWindow,
+                    selectedPackage.serviceEngagements,
+                  )}
                 </dd>
               </div>
             </dl>

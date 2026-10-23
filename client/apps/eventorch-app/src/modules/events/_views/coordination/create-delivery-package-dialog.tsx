@@ -46,6 +46,7 @@ import {
 } from "./planner-language";
 import { MainButton } from "@eventorch/ui/lib/button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { latestPackageReadyDate } from "./package-schedule-phase";
 import { formatEventWindowDate } from "./package-readiness-action";
 
 export interface DeliveryPackageDraft {
@@ -57,7 +58,6 @@ export interface DeliveryPackageDraft {
   readonly reportingCategory?: string;
   readonly sourceType?: string;
   readonly sourceReference?: string;
-  readonly scheduleWindow?: PackageScheduleWindow;
   /** Package budget purposes to create with the reviewed draft. */
   readonly budgetPurposes?: readonly {
     readonly label: string;
@@ -68,6 +68,7 @@ export interface DeliveryPackageDraft {
     readonly brief: string;
     readonly estimatedAmount: number;
     readonly completionCheck?: string;
+    readonly scheduleWindow?: PackageScheduleWindow;
     readonly deliverables?: readonly InitialPackageDeliverable[];
   }[];
   readonly deliverables?: readonly InitialPackageDeliverable[];
@@ -119,7 +120,7 @@ export function CreateDeliveryPackageDialog({
   const createPackage = useCreateDeliveryPackageMutation(eventId);
   const authorization = useEventAuthorization(eventId);
   const eventStart = authorization.data?.startDate ?? null;
-  const eventEnd = authorization.data?.endDate ?? null;
+  const latestReadyDate = latestPackageReadyDate(eventStart);
   const viewerTime = useViewerDateTimeContext();
   const today = viewerTodayCalendarDate(new Date(), viewerTime) ?? undefined;
   const [name, setName] = useState("");
@@ -132,14 +133,13 @@ export function CreateDeliveryPackageDialog({
   const [ownerId, setOwnerId] = useState<string | undefined>();
   const [targetStartDate, setTargetStartDate] = useState("");
   const [targetEndDate, setTargetEndDate] = useState("");
-  const [scheduleWindow, setScheduleWindow] =
-    useState<PackageScheduleWindow>("PRE_EVENT");
   const [providerServices, setProviderServices] = useState<
     {
       name: string;
       brief: string;
       estimatedAmount: number;
       completionCheck: string;
+      scheduleWindow: PackageScheduleWindow | "";
       deliverables: InitialPackageDeliverable[];
     }[]
   >([]);
@@ -163,6 +163,7 @@ export function CreateDeliveryPackageDialog({
         !item.brief.trim() ||
         !Number.isFinite(item.estimatedAmount) ||
         item.estimatedAmount < 0 ||
+        !item.scheduleWindow ||
         (item.deliverables.length === 0 && !item.completionCheck.trim()) ||
         item.deliverables.some(
           (output) => !output.name.trim() || !output.acceptanceCriteria.trim(),
@@ -211,21 +212,9 @@ export function CreateDeliveryPackageDialog({
   const invalidDateRange =
     Boolean(targetStartDate && targetEndDate) &&
     targetEndDate < targetStartDate;
-  const preparationStartsDuringOrAfterEvent =
-    eventStart !== null &&
-    targetStartDate !== "" &&
-    targetStartDate >= eventStart;
-  const readinessFallsDuringEvent =
-    eventStart !== null &&
-    eventEnd !== null &&
-    targetEndDate !== "" &&
-    targetEndDate >= eventStart &&
-    targetEndDate <= eventEnd;
-  const eventDateRanges =
-    eventStart !== null && eventEnd !== null
-      ? [{ from: eventStart, to: eventEnd }]
-      : [];
-
+  const readinessWindowCrossesEvent = Boolean(
+    eventStart && targetEndDate && targetEndDate >= eventStart,
+  );
   /** Loads either a prefilled template or a clean custom package builder. */
   useEffect(() => {
     if (!open) return;
@@ -247,10 +236,10 @@ export function CreateDeliveryPackageDialog({
     setOwnerId(undefined);
     setTargetStartDate("");
     setTargetEndDate("");
-    setScheduleWindow(initialDraft?.scheduleWindow ?? "PRE_EVENT");
     setProviderServices(
       initialDraft?.providerServices?.map((item) => ({
         ...item,
+        scheduleWindow: item.scheduleWindow ?? "",
         estimatedAmount: item.estimatedAmount ?? 0,
         completionCheck: item.deliverables?.length
           ? ""
@@ -281,10 +270,10 @@ export function CreateDeliveryPackageDialog({
         accountableTeamMemberId: ownerId,
         targetStartDate: targetStartDate || undefined,
         targetEndDate: targetEndDate || undefined,
-        scheduleWindow,
         providerServices: providerServices.map((item) => ({
           ...item,
           completionCheck: item.completionCheck.trim() || undefined,
+          scheduleWindow: item.scheduleWindow as PackageScheduleWindow,
           deliverables: item.deliverables,
         })),
         deliverables,
@@ -304,7 +293,6 @@ export function CreateDeliveryPackageDialog({
           setOwnerId(undefined);
           setTargetStartDate("");
           setTargetEndDate("");
-          setScheduleWindow("PRE_EVENT");
           setProviderServices([]);
           setDeliverables([]);
           setTasks([]);
@@ -345,8 +333,8 @@ export function CreateDeliveryPackageDialog({
               !targetEndDate ||
               hasIncompleteChildren ||
               invalidDateRange ||
-              preparationStartsDuringOrAfterEvent ||
-              readinessFallsDuringEvent ||
+              readinessWindowCrossesEvent ||
+              !eventStart ||
               (requiresOwner && (!ownerId || !targetEndDate))
             }
             isLoading={createPackage.isPending}
@@ -645,11 +633,11 @@ export function CreateDeliveryPackageDialog({
                   id="package-schedule-heading"
                   className="m-0 text-sm font-semibold text-foreground"
                 >
-                  Schedule
+                  Package readiness window
                 </h3>
                 <p className="m-0 text-xs text-foreground-muted">
-                  Starting tasks use the “Ready by” date. You can refine their
-                  dates in the package workspace.
+                  This is the preparation window for supplier agreements,
+                  ownership, tasks, and outputs. It must end before the event.
                 </p>
               </div>
               <div className="grid gap-4 @md:grid-cols-2">
@@ -659,8 +647,9 @@ export function CreateDeliveryPackageDialog({
                   </FieldLabel>
                   <DatePicker
                     id="package-start-date"
-                    disabledDateRanges={eventDateRanges}
                     minDate={today}
+                    maxDate={latestReadyDate}
+                    disabled={!eventStart}
                     value={targetStartDate}
                     onChange={setTargetStartDate}
                     placeholder="Choose date"
@@ -670,59 +659,22 @@ export function CreateDeliveryPackageDialog({
                   <FieldLabel htmlFor="package-end-date">Ready by</FieldLabel>
                   <DatePicker
                     id="package-end-date"
-                    disabledDateRanges={eventDateRanges}
                     minDate={today}
+                    maxDate={latestReadyDate}
+                    disabled={!eventStart}
                     value={targetEndDate}
                     onChange={setTargetEndDate}
                     placeholder="Choose date"
                   />
                 </Field>
-                <Field className="min-w-0 @md:col-span-2">
-                  <FieldLabel htmlFor="package-schedule-window">
-                    Schedule placement
-                  </FieldLabel>
-                  <Select
-                    value={scheduleWindow}
-                    onValueChange={(value) =>
-                      setScheduleWindow(value as PackageScheduleWindow)
-                    }
-                  >
-                    <SelectTrigger
-                      id="package-schedule-window"
-                      className="w-full"
-                    >
-                      <SelectValue placeholder="Choose schedule placement" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                        ([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                {preparationStartsDuringOrAfterEvent ? (
+                {!eventStart ? (
                   <InlineNotice
                     className="@md:col-span-2"
-                    title="Preparation must start before the event"
+                    title="Add the event start date first"
                     tone="warning"
                   >
-                    This package starts during or after the event. Choose a
-                    preparation start date before{" "}
-                    {formatEventWindowDate(eventStart!)}.
-                  </InlineNotice>
-                ) : readinessFallsDuringEvent ? (
-                  <InlineNotice
-                    className="@md:col-span-2"
-                    title="Readiness cannot fall during the event"
-                    tone="warning"
-                  >
-                    Choose a “Ready by” date before{" "}
-                    {formatEventWindowDate(eventStart!)}
-                    or after {formatEventWindowDate(eventEnd!)}.
+                    Package and service arrangements need a readiness deadline
+                    before the event begins.
                   </InlineNotice>
                 ) : invalidDateRange ? (
                   <InlineNotice
@@ -730,9 +682,22 @@ export function CreateDeliveryPackageDialog({
                     title="Invalid date range"
                     tone="warning"
                   >
-                    The “Ready by” date must be on or after the “Preparation
-                    starts” date.
+                    The ready-by date must be on or after preparation starts.
                   </InlineNotice>
+                ) : readinessWindowCrossesEvent ? (
+                  <InlineNotice
+                    className="@md:col-span-2"
+                    title="This package must be ready before the event"
+                    tone="warning"
+                  >
+                    Choose a ready-by date before {formatEventWindowDate(eventStart)}.
+                    The package and its services share this deadline.
+                  </InlineNotice>
+                ) : providerServices.length > 0 ? (
+                  <p className="m-0 text-xs text-foreground-muted @md:col-span-2" role="status">
+                    Package event coverage is derived from the phases selected
+                    for these services.
+                  </p>
                 ) : null}
               </div>
             </section>
@@ -753,6 +718,7 @@ export function CreateDeliveryPackageDialog({
                   brief: "",
                   estimatedAmount: 0,
                   completionCheck: "",
+                  scheduleWindow: "",
                   deliverables: [],
                 },
               ])
@@ -762,6 +728,11 @@ export function CreateDeliveryPackageDialog({
               <p className="m-0 text-sm text-danger" role="alert">
                 Use a different name for each provider service and each of its
                 deliverables.
+              </p>
+            ) : null}
+            {providerServices.some((service) => !service.scheduleWindow) ? (
+              <p className="m-0 text-sm text-danger" role="alert">
+                Choose event coverage for each provider service.
               </p>
             ) : null}
             {providerServices.map((service, index) => (
@@ -801,6 +772,8 @@ export function CreateDeliveryPackageDialog({
                       }
                     />
                   </Field>
+                </div>
+                <div className="grid gap-3 @md:grid-cols-2">
                   <Field className="min-w-0">
                     <FieldLabel htmlFor={`provider-service-estimate-${index}`}>
                       Estimate
@@ -825,6 +798,44 @@ export function CreateDeliveryPackageDialog({
                       }
                     />
                   </Field>
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`provider-service-coverage-${index}`}>
+                      Event coverage
+                    </FieldLabel>
+                    <Select
+                      value={service.scheduleWindow}
+                      onValueChange={(value) =>
+                        setProviderServices((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, scheduleWindow: value as PackageScheduleWindow }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      <SelectTrigger id={`provider-service-coverage-${index}`}>
+                        <SelectValue placeholder="Choose service phase" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                          ([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+                <div className="rounded-md bg-surface-subtle p-3 text-xs text-foreground-muted">
+                  This service shares the package readiness window. Supplier
+                  choice, terms, service scope, and handoff arrangements must
+                  be agreed by{" "}
+                  {targetEndDate
+                    ? formatEventWindowDate(targetEndDate)
+                    : "the package ready-by date"}.
                 </div>
                 <Field className="min-w-0 mt-2">
                   <FieldLabel htmlFor={`provider-service-brief-${index}`}>
@@ -854,7 +865,7 @@ export function CreateDeliveryPackageDialog({
                       </h4>
                       <p className="m-0 mt-1 text-xs text-foreground-muted">
                         Outputs linked to this service. The Package Lead owns them
-                        initially, and they use the package’s Ready by date.
+                        initially, and they use the package’s expected end date.
                       </p>
                     </div>
                     <MainButton
@@ -982,7 +993,7 @@ export function CreateDeliveryPackageDialog({
               <p className="m-0 text-xs text-foreground-muted">
                 These outputs span services or internal work. They are not linked
                 to one provider service. The Package Lead owns them initially,
-                and they use the package’s Ready by date.
+                and they use the package’s expected end date.
               </p>
               {duplicatePackageOutputNames ? (
                 <p className="m-0 text-sm text-danger" role="alert">

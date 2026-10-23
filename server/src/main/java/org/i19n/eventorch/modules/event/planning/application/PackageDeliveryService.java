@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventCollabora
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageEventCoverage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
@@ -161,10 +162,17 @@ public class PackageDeliveryService {
         engagement.setProviderId(command.providerId());
         engagement.setCoordinatorPackageMemberId(
             coordinator == null ? null : coordinator.packageMember().getId());
-        engagement.setTargetDeliveryDate(command.targetDeliveryDate());
-        engagement.setScheduleWindow(command.scheduleWindow() == null
-            ? PackageScheduleWindow.PRE_EVENT : command.scheduleWindow());
+        // Each service can have its own readiness milestone, bounded by the
+        // package's preparation window. Older callers that omit the date use
+        // the package ready-by date as a safe default.
+        java.time.LocalDate serviceReadyBy = command.targetDeliveryDate() == null
+            ? deliveryPackage.getTargetEndDate()
+            : command.targetDeliveryDate();
+        validatePreparationDueDate(deliveryPackage, serviceReadyBy);
+        engagement.setTargetDeliveryDate(serviceReadyBy);
+        engagement.setScheduleWindow(command.scheduleWindow());
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        refreshPackageEventCoverage(deliveryPackage);
         saveServiceDeliverables(
             eventIdOrSlug, packageId, saved.getId(), command.deliverables(), false);
         track(
@@ -323,6 +331,9 @@ public class PackageDeliveryService {
             engagement.setActive(false);
         }
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        if (targetStatus == ServiceEngagementStatus.CANCELLED) {
+            refreshPackageEventCoverage(deliveryPackage);
+        }
         track(
             event,
             packageId,
@@ -614,7 +625,7 @@ public class PackageDeliveryService {
      * <p>This is deliberately separate from {@link #transitionEngagement}: that
      * method moves the service along its procurement lifecycle, whereas this one
      * fixes <em>what the service says</em> — a mistyped name, a sharpened brief,
-     * a revised estimate, a moved target date — while leaving the lifecycle
+     * a revised estimate, a moved readiness date — while leaving the lifecycle
      * status exactly where it is. Without this, correcting a typo would force a
      * planner to cancel and recreate, which destroys the procurement trail and
      * leaves a misleading CANCELLED record behind.
@@ -663,6 +674,13 @@ public class PackageDeliveryService {
             deliveryPackage,
             command.coordinatorPackageMemberId()
         );
+        java.time.LocalDate serviceReadyBy = command.targetDeliveryDate() != null
+            ? command.targetDeliveryDate()
+            : engagement.getTargetDeliveryDate() != null
+                ? engagement.getTargetDeliveryDate()
+                : deliveryPackage.getTargetEndDate();
+        validatePreparationDueDate(deliveryPackage, serviceReadyBy);
+        validateActiveRfpDeadline(engagementId, serviceReadyBy);
         // Exclude this engagement's stored amount so a re-estimate is not counted twice.
         validateEstimateAgainstPackage(deliveryPackage, command.estimatedAmount(), engagementId);
         engagement.setName(command.name().trim());
@@ -671,10 +689,12 @@ public class PackageDeliveryService {
         engagement.setSourcingRoute(requestedRoute);
         engagement.setEstimatedAmount(command.estimatedAmount());
         engagement.setCoordinatorPackageMemberId(coordinator.packageMember().getId());
-        engagement.setTargetDeliveryDate(command.targetDeliveryDate());
-        engagement.setScheduleWindow(command.scheduleWindow() == null
-            ? engagement.getScheduleWindow() : command.scheduleWindow());
+        engagement.setTargetDeliveryDate(serviceReadyBy);
+        if (command.scheduleWindow() != null) {
+            engagement.setScheduleWindow(command.scheduleWindow());
+        }
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        refreshPackageEventCoverage(deliveryPackage);
         saveServiceDeliverables(
             eventIdOrSlug, packageId, saved.getId(), command.deliverables(), true);
         track(
@@ -792,7 +812,7 @@ public class PackageDeliveryService {
         String reason
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requireServiceExecutionPackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireServiceExecutionPackage(event, packageId);
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
@@ -806,6 +826,7 @@ public class PackageDeliveryService {
         engagement.setLifecycleStatus(ServiceEngagementStatus.CANCELLED);
         engagement.setActive(false);
         ServiceEngagement saved = commercialPort.saveEngagement(engagement);
+        refreshPackageEventCoverage(deliveryPackage);
         track(
             event,
             packageId,
@@ -814,6 +835,16 @@ public class PackageDeliveryService {
             saved.getName() + " cancelled: " + reason.trim()
         );
         return saved;
+    }
+
+    /** Keeps the package's stored summary in step with its active service phases. */
+    private void refreshPackageEventCoverage(DeliveryPackage deliveryPackage) {
+        var coverage = PackageEventCoverage.fromServices(
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()));
+        if (deliveryPackage.getScheduleWindow() != coverage) {
+            deliveryPackage.setScheduleWindow(coverage);
+            commercialPort.savePackage(deliveryPackage);
+        }
     }
 
     /** Creates an inspectable output with explicit acceptance criteria. */
@@ -836,6 +867,7 @@ public class PackageDeliveryService {
             deliveryPackage,
             command.ownerPackageMemberId()
         );
+        validatePreparationDueDate(deliveryPackage, command.dueDate());
         if (command.serviceEngagementId() != null) {
             commercialPort.findEngagementByIdAndPackageId(
                     command.serviceEngagementId(),
@@ -920,6 +952,7 @@ public class PackageDeliveryService {
         UUID previousOwnerId = deliverable.getOwnerPackageMemberId();
         PackageTaskOwner owner = requirePackageTaskOwner(
             event, deliveryPackage, command.ownerPackageMemberId());
+        validatePreparationDueDate(deliveryPackage, command.dueDate());
         deliverable.setServiceEngagementId(command.serviceEngagementId());
         deliverable.setName(command.name().trim());
         deliverable.setDescription(trimToNull(command.description()));
@@ -1326,6 +1359,14 @@ public class PackageDeliveryService {
         if (command.title() == null || command.title().isBlank()) {
             throw new IllegalArgumentException("Task title is required.");
         }
+        java.time.LocalDate dueDate = command.dueDate() == null
+            ? deliveryPackage.getTargetEndDate()
+            : command.dueDate();
+        if (dueDate == null) {
+            throw new IllegalArgumentException(
+                "Set the package readiness window before scheduling a task.");
+        }
+        validatePreparationDueDate(deliveryPackage, dueDate);
         PackageTaskOwner assignee = command.assignedPackageMemberId() == null
             ? null
             : requirePackageTaskOwner(
@@ -1351,7 +1392,7 @@ public class PackageDeliveryService {
                 assignee == null ? null : assignee.eventTeamMember().getUserId(),
                 assignee == null ? null : assignee.packageMember().getId(),
                 tenantContext.getUserId(),
-                command.dueDate(),
+                dueDate,
                 null
             )
         );
@@ -1600,6 +1641,73 @@ public class PackageDeliveryService {
     /** Converts blank optional text to null at the application boundary. */
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Keeps service, task, and output readiness dates inside the package window. */
+    private void validatePreparationDueDate(
+        DeliveryPackage deliveryPackage,
+        java.time.LocalDate dueDate
+    ) {
+        if (dueDate == null) return;
+        java.time.LocalDate eventStart = eventPort.findEventById(deliveryPackage.getEventId())
+            .map(Event::getStartDate)
+            .orElse(null);
+        if (eventStart == null) {
+            throw new IllegalArgumentException(
+                "Set the event start date before scheduling package readiness work.");
+        }
+        if (!dueDate.isBefore(eventStart)) {
+            throw new IllegalArgumentException(
+                "Service, task, and output readiness dates must be before the event starts.");
+        }
+        java.time.LocalDate preparationStart = deliveryPackage.getTargetStartDate();
+        java.time.LocalDate readyBy = deliveryPackage.getTargetEndDate();
+        if (preparationStart == null || readyBy == null) {
+            throw new IllegalArgumentException(
+                "Set the package preparation window before scheduling its work.");
+        }
+        if (dueDate.isBefore(preparationStart) || dueDate.isAfter(readyBy)) {
+            throw new IllegalArgumentException(
+                "Service, task, and output dates must be inside the package preparation window.");
+        }
+    }
+
+    /** Prevents moving a service ready-by date ahead of its supplier response deadline. */
+    private void validateActiveRfpDeadline(
+        UUID engagementId,
+        java.time.LocalDate serviceReadyBy
+    ) {
+        procurementPort.findActiveRfpByEngagementId(engagementId)
+            .map(item -> item.getResponseDeadline())
+            .filter(deadline -> deadline != null && deadline.isAfter(serviceReadyBy))
+            .ifPresent(deadline -> {
+                throw new IllegalArgumentException(
+                    "Move the supplier response deadline on or before the service ready-by date before changing this service.");
+            });
+    }
+
+    /** Keeps active supplier response deadlines within a revised package readiness window. */
+    public void validatePackageRfpDeadlines(
+        DeliveryPackage deliveryPackage,
+        java.time.LocalDate preparationStart,
+        java.time.LocalDate packageReadyBy
+    ) {
+        boolean outsideWindow = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(engagement -> procurementPort
+                .findActiveRfpByEngagementId(engagement.getId())
+                .map(item -> item.getResponseDeadline())
+                .filter(deadline -> deadline != null
+                    && (preparationStart == null || packageReadyBy == null
+                        || deadline.isBefore(preparationStart)
+                        || deadline.isAfter(packageReadyBy)
+                        || engagement.getTargetDeliveryDate() == null
+                        || deadline.isAfter(engagement.getTargetDeliveryDate())))
+                .isPresent());
+        if (outsideWindow) {
+            throw new IllegalArgumentException(
+                "Move supplier response deadlines inside the package and service readiness windows before changing the package dates.");
+        }
     }
 
     /** Input for opening an external provider relationship beneath a package. */

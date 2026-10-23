@@ -6,13 +6,17 @@ import { MainButton } from "@eventorch/ui/lib/button";
 import { Input } from "@eventorch/ui/components/input";
 import { Textarea } from "@eventorch/ui/components/textarea";
 import { DatePicker } from "@eventorch/ui/lib/inputs";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { useEffect, useState } from "react";
 import type { ProcurementRfp } from "../../../types/procurement";
+import { formatEventWindowDate } from "../package-readiness-action";
 
 interface CreateRfpDialogProps {
   readonly open: boolean;
   readonly serviceName: string;
   readonly serviceBrief: string;
+  readonly minimumResponseDate: string | null;
+  readonly maximumResponseDate: string | null;
   /** An existing draft turns this same form into the edit experience. */
   readonly rfp?: ProcurementRfp | null;
   readonly isPending: boolean;
@@ -30,6 +34,8 @@ export function CreateRfpDialog({
   open,
   serviceName,
   serviceBrief,
+  minimumResponseDate,
+  maximumResponseDate,
   rfp,
   isPending,
   onOpenChange,
@@ -39,6 +45,13 @@ export function CreateRfpDialog({
   const [scope, setScope] = useState("");
   const [criteria, setCriteria] = useState("");
   const [deadline, setDeadline] = useState("");
+  const deadlineOutsideReadinessWindow = Boolean(
+    deadline &&
+      (!minimumResponseDate ||
+        !maximumResponseDate ||
+        deadline < minimumResponseDate ||
+        deadline > maximumResponseDate),
+  );
 
   /** Prefills a new RFP from its service need, or restores a saved draft. */
   useEffect(() => {
@@ -62,7 +75,11 @@ export function CreateRfpDialog({
           </MainButton>
           <MainButton
             isDisabled={
-              isPending || !title.trim() || !scope.trim() || !criteria.trim()
+              isPending ||
+              !title.trim() ||
+              !scope.trim() ||
+              !criteria.trim() ||
+              deadlineOutsideReadinessWindow
             }
             isLoading={isPending}
             onClick={() =>
@@ -118,10 +135,28 @@ export function CreateRfpDialog({
         <Field>
           <FieldLabel>Proposal deadline</FieldLabel>
           <DatePicker
+            disabled={!minimumResponseDate || !maximumResponseDate}
+            maxDate={maximumResponseDate ?? undefined}
+            minDate={minimumResponseDate ?? undefined}
             placeholder="Select proposal deadline"
             value={deadline}
             onChange={setDeadline}
           />
+          {!minimumResponseDate || !maximumResponseDate ? (
+            <InlineNotice title="Set the service readiness window first" tone="warning">
+              To add a response deadline, first set this service&apos;s ready-by date
+              inside the package window. A deadline is optional.
+            </InlineNotice>
+          ) : deadlineOutsideReadinessWindow ? (
+            <InlineNotice title="Deadline is outside the readiness window" tone="warning">
+              {`Choose a response deadline from ${formatEventWindowDate(minimumResponseDate)} through ${formatEventWindowDate(maximumResponseDate)}.`}
+            </InlineNotice>
+          ) : (
+            <p className="m-0 text-xs text-foreground-muted">
+              Set a deadline for suppliers to respond before this service must
+              be ready.
+            </p>
+          )}
         </Field>
       </div>
     </AppDialog>

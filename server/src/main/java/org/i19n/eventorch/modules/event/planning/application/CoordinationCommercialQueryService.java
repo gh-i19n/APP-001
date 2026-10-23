@@ -93,6 +93,7 @@ public class CoordinationCommercialQueryService {
             event.getId(),
             event.getSlug(),
             event.getStartDate(),
+            event.getEndDate(),
             event.getTimezone(),
             applicationTime.todayForEventIfKnown(event).orElse(null),
             guardrail,
@@ -148,7 +149,7 @@ public class CoordinationCommercialQueryService {
                     commercialPort.findActiveEngagementsByPackageId(item.getId())))
                 .toList();
         return new PackageWorkspace(
-            event.getId(), event.getStartDate(), event.getTimezone(),
+            event.getId(), event.getStartDate(), event.getEndDate(), event.getTimezone(),
             applicationTime.todayForEventIfKnown(event).orElse(null), guardrail, plan, budget,
             packageOptions, packageView, dependencies, serviceDependencies);
     }
@@ -267,6 +268,7 @@ public class CoordinationCommercialQueryService {
     public record PackageWorkspace(
         UUID eventId,
         LocalDate eventStartDate,
+        LocalDate eventEndDate,
         String eventTimezone,
         LocalDate eventToday,
         CommercialGuardrail guardrail,
@@ -288,8 +290,27 @@ public class CoordinationCommercialQueryService {
             List<PackageDependency> dependencies,
             List<ServiceDependency> serviceDependencies
         ) {
-            this(eventId, eventStartDate, null, null, guardrail, coordinationPlan,
+            this(eventId, eventStartDate, null, null, null, guardrail, coordinationPlan,
                 commercialBudget, packages, packageView, dependencies, serviceDependencies);
+        }
+
+        /** Compatibility constructor for callers that already supply the event timezone. */
+        public PackageWorkspace(
+            UUID eventId,
+            LocalDate eventStartDate,
+            String eventTimezone,
+            LocalDate eventToday,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            List<PackageOption> packages,
+            PackageView packageView,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventStartDate, null, eventTimezone, eventToday, guardrail,
+                coordinationPlan, commercialBudget, packages, packageView,
+                dependencies, serviceDependencies);
         }
     }
 
@@ -298,6 +319,7 @@ public class CoordinationCommercialQueryService {
         UUID eventId,
         String eventSlug,
         LocalDate eventStartDate,
+        LocalDate eventEndDate,
         String eventTimezone,
         LocalDate eventToday,
         CommercialGuardrail guardrail,
@@ -322,7 +344,7 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, null, null, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, null, guardrail, coordinationPlan,
                 commercialBudget, commercialPosition, ledgerEntries, packages,
                 dependencies, List.of());
         }
@@ -339,8 +361,29 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, null, null, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, null, guardrail, coordinationPlan,
                 commercialBudget, null, List.of(), packages, dependencies, List.of());
+        }
+
+        /** Compatibility constructor for callers that already supply timezone and today. */
+        public Workspace(
+            UUID eventId,
+            String eventSlug,
+            LocalDate eventStartDate,
+            String eventTimezone,
+            LocalDate eventToday,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            CommercialPositionCalculator.CommercialPosition commercialPosition,
+            List<CommercialLedgerEntry> ledgerEntries,
+            List<PackageView> packages,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventSlug, eventStartDate, null, eventTimezone, eventToday,
+                guardrail, coordinationPlan, commercialBudget, commercialPosition,
+                ledgerEntries, packages, dependencies, serviceDependencies);
         }
     }
 }

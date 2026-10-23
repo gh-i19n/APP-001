@@ -18,6 +18,7 @@ import { useMemo, useState } from "react";
 import {
   useCoordinationCommercialWorkspace,
   useProcurementWorkspace,
+  useRemoveShortlistedRfpVendorMutation,
   useShortlistRfpVendorMutation,
 } from "../../../hooks/use-corporate-plan";
 import { useEventAuthorization } from "../../../hooks/use-planner-event";
@@ -183,6 +184,8 @@ export function VendorsView() {
     : null;
   const canManage = canEventAction(actor, "MANAGE_ASSIGNED_DELIVERY");
   const shortlistVendor = useShortlistRfpVendorMutation(eventId);
+  const removeShortlistedVendor =
+    useRemoveShortlistedRfpVendorMutation(eventId);
   const [stageFilter, setStageFilter] = useState<ProcurementStageKey | "ALL">(
     "ALL",
   );
@@ -352,18 +355,35 @@ export function VendorsView() {
 
           {discoveryRfp ? (
             <ShortlistRfpVendorDialog
-              isPending={shortlistVendor.isPending}
               open={discoveryEngagementId !== null}
               serviceName={discoveryNeed?.engagement.name ?? "Service"}
               shortlistedProviderIds={discoveryRfp.candidates.map(
                 (candidate) => candidate.providerId,
               )}
+              removableProviderIds={discoveryRfp.candidates
+                .filter((candidate) => candidate.status === "SHORTLISTED")
+                .map((candidate) => candidate.providerId)}
               onOpenChange={(next) => {
                 if (!next) setDiscoveryEngagementId(null);
               }}
               onShortlist={(providerId) =>
-                shortlistVendor.mutate({ rfpId: discoveryRfp.id, providerId })
+                shortlistVendor.mutateAsync({
+                  rfpId: discoveryRfp.id,
+                  providerId,
+                })
               }
+              onRemove={async (providerId) => {
+                const candidate = discoveryRfp.candidates.find(
+                  (item) => item.providerId === providerId,
+                );
+                if (!candidate) {
+                  throw new Error("This supplier is no longer on the shortlist.");
+                }
+                await removeShortlistedVendor.mutateAsync({
+                  rfpId: discoveryRfp.id,
+                  candidateId: candidate.id,
+                });
+              }}
             />
           ) : null}
         </PageContainer>

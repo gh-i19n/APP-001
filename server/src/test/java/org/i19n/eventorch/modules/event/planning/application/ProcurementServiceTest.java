@@ -12,6 +12,8 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpCandidat
 import org.i19n.eventorch.modules.event.planning.domain.coordination.RfpProposal;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.RfpCandidateStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
@@ -20,16 +22,20 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementS
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.providermgmt.application.port.ProviderCatalogPort;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +51,7 @@ class ProcurementServiceTest {
     private final EventCollaborationPort eventPort = mock(EventCollaborationPort.class);
     private final ProviderCatalogPort providerCatalogPort = mock(ProviderCatalogPort.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
+    private final ApplicationTime applicationTime = mock(ApplicationTime.class);
     private ProcurementService service;
     private Event event;
     private DeliveryPackage deliveryPackage;
@@ -59,7 +66,8 @@ class ProcurementServiceTest {
                 packageCommercialService,
                 eventPort,
                 providerCatalogPort,
-                tenantContext, null, null, null);
+                tenantContext, null, null, applicationTime);
+        when(applicationTime.now()).thenReturn(Instant.parse("2027-01-01T00:00:00Z"));
         UUID organizationId = UUID.randomUUID();
         event = new Event();
         event.setId(UUID.randomUUID());
@@ -70,6 +78,7 @@ class ProcurementServiceTest {
         engagement = new ServiceEngagement();
         engagement.setId(UUID.randomUUID());
         engagement.setDeliveryPackageId(deliveryPackage.getId());
+        engagement.setSourcingRoute(ServiceSourcingRoute.RFP);
         when(tenantContext.getOrganizationId()).thenReturn(organizationId);
         when(eventPort.findEventByIdOrSlug("event", organizationId))
                 .thenReturn(Optional.of(event));
@@ -107,6 +116,59 @@ class ProcurementServiceTest {
         assertThat(created.getIssuedAt()).isNull();
     }
 
+    /** A planner can undo a shortlist choice while the supplier is not invited. */
+    @Test
+    void removesCandidateBeforeInvitation() {
+        ProcurementRfp rfp = shortlistRfp();
+        RfpCandidate candidate = shortlistedCandidate(rfp);
+        when(procurementPort.findRfpByIdAndEventId(rfp.getId(), event.getId()))
+                .thenReturn(Optional.of(rfp));
+        when(procurementPort.findCandidateByIdAndRfpId(candidate.getId(), rfp.getId()))
+                .thenReturn(Optional.of(candidate));
+        when(procurementPort.findProposalsByRfpId(rfp.getId())).thenReturn(java.util.List.of());
+
+        service.removeShortlistedCandidate("event", rfp.getId(), candidate.getId());
+
+        verify(procurementPort).deleteCandidate(candidate);
+    }
+
+    /** Invitation history is retained; an invited candidate must be revoked instead. */
+    @Test
+    void keepsCandidateOnceInvitationHasBeenSent() {
+        ProcurementRfp rfp = shortlistRfp();
+        RfpCandidate candidate = shortlistedCandidate(rfp);
+        candidate.setStatus(RfpCandidateStatus.INVITED);
+        when(procurementPort.findRfpByIdAndEventId(rfp.getId(), event.getId()))
+                .thenReturn(Optional.of(rfp));
+        when(procurementPort.findCandidateByIdAndRfpId(candidate.getId(), rfp.getId()))
+                .thenReturn(Optional.of(candidate));
+
+        assertThatThrownBy(() ->
+                service.removeShortlistedCandidate("event", rfp.getId(), candidate.getId()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("before an invitation is sent");
+        verify(procurementPort, never()).deleteCandidate(any());
+    }
+
+    private ProcurementRfp shortlistRfp() {
+        ProcurementRfp rfp = new ProcurementRfp();
+        rfp.setId(UUID.randomUUID());
+        rfp.setEventId(event.getId());
+        rfp.setDeliveryPackageId(deliveryPackage.getId());
+        rfp.setServiceEngagementId(engagement.getId());
+        rfp.setStatus(ProcurementRfpStatus.ISSUED);
+        return rfp;
+    }
+
+    private RfpCandidate shortlistedCandidate(ProcurementRfp rfp) {
+        RfpCandidate candidate = new RfpCandidate();
+        candidate.setId(UUID.randomUUID());
+        candidate.setRfpId(rfp.getId());
+        candidate.setProviderId(UUID.randomUUID());
+        candidate.setStatus(RfpCandidateStatus.SHORTLISTED);
+        return candidate;
+    }
+
     /**
      * Confirms award binds only the recommended proposal's provider to the service
      * need.
@@ -118,6 +180,7 @@ class ProcurementServiceTest {
         rfp.setEventId(event.getId());
         rfp.setDeliveryPackageId(deliveryPackage.getId());
         rfp.setServiceEngagementId(engagement.getId());
+        rfp.setStatus(ProcurementRfpStatus.RECOMMENDED);
         RfpCandidate candidate = new RfpCandidate();
         candidate.setId(UUID.randomUUID());
         candidate.setRfpId(rfp.getId());

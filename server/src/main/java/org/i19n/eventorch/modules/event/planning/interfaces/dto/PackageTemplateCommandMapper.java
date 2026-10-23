@@ -18,7 +18,7 @@ public final class PackageTemplateCommandMapper {
             request.name(), request.outcome(), request.scope(), request.deliveryStrategy(),
             request.budgetTreatment(), request.reportingCategory(), request.sourceType(),
             request.sourceReference(), request.targetStartDate(), request.targetEndDate(),
-            request.scheduleWindow(), request.accountableTeamMemberId(), contents.budgetPurposes(),
+            null, request.accountableTeamMemberId(), contents.budgetPurposes(),
             contents.providerServices(), contents.deliverables(), contents.tasks());
     }
 
@@ -33,6 +33,7 @@ public final class PackageTemplateCommandMapper {
             request.providerServices() == null ? List.of() : request.providerServices().stream()
                 .map(item -> new DeliveryPackageCommandService.InitialProviderService(
                     item.name(), item.brief(), item.estimatedAmount(), item.completionCheck(),
+                    item.targetDeliveryDate(), item.scheduleWindow(),
                     deliverables(item.deliverables()))).toList(),
             deliverables(request.deliverables()),
             request.tasks() == null ? List.of() : request.tasks().stream()

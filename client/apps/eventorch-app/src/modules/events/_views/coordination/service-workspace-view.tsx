@@ -52,6 +52,7 @@ import {
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
   useRecordRfpProposalMutation,
+  useRemoveShortlistedRfpVendorMutation,
   useShortlistRfpVendorMutation,
   useTransitionPackageEngagementMutation,
   useChoosePackageEngagementRouteMutation,
@@ -81,6 +82,10 @@ import {
   RFP_STATUS_LABELS,
   serviceStatusLabel,
 } from "./planner-language";
+import {
+  eventCoverageLabel,
+  packageReadinessDateLimit,
+} from "./package-schedule-phase";
 import { CreateRfpDialog } from "./rfp-builder/create-rfp-dialog";
 import { ExtendRfpDeadlineDialog } from "./rfp-builder/extend-rfp-deadline-dialog";
 import { EditProviderServiceDialog } from "./edit-provider-service-dialog";
@@ -116,7 +121,7 @@ function formatDate(
   }, viewerTime);
 }
 
-/** Formats an audit timestamp in the viewer's local timezone, including its zone. */
+/** Formats an audit timestamp in the viewer's local time. */
 function formatActivityTimestamp(
   iso: string | null,
   viewerTime: ReturnType<typeof useViewerDateTimeContext>,
@@ -127,7 +132,6 @@ function formatActivityTimestamp(
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZoneName: "short",
   }, viewerTime);
 }
 
@@ -401,6 +405,8 @@ export function ServiceWorkspaceView() {
   const updateRfp = useUpdateProcurementRfpMutation(eventId);
   const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId);
   const shortlistVendor = useShortlistRfpVendorMutation(eventId);
+  const removeShortlistedVendor =
+    useRemoveShortlistedRfpVendorMutation(eventId);
   const issueRfp = useIssueProcurementRfpMutation(eventId);
   const inviteRfpCandidate = useInviteRfpCandidateMutation(eventId);
   const revokeRfpCandidateInvitation =
@@ -593,6 +599,27 @@ export function ServiceWorkspaceView() {
 
   const engagement = resolved?.engagement ?? null;
   const deliveryPackage = resolved?.deliveryPackage ?? null;
+  const eventStartDate = authorization.data?.startDate ?? null;
+  const packageLatestResponseDate = packageReadinessDateLimit(
+    deliveryPackage?.targetEndDate,
+    eventStartDate,
+  );
+  const serviceLatestResponseDate = packageReadinessDateLimit(
+    engagement?.targetDeliveryDate,
+    eventStartDate,
+  );
+  const latestRfpResponseDate =
+    packageLatestResponseDate && serviceLatestResponseDate
+      ? packageLatestResponseDate < serviceLatestResponseDate
+        ? packageLatestResponseDate
+        : serviceLatestResponseDate
+      : null;
+  const earliestRfpResponseDate = deliveryPackage?.targetStartDate ?? null;
+  const rfpResponseWindowIsSet = Boolean(
+    earliestRfpResponseDate &&
+      latestRfpResponseDate &&
+      earliestRfpResponseDate <= latestRfpResponseDate,
+  );
   const serviceDeliverables =
     deliveryPackage?.deliverables.filter(
       (deliverable) => deliverable.serviceEngagementId === serviceId,
@@ -731,6 +758,11 @@ export function ServiceWorkspaceView() {
                 : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
                   ? "Confirm the service arrangement"
                   : serviceStep;
+  const isIssuedRfp =
+    engagement?.sourcingRoute === "RFP" && rfp?.status === "ISSUED";
+  const currentTaskHeading = isIssuedRfp
+    ? "Invite suppliers"
+    : currentTaskTitle;
   const currentTaskDescription = isCancelled
     ? "This record remains available for reference. No further action can be taken."
     : isArchived
@@ -875,7 +907,7 @@ export function ServiceWorkspaceView() {
                         id="service-current-task"
                       >
                         <Icon name="TaskSquare" size={18} />
-                        {currentTaskTitle}
+                        {currentTaskHeading}
                       </CardTitle>
                       <CardDescription>
                         {currentTaskDescription}
@@ -1981,12 +2013,17 @@ export function ServiceWorkspaceView() {
                         </Badge>
                       </div>
                       <dl className="m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4">
-                        <div>
-                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="col-start-1 row-start-1 flex items-center"
+                          >
                             <Icon name="Briefcase" size={13} />
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
                             Owning package
                           </dt>
-                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
                             {masterPlanHref ? (
                               <Link
                                 className="underline-offset-4 hover:underline"
@@ -1999,14 +2036,19 @@ export function ServiceWorkspaceView() {
                             )}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="col-start-1 row-start-1 flex items-center"
+                          >
                             <Icon name="WalletMoney" size={13} />
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
                             Service estimate
                           </dt>
                           <dd
                             className={cn(
-                              "m-0 mt-1 text-sm font-medium",
+                              "col-start-2 row-start-2 m-0 mt-1 text-sm font-medium",
                               uncosted ? "text-danger" : "text-foreground",
                             )}
                           >
@@ -2020,30 +2062,56 @@ export function ServiceWorkspaceView() {
                             </NumericText>
                           </dd>
                         </div>
-                        <div>
-                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="col-start-1 row-start-1 flex items-center"
+                          >
                             <Icon name="Calendar" size={13} />
-                            Target delivery
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                            Service ready by
                           </dt>
-                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
                             <NumericText>{targetDate ?? "Not set"}</NumericText>
                           </dd>
                         </div>
-                        <div>
-                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span aria-hidden="true" className="col-start-1 row-start-1 flex items-center">
+                            <Icon name="Calendar" size={13} />
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                            Event coverage
+                          </dt>
+                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                            {eventCoverageLabel(engagement.scheduleWindow)}
+                          </dd>
+                        </div>
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="col-start-1 row-start-1 flex items-center"
+                          >
                             <Icon name="User" size={13} />
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
                             Service coordinator
                           </dt>
-                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
                             {coordinatorName}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="col-start-1 row-start-1 flex items-center"
+                          >
                             <Icon name="Diagram" size={13} />
+                          </span>
+                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
                             Fulfilment route
                           </dt>
-                          <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
                             {sourcingRouteLabel(engagement.sourcingRoute)}
                           </dd>
                         </div>
@@ -2196,8 +2264,11 @@ export function ServiceWorkspaceView() {
                   editServiceOpen && canEditService ? engagement : null
                 }
                 eventId={eventId ?? ""}
+                eventStartDate={authorization.data?.startDate ?? null}
                 ownerOptions={outputOwnerOptions}
                 packageId={deliveryPackage.id}
+                packagePreparationStartDate={deliveryPackage.targetStartDate}
+                packageReadyByDate={deliveryPackage.targetEndDate}
                 onOpenChange={setEditServiceOpen}
               />
 
@@ -2332,6 +2403,12 @@ export function ServiceWorkspaceView() {
               {canWorkOnService && engagement.sourcingRoute === "RFP" ? (
                 <CreateRfpDialog
                   isPending={rfp ? updateRfp.isPending : createRfp.isPending}
+                  maximumResponseDate={
+                    rfpResponseWindowIsSet ? latestRfpResponseDate : null
+                  }
+                  minimumResponseDate={
+                    rfpResponseWindowIsSet ? earliestRfpResponseDate : null
+                  }
                   open={createRfpOpen}
                   rfp={rfp?.status === "DRAFT" ? rfp : null}
                   serviceBrief={engagement.brief}
@@ -2379,27 +2456,33 @@ export function ServiceWorkspaceView() {
 
               {rfp ? (
                 <ShortlistRfpVendorDialog
-                  isPending={shortlistVendor.isPending}
                   open={shortlistOpen}
                   serviceName={engagement.name}
                   shortlistedProviderIds={rfp.candidates.map(
                     (candidate) => candidate.providerId,
                   )}
+                  removableProviderIds={rfp.candidates
+                    .filter((candidate) => candidate.status === "SHORTLISTED")
+                    .map((candidate) => candidate.providerId)}
                   onOpenChange={setShortlistOpen}
                   onShortlist={(providerId) =>
-                    shortlistVendor.mutate(
-                      { rfpId: rfp.id, providerId },
-                      {
-                        onSuccess: () =>
-                          feedback.success("Supplier shortlisted"),
-                        onError: (error) =>
-                          feedback.error(
-                            error,
-                            "Unable to shortlist the supplier.",
-                          ),
-                      },
-                    )
+                    shortlistVendor.mutateAsync({
+                      rfpId: rfp.id,
+                      providerId,
+                    })
                   }
+                  onRemove={async (providerId) => {
+                    const candidate = rfp.candidates.find(
+                      (item) => item.providerId === providerId,
+                    );
+                    if (!candidate) {
+                      throw new Error("This supplier is no longer on the shortlist.");
+                    }
+                    await removeShortlistedVendor.mutateAsync({
+                      rfpId: rfp.id,
+                      candidateId: candidate.id,
+                    });
+                  }}
                 />
               ) : null}
 
@@ -2408,6 +2491,12 @@ export function ServiceWorkspaceView() {
                   open={extendDeadlineOpen}
                   pending={extendDeadline.isPending}
                   rfp={rfp}
+                  maximumResponseDate={
+                    rfpResponseWindowIsSet ? latestRfpResponseDate : null
+                  }
+                  minimumResponseDate={
+                    rfpResponseWindowIsSet ? earliestRfpResponseDate : null
+                  }
                   onOpenChange={setExtendDeadlineOpen}
                   onSubmit={(responseDeadline) =>
                     extendDeadline.mutate(

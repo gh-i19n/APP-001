@@ -22,6 +22,7 @@ import { useMemo, useState } from 'react'
 import { useSession } from '@/lib/session'
 import {
   useCoordinationCommercialWorkspace,
+  useProcurementWorkspace,
 } from '../../hooks/use-corporate-plan'
 import {
   useEventAuthorization,
@@ -32,6 +33,7 @@ import type {
   DeliveryPackage,
   ServiceEngagement,
 } from '../../types/coordination-commercial'
+import type { ProcurementRfp } from '../../types/procurement'
 import { DesignShell } from '../dashboards/shared/design-shell'
 import {
   DELIVERY_STRATEGY_LABELS,
@@ -40,6 +42,7 @@ import {
   serviceStatusLabel,
   type ServiceRegisterPhase,
 } from './planner-language'
+import { eventCoverageLabel } from './package-schedule-phase'
 
 /** Formats a provider need with the event's own currency, no decimals. */
 function formatMoney(
@@ -78,15 +81,103 @@ const PHASE_BADGE_VARIANT: Record<
   CANCELLED: 'secondary',
 }
 
+const REGISTER_PHASE_LABELS: Record<ServiceRegisterPhase, string> = {
+  NEEDS_SETUP: 'Needs setup',
+  TO_SOURCE: 'Supplier needed',
+  IN_MARKET: 'Supplier review',
+  AWAITING_APPROVAL: 'Awaiting approval',
+  NEEDS_REVISION: 'Needs changes',
+  NEEDS_AGREEMENT: 'Agreement needed',
+  SECURED: 'Supplier confirmed',
+  IN_DELIVERY: 'In delivery',
+  DELIVERED: 'Ready to close',
+  CANCELLED: 'Cancelled',
+}
+
 /** One flattened provider need paired with the package that owns it. */
 interface ServiceNeed {
   readonly engagement: ServiceEngagement
   readonly deliveryPackage: DeliveryPackage
+  readonly rfp: ProcurementRfp | null
+}
+
+/** Uses procurement's current RFP state when it is ahead of service lifecycle data. */
+function getRegisterPhase(need: ServiceNeed): ServiceRegisterPhase {
+  const { engagement, rfp } = need
+  const lifecyclePhase = serviceRegisterPhase(engagement)
+  if (
+    lifecyclePhase === 'CANCELLED' ||
+    lifecyclePhase === 'NEEDS_SETUP' ||
+    lifecyclePhase === 'AWAITING_APPROVAL' ||
+    lifecyclePhase === 'NEEDS_REVISION' ||
+    lifecyclePhase === 'NEEDS_AGREEMENT' ||
+    lifecyclePhase === 'IN_DELIVERY' ||
+    lifecyclePhase === 'DELIVERED'
+  ) {
+    return lifecyclePhase
+  }
+  if (engagement.sourcingRoute !== 'RFP' || !rfp || rfp.status === 'CANCELLED') {
+    return lifecyclePhase
+  }
+  switch (rfp.status) {
+    case 'DRAFT':
+      return 'TO_SOURCE'
+    case 'ISSUED':
+    case 'RESPONSES_RECEIVED':
+    case 'EVALUATION':
+    case 'RECOMMENDED':
+      return 'IN_MARKET'
+    case 'AWARDED':
+    case 'CLOSED':
+      return 'SECURED'
+  }
+}
+
+function getRfpStatusLabel(rfp: ProcurementRfp): string {
+  switch (rfp.status) {
+    case 'DRAFT':
+      return 'Supplier request in preparation'
+    case 'ISSUED':
+      return rfp.responseDeadlineMissed
+        ? 'Response deadline passed'
+        : 'Invitations sent'
+    case 'RESPONSES_RECEIVED':
+      return 'Proposals received'
+    case 'EVALUATION':
+      return 'Proposals under review'
+    case 'RECOMMENDED':
+      return 'Award recommendation ready'
+    case 'AWARDED':
+      return 'Supplier selected'
+    case 'CLOSED':
+      return 'Procurement closed'
+    case 'CANCELLED':
+      return 'RFP cancelled'
+  }
+}
+
+function getCoordinatorLabel(
+  need: ServiceNeed,
+  teamById: ReadonlyMap<string, string>,
+  teamLoading: boolean,
+  teamError: boolean,
+): string {
+  const packageMemberId = need.engagement.coordinatorPackageMemberId
+  if (!packageMemberId) return 'Not assigned'
+  const packageMember = need.deliveryPackage.packageTeam.find(
+    (member) => member.id === packageMemberId,
+  )
+  if (packageMember) {
+    const name = teamById.get(packageMember.teamMemberId)
+    if (name) return name
+  }
+  if (teamLoading) return 'Loading assignment'
+  return teamError ? 'Name unavailable' : 'Assigned'
 }
 
 function getRegisterStatusLabel(need: ServiceNeed): string {
   const { engagement } = need
-  const phase = serviceRegisterPhase(engagement)
+  const phase = getRegisterPhase(need)
   if (phase === 'NEEDS_SETUP') {
     return !engagement.estimatedAmount || engagement.estimatedAmount <= 0
       ? 'Estimate needed'
@@ -99,8 +190,17 @@ function getRegisterStatusLabel(need: ServiceNeed): string {
   ) {
     return serviceStatusLabel(engagement)
   }
+  if (
+    engagement.sourcingRoute === 'RFP' &&
+    need.rfp &&
+    need.rfp.status !== 'CANCELLED' &&
+    phase !== 'IN_DELIVERY' &&
+    phase !== 'DELIVERED'
+  ) {
+    return getRfpStatusLabel(need.rfp)
+  }
   if (phase === 'IN_MARKET' && engagement.sourcingRoute === 'RFP') {
-    return serviceStatusLabel(engagement)
+    return 'Supplier search in progress'
   }
   if (
     phase === 'TO_SOURCE' &&
@@ -125,19 +225,30 @@ function getRegisterActionLabel(
   canApprove: boolean,
 ): string {
   const { engagement } = need
-  switch (serviceRegisterPhase(engagement)) {
+  const phase = getRegisterPhase(need)
+  switch (phase) {
     case 'NEEDS_SETUP':
       return !engagement.estimatedAmount || engagement.estimatedAmount <= 0
         ? 'Review package'
         : 'Choose route'
     case 'TO_SOURCE':
+      if (need.rfp?.status === 'DRAFT') return 'Continue request'
       if (engagement.sourcingRoute === 'DIRECT_BOOKING')
         return 'Submit booking'
       if (engagement.sourcingRoute === 'OTHER_ARRANGEMENT')
         return 'Confirm arrangement'
-      return 'Prepare RFP'
+      return 'Prepare supplier request'
     case 'IN_MARKET':
-      return 'View sourcing'
+      if (need.rfp?.status === 'ISSUED') return 'Review invitations'
+      if (
+        need.rfp?.status === 'RESPONSES_RECEIVED' ||
+        need.rfp?.status === 'EVALUATION'
+      ) {
+        return 'Review proposals'
+      }
+      if (need.rfp?.status === 'RECOMMENDED')
+        return 'Review supplier recommendation'
+      return 'View supplier progress'
     case 'AWAITING_APPROVAL':
       return canApprove ? 'Review approval' : 'View approval status'
     case 'NEEDS_REVISION':
@@ -145,11 +256,14 @@ function getRegisterActionLabel(
     case 'NEEDS_AGREEMENT':
       return 'Add agreement'
     case 'SECURED':
+      if (need.rfp?.status === 'AWARDED') return 'Review supplier award'
       return 'View service'
     case 'IN_DELIVERY':
       return 'View delivery'
     case 'DELIVERED':
-      return 'Review completion'
+      return engagement.lifecycleStatus === 'DELIVERED'
+        ? 'Review completion'
+        : 'View service'
     case 'CANCELLED':
       return 'View history'
   }
@@ -158,10 +272,11 @@ function getRegisterActionLabel(
 interface SourcingPositionProps {
   readonly currency: string
   readonly needs: readonly ServiceNeed[]
+  readonly forecast: number | null | undefined
 }
 
 /** Summarises sourcing work with the same metric-card pattern as Master Plan. */
-function SourcingPosition({ currency, needs }: SourcingPositionProps) {
+function SourcingPosition({ currency, forecast, needs }: SourcingPositionProps) {
   const estimatedTotal = needs.reduce(
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
     0,
@@ -172,22 +287,27 @@ function SourcingPosition({ currency, needs }: SourcingPositionProps) {
     readonly value: string
     readonly tone?: string
   }[] = [
-      {
-        icon: 'Briefcase',
-        label: 'Provider services',
-        value: String(needs.length),
-      },
+    {
+      icon: 'Briefcase',
+      label: 'Provider services',
+      value: String(needs.length),
+    },
     {
       icon: 'WalletMoney',
-      label: 'Estimated spend',
+      label: 'Service estimates',
       value: formatMoney(estimatedTotal, currency),
+    },
+    {
+      icon: 'TrendUp',
+      label: 'Event budget forecast',
+      value: forecast == null ? 'Not available' : formatMoney(forecast, currency),
     },
   ]
 
   return (
     <section
       aria-label='Sourcing position'
-      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:max-w-2xl')}
+      className={cn('mt-7 grid gap-4 sm:grid-cols-2 lg:max-w-4xl lg:grid-cols-3')}
     >
       {figures.map((figure) => (
         <dl
@@ -229,12 +349,15 @@ interface ServiceRowProps {
   readonly sourceHref: string | null
   readonly packageHref: string | null
   readonly canApprove: boolean
+  readonly coordinatorLabel: string
+  readonly teamError: boolean
 }
 
 /**
  * One provider need in the register: what it is, what it supports, what it is
  * estimated to cost, and where it sits in the sourcing funnel. The compact
- * per-row action opens that service's own workspace — where its whole life
+ * per-row action opens that service or package's workspace — where its whole
+ * life
  * (need → estimate → sourcing → award → delivery → acceptance) is worked in one
  * place. Services projects and hands off; it never mutates the model itself.
  */
@@ -244,9 +367,11 @@ function ServiceRow({
   sourceHref,
   packageHref,
   canApprove,
+  coordinatorLabel,
+  teamError,
 }: ServiceRowProps) {
   const { engagement } = need
-  const phase = serviceRegisterPhase(engagement)
+  const phase = getRegisterPhase(need)
   const target = formatDate(engagement.targetDeliveryDate)
   const uncosted =
     !engagement.estimatedAmount || engagement.estimatedAmount <= 0
@@ -268,8 +393,11 @@ function ServiceRow({
           </Badge>
           <span className='text-foreground-muted'>
             <NumericText>
-              {target ? `Target ${target}` : 'No target delivery date'}
+              {target ? `Service ready by ${target}` : 'Service readiness date not set'}
             </NumericText>
+          </span>
+          <span className='text-foreground-muted'>
+            Event coverage: {eventCoverageLabel(engagement.scheduleWindow)}
           </span>
         </div>
         <p
@@ -278,6 +406,9 @@ function ServiceRow({
           )}
         >
           {engagement.brief}
+        </p>
+        <p className='m-0 mt-2 text-xs text-foreground-muted'>
+          Coordinator: {coordinatorLabel}
         </p>
       </div>
 
@@ -307,7 +438,7 @@ function ServiceRow({
         {sourceHref ? (
           <MainButton
             href={
-              phase === 'NEEDS_SETUP' && uncosted
+              phase === 'NEEDS_SETUP' && uncosted && !need.rfp
                 ? (packageHref ?? sourceHref)
                 : sourceHref
             }
@@ -316,7 +447,18 @@ function ServiceRow({
           >
             {getRegisterActionLabel(need, canApprove)}
           </MainButton>
-        ) : null}
+        ) : (
+          <span
+            className='max-w-40 text-right text-xs text-foreground-muted'
+            title={
+              teamError
+                ? 'Coordinator details could not be loaded, so access could not be verified.'
+                : 'You can view this service, but do not have access to continue it.'
+            }
+          >
+            {teamError ? 'Access could not be verified' : 'Read only'}
+          </span>
+        )}
       </div>
     </article>
   )
@@ -331,6 +473,9 @@ interface PackageGroupProps {
   readonly workspaceHref: (need: ServiceNeed) => string | null
   readonly packageHref: (need: ServiceNeed) => string | null
   readonly canApprove: boolean
+  readonly teamById: ReadonlyMap<string, string>
+  readonly teamLoading: boolean
+  readonly teamError: boolean
 }
 
 /**
@@ -348,6 +493,9 @@ function PackageGroup({
   workspaceHref,
   packageHref,
   canApprove,
+  teamById,
+  teamLoading,
+  teamError,
 }: PackageGroupProps) {
   const subtotal = needs.reduce(
     (sum, need) => sum + (need.engagement.estimatedAmount ?? 0),
@@ -380,13 +528,22 @@ function PackageGroup({
         </p>
         <p className='m-0 text-xs text-foreground-muted'>
           {DELIVERY_STRATEGY_LABELS[deliveryPackage.deliveryStrategy]}
-          {ownerName ? ` · ${ownerName}` : ''}
+          {ownerName ? ` · Package lead: ${ownerName}` : ''}
         </p>
-        <p className='m-0 text-right text-xs text-foreground-muted'>
-          <NumericText>
-            {`${needs.length} service${needs.length === 1 ? '' : 's'} · ${formatMoney(subtotal, currency)} estimated`}
-          </NumericText>
-        </p>
+        <div className='min-w-0 text-right text-xs text-foreground-muted'>
+          <p className='m-0'>
+            <NumericText>
+              {`${needs.length} service${needs.length === 1 ? '' : 's'} shown · ${formatMoney(subtotal, currency)} estimated`}
+            </NumericText>
+          </p>
+          {deliveryPackage.commercialPosition ? (
+            <p className='m-0 mt-1'>
+              <NumericText>
+                {`${formatMoney(deliveryPackage.commercialPosition.forecast, currency)} package forecast · ${formatMoney(deliveryPackage.commercialPosition.funding, currency)} funded`}
+              </NumericText>
+            </p>
+          ) : null}
+        </div>
       </div>
 
       <div className='divide-y divide-border/50 p-2'>
@@ -398,6 +555,13 @@ function PackageGroup({
             packageHref={packageHref(need)}
             sourceHref={workspaceHref(need)}
             canApprove={canApprove}
+            coordinatorLabel={getCoordinatorLabel(
+              need,
+              teamById,
+              teamLoading,
+              teamError,
+            )}
+            teamError={teamError}
           />
         ))}
       </div>
@@ -418,6 +582,7 @@ export function ServicesView() {
   const eventId =
     typeof params.eventId === 'string' ? params.eventId : undefined
   const workspaceQuery = useCoordinationCommercialWorkspace(eventId)
+  const procurementQuery = useProcurementWorkspace(eventId)
   const teamQuery = useEventTeamMembers(eventId ?? '')
   const authorization = useEventAuthorization(eventId)
   const { data: session } = useSession()
@@ -464,18 +629,27 @@ export function ServicesView() {
 
   // Every live provider need, paired with its package, excluding cancelled
   // engagements (noise in a sourcing register).
-  const allNeeds = useMemo<ServiceNeed[]>(
-    () =>
-      activePackages.flatMap((deliveryPackage) =>
-        deliveryPackage.serviceEngagements
-          .filter(
-            (engagement) =>
-              serviceRegisterPhase(engagement) !== 'CANCELLED',
-          )
-          .map((engagement) => ({ engagement, deliveryPackage })),
-      ),
-    [activePackages],
-  )
+  const allNeeds = useMemo<ServiceNeed[]>(() => {
+    const rfpByEngagement = new Map(
+      (procurementQuery.isError ? [] : procurementQuery.data?.rfps ?? []).map((rfp) => [
+        rfp.serviceEngagementId,
+        rfp,
+      ]),
+    )
+    return activePackages.flatMap((deliveryPackage) =>
+      deliveryPackage.serviceEngagements
+        .map((engagement) => ({
+          engagement,
+          deliveryPackage,
+          rfp: rfpByEngagement.get(engagement.id) ?? null,
+        }))
+        .filter((need) => getRegisterPhase(need) !== 'CANCELLED'),
+    )
+  }, [
+    activePackages,
+    procurementQuery.data?.rfps,
+    procurementQuery.isError,
+  ])
 
   // Only offer filter options for phases that actually have work in them, so we
   // never render controls for an empty collection.
@@ -483,7 +657,7 @@ export function ServicesView() {
     () =>
       SERVICE_REGISTER_PHASES.filter((phase) =>
         allNeeds.some(
-          (need) => serviceRegisterPhase(need.engagement) === phase.key,
+          (need) => getRegisterPhase(need) === phase.key,
         ),
       ),
     [allNeeds],
@@ -493,21 +667,30 @@ export function ServicesView() {
     phaseFilter === 'ALL'
       ? allNeeds
       : allNeeds.filter(
-          (need) => serviceRegisterPhase(need.engagement) === phaseFilter,
+          (need) => getRegisterPhase(need) === phaseFilter,
         )
 
   const normalizedSearch = search.trim().toLocaleLowerCase()
-  const searchedNeeds = visibleNeeds.filter(
-    ({ engagement, deliveryPackage }) =>
+  const searchedNeeds = visibleNeeds.filter((need) => {
+    const { engagement, deliveryPackage } = need
+    const coordinator = getCoordinatorLabel(
+      need,
+      teamById,
+      teamQuery.isLoading,
+      teamQuery.isError,
+    )
+    return (
       !normalizedSearch ||
       [
         engagement.name,
         engagement.brief,
         deliveryPackage.name,
         deliveryPackage.packageCode,
-        getRegisterStatusLabel({ engagement, deliveryPackage }),
-      ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)),
-  )
+        getRegisterStatusLabel(need),
+        coordinator,
+      ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch))
+    )
+  })
 
   // Re-group the visible needs back under their package, preserving package
   // order as it appears in the workspace.
@@ -549,13 +732,53 @@ export function ServicesView() {
       ? `/events/${eventId}/coordination/packages/${need.deliveryPackage.id}?tab=delivery&serviceId=${need.engagement.id}`
       : null
 
-  const firstNextStep = allNeeds.find((need) => {
-    const phase = serviceRegisterPhase(need.engagement)
-    return (
-      !['SECURED', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(phase) &&
-      workspaceHref(need) !== null
-    )
-  })
+  const serviceActionHref = (need: ServiceNeed): string | null => {
+    const sourceHref = workspaceHref(need)
+    if (!sourceHref) return null
+    const phase = getRegisterPhase(need)
+    const uncosted =
+      !need.engagement.estimatedAmount || need.engagement.estimatedAmount <= 0
+    return phase === 'NEEDS_SETUP' && uncosted && !need.rfp
+      ? (packageHref(need) ?? sourceHref)
+      : sourceHref
+  }
+
+  // Match the shortcut to the current status/search view, then choose the
+  // visible service with the nearest target date.
+  const firstNextStep = searchedNeeds
+    .filter((need) => {
+      const phase = getRegisterPhase(need)
+      const needsAction =
+        [
+          'NEEDS_SETUP',
+          'TO_SOURCE',
+          'IN_MARKET',
+          'AWAITING_APPROVAL',
+          'NEEDS_REVISION',
+          'NEEDS_AGREEMENT',
+        ].includes(phase) ||
+        (phase === 'DELIVERED' &&
+          need.engagement.lifecycleStatus === 'DELIVERED')
+      return (
+        needsAction && serviceActionHref(need) !== null
+      )
+    })
+    .sort((left, right) => {
+      const leftDate = left.engagement.targetDeliveryDate
+      const rightDate = right.engagement.targetDeliveryDate
+      if (!leftDate && !rightDate) return 0
+      if (!leftDate) return 1
+      if (!rightDate) return -1
+      return leftDate.localeCompare(rightDate)
+    })[0]
+
+  const registerLoading = workspaceQuery.isLoading || procurementQuery.isLoading
+  const registerError = workspaceQuery.isError
+
+  function retryRegister() {
+    void workspaceQuery.refetch()
+    void procurementQuery.refetch()
+  }
 
   const hasNeeds = allNeeds.length > 0
   const hasPackages = activePackages.length > 0
@@ -566,10 +789,10 @@ export function ServicesView() {
         <PageContainer as="section" className={cn('pb-12 pt-8 lg:pb-16')}>
           <PageHeader
             actions={
-              firstNextStep ? (
+              firstNextStep && !registerLoading && !registerError ? (
                 <MainButton
-                  href={workspaceHref(firstNextStep) ?? undefined}
-                  icon={<Icon name='People' size={14} />}
+                  href={serviceActionHref(firstNextStep) ?? undefined}
+                  icon={<Icon name='Briefcase' size={14} />}
                   isLeftIconVisible
                   variant='primary'
                 >
@@ -577,15 +800,15 @@ export function ServicesView() {
                 </MainButton>
               ) : undefined
             }
-            description='Track provider needs across supplier quotes, direct bookings, and confirmed arrangements. Open a service to continue its next step.'
+            description='Track service needs here, manage supplier invitations and proposals in Vendors, and review the live event forecast in Budget.'
             title='External services'
           />
 
-          {workspaceQuery.isError ? (
+          {registerError ? (
             <InlineNotice
               className={cn('mt-6')}
               icon={<Icon name='Warning2' size={16} />}
-              title='Services could not be loaded'
+              title='Service progress could not be loaded'
               tone='danger'
             >
               <div
@@ -594,10 +817,54 @@ export function ServicesView() {
                 )}
               >
                 <span>
-                  We could not retrieve the provider needs for this event.
+                  We could not retrieve service and supplier progress for this event.
                 </span>
                 <MainButton
-                  onClick={() => void workspaceQuery.refetch()}
+                  onClick={retryRegister}
+                  size='sm'
+                  variant='outline'
+                >
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
+
+          {!registerLoading && !registerError && procurementQuery.isError ? (
+            <InlineNotice
+              className={cn('mt-4')}
+              icon={<Icon name='Warning2' size={16} />}
+              title='Supplier progress could not be refreshed'
+              tone='warning'
+            >
+              <div className='mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted'>
+                <span>
+                  Service details are available, but RFP stages may be out of date.
+                </span>
+                <MainButton
+                  onClick={() => void procurementQuery.refetch()}
+                  size='sm'
+                  variant='outline'
+                >
+                  Try again
+                </MainButton>
+              </div>
+            </InlineNotice>
+          ) : null}
+
+          {teamQuery.isError ? (
+            <InlineNotice
+              className={cn('mt-4')}
+              icon={<Icon name='Warning2' size={16} />}
+              title='Coordinator names could not be loaded'
+              tone='warning'
+            >
+              <div className='mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted'>
+                <span>
+                  Service progress is still available. If you are the assigned coordinator, retry to restore your access check.
+                </span>
+                <MainButton
+                  onClick={() => void teamQuery.refetch()}
                   size='sm'
                   variant='outline'
                 >
@@ -609,7 +876,7 @@ export function ServicesView() {
 
           {/* Loading: a summary placeholder plus a couple of row skeletons, so
               the page has shape before the data lands rather than flashing blank. */}
-          {workspaceQuery.isLoading ? (
+          {registerLoading ? (
             <div className={cn('mt-7')}>
               <Skeleton className={cn('h-28 w-full rounded-xl')} />
               <div className={cn('mt-8 space-y-3')}>
@@ -621,7 +888,7 @@ export function ServicesView() {
 
           {/* Missing prerequisite: no packages exist yet, so there is nothing to
               source. Route the planner back to where packages are created. */}
-          {!workspaceQuery.isLoading && !workspaceQuery.isError && !hasPackages ? (
+          {!registerLoading && !registerError && !hasPackages ? (
             <EmptyState
               className={cn('mt-6 bg-surface border border-border')}
               icon={<Icon name='Element3' size={20} />}
@@ -642,8 +909,8 @@ export function ServicesView() {
 
           {/* True empty: packages exist but none needs an external provider —
               e.g. everything is delivered internally. Explain rather than nag. */}
-          {!workspaceQuery.isLoading &&
-          !workspaceQuery.isError &&
+          {!registerLoading &&
+          !registerError &&
           hasPackages &&
           !hasNeeds ? (
             <EmptyState
@@ -664,9 +931,13 @@ export function ServicesView() {
             />
           ) : null}
 
-          {!workspaceQuery.isLoading && !workspaceQuery.isError && hasNeeds ? (
+          {!registerLoading && !registerError && hasNeeds ? (
             <>
-              <SourcingPosition currency={currency} needs={allNeeds} />
+              <SourcingPosition
+                currency={currency}
+                forecast={workspace?.position?.forecast}
+                needs={allNeeds}
+              />
 
               <section aria-label='Find services' className={cn('mt-8')}>
                 <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
@@ -691,13 +962,11 @@ export function ServicesView() {
                         </ToggleGroupItem>
                         {presentPhases.map((phase) => (
                           <ToggleGroupItem key={phase.key} value={phase.key}>
-                            {phase.label}
+                            {REGISTER_PHASE_LABELS[phase.key]}
                             <span className='ml-1 text-foreground-muted'>
                               {
                                 allNeeds.filter(
-                                  (need) =>
-                                    serviceRegisterPhase(need.engagement) ===
-                                    phase.key,
+                                  (need) => getRegisterPhase(need) === phase.key,
                                 ).length
                               }
                             </span>
@@ -764,6 +1033,9 @@ export function ServicesView() {
                       workspaceHref={workspaceHref}
                       packageHref={packageHref}
                       canApprove={canApprove}
+                      teamById={teamById}
+                      teamLoading={teamQuery.isLoading}
+                      teamError={teamQuery.isError}
                     />
                   )
                 })

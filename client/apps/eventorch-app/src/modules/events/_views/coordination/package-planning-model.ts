@@ -6,13 +6,16 @@ import type {
   PackageScheduleWindow,
   ServiceDependency,
 } from "../../types/coordination-commercial";
+import { PACKAGE_SCHEDULE_WINDOW_LABELS } from "./planner-language";
 
 const DAY_MS = 86_400_000;
-const WINDOW_ORDER: readonly PackageScheduleWindow[] = [
+export const PACKAGE_SCHEDULE_WINDOW_ORDER: readonly PackageScheduleWindow[] = [
   "PRE_EVENT",
   "EVENT_DAY",
   "POST_EVENT",
+  "HYBRID",
 ];
+export const UNSCHEDULED_PACKAGE_LANE_ID = "UNSCHEDULED";
 
 export interface PackagePlanningModel {
   readonly depthByPackageId: ReadonlyMap<string, number>;
@@ -153,9 +156,8 @@ function durationDays(deliveryPackage: DeliveryPackage): number {
 }
 
 /**
- * Gives unscheduled packages a placeholder position relative to the event
- * date, so an unplanned package still appears in roughly the phase it belongs
- * to rather than vanishing from the timeline.
+ * Gives undated packages provisional positions in the pre-event preparation
+ * timeline. Event coverage is shown separately and never determines dates.
  *
  * The anchor is deliberately the event date and never "today": a package for a
  * March 2027 event must not be drawn against the month the planner happens to
@@ -163,18 +165,8 @@ function durationDays(deliveryPackage: DeliveryPackage): number {
  * marks them through `provisionalPackageIds` so they are never mistaken for a
  * commitment.
  */
-function provisionalStart(
-  deliveryPackage: DeliveryPackage,
-  anchor: Date,
-  index: number,
-): Date {
-  const phaseOffset =
-    deliveryPackage.scheduleWindow === "PRE_EVENT"
-      ? -21
-      : deliveryPackage.scheduleWindow === "POST_EVENT"
-        ? 2
-        : 0;
-  return new Date(anchor.getTime() + (phaseOffset + index * 2) * DAY_MS);
+function provisionalStart(anchor: Date, index: number): Date {
+  return new Date(anchor.getTime() - (index + 1) * 2 * DAY_MS);
 }
 
 /**
@@ -246,7 +238,7 @@ function hasExistingDependency(
   );
 }
 
-/** Uses dates first, then lifecycle phase, to reject suggestions that run backwards. */
+/** Uses preparation dates to reject dependencies that run backwards. */
 function isPlausibleOrder(
   predecessor: DeliveryPackage,
   successor: DeliveryPackage,
@@ -256,10 +248,9 @@ function isPlausibleOrder(
   if (predecessorStart && successorStart) {
     return predecessorStart.getTime() <= successorStart.getTime();
   }
-  return (
-    WINDOW_ORDER.indexOf(predecessor.scheduleWindow) <=
-    WINDOW_ORDER.indexOf(successor.scheduleWindow)
-  );
+  // Event coverage describes what the package supports, not when it must be
+  // ready. Without preparation dates, it cannot establish dependency order.
+  return true;
 }
 
 /**
@@ -470,7 +461,7 @@ export function buildPackagePlanningModel(
     if (!realStart) provisionalPackageIds.add(item.id);
     else if (isImplausibleSchedule(realStart, realEnd, parsedEventDate))
       implausiblePackageIds.add(item.id);
-    const start = realStart ?? provisionalStart(item, anchor, index);
+    const start = realStart ?? provisionalStart(anchor, index);
     const end =
       realEnd ?? new Date(start.getTime() + durationDays(item) * DAY_MS);
     return { item, start, end };
@@ -496,18 +487,18 @@ export function buildPackagePlanningModel(
       start: new Date(rangeStart.getTime() - 2 * DAY_MS),
       end: new Date(rangeEnd.getTime() + 2 * DAY_MS),
     },
-    lanes: WINDOW_ORDER.map((window) => ({
-      id: window,
-      label:
-        window === "PRE_EVENT"
-          ? "Before event"
-          : window === "EVENT_DAY"
-            ? "Event day"
-            : "After event",
-    })),
+    lanes: [
+      ...PACKAGE_SCHEDULE_WINDOW_ORDER.map((window) => ({
+        id: window,
+        label: PACKAGE_SCHEDULE_WINDOW_LABELS[window],
+      })),
+      ...(scheduled.some(({ item }) => item.scheduleWindow === null)
+        ? [{ id: UNSCHEDULED_PACKAGE_LANE_ID, label: "Coverage not set" }]
+        : []),
+    ],
     items: scheduled.map(({ item, start, end }) => ({
       id: item.id,
-      laneId: item.scheduleWindow,
+      laneId: item.scheduleWindow ?? UNSCHEDULED_PACKAGE_LANE_ID,
       start,
       end,
       label: item.name,

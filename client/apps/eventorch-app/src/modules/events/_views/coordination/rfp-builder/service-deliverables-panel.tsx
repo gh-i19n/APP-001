@@ -7,10 +7,6 @@ import { calendarDaysUntilViewerInstant, type DateTimeContext } from '@eventorch
 import { useViewerDateTimeContext } from '@eventorch/ui/lib/utils/viewer-time-provider'
 import { Icon } from '@eventorch/ui/lib/icons/icon'
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@eventorch/ui/components/toggle-group'
-import {
   Table,
   TableBody,
   TableCaption,
@@ -418,7 +414,7 @@ export function ServiceDeliverablesPanel({
     const canRemove =
       canManageDelivery && deliverable.status === 'DEFINED' && Boolean(onRemove)
 
-    if (layout === 'table' && allowLayoutSwitch) {
+    if (layout === 'table') {
       return (
         <TableRow key={deliverable.id}>
           <TableCell className='whitespace-normal px-5 py-4 align-top'>
@@ -608,33 +604,27 @@ export function ServiceDeliverablesPanel({
         </h3>
         <div className={cn('flex flex-wrap items-center gap-2')}>
           {allowLayoutSwitch && deliverables.length > 0 ? (
-            <ToggleGroup
-              aria-label='Expected deliverables layout'
-              type='single'
-              size='sm'
-              variant='outline'
-              value={layout}
-              onValueChange={(value) => {
-                if (value === 'cards' || value === 'table') setLayout(value)
-              }}
-            >
-              <ToggleGroupItem
-                aria-label='Deliverables card layout'
-                value='cards'
-                className='gap-2 px-3'
-              >
-                <Icon name='Element3' size={14} />
-                <span>Cards</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                aria-label='Deliverables table layout'
-                value='table'
-                className='gap-2 px-3'
-              >
-                <Icon name='FileSpreadsheet' size={14} />
-                <span>Table</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MainButton
+                  aria-label='Deliverables view'
+                  icon={<Icon name='Element3' size={14} />}
+                  isLeftIconVisible
+                  size='sm'
+                  variant='outline'
+                >
+                  View
+                </MainButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuItem onSelect={() => setLayout('cards')}>
+                  Cards
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setLayout('table')}>
+                  Table
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           {headerAction ?? (!allowLayoutSwitch ? (
             <span className={cn('text-xs text-foreground-muted')}>
@@ -657,12 +647,12 @@ export function ServiceDeliverablesPanel({
       ) : (
         <div
           className={
-            layout === 'table' && allowLayoutSwitch
+            layout === 'table'
               ? 'mt-3'
               : 'mt-3 grid gap-3 md:grid-cols-2'
           }
         >
-          {layout === 'table' && allowLayoutSwitch ? (
+          {layout === 'table' ? (
             <Table
               className='min-w-[850px] table-fixed'
               containerClassName='rounded-lg border-border bg-surface'

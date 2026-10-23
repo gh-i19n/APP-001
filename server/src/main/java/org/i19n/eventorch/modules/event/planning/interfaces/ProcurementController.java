@@ -10,6 +10,7 @@ import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -84,6 +85,18 @@ public class ProcurementController {
             new ProcurementMutationResponse(
                 procurementService.shortlist(
                     eventId, rfpId, request.providerId()).getId())));
+    }
+
+    /** Removes a vendor that has not yet been invited from the RFP shortlist. */
+    @DeleteMapping("/rfps/{rfpId}/candidates/{candidateId}")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<Void> removeShortlistedCandidate(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId
+    ) {
+        procurementService.removeShortlistedCandidate(eventId, rfpId, candidateId);
+        return ResponseEntity.noContent().build();
     }
 
     /** Opens the RFP for supplier invitations. */

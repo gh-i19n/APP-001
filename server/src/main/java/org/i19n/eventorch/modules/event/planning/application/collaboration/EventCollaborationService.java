@@ -538,6 +538,13 @@ public class EventCollaborationService {
         UUID nextPackageMember = assignedPackageMemberId;
         if (PACKAGE_TASK.equals(task.getContextType())) {
             ensurePackageTaskCanChange(event, task);
+            if (Boolean.TRUE.equals(clearDueDate)) {
+                throw new IllegalArgumentException(
+                    "A package preparation task must keep a due date inside its package window.");
+            }
+            if (dueDate != null) {
+                validatePackageTaskDueDate(event, task, dueDate);
+            }
             if (!isPackageTaskReleased(task, event.getId())
                 && eventPermissions != null
                 && !eventPermissions.canEventAction(event.getId().toString(), "GOVERN_COORDINATION")
@@ -745,6 +752,29 @@ public class EventCollaborationService {
             throw new IllegalStateException(
                 "Archived or closed package work cannot be changed."
             );
+        }
+    }
+
+    /** Keeps edited package task dates inside the owning package preparation window. */
+    private void validatePackageTaskDueDate(
+        Event event,
+        Task task,
+        java.time.LocalDate dueDate
+    ) {
+        var deliveryPackage = commercialPort
+            .findPackageByIdAndEventId(task.getParentContextId(), event.getId())
+            .orElseThrow(() -> new IllegalArgumentException(
+                "The package for this task is no longer available."));
+        var preparationStart = deliveryPackage.getTargetStartDate();
+        var readyBy = deliveryPackage.getTargetEndDate();
+        if (preparationStart == null || readyBy == null
+            || dueDate.isBefore(preparationStart) || dueDate.isAfter(readyBy)) {
+            throw new IllegalArgumentException(
+                "Package task due dates must stay inside the package preparation window.");
+        }
+        if (event.getStartDate() == null || !dueDate.isBefore(event.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Package task due dates must be before the event starts.");
         }
     }
 

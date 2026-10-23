@@ -20,7 +20,7 @@ import {
 import { MainButton } from "@eventorch/ui/lib/button";
 import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { SearchInput } from "@eventorch/ui/lib/inputs";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import {
   useCreateProviderMutation,
@@ -43,9 +43,10 @@ interface ShortlistRfpVendorDialogProps {
   /** The service requirement this RFP is sourcing; it is not user-selectable. */
   readonly serviceName: string;
   readonly shortlistedProviderIds: readonly string[];
-  readonly isPending: boolean;
+  readonly removableProviderIds: readonly string[];
   readonly onOpenChange: (open: boolean) => void;
-  readonly onShortlist: (providerId: string) => void;
+  readonly onShortlist: (providerId: string) => Promise<unknown>;
+  readonly onRemove: (providerId: string) => Promise<unknown>;
 }
 
 function ratingText(rating: number | null, reviewCount: number | null) {
@@ -66,9 +67,10 @@ export function ShortlistRfpVendorDialog({
   open,
   serviceName,
   shortlistedProviderIds,
-  isPending,
+  removableProviderIds,
   onOpenChange,
   onShortlist,
+  onRemove,
 }: ShortlistRfpVendorDialogProps) {
   const { data: eventWorkspace } = useEventorchDesignData();
   const serviceCategory = useMemo(
@@ -78,13 +80,23 @@ export function ShortlistRfpVendorDialog({
   const [location, setLocation] = useState("");
   const [keyword, setKeyword] = useState("");
   const [shortlistedExternalListings, setShortlistedExternalListings] =
-    useState<ReadonlySet<string>>(() => new Set());
-  const [savingExternalListing, setSavingExternalListing] = useState<
-    string | null
-  >(null);
+    useState<ReadonlyMap<string, string>>(() => new Map());
+  const [savingExternalListings, setSavingExternalListings] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [savingRegisteredSuppliers, setSavingRegisteredSuppliers] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [shortlistingProviders, setShortlistingProviders] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [removingProviders, setRemovingProviders] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [contactCaptureListingKey, setContactCaptureListingKey] = useState<
     string | null
   >(null);
+  const contactCaptureListingKeyRef = useRef<string | null>(null);
   const [externalContactEmail, setExternalContactEmail] = useState("");
   const [externalContactPhone, setExternalContactPhone] = useState("");
   const [submitted, setSubmitted] =
@@ -120,14 +132,16 @@ export function ShortlistRfpVendorDialog({
     () => providersQuery.data?.content ?? [],
     [providersQuery.data],
   );
-  const shortlistedExternalReferences = useMemo(
-    () =>
-      new Set(
-        providers
-          .filter((provider) => shortlistedProviderIds.includes(provider.id))
-          .map((provider) => externalReference(provider.description))
-          .filter((reference): reference is string => Boolean(reference)),
-      ),
+  const shortlistedExternalProviderByReference = useMemo(
+    () => new Map(
+      providers
+        .filter((provider) => shortlistedProviderIds.includes(provider.id))
+        .map((provider) => [
+          externalReference(provider.description),
+          provider.id,
+        ] as const)
+        .filter((entry): entry is readonly [string, string] => Boolean(entry[0])),
+    ),
     [providers, shortlistedProviderIds],
   );
 
@@ -155,6 +169,45 @@ export function ShortlistRfpVendorDialog({
     });
   }
 
+  async function addProviderToShortlist(providerId: string) {
+    setShortlistingProviders((current) => new Set(current).add(providerId));
+    try {
+      await onShortlist(providerId);
+    } finally {
+      setShortlistingProviders((current) => {
+        const next = new Set(current);
+        next.delete(providerId);
+        return next;
+      });
+    }
+  }
+
+  async function removeProviderFromShortlist(
+    providerId: string,
+    providerName: string,
+  ) {
+    setRemovingProviders((current) => new Set(current).add(providerId));
+    try {
+      await onRemove(providerId);
+      setShortlistedExternalListings((current) => {
+        const next = new Map(current);
+        for (const [key, listedProviderId] of next) {
+          if (listedProviderId === providerId) next.delete(key);
+        }
+        return next;
+      });
+      feedback.success(`${providerName} was removed from the shortlist.`);
+    } catch (error) {
+      feedback.error(error, "Unable to remove this supplier from the shortlist.");
+    } finally {
+      setRemovingProviders((current) => {
+        const next = new Set(current);
+        next.delete(providerId);
+        return next;
+      });
+    }
+  }
+
   async function saveAndShortlist(
     event: FormEvent<HTMLFormElement>,
     supplier: VendorDiscoveryResult,
@@ -162,7 +215,7 @@ export function ShortlistRfpVendorDialog({
     event.preventDefault();
     if (!serviceCategory) return;
     const listingKey = externalListingKey(supplier);
-    setSavingExternalListing(listingKey);
+    setSavingExternalListings((current) => new Set(current).add(listingKey));
     try {
       const provider = await createProvider.mutateAsync({
         name: supplier.name,
@@ -172,13 +225,16 @@ export function ShortlistRfpVendorDialog({
         contactEmail: externalContactEmail.trim() || undefined,
         description: `Discovered through Geoapify for ${serviceName}. External listing reference: ${supplier.sourceId}`,
       });
+      await addProviderToShortlist(provider.id);
       setShortlistedExternalListings((current) =>
-        new Set(current).add(listingKey),
+        new Map(current).set(listingKey, provider.id),
       );
-      onShortlist(provider.id);
-      setContactCaptureListingKey(null);
-      setExternalContactEmail("");
-      setExternalContactPhone("");
+      if (contactCaptureListingKeyRef.current === listingKey) {
+        contactCaptureListingKeyRef.current = null;
+        setContactCaptureListingKey(null);
+        setExternalContactEmail("");
+        setExternalContactPhone("");
+      }
       feedback.success(
         provider.contactEmail || provider.contactPhone
           ? `${provider.name} was saved with contact details and added to the RFP shortlist`
@@ -187,7 +243,11 @@ export function ShortlistRfpVendorDialog({
     } catch (error) {
       feedback.error(error, "Unable to save and shortlist this supplier.");
     } finally {
-      setSavingExternalListing(null);
+      setSavingExternalListings((current) => {
+        const next = new Set(current);
+        next.delete(listingKey);
+        return next;
+      });
     }
   }
 
@@ -229,11 +289,30 @@ export function ShortlistRfpVendorDialog({
   }
 
   async function shortlistRegistered(supplierOrganizationId: string) {
+    setSavingRegisteredSuppliers((current) =>
+      new Set(current).add(supplierOrganizationId),
+    );
     try {
       const provider = await saveRegisteredSupplier.mutateAsync(supplierOrganizationId);
-      onShortlist(provider.id);
+      await addProviderToShortlist(provider.id);
+      feedback.success(`${provider.name} was added to the shortlist.`);
     } catch (error) {
       feedback.error(error, "Unable to shortlist this registered supplier.");
+    } finally {
+      setSavingRegisteredSuppliers((current) => {
+        const next = new Set(current);
+        next.delete(supplierOrganizationId);
+        return next;
+      });
+    }
+  }
+
+  async function shortlistProvider(providerId: string, providerName: string) {
+    try {
+      await addProviderToShortlist(providerId);
+      feedback.success(`${providerName} was added to the shortlist.`);
+    } catch (error) {
+      feedback.error(error, "Unable to shortlist this supplier.");
     }
   }
 
@@ -241,7 +320,7 @@ export function ShortlistRfpVendorDialog({
     <AppDialog
       bodyClassName="overflow-y-hidden"
       className="h-11/12 sm:max-w-3xl"
-      description={`Find suppliers for ${serviceName}, then add them to this RFP shortlist.`}
+      description={`Add suppliers for ${serviceName}. You can remove a supplier until an invitation is sent.`}
       open={open}
       title="Find and shortlist suppliers"
       onOpenChange={onOpenChange}
@@ -293,6 +372,9 @@ export function ShortlistRfpVendorDialog({
                 const linked = providers.find((provider) =>
                   provider.supplierOrganizationId === supplier.organizationId);
                 const shortlisted = linked ? shortlistedProviderIds.includes(linked.id) : false;
+                const canRemove = linked ? removableProviderIds.includes(linked.id) : false;
+                const isAdding = savingRegisteredSuppliers.has(supplier.organizationId);
+                const isRemoving = linked ? removingProviders.has(linked.id) : false;
                 return (
                   <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between"
                     key={supplier.organizationId}>
@@ -314,12 +396,14 @@ export function ShortlistRfpVendorDialog({
                       </div>
                     </div>
                     <MainButton
-                      isDisabled={isPending || saveRegisteredSupplier.isPending || shortlisted}
-                      isLoading={saveRegisteredSupplier.isPending}
+                      isDisabled={isAdding || isRemoving || (shortlisted && !canRemove)}
+                      isLoading={isAdding || isRemoving}
                       size="sm"
                       variant="outline"
-                      onClick={() => shortlistRegistered(supplier.organizationId)}>
-                      {shortlisted ? "Shortlisted" : "Add to shortlist"}
+                      onClick={() => shortlisted && linked
+                        ? removeProviderFromShortlist(linked.id, supplier.businessName)
+                        : shortlistRegistered(supplier.organizationId)}>
+                      {shortlisted ? canRemove ? "Remove from shortlist" : "Already in request" : "Add to shortlist"}
                     </MainButton>
                   </div>
                 );
@@ -436,10 +520,17 @@ export function ShortlistRfpVendorDialog({
                   <div className="divide-y divide-border rounded-lg border border-border">
                     {discovery.data.content.map((supplier) => {
                       const listingKey = externalListingKey(supplier);
-                      const isShortlisted =
-                        shortlistedExternalListings.has(listingKey) ||
-                        shortlistedExternalReferences.has(supplier.sourceId);
-                      const isSaving = savingExternalListing === listingKey;
+                      const shortlistedProviderId =
+                        shortlistedExternalListings.get(listingKey) ??
+                        shortlistedExternalProviderByReference.get(supplier.sourceId);
+                      const isShortlisted = Boolean(shortlistedProviderId);
+                      const canRemove = shortlistedProviderId
+                        ? removableProviderIds.includes(shortlistedProviderId)
+                        : false;
+                      const isSaving = savingExternalListings.has(listingKey);
+                      const isRemoving = shortlistedProviderId
+                        ? removingProviders.has(shortlistedProviderId)
+                        : false;
 
                       return (
                         <div
@@ -487,13 +578,15 @@ export function ShortlistRfpVendorDialog({
                           <div className="w-full sm:w-auto sm:shrink-0">
                             {isShortlisted ? (
                               <MainButton
-                                icon={<Icon name="TickCircle" size={15} />}
-                                isLeftIconVisible
-                                isDisabled
+                                isDisabled={!canRemove || isRemoving}
+                                isLoading={isRemoving}
                                 size="sm"
                                 variant="outline"
+                                onClick={() => shortlistedProviderId && canRemove
+                                  ? removeProviderFromShortlist(shortlistedProviderId, supplier.name)
+                                  : undefined}
                               >
-                                Shortlisted
+                                {canRemove ? "Remove from shortlist" : "Already in request"}
                               </MainButton>
                             ) : contactCaptureListingKey === listingKey ? (
                               <form
@@ -541,6 +634,7 @@ export function ShortlistRfpVendorDialog({
                                     type="button"
                                     variant="ghost"
                                     onClick={() => {
+                                      contactCaptureListingKeyRef.current = null;
                                       setContactCaptureListingKey(null);
                                       setExternalContactEmail("");
                                       setExternalContactPhone("");
@@ -550,7 +644,7 @@ export function ShortlistRfpVendorDialog({
                                   </MainButton>
                                   <MainButton
                                     isLoading={isSaving}
-                                    isDisabled={isPending}
+                                    isDisabled={isSaving}
                                     size="sm"
                                     type="submit"
                                     variant="outline"
@@ -561,10 +655,11 @@ export function ShortlistRfpVendorDialog({
                               </form>
                             ) : (
                               <MainButton
-                                isDisabled={createProvider.isPending || isPending}
+                                isDisabled={isSaving}
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
+                                  contactCaptureListingKeyRef.current = listingKey;
                                   setExternalContactEmail("");
                                   setExternalContactPhone(supplier.phone ?? "");
                                   setContactCaptureListingKey(listingKey);
@@ -627,6 +722,8 @@ export function ShortlistRfpVendorDialog({
                   const shortlisted = shortlistedProviderIds.includes(
                     provider.id,
                   );
+                  const canRemove = removableProviderIds.includes(provider.id);
+                  const isRemoving = removingProviders.has(provider.id);
                   return (
                     <div
                       className="space-y-3 px-4 py-3"
@@ -683,13 +780,16 @@ export function ShortlistRfpVendorDialog({
                             icon={
                               shortlisted ? <Icon name="TickCircle" size={15} /> : undefined
                             }
-                            isDisabled={isPending || shortlisted}
+                            isDisabled={shortlistingProviders.has(provider.id) || isRemoving || (shortlisted && !canRemove)}
+                            isLoading={shortlistingProviders.has(provider.id) || isRemoving}
                             isLeftIconVisible={shortlisted}
                             size="sm"
                             variant="outline"
-                            onClick={() => onShortlist(provider.id)}
+                            onClick={() => shortlisted
+                              ? removeProviderFromShortlist(provider.id, provider.name)
+                              : shortlistProvider(provider.id, provider.name)}
                           >
-                            {shortlisted ? "Shortlisted" : "Add to shortlist"}
+                            {shortlisted ? canRemove ? "Remove from shortlist" : "Already in request" : "Add to shortlist"}
                           </MainButton>
                         </div>
                       </div>

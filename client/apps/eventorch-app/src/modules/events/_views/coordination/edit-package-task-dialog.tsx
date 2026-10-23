@@ -16,17 +16,17 @@ import {
 import { useEffect, useState } from 'react'
 import { feedback } from '@/lib/tools/feedback'
 import { useUpdateTask } from '../../hooks/use-collaboration'
-import { useEventAuthorization } from '../../hooks/use-planner-event'
 import type { PackageTask } from '../../types/coordination-commercial'
 import type { PackageMemberOption } from './package-team-options'
 import { InlineNotice } from '@eventorch/ui/components/inline-notice'
-import {
-  formatEventWindowDate,
-  isOutsideEventWindow,
-} from './package-readiness-action'
+import { formatEventWindowDate } from './package-readiness-action'
+import { packageReadinessDateLimit } from './package-schedule-phase'
 
 interface EditPackageTaskDialogProps {
   readonly eventId: string
+  readonly packagePreparationStartDate: string | null
+  readonly packageReadyByDate: string | null
+  readonly eventStartDate: string | null
   readonly task: PackageTask | null
   readonly taskAssignees: readonly PackageMemberOption[]
   readonly open: boolean
@@ -36,24 +36,34 @@ interface EditPackageTaskDialogProps {
 /** Edits the shared package Task record while keeping the package workspace in context. */
 export function EditPackageTaskDialog({
   eventId,
+  packagePreparationStartDate,
+  packageReadyByDate,
+  eventStartDate,
   task,
   taskAssignees,
   open,
   onOpenChange,
 }: EditPackageTaskDialogProps) {
   const updateTask = useUpdateTask(eventId)
-  const authorization = useEventAuthorization(eventId)
-  const eventStart = authorization.data?.startDate ?? null
-  const eventEnd = authorization.data?.endDate ?? null
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [assignedPackageMemberId, setAssignedPackageMemberId] = useState('__none__')
 
-  const dueOutsideEventWindow =
-    eventStart !== null &&
-    eventEnd !== null &&
-    isOutsideEventWindow(dueDate, eventStart, eventEnd)
+  const latestAllowedReadyDate = packageReadinessDateLimit(
+    packageReadyByDate,
+    eventStartDate,
+  )
+  const packageWindowIsSet = Boolean(
+    packagePreparationStartDate &&
+      latestAllowedReadyDate &&
+      packagePreparationStartDate <= latestAllowedReadyDate,
+  )
+  const dueOutsidePackageWindow = Boolean(
+    dueDate &&
+      packageWindowIsSet &&
+      (dueDate < packagePreparationStartDate! || dueDate > latestAllowedReadyDate!),
+  )
 
   useEffect(() => {
     if (!task) return
@@ -66,7 +76,7 @@ export function EditPackageTaskDialog({
   /** Saves package-task details and keeps the dialog open when the server rejects them. */
   function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!task || !title.trim()) return
+    if (!task || !title.trim() || !dueDate || !packageWindowIsSet || dueOutsidePackageWindow) return
     updateTask.mutate(
       {
         taskId: task.id,
@@ -138,11 +148,22 @@ export function EditPackageTaskDialog({
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Due date</FieldLabel>
-            <DatePicker onChange={setDueDate} placeholder='Select due date' value={dueDate} />
-            {dueOutsideEventWindow && eventStart && eventEnd ? (
-              <InlineNotice title='Outside the event window' tone='warning'>
-                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+            <FieldLabel>Preparation task due date</FieldLabel>
+            <DatePicker
+              disabled={!packageWindowIsSet}
+              maxDate={latestAllowedReadyDate}
+              minDate={packagePreparationStartDate ?? undefined}
+              onChange={setDueDate}
+              placeholder='Select due date'
+              value={dueDate}
+            />
+            {!packageWindowIsSet ? (
+              <InlineNotice title='Set the package readiness window first' tone='warning'>
+                Set the package window and event start date first. Preparation tasks must be ready before the event.
+              </InlineNotice>
+            ) : dueOutsidePackageWindow ? (
+              <InlineNotice title='Due date is outside the package window' tone='warning'>
+                {`Choose a date from ${formatEventWindowDate(packagePreparationStartDate!)} through ${formatEventWindowDate(latestAllowedReadyDate!)}. Package preparation must finish before the event starts.`}
               </InlineNotice>
             ) : null}
           </Field>
@@ -152,7 +173,7 @@ export function EditPackageTaskDialog({
             Cancel
           </MainButton>
           <MainButton
-            disabled={!title.trim() || updateTask.isPending}
+            disabled={!title.trim() || !dueDate || !packageWindowIsSet || dueOutsidePackageWindow || updateTask.isPending}
             type='submit'
             variant='primary'
           >

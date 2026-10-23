@@ -16,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboar
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -57,6 +58,17 @@ public class CoordinationReadinessEvaluator {
                 .filter(risk -> risk.getMitigation() == null || risk.getMitigation().isBlank())
                 .toList();
         String risksRoute = eventRoute(workspace, "/coordination/risks");
+        boolean eventDatesDefined = workspace.eventStartDate() != null
+                && workspace.eventEndDate() != null
+                && !workspace.eventEndDate().isBefore(workspace.eventStartDate());
+        checks.add(check(
+                "EVENT_DATES_DEFINED",
+                "Confirm the event dates",
+                eventDatesDefined,
+                eventDatesDefined
+                        ? "Inclusive event start and end dates are set."
+                        : "Set the event dates to validate every package's pre-event readiness window. Event coverage is selected separately on each package and service.",
+                eventRoute(workspace, "")));
         checks.add(check("RISK_CANDIDATES_REVIEWED", "Review suggested risks",
                 candidates.isEmpty(), candidates.isEmpty()
                     ? "No risk suggestions await a planner decision."
@@ -76,7 +88,7 @@ public class CoordinationReadinessEvaluator {
         List<CoordinationCommercialQueryService.PackageView> missingOwner = matching(
                 activePackages, item -> !hasAccountableOwner(item));
         List<CoordinationCommercialQueryService.PackageView> incompleteDefinition = matching(
-                activePackages, item -> !hasCompleteDefinition(item));
+                activePackages, item -> !hasCompleteDefinition(item, workspace.eventStartDate()));
         List<CoordinationCommercialQueryService.PackageView> incompleteOutputs = matching(
                 activePackages, item -> item.deliverables().isEmpty()
                         || item.deliverables().stream().anyMatch(output ->
@@ -84,7 +96,8 @@ public class CoordinationReadinessEvaluator {
                                 || output.getAcceptanceCriteria().isBlank()));
         List<CoordinationCommercialQueryService.PackageView> undatedOutputs = matching(
                 activePackages, item -> item.deliverables().stream()
-                        .anyMatch(output -> output.getDueDate() == null));
+                        .anyMatch(output -> !insidePackageWindow(
+                                item, output.getDueDate(), workspace.eventStartDate())));
         List<CoordinationCommercialQueryService.PackageView> missingEngagement = matching(
                 activePackages, item -> !hasRequiredEngagement(item));
         List<CoordinationCommercialQueryService.PackageView> unownedServices = matching(
@@ -92,17 +105,23 @@ public class CoordinationReadinessEvaluator {
                         .anyMatch(service -> service.getCoordinatorPackageMemberId() == null));
         List<CoordinationCommercialQueryService.PackageView> undatedServices = matching(
                 activePackages, item -> item.serviceEngagements().stream()
-                        .anyMatch(service -> service.getTargetDeliveryDate() == null));
+                        .anyMatch(service -> !insidePackageWindow(
+                                item, service.getTargetDeliveryDate(), workspace.eventStartDate())));
         List<CoordinationCommercialQueryService.PackageView> unownedOutputs = matching(
                 activePackages, item -> item.deliverables().stream()
                         .anyMatch(output -> output.getOwnerPackageMemberId() == null));
         List<CoordinationCommercialQueryService.PackageView> unresolvedDecisions = matching(
                 activePackages, item -> item.decisions().stream()
                         .anyMatch(decision -> "OPEN".equals(decision.getStatus().name())));
+        List<CoordinationCommercialQueryService.PackageView> undatedDecisions = matching(
+                activePackages, item -> item.decisions().stream()
+                        .anyMatch(decision -> !insidePackageWindow(
+                                item, decision.getDueDate(), workspace.eventStartDate())));
         List<CoordinationCommercialQueryService.PackageView> incompleteTasks = matching(
                 activePackages, item -> item.tasks().stream()
                         .anyMatch(task -> task.getAssignedPackageMemberId() == null
-                                || task.getDueDate() == null));
+                                || !insidePackageWindow(
+                                        item, task.getDueDate(), workspace.eventStartDate())));
         List<CoordinationCommercialQueryService.PackageView> draftPackages = matching(
                 activePackages,
                 item -> item.deliveryPackage().getLifecycleStatus()
@@ -146,10 +165,10 @@ public class CoordinationReadinessEvaluator {
                 packageReferences(incompleteOutputs)));
         checks.add(check(
                 "PACKAGE_OUTPUT_DATES_DEFINED",
-                "Every deliverable has a required date",
+                "Every deliverable is due inside its package window",
                 undatedOutputs.isEmpty(),
                 incompleteNames(undatedOutputs, item -> true,
-                        "package(s) have outputs without due dates"),
+                        "package(s) have outputs with missing or out-of-window dates"),
                 packageRoute(workspace, undatedOutputs, "outputs"),
                 packageReferences(undatedOutputs)));
         checks.add(check(
@@ -170,10 +189,10 @@ public class CoordinationReadinessEvaluator {
                 packageReferences(unownedServices)));
         checks.add(check(
                 "SERVICE_DATES_DEFINED",
-                "Every provider service has a target date",
+                "Every provider service has a ready-by date inside its package window",
                 undatedServices.isEmpty(),
                 incompleteNames(undatedServices, item -> true,
-                        "package(s) have provider services without target dates"),
+                        "package(s) have provider services with missing or out-of-window dates"),
                 packageRoute(workspace, undatedServices, "delivery"),
                 packageReferences(undatedServices)));
         var missingFunding = matching(activePackages, item -> !hasRequiredAllocation(item));
@@ -206,6 +225,14 @@ public class CoordinationReadinessEvaluator {
                 packageRoute(workspace, unresolvedDecisions, "decisions"),
                 packageReferences(unresolvedDecisions)));
         checks.add(check(
+                "PACKAGE_DECISION_DATES_DEFINED",
+                "Decision deadlines are inside package readiness windows",
+                undatedDecisions.isEmpty(),
+                incompleteNames(undatedDecisions, item -> true,
+                        "package(s) have decisions with missing or out-of-window dates"),
+                packageRoute(workspace, undatedDecisions, "decisions"),
+                packageReferences(undatedDecisions)));
+        checks.add(check(
                 "COMMERCIAL_BASELINE_WITHIN_AUTHORITY",
                 "Forecast remains within authorised commercial capacity",
                 workspace.commercialPosition() != null
@@ -216,10 +243,10 @@ public class CoordinationReadinessEvaluator {
                 eventRoute(workspace, "/budget")));
         checks.add(check(
                 "COORDINATION_TASKS_OWNED",
-                "Coordination tasks have owners and due dates",
+                "Coordination tasks have owners and due dates inside their package windows",
                 incompleteTasks.isEmpty(),
                 incompleteNames(incompleteTasks, item -> true,
-                        "package(s) have tasks without an owner or due date"),
+                        "package(s) have tasks without an owner or with missing or out-of-window dates"),
                 packageRoute(workspace, incompleteTasks, "outputs"),
                 packageReferences(incompleteTasks)));
 
@@ -246,8 +273,8 @@ public class CoordinationReadinessEvaluator {
                         "PACKAGE_DEFINITION_COMPLETE", "PACKAGE_OUTPUTS_DEFINED",
                         "PACKAGE_OUTPUT_DATES_DEFINED", "PACKAGE_OUTPUTS_OWNED"),
                 group("DELIVERY_PLAN", "2. Organise the work",
-                        checks, "EXTERNAL_ENGAGEMENTS_DEFINED", "SERVICE_COORDINATION_OWNED",
-                        "SERVICE_DATES_DEFINED", "COORDINATION_TASKS_OWNED"),
+                        checks, "EVENT_DATES_DEFINED", "EXTERNAL_ENGAGEMENTS_DEFINED", "SERVICE_COORDINATION_OWNED",
+                        "SERVICE_DATES_DEFINED", "COORDINATION_TASKS_OWNED", "PACKAGE_DECISION_DATES_DEFINED"),
                 group("COMMERCIAL_PLAN", "3. Plan costs and funding",
                         checks, "PACKAGE_COST_PLAN_FUNDED", "SERVICE_COSTS_ESTIMATED",
                         "COMMERCIAL_BASELINE_WITHIN_AUTHORITY"),
@@ -284,12 +311,32 @@ public class CoordinationReadinessEvaluator {
     }
 
     /** Checks the minimum package fields required for executable work. */
-    private boolean hasCompleteDefinition(CoordinationCommercialQueryService.PackageView item) {
+    private boolean hasCompleteDefinition(
+            CoordinationCommercialQueryService.PackageView item,
+            LocalDate eventStartDate
+    ) {
         DeliveryPackage deliveryPackage = item.deliveryPackage();
         return deliveryPackage.getDeliveryStrategy() != DeliveryStrategy.UNDECIDED
                 && deliveryPackage.getBudgetTreatment() != PackageBudgetTreatment.TO_BE_ESTIMATED
                 && deliveryPackage.getTargetStartDate() != null
-                && deliveryPackage.getTargetEndDate() != null;
+                && deliveryPackage.getTargetEndDate() != null
+                && !deliveryPackage.getTargetEndDate().isBefore(deliveryPackage.getTargetStartDate())
+                && eventStartDate != null
+                && deliveryPackage.getTargetEndDate().isBefore(eventStartDate);
+    }
+
+    /** Requires coordination dates to stay inside the package window and before event start. */
+    private boolean insidePackageWindow(
+            CoordinationCommercialQueryService.PackageView item,
+            LocalDate date,
+            LocalDate eventStartDate
+    ) {
+        LocalDate start = item.deliveryPackage().getTargetStartDate();
+        LocalDate end = item.deliveryPackage().getTargetEndDate();
+        return date != null && start != null && end != null
+                && eventStartDate != null
+                && !date.isBefore(start) && !date.isAfter(end)
+                && date.isBefore(eventStartDate);
     }
 
     /** Requires provider work only for strategies that actually use providers. */

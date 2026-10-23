@@ -32,6 +32,8 @@ import type {
 } from '../../types/coordination-commercial'
 import type { PackageMemberOption } from './package-team-options'
 import { PACKAGE_DEPENDENCY_STATUS_LABELS } from './planner-language'
+import { formatEventWindowDate } from './package-readiness-action'
+import { latestPackageReadyDate } from './package-schedule-phase'
 
 type DecisionDialogState =
   | { readonly kind: 'create' }
@@ -41,6 +43,7 @@ type DecisionDialogState =
 
 interface PackageDecisionsDependenciesPanelProps {
   readonly eventId: string
+  readonly eventStartDate: string | null
   readonly deliveryPackage: DeliveryPackage
   readonly canManagePackage: boolean
   readonly coordinators: readonly PackageMemberOption[]
@@ -65,6 +68,7 @@ function formatDate(value: string, viewerTime: ReturnType<typeof useViewerDateTi
  */
 export function PackageDecisionsDependenciesPanel({
   eventId,
+  eventStartDate,
   deliveryPackage,
   canManagePackage,
   coordinators,
@@ -82,6 +86,26 @@ export function PackageDecisionsDependenciesPanel({
   const [ownerId, setOwnerId] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [resolution, setResolution] = useState('')
+  const packageWindowIsSet = Boolean(
+    deliveryPackage.targetStartDate &&
+      deliveryPackage.targetEndDate &&
+      deliveryPackage.targetStartDate <= deliveryPackage.targetEndDate,
+  )
+  const latestEventReadyDate = latestPackageReadyDate(eventStartDate)
+  const decisionDueDateOutsideWindow = Boolean(
+    dueDate &&
+      packageWindowIsSet &&
+      (dueDate < deliveryPackage.targetStartDate! ||
+        dueDate > deliveryPackage.targetEndDate! ||
+        !eventStartDate ||
+        dueDate >= eventStartDate),
+  )
+  const latestDecisionDate = [
+    deliveryPackage.targetEndDate,
+    latestEventReadyDate ?? null,
+  ]
+    .filter((date): date is string => date !== null)
+    .sort()[0]
   const openDecisions = deliveryPackage.decisions.filter(
     (decision) => decision.status === 'OPEN',
   )
@@ -357,7 +381,12 @@ export function PackageDecisionsDependenciesPanel({
             <MainButton
               isDisabled={
                 dialog?.kind === 'create'
-                  ? !title.trim() || !ownerId || !dueDate || createDecision.isPending
+                  ? !title.trim() ||
+                    !ownerId ||
+                    !dueDate ||
+                    !packageWindowIsSet ||
+                    decisionDueDateOutsideWindow ||
+                    createDecision.isPending
                   : !resolution.trim() || resolveDecision.isPending
               }
               isLoading={createDecision.isPending || resolveDecision.isPending}
@@ -410,7 +439,23 @@ export function PackageDecisionsDependenciesPanel({
             </Field>
             <Field className={cn('')}>
               <FieldLabel>Needed by</FieldLabel>
-              <DatePicker onChange={setDueDate} placeholder='Select date' value={dueDate} />
+              <DatePicker
+                disabled={!packageWindowIsSet || !eventStartDate}
+                maxDate={latestDecisionDate}
+                minDate={deliveryPackage.targetStartDate ?? undefined}
+                onChange={setDueDate}
+                placeholder='Select date inside the package window'
+                value={dueDate}
+              />
+              {!packageWindowIsSet || !eventStartDate ? (
+                <InlineNotice title='Set the package readiness window first' tone='warning'>
+                  Decision deadlines must fall within the package window and before the event.
+                </InlineNotice>
+              ) : decisionDueDateOutsideWindow ? (
+                <InlineNotice title='Deadline is outside the readiness window' tone='warning'>
+                  {`Choose a date from ${formatEventWindowDate(deliveryPackage.targetStartDate!)} through ${formatEventWindowDate(latestDecisionDate ?? deliveryPackage.targetEndDate!)}.`}
+                </InlineNotice>
+              ) : null}
             </Field>
           </div>
         ) : dialog ? (

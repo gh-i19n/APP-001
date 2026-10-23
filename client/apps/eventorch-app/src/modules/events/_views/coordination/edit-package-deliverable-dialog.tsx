@@ -19,7 +19,6 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { feedback } from "@/lib/tools/feedback";
 import { useUpdatePackageDeliverableMutation } from "../../hooks/use-corporate-plan";
-import { useEventAuthorization } from "../../hooks/use-planner-event";
 import type {
   PackageDeliverable,
   PackageScheduleWindow,
@@ -27,14 +26,15 @@ import type {
 import type { PackageMemberOption } from "./package-team-options";
 import { DELIVERABLE_TIMING_LABELS } from "./planner-language";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import {
-  formatEventWindowDate,
-  isOutsideEventWindow,
-} from "./package-readiness-action";
+import { formatEventWindowDate } from "./package-readiness-action";
+import { packageReadinessDateLimit } from "./package-schedule-phase";
 
 interface EditPackageDeliverableDialogProps {
   readonly eventId: string;
   readonly packageId: string;
+  readonly packagePreparationStartDate: string | null;
+  readonly packageReadyByDate: string | null;
+  readonly eventStartDate: string | null;
   readonly deliverable: PackageDeliverable | null;
   readonly ownerOptions: readonly PackageMemberOption[];
   readonly onOpenChange: (open: boolean) => void;
@@ -44,14 +44,14 @@ interface EditPackageDeliverableDialogProps {
 export function EditPackageDeliverableDialog({
   eventId,
   packageId,
+  packagePreparationStartDate,
+  packageReadyByDate,
+  eventStartDate,
   deliverable,
   ownerOptions,
   onOpenChange,
 }: EditPackageDeliverableDialogProps) {
   const update = useUpdatePackageDeliverableMutation(eventId);
-  const authorization = useEventAuthorization(eventId);
-  const eventStart = authorization.data?.startDate ?? null;
-  const eventEnd = authorization.data?.endDate ?? null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -63,10 +63,20 @@ export function EditPackageDeliverableDialog({
   const [deemedDays, setDeemedDays] = useState("5");
   const initializedDeliverableId = useRef<string | null>(null);
 
-  const dueOutsideEventWindow =
-    eventStart !== null &&
-    eventEnd !== null &&
-    isOutsideEventWindow(dueDate, eventStart, eventEnd);
+  const latestAllowedReadyDate = packageReadinessDateLimit(
+    packageReadyByDate,
+    eventStartDate,
+  );
+  const packageWindowIsSet = Boolean(
+    packagePreparationStartDate &&
+      latestAllowedReadyDate &&
+      packagePreparationStartDate <= latestAllowedReadyDate,
+  );
+  const dueOutsidePackageWindow = Boolean(
+    dueDate &&
+      packageWindowIsSet &&
+      (dueDate < packagePreparationStartDate! || dueDate > latestAllowedReadyDate!),
+  );
 
   useEffect(() => {
     if (!deliverable) {
@@ -86,7 +96,17 @@ export function EditPackageDeliverableDialog({
   }, [deliverable]);
 
   function submit() {
-    if (!deliverable) return;
+    if (
+      !deliverable ||
+      !packageWindowIsSet ||
+      !packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      !dueDate ||
+      dueDate < packagePreparationStartDate ||
+      dueDate > latestAllowedReadyDate
+    ) {
+      return;
+    }
     update.mutate(
       {
         packageId,
@@ -116,6 +136,9 @@ export function EditPackageDeliverableDialog({
     !name.trim() ||
     !criteria.trim() ||
     !ownerId ||
+    !dueDate ||
+    !packageWindowIsSet ||
+    dueOutsidePackageWindow ||
     !deemedDays ||
     Number.isNaN(Number(deemedDays)) ||
     Number(deemedDays) < 1;
@@ -210,16 +233,20 @@ export function EditPackageDeliverableDialog({
           <Field>
             <FieldLabel>Due date</FieldLabel>
             <DatePicker
+              disabled={!packageWindowIsSet}
+              maxDate={latestAllowedReadyDate}
+              minDate={packagePreparationStartDate ?? undefined}
               onChange={setDueDate}
               placeholder="Select date"
               value={dueDate}
             />
-            {dueOutsideEventWindow && eventStart && eventEnd ? (
-              <InlineNotice
-                title="Outside the event window"
-                tone="warning"
-              >
-                {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+            {!packageWindowIsSet ? (
+              <InlineNotice title="Set the package readiness window first" tone="warning">
+                Set the package readiness window and event start date first. Outputs must be due before the event.
+              </InlineNotice>
+            ) : dueOutsidePackageWindow ? (
+              <InlineNotice title="Due date is outside the package window" tone="warning">
+                {`Choose a date from ${formatEventWindowDate(packagePreparationStartDate!)} through ${formatEventWindowDate(latestAllowedReadyDate!)}. Package preparation must finish before the event starts.`}
               </InlineNotice>
             ) : null}
           </Field>

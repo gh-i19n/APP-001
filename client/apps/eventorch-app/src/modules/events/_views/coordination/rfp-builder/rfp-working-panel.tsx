@@ -397,22 +397,38 @@ export function RfpWorkingPanel({
                           Open for invitations
                         </MainButton>
                       )}
-                      <MainButton
-                        onClick={onEditRfp}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Edit RFP
-                      </MainButton>
                       {rfp.candidates.length > 0 ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <MainButton
+                              ariaLabel="More RFP actions"
+                              className="size-8 text-foreground-muted"
+                              icon={<Icon name="MoreHorizontal" size={16} />}
+                              isIconOnly
+                              size="icon"
+                              variant="outline"
+                            />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={onEditRfp}>
+                              <Icon name="Edit" size={16} />
+                              Edit RFP
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={onShortlist}>
+                              <Icon name="People" size={16} />
+                              Manage shortlist
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
                         <MainButton
-                          onClick={onShortlist}
+                          onClick={onEditRfp}
                           size="sm"
                           variant="outline"
                         >
-                          Manage shortlist
+                          Edit RFP
                         </MainButton>
-                      ) : null}
+                      )}
                     </div>
                   ) : null}
                 </div>

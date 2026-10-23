@@ -68,6 +68,12 @@ function packageStatusVariant(
   coordinationComplete: boolean,
 ): "secondary" | "info" | "warning" | "success" {
   if (archived || finished) return "secondary";
+  if (
+    deliveryPackage.lifecycleStatus === "READY" &&
+    deliveryPackage.submissionReadiness?.readyToSubmit === false
+  ) {
+    return "warning";
+  }
   if (coordinationComplete) return "info";
   if (
     (deliveryPackage.lifecycleStatus === "DRAFT" &&
@@ -236,6 +242,9 @@ export function DeliveryPackageBoard({
       ? "Archived"
       : finished
         ? "Finished"
+        : deliveryPackage.lifecycleStatus === "READY" &&
+            deliveryPackage.submissionReadiness?.readyToSubmit === false
+          ? "Review required"
         : coordinationComplete
           ? "In Control"
           : deliveryPackage.lifecycleStatus === "DRAFT" &&

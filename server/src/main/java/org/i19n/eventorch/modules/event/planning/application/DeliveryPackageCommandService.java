@@ -9,6 +9,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventCollabora
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageEventCoverage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
@@ -149,9 +150,8 @@ public class DeliveryPackageCommandService {
         deliveryPackage.setSourceReference(trimToNull(command.sourceReference()));
         deliveryPackage.setTargetStartDate(command.targetStartDate());
         deliveryPackage.setTargetEndDate(command.targetEndDate());
-        deliveryPackage.setScheduleWindow(command.scheduleWindow() == null
-            ? PackageScheduleWindow.PRE_EVENT
-            : command.scheduleWindow());
+        // The package phase is a summary of its services, never a planner input.
+        deliveryPackage.setScheduleWindow(null);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
 
         PackageTeamMember accountable = null;
@@ -192,6 +192,7 @@ public class DeliveryPackageCommandService {
                 .ifPresent(member -> packageNotifications.notifyLeadAssigned(
                     event, saved, member, tenantContext.getUserId()));
         }
+        refreshPackageEventCoverage(saved);
         return saved;
     }
 
@@ -241,8 +242,10 @@ public class DeliveryPackageCommandService {
                         null,
                         service.estimatedAmount(), null, null,
                         accountable == null ? null : accountable.getId(),
-                        deliveryPackage.getTargetEndDate(),
-                        deliveryPackage.getScheduleWindow(),
+                        service.targetDeliveryDate() == null
+                            ? deliveryPackage.getTargetEndDate()
+                            : service.targetDeliveryDate(),
+                        service.scheduleWindow(),
                         serviceDeliverableCommands(service.deliverables(), accountable, deliveryPackage)
                     )
                 );
@@ -357,7 +360,7 @@ public class DeliveryPackageCommandService {
                         .filter(output -> linkedNames.add(templateKey(output.name()))).toList();
                     return missingDeliverables.isEmpty() ? null : new InitialProviderService(
                         item.name(), item.brief(), item.estimatedAmount(), null,
-                        missingDeliverables);
+                        item.targetDeliveryDate(), item.scheduleWindow(), missingDeliverables);
                 })
                 .filter(Objects::nonNull).toList(),
             command.deliverables().stream()
@@ -381,7 +384,18 @@ public class DeliveryPackageCommandService {
             "Missing template setup added to " + deliveryPackage.getName(),
             null
         );
+        refreshPackageEventCoverage(deliveryPackage);
         return deliveryPackage;
+    }
+
+    /** Keeps the package's persisted event coverage derived from its services. */
+    private void refreshPackageEventCoverage(DeliveryPackage deliveryPackage) {
+        var coverage = PackageEventCoverage.fromServices(
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()));
+        if (deliveryPackage.getScheduleWindow() != coverage) {
+            deliveryPackage.setScheduleWindow(coverage);
+            commercialPort.savePackage(deliveryPackage);
+        }
     }
 
     private static String templateKey(String value) {
@@ -740,7 +754,7 @@ public class DeliveryPackageCommandService {
         return saved;
     }
 
-    /** Updates package target dates and event-time placement together. */
+    /** Updates the shared package and service readiness window. */
     @Transactional
     public DeliveryPackage schedule(
         String eventIdOrSlug,
@@ -752,14 +766,10 @@ public class DeliveryPackageCommandService {
         // re-placed on the timeline.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         validateSchedule(event, command.targetStartDate(), command.targetEndDate());
-        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
-        validateReadinessOutsideEvent(event, command.targetEndDate());
-        if (command.scheduleWindow() == null) {
-            throw new IllegalArgumentException("Package schedule window is required.");
-        }
+        validateChildReadinessDates(
+            event, deliveryPackage, command.targetStartDate(), command.targetEndDate());
         deliveryPackage.setTargetStartDate(command.targetStartDate());
         deliveryPackage.setTargetEndDate(command.targetEndDate());
-        deliveryPackage.setScheduleWindow(command.scheduleWindow());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -769,7 +779,7 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " moved to " + saved.getScheduleWindow(),
+            saved.getName() + " readiness window updated",
             null
         );
         return saved;
@@ -1094,6 +1104,13 @@ public class DeliveryPackageCommandService {
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.title() == null || command.title().isBlank() || command.dueDate() == null) {
             throw new IllegalArgumentException("Decision and needed-by date are required.");
+        }
+        if (isOutsidePackageWindow(
+                command.dueDate(), deliveryPackage.getTargetStartDate(), deliveryPackage.getTargetEndDate())
+            || event.getStartDate() == null
+            || !command.dueDate().isBefore(event.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Decision deadlines must be inside the package readiness window and before the event starts.");
         }
         PackageTeamMember owner = requireCoordinationOwner(
             event, deliveryPackage, command.ownerPackageMemberId());
@@ -1499,8 +1516,6 @@ public class DeliveryPackageCommandService {
                 "The Package Lead must have an active Eventorch account.");
         }
         validateSchedule(event, command.targetStartDate(), command.targetEndDate());
-        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
-        validateReadinessOutsideEvent(event, command.targetEndDate());
         validateInitialEstimateCapacity(command);
     }
 
@@ -1555,6 +1570,9 @@ public class DeliveryPackageCommandService {
             .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
             .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
             .toList();
+        LocalDate eventStart = eventPort.findEventById(deliveryPackage.getEventId())
+            .map(Event::getStartDate)
+            .orElse(null);
         var readiness = PackageSubmissionReadinessEvaluator.evaluate(
             deliveryPackage,
             commercialPort.findActivePackageTeam(deliveryPackage.getId()),
@@ -1562,7 +1580,8 @@ public class DeliveryPackageCommandService {
             commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()),
             commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()),
             packageTasks,
-            commercialPort.findDecisionsByPackageId(deliveryPackage.getId()));
+            commercialPort.findDecisionsByPackageId(deliveryPackage.getId()),
+            eventStart);
         var blocker = readiness.firstBlocker();
         if (blocker != null) {
             throw new IllegalStateException(blocker.detail());
@@ -1670,50 +1689,80 @@ public class DeliveryPackageCommandService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    /** Keeps all schedule commands using the same date-order rule. */
+    /** Keeps package and service readiness within the pre-event window. */
     private void validateSchedule(
         Event event,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate
     ) {
         LocalDate today = applicationTime.todayForEvent(event);
+        boolean hasAnyDate = targetStartDate != null || targetEndDate != null;
+        if (hasAnyDate && (targetStartDate == null || targetEndDate == null)) {
+            throw new IllegalArgumentException(
+                "Set both the preparation start and ready-by dates, or clear both.");
+        }
+        if (hasAnyDate && event.getStartDate() == null) {
+            throw new IllegalArgumentException(
+                "Set the event start date before scheduling package readiness.");
+        }
         if (targetStartDate != null && targetStartDate.isBefore(today)) {
-            throw new IllegalArgumentException("Package preparation cannot start in the past.");
+            throw new IllegalArgumentException("Package preparation window cannot start in the past.");
         }
         if (targetEndDate != null && targetEndDate.isBefore(today)) {
-            throw new IllegalArgumentException("Package readiness date cannot be in the past.");
+            throw new IllegalArgumentException("Package ready-by date cannot be in the past.");
         }
         if (targetStartDate != null && targetEndDate != null
             && targetEndDate.isBefore(targetStartDate)) {
             throw new IllegalArgumentException("Package end date cannot precede its start date.");
         }
-    }
-
-    /** Ensures package preparation begins before the event starts. */
-    private void validatePreparationStartsBeforeEvent(
-        Event event,
-        java.time.LocalDate targetStartDate
-    ) {
-        if (event.getStartDate() == null || targetStartDate == null) return;
-        if (!targetStartDate.isBefore(event.getStartDate())) {
+        if (targetEndDate != null && !targetEndDate.isBefore(event.getStartDate())) {
             throw new IllegalArgumentException(
-                "Package preparation must start before the event begins."
-            );
+                "The package and its services must be ready before the event starts.");
         }
     }
 
-    /** Keeps package readiness dates outside the live event window. */
-    private void validateReadinessOutsideEvent(
+    /** Rejects a package-window change that would strand dated child records outside it. */
+    private void validateChildReadinessDates(
         Event event,
-        java.time.LocalDate targetEndDate
+        DeliveryPackage deliveryPackage,
+        LocalDate targetStartDate,
+        LocalDate targetEndDate
     ) {
-        if (event.getStartDate() == null || event.getEndDate() == null || targetEndDate == null) return;
-        if (!targetEndDate.isBefore(event.getStartDate())
-            && !targetEndDate.isAfter(event.getEndDate())) {
+        boolean serviceOutsideWindow = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getTargetDeliveryDate(), targetStartDate, targetEndDate));
+        boolean outputOutsideWindow = commercialPort
+            .findDeliverablesByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        boolean taskOutsideWindow = collaborationService.findTasksByParent(
+                event.getOrganizationId(), event.getId(), ENTITY_TYPE, deliveryPackage.getId())
+            .stream()
+            .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .filter(item -> !"CANCELLED".equals(item.getStatus()))
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        boolean decisionOutsideWindow = commercialPort
+            .findDecisionsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        if (serviceOutsideWindow || outputOutsideWindow || taskOutsideWindow
+            || decisionOutsideWindow) {
             throw new IllegalArgumentException(
-                "Package readiness date cannot fall during the event."
-            );
+                "Move every service, task, output, and decision date inside the new package window before saving it.");
         }
+        packageDeliveryService.validatePackageRfpDeadlines(
+            deliveryPackage, targetStartDate, targetEndDate);
+    }
+
+    private boolean isOutsidePackageWindow(
+        LocalDate date,
+        LocalDate targetStartDate,
+        LocalDate targetEndDate
+    ) {
+        return date != null && (targetStartDate == null || targetEndDate == null
+            || date.isBefore(targetStartDate) || date.isAfter(targetEndDate));
     }
 
     /** Inputs needed to create an outcome package from approved scope. */
@@ -1751,6 +1800,8 @@ public class DeliveryPackageCommandService {
         String brief,
         BigDecimal estimatedAmount,
         String completionCheck,
+        java.time.LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow,
         List<InitialDeliverable> deliverables
     ) {}
 
@@ -1785,7 +1836,7 @@ public class DeliveryPackageCommandService {
         String note
     ) {}
 
-    /** Moves a package on the timeline and 5C projection axis. */
+    /** Updates only the package preparation window; coverage is derived from services. */
     public record SchedulePackageCommand(
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,

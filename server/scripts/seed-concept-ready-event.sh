@@ -9,8 +9,8 @@
 #   4. Ensure the registered supplier directory has at least ten suppliers in
 #      every supported category.
 #   5. Use the real guardrail, internal-review, client-approval, stage, budget,
-#      Coordination, package-task, and procurement endpoints to move the event
-#      forward with useful work ready for development.
+#      Coordination, package-task, and procurement endpoints to prepare ten
+#      useful packages before the event, including event-day and closeout plans.
 #
 # Usage:
 #   ./server/scripts/seed-concept-ready-event.sh
@@ -681,6 +681,17 @@ create_delivery_package() {
     local deliverable_name="${10}"
     local task_title="${11}"
     local lead_email="${12}"
+    local service_schedule_window="${13}"
+    local package_start_date="${14}"
+    local package_end_date="${15}"
+    local service_delivery_date="${16}"
+    local deliverable_due_date="${17}"
+    local task_due_date="${18}"
+    local deliverable_description="${19}"
+    local acceptance_criteria="${20}"
+    local task_description="${21}"
+    local deliverable_timing_profile="${22}"
+    local event_start_date
 
     local package_body
     local package_response
@@ -689,7 +700,50 @@ create_delivery_package() {
     local accountable_package_member_id
     local engagement_id=""
     local task_body
+    local deliverable_id
+    local existing_deliverable_due_date
+    local existing_deliverable_name
+    local task_record
+    local task_id
+    local task_version
+    local existing_task_due_date
+    local existing_task_title
     local lead_team_member_id
+    local valid_service_coverage=0
+    local legacy_deliverable_name=""
+    local legacy_task_title=""
+
+    event_start_date="$(run_psql -Atc "SELECT start_date FROM eventorch.events WHERE id = '${EVENT_ID}'")"
+    case "${service_schedule_window}" in
+        PRE_EVENT|EVENT_DAY|POST_EVENT|HYBRID) valid_service_coverage=1 ;;
+    esac
+    case "${source_ref}" in
+        service-event-day-operations)
+            legacy_deliverable_name="Daily operations and safety handover log"
+            legacy_task_title="Confirm the live operations roster and escalation contacts"
+            ;;
+        service-post-event-content)
+            legacy_deliverable_name="Approved highlights film and regional commitments pack"
+            legacy_task_title="Review the first edit and confirm the delivery permissions"
+            ;;
+        internal-event-closeout)
+            legacy_deliverable_name="Final spend and lessons report"
+            legacy_task_title="Reconcile event costs and assign the post-event action owners"
+            ;;
+    esac
+    if [[ ("${strategy}" != "INTERNAL" && "${valid_service_coverage}" != 1) \
+        || "${service_delivery_date}" < "${package_start_date}" \
+        || "${service_delivery_date}" > "${package_end_date}" \
+        || -z "${event_start_date}" \
+        || "${package_end_date}" > "${event_start_date}" \
+        || "${package_end_date}" == "${event_start_date}" \
+        || "${deliverable_due_date}" < "${package_start_date}" \
+        || "${deliverable_due_date}" > "${package_end_date}" \
+        || "${task_due_date}" < "${package_start_date}" \
+        || "${task_due_date}" > "${package_end_date}" ]]; then
+        echo "error: ${name} needs valid service coverage, with service, task, and output readiness dates inside a pre-event package window." >&2
+        return 1
+    fi
 
     lead_team_member_id="$(echo "${TEAM_LIST}" | jq -r --arg email "${lead_email}" '.data[] | select((.email | ascii_downcase) == $email) | .id' | head -1)"
     if [[ -z "${lead_team_member_id}" || "${lead_team_member_id}" == "null" ]]; then
@@ -706,6 +760,8 @@ create_delivery_package() {
         --arg category "${category}" \
         --arg sourceRef "${source_ref}" \
         --arg accountable "${lead_team_member_id}" \
+        --arg targetStartDate "${package_start_date}" \
+        --arg targetEndDate "${package_end_date}" \
         --argjson amount "${amount}" \
         '{
             name: $name,
@@ -716,8 +772,8 @@ create_delivery_package() {
             reportingCategory: $category,
             sourceType: "GENERATED_SERVICE_PLAN",
             sourceReference: $sourceRef,
-            targetStartDate: "2027-01-15",
-            targetEndDate: "2027-03-15",
+            targetStartDate: $targetStartDate,
+            targetEndDate: $targetEndDate,
             accountableTeamMemberId: $accountable,
             budgetPurposes: [{label: ($name + " planned budget"), amount: $amount}]
         }')"
@@ -726,6 +782,17 @@ create_delivery_package() {
         package_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages" "${OWNER_TOKEN}" "${package_body}")"
         package_id="$(echo "${package_response}" | jq -r '.data.id')"
     fi
+
+    # Schedule and service changes are correctly locked once a package plan is
+    # confirmed. Reopen only this seeded package through the event-governance
+    # API; leave it in PLANNED so the revised details still need review.
+    local package_status
+    package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
+    if [[ "${package_status}" == "READY" ]]; then
+        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
+            "$(jq -n '{status:"PLANNED",note:"Reopened by the local seed to refresh the package readiness plan; review the updated plan before confirming it again."}')" >/dev/null
+    fi
+
     package_workspace="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
     accountable_package_member_id="$(echo "${package_workspace}" | jq -r \
         --arg packageId "${package_id}" \
@@ -733,12 +800,23 @@ create_delivery_package() {
 
     if [[ "${strategy}" != "INTERNAL" ]]; then
         local engagement_response
+        local service_route
+        local service_schedule_matches
+        service_route="$([[ "${source_ref}" == "service-av-production" ]] && echo RFP || echo UNDECIDED)"
         engagement_id="$(run_psql -Atc "SELECT id FROM eventorch.service_engagements WHERE delivery_package_id = '${package_id}' AND name = '${engagement_name}' ORDER BY created_at DESC LIMIT 1")"
         if [[ -z "${engagement_id}" ]]; then
             engagement_response="$(api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements" "${OWNER_TOKEN}" \
-                "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" --argjson estimate "${amount}" --arg route "$([[ "${source_ref}" == "service-av-production" ]] && echo RFP || echo UNDECIDED)" \
-                    '{name: $name, brief: $brief, completionCheck: "Scope, supplier commitment, delivery evidence, and acceptance are recorded.", sourcingRoute: $route, estimatedAmount: $estimate, coordinatorPackageMemberId: $coordinator, targetDeliveryDate: "2027-03-10"}')")"
+                "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" --arg serviceReadyBy "${service_delivery_date}" --arg scheduleWindow "${service_schedule_window}" --argjson estimate "${amount}" --arg route "${service_route}" \
+                    '{name: $name, brief: $brief, completionCheck: "Package scope, supplier commitment, readiness materials, and handoff arrangements are recorded.", sourcingRoute: $route, estimatedAmount: $estimate, coordinatorPackageMemberId: $coordinator, targetDeliveryDate: $serviceReadyBy, scheduleWindow: $scheduleWindow}')")"
             engagement_id="$(echo "${engagement_response}" | jq -r '.data.id')"
+        else
+            service_route="$(run_psql -Atc "SELECT sourcing_route FROM eventorch.service_engagements WHERE id = '${engagement_id}'")"
+            service_schedule_matches="$(run_psql -Atc "SELECT CASE WHEN schedule_window = '${service_schedule_window}' AND target_delivery_date = DATE '${service_delivery_date}' THEN 1 ELSE 0 END FROM eventorch.service_engagements WHERE id = '${engagement_id}'")"
+            if [[ "${service_schedule_matches}" != 1 ]]; then
+                api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements/${engagement_id}" "${OWNER_TOKEN}" \
+                    "$(jq -n --arg name "${engagement_name}" --arg brief "${scope}" --arg coordinator "${accountable_package_member_id}" --arg serviceReadyBy "${service_delivery_date}" --arg scheduleWindow "${service_schedule_window}" --argjson estimate "${amount}" --arg route "${service_route}" \
+                        '{name:$name,brief:$brief,completionCheck:"Package scope, supplier commitment, readiness materials, and handoff arrangements are recorded.",sourcingRoute:$route,estimatedAmount:$estimate,coordinatorPackageMemberId:$coordinator,targetDeliveryDate:$serviceReadyBy,scheduleWindow:$scheduleWindow}')" >/dev/null
+            fi
         fi
         if [[ "${source_ref}" == "service-av-production" && "$(run_psql -Atc "SELECT sourcing_route FROM eventorch.service_engagements WHERE id = '${engagement_id}'")" != "RFP" ]]; then
             api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/service-engagements/${engagement_id}/sourcing-route" "$(login "${lead_email}")" \
@@ -746,27 +824,70 @@ create_delivery_package() {
         fi
     fi
 
-    if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.package_deliverables WHERE delivery_package_id = '${package_id}' AND name = '${deliverable_name}'")" -eq 0 ]]; then
+    deliverable_id="$(run_psql -Atc "SELECT id FROM eventorch.package_deliverables WHERE delivery_package_id = '${package_id}' AND name IN ('${deliverable_name}', '${legacy_deliverable_name}') ORDER BY CASE WHEN name = '${deliverable_name}' THEN 0 ELSE 1 END, created_at DESC LIMIT 1")"
+    if [[ -z "${deliverable_id}" ]]; then
         api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/deliverables" "${OWNER_TOKEN}" \
-        "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg owner "${accountable_package_member_id}" \
-            '{
-                serviceEngagementId: ($engagementId | select(length > 0)),
+        "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg description "${deliverable_description}" --arg criteria "${acceptance_criteria}" --arg owner "${accountable_package_member_id}" --arg dueDate "${deliverable_due_date}" --arg timingProfile "${deliverable_timing_profile}" \
+            '(
+                if ($engagementId | length) > 0 then {serviceEngagementId: $engagementId} else {} end
+            ) + {
                 name: $name,
-                description: "Inspectable output for this delivery package.",
-                acceptanceCriteria: "Accepted by the accountable planner against the approved concept scope.",
+                description: $description,
+                acceptanceCriteria: $criteria,
                 ownerPackageMemberId: $owner,
-                dueDate: "2027-03-10"
+                dueDate: $dueDate,
+                timingProfile: $timingProfile
             }')" >/dev/null
+    else
+        IFS='|' read -r existing_deliverable_due_date existing_deliverable_name <<< "$(run_psql -Atc "SELECT COALESCE(due_date::text, '') || '|' || name FROM eventorch.package_deliverables WHERE id = '${deliverable_id}'")"
+        if [[ "${existing_deliverable_due_date}" != "${deliverable_due_date}" \
+            || "${existing_deliverable_name}" != "${deliverable_name}" ]]; then
+            api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/deliverables/${deliverable_id}" "${OWNER_TOKEN}" \
+                "$(jq -n --arg engagementId "${engagement_id}" --arg name "${deliverable_name}" --arg description "${deliverable_description}" --arg criteria "${acceptance_criteria}" --arg owner "${accountable_package_member_id}" --arg dueDate "${deliverable_due_date}" --arg timingProfile "${deliverable_timing_profile}" \
+                    '(
+                        if ($engagementId | length) > 0 then {serviceEngagementId: $engagementId} else {} end
+                    ) + {
+                        name: $name,
+                        description: $description,
+                        acceptanceCriteria: $criteria,
+                        ownerPackageMemberId: $owner,
+                        dueDate: $dueDate,
+                        timingProfile: $timingProfile,
+                        deemedAcceptanceEnabled: false,
+                        deemedAcceptanceDays: 5
+                    }')" >/dev/null
+        fi
     fi
 
-    if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.tasks WHERE context_type = 'DELIVERY_PACKAGE_TASK' AND parent_context_id = '${package_id}' AND title = '${task_title}'")" -eq 0 ]]; then
+    task_record="$(run_psql -Atc "SELECT id || '|' || version || '|' || COALESCE(due_date::text, '') || '|' || title FROM eventorch.tasks WHERE context_type = 'DELIVERY_PACKAGE_TASK' AND parent_context_id = '${package_id}' AND title IN ('${task_title}', '${legacy_task_title}') ORDER BY CASE WHEN title = '${task_title}' THEN 0 ELSE 1 END, created_at DESC LIMIT 1")"
+    if [[ -z "${task_record}" ]]; then
         task_body="$(jq -n \
         --arg title "${task_title}" \
-        --arg description "${scope} Confirm the owner, timing, supplier inputs, and completion evidence." \
+        --arg description "${task_description}" \
         --arg assignee "${accountable_package_member_id}" \
-        '{title:$title,description:$description,priority:"HIGH",assignedPackageMemberId:$assignee,dueDate:"2027-03-10"}')"
+        --arg dueDate "${task_due_date}" \
+        '{title:$title,description:$description,priority:"HIGH",assignedPackageMemberId:$assignee,dueDate:$dueDate}')"
         api_json POST "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/tasks" "${OWNER_TOKEN}" \
             "${task_body}" >/dev/null
+    else
+        IFS='|' read -r task_id task_version existing_task_due_date existing_task_title <<< "${task_record}"
+        if [[ "${existing_task_due_date}" != "${task_due_date}" \
+            || "${existing_task_title}" != "${task_title}" ]]; then
+            api_json PATCH "/api/v1/events/${EVENT_ID}/collaboration/tasks/${task_id}" "${OWNER_TOKEN}" \
+                "$(jq -n --arg title "${task_title}" --arg description "${task_description}" --arg assignee "${accountable_package_member_id}" --arg dueDate "${task_due_date}" --argjson version "${task_version}" \
+                    '{expectedVersion:$version,title:$title,description:$description,stage:"COORDINATION",assignedPackageMemberId:$assignee,dueDate:$dueDate,priority:"HIGH"}')" >/dev/null
+        fi
+    fi
+
+    # Update child dates while the existing window still contains them, then
+    # apply the new package window. The API rejects any window change that
+    # would strand a service, task, output, or decision outside its parent package.
+    local package_dates_match
+    package_dates_match="$(run_psql -Atc "SELECT CASE WHEN target_start_date = DATE '${package_start_date}' AND target_end_date = DATE '${package_end_date}' THEN 1 ELSE 0 END FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
+    if [[ "${package_dates_match}" != 1 ]]; then
+        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/schedule" "${OWNER_TOKEN}" \
+            "$(jq -n --arg startDate "${package_start_date}" --arg endDate "${package_end_date}" \
+                '{targetStartDate:$startDate,targetEndDate:$endDate}')" >/dev/null
     fi
     TASKS_SEEDED=$((TASKS_SEEDED + 1))
 
@@ -781,6 +902,10 @@ create_delivery_package() {
     fi
 }
 
+# Readiness dates describe when the package and its services are prepared and
+# agreed; every such date ends before the event. Each provider service has its
+# own event coverage; package coverage is derived from those service phases.
+# Event-day and post-event work is prepared here, then carried out later.
 create_delivery_package \
     "Plenary production and broadcast" \
     "The main-room production, interpretation, and recording are ready for the leadership summit." \
@@ -789,7 +914,12 @@ create_delivery_package \
     "AV production partner brief" \
     "Technical production plan" \
     "Lock production requirements" \
-    "production.manager@example.com"
+    "production.manager@example.com" \
+    "HYBRID" "2027-02-01" "2027-03-12" "2027-03-10" "2027-03-12" "2027-02-20" \
+    "Approved technical plan covering the three-day plenary, interpretation, recording, rehearsal, show crew, and strike." \
+    "The production plan, technical rehearsal, interpretation checks, recording plan, crew schedule, and venue handover are approved." \
+    "Confirm the production requirements with programme owners and lock the technical rehearsal plan." \
+    "PRE_EVENT"
 
 create_delivery_package \
     "Delegate registration and arrival" \
@@ -799,7 +929,12 @@ create_delivery_package \
     "Registration operations partner brief" \
     "Registration and arrival playbook" \
     "Confirm delegate data and badging flow" \
-    "registration.lead@example.com"
+    "registration.lead@example.com" \
+    "HYBRID" "2027-02-01" "2027-03-12" "2027-03-05" "2027-02-25" "2027-02-10" \
+    "A tested delegate journey covering invitations, registration data, confirmations, badges, check-in, and exception handling." \
+    "Registration and arrival instructions, badge proofs, check-in tests, and escalation contacts are approved before delegate arrivals." \
+    "Confirm delegate data and complete an end-to-end registration and arrival test." \
+    "PRE_EVENT"
 
 create_delivery_package \
     "Venue, catering, and hospitality operations" \
@@ -809,7 +944,12 @@ create_delivery_package \
     "Hospitality operations partner brief" \
     "Hospitality operations schedule" \
     "Confirm venue and catering handover" \
-    "venue.coordinator@example.com"
+    "venue.coordinator@example.com" \
+    "HYBRID" "2027-01-15" "2027-03-12" "2027-03-10" "2027-03-12" "2027-03-01" \
+    "A coordinated venue, rooming, catering, dietary, movement, and awards dinner service plan." \
+    "The venue access plan, room arrangements, confirmed quantities, dietary register, and service timings are signed off." \
+    "Confirm venue access windows, final guest counts, rooming needs, and catering handover." \
+    "PRE_EVENT"
 
 create_delivery_package \
     "Strategy authorship and awards experience" \
@@ -819,7 +959,12 @@ create_delivery_package \
     "Awards and experience partner brief" \
     "Awards and commitment moment runbook" \
     "Approve awards protocol and commitment capture" \
-    "creative.director@example.com"
+    "creative.director@example.com" \
+    "EVENT_DAY" "2027-02-01" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-01" \
+    "The final facilitated programme, awards protocol, trophy list, and regional commitment capture plan." \
+    "The awards sequence, presenter cues, trophy proofs, and commitment capture method are approved for rehearsal." \
+    "Approve the awards protocol and test how regional commitments will be recorded." \
+    "PRE_EVENT"
 
 create_delivery_package \
     "Branding, compliance, and readiness controls" \
@@ -829,10 +974,91 @@ create_delivery_package \
     "Compliance and branding readiness brief" \
     "Compliance and brand readiness checklist" \
     "Run accessibility and risk review" \
-    "risk.security@example.com"
+    "risk.security@example.com" \
+    "PRE_EVENT" "2027-01-15" "2027-03-12" "2027-03-10" "2027-03-10" "2027-02-15" \
+    "Evidence that the summit environment, access arrangements, safety controls, and required approvals are ready." \
+    "Accessibility actions, insurance evidence, safety controls, signage proofs, and escalation arrangements are reviewed and accepted." \
+    "Complete the accessibility and risk review and assign any remaining actions." \
+    "PRE_EVENT"
 
-# Create a useful RFP draft and shortlist one registered supplier. Keep it in
-# draft so local seeding never sends invitations or emails to synthetic users.
+create_delivery_package \
+    "Delegate travel and accommodation" \
+    "Delegates arriving from 14 countries have clear, accessible travel and accommodation arrangements." \
+    "Group accommodation, rooming lists, arrival windows, airport transfers, accessible ground transport, and a guest travel help point. Flights and personal hotel incidentals are excluded." \
+    "EXTERNAL" "CONTROLLED_BUDGET" "HOSPITALITY_AND_TRAVEL" "service-delegate-travel" 40000 \
+    "Delegate travel and accommodation operations" \
+    "Confirmed delegate rooming and arrival plan" \
+    "Reconcile rooming lists and publish arrival instructions" \
+    "travel.hospitality@example.com" \
+    "HYBRID" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-05" \
+    "A controlled rooming and arrivals plan with accessible transfer arrangements and named support contacts." \
+    "The accommodation block, rooming list, arrival windows, accessible transfers, and escalation contact are confirmed and shared with delegates." \
+    "Reconcile the latest delegate list with rooming and transfer needs, then publish the final arrival instructions." \
+    "PRE_EVENT"
+
+create_delivery_package \
+    "Interpretation and language access" \
+    "Leaders from 14 countries can take part in plenary and breakout discussions through two interpretation channels." \
+    "Provide professional interpreters for the two language channels, prepare the event glossary, brief speakers, coordinate interpreter shifts, and cover live plenary and breakout sessions. The AV partner supplies interpretation routing and receivers." \
+    "EXTERNAL" "CONTROLLED_BUDGET" "PROGRAMME_AND_EXPERIENCE" "service-live-interpretation" 20000 \
+    "Live interpretation team" \
+    "Interpreter rota and language access plan" \
+    "Confirm language needs and brief the interpretation team" \
+    "accessibility.coordinator@example.com" \
+    "EVENT_DAY" "2027-02-15" "2027-03-12" "2027-03-10" "2027-03-12" "2027-02-20" \
+    "A speaker-ready glossary, interpreter rota, channel plan, and coverage schedule for all three summit days." \
+    "The two interpretation channels are staffed and tested, speakers have received the glossary, and the coverage plan includes plenaries and breakouts." \
+    "Confirm languages and session coverage, prepare the glossary, and complete an interpretation rehearsal with production." \
+    "PRE_EVENT"
+
+create_delivery_package \
+    "Event-day operations and safety" \
+    "The three live summit days run with clear guest support, safe access, and a coordinated response to incidents." \
+    "On-site operations desk, steward and security shifts, guest support, incident escalation, accessibility assistance, and daily handovers for 16–18 March." \
+    "EXTERNAL" "CONTROLLED_BUDGET" "RISK_AND_COMPLIANCE" "service-event-day-operations" 15000 \
+    "On-site operations and safety team" \
+    "Event operations, safety, and handover plan" \
+    "Approve the event operations roster and escalation contacts" \
+    "onsite.staff.lead@example.com" \
+    "EVENT_DAY" "2027-01-15" "2027-03-12" "2027-03-12" "2027-03-12" "2027-03-10" \
+    "The approved operations and safety readiness plan, with a named roster, guest-support coverage, escalation route, and handover responsibilities." \
+    "Event-day roles, safety arrangements, accessibility support, supplier commitments, escalation contacts, and handovers are agreed before the event." \
+    "Approve the event operations roster, safety arrangements, and escalation plan with named owners." \
+    "PRE_EVENT"
+
+create_delivery_package \
+    "Post-event content and commitments" \
+    "Northwind receives the approved highlights film and an actionable record of regional commitments." \
+    "Edit and caption the summit highlights film, prepare approved photography, consolidate signed regional commitments, and deliver the agreed content set." \
+    "EXTERNAL" "CONTROLLED_BUDGET" "PROGRAMME_AND_EXPERIENCE" "service-post-event-content" 15000 \
+    "Highlights film and commitments delivery" \
+    "Post-event content brief and approval plan" \
+    "Agree the content review route and recording permissions" \
+    "broadcast.producer@example.com" \
+    "POST_EVENT" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-05" \
+    "The agreed post-event content scope, permissions, review route, named owners, and commitments-capture plan." \
+    "Content scope, recording and image permissions, review deadlines, approval contacts, and the regional commitments handoff are agreed before the event." \
+    "Agree the content scope, permissions, review route, and named owners before suppliers are committed." \
+    "PRE_EVENT"
+
+create_delivery_package \
+    "Financial closeout and event learning" \
+    "The event is closed with supplier costs reconciled, outcomes reviewed, and follow-up actions assigned." \
+    "Reconcile commitments and invoices, confirm final variance, review delegate feedback, capture lessons, and assign owners to outstanding regional actions." \
+    "INTERNAL" "INTERNAL_RESOURCE" "RISK_AND_COMPLIANCE" "internal-event-closeout" 0 \
+    "Internal closeout work" \
+    "Closeout and event learning plan" \
+    "Assign post-event reconciliation and learning review owners" \
+    "budget.manager@example.com" \
+    "" "2027-02-15" "2027-03-12" "2027-03-12" "2027-03-12" "2027-03-10" \
+    "The approved closeout and learning plan, including reconciliation steps, feedback methods, follow-up owners, and review dates." \
+    "Closeout responsibilities, invoice reconciliation method, learning review, feedback collection, and follow-up ownership are agreed before the event." \
+    "Assign closeout owners and agree how costs, feedback, and follow-up actions will be reviewed after the event." \
+    "PRE_EVENT"
+
+# Create a useful RFP draft when one does not exist, and shortlist one
+# registered supplier. Never issue a newly created draft automatically; keep
+# any existing procurement progress intact.
 SUPPLIER_DIRECTORY="$(api_json GET "/api/v1/supplier-network?category=AUDIO_VISUAL" "${OWNER_TOKEN}")"
 SUPPLIER_ORGANIZATION_ID="$(echo "${SUPPLIER_DIRECTORY}" | jq -r '.data[0].organizationId')"
 if [[ -z "${SUPPLIER_ORGANIZATION_ID}" || "${SUPPLIER_ORGANIZATION_ID}" == "null" ]]; then
@@ -859,11 +1085,24 @@ fi
 
 WORKSPACE_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
 SNAPSHOT_SUMMARY="$(api_json GET "/api/v1/planning/plans/events/${EVENT_ID}/dashboard-snapshot" "${OWNER_TOKEN}")"
-RFP_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/procurement" "${OWNER_TOKEN}")"
-RFP_STATUS="$(echo "${RFP_SUMMARY}" | jq -r '.data.rfps[0].status')"
-RFP_SHORTLISTED_COUNT="$(echo "${RFP_SUMMARY}" | jq -r '.data.rfps[0].candidates | length')"
-if [[ "${RFP_STATUS}" != "DRAFT" || "${RFP_SHORTLISTED_COUNT}" -lt 1 ]]; then
-    echo "error: seeded RFP was not left as a draft with a shortlisted supplier." >&2
+PACKAGE_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.delivery_packages WHERE event_id = '${EVENT_ID}' AND lifecycle_status NOT IN ('CANCELLED', 'CLOSED')")"
+SERVICE_COVERAGE_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.service_engagements s JOIN eventorch.delivery_packages p ON p.id = s.delivery_package_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND s.active = true AND s.schedule_window IS NOT NULL AND s.target_delivery_date >= p.target_start_date AND s.target_delivery_date <= p.target_end_date")"
+PACKAGE_INVALID_WINDOW_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.delivery_packages p JOIN eventorch.events e ON e.id = p.event_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND (p.target_start_date IS NULL OR p.target_end_date IS NULL OR p.target_end_date < p.target_start_date OR p.target_end_date >= e.start_date)")"
+PACKAGE_COVERAGE_MISMATCH_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.delivery_packages p LEFT JOIN (SELECT delivery_package_id, CASE WHEN COUNT(*) FILTER (WHERE schedule_window IS NULL) > 0 THEN NULL WHEN COUNT(DISTINCT schedule_window) = 1 THEN MIN(schedule_window) ELSE 'HYBRID' END AS expected_coverage FROM eventorch.service_engagements WHERE active = true GROUP BY delivery_package_id) s ON s.delivery_package_id = p.id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND p.schedule_window IS DISTINCT FROM s.expected_coverage")"
+SERVICE_INVALID_WINDOW_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.service_engagements s JOIN eventorch.delivery_packages p ON p.id = s.delivery_package_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND s.active = true AND (s.schedule_window IS NULL OR s.target_delivery_date IS NULL OR p.target_start_date IS NULL OR p.target_end_date IS NULL OR s.target_delivery_date < p.target_start_date OR s.target_delivery_date > p.target_end_date)")"
+READINESS_WORK_WINDOW_MISMATCH_COUNT="$(run_psql -Atc "SELECT (SELECT COUNT(*) FROM eventorch.package_deliverables d JOIN eventorch.delivery_packages p ON p.id = d.delivery_package_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND (d.due_date IS NULL OR p.target_start_date IS NULL OR p.target_end_date IS NULL OR d.due_date < p.target_start_date OR d.due_date > p.target_end_date OR d.due_date >= (SELECT start_date FROM eventorch.events WHERE id = '${EVENT_ID}'))) + (SELECT COUNT(*) FROM eventorch.tasks t JOIN eventorch.delivery_packages p ON p.id = t.parent_context_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND t.context_type = 'DELIVERY_PACKAGE_TASK' AND (t.due_date IS NULL OR p.target_start_date IS NULL OR p.target_end_date IS NULL OR t.due_date < p.target_start_date OR t.due_date > p.target_end_date OR t.due_date >= (SELECT start_date FROM eventorch.events WHERE id = '${EVENT_ID}'))) + (SELECT COUNT(*) FROM eventorch.package_decisions d JOIN eventorch.delivery_packages p ON p.id = d.delivery_package_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND (d.due_date IS NULL OR p.target_start_date IS NULL OR p.target_end_date IS NULL OR d.due_date < p.target_start_date OR d.due_date > p.target_end_date OR d.due_date >= (SELECT start_date FROM eventorch.events WHERE id = '${EVENT_ID}')))")"
+RFP_STATUS="$(run_psql -Atc "SELECT status FROM eventorch.procurement_rfps WHERE id = '${RFP_ID}'")"
+RFP_SHORTLISTED_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.rfp_candidates WHERE rfp_id = '${RFP_ID}'")"
+if [[ "${PACKAGE_COUNT}" -lt 10 || "${SERVICE_COVERAGE_COUNT}" -lt 1 ]]; then
+    echo "error: seeded event must have at least ten packages and explicitly classified event coverage for provider services." >&2
+    exit 1
+fi
+if [[ "${PACKAGE_INVALID_WINDOW_COUNT}" -ne 0 || "${PACKAGE_COVERAGE_MISMATCH_COUNT}" -ne 0 || "${SERVICE_INVALID_WINDOW_COUNT}" -ne 0 || "${READINESS_WORK_WINDOW_MISMATCH_COUNT}" -ne 0 ]]; then
+    echo "error: every package readiness window must end before the event, and all service, task, and output dates must fit inside that window." >&2
+    exit 1
+fi
+if [[ -z "${RFP_STATUS}" || "${RFP_SHORTLISTED_COUNT}" -lt 1 ]]; then
+    echo "error: seeded RFP is missing or has no shortlisted supplier." >&2
     exit 1
 fi
 
@@ -873,6 +1112,7 @@ echo "  Event:      ${EVENT_NAME}"
 echo "  Event ID:   ${EVENT_ID}"
 echo "  Event slug: ${EVENT_SLUG}"
 echo "  Plan ID:    ${PLAN_ID}"
+echo "  Active packages: ${PACKAGE_COUNT}, with all readiness work due before the event"
 echo "  Owner:      ${OWNER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Reviewer:   ${REVIEWER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Planners:   ${#PLANNER_EMAILS[@]} seeded accounts; all use the same password"
@@ -883,8 +1123,9 @@ echo "Proof:"
 echo "  Concept locked: $(echo "${SNAPSHOT_SUMMARY}" | jq -r '.data.overview.conceptLocked')"
 echo "  Brief status:   $(api_json GET "/api/v1/planning/plans/${PLAN_ID}/understanding" "${OWNER_TOKEN}" | jq -r '.data.status')"
 echo "  Packages:       $(echo "${WORKSPACE_SUMMARY}" | jq -r '.data.packages | length')"
+echo "  RFP status:     ${RFP_STATUS} (${RFP_SHORTLISTED_COUNT} supplier candidates; existing progress preserved)"
 echo "  Services:       $(echo "${SNAPSHOT_SUMMARY}" | jq -r '.data.serviceGraph.nodes | length')"
 echo "  Tasks:          ${TASKS_SEEDED} package-level tasks, assigned to package owners"
 echo "  Suppliers:      $(run_psql -Atc 'SELECT COUNT(*) FROM eventorch.supplier_profiles') registered profiles across all categories"
 echo "  Supplier logins: eventorch.seed.<category>-NN@example.com / ${SUPPLIER_PASSWORD}"
-echo "  RFP:            ${RFP_STATUS}, ${RFP_SHORTLISTED_COUNT} shortlisted (${PROVIDER_NAME}); not issued"
+echo "  RFP:            ${RFP_STATUS}, ${RFP_SHORTLISTED_COUNT} supplier candidates"

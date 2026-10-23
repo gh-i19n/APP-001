@@ -115,6 +115,22 @@ function packageLeadAttentionState(
     }
   }
 
+  if (
+    deliveryPackage.lifecycleStatus === 'READY' &&
+    deliveryPackage.submissionReadiness?.readyToSubmit === false
+  ) {
+    const nextCheck = deliveryPackage.submissionReadiness.checks.find(
+      (check) => !check.complete,
+    )
+    return {
+      label: 'Approved plan needs review',
+      detail: `${nextCheck?.label ?? 'Current readiness checks'}: ${nextCheck?.detail ?? 'Reopen the package to review its readiness.'} A Lead Planner must reopen this approved package before it can be changed.`,
+      tab: nextCheck?.tab ?? 'overview',
+      variant: 'warning',
+      actionLabel: 'Review package',
+    }
+  }
+
   if (deliveryPackage.attention.state === 'BLOCKED') {
     return {
       label: 'Blocked',
@@ -257,7 +273,7 @@ const readinessActions: Readonly<Record<string, string>> = {
   PACKAGE_OUTPUTS_OWNED: 'Assign deliverable owners',
   EXTERNAL_ENGAGEMENTS_DEFINED: 'Plan external service engagements',
   SERVICE_COORDINATION_OWNED: 'Assign service coordinators',
-  SERVICE_DATES_DEFINED: 'Set service target dates',
+  SERVICE_DATES_DEFINED: 'Set service ready-by dates inside package windows',
   PACKAGE_COST_PLAN_FUNDED: 'Agree package spending limits',
   SERVICE_COSTS_ESTIMATED: 'Estimate supplier requirements',
   COMMERCIAL_BASELINE_WITHIN_AUTHORITY: 'Bring the forecast within budget',

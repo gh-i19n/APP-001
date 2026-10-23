@@ -26,7 +26,6 @@ import {
   useCreatePackageEngagementMutation,
   useCreatePackageTaskMutation,
 } from "../../hooks/use-corporate-plan";
-import { useEventAuthorization } from "../../hooks/use-planner-event";
 import { Switch } from "@eventorch/ui/components/switch";
 import type {
   PackageAllocation,
@@ -37,13 +36,10 @@ import type {
 } from "../../types/coordination-commercial";
 import {
   BUDGET_TREATMENT_LABELS,
-  DELIVERABLE_TIMING_LABELS,
   PACKAGE_SCHEDULE_WINDOW_LABELS,
 } from "./planner-language";
-import {
-  formatEventWindowDate,
-  isOutsideEventWindow,
-} from "./package-readiness-action";
+import { formatEventWindowDate } from "./package-readiness-action";
+import { packageReadinessDateLimit } from "./package-schedule-phase";
 import type { PackageMemberOption } from "./package-team-options";
 import {
   DeliverableDefinitionFields,
@@ -63,6 +59,9 @@ interface AddPackageRecordDialogProps {
   readonly eventId: string;
   readonly packageId: string;
   readonly kind: PackageRecordKind | null;
+  readonly packagePreparationStartDate: string | null;
+  readonly packageReadyByDate: string | null;
+  readonly eventStartDate: string | null;
   readonly taskAssignees: readonly PackageMemberOption[];
   readonly serviceCoordinators: readonly PackageMemberOption[];
   /** Package-level funding is chosen during package setup, not per allocation. */
@@ -99,6 +98,9 @@ export function AddPackageRecordDialog({
   eventId,
   packageId,
   kind,
+  packagePreparationStartDate,
+  packageReadyByDate,
+  eventStartDate,
   taskAssignees,
   serviceCoordinators,
   budgetTreatment,
@@ -113,13 +115,21 @@ export function AddPackageRecordDialog({
   const engage = useCreatePackageEngagementMutation(eventId);
   const deliver = useCreatePackageDeliverableMutation(eventId);
   const createTask = useCreatePackageTaskMutation(eventId);
-  const authorization = useEventAuthorization(eventId);
-  const eventStart = authorization.data?.startDate ?? null;
-  const eventEnd = authorization.data?.endDate ?? null;
+  const latestAllowedReadyDate = packageReadinessDateLimit(
+    packageReadyByDate,
+    eventStartDate,
+  );
+  const packageWindowIsSet = Boolean(
+    packagePreparationStartDate &&
+      latestAllowedReadyDate &&
+      packagePreparationStartDate <= latestAllowedReadyDate,
+  );
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [completionCheck, setCompletionCheck] = useState("");
   const [sourcingRoute, setSourcingRoute] = useState<ServiceSourcingRoute | "">("");
+  const [serviceReadyByDate, setServiceReadyByDate] = useState("");
+  const [serviceScheduleWindow, setServiceScheduleWindow] = useState<PackageScheduleWindow | "">("");
   const [serviceDeliverable, setServiceDeliverable] = useState(
     emptyDeliverableDraft,
   );
@@ -135,14 +145,7 @@ export function AddPackageRecordDialog({
     string | undefined
   >();
   const [allocationId, setAllocationId] = useState<string | undefined>();
-  /**
-   * Deliverable timing and optional deemed-acceptance config. Human review is
-   * the default; planners can explicitly enable a timed acceptance window.
-   */
-  const [timingProfile, setTimingProfile] =
-    useState<PackageScheduleWindow>("PRE_EVENT");
-  const [serviceScheduleWindow, setServiceScheduleWindow] =
-    useState<PackageScheduleWindow>("PRE_EVENT");
+  /** Human review is the default; planners can enable a timed acceptance window. */
   const [deemedEnabled, setDeemedEnabled] = useState(false);
   const [deemedDays, setDeemedDays] = useState("5");
 
@@ -157,6 +160,8 @@ export function AddPackageRecordDialog({
     setDescription("");
     setCompletionCheck("");
     setSourcingRoute("");
+    setServiceReadyByDate(latestAllowedReadyDate ?? "");
+    setServiceScheduleWindow("");
     setServiceDeliverable(emptyDeliverableDraft());
     setHasServiceDeliverable(true);
     setCriteria("");
@@ -166,11 +171,13 @@ export function AddPackageRecordDialog({
     setServiceCoordinatorId(undefined);
     setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
-    setTimingProfile("PRE_EVENT");
-    setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(false);
     setDeemedDays("5");
-  }, [initialServiceEngagementId, kind]);
+  }, [
+    initialServiceEngagementId,
+    kind,
+    latestAllowedReadyDate,
+  ]);
   const pending =
     allocate.isPending ||
     appendLedger.isPending ||
@@ -184,11 +191,19 @@ export function AddPackageRecordDialog({
    * switches to explaining the prerequisite and offering to create it.
    */
   const missingBudgetPurpose = kind === "ledger" && allocations.length === 0;
-  const dateOutsideEventWindow =
+  const dateOutsidePackageWindow =
     (kind === "task" || kind === "deliverable") &&
-    eventStart !== null &&
-    eventEnd !== null &&
-    isOutsideEventWindow(date, eventStart, eventEnd);
+    date !== "" &&
+    (!packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      date < packagePreparationStartDate ||
+      date > latestAllowedReadyDate);
+  const serviceDateOutsidePackageWindow = Boolean(
+    serviceReadyByDate &&
+      packageWindowIsSet &&
+      (serviceReadyByDate < packagePreparationStartDate! ||
+        serviceReadyByDate > latestAllowedReadyDate!),
+  );
 
   /**
    * Clears the shared draft after any successful child-record command. Every
@@ -199,6 +214,7 @@ export function AddPackageRecordDialog({
     setDescription("");
     setCompletionCheck("");
     setSourcingRoute("");
+    setServiceReadyByDate(latestAllowedReadyDate ?? "");
     setServiceDeliverable(emptyDeliverableDraft());
     setHasServiceDeliverable(true);
     setCriteria("");
@@ -208,8 +224,6 @@ export function AddPackageRecordDialog({
     setServiceCoordinatorId(undefined);
     setDeliverableOwnerId(undefined);
     setAllocationId(undefined);
-    setTimingProfile("PRE_EVENT");
-    setServiceScheduleWindow("PRE_EVENT");
     setDeemedEnabled(false);
     setDeemedDays("5");
     onOpenChange(false);
@@ -260,6 +274,20 @@ export function AddPackageRecordDialog({
       return;
     }
     if (kind === "engagement") {
+      if (
+        !packageWindowIsSet ||
+        !packagePreparationStartDate ||
+        !latestAllowedReadyDate ||
+        !serviceReadyByDate ||
+        serviceReadyByDate < packagePreparationStartDate ||
+        serviceReadyByDate > latestAllowedReadyDate ||
+        (hasServiceDeliverable &&
+          (!serviceDeliverable.dueDate ||
+            serviceDeliverable.dueDate < packagePreparationStartDate ||
+            serviceDeliverable.dueDate > latestAllowedReadyDate))
+      ) {
+        return;
+      }
       engage.mutate(
         {
           packageId,
@@ -269,8 +297,8 @@ export function AddPackageRecordDialog({
           completionCheck: completionCheck.trim() || undefined,
           estimatedAmount: Number(amount),
           coordinatorPackageMemberId: serviceCoordinatorId!,
-          targetDeliveryDate: date || undefined,
-          scheduleWindow: serviceScheduleWindow,
+          targetDeliveryDate: serviceReadyByDate,
+          scheduleWindow: serviceScheduleWindow || undefined,
           deliverables: hasServiceDeliverable
             ? [serviceDeliverableInput(serviceDeliverable)]
             : [],
@@ -280,6 +308,16 @@ export function AddPackageRecordDialog({
       return;
     }
     if (kind === "deliverable") {
+      if (
+        !packageWindowIsSet ||
+        !packagePreparationStartDate ||
+        !latestAllowedReadyDate ||
+        !date ||
+        date < packagePreparationStartDate ||
+        date > latestAllowedReadyDate
+      ) {
+        return;
+      }
       deliver.mutate(
         {
           packageId,
@@ -291,7 +329,7 @@ export function AddPackageRecordDialog({
           acceptanceCriteria: criteria,
           ownerPackageMemberId: deliverableOwnerId!,
           dueDate: date || undefined,
-          timingProfile,
+          timingProfile: "PRE_EVENT",
           deemedAcceptanceEnabled: deemedEnabled,
           // Only meaningful when deemed-acceptance is on; the backend clamps to
           // a minimum of 1 and falls back to 5 for a non-numeric value.
@@ -301,6 +339,16 @@ export function AddPackageRecordDialog({
         },
         { onSuccess: complete, onError },
       );
+      return;
+    }
+    if (
+      !packageWindowIsSet ||
+      !packagePreparationStartDate ||
+      !latestAllowedReadyDate ||
+      !date ||
+      date < packagePreparationStartDate ||
+      date > latestAllowedReadyDate
+    ) {
       return;
     }
     createTask.mutate(
@@ -335,15 +383,33 @@ export function AddPackageRecordDialog({
                 (kind !== "allocation" && !name.trim()) ||
                 (kind === "engagement" && !description.trim()) ||
                 (kind === "engagement" && !serviceCoordinatorId) ||
+                (kind === "engagement" && !serviceScheduleWindow) ||
                 (kind === "engagement" && !sourcingRoute) ||
+                (kind === "engagement" &&
+                  (!packageWindowIsSet ||
+                    !serviceReadyByDate ||
+                    serviceDateOutsidePackageWindow)) ||
                 (kind === "engagement" &&
                   hasServiceDeliverable &&
                   !validDeliverableDraft(serviceDeliverable)) ||
                 (kind === "engagement" &&
+                  hasServiceDeliverable &&
+                  (!packageWindowIsSet ||
+                    !serviceDeliverable.dueDate ||
+                    serviceDeliverable.dueDate < packagePreparationStartDate! ||
+                    !latestAllowedReadyDate ||
+                    serviceDeliverable.dueDate > latestAllowedReadyDate)) ||
+                (kind === "engagement" &&
                   !hasServiceDeliverable &&
                   !completionCheck.trim()) ||
                 (kind === "deliverable" &&
-                  (!criteria.trim() || !deliverableOwnerId)) ||
+                  (!criteria.trim() ||
+                    !deliverableOwnerId ||
+                    !date ||
+                    !packageWindowIsSet ||
+                    dateOutsidePackageWindow)) ||
+                (kind === "task" &&
+                  (!date || !packageWindowIsSet || dateOutsidePackageWindow)) ||
                 ((kind === "allocation" || kind === "ledger") &&
                   (!amount || Number.isNaN(Number(amount)))) ||
                 (kind === "engagement" &&
@@ -485,6 +551,35 @@ export function AddPackageRecordDialog({
               <p className="m-0 text-sm text-foreground-muted">
                 Other arrangement is unavailable because it does not store
                 supporting documents. Choose supplier quotes or direct booking.
+              </p>
+            </Field>
+          ) : null}
+
+          {kind === "engagement" ? (
+            <Field>
+              <FieldLabel>Event coverage</FieldLabel>
+              <Select
+                value={serviceScheduleWindow}
+                onValueChange={(value) =>
+                  setServiceScheduleWindow(value as PackageScheduleWindow)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose when this service supports the event" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
+                    ([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+              <p className="m-0 text-xs text-foreground-muted">
+                This describes when the service is needed; its readiness date
+                still has to fit inside the package window.
               </p>
             </Field>
           ) : null}
@@ -637,28 +732,10 @@ export function AddPackageRecordDialog({
         */}
           {kind === "deliverable" ? (
             <>
-              <Field>
-                <FieldLabel>When is this due on the event timeline?</FieldLabel>
-                <Select
-                  value={timingProfile}
-                  onValueChange={(value) =>
-                    setTimingProfile(value as PackageScheduleWindow)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(DELIVERABLE_TIMING_LABELS).map(
-                      ([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ),
-                    )}
-                  </SelectContent>
-                </Select>
-              </Field>
+              <p className="m-0 text-xs text-foreground-muted">
+                Readiness phase: Before event. This output is prepared and
+                accepted within the package window.
+              </p>
 
               <div className={cn("flex items-start justify-between gap-3")}>
                 <div className={cn("space-y-0.5")}>
@@ -715,49 +792,78 @@ export function AddPackageRecordDialog({
             </Field>
           ) : null}
 
-          {kind !== "allocation" ? (
+          {kind !== "allocation" && kind !== "engagement" ? (
             <Field>
               <FieldLabel htmlFor="package-record-date">
-                {kind === "engagement"
-                  ? "Target delivery date"
-                  : kind === "ledger"
-                    ? "Effective date"
-                    : "Due date"}
+                {kind === "ledger" ? "Effective date" : "Due date"}
               </FieldLabel>
               <DatePicker
+                disabled={
+                  (kind === "task" || kind === "deliverable") &&
+                  !packageWindowIsSet
+                }
+                maxDate={
+                  kind === "task" || kind === "deliverable"
+                    ? latestAllowedReadyDate
+                    : undefined
+                }
+                minDate={
+                  kind === "task" || kind === "deliverable"
+                    ? packagePreparationStartDate ?? undefined
+                    : undefined
+                }
                 onChange={setDate}
                 placeholder="Select date"
                 value={date}
               />
-              {dateOutsideEventWindow && eventStart && eventEnd ? (
-                <InlineNotice title="Outside the event window" tone="warning">
-                  {`This due date falls outside the event (${formatEventWindowDate(eventStart)} – ${formatEventWindowDate(eventEnd)}). It can still be saved, but confirm the date is intentional.`}
+              {(kind === "task" || kind === "deliverable") &&
+              !packageWindowIsSet ? (
+                <InlineNotice title="Set the package readiness window first" tone="warning">
+                  Set the package readiness window and event start date first.
+                  Tasks and outputs must be ready before the event begins.
+                </InlineNotice>
+              ) : dateOutsidePackageWindow ? (
+                <InlineNotice title="Due date is outside the package window" tone="warning">
+                  Choose a due date from {formatEventWindowDate(packagePreparationStartDate!)}
+                  {" through "}
+                  {formatEventWindowDate(latestAllowedReadyDate!)}. Package
+                  work must be ready before the event begins.
                 </InlineNotice>
               ) : null}
             </Field>
           ) : null}
           {kind === "engagement" ? (
             <Field>
-              <FieldLabel>Schedule placement</FieldLabel>
-              <Select
-                value={serviceScheduleWindow}
-                onValueChange={(value) =>
-                  setServiceScheduleWindow(value as PackageScheduleWindow)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
-                    ([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
+              <FieldLabel htmlFor="package-record-service-ready-by">
+                Service ready by
+              </FieldLabel>
+              <DatePicker
+                disabled={!packageWindowIsSet}
+                id="package-record-service-ready-by"
+                maxDate={latestAllowedReadyDate}
+                minDate={packagePreparationStartDate ?? undefined}
+                onChange={setServiceReadyByDate}
+                placeholder="Choose when this service must be ready"
+                value={serviceReadyByDate}
+              />
+              {!packageWindowIsSet ? (
+                <InlineNotice title="Set the package window first" tone="warning">
+                  A service readiness date must fall inside its package window and before the event.
+                </InlineNotice>
+              ) : serviceDateOutsidePackageWindow ? (
+                <InlineNotice title="Service date is outside the package window" tone="warning">
+                  Choose a date from {formatEventWindowDate(packagePreparationStartDate!)}
+                  {" through "}
+                  {formatEventWindowDate(latestAllowedReadyDate!)}. Finish
+                  service preparation before the event begins.
+                </InlineNotice>
+              ) : (
+                <p className="m-0 text-xs text-foreground-muted">
+                  The supplier, agreed terms, and handoff plan should be in place
+                  by this date. It can be earlier than the package deadline, but
+                  not later than {formatEventWindowDate(latestAllowedReadyDate!)}.
+                </p>
+              )}
             </Field>
           ) : null}
           {kind === "engagement" ? (
@@ -781,8 +887,9 @@ export function AddPackageRecordDialog({
               </div>
               {hasServiceDeliverable ? (
                 <DeliverableDefinitionFields
-                  eventEnd={eventEnd}
-                  eventStart={eventStart}
+                  preparationStartDate={packagePreparationStartDate}
+                  readyByDate={packageReadyByDate}
+                  eventStartDate={eventStartDate}
                   idPrefix="new-service-deliverable"
                   onChange={setServiceDeliverable}
                   ownerOptions={taskAssignees}

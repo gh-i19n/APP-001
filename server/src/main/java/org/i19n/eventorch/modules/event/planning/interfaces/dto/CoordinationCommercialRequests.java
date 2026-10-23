@@ -53,6 +53,7 @@ public final class CoordinationCommercialRequests {
         String sourceReference,
         LocalDate targetStartDate,
         LocalDate targetEndDate,
+        /** Deprecated compatibility input; package coverage is derived from its services. */
         PackageScheduleWindow scheduleWindow,
         UUID accountableTeamMemberId,
         List<InitialBudgetPurpose> budgetPurposes,
@@ -73,6 +74,8 @@ public final class CoordinationCommercialRequests {
         @NotBlank String brief,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         String completionCheck,
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow,
         List<@Valid InitialDeliverable> deliverables
     ) {}
 
@@ -119,11 +122,11 @@ public final class CoordinationCommercialRequests {
         @NotNull PackageBudgetTreatment budgetTreatment
     ) {}
 
-    /** Places a package on the event timeline without changing its lifecycle stage. */
+    /** Updates package readiness dates. Coverage is derived from its services. */
     public record SchedulePackage(
         LocalDate targetStartDate,
         LocalDate targetEndDate,
-        @NotNull PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow
     ) {}
 
     /** Creates a planned ordering dependency between two accountable packages. */
@@ -236,6 +239,7 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
+        // Event coverage is independent of this service's readiness date.
         PackageScheduleWindow scheduleWindow,
         List<@Valid ServiceDeliverable> deliverables
     ) {}
@@ -249,6 +253,7 @@ public final class CoordinationCommercialRequests {
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
+        // Event coverage is independent of this service's readiness date.
         PackageScheduleWindow scheduleWindow,
         List<@Valid ServiceDeliverable> deliverables
     ) {}

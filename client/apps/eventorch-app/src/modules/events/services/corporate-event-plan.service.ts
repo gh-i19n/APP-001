@@ -157,6 +157,17 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to shortlist the vendor.");
   }
 
+  /** Removes a supplier from the shortlist before an invitation is sent. */
+  async removeShortlistedRfpVendor(
+    eventId: string,
+    rfpId: string,
+    candidateId: string,
+  ): Promise<void> {
+    await this.http.delete(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/candidates/${candidateId}`,
+    );
+  }
+
   /** Gives an unanswered RFP a new future response deadline. */
   async extendProcurementRfpDeadline(
     eventId: string,
@@ -377,14 +388,13 @@ export class CorporateEventPlanService {
     return unwrap(response?.data, "Unable to update package setup.");
   }
 
-  /** Places a package in the event-time timeline without changing its 5C stage. */
+  /** Updates a package's preparation window without changing its event coverage. */
   async scheduleDeliveryPackage(
     eventId: string,
     packageId: string,
     input: {
       readonly targetStartDate?: string;
       readonly targetEndDate?: string;
-      readonly scheduleWindow: PackageScheduleWindow;
     },
   ): Promise<{ readonly id: string }> {
     const response = await this.http.patch<

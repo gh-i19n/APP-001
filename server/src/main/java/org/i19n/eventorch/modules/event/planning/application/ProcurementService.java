@@ -96,6 +96,8 @@ public class ProcurementService {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
         ServiceEngagement engagement = requireEngagement(packageId, engagementId);
         requireActiveSourcing(deliveryPackage, engagement);
+        validateResponseDeadline(
+            event, deliveryPackage, engagement, command.responseDeadline());
         if (engagement.getLifecycleStatus() != ServiceEngagementStatus.NEED_IDENTIFIED
             && engagement.getLifecycleStatus() != ServiceEngagementStatus.BRIEF_READY
             && engagement.getLifecycleStatus() != ServiceEngagementStatus.SOURCING
@@ -143,6 +145,11 @@ public class ProcurementService {
             throw new IllegalArgumentException(
                 "RFP title, requested scope, and evaluation criteria are required.");
         }
+        DeliveryPackage deliveryPackage = requirePackage(event, rfp.getDeliveryPackageId());
+        ServiceEngagement engagement = requireEngagement(
+            rfp.getDeliveryPackageId(), rfp.getServiceEngagementId());
+        validateResponseDeadline(
+            event, deliveryPackage, engagement, command.responseDeadline());
         rfp.setTitle(command.title().trim());
         rfp.setScope(command.scope().trim());
         rfp.setEvaluationCriteria(command.evaluationCriteria().trim());
@@ -182,6 +189,35 @@ public class ProcurementService {
         return procurementPort.saveCandidate(candidate);
     }
 
+    /** Removes a shortlisted vendor before an invitation or proposal creates an audit trail. */
+    @Transactional
+    public void removeShortlistedCandidate(
+        String eventIdOrSlug,
+        UUID rfpId,
+        UUID candidateId
+    ) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.DRAFT
+            && rfp.getStatus() != ProcurementRfpStatus.ISSUED) {
+            throw new IllegalStateException(
+                "A supplier can only be removed before the RFP is closed or awarded.");
+        }
+        RfpCandidate candidate = procurementPort.findCandidateByIdAndRfpId(candidateId, rfpId)
+            .orElseThrow(() -> new NoSuchElementException("Shortlisted vendor not found."));
+        if (candidate.getStatus() != RfpCandidateStatus.SHORTLISTED) {
+            throw new IllegalStateException(
+                "A supplier can only be removed before an invitation is sent. Revoke an active invitation instead.");
+        }
+        boolean hasProposal = procurementPort.findProposalsByRfpId(rfpId).stream()
+            .anyMatch(proposal -> proposal.getCandidateId().equals(candidateId));
+        if (hasProposal) {
+            throw new IllegalStateException(
+                "A supplier with a submitted proposal cannot be removed from the RFP.");
+        }
+        procurementPort.deleteCandidate(candidate);
+    }
+
     /** Extends an issued RFP only when vendors have not yet responded. */
     @Transactional
     public ProcurementRfp extendResponseDeadline(
@@ -198,6 +234,10 @@ public class ProcurementService {
             || !responseDeadline.isAfter(applicationTime.todayForEvent(event))) {
             throw new IllegalArgumentException("Choose a new response deadline after today in the event timezone.");
         }
+        DeliveryPackage deliveryPackage = requirePackage(event, rfp.getDeliveryPackageId());
+        ServiceEngagement engagement = requireEngagement(
+            rfp.getDeliveryPackageId(), rfp.getServiceEngagementId());
+        validateResponseDeadline(event, deliveryPackage, engagement, responseDeadline);
         if (!procurementPort.findProposalsByRfpId(rfpId).isEmpty()) {
             throw new IllegalStateException("Responses have been received. Review them instead of extending the deadline.");
         }
@@ -812,6 +852,35 @@ public class ProcurementService {
         }
         if (engagement.getSourcingRoute() != ServiceSourcingRoute.RFP) {
             throw new IllegalStateException("Choose the RFP sourcing route for this service first.");
+        }
+    }
+
+    /** Keeps supplier quote deadlines inside the service and package preparation window. */
+    private void validateResponseDeadline(
+        Event event,
+        DeliveryPackage deliveryPackage,
+        ServiceEngagement engagement,
+        LocalDate responseDeadline
+    ) {
+        if (responseDeadline == null) return;
+        LocalDate preparationStart = deliveryPackage.getTargetStartDate();
+        LocalDate packageReadyBy = deliveryPackage.getTargetEndDate();
+        LocalDate eventStart = event.getStartDate();
+        LocalDate serviceReadyBy = engagement.getTargetDeliveryDate();
+        if (preparationStart == null || packageReadyBy == null || eventStart == null
+            || serviceReadyBy == null) {
+            throw new IllegalArgumentException(
+                "Set the package and service readiness dates before setting a supplier response deadline.");
+        }
+        LocalDate latestResponseDate = packageReadyBy;
+        if (serviceReadyBy.isBefore(latestResponseDate)) {
+            latestResponseDate = serviceReadyBy;
+        }
+        if (responseDeadline.isBefore(preparationStart)
+            || responseDeadline.isAfter(latestResponseDate)
+            || !responseDeadline.isBefore(eventStart)) {
+            throw new IllegalArgumentException(
+                "Supplier response deadlines must fall inside the package window and no later than the service ready-by date.");
         }
     }
 

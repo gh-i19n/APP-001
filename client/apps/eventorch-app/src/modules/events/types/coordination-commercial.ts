@@ -37,6 +37,7 @@ export type PackageSubmissionCheckCode =
   | "OUTPUT"
   | "SERVICE_OUTPUTS"
   | "PROVIDER"
+  | "SERVICE_COVERAGE"
   | "COST_ESTIMATES"
   | "ALLOCATION"
   | "TASK_PLAN"
@@ -169,6 +170,34 @@ export interface PackageAllocation {
   readonly notes: string | null;
 }
 
+/** Server-calculated package totals used to keep service and budget views aligned. */
+export interface PackageCommercialPosition {
+  readonly funding: number;
+  readonly estimated: number;
+  readonly quoted: number;
+  readonly forecast: number;
+  readonly committed: number;
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly outstanding: number;
+  readonly remainingForecast: number;
+  readonly services: readonly ServiceCostPosition[];
+}
+
+/** One service's contribution to its package's live commercial position. */
+export interface ServiceCostPosition {
+  readonly serviceEngagementId: string;
+  readonly serviceName: string;
+  readonly estimated: number;
+  readonly quoted: number;
+  readonly forecast: number;
+  readonly committed: number;
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly outstanding: number;
+  readonly forecastBasis: string;
+}
+
 export interface ServiceEngagement {
   readonly id: string;
   readonly version: number;
@@ -190,7 +219,7 @@ export interface ServiceEngagement {
   readonly providerId: string | null;
   readonly coordinatorPackageMemberId: string | null;
   readonly targetDeliveryDate: string | null;
-  readonly scheduleWindow: PackageScheduleWindow;
+  readonly scheduleWindow: PackageScheduleWindow | null;
 }
 
 export interface PackageDeliverable {
@@ -307,9 +336,11 @@ export interface DeliveryPackage {
   readonly sourceReference: string | null;
   readonly targetStartDate: string | null;
   readonly targetEndDate: string | null;
-  readonly scheduleWindow: PackageScheduleWindow;
+  readonly scheduleWindow: PackageScheduleWindow | null;
   readonly packageTeam: readonly PackageTeamMember[];
   readonly allocations: readonly PackageAllocation[];
+  /** Live package totals from quotes, commitments, invoices, and estimates. */
+  readonly commercialPosition?: PackageCommercialPosition | null;
   readonly serviceEngagements: readonly ServiceEngagement[];
   readonly deliverables: readonly PackageDeliverable[];
   readonly tasks: readonly PackageTask[];
@@ -448,7 +479,6 @@ export interface CreateDeliveryPackageInput {
   readonly sourceReference?: string;
   readonly targetStartDate?: string;
   readonly targetEndDate?: string;
-  readonly scheduleWindow?: PackageScheduleWindow;
   readonly accountableTeamMemberId?: string;
   readonly budgetPurposes?: readonly {
     readonly label: string;
@@ -459,6 +489,8 @@ export interface CreateDeliveryPackageInput {
     readonly brief: string;
     readonly estimatedAmount: number;
     readonly completionCheck?: string;
+    readonly targetDeliveryDate?: string;
+    readonly scheduleWindow?: PackageScheduleWindow;
     readonly deliverables?: readonly InitialPackageDeliverable[];
   }[];
   readonly deliverables?: readonly InitialPackageDeliverable[];

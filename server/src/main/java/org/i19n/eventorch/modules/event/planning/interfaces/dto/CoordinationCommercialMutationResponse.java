@@ -73,7 +73,7 @@ public final class CoordinationCommercialMutationResponse {
                 item.getLifecycleStatus().name(),
                 item.getHealth().name(),
                 item.getBudgetTreatment().name(),
-                item.getScheduleWindow().name()
+                item.getScheduleWindow() == null ? null : item.getScheduleWindow().name()
             );
         }
     }

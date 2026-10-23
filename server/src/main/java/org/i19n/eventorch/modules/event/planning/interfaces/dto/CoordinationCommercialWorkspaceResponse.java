@@ -18,6 +18,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeli
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEngagement;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceDependency;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageHealth;
+import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 
 import java.util.List;
 import java.util.UUID;
@@ -58,7 +59,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 : List.of(),
             workspace.packages().stream()
                 .map(view -> DeliveryPackageDto.from(
-                    view, workspace.eventStartDate(), workspace.eventTimezone(),
+                    view, workspace.eventStartDate(), workspace.eventEndDate(), workspace.eventTimezone(),
                     workspace.eventToday(), deemedAcceptanceEvaluator))
                 .toList(),
             workspace.dependencies().stream().map(PackageDependencyDto::from).toList(),
@@ -95,6 +96,7 @@ public record CoordinationCommercialWorkspaceResponse(
                 DeliveryPackageDto.from(
                     workspace.packageView(),
                     workspace.eventStartDate(),
+                    workspace.eventEndDate(),
                     workspace.eventTimezone(),
                     workspace.eventToday(),
                     deemedAcceptanceEvaluator),
@@ -239,6 +241,7 @@ public record CoordinationCommercialWorkspaceResponse(
         static DeliveryPackageDto from(
             CoordinationCommercialQueryService.PackageView view,
             java.time.LocalDate eventStart,
+            java.time.LocalDate eventEnd,
             String eventTimezone,
             java.time.LocalDate eventToday,
             DeemedAcceptanceEvaluator deemedAcceptanceEvaluator
@@ -249,7 +252,7 @@ public record CoordinationCommercialWorkspaceResponse(
             String effectiveHealth = "BLOCKED".equals(attention.state())
                 ? PackageHealth.BLOCKED.name()
                 : item.getHealth().name();
-            var submissionReadiness = PackageSubmissionReadinessEvaluator.evaluate(view);
+            var submissionReadiness = PackageSubmissionReadinessEvaluator.evaluate(view, eventStart);
             return new DeliveryPackageDto(
                 item.getId(),
                 item.getVersion(),
@@ -268,10 +271,11 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getSourceReference(),
                 item.getTargetStartDate(),
                 item.getTargetEndDate(),
-                item.getScheduleWindow().name(),
+                scheduleWindowName(item.getScheduleWindow()),
                 view.packageTeam().stream().map(PackageTeamMemberDto::from).toList(),
                 view.allocations().stream().map(PackageAllocationDto::from).toList(),
-                view.serviceEngagements().stream().map(ServiceEngagementDto::from).toList(),
+                view.serviceEngagements().stream()
+                    .map(ServiceEngagementDto::from).toList(),
                 view.deliverables().stream()
                     .map(deliverable -> PackageDeliverableDto.from(
                         deliverable, eventStart, eventTimezone, deemedAcceptanceEvaluator))
@@ -670,9 +674,13 @@ public record CoordinationCommercialWorkspaceResponse(
                 item.getProviderId(),
                 item.getCoordinatorPackageMemberId(),
                 item.getTargetDeliveryDate(),
-                item.getScheduleWindow().name()
+                scheduleWindowName(item.getScheduleWindow())
             );
         }
+    }
+
+    private static String scheduleWindowName(PackageScheduleWindow scheduleWindow) {
+        return scheduleWindow == null ? null : scheduleWindow.name();
     }
 
     /** Accepted-output projection. */

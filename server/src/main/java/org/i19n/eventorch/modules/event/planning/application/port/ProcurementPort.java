@@ -40,6 +40,8 @@ public interface ProcurementPort {
 
     RfpCandidate saveCandidate(RfpCandidate candidate);
 
+    void deleteCandidate(RfpCandidate candidate);
+
     List<RfpProposal> findProposalsByRfpId(UUID rfpId);
 
     Optional<RfpProposal> findProposalByIdAndRfpId(UUID proposalId, UUID rfpId);

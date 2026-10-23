@@ -174,6 +174,12 @@ public class ProcurementAdapter implements ProcurementPort {
         return entityManager.merge(candidate);
     }
 
+    /** Deletes a shortlist candidate after the use case has checked its state. */
+    @Override
+    public void deleteCandidate(RfpCandidate candidate) {
+        entityManager.remove(candidate);
+    }
+
     /** Loads all vendor proposals for an RFP. */
     @Override
     public List<RfpProposal> findProposalsByRfpId(UUID rfpId) {

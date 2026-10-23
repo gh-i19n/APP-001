@@ -8,8 +8,10 @@ import {
   CardTitle,
 } from '@eventorch/ui/components/card'
 import { Badge } from '@eventorch/ui/components/badge'
+import { InlineNotice } from '@eventorch/ui/components/inline-notice'
 import { PageHeader } from '@eventorch/ui/components/page-header'
 import { PageContainer } from '@eventorch/ui/components/page-container'
+import { Skeleton } from '@eventorch/ui/components/skeleton'
 import {
   Table,
   TableBody,
@@ -173,7 +175,10 @@ export function BudgetView() {
       <PageContainer as='section' className='pb-10 pt-6 lg:pb-14'>
         <PageHeader
           actions={
-            canManageCommercials ? (
+            canManageCommercials &&
+            data &&
+            !workspace.isLoading &&
+            !workspace.isError ? (
               <>
                 <MainButton
                   icon={<Icon name='DocumentText' size={14} />}
@@ -207,161 +212,236 @@ export function BudgetView() {
           </div>
         ) : null}
 
-        <div className='mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
-          {metrics.map((metric) => (
-            <Card className='min-h-30 px-0' key={metric.label}>
-              <CardContent className='flex flex-1 flex-col justify-between'>
-                <div className='flex items-center justify-between gap-4'>
-                  <CardTitle className='text-sm font-normal text-foreground-muted'>
-                    {metric.label}
-                  </CardTitle>
-                  <div className='rounded-lg bg-muted p-2'>
-                    <Icon
-                      aria-hidden='true'
-                      className='size-4 text-foreground-muted'
-                      name={metric.icon}
-                    />
-                  </div>
-                </div>
-                <p className='text-xl font-semibold tracking-tight text-foreground tabular-nums'>
-                  {formatMoney(metric.value, currency)}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <BudgetTableCard title='Planned budget by package'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Package</TableHead>
-                <TableHead>Paid by</TableHead>
-                <TableHead className='text-right'>Planned budget</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activePackages.map((deliveryPackage) => (
-                <TableRow key={deliveryPackage.id}>
-                  <TableCell>
-                    <p className='font-medium text-foreground'>
-                      {deliveryPackage.name}
-                    </p>
-                    <p className='text-xs text-foreground-muted'>
-                      {deliveryPackage.packageCode}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
-                  </TableCell>
-                  <TableCell className='text-right font-medium'>
-                    {formatMoney(
-                      deliveryPackage.allocations.reduce(
-                        (sum, item) => sum + item.amount,
-                        0,
-                      ),
-                      currency,
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </BudgetTableCard>
-
-        {cancelledPackages.length ? (
-          <BudgetTableCard
-            description='Planned allocations have been released. Commitments, invoices, payments, and credits remain available for settlement and audit.'
-            title='Cancelled package records'
+        {workspace.isError ? (
+          <InlineNotice
+            className='mt-6'
+            icon={<Icon name='Warning2' size={16} />}
+            title='Budget could not be loaded'
+            tone='danger'
           >
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Package</TableHead>
-                  <TableHead>Budget status</TableHead>
-                  <TableHead className='text-right'>Records retained</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {cancelledPackages.map((deliveryPackage) => (
-                  <TableRow key={deliveryPackage.id}>
-                    <TableCell>
-                      <p className='font-medium text-foreground'>
-                        {deliveryPackage.name}
-                      </p>
-                      <p className='text-xs text-foreground-muted'>
-                        {deliveryPackage.packageCode}
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant='outline'>Allocation released</Badge>
-                    </TableCell>
-                    <TableCell className='text-right font-medium'>
-                      {
-                        (data?.ledgerEntries ?? []).filter(
-                          (entry) =>
-                            entry.deliveryPackageId === deliveryPackage.id,
-                        ).length
-                      }
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </BudgetTableCard>
+            <div className='mt-1 flex flex-wrap items-center gap-3 text-sm text-foreground-muted'>
+              <span>We could not retrieve the latest budget position.</span>
+              <MainButton
+                onClick={() => void workspace.refetch()}
+                size='sm'
+                variant='outline'
+              >
+                Try again
+              </MainButton>
+            </div>
+          </InlineNotice>
         ) : null}
 
-        <BudgetTableCard title='Estimates and payments'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Package</TableHead>
-                <TableHead>Record type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead className='text-right'>Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(data?.ledgerEntries ?? []).map((entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell>
-                    <div className='flex items-center gap-2'>
-                      <span>
-                        {packageNames.get(entry.deliveryPackageId) ?? 'Package'}
-                      </span>
-                      {cancelledPackageIds.has(entry.deliveryPackageId) ? (
-                        <Badge variant='outline'>Cancelled package</Badge>
-                      ) : null}
+        {workspace.isLoading ? (
+          <div className='mt-6 space-y-4'>
+            <Skeleton className='h-28 w-full rounded-xl' />
+            <Skeleton className='h-72 w-full rounded-xl' />
+          </div>
+        ) : null}
+
+        {!workspace.isLoading && !workspace.isError && !data ? (
+          <InlineNotice
+            className='mt-6'
+            icon={<Icon name='Warning2' size={16} />}
+            title='Budget is not available'
+            tone='warning'
+          >
+            Open a valid event to view its budget position.
+          </InlineNotice>
+        ) : null}
+
+        {!workspace.isLoading && !workspace.isError && data ? (
+          <>
+            <div className='mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
+              {metrics.map((metric) => (
+                <Card className='min-h-30 px-0' key={metric.label}>
+                  <CardContent className='flex flex-1 flex-col justify-between'>
+                    <div className='flex items-center justify-between gap-4'>
+                      <CardTitle className='text-sm font-normal text-foreground-muted'>
+                        {metric.label}
+                      </CardTitle>
+                      <div className='rounded-lg bg-muted p-2'>
+                        <Icon
+                          aria-hidden='true'
+                          className='size-4 text-foreground-muted'
+                          name={metric.icon}
+                        />
+                      </div>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
-                  </TableCell>
-                  <TableCell>
-                    {supersededEntryIds.has(entry.id)
-                      ? 'Replaced by a newer record'
-                      : plannerLabel(COST_STATUS_LABELS, entry.status)}
-                  </TableCell>
-                  <TableCell>{entry.reference ?? '—'}</TableCell>
-                  <TableCell className='text-right font-medium'>
-                    {formatMoney(entry.amount, entry.currency)}
-                  </TableCell>
-                </TableRow>
+                    <p className='text-xl font-semibold tracking-tight text-foreground tabular-nums'>
+                      {metric.value == null
+                        ? 'Not available'
+                        : formatMoney(metric.value, currency)}
+                    </p>
+                  </CardContent>
+                </Card>
               ))}
-            </TableBody>
-          </Table>
-        </BudgetTableCard>
-        {eventId && canManageCommercials ? (
-          <AddFinancialRecordDialog
-            eventId={eventId}
-            kind={recordKind}
-            ledgerEntries={data?.ledgerEntries ?? []}
-            packages={data?.packages ?? []}
-            onOpenChange={(next) => {
-              if (!next) setRecordKind(null)
-            }}
-          />
+            </div>
+
+            <BudgetTableCard title='Planned budget by package'>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Paid by</TableHead>
+                    <TableHead className='text-right'>Planned budget</TableHead>
+                    <TableHead className='text-right'>Current forecast</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {activePackages.length ? (
+                    activePackages.map((deliveryPackage) => (
+                      <TableRow key={deliveryPackage.id}>
+                        <TableCell>
+                          <p className='font-medium text-foreground'>
+                            {deliveryPackage.name}
+                          </p>
+                          <p className='text-xs text-foreground-muted'>
+                            {deliveryPackage.packageCode}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          {BUDGET_TREATMENT_LABELS[deliveryPackage.budgetTreatment]}
+                        </TableCell>
+                        <TableCell className='text-right font-medium'>
+                          {formatMoney(
+                            deliveryPackage.allocations.reduce(
+                              (sum, item) => sum + item.amount,
+                              0,
+                            ),
+                            currency,
+                          )}
+                        </TableCell>
+                        <TableCell className='text-right font-medium'>
+                          {deliveryPackage.commercialPosition
+                            ? formatMoney(
+                                deliveryPackage.commercialPosition.forecast,
+                                currency,
+                              )
+                            : 'Not available'}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell
+                        className='py-8 text-center text-foreground-muted'
+                        colSpan={4}
+                      >
+                        No active packages to show yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </BudgetTableCard>
+
+            {cancelledPackages.length ? (
+              <BudgetTableCard
+                description='Planned allocations have been released. Commitments, invoices, payments, and credits remain available for settlement and audit.'
+                title='Cancelled package records'
+              >
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Package</TableHead>
+                      <TableHead>Budget status</TableHead>
+                      <TableHead className='text-right'>Records retained</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {cancelledPackages.map((deliveryPackage) => (
+                      <TableRow key={deliveryPackage.id}>
+                        <TableCell>
+                          <p className='font-medium text-foreground'>
+                            {deliveryPackage.name}
+                          </p>
+                          <p className='text-xs text-foreground-muted'>
+                            {deliveryPackage.packageCode}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant='outline'>Allocation released</Badge>
+                        </TableCell>
+                        <TableCell className='text-right font-medium'>
+                          {
+                            (data?.ledgerEntries ?? []).filter(
+                              (entry) =>
+                                entry.deliveryPackageId === deliveryPackage.id,
+                            ).length
+                          }
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </BudgetTableCard>
+            ) : null}
+
+            <BudgetTableCard title='Estimates and payments'>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Record type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead className='text-right'>Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.ledgerEntries.length ? (
+                    data.ledgerEntries.map((entry) => (
+                      <TableRow key={entry.id}>
+                        <TableCell>
+                          <div className='flex items-center gap-2'>
+                            <span>
+                              {packageNames.get(entry.deliveryPackageId) ?? 'Package'}
+                            </span>
+                            {cancelledPackageIds.has(entry.deliveryPackageId) ? (
+                              <Badge variant='outline'>Cancelled package</Badge>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
+                        </TableCell>
+                        <TableCell>
+                          {supersededEntryIds.has(entry.id)
+                            ? 'Replaced by a newer record'
+                            : plannerLabel(COST_STATUS_LABELS, entry.status)}
+                        </TableCell>
+                        <TableCell>{entry.reference ?? '—'}</TableCell>
+                        <TableCell className='text-right font-medium'>
+                          {formatMoney(entry.amount, entry.currency)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell
+                        className='py-8 text-center text-foreground-muted'
+                        colSpan={5}
+                      >
+                        No estimates or transactions recorded yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </BudgetTableCard>
+            {eventId && canManageCommercials ? (
+              <AddFinancialRecordDialog
+                eventId={eventId}
+                kind={recordKind}
+                ledgerEntries={data?.ledgerEntries ?? []}
+                packages={data?.packages ?? []}
+                onOpenChange={(next) => {
+                  if (!next) setRecordKind(null)
+                }}
+              />
+            ) : null}
+          </>
         ) : null}
       </PageContainer>
     </DesignShell>

@@ -395,19 +395,8 @@ export function DependencySetupFlow({
             riskActions.suggestWithAi,
           );
         }
-        setStatus.mutate("COMPLETED", {
-          onSuccess: () => {
-            onOpenChange(false);
-            feedback.success("Selected links added to the event plan.");
-          },
-          onError: (error) => {
-            onOpenChange(false);
-            feedback.error(
-              error,
-              "Links were added, but setup could not be marked complete.",
-            );
-          },
-        });
+        onOpenChange(false);
+        feedback.success("Selected links added to the event plan.");
       },
       onError: (error) =>
         feedback.error(
