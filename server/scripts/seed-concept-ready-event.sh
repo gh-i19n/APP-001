@@ -731,6 +731,10 @@ create_delivery_package() {
             legacy_task_title="Reconcile event costs and assign the post-event action owners"
             ;;
     esac
+    if [[ "${strategy}" != "INTERNAL" && "${deliverable_due_date}" > "${service_delivery_date}" ]]; then
+        echo "error: ${name} has a deliverable due after its provider service ready-by date." >&2
+        return 1
+    fi
     if [[ ("${strategy}" != "INTERNAL" && "${valid_service_coverage}" != 1) \
         || "${service_delivery_date}" < "${package_start_date}" \
         || "${service_delivery_date}" > "${package_end_date}" \
@@ -896,10 +900,9 @@ create_delivery_package() {
         AUDIO_VISUAL_ENGAGEMENT_ID="${engagement_id}"
     fi
 
-    if [[ "$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")" == "DRAFT" ]]; then
-        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "$(login "${lead_email}")" \
-            '{"status":"PLANNED"}' >/dev/null
-    fi
+    # Keep populated packages in DRAFT until provider terms are genuinely
+    # confirmed. A draft RFP or shortlist is not an agreed supplier arrangement,
+    # and the package submission API correctly rejects that transition.
 }
 
 # Readiness dates describe when the package and its services are prepared and
@@ -915,7 +918,7 @@ create_delivery_package \
     "Technical production plan" \
     "Lock production requirements" \
     "production.manager@example.com" \
-    "HYBRID" "2027-02-01" "2027-03-12" "2027-03-10" "2027-03-12" "2027-02-20" \
+    "HYBRID" "2027-02-01" "2027-03-12" "2027-03-10" "2027-03-10" "2027-02-20" \
     "Approved technical plan covering the three-day plenary, interpretation, recording, rehearsal, show crew, and strike." \
     "The production plan, technical rehearsal, interpretation checks, recording plan, crew schedule, and venue handover are approved." \
     "Confirm the production requirements with programme owners and lock the technical rehearsal plan." \
@@ -945,7 +948,7 @@ create_delivery_package \
     "Hospitality operations schedule" \
     "Confirm venue and catering handover" \
     "venue.coordinator@example.com" \
-    "HYBRID" "2027-01-15" "2027-03-12" "2027-03-10" "2027-03-12" "2027-03-01" \
+    "HYBRID" "2027-01-15" "2027-03-12" "2027-03-10" "2027-03-10" "2027-03-01" \
     "A coordinated venue, rooming, catering, dietary, movement, and awards dinner service plan." \
     "The venue access plan, room arrangements, confirmed quantities, dietary register, and service timings are signed off." \
     "Confirm venue access windows, final guest counts, rooming needs, and catering handover." \
@@ -960,7 +963,7 @@ create_delivery_package \
     "Awards and commitment moment runbook" \
     "Approve awards protocol and commitment capture" \
     "creative.director@example.com" \
-    "EVENT_DAY" "2027-02-01" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-01" \
+    "EVENT_DAY" "2027-02-01" "2027-03-12" "2027-03-08" "2027-03-08" "2027-03-01" \
     "The final facilitated programme, awards protocol, trophy list, and regional commitment capture plan." \
     "The awards sequence, presenter cues, trophy proofs, and commitment capture method are approved for rehearsal." \
     "Approve the awards protocol and test how regional commitments will be recorded." \
@@ -990,7 +993,7 @@ create_delivery_package \
     "Confirmed delegate rooming and arrival plan" \
     "Reconcile rooming lists and publish arrival instructions" \
     "travel.hospitality@example.com" \
-    "HYBRID" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-05" \
+    "HYBRID" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-08" "2027-03-05" \
     "A controlled rooming and arrivals plan with accessible transfer arrangements and named support contacts." \
     "The accommodation block, rooming list, arrival windows, accessible transfers, and escalation contact are confirmed and shared with delegates." \
     "Reconcile the latest delegate list with rooming and transfer needs, then publish the final arrival instructions." \
@@ -1005,7 +1008,7 @@ create_delivery_package \
     "Interpreter rota and language access plan" \
     "Confirm language needs and brief the interpretation team" \
     "accessibility.coordinator@example.com" \
-    "EVENT_DAY" "2027-02-15" "2027-03-12" "2027-03-10" "2027-03-12" "2027-02-20" \
+    "EVENT_DAY" "2027-02-15" "2027-03-12" "2027-03-10" "2027-03-10" "2027-02-20" \
     "A speaker-ready glossary, interpreter rota, channel plan, and coverage schedule for all three summit days." \
     "The two interpretation channels are staffed and tested, speakers have received the glossary, and the coverage plan includes plenaries and breakouts." \
     "Confirm languages and session coverage, prepare the glossary, and complete an interpretation rehearsal with production." \
@@ -1035,7 +1038,7 @@ create_delivery_package \
     "Post-event content brief and approval plan" \
     "Agree the content review route and recording permissions" \
     "broadcast.producer@example.com" \
-    "POST_EVENT" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-12" "2027-03-05" \
+    "POST_EVENT" "2027-02-15" "2027-03-12" "2027-03-08" "2027-03-08" "2027-03-05" \
     "The agreed post-event content scope, permissions, review route, named owners, and commitments-capture plan." \
     "Content scope, recording and image permissions, review deadlines, approval contacts, and the regional commitments handoff are agreed before the event." \
     "Agree the content scope, permissions, review route, and named owners before suppliers are committed." \
