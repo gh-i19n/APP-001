@@ -356,11 +356,28 @@ public class EventPermissions {
             .findPackageByIdAndEventId(packageId, eventId)
             .orElse(null);
         if (deliveryPackage == null) return false;
+        if (target == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.DRAFT) {
+            if (deliveryPackage.getLifecycleStatus()
+                == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.READY) {
+                return canEventAction(
+                        idOrSlug,
+                        EventAuthorizationAction.GOVERN_COORDINATION.name())
+                    || canPackageAction(
+                        idOrSlug,
+                        packageId,
+                        EventAuthorizationAction.SUBMIT_PACKAGE_FOR_REVIEW.name());
+            }
+            return canEventAction(
+                idOrSlug,
+                EventAuthorizationAction.GOVERN_COORDINATION.name());
+        }
         if (target == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.PLANNED) {
             if (deliveryPackage.getLifecycleStatus()
-                    == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.READY
-                || deliveryPackage.getLifecycleStatus()
-                    == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.CANCELLED) {
+                == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.READY) {
+                return false;
+            }
+            if (deliveryPackage.getLifecycleStatus()
+                == org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus.CANCELLED) {
                 return canEventAction(
                     idOrSlug,
                     EventAuthorizationAction.GOVERN_COORDINATION.name());

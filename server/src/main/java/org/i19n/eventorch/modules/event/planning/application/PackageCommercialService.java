@@ -13,10 +13,8 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.ServiceEnga
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerEntryType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.CommercialLedgerStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
-import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageBudgetTreatment;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
-import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.shared.util.time.ApplicationTime;
@@ -136,7 +134,7 @@ public class PackageCommercialService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        requireOpenForPlanning(event, deliveryPackage);
+        requireOpenForPlanning(deliveryPackage);
         CommercialBudget budget = requireBudget(event.getId());
         validateAllocation(deliveryPackage, command);
         if (!commercialPort.findActiveAllocationsByPackageId(packageId).isEmpty()) {
@@ -193,7 +191,7 @@ public class PackageCommercialService {
     ) {
         Event event = requireEvent(eventIdOrSlug);
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        requireOpenForPlanning(event, deliveryPackage);
+        requireOpenForPlanning(deliveryPackage);
         CommercialBudget budget = requireBudget(event.getId());
         PackageAllocation allocation = commercialPort
             .findActiveAllocationsByPackageId(packageId)
@@ -670,11 +668,10 @@ public class PackageCommercialService {
      * and the commercial ledger must apply the same rule so no funding change can
      * be written to a package the workspace presents as closed.
      */
-    private void requireOpenForPlanning(Event event, DeliveryPackage deliveryPackage) {
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
-            && event.getStageStatus(EventStage.COORDINATION) == StageStatus.COMPLETE) {
+    private void requireOpenForPlanning(DeliveryPackage deliveryPackage) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
             throw new IllegalStateException(
-                "The approved Coordination plan is in Control. Event governance must reopen the package before changing its budget.");
+                "The approved plan is locked. Reopen the package before changing its budget.");
         }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED) {
             throw new IllegalStateException(
@@ -684,13 +681,6 @@ public class PackageCommercialService {
             throw new IllegalStateException(
                 "A closed package is read-only and its budget cannot be changed.");
         }
-        PackagePlanApprovalInvalidator.prepareForPlanEdit(
-            event,
-            deliveryPackage,
-            commercialPort,
-            collaborationService,
-            tenantContext.getUserId()
-        );
     }
 
     /**

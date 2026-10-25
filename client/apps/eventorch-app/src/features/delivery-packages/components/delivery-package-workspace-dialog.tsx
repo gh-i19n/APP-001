@@ -446,8 +446,7 @@ export function DeliveryPackageWorkspaceDialog({
     )?.id ?? null;
   const isCurrentPackageLead =
     accountable?.teamMemberId === currentTeamMemberId;
-  const confirmedPlanLocked =
-    deliveryPackage.lifecycleStatus === "READY" && coordinationComplete;
+  const confirmedPlanLocked = deliveryPackage.lifecycleStatus === "READY";
   const approvedPlanNeedsReview =
     confirmedPlanLocked &&
     deliveryPackage.submissionReadiness?.readyToSubmit === false;
@@ -500,6 +499,20 @@ export function DeliveryPackageWorkspaceDialog({
     currentTeamMemberId,
     "SUBMIT_PACKAGE_FOR_REVIEW",
   );
+  const canReopenApprovedPackage =
+    isCurrentPackageLead && canSubmitPackageForReview;
+  const reopenApprovedPackageAction = canReopenApprovedPackage ? (
+    <ActionButton
+      type="button"
+      icon={<Icon name="Edit" size={14} />}
+      isLeftIconVisible
+      isDisabled={transition.isPending}
+      onClick={() => setReopenPlanOpen(true)}
+      variant="outline"
+    >
+      Reopen package for editing
+    </ActionButton>
+  ) : null;
   const canConfirmPackagePlan = canEventAction(
     authorizationSnapshot,
     "CONFIRM_PACKAGE_PLAN",
@@ -999,7 +1012,7 @@ export function DeliveryPackageWorkspaceDialog({
                             onSelect={() => setReopenPlanOpen(true)}
                           >
                             <Icon name="Edit" size={14} />
-                            Reopen confirmed plan
+                            Reopen package for editing
                           </DropdownMenuItem>
                         </>
                       ) : null}
@@ -1025,20 +1038,24 @@ export function DeliveryPackageWorkspaceDialog({
 
             <div className={cn("space-y-5 py-5")}>
               {approvedPlanNeedsReview ? (
-                <InlineNotice title="Approved plan needs review" tone="warning">
-                  Current readiness checks no longer pass for this approved
-                  package. A Lead Planner must reopen it before its preparation
-                  dates or service event coverage can be corrected.
+                <InlineNotice
+                  title="Approved package needs an update"
+                  tone="warning"
+                  actions={reopenApprovedPackageAction}
+                >
+                  {canReopenApprovedPackage
+                    ? "Current readiness checks no longer pass. Reopen the package to make the required changes, then submit it for Lead Planner approval again."
+                    : `Current readiness checks no longer pass. ${packageLeadName} can reopen the package, correct the issues, and resubmit it for Lead Planner approval.`}
                 </InlineNotice>
               ) : confirmedPlanLocked ? (
                 <InlineNotice
-                  title="This package is part of the approved plan"
+                  title="Package plan approved and locked"
                   tone="info"
+                  actions={reopenApprovedPackageAction}
                 >
-                  <span className="text-info-blue">
-                    Changes are locked to keep the event plan consistent. A Lead
-                    Planner can reopen this package if it needs an update.
-                  </span>
+                  {canReopenApprovedPackage
+                    ? "The Lead Planner approved this package and its plan is locked. Reopen it to make changes, then submit it for approval again."
+                    : `${packageLeadName} can reopen this approved package to make changes; the updated plan must be submitted to the Lead Planner for approval again.`}
                 </InlineNotice>
               ) : deliveryPackage.lifecycleStatus === "DRAFT" &&
                 !deliveryPackage.submissionReadiness &&
@@ -1088,7 +1105,6 @@ export function DeliveryPackageWorkspaceDialog({
                   </span>
                 </InlineNotice>
               ) : !coordinationComplete &&
-                deliveryPackage.lifecycleStatus !== "READY" &&
                 !awaitingPackageLeadSubmission ? (
                 <InlineNotice
                   aria-label="Package status and actions"
@@ -1683,7 +1699,7 @@ export function DeliveryPackageWorkspaceDialog({
                     )}
                   >
                     {confirmedPlanLocked
-                      ? "You can review this confirmed budget. Event governance must reopen the package before the allocation can change."
+                      ? `${packageLeadName} can reopen this approved package before the allocation can change.`
                       : "You can review this package budget. Allocation and cost changes require Lead Planner or organization commercial authority."}
                   </p>
                 ) : null}
@@ -3341,10 +3357,11 @@ export function DeliveryPackageWorkspaceDialog({
       <Dialog open={reopenPlanOpen} onOpenChange={setReopenPlanOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reopen confirmed plan?</DialogTitle>
+            <DialogTitle>Reopen package for editing?</DialogTitle>
             <DialogDescription>
-              This unlocks the package for revisions and returns it to planning.
-              The confirmation remains in the activity history.
+              The approved plan will return to draft and unlock package
+              planning. After making changes, submit it to the Lead Planner for
+              approval again.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -3353,7 +3370,7 @@ export function DeliveryPackageWorkspaceDialog({
               variant="ghost"
               onClick={() => setReopenPlanOpen(false)}
             >
-              Keep confirmed
+              Keep package locked
             </ActionButton>
             <ActionButton
               type="button"
@@ -3363,20 +3380,20 @@ export function DeliveryPackageWorkspaceDialog({
                 transition.mutate(
                   {
                     packageId: deliveryPackage.id,
-                    status: "PLANNED",
+                    status: "DRAFT",
                   },
                   {
                     onSuccess: () => {
                       setReopenPlanOpen(false);
-                      feedback.success("Package plan reopened for revisions");
+                      feedback.success("Package reopened for editing");
                     },
                     onError: (error) =>
-                      feedback.error(error, "Unable to reopen the plan."),
+                      feedback.error(error, "Unable to reopen the package."),
                   },
                 )
               }
             >
-              Reopen plan
+              Reopen package
             </ActionButton>
           </DialogFooter>
         </DialogContent>

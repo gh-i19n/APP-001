@@ -65,7 +65,6 @@ interface PackageLeadAttentionState {
 /** Resolves the next relevant update for one package's accountable lead. */
 function packageLeadAttentionState(
   deliveryPackage: DeliveryPackage,
-  coordinationComplete: boolean,
 ): PackageLeadAttentionState | null {
   if (deliveryPackage.reviewFeedback) {
     return {
@@ -121,7 +120,6 @@ function packageLeadAttentionState(
   }
 
   if (
-    coordinationComplete &&
     deliveryPackage.lifecycleStatus === "READY" &&
     deliveryPackage.submissionReadiness?.readyToSubmit === false
   ) {
@@ -129,8 +127,8 @@ function packageLeadAttentionState(
       (check) => !check.complete,
     );
     return {
-      label: "Approved plan needs review",
-      detail: `${nextCheck?.label ?? "Current readiness checks"}: ${nextCheck?.detail ?? "Reopen the package to review its readiness."} A Lead Planner must reopen this approved package before it can be changed.`,
+      label: "Approved package needs an update",
+      detail: `${nextCheck?.label ?? "Current readiness checks"}: ${nextCheck?.detail ?? "Review the package readiness."} The Package Lead can reopen this package, address the issue, and resubmit it for approval.`,
       tab: nextCheck?.tab ?? "overview",
       variant: "warning",
       actionLabel: "Review package",
@@ -503,10 +501,7 @@ export function MasterPlanView() {
     coordinationStatus === "COMPLETE" || readiness.data?.status === "COMPLETE";
   const currentPackageLeadAttentionItems = currentPackageLeadPackages.flatMap(
     (deliveryPackage) => {
-      const nextStep = packageLeadAttentionState(
-        deliveryPackage,
-        coordinationComplete,
-      );
+      const nextStep = packageLeadAttentionState(deliveryPackage);
       return nextStep ? [{ deliveryPackage, nextStep }] : [];
     },
   );

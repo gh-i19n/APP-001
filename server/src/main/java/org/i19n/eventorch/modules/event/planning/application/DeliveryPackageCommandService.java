@@ -324,7 +324,7 @@ public class DeliveryPackageCommandService {
         commercialPort.lockPackageForTemplateRepair(packageId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
         // The package lock stays held until the missing records are committed.
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageTeamMember accountable = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .findFirst()
@@ -431,7 +431,7 @@ public class DeliveryPackageCommandService {
         Event event = requireEvent(eventIdOrSlug);
         // Team membership on an archived package is frozen history — refuse
         // add/update/change so archived work cannot silently gain live owners.
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         UUID previousLeadId = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .map(PackageTeamMember::getTeamMemberId)
@@ -732,7 +732,7 @@ public class DeliveryPackageCommandService {
         UpdatePackageSetupCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.deliveryStrategy() == null || command.budgetTreatment() == null) {
             throw new IllegalArgumentException(
                 "Delivery approach and budget treatment are required.");
@@ -764,7 +764,7 @@ public class DeliveryPackageCommandService {
         Event event = requireEvent(eventIdOrSlug);
         // Scheduling is operational work; an archived package cannot be
         // re-placed on the timeline.
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         validateSchedule(event, command.targetStartDate(), command.targetEndDate());
         validateChildReadinessDates(
             event, deliveryPackage, command.targetStartDate(), command.targetEndDate());
@@ -1101,7 +1101,7 @@ public class DeliveryPackageCommandService {
         CreateDecisionCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.title() == null || command.title().isBlank() || command.dueDate() == null) {
             throw new IllegalArgumentException("Decision and needed-by date are required.");
         }
@@ -1146,7 +1146,7 @@ public class DeliveryPackageCommandService {
         UUID ownerPackageMemberId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageDecision decision = requireOpenDecision(packageId, decisionId);
         PackageTeamMember owner = requireCoordinationOwner(
             event, deliveryPackage, ownerPackageMemberId);
@@ -1177,7 +1177,7 @@ public class DeliveryPackageCommandService {
         String resolution
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requirePlanEditablePackage(event, packageId);
+        requireMutablePackage(event, packageId);
         if (status != PackageDecisionStatus.DECIDED && status != PackageDecisionStatus.WAIVED) {
             throw new IllegalArgumentException("Decision must be recorded or waived.");
         }
@@ -1395,22 +1395,19 @@ public class DeliveryPackageCommandService {
     }
 
     /**
-     * Resolves a package and refuses planning changes after its approved plan
-     * has been handed from Coordination to Control. Package approval alone
-     * does not freeze the event baseline. An archived package's tasks, health,
-     * schedule, team, services, outputs, decisions, and dependencies are frozen
-     * history — only lifecycle restore (through {@code transition}) may touch it
-     * again, so that path deliberately resolves the package with the unguarded
-     * {@link #requirePackage} instead of this helper. Every other mutation runs
-     * through here so the read-only rule is enforced in one place rather than
-     * re-checked per command.
+     * Resolves a package and refuses planning changes after its plan is approved.
+     * An archived package's tasks, health, schedule, team, services, outputs,
+     * decisions, and dependencies are frozen history — only lifecycle restore
+     * (through {@code transition}) may touch it again, so that path deliberately
+     * resolves the package with the unguarded {@link #requirePackage} instead of
+     * this helper. Every other mutation runs through here so the read-only rule
+     * is enforced in one place rather than re-checked per command.
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
-            && event.getStageStatus(EventStage.COORDINATION) == StageStatus.COMPLETE) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
             throw new IllegalStateException(
-                "The approved Coordination plan is in Control. Event governance must reopen the package before changes can be made.");
+                "The approved plan is locked. Reopen the package before changing its planning data.");
         }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
@@ -1418,18 +1415,6 @@ public class DeliveryPackageCommandService {
                 "Archived or closed packages cannot be changed.");
         }
         return deliveryPackage;
-    }
-
-    /** Reopens an approved package before a planning edit is applied. */
-    private DeliveryPackage requirePlanEditablePackage(Event event, UUID packageId) {
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
-        return PackagePlanApprovalInvalidator.prepareForPlanEdit(
-            event,
-            deliveryPackage,
-            commercialPort,
-            collaborationService,
-            tenantContext.getUserId()
-        );
     }
 
     /** Dependency links are event-level coordination records, not package edits. */
@@ -1624,7 +1609,7 @@ public class DeliveryPackageCommandService {
             case DRAFT -> target == DeliveryPackageStatus.PLANNED;
             case PLANNED -> target == DeliveryPackageStatus.READY
                 || target == DeliveryPackageStatus.DRAFT;
-            case READY -> target == DeliveryPackageStatus.PLANNED
+            case READY -> target == DeliveryPackageStatus.DRAFT
                 || target == DeliveryPackageStatus.ACTIVE;
             case ACTIVE -> target == DeliveryPackageStatus.DELIVERED;
             case DELIVERED -> target == DeliveryPackageStatus.ACCEPTED;
@@ -1633,11 +1618,6 @@ public class DeliveryPackageCommandService {
             case CLOSED -> false;
         };
         if (!allowed) {
-            if (current == DeliveryPackageStatus.READY
-                && target == DeliveryPackageStatus.PLANNED) {
-                throw new IllegalStateException(
-                    "A confirmed plan can only be reopened by event governance.");
-            }
             if (current == DeliveryPackageStatus.CANCELLED) {
                 throw new IllegalStateException(
                     "Restore a cancelled package to planning before progressing it.");

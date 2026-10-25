@@ -8,7 +8,6 @@ import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
-import org.i19n.eventorch.modules.event.planning.application.PackagePlanApprovalInvalidator;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.ActivityEntry;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.UserNotification;
@@ -613,13 +612,14 @@ public class EventCollaborationService {
                 || (dueDate != null && !java.util.Objects.equals(task.getDueDate(), dueDate))
             );
         if (packagePlanChanged && packageTask != null) {
-            PackagePlanApprovalInvalidator.prepareForPlanEdit(
-                event,
-                packageTask,
-                commercialPort,
-                this,
-                actorId
-            );
+            DeliveryPackageStatus packageStatus = packageTask.getLifecycleStatus();
+            if (packageStatus == DeliveryPackageStatus.READY
+                || packageStatus == DeliveryPackageStatus.ACTIVE
+                || packageStatus == DeliveryPackageStatus.DELIVERED
+                || packageStatus == DeliveryPackageStatus.ACCEPTED) {
+                throw new IllegalStateException(
+                    "The approved plan is locked. Reopen the package before changing its planning data.");
+            }
         }
         if (title != null && !title.isBlank()) task.setTitle(title.trim());
         if (description != null) {
