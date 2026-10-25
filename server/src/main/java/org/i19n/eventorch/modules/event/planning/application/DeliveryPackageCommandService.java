@@ -324,7 +324,7 @@ public class DeliveryPackageCommandService {
         commercialPort.lockPackageForTemplateRepair(packageId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
         // The package lock stays held until the missing records are committed.
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         PackageTeamMember accountable = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .findFirst()
@@ -431,7 +431,7 @@ public class DeliveryPackageCommandService {
         Event event = requireEvent(eventIdOrSlug);
         // Team membership on an archived package is frozen history — refuse
         // add/update/change so archived work cannot silently gain live owners.
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         UUID previousLeadId = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .map(PackageTeamMember::getTeamMemberId)
@@ -732,7 +732,7 @@ public class DeliveryPackageCommandService {
         UpdatePackageSetupCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         if (command.deliveryStrategy() == null || command.budgetTreatment() == null) {
             throw new IllegalArgumentException(
                 "Delivery approach and budget treatment are required.");
@@ -764,7 +764,7 @@ public class DeliveryPackageCommandService {
         Event event = requireEvent(eventIdOrSlug);
         // Scheduling is operational work; an archived package cannot be
         // re-placed on the timeline.
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         validateSchedule(event, command.targetStartDate(), command.targetEndDate());
         validateChildReadinessDates(
             event, deliveryPackage, command.targetStartDate(), command.targetEndDate());
@@ -1101,7 +1101,7 @@ public class DeliveryPackageCommandService {
         CreateDecisionCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         if (command.title() == null || command.title().isBlank() || command.dueDate() == null) {
             throw new IllegalArgumentException("Decision and needed-by date are required.");
         }
@@ -1146,7 +1146,7 @@ public class DeliveryPackageCommandService {
         UUID ownerPackageMemberId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        DeliveryPackage deliveryPackage = requirePlanEditablePackage(event, packageId);
         PackageDecision decision = requireOpenDecision(packageId, decisionId);
         PackageTeamMember owner = requireCoordinationOwner(
             event, deliveryPackage, ownerPackageMemberId);
@@ -1177,7 +1177,7 @@ public class DeliveryPackageCommandService {
         String resolution
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        requireMutablePackage(event, packageId);
+        requirePlanEditablePackage(event, packageId);
         if (status != PackageDecisionStatus.DECIDED && status != PackageDecisionStatus.WAIVED) {
             throw new IllegalArgumentException("Decision must be recorded or waived.");
         }
@@ -1418,6 +1418,18 @@ public class DeliveryPackageCommandService {
                 "Archived or closed packages cannot be changed.");
         }
         return deliveryPackage;
+    }
+
+    /** Reopens an approved package before a planning edit is applied. */
+    private DeliveryPackage requirePlanEditablePackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
+        return PackagePlanApprovalInvalidator.prepareForPlanEdit(
+            event,
+            deliveryPackage,
+            commercialPort,
+            collaborationService,
+            tenantContext.getUserId()
+        );
     }
 
     /** Dependency links are event-level coordination records, not package edits. */

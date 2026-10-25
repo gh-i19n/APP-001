@@ -34,9 +34,12 @@ plan without guessing where to go next.
    and routes material changes to Control.
 
 7. **Package approval and event handover are separate gates.** A package in
-   Ready remains editable while Coordination is being prepared. The approved
-   package baseline is locked when the Lead Planner hands Coordination to
-   Control; event governance can reopen a package when a change is needed.
+   Ready remains editable while Coordination is being prepared. A plan edit
+   returns it to Draft for Package Lead resubmission and Lead Planner approval.
+   The approved package baseline is locked when the Lead Planner hands
+   Coordination to Control; event governance can reopen a package when a
+   change is needed. Delivery progress and package condition updates do not
+   invalidate plan approval.
 
 ## Vocabulary
 

@@ -10,3 +10,5 @@
   become locked at this point, until event governance reopens a package.
 - Package Leads can prepare and correct their assigned package while the event
   remains in Coordination. Their authority stays scoped to that package.
+- If a plan change is made to an approved (`READY`) package before handover, it
+  returns to `DRAFT`; the Package Lead must resubmit it for Lead Planner review.

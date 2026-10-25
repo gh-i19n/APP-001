@@ -200,3 +200,4 @@ Implementation static checks: Java `compileJava --offline`, targeted frontend ES
 
 - Whether individual package contributors should receive a separate, explicitly named preapproval planning request is a later product decision. This change keeps preparation with the Package Lead and does not invent another task type.
 - **Resolved gate distinction:** `READY` releases a package's assigned work, but does not lock its planning data. The approved package baseline locks when the Lead Planner hands Coordination to Control.
+- **Approval after edits:** a planning edit to a `READY` package before handover returns it to `DRAFT`. The Package Lead resubmits and the Lead Planner approves the revised plan before Coordination can move to Control. Task progress and condition reports remain separate from plan edits.

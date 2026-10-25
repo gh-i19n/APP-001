@@ -8,11 +8,13 @@ import org.i19n.eventorch.modules.event.planning.application.port.TaskPort;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
+import org.i19n.eventorch.modules.event.planning.application.PackagePlanApprovalInvalidator;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.ActivityEntry;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversation;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.UserNotification;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkComment;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.shared.util.time.ApplicationTime;
@@ -536,8 +538,9 @@ public class EventCollaborationService {
         String previousStatus = task.getStatus();
         UUID nextAssignee = assignedTo;
         UUID nextPackageMember = assignedPackageMemberId;
+        DeliveryPackage packageTask = null;
         if (PACKAGE_TASK.equals(task.getContextType())) {
-            ensurePackageTaskCanChange(event, task);
+            packageTask = ensurePackageTaskCanChange(event, task);
             if (Boolean.TRUE.equals(clearDueDate)) {
                 throw new IllegalArgumentException(
                     "A package preparation task must keep a due date inside its package window.");
@@ -589,6 +592,33 @@ public class EventCollaborationService {
         if (assignmentChanged && !canReassign) {
             throw new org.springframework.security.access.AccessDeniedException(
                 "Only delivery authorities can reassign a task."
+            );
+        }
+        boolean packagePlanChanged = PACKAGE_TASK.equals(task.getContextType())
+            && (
+                (title != null && !title.isBlank()
+                    && !task.getTitle().equals(title.trim()))
+                || (description != null && !java.util.Objects.equals(
+                    task.getDescription(), description.isBlank() ? null : description.trim()))
+                || (stage != null && !java.util.Objects.equals(task.getStage(),
+                    normalizeChoice(stage, TASK_STAGES, task.getStage())))
+                || (priority != null && !java.util.Objects.equals(task.getPriority(),
+                    normalizeChoice(priority, TASK_PRIORITIES, task.getPriority())))
+                || (Boolean.TRUE.equals(clearAssignedTo)
+                    && (previousAssignee != null || previousPackageMember != null))
+                || (nextAssignee != null && !nextAssignee.equals(previousAssignee))
+                || (nextPackageMember != null
+                    && !nextPackageMember.equals(previousPackageMember))
+                || Boolean.TRUE.equals(clearDueDate)
+                || (dueDate != null && !java.util.Objects.equals(task.getDueDate(), dueDate))
+            );
+        if (packagePlanChanged && packageTask != null) {
+            PackagePlanApprovalInvalidator.prepareForPlanEdit(
+                event,
+                packageTask,
+                commercialPort,
+                this,
+                actorId
             );
         }
         if (title != null && !title.isBlank()) task.setTitle(title.trim());
@@ -737,7 +767,7 @@ public class EventCollaborationService {
     }
 
     /** Makes every task mutation inert once its owning package leaves active coordination. */
-    private void ensurePackageTaskCanChange(Event event, Task task) {
+    private DeliveryPackage ensurePackageTaskCanChange(Event event, Task task) {
         if (commercialPort == null || task.getParentContextId() == null) {
             throw new IllegalStateException(
                 "The package for this task cannot be verified right now. Refresh and try again."
@@ -753,6 +783,7 @@ public class EventCollaborationService {
                 "Archived or closed package work cannot be changed."
             );
         }
+        return deliveryPackage;
     }
 
     /** Keeps edited package task dates inside the owning package preparation window. */

@@ -1087,7 +1087,9 @@ export function DeliveryPackageWorkspaceDialog({
                         : "The Package Lead is preparing this package. You will be notified when it is submitted for review."}
                   </span>
                 </InlineNotice>
-              ) : !coordinationComplete && !awaitingPackageLeadSubmission ? (
+              ) : !coordinationComplete &&
+                deliveryPackage.lifecycleStatus !== "READY" &&
+                !awaitingPackageLeadSubmission ? (
                 <InlineNotice
                   aria-label="Package status and actions"
                   illustration={

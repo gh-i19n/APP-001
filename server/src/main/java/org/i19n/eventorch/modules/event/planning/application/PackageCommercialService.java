@@ -684,6 +684,13 @@ public class PackageCommercialService {
             throw new IllegalStateException(
                 "A closed package is read-only and its budget cannot be changed.");
         }
+        PackagePlanApprovalInvalidator.prepareForPlanEdit(
+            event,
+            deliveryPackage,
+            commercialPort,
+            collaborationService,
+            tenantContext.getUserId()
+        );
     }
 
     /**

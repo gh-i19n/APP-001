@@ -288,6 +288,10 @@ export function useUpdateDeliveryPackageSetupMutation(eventId?: string) {
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
+              ),
             ]
           : [],
     },
@@ -311,6 +315,10 @@ export function useScheduleDeliveryPackageMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
             ]
           : [],
@@ -522,6 +530,10 @@ export function useCreatePackageDecisionMutation(eventId?: string) {
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
+              ),
               deliveryPackagesQueryKeys.planning.coordinationCommercialPackageWorkspace(
                 eventId,
                 input.packageId,
@@ -555,6 +567,10 @@ export function useAssignPackageDecisionOwnerMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
               deliveryPackagesQueryKeys.planning.coordinationCommercialPackageWorkspace(
                 eventId,
@@ -591,6 +607,10 @@ export function useResolvePackageDecisionMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
               deliveryPackagesQueryKeys.planning.coordinationCommercialPackageWorkspace(
                 eventId,
@@ -659,6 +679,10 @@ export function useAllocateDeliveryPackageMutation(eventId?: string) {
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
+              ),
             ]
           : [],
     },
@@ -692,6 +716,10 @@ export function useReviseDeliveryPackageAllocationMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
             ]
           : [],
@@ -759,6 +787,10 @@ export function useCreatePackageDeliverableMutation(eventId?: string) {
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
+              ),
             ]
           : [],
     },
@@ -797,6 +829,10 @@ export function useUpdatePackageDeliverableMutation(eventId?: string) {
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
               ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
+              ),
             ]
           : [],
     },
@@ -821,6 +857,10 @@ export function useRemovePackageDeliverableMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
             ]
           : [],
@@ -851,6 +891,10 @@ export function useAssignPackageDeliverableOwnerMutation(eventId?: string) {
           ? [
               deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
                 eventId,
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
+                eventId,
+                "COORDINATION",
               ),
             ]
           : [],
@@ -1015,6 +1059,10 @@ export function useCreatePackageTaskMutation(eventId?: string) {
                 eventId,
               ),
               collaborationQueryKeys.collaboration.tasks(
+                eventId,
+                "COORDINATION",
+              ),
+              eventWorkspaceQueryKeys.events.stageReadiness(
                 eventId,
                 "COORDINATION",
               ),

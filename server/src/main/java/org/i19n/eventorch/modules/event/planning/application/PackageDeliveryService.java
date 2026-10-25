@@ -1652,7 +1652,13 @@ public class PackageDeliveryService {
                 "Archived or closed packages cannot be changed."
             );
         }
-        return deliveryPackage;
+        return PackagePlanApprovalInvalidator.prepareForPlanEdit(
+            event,
+            deliveryPackage,
+            commercialPort,
+            collaborationService,
+            tenantContext.getUserId()
+        );
     }
 
     /** The approved baseline stays fixed while its existing services and outputs can execute. */
