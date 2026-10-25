@@ -1,24 +1,22 @@
 {
   "extends": "@eventorch/typescript-config/nextjs.json",
   "compilerOptions": {
-    "plugins": [{ "name": "next" }],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["../eventorch-app/src/*", "./src/*"],
-      "@eventorch/event-app/*": ["../eventorch-app/src/*"],
-      "@eventorch/public-portals": [
-        "../../packages/public-portals/src/index.ts"
-      ],
-      "@eventorch/public-portals/*": ["../../packages/public-portals/src/*"],
-      "@eventorch/ui/*": ["../../packages/ui/src/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [
     "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
     ".next/types/**/*.ts",
-    "../eventorch-app/src/types/**/*.d.ts"
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

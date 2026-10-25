@@ -1,17 +1,17 @@
 "use client";
 
-import { cn } from "../lib/utils";
-import { Icon } from "../lib/icons/icon";
+import { Icon } from "@eventorch/icons";
 import { useCallback, useRef, useState } from "react";
-import { Input } from "./input";
+import { cn } from "../lib/utils";
+import { Input } from "../primitives/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "./select";
-import { MainButton } from "../lib/button";
+} from "../primitives/select";
+import { ActionButton } from "./action-button";
 
 type InlineEditBaseProperties = {
   readonly value: string;
@@ -84,7 +84,7 @@ export function InlineEdit({
   if (!editing) {
     const isTextarea = type === "textarea";
     return (
-      <MainButton
+      <ActionButton
         variant="ghost"
         className={cn(
           "h-auto justify-start shadow-none",
@@ -120,7 +120,7 @@ export function InlineEdit({
             size={12}
           />
         )}
-      </MainButton>
+      </ActionButton>
     );
   }
 
@@ -146,14 +146,15 @@ export function InlineEdit({
             ))}
           </SelectContent>
         </Select>
-        <MainButton
+        <ActionButton
+          type="button"
           className="size-6 shrink-0"
           onClick={cancel}
           size="icon"
           variant="ghost"
         >
           <Icon name="CloseCircle" size={14} />
-        </MainButton>
+        </ActionButton>
       </div>
     );
   }
@@ -178,12 +179,22 @@ export function InlineEdit({
           value={draft}
         />
         <div className="flex items-center gap-2">
-          <MainButton onClick={commit} size="sm" variant="default">
+          <ActionButton
+            type="button"
+            onClick={commit}
+            size="sm"
+            variant="default"
+          >
             Save
-          </MainButton>
-          <MainButton onClick={cancel} size="sm" variant="ghost">
+          </ActionButton>
+          <ActionButton
+            type="button"
+            onClick={cancel}
+            size="sm"
+            variant="ghost"
+          >
             Cancel
-          </MainButton>
+          </ActionButton>
         </div>
       </div>
     );

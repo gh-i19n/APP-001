@@ -1,19 +1,21 @@
 "use client";
 
 import { type ComponentProps, type ReactNode } from "react";
-import { cn } from "@eventorch/ui/lib/utils";
+import { cn } from "../lib/utils";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "./dialog";
+} from "../primitives/dialog";
 
 interface AppDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
+  readonly onCloseAutoFocus?: ComponentProps<
+    typeof DialogContent
+  >["onCloseAutoFocus"];
   readonly title: string;
   readonly description?: string;
   readonly children: ReactNode;
@@ -57,8 +59,15 @@ export function AppDialog({
           the title sits directly above the content instead of hard against the
           viewport edge.
         */}
-        <header className={cn("border-b border-border bg-surface", !showSeparators && "border-b-0")}>
-          <div className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}>
+        <header
+          className={cn(
+            "border-b border-border bg-surface",
+            !showSeparators && "border-b-0",
+          )}
+        >
+          <div
+            className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}
+          >
             <h1
               className={cn(
                 "m-0 text-2xl font-semibold leading-tight tracking-tight text-foreground",
@@ -68,11 +77,18 @@ export function AppDialog({
             </h1>
           </div>
         </header>
-        <div className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}>
+        <div
+          className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}
+        >
           {children}
         </div>
         {footer && (
-          <div className={cn("border-t border-border bg-surface px-8 py-4", !showSeparators && "border-t-0")}>
+          <div
+            className={cn(
+              "border-t border-border bg-surface px-8 py-4",
+              !showSeparators && "border-t-0",
+            )}
+          >
             {footer}
           </div>
         )}
@@ -87,7 +103,8 @@ export function AppDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           "flex max-h-11/12 min-w-0 flex-col gap-0 overflow-hidden border-border bg-surface p-0",
-          contentOnly && "rounded-none border-transparent bg-transparent shadow-none",
+          contentOnly &&
+            "rounded-none border-transparent bg-transparent shadow-none",
           className,
         )}
       >

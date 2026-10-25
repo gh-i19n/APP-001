@@ -1,9 +1,9 @@
 "use client";
 
+import type { AnyIconName } from "@eventorch/icons";
+import { Icon } from "@eventorch/icons";
 import { useEffect, useState } from "react";
 import { cn } from "../lib/utils";
-import { Icon } from "../lib/icons/icon";
-import type { AnyIconName } from "../lib/icons/types";
 
 export type DocumentOutlineTone = "default" | "ok" | "warn" | "risk";
 
@@ -143,11 +143,7 @@ export function DocumentOutline({
                 onClick={onNavigate ? () => onNavigate(item.id) : undefined}
               >
                 {item.icon ? (
-                  <Icon
-                    className="mr-2 shrink-0"
-                    name={item.icon}
-                    size={14}
-                  />
+                  <Icon className="mr-2 shrink-0" name={item.icon} size={14} />
                 ) : null}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.count != null && item.count > 0 ? (

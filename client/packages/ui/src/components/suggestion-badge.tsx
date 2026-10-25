@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Icon } from "../lib/icons/icon";
+import { Icon } from "@eventorch/icons";
 import { cn } from "../lib/utils";
 
 export interface SuggestionBadgeItem {

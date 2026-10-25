@@ -1,21 +1,31 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
-import { Input } from "@eventorch/ui/components/input";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn } from "@eventorch/ui/lib/utils";
+import { cn } from "../lib/utils";
+import { Input } from "../primitives/input";
 
 type PasswordInputProps = Omit<React.ComponentProps<typeof Input>, "type"> & {
   wrapperClassName?: string;
 };
 
 /** Shared password control with a keyboard-operable visibility toggle. */
-export function PasswordInput({ className, wrapperClassName, disabled, ...props }: PasswordInputProps) {
+export function PasswordInput({
+  className,
+  wrapperClassName,
+  disabled,
+  ...props
+}: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
   return (
     <div className={cn("relative", wrapperClassName)}>
-      <Input {...props} type={visible ? "text" : "password"} disabled={disabled} className={cn("pr-11", className)} />
+      <Input
+        {...props}
+        type={visible ? "text" : "password"}
+        disabled={disabled}
+        className={cn("pr-11", className)}
+      />
       <Button
         type="button"
         variant="ghost"

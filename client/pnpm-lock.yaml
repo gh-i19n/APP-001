@@ -50,6 +50,18 @@ importers:
 
   apps/eventorch-app:
     dependencies:
+      '@eventorch/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@eventorch/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@eventorch/event-documents':
+        specifier: workspace:*
+        version: link:../../packages/event-documents
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@eventorch/tool-registry':
         specifier: workspace:*
         version: link:../../packages/tool-registry
@@ -153,6 +165,18 @@ importers:
 
   apps/portal:
     dependencies:
+      '@eventorch/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@eventorch/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@eventorch/event-documents':
+        specifier: workspace:*
+        version: link:../../packages/event-documents
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@eventorch/public-portals':
         specifier: workspace:*
         version: link:../../packages/public-portals
@@ -235,6 +259,12 @@ importers:
 
   apps/vendor:
     dependencies:
+      '@eventorch/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@eventorch/public-portals':
         specifier: workspace:*
         version: link:../../packages/public-portals
@@ -315,6 +345,42 @@ importers:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@20.19.40)(jsdom@25.0.1)(lightningcss@1.32.0)(terser@5.49.0)
 
+  packages/api:
+    devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@eventorch/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^20.19.9
+        version: 20.19.40
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
+  packages/config:
+    devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@eventorch/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^20.19.9
+        version: 20.19.40
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
   packages/eslint-config:
     devDependencies:
       '@eslint/js':
@@ -369,8 +435,85 @@ importers:
         specifier: ^8.39.0
         version: 8.59.2(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3)
 
+  packages/event-documents:
+    dependencies:
+      '@eventorch/api':
+        specifier: workspace:*
+        version: link:../api
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../icons
+      '@eventorch/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: '>=19'
+        version: 19.2.6
+      react-dom:
+        specifier: '>=19'
+        version: 19.2.6(react@19.2.6)
+    devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@eventorch/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^20.19.9
+        version: 20.19.40
+      '@types/react':
+        specifier: ^19.1.9
+        version: 19.2.14
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
+  packages/icons:
+    dependencies:
+      '@tabler/icons-react':
+        specifier: ^3.47.0
+        version: 3.49.0(react@19.2.6)
+      react:
+        specifier: '>=19'
+        version: 19.2.6
+      react-dom:
+        specifier: '>=19'
+        version: 19.2.6(react@19.2.6)
+    devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@eventorch/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^20.19.9
+        version: 20.19.40
+      '@types/react':
+        specifier: ^19.1.9
+        version: 19.2.14
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+
   packages/public-portals:
     dependencies:
+      '@eventorch/api':
+        specifier: workspace:*
+        version: link:../api
+      '@eventorch/config':
+        specifier: workspace:*
+        version: link:../config
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@eventorch/ui':
         specifier: workspace:*
         version: link:../ui
@@ -390,12 +533,18 @@ importers:
         specifier: '>=18'
         version: 19.2.6(react@19.2.6)
     devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
       '@eventorch/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@types/react':
         specifier: ^19.1.9
         version: 19.2.14
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
@@ -440,18 +589,27 @@ importers:
         specifier: '>=18'
         version: 19.2.6
     devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
       '@eventorch/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@types/react':
         specifier: ^19.1.9
         version: 19.2.14
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
 
   packages/tool-venue-rfp:
     dependencies:
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@eventorch/tool-registry':
         specifier: workspace:*
         version: link:../tool-registry
@@ -474,12 +632,18 @@ importers:
         specifier: '>=3'
         version: 3.25.76
     devDependencies:
+      '@eventorch/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
       '@eventorch/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@types/react':
         specifier: ^19.1.9
         version: 19.2.14
+      eslint:
+        specifier: ^9.32.0
+        version: 9.39.4(jiti@2.7.0)
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
@@ -500,6 +664,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.6)
+      '@eventorch/icons':
+        specifier: workspace:*
+        version: link:../icons
       '@radix-ui/react-accordion':
         specifier: ^1.2.11
         version: 1.2.12(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -611,15 +778,9 @@ importers:
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0(react@19.2.6)
-      iconsax-react:
-        specifier: ^0.0.8
-        version: 0.0.8(react@19.2.6)
       input-otp:
         specifier: ^1.4.2
         version: 1.4.2(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      lucide-react:
-        specifier: ^1.7.0
-        version: 1.14.0(react@19.2.6)
       next:
         specifier: '>=14'
         version: 16.2.6(@babel/core@7.29.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -3387,6 +3548,14 @@ packages:
   '@swc/helpers@0.5.15':
     resolution: {integrity: sha512-JQ5TuMi45Owi4/BIMAJBoSQoOJu12oOk/gADqlcUL9JEdHB8vyjUSsxqeNXnmXHjYKMi2WcYtezGEEhqUI/E2g==}
 
+  '@tabler/icons-react@3.49.0':
+    resolution: {integrity: sha512-Um59pm5RVNUaQjFUtG0r4oYJbZuBS3tGugAA2tgBg0WufMk34Eio3nsO30RUkLuL2giYPQUNdY9HvqltLLYyNA==}
+    peerDependencies:
+      react: '>= 16'
+
+  '@tabler/icons@3.49.0':
+    resolution: {integrity: sha512-l+GnSkFETx0U26icxv1VUFnxxiTqXfCcVRiRAnyMwibupM2S2L/hSaZ9gmSgz01rkrsH/93NvLsxykqdanc6lw==}
+
   '@tailwindcss/node@4.2.4':
     resolution: {integrity: sha512-Ai7+yQPxz3ddrDQzFfBKdHEVBg0w3Zl83jnjuwxnZOsnH9pGn93QHQtpU0p/8rYWxvbFZHneni6p1BSLK4DkGA==}
 
@@ -4910,11 +5079,6 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  iconsax-react@0.0.8:
-    resolution: {integrity: sha512-l3dVk4zGtkkJHgvNYqAf0wDKqnKxXykee5/DoESGo2JvSYwaxajJUHSX2YrPRXSov8Hd8ClGFwJxCEaEjrFD1Q==}
-    peerDependencies:
-      react: '*'
-
   iconv-lite@0.6.3:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
     engines: {node: '>=0.10.0'}
@@ -5360,11 +5524,6 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
-
-  lucide-react@1.14.0:
-    resolution: {integrity: sha512-+1mdWcfSJVUsaTIjN9zoezmUhfXo5l0vP7ekBMPo3jcS/aIkxHnXqAPsByszMZx/Y8oQBRJxJx5xg+RH3urzxA==}
-    peerDependencies:
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
@@ -9359,6 +9518,13 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  '@tabler/icons-react@3.49.0(react@19.2.6)':
+    dependencies:
+      '@tabler/icons': 3.49.0
+      react: 19.2.6
+
+  '@tabler/icons@3.49.0': {}
+
   '@tailwindcss/node@4.2.4':
     dependencies:
       '@jridgewell/remapping': 2.3.5
@@ -11138,11 +11304,6 @@ snapshots:
 
   husky@9.1.7: {}
 
-  iconsax-react@0.0.8(react@19.2.6):
-    dependencies:
-      prop-types: 15.8.1
-      react: 19.2.6
-
   iconv-lite@0.6.3:
     dependencies:
       safer-buffer: 2.1.2
@@ -11574,10 +11735,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  lucide-react@1.14.0(react@19.2.6):
-    dependencies:
-      react: 19.2.6
 
   lz-string@1.5.0: {}
 

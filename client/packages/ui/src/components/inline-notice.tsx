@@ -1,6 +1,6 @@
-import { cn } from "../lib/utils";
-import { Icon } from "../lib/icons/icon";
+import { Icon } from "@eventorch/icons";
 import * as React from "react";
+import { cn } from "../lib/utils";
 
 type InlineNoticeTone = "success" | "warning" | "danger" | "info" | "neutral";
 
@@ -36,7 +36,10 @@ const descriptionClasses: Record<InlineNoticeTone, string> = {
   neutral: "text-foreground-muted",
 };
 
-const defaultIcons: Record<Exclude<InlineNoticeTone, "neutral">, "TickCircle" | "Warning2" | "Danger" | "Info"> = {
+const defaultIcons: Record<
+  Exclude<InlineNoticeTone, "neutral">,
+  "TickCircle" | "Warning2" | "Danger" | "Info"
+> = {
   success: "TickCircle",
   warning: "Warning2",
   danger: "Danger",
@@ -63,9 +66,12 @@ function InlineNotice({
   readonly title?: React.ReactNode;
   readonly actions?: React.ReactNode;
 }) {
-  const noticeIcon = icon === undefined && tone !== "neutral"
-    ? <Icon name={defaultIcons[tone]} size={16} />
-    : icon;
+  const noticeIcon =
+    icon === undefined && tone !== "neutral" ? (
+      <Icon name={defaultIcons[tone]} size={16} />
+    ) : (
+      icon
+    );
 
   return (
     <div

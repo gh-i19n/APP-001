@@ -1,21 +1,21 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
+import { FormField } from "@eventorch/ui/components/inputs/form-field";
+import { Checkbox } from "@eventorch/ui/primitives/checkbox";
+import { Input } from "@eventorch/ui/primitives/input";
+import { Label } from "@eventorch/ui/primitives/label";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Checkbox } from "@eventorch/ui/components/checkbox";
-import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { FormField } from "@eventorch/ui/lib/inputs/form-field";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useWizard } from "../context";
+import { generateRfpDocument } from "../generate-rfp";
 import {
   VENUE_TYPE_LABELS,
   type VenueRequirements,
   type VenueType,
 } from "../types";
-import { generateRfpDocument } from "../generate-rfp";
 
 const schema = z
   .object({
@@ -233,13 +233,13 @@ export function RequirementsStep() {
         />
 
         <div className="flex justify-end pt-2 border-t border-border">
-          <MainButton
+          <ActionButton
             type="submit"
             icon={<Icon name="ArrowRight" size={14} />}
             isRightIconVisible
           >
             Save requirements
-          </MainButton>
+          </ActionButton>
         </div>
       </form>
     </FormProvider>

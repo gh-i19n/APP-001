@@ -1,5 +1,5 @@
-import { cn } from '../lib/utils';
-import * as React from 'react';
+import * as React from "react";
+import { cn } from "../lib/utils";
 
 /**
  * Matches a run of digits that belongs to one number — including internal
@@ -25,7 +25,10 @@ interface NumericTextProperties {
  * weight, and colour of whatever it is placed inside; the numeral spans only
  * add the mono family and tabular figures on top.
  */
-export function NumericText({ children, numeralClassName }: NumericTextProperties) {
+export function NumericText({
+  children,
+  numeralClassName,
+}: NumericTextProperties) {
   const parts: React.ReactNode[] = [];
   let cursor = 0;
   let key = 0;
@@ -37,7 +40,7 @@ export function NumericText({ children, numeralClassName }: NumericTextPropertie
     if (start > cursor) parts.push(children.slice(cursor, start));
     parts.push(
       <span
-        className={cn('font-mono tabular-nums', numeralClassName)}
+        className={cn("font-mono tabular-nums", numeralClassName)}
         key={key++}
       >
         {match[0]}

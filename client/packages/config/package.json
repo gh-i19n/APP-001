@@ -1,0 +1,22 @@
+{
+  "name": "@eventorch/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./public-environment": "./src/public-environment.ts",
+    "./server-environment": "./src/server-environment.ts"
+  },
+  "scripts": {
+    "lint": "eslint ./src --max-warnings=0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@eventorch/eslint-config": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
+    "@types/node": "^20.19.9",
+    "eslint": "^9.32.0",
+    "typescript": "^5.9.2"
+  }
+}

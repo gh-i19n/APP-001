@@ -9,7 +9,8 @@
 ## Design system
 
 - `DESIGN.md` is authoritative on visual decisions — colors, typography, layout, and icons.
-- Icons are law: they live in `client/packages/ui/src/lib/icons/` and render through the `Icon` component (`@eventorch/ui/lib/icons/icon`). Every page and surface must use them; a screen with no icon representation is unfinished. Pair a text label with a registry icon, and never use emoji or an inline SVG in place of one.
+- Icons are law: they live in `client/packages/icons/` and are consumed through `@eventorch/icons` (semantic exports or the typed `Icon` component). Every page and surface must use them; a screen with no icon representation is unfinished. Pair a text label with a registry icon, and never use emoji or an inline SVG in place of one.
+- The full GitLab SVGs reference catalogue lives locally in `client/.illustration-library/gitlab-svgs/`, including `gallery.html` and the MIT licence. Keep raw downloads excluded through `.git/info/exclude`; adapt selected artwork into `client/packages/ui/src/illustrations/` with semantic theme colours and source attribution. Application code must consume those adapted components rather than import raw catalogue files.
 - Do not use horizontal rules or border lines as visual separators anywhere in the application. Separate content with spacing and hierarchy. Add a horizontal divider only when the user explicitly requests one.
 
 ## Working agreement
@@ -26,8 +27,8 @@
 Document exact supported commands here after inspecting the repository:
 
 - Install:
-- Frontend focused checks:
-- Frontend completion checks:
+- Frontend focused checks: `cd client && pnpm --filter <workspace-name> lint` and `pnpm --filter <workspace-name> typecheck`
+- Frontend completion checks: `cd client && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
 - Backend focused checks:
 - Backend completion checks:
 - Run the application:

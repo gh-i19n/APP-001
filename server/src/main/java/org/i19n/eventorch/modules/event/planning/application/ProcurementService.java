@@ -66,7 +66,7 @@ public class ProcurementService {
 
     private static final SecureRandom INVITATION_RANDOM = new SecureRandom();
 
-    @Value("${eventorch.vendor-portal-url:http://localhost:3005}")
+    @Value("${eventorch.vendor-portal-url:http://localhost:3008}")
     private String vendorPortalUrl;
 
     /** Loads the complete procurement workspace for one event. */

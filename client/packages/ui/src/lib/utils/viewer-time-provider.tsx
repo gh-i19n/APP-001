@@ -1,49 +1,49 @@
-'use client'
+"use client";
 
 import {
   createContext,
-  type ReactNode,
   useContext,
   useEffect,
   useState,
-} from 'react'
+  type ReactNode,
+} from "react";
 import {
   getBrowserDateTimeContext,
   setViewerDateTimeContext,
   type DateTimeContext,
-} from './date-time'
+} from "./date-time";
 
-const ViewerTimeContext = createContext<DateTimeContext | null>(null)
+const ViewerTimeContext = createContext<DateTimeContext | null>(null);
 
 /** Resolves device locale and timezone after hydration to keep server markup stable. */
 export function ViewerTimeProvider({ children }: { children: ReactNode }) {
-  const [context, setContext] = useState<DateTimeContext | null>(null)
+  const [context, setContext] = useState<DateTimeContext | null>(null);
 
   useEffect(() => {
     const refreshBrowserContext = () => {
-      const browserContext = getBrowserDateTimeContext()
-      setViewerDateTimeContext(browserContext)
-      setContext(browserContext)
-    }
+      const browserContext = getBrowserDateTimeContext();
+      setViewerDateTimeContext(browserContext);
+      setContext(browserContext);
+    };
 
-    refreshBrowserContext()
-    window.addEventListener('focus', refreshBrowserContext)
-    document.addEventListener('visibilitychange', refreshBrowserContext)
+    refreshBrowserContext();
+    window.addEventListener("focus", refreshBrowserContext);
+    document.addEventListener("visibilitychange", refreshBrowserContext);
     return () => {
-      window.removeEventListener('focus', refreshBrowserContext)
-      document.removeEventListener('visibilitychange', refreshBrowserContext)
-      setViewerDateTimeContext(null)
-    }
-  }, [])
+      window.removeEventListener("focus", refreshBrowserContext);
+      document.removeEventListener("visibilitychange", refreshBrowserContext);
+      setViewerDateTimeContext(null);
+    };
+  }, []);
 
   return (
     <ViewerTimeContext.Provider value={context}>
       {children}
     </ViewerTimeContext.Provider>
-  )
+  );
 }
 
 /** Provides the viewer's device context to date/time displays. Null means unresolved. */
 export function useViewerDateTimeContext(): DateTimeContext | null {
-  return useContext(ViewerTimeContext)
+  return useContext(ViewerTimeContext);
 }

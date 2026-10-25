@@ -1,6 +1,8 @@
-import type { NextConfig } from 'next'
+import type { NextConfig } from "next";
+import path from "node:path";
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: path.resolve(__dirname, "../.."),
   // "standalone" makes `next build` trace every file this app actually
   // needs at runtime (its own compiled code, plus only the node_modules it
   // imports from — not the whole pnpm workspace) into .next/standalone.
@@ -9,30 +11,38 @@ const nextConfig: NextConfig = {
   // a Docker image would have to ship the entire monorepo's node_modules
   // just to run one app — far bigger and slower to build. This only
   // affects `next build` output shape; `next dev` is unaffected.
-  output: 'standalone',
-  transpilePackages: ['@eventorch/ui'],
-  serverExternalPackages: ['msw'],
+  output: "standalone",
+  transpilePackages: [
+    "@eventorch/tool-registry",
+    "@eventorch/tool-venue-rfp",
+    "@eventorch/ui",
+    "@eventorch/icons",
+    "@eventorch/config",
+    "@eventorch/api",
+    "@eventorch/event-documents",
+  ],
+  serverExternalPackages: ["msw"],
   compress: false,
   turbopack: {
     rules: {
-      '*.svg': {
+      "*.svg": {
         loaders: [
           {
-            loader: '@svgr/webpack',
+            loader: "@svgr/webpack",
             options: { svgo: false },
           },
         ],
-        as: '*.js',
+        as: "*.js",
       },
     },
   },
   images: {
     remotePatterns: [
       {
-        hostname: 'res.cloudinary.com',
+        hostname: "res.cloudinary.com",
       },
     ],
   },
-}
+};
 
-export default nextConfig
+export default nextConfig;

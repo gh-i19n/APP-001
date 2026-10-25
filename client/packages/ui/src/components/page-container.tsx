@@ -1,10 +1,9 @@
-import { cn } from "../lib/utils";
 import * as React from "react";
+import { cn } from "../lib/utils";
 
 type PageContainerElement = "div" | "section" | "main";
 
-export interface PageContainerProperties
-  extends React.ComponentProps<"div"> {
+export interface PageContainerProperties extends React.ComponentProps<"div"> {
   /** Semantic wrapper; defaults to `div`. */
   readonly as?: PageContainerElement;
 }

@@ -1,9 +1,9 @@
-import { cn } from '../lib/utils'
-import * as React from 'react'
-import { Icon } from '../lib/icons/icon'
-import type { AnyIconName } from '../lib/icons/types'
-import { NumericText } from './numeric-text'
-import { PanelHeader } from './panel-header'
+import type { AnyIconName } from "@eventorch/icons";
+import { Icon } from "@eventorch/icons";
+import * as React from "react";
+import { cn } from "../lib/utils";
+import { NumericText } from "./numeric-text";
+import { PanelHeader } from "./panel-header";
 
 /** One label/value fact shown in a FactPanel cell. */
 export interface PanelFact {
@@ -12,43 +12,43 @@ export interface PanelFact {
    * read fine as plain label/value pairs (e.g. governance status), in which
    * case no medallion is rendered and the text takes the full cell width.
    */
-  readonly icon?: AnyIconName
+  readonly icon?: AnyIconName;
   /** Muted field name, e.g. "Event date". */
-  readonly label: string
+  readonly label: string;
   /** The captured value, e.g. "Mar 18, 2027". */
-  readonly value: string
+  readonly value: string;
   /** When true the value is tinted as a warning (not yet captured). */
-  readonly missing?: boolean
+  readonly missing?: boolean;
   /** When true the value stays on one line and truncates with an ellipsis. */
-  readonly truncate?: boolean
+  readonly truncate?: boolean;
 }
 
 interface FactPanelProperties {
   /** Muted eyebrow naming the kind of record, e.g. "Planning record". */
-  readonly eyebrow: string
+  readonly eyebrow: string;
   /** The panel heading, e.g. "Event essentials". */
-  readonly title: string
+  readonly title: string;
   /**
    * Optional glyph shown in the header medallion, e.g. a shield for a handover
    * panel. Passed straight to PanelHeader.
    */
-  readonly icon?: React.ReactNode
+  readonly icon?: React.ReactNode;
   /**
    * Optional supporting line under the header, e.g. "Opens when all seven
    * Concept decisions are complete." Sits between the header and the fact band.
    */
-  readonly description?: string
+  readonly description?: string;
   /** Optional id for the heading so a section can be aria-labelledby it. */
-  readonly titleId?: string
+  readonly titleId?: string;
   /** The facts to display. */
-  readonly facts: readonly PanelFact[]
+  readonly facts: readonly PanelFact[];
   /**
    * How many fact columns the grid uses. The `banded` variant supports its
    * established one- or two-column layouts; `overview` supports up to four
    * responsive columns. Below `sm` every variant is a single column. Defaults
    * to 2. Ignored by `plain`, which is always a stacked list.
    */
-  readonly columns?: 1 | 2 | 3 | 4
+  readonly columns?: 1 | 2 | 3 | 4;
   /**
    * How the facts are presented:
    *
@@ -64,7 +64,7 @@ interface FactPanelProperties {
    * - `tiles`: each fact becomes an equal standalone card in a responsive
    *   grid. The panel title and overall state sit above the cards.
    */
-  readonly variant?: 'banded' | 'plain' | 'overview' | 'tiles'
+  readonly variant?: "banded" | "plain" | "overview" | "tiles";
   /**
    * Optional content rendered inside the card, below the facts — e.g. an
    * InlineNotice summarising the panel's overall state. Keeping it inside the
@@ -72,8 +72,8 @@ interface FactPanelProperties {
    * the same record. Available in the `plain` variant, where it shares the
    * card's padding.
    */
-  readonly footer?: React.ReactNode
-  readonly className?: string
+  readonly footer?: React.ReactNode;
+  readonly className?: string;
 }
 
 /**
@@ -100,34 +100,34 @@ export function FactPanel({
   titleId,
   facts,
   columns = 2,
-  variant = 'banded',
+  variant = "banded",
   footer,
   className,
 }: FactPanelProperties) {
-  const isPlain = variant === 'plain'
-  const isOverview = variant === 'overview'
-  const isTiles = variant === 'tiles'
-  const generatedTitleId = React.useId()
-  const headingId = titleId ?? generatedTitleId
+  const isPlain = variant === "plain";
+  const isOverview = variant === "overview";
+  const isTiles = variant === "tiles";
+  const generatedTitleId = React.useId();
+  const headingId = titleId ?? generatedTitleId;
 
   const overviewColumns = {
-    1: 'sm:grid-cols-1',
-    2: 'sm:grid-cols-2',
-    3: 'sm:grid-cols-3',
-    4: 'sm:grid-cols-2 xl:grid-cols-4',
-  }[columns]
+    1: "sm:grid-cols-1",
+    2: "sm:grid-cols-2",
+    3: "sm:grid-cols-3",
+    4: "sm:grid-cols-2 xl:grid-cols-4",
+  }[columns];
 
   return (
     <section
       aria-labelledby={headingId}
       className={cn(
-        !isTiles && 'overflow-hidden border border-border bg-surface',
-        !isTiles && (isOverview ? 'rounded-xl' : 'rounded-lg'),
+        !isTiles && "overflow-hidden border border-border bg-surface",
+        !isTiles && (isOverview ? "rounded-xl" : "rounded-lg"),
         // The plain variant keeps everything inside one padded card, so it
         // carries the bottom padding here; the banded variant closes on its
         // tinted band instead.
-        isPlain && 'px-5 py-5 sm:px-6',
-        isOverview && 'flex flex-col',
+        isPlain && "px-5 py-5 sm:px-6",
+        isOverview && "flex flex-col",
         className,
       )}
     >
@@ -137,24 +137,24 @@ export function FactPanel({
           handover panel's unlock condition). */}
       <div
         className={cn(
-          !isPlain && !isOverview && !isTiles && 'px-5 pt-5 sm:px-6',
-          isOverview && 'px-5 py-5 sm:px-6',
+          !isPlain && !isOverview && !isTiles && "px-5 pt-5 sm:px-6",
+          isOverview && "px-5 py-5 sm:px-6",
           isTiles &&
-            'mb-3 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between',
+            "mb-3 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between",
         )}
       >
         <PanelHeader
-          className={cn(isOverview && '[&_h2]:text-base')}
+          className={cn(isOverview && "[&_h2]:text-base")}
           eyebrow={eyebrow}
           icon={icon}
           title={title}
           titleId={headingId}
         />
         {description && (
-          <p className={cn('mt-2 text-xs leading-relaxed')}>{description}</p>
+          <p className={cn("mt-2 text-xs leading-relaxed")}>{description}</p>
         )}
         {isTiles && footer ? (
-          <div className={cn('shrink-0')}>{footer}</div>
+          <div className={cn("shrink-0")}>{footer}</div>
         ) : null}
       </div>
 
@@ -162,34 +162,34 @@ export function FactPanel({
         /* Tiles variant — equal cards modelled on the portfolio summary grid.
            Each definition remains a label/value pair, while its icon moves to
            the top-right to keep the values aligned and easy to compare. */
-        <dl className={cn('grid gap-4', overviewColumns)}>
+        <dl className={cn("grid gap-4", overviewColumns)}>
           {facts.map((fact) => (
             <div
               className={cn(
-                'flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5',
+                "flex min-w-0 flex-col rounded-lg border border-border bg-surface p-5",
               )}
               key={fact.label}
             >
-              <div className={cn('flex items-center gap-3')}>
+              <div className={cn("flex items-center gap-3")}>
                 {fact.icon && (
                   <span
-                    aria-hidden='true'
+                    aria-hidden="true"
                     className={cn(
-                      'grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                      "grid size-8 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted",
                     )}
                   >
                     <Icon name={fact.icon} size={16} />
                   </span>
                 )}
-                <dt className={cn('text-sm text-foreground-muted')}>
+                <dt className={cn("text-sm text-foreground-muted")}>
                   {fact.label}
                 </dt>
               </div>
               <dd
                 className={cn(
-                  'mt-auto pt-6 text-base font-semibold',
-                  fact.truncate ? 'truncate' : 'break-words',
-                  fact.missing && 'text-warning',
+                  "mt-auto pt-6 text-base font-semibold",
+                  fact.truncate ? "truncate" : "break-words",
+                  fact.missing && "text-warning",
                 )}
                 title={fact.truncate ? fact.value : undefined}
               >
@@ -204,33 +204,33 @@ export function FactPanel({
            the card regions are divided. */
         <dl
           className={cn(
-            'grid gap-x-8 gap-y-5 border-t border-border px-5 py-5 sm:px-6',
+            "grid gap-x-8 gap-y-5 border-t border-border px-5 py-5 sm:px-6",
             overviewColumns,
           )}
         >
           {facts.map((fact) => (
             <div
-              className={cn('flex min-w-0 items-start gap-3')}
+              className={cn("flex min-w-0 items-start gap-3")}
               key={fact.label}
             >
               {fact.icon ? (
                 <span
-                  aria-hidden='true'
+                  aria-hidden="true"
                   className={cn(
-                    'grid size-9 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted',
+                    "grid size-9 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted",
                   )}
                 >
                   <Icon name={fact.icon} size={16} />
                 </span>
               ) : null}
-              <div className={cn('min-w-0')}>
-                <dt className={cn('text-xs font-normal text-foreground-muted')}>
+              <div className={cn("min-w-0")}>
+                <dt className={cn("text-xs font-normal text-foreground-muted")}>
                   {fact.label}
                 </dt>
                 <dd
                   className={cn(
-                    'mt-1 break-words text-sm font-semibold text-foreground',
-                    fact.missing && 'text-warning',
+                    "mt-1 break-words text-sm font-semibold text-foreground",
+                    fact.missing && "text-warning",
                   )}
                 >
                   <NumericText>{fact.value}</NumericText>
@@ -243,27 +243,27 @@ export function FactPanel({
         /* Plain variant — a quiet divide-y list, no tint, sharing the card's
            padding. Reads as a light status checklist rather than a heavy
            record band. */
-        <dl className={cn('mt-4 divide-y divide-border')}>
+        <dl className={cn("mt-4 divide-y divide-border")}>
           {facts.map((fact) => (
             <div
-              className={cn('flex items-start gap-3 py-3 first:pt-0')}
+              className={cn("flex items-start gap-3 py-3 first:pt-0")}
               key={fact.label}
             >
               {fact.icon ? (
                 <Icon
-                  className={cn('mt-0.5 shrink-0 text-foreground-muted')}
+                  className={cn("mt-0.5 shrink-0 text-foreground-muted")}
                   name={fact.icon}
                   size={15}
                 />
               ) : null}
-              <div className={cn('min-w-0 flex-1')}>
-                <dt className={cn('text-xs font-normal text-foreground-muted')}>
+              <div className={cn("min-w-0 flex-1")}>
+                <dt className={cn("text-xs font-normal text-foreground-muted")}>
                   {fact.label}
                 </dt>
                 <dd
                   className={cn(
-                    'mt-1 truncate text-sm font-semibold text-foreground',
-                    fact.missing && 'text-warning',
+                    "mt-1 truncate text-sm font-semibold text-foreground",
+                    fact.missing && "text-warning",
                   )}
                 >
                   <NumericText>{fact.value}</NumericText>
@@ -280,45 +280,45 @@ export function FactPanel({
            rounds the band off cleanly. */
         <dl
           className={cn(
-            'mt-4 grid border-t border-border bg-surface-subtle',
-            footer && 'border-b',
-            columns === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-1',
+            "mt-4 grid border-t border-border bg-surface-subtle",
+            footer && "border-b",
+            columns === 2 ? "sm:grid-cols-2" : "sm:grid-cols-1",
           )}
         >
           {facts.map((fact, index) => (
             <div
               className={cn(
-                'flex min-w-0 items-start gap-3 px-5 py-4 sm:px-6',
+                "flex min-w-0 items-start gap-3 px-5 py-4 sm:px-6",
                 // A top border on every cell after the first draws the
                 // horizontal dividers; from sm the second column of each row
                 // drops its top border and takes a left border instead, so the
                 // grid is cleanly ruled in both axes.
-                index > 0 && 'border-t border-border',
+                index > 0 && "border-t border-border",
                 columns === 2 &&
                   index % 2 === 1 &&
-                  'sm:border-l sm:border-border',
-                columns === 2 && index >= 2 && 'sm:border-t sm:border-border',
-                columns === 2 && index < 2 && 'sm:border-t-0',
+                  "sm:border-l sm:border-border",
+                columns === 2 && index >= 2 && "sm:border-t sm:border-border",
+                columns === 2 && index < 2 && "sm:border-t-0",
               )}
               key={fact.label}
             >
               {fact.icon ? (
                 <span
                   className={cn(
-                    'mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-foreground-muted',
+                    "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-foreground-muted",
                   )}
                 >
                   <Icon name={fact.icon} size={15} />
                 </span>
               ) : null}
-              <div className={cn('min-w-0')}>
-                <dt className={cn('text-xs font-normal text-foreground-muted')}>
+              <div className={cn("min-w-0")}>
+                <dt className={cn("text-xs font-normal text-foreground-muted")}>
                   {fact.label}
                 </dt>
                 <dd
                   className={cn(
-                    'mt-1 truncate text-base font-semibold text-foreground',
-                    fact.missing && 'text-warning',
+                    "mt-1 truncate text-base font-semibold text-foreground",
+                    fact.missing && "text-warning",
                   )}
                 >
                   <NumericText>{fact.value}</NumericText>
@@ -337,14 +337,14 @@ export function FactPanel({
         <div
           className={cn(
             isOverview
-              ? 'mt-auto border-t border-border bg-surface-subtle px-5 py-3.5 sm:px-6'
-              : 'mt-5',
-            !isPlain && !isOverview && 'px-5 pb-5 sm:px-6',
+              ? "mt-auto border-t border-border bg-surface-subtle px-5 py-3.5 sm:px-6"
+              : "mt-5",
+            !isPlain && !isOverview && "px-5 pb-5 sm:px-6",
           )}
         >
           {footer}
         </div>
       ) : null}
     </section>
-  )
+  );
 }

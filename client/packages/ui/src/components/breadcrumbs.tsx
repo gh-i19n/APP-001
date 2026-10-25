@@ -1,10 +1,10 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment } from "react";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Button } from "./button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,7 +12,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "./breadcrumb";
+} from "../primitives/breadcrumb";
 
 export interface BreadcrumbTrailItem {
   readonly label: string;

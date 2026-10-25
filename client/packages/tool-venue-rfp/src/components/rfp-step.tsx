@@ -1,10 +1,10 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
+import { Separator } from "@eventorch/ui/primitives/separator";
+import { Textarea } from "@eventorch/ui/primitives/textarea";
 import { useState } from "react";
-import { Button } from "@eventorch/ui/components/button";
-import { Separator } from "@eventorch/ui/components/separator";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useWizard } from "../context";
 import { generateRfpDocument } from "../generate-rfp";
 

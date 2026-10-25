@@ -24,7 +24,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts"]
+      "inputs": ["$TURBO_DEFAULT$", "vitest.config.ts"],
+      "dependsOn": ["^typecheck"]
     },
     "test:watch": {
       "cache": false,

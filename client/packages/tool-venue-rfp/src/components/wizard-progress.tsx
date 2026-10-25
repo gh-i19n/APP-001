@@ -1,7 +1,7 @@
 "use client";
 
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
 import { STEP_ORDER, useWizard } from "../context";
 import type { WizardStep } from "../types";
@@ -33,7 +33,7 @@ export function WizardProgress() {
 
         return (
           <div key={step} className="flex items-center flex-1">
-            <MainButton
+            <ActionButton
               type="button"
               variant="ghost"
               isDisabled={!isReachable}
@@ -72,7 +72,7 @@ export function WizardProgress() {
               <span className="text-xs font-medium leading-tight">
                 {meta.label}
               </span>
-            </MainButton>
+            </ActionButton>
 
             {idx < STEP_ORDER.length - 1 && (
               <div

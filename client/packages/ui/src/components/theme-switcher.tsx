@@ -1,15 +1,15 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import { useTheme } from "next-themes";
-import { Button } from "./button";
+import { cn } from "../lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "./dropdown-menu";
-import { Icon } from "../lib/icons/icon";
-import { cn } from "../lib/utils";
+} from "../primitives/dropdown-menu";
 
 export interface ThemeSwitcherProperties {
   /** Classes merged onto the trigger button (e.g. `size-8` to match a navbar). */

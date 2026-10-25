@@ -43,7 +43,7 @@ public class PasswordRecoveryService {
     @Value("${eventorch.app-url:http://localhost:3003}")
     private String appUrl;
 
-    @Value("${eventorch.vendor-portal-url:http://localhost:3005}")
+    @Value("${eventorch.vendor-portal-url:http://localhost:3008}")
     private String vendorUrl;
 
     public boolean available() {

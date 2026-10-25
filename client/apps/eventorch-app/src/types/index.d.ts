@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { CarouselApi } from "@eventorch/ui/primitives/carousel";
+import type { EmblaOptionsType, EmblaPluginType } from "embla-carousel";
 import {
   ChangeEventHandler,
   FocusEventHandler,
   HTMLAttributes,
   MouseEventHandler,
   ReactNode,
-} from 'react';
-import type { CarouselApi } from '@eventorch/ui/components/carousel';
-import type { EmblaOptionsType, EmblaPluginType } from 'embla-carousel';
+} from "react";
 
 declare global {
   interface LogoProperties {
@@ -23,7 +23,7 @@ declare global {
   interface InputProperties {
     label?: string;
     isRequired?: boolean;
-    state?: 'default' | 'primary' | 'error';
+    state?: "default" | "primary" | "error";
     name?: string;
     placeholder: string;
     type?: string;
@@ -40,7 +40,7 @@ declare global {
     id: number;
     title: string;
     href: string;
-    type: 'link' | 'dropdown';
+    type: "link" | "dropdown";
     subLinks?: Array<{
       id: number;
       title: string;
@@ -62,7 +62,7 @@ declare global {
     label?: string;
     labelDetailedNode?: ReactNode;
     name: string;
-    type?: 'text' | 'textarea' | 'select' | 'number' | 'password' | 'email';
+    type?: "text" | "textarea" | "select" | "number" | "password" | "email";
     placeholder?: string;
     required?: boolean;
     disabled?: boolean;
@@ -82,7 +82,7 @@ declare global {
     showNavigation?: boolean;
     showPagination?: boolean;
     showScrollbar?: boolean;
-    navigationVariant?: 'default' | 'minimal' | 'none';
+    navigationVariant?: "default" | "minimal" | "none";
     navigationSize?: number;
     navigationOffset?: number;
     className?: string;

@@ -1,14 +1,14 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
 import { useId, type ReactNode } from "react";
+import { cn } from "../lib/utils";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@eventorch/ui/components/collapsible";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { cn } from "@eventorch/ui/lib/utils";
+} from "../primitives/collapsible";
+import { ActionButton } from "./action-button";
 
 interface FormDisclosureProperties {
   readonly title: string;
@@ -40,7 +40,7 @@ export function FormDisclosure({
     >
       <div className="flex flex-col gap-0 py-3">
         <CollapsibleTrigger asChild>
-          <MainButton
+          <ActionButton
             aria-describedby={descriptionId}
             className="h-auto w-full justify-between gap-3 rounded-md px-0 py-0 text-left hover:bg-transparent"
             type="button"
@@ -66,7 +66,7 @@ export function FormDisclosure({
               name="ArrowDown2"
               size={16}
             />
-          </MainButton>
+          </ActionButton>
         </CollapsibleTrigger>
         <p className="text-sm text-foreground-muted" id={descriptionId}>
           {description}

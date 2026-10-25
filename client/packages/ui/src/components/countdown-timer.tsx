@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Icon } from "../lib/icons/icon";
-import { MainButton } from "../lib/button";
+import { Icon } from "@eventorch/icons";
+import { useEffect, useState } from "react";
 import { calendarDateToLocalDate } from "../lib/utils/date-time";
+import { ActionButton } from "./action-button";
 
 interface TimeLeft {
   days: number;
@@ -58,7 +58,7 @@ function CountdownTimer({ startDate }: CountdownTimerProps) {
 
   return (
     <div className="inline-flex items-center gap-1.5 shrink-0">
-      <MainButton
+      <ActionButton
         type="button"
         variant="ghost"
         size="icon"
@@ -67,7 +67,7 @@ function CountdownTimer({ startDate }: CountdownTimerProps) {
         onClick={() => setVisible((v) => !v)}
       >
         <Icon name={visible ? "Eye" : "EyeSlash"} size={13} />
-      </MainButton>
+      </ActionButton>
       {visible && (
         <div className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-border bg-surface">
           {timeLeft ? (

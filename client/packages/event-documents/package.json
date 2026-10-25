@@ -1,0 +1,33 @@
+{
+  "name": "@eventorch/event-documents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./components/*": "./src/components/*.tsx",
+    "./utilities/*": "./src/utilities/*.ts",
+    "./big-idea-document": "./src/big-idea-document.tsx",
+    "./brief-understanding-document": "./src/brief-understanding-document.tsx"
+  },
+  "scripts": {
+    "lint": "eslint ./src --max-warnings=0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@eventorch/api": "workspace:*",
+    "@eventorch/icons": "workspace:*",
+    "@eventorch/ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "devDependencies": {
+    "@eventorch/eslint-config": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
+    "@types/node": "^20.19.9",
+    "@types/react": "^19.1.9",
+    "eslint": "^9.32.0",
+    "typescript": "^5.9.2"
+  }
+}

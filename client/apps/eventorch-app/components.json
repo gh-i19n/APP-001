@@ -11,11 +11,11 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "src/components",
+    "components": "@eventorch/ui/components",
     "utils": "@eventorch/ui/lib/utils",
-    "ui": "@eventorch/ui/components",
+    "ui": "@eventorch/ui/primitives",
     "lib": "src/lib",
     "hooks": "@eventorch/ui/hooks"
   },
-  "iconLibrary": "lucide"
+  "iconLibrary": "tabler"
 }

@@ -1,5 +1,5 @@
-import { cn } from "../lib/utils";
 import * as React from "react";
+import { cn } from "../lib/utils";
 
 /**
  * PanelHeader — the standard header row at the top of a content card/panel.

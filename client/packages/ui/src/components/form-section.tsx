@@ -1,5 +1,5 @@
-import { cn } from '../lib/utils'
-import type { ReactNode } from 'react'
+import type { ReactNode } from "react";
+import { cn } from "../lib/utils";
 
 /**
  * FormSection — the standard labelled section inside a long form.
@@ -22,16 +22,16 @@ import type { ReactNode } from 'react'
  */
 interface FormSectionProperties {
   /** The section title, e.g. "Essentials". */
-  title: string
+  title: string;
   /** Optional one-line description under the title. */
-  description?: string
+  description?: string;
   /** The fields (or any content) belonging to this section. */
-  children: ReactNode
+  children: ReactNode;
   /** Heading level: `2` on a page, `3` inside a dialog. Defaults to `2`. */
-  headingLevel?: 2 | 3
+  headingLevel?: 2 | 3;
   /** Render a top hairline above the section. Defaults to `true`; pass `false` for the first section of a form. */
-  divider?: boolean
-  className?: string
+  divider?: boolean;
+  className?: string;
 }
 
 /** Renders a labelled form section from props. */
@@ -43,16 +43,20 @@ export function FormSection({
   divider = true,
   className,
 }: FormSectionProperties) {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
-    <section className={cn(divider && 'border-t border-border pt-4', className)}>
+    <section
+      className={cn(divider && "border-t border-border pt-4", className)}
+    >
       <div className="space-y-1">
-        <Heading className="text-sm font-semibold text-foreground">{title}</Heading>
+        <Heading className="text-sm font-semibold text-foreground">
+          {title}
+        </Heading>
         {description ? (
           <p className="text-xs text-foreground-muted">{description}</p>
         ) : null}
       </div>
       <div className="mt-3">{children}</div>
     </section>
-  )
+  );
 }

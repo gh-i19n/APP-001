@@ -47,7 +47,7 @@ public class ProviderInvitationService {
     @Value("${eventorch.invitations.ttl:PT72H}")
     private Duration invitationTtl;
 
-    @Value("${eventorch.vendor-portal-url:http://localhost:3005}")
+    @Value("${eventorch.vendor-portal-url:http://localhost:3008}")
     private String vendorPortalUrl;
 
     @Transactional

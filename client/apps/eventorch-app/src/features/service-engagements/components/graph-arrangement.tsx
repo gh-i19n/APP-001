@@ -1,0 +1,191 @@
+"use client";
+
+import type { AnyIconName } from "@eventorch/icons";
+import { Icon } from "@eventorch/icons";
+import { cn } from "@eventorch/ui/lib/utils";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@eventorch/ui/primitives/toggle-group";
+
+const solidActiveClassName =
+  "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground";
+
+/** How service nodes are grouped and emphasised on the planning graph canvas. */
+export type GraphArrangement = "capability" | "timeline" | "critical-path";
+
+export const GRAPH_ARRANGEMENTS: readonly {
+  readonly value: GraphArrangement;
+  readonly label: string;
+  readonly icon: AnyIconName;
+}[] = [
+  { value: "capability", label: "Capability", icon: "Element3" },
+  { value: "timeline", label: "Timeline", icon: "Calendar" },
+  { value: "critical-path", label: "Critical path", icon: "TrendUp" },
+];
+
+export function ArrangementToggle({
+  activeStyle = "solid",
+  className,
+  onChange,
+  value,
+}: {
+  readonly activeStyle?: "default" | "solid";
+  readonly className?: string;
+  readonly onChange: (value: GraphArrangement) => void;
+  readonly value: GraphArrangement;
+}) {
+  return (
+    <ToggleGroup
+      aria-label="Arrange graph"
+      className={className}
+      onValueChange={(next) => {
+        if (next) onChange(next as GraphArrangement);
+      }}
+      size="sm"
+      type="single"
+      value={value}
+      variant="outline"
+    >
+      {GRAPH_ARRANGEMENTS.map((arrangement) => (
+        <ToggleGroupItem
+          aria-label={`Arrange by ${arrangement.label}`}
+          className={cn(
+            "px-3",
+            activeStyle === "solid" && solidActiveClassName,
+          )}
+          key={arrangement.value}
+          value={arrangement.value}
+        >
+          <Icon name={arrangement.icon} size={13} />
+          <span className="text-xs">{arrangement.label}</span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/**
+ * Direction the dependency flow runs. "LR" stacks lanes top-to-bottom (taller
+ * graph); "TB" places lanes side by side (wider graph) to suit wide screens.
+ */
+export type GraphOrientation = "LR" | "TB";
+
+const GRAPH_ORIENTATIONS: readonly {
+  readonly value: GraphOrientation;
+  readonly label: string;
+  readonly ariaLabel: string;
+}[] = [
+  {
+    value: "LR",
+    label: "Rows",
+    ariaLabel: "Lanes stacked in rows (horizontal flow)",
+  },
+  {
+    value: "TB",
+    label: "Columns",
+    ariaLabel: "Lanes side by side in columns (vertical flow)",
+  },
+];
+
+export function OrientationToggle({
+  activeStyle = "solid",
+  className,
+  onChange,
+  value,
+}: {
+  readonly activeStyle?: "default" | "solid";
+  readonly className?: string;
+  readonly onChange: (value: GraphOrientation) => void;
+  readonly value: GraphOrientation;
+}) {
+  return (
+    <ToggleGroup
+      aria-label="Set graph flow direction"
+      className={className}
+      onValueChange={(next) => {
+        if (next) onChange(next as GraphOrientation);
+      }}
+      size="sm"
+      type="single"
+      value={value}
+      variant="outline"
+    >
+      {GRAPH_ORIENTATIONS.map((orientation) => (
+        <ToggleGroupItem
+          aria-label={orientation.ariaLabel}
+          className={cn(
+            "px-3",
+            activeStyle === "solid" && solidActiveClassName,
+          )}
+          key={orientation.value}
+          value={orientation.value}
+        >
+          <span className="text-xs">{orientation.label}</span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** Optional relationship layers drawn on top of the service layout. */
+export type GraphOverlay = "risks" | "blockers";
+
+const GRAPH_OVERLAYS: readonly {
+  readonly value: GraphOverlay;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly icon: AnyIconName;
+}[] = [
+  {
+    value: "risks",
+    label: "Risks",
+    ariaLabel: "Toggle risks overlay",
+    icon: "Danger",
+  },
+  {
+    value: "blockers",
+    label: "Must happen first",
+    ariaLabel: "Highlight links that must happen first",
+    icon: "Diagram",
+  },
+];
+
+export function OverlayToggle({
+  activeStyle = "solid",
+  className,
+  onChange,
+  value,
+}: {
+  readonly activeStyle?: "default" | "solid";
+  readonly className?: string;
+  readonly onChange: (value: GraphOverlay[]) => void;
+  readonly value: readonly GraphOverlay[];
+}) {
+  return (
+    <ToggleGroup
+      aria-label="Highlight graph information"
+      className={className}
+      onValueChange={(next) => onChange(next as GraphOverlay[])}
+      size="sm"
+      type="multiple"
+      value={[...value]}
+      variant="outline"
+    >
+      {GRAPH_OVERLAYS.map((overlay) => (
+        <ToggleGroupItem
+          aria-label={overlay.ariaLabel}
+          className={cn(
+            "px-3",
+            activeStyle === "solid" && solidActiveClassName,
+          )}
+          key={overlay.value}
+          value={overlay.value}
+        >
+          <Icon name={overlay.icon} size={13} />
+          <span className="text-xs">{overlay.label}</span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}

@@ -1,12 +1,12 @@
 "use client";
 
-import { Badge } from "@eventorch/ui/components/badge";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Separator } from "@eventorch/ui/components/separator";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn } from "@eventorch/ui/lib/utils";
+import { Icon } from "@eventorch/icons";
 import type { ServiceBrief } from "@eventorch/tool-registry";
+import { ActionButton } from "@eventorch/ui/components/action-button";
+import { cn } from "@eventorch/ui/lib/utils";
+import { Badge } from "@eventorch/ui/primitives/badge";
+import { Separator } from "@eventorch/ui/primitives/separator";
+import { Textarea } from "@eventorch/ui/primitives/textarea";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS } from "../types";
 
@@ -142,7 +142,9 @@ export function DecisionStep({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <p className="text-sm font-medium text-foreground">Final venue selection</p>
+        <p className="text-sm font-medium text-foreground">
+          Final venue selection
+        </p>
         <p className="text-xs text-foreground-muted mt-0.5">
           Select the winning venue to generate the service brief sent to
           coordination.
@@ -163,7 +165,7 @@ export function DecisionStep({
           {candidates.map((c) => {
             const isSelected = state.selectedVenueId === c.id;
             return (
-              <MainButton
+              <ActionButton
                 key={c.id}
                 type="button"
                 variant="ghost"
@@ -215,7 +217,7 @@ export function DecisionStep({
                     <Icon name="Check" size={11} className="text-surface" />
                   )}
                 </div>
-              </MainButton>
+              </ActionButton>
             );
           })}
         </div>
@@ -243,7 +245,7 @@ export function DecisionStep({
       <Separator />
 
       <div className="flex items-center justify-between">
-        <MainButton
+        <ActionButton
           type="button"
           variant="ghost"
           icon={<Icon name="ArrowLeft" size={14} />}
@@ -251,9 +253,9 @@ export function DecisionStep({
           onClick={() => dispatch({ type: "SET_STEP", step: "proposals" })}
         >
           Back
-        </MainButton>
+        </ActionButton>
 
-        <MainButton
+        <ActionButton
           type="button"
           isDisabled={!canGenerate}
           onClick={generateBrief}
@@ -262,7 +264,7 @@ export function DecisionStep({
           isLeftIconVisible
         >
           Generate venue brief
-        </MainButton>
+        </ActionButton>
       </div>
     </div>
   );
