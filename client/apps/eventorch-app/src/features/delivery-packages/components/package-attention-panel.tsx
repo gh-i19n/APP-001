@@ -6,7 +6,6 @@ import type {
   PackageTask,
 } from "@eventorch/api/contracts/coordination-commercial";
 import type { EventTeamMemberResponse } from "@eventorch/api/contracts/corporate-planning";
-import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -49,20 +48,7 @@ export function PackageAttentionPanel({
 
   return (
     <section className={cn("mt-6")} aria-label="Package attention">
-      <InlineNotice
-        icon={
-          <Icon
-            name={
-              summary.state === "BLOCKED" || summary.state === "NEEDS_ATTENTION"
-                ? "Danger"
-                : "Info"
-            }
-            size={16}
-          />
-        }
-        title={stateTitle}
-        tone={stateTone}
-      >
+      <InlineNotice title={stateTitle} tone={stateTone}>
         <p className={cn("m-0 mt-1 text-sm text-foreground-muted")}>
           {summary.nextAction}
         </p>

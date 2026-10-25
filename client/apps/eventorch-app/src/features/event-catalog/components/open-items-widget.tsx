@@ -171,7 +171,6 @@ export function OpenItemsWidget() {
       >
         {myWork.isError ? (
           <InlineNotice
-            icon={<Icon name="Warning2" size={16} />}
             title={
               myWork.data
                 ? "Your tasks could not be refreshed"
@@ -194,7 +193,6 @@ export function OpenItemsWidget() {
         ) : null}
         {myIssues.isError ? (
           <InlineNotice
-            icon={<Icon name="Warning2" size={16} />}
             title={
               myIssues.data
                 ? "Your questions could not be refreshed"

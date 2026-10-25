@@ -7,6 +7,8 @@ export const ILLUSTRATION_COLOURS = {
   accentStrong: "var(--foreground-muted)",
   warning: "var(--warning)",
   error: "var(--danger)",
+  info: "var(--info-blue)",
+  neutral: "var(--foreground-muted)",
   primary: "var(--primary)",
   primaryShade: "color-mix(in srgb, var(--primary) 72%, black)",
   primaryTint: "color-mix(in srgb, var(--primary) 82%, white)",

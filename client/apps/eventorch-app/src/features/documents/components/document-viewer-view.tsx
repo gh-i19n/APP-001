@@ -307,11 +307,7 @@ export function DocumentViewerView() {
     <DesignShell active="documents">
       <PageContainer as="section" className="pb-14 pt-6 lg:pb-16">
         {documentQuery.isError ? (
-          <InlineNotice
-            icon={<Icon name="Warning2" size={16} />}
-            title="Document could not be loaded"
-            tone="danger"
-          >
+          <InlineNotice title="Document could not be loaded" tone="danger">
             {documentQuery.error instanceof Error
               ? documentQuery.error.message
               : "Return to Documents and try again."}
@@ -378,7 +374,6 @@ export function DocumentViewerView() {
                 {contentQuery.isError ? (
                   <InlineNotice
                     className="m-5"
-                    icon={<Icon name="Warning2" size={16} />}
                     title="Preview could not be loaded"
                     tone="danger"
                   >

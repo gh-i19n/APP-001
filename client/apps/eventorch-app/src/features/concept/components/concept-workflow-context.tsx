@@ -15,7 +15,6 @@ import {
 } from "@/features/concept/utilities/concept-workflow-model";
 import { useCoordinationCommercialWorkspace } from "@/features/delivery-packages/hooks/use-planning";
 import { usePlanningDashboardSnapshotByEvent } from "@/features/event-workspace/hooks/use-planning";
-import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
@@ -123,7 +122,6 @@ export function ConceptWorkflowContext({
       {latestApproval?.status === "SENT" ? (
         <InlineNotice
           className="mt-3"
-          icon={<Icon name="Info" size={15} />}
           title="The Concept is with the client"
           tone="info"
         >

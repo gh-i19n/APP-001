@@ -335,7 +335,6 @@ export function ConceptApprovalPipeline({
       <div>
         <InlineNotice
           className={cn("mt-8")}
-          icon={<Icon name="Warning2" size={15} />}
           title="Concept approval could not be loaded"
           tone="danger"
         >
@@ -587,9 +586,6 @@ export function ConceptApprovalPipeline({
           {packageReady ? (
             <InlineNotice
               className={cn("mt-5")}
-              icon={
-                <Icon name={conceptLocked ? "TickCircle" : "Info"} size={15} />
-              }
               title={
                 conceptLocked
                   ? "Approved baseline locked"

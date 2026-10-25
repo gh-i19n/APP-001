@@ -178,11 +178,7 @@ export function CreateEventForm({
   return (
     <div className="space-y-5">
       {rootError ? (
-        <InlineNotice
-          icon={<Icon name="Danger" size={16} />}
-          title="The event could not be created"
-          tone="danger"
-        >
+        <InlineNotice title="The event could not be created" tone="danger">
           {rootError}
         </InlineNotice>
       ) : null}
@@ -216,7 +212,6 @@ export function CreateEventForm({
                       {group.key === "planning" && isMembersError ? (
                         <InlineNotice
                           className="mb-4"
-                          icon={<Icon name="Warning2" size={16} />}
                           title="Organization planners could not be loaded"
                           tone="danger"
                         >

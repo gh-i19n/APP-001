@@ -5,7 +5,6 @@ import {
   isBriefDriftContradiction,
   type ContradictionEntry,
 } from "@eventorch/event-documents/utilities/brief-understanding-contradiction";
-import { Icon } from "@eventorch/icons";
 import {
   InlineNotice,
   InlineNoticeDescription,
@@ -65,7 +64,6 @@ export function UnderstandingActionCard({
     <div className={cn("mb-10 space-y-4")}>
       {eventId && contradictionCount > 0 && !dockedBriefNotice ? (
         <InlineNotice
-          icon={<Icon name="Warning2" size={14} />}
           title={`${contradictionCount} brief contradiction${contradictionCount === 1 ? "" : "s"} need attention`}
           tone="warning"
         >

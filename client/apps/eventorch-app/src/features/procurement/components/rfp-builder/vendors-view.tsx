@@ -261,7 +261,6 @@ export function VendorsView() {
           {isError ? (
             <InlineNotice
               className="mt-6"
-              icon={<Icon name="Warning2" size={16} />}
               title="Vendor procurement could not be loaded"
               tone="danger"
             >

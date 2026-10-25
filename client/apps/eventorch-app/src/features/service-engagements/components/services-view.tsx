@@ -801,7 +801,6 @@ export function ServicesView() {
           {registerError ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Service progress could not be loaded"
               tone="danger"
             >
@@ -829,7 +828,6 @@ export function ServicesView() {
           {!registerLoading && !registerError && procurementQuery.isError ? (
             <InlineNotice
               className={cn("mt-4")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Supplier progress could not be refreshed"
               tone="warning"
             >
@@ -853,7 +851,6 @@ export function ServicesView() {
           {teamQuery.isError ? (
             <InlineNotice
               className={cn("mt-4")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Coordinator names could not be loaded"
               tone="warning"
             >

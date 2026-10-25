@@ -211,7 +211,7 @@ Focus rings are not elevation. They are interaction indicators and use the `ring
 - `client/packages/ui/src/styles/base.css` owns global typography and native element behavior.
 - `client/packages/ui/src/primitives/` owns shadcn/Radix primitives; `components/` owns reusable compositions and their complete interaction states.
 - `client/packages/icons/` is the only icon source; its Tabler-backed semantic exports and typed catalogue are consumed through `@eventorch/icons`.
-- `client/packages/ui/src/illustrations/` owns selected, licensed artwork for prominent page and panel states. Artwork follows semantic light/dark tokens and never replaces a compact interface icon.
+- `client/packages/ui/src/illustrations/` owns selected, licensed artwork for prominent page and panel states and compact status visuals in `InlineNotice`. Artwork follows semantic light/dark tokens and replaces status icons in notices; controls and navigation continue to use the shared icon registry.
 - Feature modules compose these primitives and may not introduce raw color, radius, shadow, font, or focus values.
 - `components.json` uses the `new-york` style, neutral base, CSS variables, and the shared UI aliases.
 

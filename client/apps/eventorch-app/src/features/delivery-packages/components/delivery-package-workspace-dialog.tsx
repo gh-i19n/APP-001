@@ -82,6 +82,8 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import { AttentionNeededIllustration } from "@eventorch/ui/illustrations/attention-needed-illustration";
+import { EmptyReviewQueueIllustration } from "@eventorch/ui/illustrations/empty-review-queue-illustration";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
@@ -1023,18 +1025,13 @@ export function DeliveryPackageWorkspaceDialog({
 
             <div className={cn("space-y-5 py-5")}>
               {approvedPlanNeedsReview ? (
-                <InlineNotice
-                  icon={<Icon name="Warning2" size={16} />}
-                  title="Approved plan needs review"
-                  tone="warning"
-                >
+                <InlineNotice title="Approved plan needs review" tone="warning">
                   Current readiness checks no longer pass for this approved
                   package. A Lead Planner must reopen it before its preparation
                   dates or service event coverage can be corrected.
                 </InlineNotice>
               ) : confirmedPlanLocked ? (
                 <InlineNotice
-                  icon={<Icon name="Info" size={16} />}
                   title="This package is part of the approved plan"
                   tone="info"
                 >
@@ -1047,7 +1044,6 @@ export function DeliveryPackageWorkspaceDialog({
                 !deliveryPackage.submissionReadiness &&
                 !hasReviewFeedback ? (
                 <InlineNotice
-                  icon={<Icon name="Warning2" size={16} />}
                   title="Submission readiness is unavailable"
                   tone="warning"
                   actions={
@@ -1070,12 +1066,6 @@ export function DeliveryPackageWorkspaceDialog({
                 authorizationSnapshot?.role === "LEAD_PLANNER" &&
                 !isCurrentPackageLead ? (
                 <InlineNotice
-                  icon={
-                    <Icon
-                      name={blockedOnCommercialAgreement ? "Wallet" : "Clock"}
-                      size={16}
-                    />
-                  }
                   title={
                     hasReviewFeedback
                       ? `Waiting for ${accountable ? memberName(teamMembers, accountable.teamMemberId) : "a Package Lead"}`
@@ -1100,15 +1090,12 @@ export function DeliveryPackageWorkspaceDialog({
               ) : !coordinationComplete && !awaitingPackageLeadSubmission ? (
                 <InlineNotice
                   aria-label="Package status and actions"
-                  icon={
-                    <Icon
-                      name={
-                        hasReviewFeedback || nextReadinessCheck
-                          ? "Warning2"
-                          : "Info"
-                      }
-                      size={16}
-                    />
+                  illustration={
+                    hasReviewFeedback || nextReadinessCheck ? (
+                      <AttentionNeededIllustration />
+                    ) : (
+                      <EmptyReviewQueueIllustration />
+                    )
                   }
                   title={
                     hasReviewFeedback

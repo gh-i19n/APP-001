@@ -42,7 +42,7 @@ The UI package uses `primitives` for shadcn building blocks and `components` for
 
 Import icons through `@eventorch/icons`. Stable catalogue names support data-driven navigation; semantic exports such as `DeliveryPackageIcon` and `PendingReviewIcon` support purposeful compositions. `@eventorch/icons/glyphs` is the controlled drawing interface used by UI internals. Decorative icons are hidden from assistive technology and icon-only controls have accessible names.
 
-`StateNotice` presents a whole page/panel outcome with an illustration and recovery actions. `EmptyState` handles empty collections and `LoadingPlaceholder` supplies an accessible loading surface. `InlineNotice` remains compact contextual feedback. Artwork follows the same light/dark semantic tokens as the rest of Eventorch. The GitLab copyright and permission notice lives with the illustration colour mapping.
+`StateNotice` presents a whole page/panel outcome with an illustration and recovery actions. `EmptyState` handles empty collections and `LoadingPlaceholder` supplies an accessible loading surface. `InlineNotice` remains compact contextual feedback, using a tone-matched illustration by default and an explicit illustration for more specific states. Artwork follows the same light/dark semantic tokens as the rest of Eventorch. The GitLab copyright and permission notice lives with the illustration colour mapping.
 
 Planner BFF sessions, supplier BFF sessions and public token links retain distinct runtime implementations. Do not reuse a cookie or permission assumption across those contexts. Shared documents receive data and actions explicitly; sharing rendering does not share a session or cache.
 

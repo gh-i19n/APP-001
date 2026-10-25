@@ -218,14 +218,6 @@ export default function BigIdeaReviewPage() {
             {screen === "already-decided" ? (
               <InlineNotice
                 className="lg:w-80 lg:shrink-0"
-                icon={
-                  <Icon
-                    name={
-                      data.tokenStatus === "APPROVED" ? "TickCircle" : "Danger"
-                    }
-                    size={16}
-                  />
-                }
                 title={
                   data.tokenStatus === "APPROVED"
                     ? "Approval recorded"
@@ -248,7 +240,6 @@ export default function BigIdeaReviewPage() {
             {screen === "expired" ? (
               <InlineNotice
                 className="lg:w-80 lg:shrink-0"
-                icon={<Icon name="Clock" size={16} />}
                 title="Review link expired"
                 tone="warning"
               >
@@ -259,7 +250,6 @@ export default function BigIdeaReviewPage() {
             {screen === "superseded" ? (
               <InlineNotice
                 className="lg:w-80 lg:shrink-0"
-                icon={<Icon name="Refresh" size={16} />}
                 title="A newer direction is available"
                 tone="warning"
               >

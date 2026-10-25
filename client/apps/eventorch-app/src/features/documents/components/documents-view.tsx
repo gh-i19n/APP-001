@@ -169,7 +169,6 @@ export function DocumentsView() {
         {isError ? (
           <InlineNotice
             className="mt-8"
-            icon={<Icon name="Warning2" size={16} />}
             title="Documents could not be loaded"
             tone="danger"
           >

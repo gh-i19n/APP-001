@@ -390,7 +390,6 @@ export function MyWorkView() {
             ) : responsibilityQueryError ? (
               <InlineNotice
                 className="mt-4"
-                icon={<Icon name="Warning2" size={16} />}
                 title="Package responsibilities could not be loaded"
                 tone="warning"
                 actions={
@@ -603,7 +602,6 @@ export function MyWorkView() {
             </div>
           ) : myWork.isError ? (
             <InlineNotice
-              icon={<Icon name="Warning2" size={16} />}
               title="Work items could not be loaded"
               tone="danger"
               actions={

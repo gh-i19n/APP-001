@@ -273,7 +273,6 @@ export function EventOverviewPageBody({
       {event.isDatePast ? (
         <InlineNotice
           className="mt-5"
-          icon={<Icon name="Calendar" size={16} />}
           title={
             <span className="text-danger">This event date has passed</span>
           }

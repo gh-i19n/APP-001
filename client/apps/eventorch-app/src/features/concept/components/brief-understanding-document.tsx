@@ -4,7 +4,6 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 
 import { ActionButton } from "@eventorch/ui/components/action-button";
 
-import { Icon } from "@eventorch/icons";
 
 import { cn } from "@eventorch/ui/lib/utils";
 
@@ -79,7 +78,6 @@ export function BriefUnderstandingReviewPanel({
     changes.length > 0 ? (
       <InlineNotice
         id="client-review-status"
-        icon={<Icon name="Warning2" size={14} />}
         title="Client changes requested"
         tone="warning"
       >

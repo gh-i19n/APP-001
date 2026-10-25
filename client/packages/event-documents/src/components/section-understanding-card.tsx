@@ -529,12 +529,7 @@ export function SectionUnderstandingCard({
             // The event format (hybrid, in-person, virtual) drives downstream
             // planning decisions, so it gets a notice treatment instead of
             // blending in with the other narrative fields.
-            <InlineNotice
-              icon={<Icon name="Info" size={14} />}
-              key={key}
-              title={fieldLabel(key)}
-              tone="info"
-            >
+            <InlineNotice key={key} title={fieldLabel(key)} tone="info">
               <p className="m-0 text-[13px] leading-relaxed">
                 {fieldValue as string}
               </p>

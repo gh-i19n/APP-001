@@ -258,7 +258,6 @@ export default function BriefUnderstandingReviewPage() {
             {data.tokenStatus !== "PENDING" ? (
               <InlineNotice
                 className="lg:w-80 lg:shrink-0"
-                icon={<Icon name="Check" size={16} />}
                 title={
                   data.tokenStatus === "APPROVED"
                     ? "Your confirmation is recorded"

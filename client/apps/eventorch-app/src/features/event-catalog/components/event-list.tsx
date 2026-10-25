@@ -310,7 +310,6 @@ export function EventListView() {
       ) : null}
       {!isFirstEventState && isSnapshotError ? (
         <InlineNotice
-          icon={<Icon name="Warning2" size={16} />}
           title={
             snapshot
               ? "Event overview could not be refreshed"
@@ -366,11 +365,7 @@ export function EventListView() {
       {!isFirstEventState ? (
         <section className="flex flex-col gap-4">
           {isError && items.length > 0 ? (
-            <InlineNotice
-              icon={<Icon name="Warning2" size={16} />}
-              title="Events could not be refreshed"
-              tone="danger"
-            >
+            <InlineNotice title="Events could not be refreshed" tone="danger">
               <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                 <span>Showing the results we loaded earlier.</span>
                 <ActionButton
@@ -450,11 +445,7 @@ export function EventListView() {
               {isLoading ? (
                 <EventDirectorySkeleton />
               ) : isError && items.length === 0 ? (
-                <InlineNotice
-                  icon={<Icon name="Warning2" size={16} />}
-                  title="Events could not be loaded"
-                  tone="danger"
-                >
+                <InlineNotice title="Events could not be loaded" tone="danger">
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                     <span>
                       {(error as Error)?.message ||

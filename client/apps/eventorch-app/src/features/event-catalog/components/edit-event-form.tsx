@@ -22,7 +22,6 @@ import {
 } from "@/features/event-workspace/hooks/use-planning";
 import type { PlanImpactPreviewResponse } from "@eventorch/api/contracts/corporate-planning";
 import type { EventMutationPayload } from "@eventorch/api/contracts/orchestration";
-import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { FormDisclosure } from "@eventorch/ui/components/form-disclosure";
@@ -432,7 +431,6 @@ export function EditEventForm({
         {rootError ? (
           <InlineNotice
             className="mb-4"
-            icon={<Icon name="Danger" size={16} />}
             title="Event changes could not be saved"
             tone="danger"
           >
@@ -443,7 +441,6 @@ export function EditEventForm({
         {hasUnderstanding ? (
           <InlineNotice
             className="mb-4"
-            icon={<Icon name="DocumentText" size={16} />}
             title="Event details and brief understanding stay in sync"
             tone="info"
           >
@@ -485,7 +482,6 @@ export function EditEventForm({
                   {group.key === "planning" && isMembersError ? (
                     <InlineNotice
                       className="mb-4"
-                      icon={<Icon name="Warning2" size={16} />}
                       title="Organization planners could not be loaded"
                       tone="danger"
                     >

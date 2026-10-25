@@ -222,7 +222,6 @@ export function BudgetView() {
         {workspace.isError ? (
           <InlineNotice
             className="mt-6"
-            icon={<Icon name="Warning2" size={16} />}
             title="Budget could not be loaded"
             tone="danger"
           >
@@ -250,7 +249,6 @@ export function BudgetView() {
         {!workspace.isLoading && !workspace.isError && !data ? (
           <InlineNotice
             className="mt-6"
-            icon={<Icon name="Warning2" size={16} />}
             title="Budget is not available"
             tone="warning"
           >

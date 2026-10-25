@@ -288,7 +288,6 @@ export function NeedsAttentionWidget({
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         {itemsError ? (
           <InlineNotice
-            icon={<Icon name="Warning2" size={16} />}
             title={
               items.length > 0
                 ? "Recent events could not be refreshed"
@@ -313,7 +312,6 @@ export function NeedsAttentionWidget({
         ) : null}
         {unassignedIssues.isError ? (
           <InlineNotice
-            icon={<Icon name="Warning2" size={16} />}
             title={
               unassignedIssues.data
                 ? "Unassigned issues could not be refreshed"

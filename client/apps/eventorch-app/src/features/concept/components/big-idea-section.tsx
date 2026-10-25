@@ -165,7 +165,6 @@ function BigIdeaReviewPanel({
   if (conceptLocked || bigIdeaStatus === "APPROVED") {
     return (
       <InlineNotice
-        icon={<Icon name="TickCircle" size={16} />}
         title={
           conceptLocked ? "Concept approved and locked" : "Big Idea approved"
         }
@@ -192,11 +191,7 @@ function BigIdeaReviewPanel({
 
   if (reviewQuery.isError) {
     return (
-      <InlineNotice
-        icon={<Icon name="Warning2" size={16} />}
-        title="Review status is unavailable"
-        tone="warning"
-      >
+      <InlineNotice title="Review status is unavailable" tone="warning">
         <div className="flex flex-wrap items-center gap-3">
           <span>We could not verify whether a review is already active.</span>
           <ActionButton
@@ -265,11 +260,7 @@ function BigIdeaReviewPanel({
           />
         ) : null}
         {changeRequests.length > 0 ? (
-          <InlineNotice
-            icon={<Icon name="Warning2" size={14} />}
-            title="Client changes requested"
-            tone="warning"
-          >
+          <InlineNotice title="Client changes requested" tone="warning">
             <div className={cn("mt-2 space-y-2")}>
               {changeRequests.map((recipient) => (
                 <div key={recipient.clientEmail ?? recipient.clientName}>
@@ -485,11 +476,7 @@ export function BigIdeaSection({
 
   if (snapshotQuery.isError || authorization.isError || bigIdeaQuery.isError) {
     return (
-      <InlineNotice
-        icon={<Icon name="Warning2" size={16} />}
-        title="Could not load the Big Idea"
-        tone="warning"
-      >
+      <InlineNotice title="Could not load the Big Idea" tone="warning">
         <div className="flex flex-wrap items-center gap-3">
           <span>Your work has not changed. Try loading it again.</span>
           <ActionButton
@@ -739,11 +726,7 @@ export function BigIdeaSection({
   return (
     <div className={cn("flex flex-col gap-5")}>
       {briefHasNewEdits ? (
-        <InlineNotice
-          icon={<Icon name="Info" size={16} />}
-          title="The brief has newer edits"
-          tone="info"
-        >
+        <InlineNotice title="The brief has newer edits" tone="info">
           This direction can use the current brief draft. Review those edits
           before sharing it with the client.
         </InlineNotice>
@@ -755,11 +738,7 @@ export function BigIdeaSection({
         </p>
       ) : null}
       {isGenerating ? (
-        <InlineNotice
-          icon={<Icon name="Info" size={16} />}
-          title="Regenerating the Big Idea"
-          tone="info"
-        >
+        <InlineNotice title="Regenerating the Big Idea" tone="info">
           The current version remains available while the new direction is
           prepared.
         </InlineNotice>

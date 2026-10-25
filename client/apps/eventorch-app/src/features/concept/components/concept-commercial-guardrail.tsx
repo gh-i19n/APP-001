@@ -388,7 +388,6 @@ export function ConceptCommercialGuardrail({
           {readOnly ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Shield" size={14} />}
               title={
                 conceptLocked
                   ? "The approved Concept is locked"
@@ -434,7 +433,6 @@ export function ConceptCommercialGuardrail({
           {currencyMissing || targetAmount == null ? (
             <InlineNotice
               className={cn("mt-5")}
-              icon={<Icon name="Info" size={14} />}
               title="Complete the commercial facts in the Brief"
               tone="info"
             >
@@ -713,7 +711,6 @@ export function ConceptCommercialGuardrail({
         {!assumptions.trim() ? (
           <InlineNotice
             className={cn("mt-3")}
-            icon={<Icon name="Info" size={14} />}
             title="No commercial assumptions recorded"
             tone="info"
           >

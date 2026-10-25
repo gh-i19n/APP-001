@@ -279,11 +279,7 @@ export function ClientApprovalGate({
           </div>
         ) : conceptLocked && latest?.status === "APPROVED" ? (
           <div className={cn("space-y-4")}>
-            <InlineNotice
-              icon={<Icon name="TickCircle" size={15} />}
-              title="Client approval recorded"
-              tone="success"
-            >
+            <InlineNotice title="Client approval recorded" tone="success">
               The approved Concept is locked as the planning baseline for
               Coordination.
             </InlineNotice>
@@ -325,7 +321,6 @@ export function ClientApprovalGate({
           <div className={cn("space-y-5")}>
             {latest?.status === "DRAFT" ? (
               <InlineNotice
-                icon={<Icon name="Warning2" size={15} />}
                 title="An unfinished approval draft was found"
                 tone="warning"
               >
@@ -335,7 +330,6 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : latest?.status === "EXPIRED" ? (
               <InlineNotice
-                icon={<Icon name="Clock" size={15} />}
                 title="The client approval request expired"
                 tone="warning"
               >
@@ -345,12 +339,6 @@ export function ClientApprovalGate({
             ) : latest &&
               ["CHANGES_REQUESTED", "REJECTED"].includes(latest.status) ? (
               <InlineNotice
-                icon={
-                  <Icon
-                    name={latest.status === "REJECTED" ? "Danger" : "Warning2"}
-                    size={15}
-                  />
-                }
                 title={STATUS_LABEL[latest.status]}
                 tone={latest.status === "REJECTED" ? "danger" : "warning"}
               >
@@ -361,7 +349,6 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : reopenedAfterApproval ? (
               <InlineNotice
-                icon={<Icon name="Refresh" size={15} />}
                 title="The approved Concept was reopened"
                 tone="warning"
               >
@@ -381,7 +368,6 @@ export function ClientApprovalGate({
               </ActionButton>
             ) : !packageReady ? (
               <InlineNotice
-                icon={<Icon name="Shield" size={15} />}
                 title="Client approval opens after team review"
                 tone="info"
               >
@@ -472,7 +458,6 @@ export function ClientApprovalGate({
           <ConceptSummaryPreview snapshot={summaryQuery.data} />
         ) : (
           <InlineNotice
-            icon={<Icon name="Warning2" size={15} />}
             title="The Concept package could not be loaded"
             tone="danger"
           >

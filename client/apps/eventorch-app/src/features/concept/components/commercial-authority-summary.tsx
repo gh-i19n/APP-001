@@ -150,7 +150,6 @@ export function CommercialAuthoritySummary({
 
         <InlineNotice
           className={cn("mt-5")}
-          icon={<Icon name="ArrowRight" size={14} />}
           title="What happens next"
           tone="info"
         >

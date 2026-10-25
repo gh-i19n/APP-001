@@ -215,18 +215,13 @@ export function InternalReviewStep({
             <Skeleton className={cn("h-9 w-64 rounded-md")} />
           </div>
         ) : reviewQuery.isError || teamMembersQuery.isError ? (
-          <InlineNotice
-            icon={<Icon name="Warning2" size={15} />}
-            title="Team review could not be loaded"
-            tone="danger"
-          >
+          <InlineNotice title="Team review could not be loaded" tone="danger">
             Refresh this page before assigning or deciding this checkpoint.
           </InlineNotice>
         ) : (
           <div className={cn("space-y-5")}>
             {review && !review.current && !conceptLocked ? (
               <InlineNotice
-                icon={<Icon name="Refresh" size={15} />}
                 title="The Concept changed after this review was created"
                 tone="warning"
               >
@@ -234,11 +229,7 @@ export function InternalReviewStep({
                 new review below.
               </InlineNotice>
             ) : review?.status === "APPROVED" ? (
-              <InlineNotice
-                icon={<Icon name="TickCircle" size={15} />}
-                title="Team review complete"
-                tone="success"
-              >
+              <InlineNotice title="Team review complete" tone="success">
                 {conceptLocked
                   ? "This approval is kept with the version the client approved."
                   : reviewer?.name
@@ -247,7 +238,6 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : review?.status === "CHANGES_REQUESTED" ? (
               <InlineNotice
-                icon={<Icon name="Warning2" size={15} />}
                 title="The reviewer requested changes"
                 tone="warning"
               >
@@ -256,7 +246,6 @@ export function InternalReviewStep({
               </InlineNotice>
             ) : review?.status === "PENDING" && review.current ? (
               <InlineNotice
-                icon={<Icon name="Info" size={15} />}
                 title={
                   isAssignedReviewer
                     ? "Your decision is needed"
@@ -272,7 +261,6 @@ export function InternalReviewStep({
 
             {!packageReady && !review ? (
               <InlineNotice
-                icon={<Icon name="Shield" size={15} />}
                 title="Finish the approval package first"
                 tone="info"
               >

@@ -681,7 +681,6 @@ export function MasterPlanView() {
           {workspaceQuery.isError ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Master Plan could not be loaded"
               tone="danger"
             >
@@ -709,7 +708,6 @@ export function MasterPlanView() {
           {canApprovePlan && (readiness.isError || blueprint.isError) ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Planning status is unavailable"
               tone="danger"
             >
@@ -740,7 +738,6 @@ export function MasterPlanView() {
           {!canApprovePlan && teamQuery.isError ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Your package assignment could not be loaded"
               tone="danger"
             >
@@ -770,7 +767,6 @@ export function MasterPlanView() {
           !workspaceQuery.isError ? (
             <InlineNotice
               className={cn("mt-6")}
-              icon={<Icon name="Warning2" size={16} />}
               title="Commercial authority is required"
               tone="warning"
               actions={
@@ -926,7 +922,6 @@ export function MasterPlanView() {
           eventId ? (
             <InlineNotice
               className={cn("mt-5")}
-              icon={<Icon name="Warning2" size={16} />}
               title={`${visibleBlockedPackages.length} ${visibleBlockedPackages.length === 1 ? "package has" : "packages have"} blocked work`}
               tone="warning"
               actions={
@@ -950,7 +945,6 @@ export function MasterPlanView() {
               {completedTemplatePackageId && eventId ? (
                 <InlineNotice
                   className={cn("mb-6")}
-                  icon={<Icon name="TickCircle" size={16} />}
                   title="Package setup completed"
                   tone="success"
                 >

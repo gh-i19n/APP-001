@@ -281,7 +281,6 @@ export function EventPromptInput({
         {error ? (
           <InlineNotice
             className="rounded-none border-x-0 border-b-0"
-            icon={<Icon name="Danger" size={16} />}
             title={
               createdDraft
                 ? "Your event draft is saved"

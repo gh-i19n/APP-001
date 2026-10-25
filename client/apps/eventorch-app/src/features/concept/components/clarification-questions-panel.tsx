@@ -315,7 +315,6 @@ export function ClarificationQuestionsPanel({
       ) : null}
       {snapshotQuery.isError ? (
         <InlineNotice
-          icon={<Icon name="Warning2" size={14} />}
           title="Some Brief context could not be loaded"
           tone="danger"
         >

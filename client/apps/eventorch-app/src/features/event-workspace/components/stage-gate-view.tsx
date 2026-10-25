@@ -257,11 +257,7 @@ export function StageGateView({
           ) : readiness.isLoading ? (
             <Skeleton className="h-40 w-full rounded-lg" />
           ) : readiness.isError ? (
-            <InlineNotice
-              icon={<Icon name="Warning2" size={16} />}
-              title="Readiness could not be loaded"
-              tone="danger"
-            >
+            <InlineNotice title="Readiness could not be loaded" tone="danger">
               <div className="flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
                 <span>
                   Refresh the checklist before continuing. Approval stays

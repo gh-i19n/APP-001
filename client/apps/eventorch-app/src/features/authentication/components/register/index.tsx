@@ -158,11 +158,7 @@ export function Register() {
                   descriptionClassName="text-[10px]"
                   disabled={pending}
                 />
-                <InlineNotice
-                  tone="info"
-                  icon={<Icon name="Shield" size={16} />}
-                  title="One account, one workspace"
-                >
+                <InlineNotice tone="info" title="One account, one workspace">
                   <InlineNoticeDescription className="text-[11px] leading-4">
                     Your details create the organization owner account. Use a
                     work email you can access for recovery.

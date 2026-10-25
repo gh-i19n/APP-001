@@ -1,5 +1,9 @@
-import { Icon } from "@eventorch/icons";
 import * as React from "react";
+import { ActionFailedIllustration } from "../illustrations/action-failed-illustration";
+import { AttentionNeededIllustration } from "../illustrations/attention-needed-illustration";
+import { EmptyReviewQueueIllustration } from "../illustrations/empty-review-queue-illustration";
+import { InformationIllustration } from "../illustrations/information-illustration";
+import { NeutralNoticeIllustration } from "../illustrations/neutral-notice-illustration";
 import { cn } from "../lib/utils";
 
 type InlineNoticeTone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -12,12 +16,12 @@ const toneClasses: Record<InlineNoticeTone, string> = {
   neutral: "border-border bg-surface-subtle",
 };
 
-const iconClasses: Record<InlineNoticeTone, string> = {
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-danger",
-  info: "text-info-blue",
-  neutral: "text-foreground",
+const toneIllustrations: Record<InlineNoticeTone, React.ReactNode> = {
+  success: <EmptyReviewQueueIllustration />,
+  warning: <AttentionNeededIllustration />,
+  danger: <ActionFailedIllustration />,
+  info: <InformationIllustration />,
+  neutral: <NeutralNoticeIllustration />,
 };
 
 const titleClasses: Record<InlineNoticeTone, string> = {
@@ -36,25 +40,17 @@ const descriptionClasses: Record<InlineNoticeTone, string> = {
   neutral: "text-foreground-muted",
 };
 
-const defaultIcons: Record<
-  Exclude<InlineNoticeTone, "neutral">,
-  "TickCircle" | "Warning2" | "Danger" | "Info"
-> = {
-  success: "TickCircle",
-  warning: "Warning2",
-  danger: "Danger",
-  info: "Info",
-};
-
 /**
  * Persistent contextual guidance for a page, panel, or dialog. Use transient
  * toasts for the result of an action; use this component when the message or
  * recovery action must remain available until its underlying state changes.
+ * Notices use a tone-matched illustration; provide `illustration` when the
+ * message has a more specific state than its tone.
  */
 function InlineNotice({
   className,
   tone = "info",
-  icon,
+  illustration,
   title,
   children,
   actions,
@@ -62,16 +58,11 @@ function InlineNotice({
   ...properties
 }: Omit<React.ComponentProps<"div">, "title"> & {
   readonly tone?: InlineNoticeTone;
-  readonly icon?: React.ReactNode;
+  readonly illustration?: React.ReactNode;
   readonly title?: React.ReactNode;
   readonly actions?: React.ReactNode;
 }) {
-  const noticeIcon =
-    icon === undefined && tone !== "neutral" ? (
-      <Icon name={defaultIcons[tone]} size={16} />
-    ) : (
-      icon
-    );
+  const noticeIllustration = illustration ?? toneIllustrations[tone];
 
   return (
     <div
@@ -83,12 +74,13 @@ function InlineNotice({
       role={role ?? (tone === "danger" ? "alert" : undefined)}
       {...properties}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        {noticeIcon ? (
-          <span className={cn("mt-0.5 shrink-0", iconClasses[tone])}>
-            {noticeIcon}
-          </span>
-        ) : null}
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="size-12 shrink-0 [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
+        >
+          {noticeIllustration}
+        </span>
         <div className="min-w-0">
           {title ? (
             <div
@@ -114,7 +106,7 @@ function InlineNotice({
         <div
           className={cn(
             "flex shrink-0 flex-wrap items-center gap-2 sm:justify-end",
-            noticeIcon ? "pl-7 sm:pl-0" : undefined,
+            "pl-15 sm:pl-0",
           )}
         >
           {actions}

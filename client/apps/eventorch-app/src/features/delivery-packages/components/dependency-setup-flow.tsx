@@ -587,7 +587,6 @@ export function DependencySetupFlow({
   const renderManualSuccess = () => (
     <div className="space-y-5">
       <InlineNotice
-        icon={<Icon name="TickCircle" size={16} />}
         title={`${manualLinkResult?.kind === "PACKAGE" ? "Package" : "Service"} link added`}
         tone="success"
         role="status"
@@ -831,7 +830,6 @@ export function DependencySetupFlow({
               </ActionButton>
             ) : undefined
           }
-          icon={<Icon name="InfoCircle" size={16} />}
           title="Add package and service links"
           tone="info"
         >
@@ -961,11 +959,7 @@ export function DependencySetupFlow({
             />
           </div>
           {exists ? (
-            <InlineNotice
-              icon={<Icon name="InfoCircle" size={16} />}
-              title="This link already exists"
-              tone="info"
-            >
+            <InlineNotice title="This link already exists" tone="info">
               Choose a different pair of packages or services, or review the
               existing connection in the timeline.
             </InlineNotice>
@@ -1149,7 +1143,6 @@ export function DependencySetupFlow({
   const renderDependencyManager = () => (
     <div className="flex flex-col gap-5">
       <InlineNotice
-        icon={<Icon name="InfoCircle" size={16} />}
         title={
           currentLinkCount
             ? `${currentLinkCount} current link${currentLinkCount === 1 ? "" : "s"}`
@@ -1554,11 +1547,7 @@ export function DependencySetupFlow({
         )
       ) : showPreparedLinks ? (
         <div className="flex flex-col gap-5">
-          <InlineNotice
-            icon={<Icon name="InfoCircle" size={16} />}
-            title="Suggested package and service links"
-            tone="info"
-          >
+          <InlineNotice title="Suggested package and service links" tone="info">
             Select the links that belong in the plan. A prerequisite means the
             second team waits until the first work is ready.
           </InlineNotice>
@@ -1571,22 +1560,14 @@ export function DependencySetupFlow({
             </p>
           )}
           {packageCoverageMissing ? (
-            <InlineNotice
-              icon={<Icon name="InfoCircle" size={16} />}
-              title="No package links are suggested"
-              tone="warning"
-            >
+            <InlineNotice title="No package links are suggested" tone="warning">
               The draft contains service links only. Add a package link yourself
               if the approved work needs one. Nothing is added until you choose
               it.
             </InlineNotice>
           ) : null}
           {suggestions.length === 0 ? (
-            <InlineNotice
-              icon={<Icon name="InfoCircle" size={16} />}
-              title="No new links were suggested"
-              tone="info"
-            >
+            <InlineNotice title="No new links were suggested" tone="info">
               You can add links yourself or finish without adding any.
             </InlineNotice>
           ) : (
@@ -1632,17 +1613,12 @@ export function DependencySetupFlow({
       ) : (
         <div className="flex flex-col gap-3 text-sm text-foreground-muted">
           {status === "AI_REVIEW" && load.isPending ? (
-            <InlineNotice
-              icon={<Icon name="InfoCircle" size={16} />}
-              title="Loading the prepared links"
-              tone="info"
-            >
+            <InlineNotice title="Loading the prepared links" tone="info">
               Your dependency links have not been changed.
             </InlineNotice>
           ) : null}
           {status === "AI_REVIEW" && load.isError ? (
             <InlineNotice
-              icon={<Icon name="InfoCircle" size={16} />}
               title="Prepared links could not be loaded"
               tone="warning"
             >
@@ -1651,21 +1627,13 @@ export function DependencySetupFlow({
             </InlineNotice>
           ) : null}
           {generate.isPending ? (
-            <InlineNotice
-              icon={<Icon name="MagicStar" size={16} />}
-              title="Getting AI suggestions"
-              tone="info"
-            >
+            <InlineNotice title="Getting AI suggestions" tone="info">
               The approved plans are being reviewed. You will choose which
               suggested links to add.
             </InlineNotice>
           ) : null}
           {generate.isError && !generate.isPending ? (
-            <InlineNotice
-              icon={<Icon name="Warning2" size={16} />}
-              title="AI suggestions are unavailable"
-              tone="warning"
-            >
+            <InlineNotice title="AI suggestions are unavailable" tone="warning">
               No links were added. Try again, or add the links yourself.
             </InlineNotice>
           ) : null}
