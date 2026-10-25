@@ -196,7 +196,7 @@ This review used repository source and documentation only. No automated tests, m
 
 Implementation static checks: Java `compileJava --offline`, targeted frontend ESLint, and `git diff --check` passed. Frontend `tsc --noEmit` still reports existing errors in `messages-model.test.ts` and `package-planning-model.test.ts`; none point to the changed implementation files. These checks are not runtime validation.
 
-## 12. Open Questions
+## 12. Open Questions and Resolved Decisions
 
 - Whether individual package contributors should receive a separate, explicitly named preapproval planning request is a later product decision. This change keeps preparation with the Package Lead and does not invent another task type.
-- Whether event-wide Coordination approval should delay work after a package reaches `READY` is a separate gate decision. This review treats `READY` as the explicit package approval requested here.
+- **Resolved gate distinction:** `READY` releases a package's assigned work, but does not lock its planning data. The approved package baseline locks when the Lead Planner hands Coordination to Control.

@@ -21,11 +21,13 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.DirectBookingStatu
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryStrategy;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
@@ -1628,17 +1630,20 @@ public class PackageDeliveryService {
     }
 
     /**
-     * Keeps the confirmed package baseline fixed. Execution transitions use
+     * Keeps the handed-over package baseline fixed. A package's READY review
+     * alone does not freeze Coordination; execution transitions use
      * requireServiceExecutionPackage instead, so an approved plan can be delivered.
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
+        boolean planApproved = deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACTIVE
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED
-            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACCEPTED) {
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.ACCEPTED;
+        if (planApproved
+            && event.getStageStatus(EventStage.COORDINATION) == StageStatus.COMPLETE) {
             throw new IllegalStateException(
-                "The confirmed plan is locked. Event governance must reopen it before changes can be made."
+                "The approved Coordination plan is in Control. Event governance must reopen the package before changes can be made."
             );
         }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED

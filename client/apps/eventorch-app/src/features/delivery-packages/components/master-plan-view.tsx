@@ -65,6 +65,7 @@ interface PackageLeadAttentionState {
 /** Resolves the next relevant update for one package's accountable lead. */
 function packageLeadAttentionState(
   deliveryPackage: DeliveryPackage,
+  coordinationComplete: boolean,
 ): PackageLeadAttentionState | null {
   if (deliveryPackage.reviewFeedback) {
     return {
@@ -120,6 +121,7 @@ function packageLeadAttentionState(
   }
 
   if (
+    coordinationComplete &&
     deliveryPackage.lifecycleStatus === "READY" &&
     deliveryPackage.submissionReadiness?.readyToSubmit === false
   ) {
@@ -466,12 +468,6 @@ export function MasterPlanView() {
         ),
       )
     : [];
-  const currentPackageLeadAttentionItems = currentPackageLeadPackages.flatMap(
-    (deliveryPackage) => {
-      const nextStep = packageLeadAttentionState(deliveryPackage);
-      return nextStep ? [{ deliveryPackage, nextStep }] : [];
-    },
-  );
   const visibleBlockedPackages = (
     canApprovePlan ? activePackages : currentPackageLeadPackages
   ).filter(
@@ -491,7 +487,10 @@ export function MasterPlanView() {
   const outstandingReadinessChecks = readinessChecks.filter(
     (check) => !check.complete,
   );
-  const visibleOutstandingChecks = outstandingReadinessChecks.slice(0, 2);
+  const attentionSummaryChecks = outstandingReadinessChecks.filter(
+    (check) => check.code !== "RISK_CANDIDATES_REVIEWED",
+  );
+  const visibleOutstandingChecks = attentionSummaryChecks.slice(0, 2);
   const stageStates = blueprint.data?.stageStates
     ? resolveStageStates(blueprint.data.stageStates, blueprint.data.status)
     : null;
@@ -502,6 +501,15 @@ export function MasterPlanView() {
     stageStates === null ? null : stageStatusFor(stageStates, "coordination");
   const coordinationComplete =
     coordinationStatus === "COMPLETE" || readiness.data?.status === "COMPLETE";
+  const currentPackageLeadAttentionItems = currentPackageLeadPackages.flatMap(
+    (deliveryPackage) => {
+      const nextStep = packageLeadAttentionState(
+        deliveryPackage,
+        coordinationComplete,
+      );
+      return nextStep ? [{ deliveryPackage, nextStep }] : [];
+    },
+  );
   const canCreatePackage =
     conceptComplete &&
     (coordinationStatus === "IN_PROGRESS" ||
@@ -594,7 +602,7 @@ export function MasterPlanView() {
                 : stageStates !== null && !conceptComplete
                   ? "Approve the Concept and open Coordination before creating delivery packages."
                   : canApprovePlan
-                    ? "Package Leads prepare delivery plans from the approved Concept. Review package ownership, supplier needs, handoffs, and budget before approving one event baseline."
+                    ? null
                     : currentPackageLeadPackages.length > 0
                       ? "Track the next steps for the package you lead and open its workspace to continue."
                       : "Review delivery packages and their current status."
@@ -834,7 +842,8 @@ export function MasterPlanView() {
                   </p>
                   {!coordinationComplete &&
                   !readiness.isError &&
-                  !readiness.isLoading ? (
+                  !readiness.isLoading &&
+                  visibleOutstandingChecks.length > 0 ? (
                     <ul className={cn("m-0 mt-4 grid list-none gap-3 p-0")}>
                       {visibleOutstandingChecks.map((check) => (
                         <li
@@ -864,10 +873,10 @@ export function MasterPlanView() {
                           </span>
                         </li>
                       ))}
-                      {outstandingReadinessChecks.length >
+                      {attentionSummaryChecks.length >
                       visibleOutstandingChecks.length ? (
                         <li className={cn("text-sm text-foreground-muted")}>
-                          {outstandingReadinessChecks.length -
+                          {attentionSummaryChecks.length -
                             visibleOutstandingChecks.length}{" "}
                           more checks are listed in the review checklist.
                         </li>

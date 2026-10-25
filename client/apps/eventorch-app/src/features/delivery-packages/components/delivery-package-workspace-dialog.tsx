@@ -311,6 +311,7 @@ export function DeliveryPackageWorkspaceDialog({
   const { data: session } = useSession();
   const authorization = useEventAuthorization(eventId);
   const coordinationStage = useStageReadiness(eventId, "COORDINATION");
+  const coordinationComplete = coordinationStage.data?.status === "COMPLETE";
   const [recordKind, setRecordKind] = useState<PackageRecordKind | null>(null);
   const [initialDeliverableServiceId, setInitialDeliverableServiceId] =
     useState<string | undefined>(requestedServiceId ?? undefined);
@@ -443,7 +444,8 @@ export function DeliveryPackageWorkspaceDialog({
     )?.id ?? null;
   const isCurrentPackageLead =
     accountable?.teamMemberId === currentTeamMemberId;
-  const confirmedPlanLocked = deliveryPackage.lifecycleStatus === "READY";
+  const confirmedPlanLocked =
+    deliveryPackage.lifecycleStatus === "READY" && coordinationComplete;
   const approvedPlanNeedsReview =
     confirmedPlanLocked &&
     deliveryPackage.submissionReadiness?.readyToSubmit === false;
@@ -522,7 +524,6 @@ export function DeliveryPackageWorkspaceDialog({
     waiveDeliverable.isPending ||
     removeDeliverable.isPending ||
     assignDeliverableOwner.isPending;
-  const coordinationComplete = coordinationStage.data?.status === "COMPLETE";
   const packageLeadName = accountable
     ? memberName(teamMembers, accountable.teamMemberId)
     : "the Package Lead";
@@ -892,6 +893,10 @@ export function DeliveryPackageWorkspaceDialog({
     canGovernPackageLifecycle &&
     deliveryPackage.lifecycleStatus !== "CANCELLED" &&
     deliveryPackage.lifecycleStatus !== "CLOSED";
+  const canViewPackageTeamWhileLocked =
+    isCurrentPackageLead && confirmedPlanLocked;
+  const canShowPackageActions =
+    canEditPackageSetup || canRemovePackage || canViewPackageTeamWhileLocked;
   useEffect(() => {
     setTargetStartDate(deliveryPackage.targetStartDate ?? "");
     setTargetEndDate(deliveryPackage.targetEndDate ?? "");
@@ -937,7 +942,7 @@ export function DeliveryPackageWorkspaceDialog({
                 >
                   {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
                 </Badge>
-                {canEditPackageSetup || canRemovePackage ? (
+                {canShowPackageActions ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <ActionButton

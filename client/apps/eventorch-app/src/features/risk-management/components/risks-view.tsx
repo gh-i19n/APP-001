@@ -26,6 +26,8 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { EmptyReviewQueueIllustration } from "@eventorch/ui/illustrations/empty-review-queue-illustration";
+import { EmptyRiskRegisterIllustration } from "@eventorch/ui/illustrations/empty-risk-register-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -319,6 +321,7 @@ function RiskRegister({ eventId }: { readonly eventId: string }) {
             canManage={canManage}
             packageName={packageName}
             onReview={openRisk}
+            emptyIllustration={<EmptyReviewQueueIllustration />}
           />
           <RiskList
             title={`In the risk register · ${visibleActive.length}${matrixPosition ? ` of ${active.length}` : ""}`}
@@ -327,6 +330,7 @@ function RiskRegister({ eventId }: { readonly eventId: string }) {
             canManage={canManage}
             packageName={packageName}
             onReview={openRisk}
+            emptyIllustration={<EmptyRiskRegisterIllustration />}
           />
           {historical.length ? (
             <details className={cn("pt-2")}>

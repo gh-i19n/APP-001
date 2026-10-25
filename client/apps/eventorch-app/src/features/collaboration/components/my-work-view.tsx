@@ -539,10 +539,6 @@ export function MyWorkView() {
               >
                 Work items
               </h2>
-              <p className="m-0 mt-1 text-sm text-foreground-muted">
-                Tasks assigned to you and event tasks you created, grouped by
-                package.
-              </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <ToggleGroup

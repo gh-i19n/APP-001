@@ -96,26 +96,30 @@ export function RiskMatrix({
       <div
         aria-label="Risk likelihood and impact matrix"
         className={cn(
-          "mt-5 grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2",
+          "mt-5 grid w-full grid-cols-[1rem_auto_minmax(0,1fr)] gap-x-2 gap-y-2 sm:grid-cols-[1.5rem_auto_minmax(0,1fr)]",
         )}
         role="group"
       >
         <span
-          className={cn("self-end text-xs font-medium text-foreground-muted")}
+          className={cn(
+            "col-start-1 row-span-2 row-start-2 flex w-4 items-center justify-center text-xs font-medium text-foreground-muted",
+          )}
         >
-          Impact
+          <span className={cn("shrink-0 -rotate-90 whitespace-nowrap")}>
+            Impact
+          </span>
         </span>
         <span
           className={cn(
-            "text-center text-xs font-medium text-foreground-muted",
+            "col-start-3 row-start-1 text-center text-xs font-medium text-foreground-muted",
           )}
         >
           Likelihood
         </span>
-        <span aria-hidden="true" />
+        <span aria-hidden="true" className={cn("col-start-2 row-start-2")} />
         <div
           className={cn(
-            "grid min-w-0 grid-cols-4 gap-1 text-center text-xs text-foreground-muted",
+            "col-start-3 row-start-2 grid min-w-0 grid-cols-4 gap-1 text-center text-xs text-foreground-muted",
           )}
         >
           {likelihoodLevels.map((level) => (
@@ -124,14 +128,18 @@ export function RiskMatrix({
         </div>
         <div
           className={cn(
-            "grid w-14 grid-rows-4 items-center gap-1 text-xs text-foreground-muted sm:w-16",
+            "col-start-2 row-start-3 grid w-14 grid-rows-4 items-center gap-1 text-xs text-foreground-muted sm:w-16",
           )}
         >
           {impactLevels.map((impact) => (
             <span key={impact}>{formatLevel(impact)}</span>
           ))}
         </div>
-        <div className={cn("grid min-w-0 grid-cols-4 gap-1")}>
+        <div
+          className={cn(
+            "col-start-3 row-start-3 grid min-w-0 grid-cols-4 gap-1",
+          )}
+        >
           {impactLevels.flatMap((impact) =>
             likelihoodLevels.map((likelihood) => {
               const position = { impact, likelihood };

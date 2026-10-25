@@ -12,8 +12,10 @@ import {
   type DataTableProperties,
 } from "@eventorch/ui/components/data-table/index";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { EmptyRiskRegisterIllustration } from "@eventorch/ui/illustrations/empty-risk-register-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/primitives/badge";
+import type { ReactNode } from "react";
 
 interface RiskListProperties {
   readonly title: string;
@@ -22,6 +24,7 @@ interface RiskListProperties {
   readonly canManage: boolean;
   readonly packageName: (id: string | null) => string | null;
   readonly onReview: (risk: EventRisk, trigger: HTMLElement) => void;
+  readonly emptyIllustration?: ReactNode;
 }
 
 export function RiskList({
@@ -31,6 +34,7 @@ export function RiskList({
   canManage,
   packageName,
   onReview,
+  emptyIllustration,
 }: RiskListProperties) {
   return (
     <section className={cn("flex min-w-0 flex-col gap-4")}>
@@ -59,7 +63,7 @@ export function RiskList({
         </>
       ) : (
         <EmptyState
-          icon={<Icon name="Danger" size={20} />}
+          illustration={emptyIllustration ?? <EmptyRiskRegisterIllustration />}
           title="No risks in this group"
           description="Risks matching this group and the matrix filter will appear here."
           align="center"

@@ -1395,21 +1395,22 @@ public class DeliveryPackageCommandService {
     }
 
     /**
-     * Resolves a package and refuses any operational change once it is confirmed,
-     * archived (CANCELLED), or closed. A confirmed plan is frozen until an
-     * event-governance transition reopens it. An archived package's tasks, health, schedule,
-     * team, services, outputs, decisions, and dependencies are frozen history —
-     * only lifecycle restore (through {@code transition}) may touch it again, so
-     * that path deliberately resolves the package with the unguarded
+     * Resolves a package and refuses planning changes after its approved plan
+     * has been handed from Coordination to Control. Package approval alone
+     * does not freeze the event baseline. An archived package's tasks, health,
+     * schedule, team, services, outputs, decisions, and dependencies are frozen
+     * history — only lifecycle restore (through {@code transition}) may touch it
+     * again, so that path deliberately resolves the package with the unguarded
      * {@link #requirePackage} instead of this helper. Every other mutation runs
      * through here so the read-only rule is enforced in one place rather than
      * re-checked per command.
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY
+            && event.getStageStatus(EventStage.COORDINATION) == StageStatus.COMPLETE) {
             throw new IllegalStateException(
-                "The confirmed plan is locked. Event governance must reopen it before changes can be made.");
+                "The approved Coordination plan is in Control. Event governance must reopen the package before changes can be made.");
         }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {

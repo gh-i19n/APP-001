@@ -33,6 +33,11 @@ plan without guessing where to go next.
    the event is in Control, the package screen shows current delivery status
    and routes material changes to Control.
 
+7. **Package approval and event handover are separate gates.** A package in
+   Ready remains editable while Coordination is being prepared. The approved
+   package baseline is locked when the Lead Planner hands Coordination to
+   Control; event governance can reopen a package when a change is needed.
+
 ## Vocabulary
 
 | Concept | Product wording |
